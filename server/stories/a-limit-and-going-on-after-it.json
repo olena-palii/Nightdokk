@@ -1,0 +1,18 @@
+{
+  "about": "A usage limit pauses the run. After the reset the same agent goes on.",
+  "steps": [
+    { "call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run" },
+    { "container": 1, "says": ["id", "progress", "quota"], "exits": 1 },
+    { "pass_seconds": 10 },
+    { "call": "GET /api/runs/{run.id}" },
+    { "call": "GET /api/limits" },
+    { "pass_seconds": 300 },
+    { "call": "GET /api/runs/{run.id}" },
+    { "pass_seconds": 120 },
+    { "call": "GET /api/runs/{run.id}" },
+    { "container": 2, "commits": "Add a button", "says": ["progress", "done"], "exits": 0 },
+    { "pass_seconds": 10 },
+    { "call": "GET /api/runs/{run.id}" },
+    { "call": "GET /api/sessions/{run.session_ids.0}" }
+  ]
+}

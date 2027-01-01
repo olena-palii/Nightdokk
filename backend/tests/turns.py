@@ -103,7 +103,7 @@ class Turns:
         self._wait_for_turn(worker)
         worker.ready = _always
 
-    def sleep(self, _: float) -> None:
+    def sleep(self, seconds: float) -> None:
         if (worker := self._me()) is not None:
             self._to_the_back(worker)
         self._sleeps += 1

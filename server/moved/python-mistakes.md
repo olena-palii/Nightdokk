@@ -16,3 +16,4 @@ The move carries these over as they are, so that a difference always means a mis
 | A byte order mark before `# comment` in the first line of the list of forbidden phrases makes that line a phrase | `parse_phrases` | kept |
 | If the path to the list of forbidden phrases leads to a folder, everything is allowed without a warning | `ForbiddenPhrases.load` | kept |
 | The forbidden phrase `straße` does not find `STRASSE` | `ForbiddenPhrases.mentions` | kept |
+| If Podman fails while `POST /api/runs` starts the agent, the answer is a plain 500 without a reason. The run is saved as failed, with the reason | `http_errors` in `start_run` | kept |

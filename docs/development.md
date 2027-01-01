@@ -56,6 +56,7 @@ Internal commands for running the mock UI server, individual services, linters, 
 | `npm run executor-messages` | Write the schema and the TypeScript types of the [messages to the executor](#messages-to-the-executor) |
 | `npm run check:executor-messages` | Fail when those two files do not match the Python models, or when a port has no fitting message |
 | `npm run recordings` | Write the [recorded results](#the-move-to-typescript) of the Python parsers |
+| `npm run stories` | Write the results of the [stories for both servers](#stories-for-both-servers) from the Python server |
 | `npm run check:recordings` | Fail when the recorded results no longer match the Python parsers |
 | `npm run schema` | Write `backend/src/nightdokk/adapters/sqlite/schema.sql` from the migrations; see [database schema](#database-schema) |
 
@@ -642,6 +643,29 @@ An `__init__`, a field and a member of an enum have no entry, because they go wi
 
 The parsers of agent output are checked against recordings in `scripts/parser-recordings/`: what the Python parser makes of each line of the fixtures and of the lines written by hand in `*.lines.json`. The test `recordings.test.ts` feeds the same lines to the TypeScript parser. After a change to a Python parser or to its lines, write the results again with `npm run recordings`. CI fails when they are out of date. The folder is deleted together with the Python parsers.
 
+### Stories for both servers
+
+A story in `server/stories/` is a list of steps: calls of the API, what the pretend agents and Podman do, and time that passes. Both servers play it, and the answers of the API and the requests to Podman and Git must be the same. Python writes them to `results/`. `backend/tests/test_stories.py` fails when Python does something else than recorded, and `server/src/test/stories/stories.test.ts` compares the new server with the same files.
+
+| Step | What happens |
+|---|---|
+| `{ "call": "POST /api/runs", "body": {}, "save_as": "run" }` | A call of the API. Later steps use the saved answer, such as `{run.id}` or `{run.session_ids.0}` |
+| `{ "at_once": [call, call] }` | Calls that overlap. Their answers are sorted by status, because either may win |
+| `{ "container": 1, "commits": "Subject", "says": ["id", "done"], "exits": 0 }` | The first container that was created commits, prints lines and ends. Checks are containers too. What a line means is in `FakeProvider` |
+| `{ "pass_seconds": 60 }` | Time passes in rounds of 10 seconds. In each, every background job runs once |
+| `{ "hold": "start" }`, `{ "let_go": "start" }` | Requests of this kind are sent, but do nothing until they are let go |
+| `{ "next": "start", "gets": "no answer" }` | The next request does its work, but its answer is lost. With `"refused"` it does nothing |
+| `{ "podman": "gone" }`, `{ "podman": "back" }` | Podman does not answer |
+| `{ "restart": true }` | The server is killed and starts again. The containers keep running |
+
+After each step, both wait until nothing more can happen without the next one. No step sleeps. Ids, commits and times are replaced by their order of appearance, such as `<id 1>`, and the fields of an answer are sorted by name.
+
+- **Add a story:** write the file, run `npm run stories`, and read its result line by line: it is what the new server will have to do. Put a mistake into Python and see the story fail. If Python gives a random order, change the story.
+- **Take one off the waiting list:** `waiting.txt` names the stories that the new server cannot play yet, with the pieces of the plan that each needs. Delete the line, and the test plays the story on the server of `newServer.ts`. A story has to leave the list when all its pieces are finished, and it never comes back.
+- **Differ on purpose:** a story with `differs` and a reason has a second result in `new-server/`, written by hand. The reason also has to be in `server/moved/wanted.md`.
+
+The Python part is deleted together with the Python server. The stories and their results stay.
+
 ## Test speed
 
 Vitest runs many frontend test files in one worker, and those files share the loaded modules and the page. Loading them once per worker instead of once per file is what makes the tests fast.
@@ -687,7 +711,7 @@ Review notes, checks and screenshots go in a comment.
 - A new push cancels the run of the previous one.
 - `Changed files` decides which of the backend, frontend and server jobs the changed files need, and makes sure `main` has the frontend caches. Those jobs wait only for it, and then run at the same time.
 - `Repository checks` runs beside them on every pull request: it checks the title and description, runs `npm run check:repo` and `npm run check:architecture`, and labels the pull request.
-- `Backend Quality & Tests` runs only when `backend/` changed. It also runs the [design models](#design-models) when they, the backend's dependencies, its settings or its Python version changed.
+- `Backend Quality & Tests` runs only when `backend/`, `server/stories/`, a Python script in `scripts/` or `scripts/auth-status.mjs` changed. It also runs the [design models](#design-models) when they, the backend's dependencies, its settings or its Python version changed.
 - `Frontend Quality`, `Build the prototype` and the four parts of the layout tests run only when `frontend/`, `.prettierrc` or `scripts/ports.mjs` changed. The first runs `npm run check:frontend`. The second builds the prototype once, and each part downloads that build and runs its share of the Playwright layout suite, so one push reports failures of the checks and of every part. Playwright splits by the number of tests, not by their time, so the tests of `prototype-states.spec.ts` (project `page-states`, 1 part) run apart from the others (project `behavior`, 3 parts). `Layout tests` then passes only if no part failed and `Changed files` passed; the ruleset requires it, not the parts, so their number can change. They need no backend; full-stack browser tests come back with the first feature moved from the prototype. To run one part locally: `npm --prefix frontend run test:layout -- --project=behavior --shard=1/3`.
 - `Server Quality & Tests` runs only when `server/`, the Python executor, `backend/src/nightdokk/core/`, the example messages, `scripts/parser-recordings/`, the backend's dependencies, settings or Python version, `.prettierrc` or `frontend/eslint-no-comments.js` changed, with Node.js 24 and the Python executor that the tests start. It runs `npm run check:server` and `npm run test:server`.
 - `Repository checks` also runs `npm run check:architecture`, `npm run check:duplicates`, `npm run check:format`, `npm run check:hook`, `npm run check:property-tests`, `npm run check:executor-messages`, `npm run check:recordings` and `npm run check:moved`. It installs `docs/architecture` with npm's download cache and unpacks the frontend jobs' `node_modules`, whose TypeScript compiler the check uses, so every pull request is checked against the import rules and for copied code, also one whose commits skipped the hooks. Last, it runs `npm run check:security`, with the whole history checked out for gitleaks.

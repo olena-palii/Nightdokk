@@ -44,6 +44,7 @@
     "executor-messages": "node scripts/executor-messages.mjs",
     "check:executor-messages": "node scripts/executor-messages.mjs --check && cd backend && uv run --frozen python -m repo_checks.executor_port_table",
     "recordings": "cd backend && uv run --frozen python ../scripts/parser-recordings/record.py",
+    "stories": "cd backend && STORIES=write uv run --frozen pytest tests/test_stories.py -q",
     "check:recordings": "cd backend && uv run --frozen python ../scripts/parser-recordings/record.py --check",
     "check:projects": "cd backend && uv run --frozen python -m repo_checks.project_configs ..",
     "check:containerfile": "node --test scripts/containerfile.test.mjs && node scripts/containerfile.mjs",
