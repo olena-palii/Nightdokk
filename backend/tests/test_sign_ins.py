@@ -115,7 +115,7 @@ def test_a_sign_out_is_saved_together_with_the_end_it_causes(
     assert agents.service.get_session(agent.id).state == "running"
 
     assert agents.shows(agent, "signed out").is_signed_out
-    assert agents.service.get_session(agent.id).state == "failed"
+    assert agents.service.get_session(agent.id).state == "paused_limit"
 
 
 def test_a_sign_in_counts_once_and_only_for_agents_that_started_before_it(agents: Agents) -> None:
@@ -156,7 +156,7 @@ def test_a_mark_written_while_nightdokk_did_not_run_counts_after_the_start(
     signed_in = agents.known().signed_in_at
     assert agents.known().may_try
 
-    SignIns(agents.folder, agents.sign_ins, ["codex"]).read_marks()
+    SignIns(agents.service.host, agents.sign_ins, ["codex"]).read_marks()
     assert agents.known().signed_in_at == signed_in
 
 
@@ -186,7 +186,7 @@ def test_a_mark_that_cannot_be_read_or_saved_is_tried_again(
 def test_the_api_names_every_provider_and_whether_it_is_signed_in(agents: Agents) -> None:
     app = FastAPI()
     app.include_router(
-        build_sign_ins_router(SignIns(agents.folder, agents.sign_ins, ["codex", "claude"]))
+        build_sign_ins_router(SignIns(agents.service.host, agents.sign_ins, ["codex", "claude"]))
     )
     unknown = {"provider": "claude", "works": None, "may_try": True}
     agents.shows(agents.start(), "signed out")
@@ -198,6 +198,34 @@ def test_the_api_names_every_provider_and_whether_it_is_signed_in(agents: Agents
 
     assert signed_out == [unknown, {"provider": "codex", "works": False, "may_try": False}]
     assert signed_in == [unknown, {"provider": "codex", "works": False, "may_try": True}]
+
+
+def test_try_again_counts_as_a_sign_in_and_the_same_mark_does_not_count_after_it(
+    agents: Agents,
+) -> None:
+    app = FastAPI()
+    app.include_router(build_sign_ins_router(agents.service.sign_ins))
+    agents.mark("old")
+    agents.shows(agents.start(), "signed out")
+    with TestClient(app) as client:
+        assert client.post("/api/sign-ins/codex/try-again").json()["may_try"]
+        assert client.post("/api/sign-ins/other/try-again").status_code == 404
+    agents.shows(agents.start(), "signed out")
+
+    SignIns(agents.service.host, agents.sign_ins, ["codex"]).read_marks()
+
+    assert not agents.known().may_try
+
+
+def test_try_again_during_a_running_try_counts_for_the_next_one(agents: Agents) -> None:
+    agents.shows(agents.start(), "signed out")
+    agents.service.sign_ins.try_again("codex")
+    running = agents.start()
+
+    agents.service.sign_ins.try_again("codex")
+    agents.shows(running, "signed out")
+
+    assert agents.known().may_try
 
 
 def test_no_agent_starts_before_an_earlier_sign_in_is_saved(
@@ -223,14 +251,16 @@ def test_agents_that_already_run_during_the_update_keep_their_order(
     newer, older = agents.start(), agents.start()
     agents.shows(newer, "wait")
     agents.service.reply(newer.id, open_question(agents.service, newer.id), "Go on")
-    [migration] = (
+    migrations = sorted(
         path
         for folder in migration_directories()
-        for path in folder.glob("*_provider_sign_ins.sql")
+        for name in ("*_provider_sign_ins.sql", "*_sign_in_tries.sql")
+        for path in folder.glob(name)
     )
     with database.connect() as conn:
         conn.executescript("DROP TABLE agent_starts; DROP TABLE provider_sign_ins;")
-        conn.executescript(migration.read_text(encoding="utf-8"))
+        for migration in migrations:
+            conn.executescript(migration.read_text(encoding="utf-8"))
 
     agents.shows(newer, "signed out")
     assert agents.shows(older, "progress").is_signed_out

@@ -16,6 +16,7 @@ export type ListedState =
 export type ListedReason =
   | { kind: 'usage_limit'; resume_at: string }
   | { kind: 'node_unavailable' | 'no_connection' | 'cancelling' }
+  | { kind: 'signed_out'; provider: string }
   | { kind: 'retrying'; resume_at: string; error: string }
   | { kind: 'session_failed'; error: string | null }
   | { kind: 'profile_unreadable'; error: string }

@@ -8,13 +8,11 @@ import { useBoardsStore } from '@/store/boards';
 import { BoardsManagerBot } from '@/features/boards-manager/BoardsManagerBot';
 import { DocsManagerBot } from '@/features/docs-manager/DocsManagerBot';
 import { GeneralManagerBot } from '@/features/general-manager/GeneralManagerBot';
-import { InboxManagerBot } from '@/features/inbox-manager/InboxManagerBot';
-import { KnowledgeManagerBot } from '@/features/knowledge-manager/KnowledgeManagerBot';
+import { NotesManagerBot } from '@/features/notes-manager/NotesManagerBot';
 import { PreventionManagerBot } from '@/features/prevention-manager/PreventionManagerBot';
 import { NotificationSounds } from '@/features/notification-sounds/NotificationSounds';
 import { ProjectFilterBar } from '@/features/project-filter/ProjectFilterBar';
 import { iconLabel, projectIcon } from '@/features/projects/ProjectIconPicker';
-import { QuickCaptureForm } from '@/features/quick-capture/QuickCaptureForm';
 import { AppShell } from '@/features/app-shell/AppShell';
 import { MapLink } from '@/features/app-shell/MapLink';
 import { DockMark } from '@/ui';
@@ -29,7 +27,6 @@ import { MANAGER_LANGUAGES, type OwnPage } from '@/domain/managers';
 import { useManagersStore } from '@/store/managers';
 import { useProjectsStore } from '@/store/projects';
 import { useLimitsStore } from '@/store/limits';
-import { useInboxStore } from '@/store/inbox';
 
 export function PrototypeApp() {
   return (
@@ -58,7 +55,7 @@ function mainClass(route: PrototypeRoute): string {
   if (route.page === 'blind-tests' && route.view === 'test') {
     return 'w-full p-3 max-sm:mb-8 sm:h-full lg:p-5';
   }
-  if (route.page === 'knowledge') {
+  if (route.page === 'notes') {
     return 'mx-auto h-full w-full max-w-[1500px] p-3 lg:px-6 lg:py-4';
   }
   if (route.page === 'boards') {
@@ -71,7 +68,6 @@ function PrototypeShell() {
   const { projects, selectedProjectIds, selectOnlyProject, selectAllProjects } = useProjectsStore();
   const { limits } = useLimitsStore();
   const { language } = useManagersStore();
-  const { captureToInbox } = useInboxStore();
   const { route, navigate, replace, pages } = useRoutes();
   const activeProject = selectedProjectIds.length === 1 ? projects.find(({ id }) => id === selectedProjectIds[0]) : undefined;
   const navGroups = useNavGroups(route);
@@ -110,7 +106,6 @@ function PrototypeShell() {
           }
         }
         mapLinks={BUILT_ALONE ? undefined : <PrototypeLinks />}
-        inbox={<QuickCaptureForm onCapture={captureToInbox} />}
         tools={
           <>
             <ProjectFilterBar
@@ -171,14 +166,12 @@ function PageManagerBot({ route }: { route: PrototypeRoute }) {
     case 'sessions':
     case 'run':
       return <AgentsManagerBot activeRunId={route.runId} />;
-    case 'attention':
-      return <InboxManagerBot />;
     case 'issues':
       return <PreventionManagerBot />;
     case 'docs':
       return <DocsManagerBot address={route} />;
-    case 'knowledge':
-      return <KnowledgeManagerBot activeNoteId={route.noteId} />;
+    case 'notes':
+      return <NotesManagerBot activeNoteId={route.noteId} />;
     default:
       return hasOwnChat(route) ? null : <GeneralManagerBot />;
   }

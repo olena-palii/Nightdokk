@@ -6,7 +6,6 @@ import {
   Bug,
   ChartColumn,
   CodeXml,
-  Download,
   Eye,
   EyeOff,
   FilePen,
@@ -14,7 +13,6 @@ import {
   FlaskConical,
   Folder,
   ListChecks,
-  Mail,
   Map as MapIcon,
   Moon,
   Settings,
@@ -28,11 +26,10 @@ import {
 } from 'lucide-react';
 
 const ICONS = {
-  knowledge: BookOpen,
+  notes: BookOpen,
   managers: BriefcaseBusiness,
   docs: Files,
   designs: FilePen,
-  inbox: Mail,
   agents: Bot,
   sessions: SquareTerminal,
   stages: Workflow,
@@ -47,7 +44,6 @@ const ICONS = {
   sun: Sun,
   moon: Moon,
   map: MapIcon,
-  capture: Download,
   work: CodeXml,
   checks: ListChecks,
   agent_review: Eye,

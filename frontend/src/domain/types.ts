@@ -53,7 +53,6 @@ export interface PrototypeProject {
   key: string;
   repoPath: string;
   worktreesRoot: string;
-  vaultFolder: string;
   paletteId: PaletteId | null;
 }
 
@@ -330,16 +329,6 @@ export interface Run {
   review: RunReviewReport;
 }
 
-export const inboxTargets = ['task', 'note', 'issue', 'idea'] as const;
-export type InboxTarget = (typeof inboxTargets)[number];
-
-export type InboxConversion = { text: string; place: string; images: number } & (
-  | { target: 'task'; boardId: string }
-  | { target: 'note'; noteId: string }
-  | { target: 'issue'; issueId: string }
-  | { target: 'idea'; designId: string }
-);
-
 export const soundEvents = ['request', 'ready', 'limit'] as const;
 export type SoundEvent = (typeof soundEvents)[number];
 
@@ -348,30 +337,10 @@ export interface SoundSettings {
   volume: number;
 }
 
-export interface InboxImage {
-  id: string;
-  name: string;
-  url: string;
-}
-
-export interface InboxItem {
-  id: string;
-  text: string;
-  projectId: string | null;
-  createdMinAgo: number;
-  images?: readonly InboxImage[];
-}
-
 export const boardColumns = ['backlog', 'ready', 'doing', 'review', 'done'] as const;
 export type BoardColumn = (typeof boardColumns)[number];
 
-export interface Board {
-  id: string;
-  key: string;
-  projectId: string;
-  name: string;
-  archived?: boolean;
-}
+export type { Board } from './board';
 
 export interface DescriptionVersion {
   text: string;
@@ -386,7 +355,6 @@ export interface Ticket {
   title: string;
   versions?: readonly DescriptionVersion[];
   files?: readonly File[];
-  images?: readonly InboxImage[];
   comments?: readonly TaskComment[];
   relatedTo?: readonly string[];
   history?: readonly StatusChange[];
@@ -448,19 +416,16 @@ export interface BoardChatMessage {
   text: string;
 }
 
-export interface KnowledgeNote {
-  images?: readonly InboxImage[];
+export interface Note {
   id: string;
   path: string;
   title: string;
-  projectId: string | null;
   properties: NoteProperties;
   body: string;
   runIds: readonly string[];
 }
 
 export interface IssueRecord {
-  images?: readonly InboxImage[];
   source: 'agent' | 'review';
   id: string;
   key: string;
@@ -487,14 +452,13 @@ export {
   type FocusMetric,
 } from './experiment';
 
-export type NodeHealth = 'online' | 'offline' | 'unknown';
-
+export type { NodeHealth } from './nodeHealth';
 export interface ProviderLimit {
   provider: ProviderId;
   windows: { kind: '5h' | '7d'; remainingPct: number; resetsIn?: string }[] | null;
   reachedResetsIn?: string;
+  signIn?: 'missing' | 'trying';
 }
-
 export type { AgentTelemetry, SkillInvocation, SkillInvocations } from './runInsights';
 export type AgentSession = SessionRecord<StreamEvent>;
 export type { SessionOfRun } from './sessionTypes';

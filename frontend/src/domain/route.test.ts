@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agentsRoute, formatRoute, INBOX_ROUTE, parseRoute, sessionsRoute, type PrototypeRoute } from './route';
+import { agentsRoute, formatRoute, parseRoute, sessionsRoute, type PrototypeRoute } from './route';
 
 const ROUTES: readonly [address: string, route: PrototypeRoute][] = [
   ['#/agents/requests', agentsRoute('requests')],
@@ -7,7 +7,6 @@ const ROUTES: readonly [address: string, route: PrototypeRoute][] = [
   ['#/agents/ready/run-103/report', { page: 'agents', tab: 'ready', runId: 'run-103', detailTab: 'report' }],
   ['#/sessions/active', sessionsRoute('active')],
   ['#/sessions/archived/session-57/chat', sessionsRoute('archived', 'session-57')],
-  ['#/inbox', INBOX_ROUTE],
   ['#/stages', { page: 'stages', stageKey: null }],
   ['#/manager-setup', { page: 'manager-setup', profile: null }],
   ['#/stages/profile/Low%20cost', { page: 'stages', stageKey: null, profile: 'Low cost' }],
@@ -41,6 +40,8 @@ describe('routes', () => {
     ['#/agents/sessions/run-104/effort', '#/sessions/active/run-104/effort'],
     ['#/agents/sessions/run-104/overview/plan', '#/sessions/active/run-104/plan'],
     ['#/run/run-104/overview/plan', '#/run/run-104/plan'],
+    ['#/knowledge', '#/notes'],
+    ['#/knowledge/note-3', '#/notes/note-3'],
   ])('reads the old address %s as %s', (old, now) => {
     expect(formatRoute(parseRoute(old))).toBe(now);
   });

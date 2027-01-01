@@ -15,7 +15,7 @@ function press(key: string, target: Element = document.body) {
 
 describe('useReadingModeState', () => {
   it('starts in normal mode and switches on and off', () => {
-    const { result } = renderHook(() => useReadingModeState('knowledge'));
+    const { result } = renderHook(() => useReadingModeState('notes'));
     expect(result.current.reading).toBe(false);
     act(() => result.current.setReading(true));
     expect(result.current.reading).toBe(true);
@@ -26,33 +26,33 @@ describe('useReadingModeState', () => {
   });
 
   it('is kept for the tab, so a reload of the same page stays in reading mode', () => {
-    const first = renderHook(() => useReadingModeState('knowledge'));
+    const first = renderHook(() => useReadingModeState('notes'));
     act(() => first.result.current.setReading(true));
     first.unmount();
-    const reloaded = renderHook(() => useReadingModeState('knowledge'));
+    const reloaded = renderHook(() => useReadingModeState('notes'));
     expect(reloaded.result.current.reading).toBe(true);
     expect(reloaded.result.current.moved).toBe(false);
   });
 
   it('ends when the reader leaves the page, and does not come back on return', () => {
-    const { result, rerender } = renderHook(({ page }) => useReadingModeState(page), { initialProps: { page: 'knowledge' } });
+    const { result, rerender } = renderHook(({ page }) => useReadingModeState(page), { initialProps: { page: 'notes' } });
     act(() => result.current.setReading(true));
     rerender({ page: 'agents' });
     expect(result.current.reading).toBe(false);
-    rerender({ page: 'knowledge' });
+    rerender({ page: 'notes' });
     expect(result.current.reading).toBe(false);
     expect(window.sessionStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 
   it('ignores a value stored for another page', () => {
     window.sessionStorage.setItem(STORAGE_KEY, 'boards');
-    const { result } = renderHook(() => useReadingModeState('knowledge'));
+    const { result } = renderHook(() => useReadingModeState('notes'));
     expect(result.current.reading).toBe(false);
   });
 
   it('leaves reading mode on Escape, after what is open above it, even when that was opened first', () => {
     const manager = renderHook(() => useOverlay(true, () => undefined));
-    const { result } = renderHook(() => useReadingModeState('knowledge'));
+    const { result } = renderHook(() => useReadingModeState('notes'));
     act(() => result.current.setReading(true));
     press('Enter');
     press('Escape');
@@ -63,7 +63,7 @@ describe('useReadingModeState', () => {
   });
 
   it('leaves Escape to a field that is being edited', () => {
-    const { result } = renderHook(() => useReadingModeState('knowledge'));
+    const { result } = renderHook(() => useReadingModeState('notes'));
     const field = document.body.appendChild(document.createElement('input'));
     act(() => result.current.setReading(true));
     press('Escape', field);

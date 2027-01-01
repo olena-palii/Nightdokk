@@ -1,15 +1,17 @@
+import { announceSilence } from '@/api/answers';
 import { NoAnswerError } from '@/api/client';
-import { announceSilence, explainNoAnswer } from './silence';
+import { nightdokkAnswers } from './silence';
 
 const ANSWER_MS = 8_000;
 
 interface Reading<T> {
   read: (signal: AbortSignal) => Promise<T>;
   everyMs: number | null;
+  answerMs?: number;
+  readsAgainWithAll?: boolean;
   isFinal?: ((data: T) => boolean) | undefined;
   onData: (data: T) => void;
   onProblem: (problem: unknown) => void;
-  explain?: (problem: unknown) => unknown;
 }
 
 export interface FreshData {
@@ -18,26 +20,61 @@ export interface FreshData {
   stop: () => void;
 }
 
-const kept = new Set<FreshData>();
+const kept = new Set<() => void>();
 
 export function readAllAgain() {
-  for (const fresh of kept) fresh.readAgain();
+  for (const recover of kept) recover();
+}
+
+function explained(onProblem: (problem: unknown) => void) {
+  let round = 0;
+  let ownProblem: Error | null = null;
+
+  const settle = () => {
+    round += 1;
+    ownProblem = null;
+  };
+
+  const explain = async (problem: NoAnswerError) => {
+    round += 1;
+    const asked = round;
+    const answers = await nightdokkAnswers();
+    if (asked !== round) return;
+    ownProblem = answers ? new Error('The answer took too long or was cut off') : null;
+    if (!answers) announceSilence();
+    onProblem(ownProblem ?? problem);
+  };
+
+  const showProblem = (problem: unknown) => {
+    if (problem instanceof NoAnswerError) {
+      onProblem(ownProblem ?? problem);
+      void explain(problem);
+    } else {
+      settle();
+      onProblem(problem);
+    }
+  };
+
+  return { showProblem, settle };
 }
 
 export function keepFresh<T>({
   read,
   everyMs,
+  answerMs = ANSWER_MS,
+  readsAgainWithAll = true,
   isFinal = () => false,
   onData,
   onProblem,
-  explain = explainNoAnswer,
 }: Reading<T>): FreshData {
   let current: AbortController | null = null;
   let answerTimer: ReturnType<typeof setTimeout> | undefined;
   let nextTimer: ReturnType<typeof setTimeout> | undefined;
   let overdue = false;
+  let isRecovering = false;
   let stopped = false;
   let waiting: (() => void)[] = [];
+  const { showProblem, settle } = explained(onProblem);
 
   const tellWaiting = () => {
     for (const tell of waiting) tell();
@@ -45,6 +82,7 @@ export function keepFresh<T>({
   };
 
   const drop = () => {
+    settle();
     clearTimeout(answerTimer);
     clearTimeout(nextTimer);
     current?.abort();
@@ -52,7 +90,8 @@ export function keepFresh<T>({
     overdue = false;
   };
 
-  const ask = () => {
+  const ask = (recovering = false) => {
+    isRecovering = recovering;
     const request = new AbortController();
     current = request;
     overdue = false;
@@ -64,17 +103,6 @@ export function keepFresh<T>({
       tellWaiting();
       if (overdue) ask();
     };
-    let failed = false;
-    const fail = async (reason: unknown) => {
-      if (failed || current !== request) return;
-      failed = true;
-      clearTimeout(answerTimer);
-      const problem = await explain(reason);
-      finish(() => {
-        if (problem instanceof NoAnswerError) announceSilence();
-        onProblem(problem);
-      });
-    };
     if (everyMs !== null) {
       nextTimer = setTimeout(() => {
         if (current === null) ask();
@@ -84,19 +112,29 @@ export function keepFresh<T>({
     answerTimer = setTimeout(() => {
       const problem = new NoAnswerError();
       request.abort(problem);
-      void fail(problem);
-    }, ANSWER_MS);
+      finish(() => showProblem(problem));
+    }, answerMs);
     read(request.signal).then(
       (data) =>
         finish(() => {
+          settle();
           if (isFinal(data)) {
             clearTimeout(nextTimer);
             overdue = false;
           }
           onData(data);
         }),
-      (problem: unknown) => void fail(problem),
+      (problem: unknown) => finish(() => showProblem(problem)),
     );
+  };
+
+  const recover = () => {
+    if (current !== null && isRecovering) {
+      overdue = true;
+      return;
+    }
+    drop();
+    ask(true);
   };
 
   const fresh: FreshData = {
@@ -108,12 +146,12 @@ export function keepFresh<T>({
     nextAnswer: () => (stopped ? Promise.resolve() : new Promise((resolve) => waiting.push(resolve))),
     stop: () => {
       stopped = true;
-      kept.delete(fresh);
+      kept.delete(recover);
       drop();
       tellWaiting();
     },
   };
-  kept.add(fresh);
+  if (readsAgainWithAll) kept.add(recover);
   ask();
   return fresh;
 }

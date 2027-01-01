@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/test';
 import { laptop, phone } from './screens';
 
 const PAGES = [
-  '#/inbox',
   '#/agents/requests',
   '#/agents/orchestrators/run-110/chat',
   '#/agents/orchestrators/run-110/overview',
@@ -27,7 +26,7 @@ const PAGES = [
   '#/blind-tests',
   '#/blind-tests/new',
   '#/blind-tests/bt-1',
-  '#/knowledge',
+  '#/notes',
   '#/settings',
 ] as const;
 

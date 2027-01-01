@@ -167,8 +167,16 @@ def hold_for_connection(session: Session, error: str, now: datetime) -> Hold | F
     return Hold(now + delay, waiting)
 
 
+def hold_for_sign_in(session: Session, error: str, now: datetime) -> Hold:
+    problem = ResumeProblem(kind="signed_out", error=error)
+    return Hold(now, session.recovery.validated_copy(problem=problem))
+
+
 def without_connection(session: Session, error: str) -> Session:
-    problem = ResumeProblem(kind="no_connection", error=error)
+    return with_problem(session, ResumeProblem(kind="no_connection", error=error))
+
+
+def with_problem(session: Session, problem: ResumeProblem) -> Session:
     return session.validated_copy(recovery=session.recovery.validated_copy(problem=problem))
 
 

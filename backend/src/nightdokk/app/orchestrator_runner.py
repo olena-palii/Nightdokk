@@ -1,7 +1,7 @@
 import hashlib
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import partial
 from threading import RLock
 from uuid import UUID, uuid4
@@ -29,12 +29,10 @@ from nightdokk.core.models import (
 from nightdokk.core.next_move import (
     AskForApproval,
     Cancel,
-    ChecksFailed,
     Complete,
     Fail,
     Follow,
     MoveFacts,
-    ReturnReason,
     SettledMove,
     StartWork,
     Wait,
@@ -42,13 +40,14 @@ from nightdokk.core.next_move import (
     next_move,
 )
 from nightdokk.core.ports import (
-    OrchestratorRepositoryPort,
     ProjectRepositoryPort,
     SnapshotRepositoryPort,
 )
 from nightdokk.core.queue_holds import QueueHold
 from nightdokk.core.run_capacity import free_places
+from nightdokk.core.run_ports import OrchestratorRepositoryPort
 from nightdokk.core.run_profile import WORK_STEP, RunProfile
+from nightdokk.core.run_returns import ChecksFailed, ReturnReason, run_return
 from nightdokk.core.run_stages import (
     refused_prompt,
     rework_prompt,
@@ -89,6 +88,7 @@ class _WorkStart:
     source_ref: str
     source: CloneSource | SharedWorkspace | None
     needs_graphics: bool = False
+    session_id: UUID = field(default_factory=uuid4)
 
 
 class OrchestratorRunner:
@@ -209,12 +209,13 @@ class OrchestratorRunner:
         for run in queued:
             try:
                 profile = read_profile(self._snapshots, run)
-                if round_.is_held(profile.provider):
+                start = self._first_start(run, profile)
+                if round_.is_held(profile.provider, start.session_id):
                     continue
                 if not self._execution.is_available():
                     round_.holds.clear()
                     break
-                self._launch(run, profile, self._first_start(run, profile))
+                self._launch(run, profile, start)
             except _START_ERRORS as exc:
                 self._fail_unstarted(run, exc)
                 continue
@@ -250,10 +251,9 @@ class OrchestratorRunner:
         self, run: OrchestratorRun, profile: RunProfile, start: _WorkStart
     ) -> OrchestratorRun:
         step_id = run.current_step_id or WORK_STEP
-        identifier = uuid4()
         now = self._clock.now()
         session = Session(
-            id=identifier,
+            id=start.session_id,
             node_id=run.node_id,
             project_id=run.project_id,
             snapshot_id=run.snapshot_id,
@@ -322,16 +322,15 @@ class OrchestratorRunner:
             return run
         if move.reason is None:
             return self._start_lost_work(run)
-        return self._start_again(run, move.reason, attempts[-1])
+        return self._start_again(run, move.reason, facts.returns, attempts[-1])
 
     def _facts(self, run: OrchestratorRun, attempts: list[Session]) -> MoveFacts:
         step_id = run.current_step_id or WORK_STEP
         if not attempts:
             return MoveFacts(run.state, step_id, None)
         last = attempts[-1]
-        link = OrchestratorLink(run_id=run.id, step_id=step_id)
-        rounds = sum(attempt.orchestrator == link for attempt in attempts)
-        facts = MoveFacts(run.state, step_id, WorkFacts(last.state), rounds)
+        returns = self._runs.count_returns(run.id)
+        facts = MoveFacts(run.state, step_id, WorkFacts(last.state), returns)
         if last.state not in TERMINAL_STATES:
             return facts
         if last.branch_fetch is None and self._may_still_run(last.id):
@@ -382,13 +381,15 @@ class OrchestratorRunner:
     def _start_lost_work(self, run: OrchestratorRun) -> OrchestratorRun:
         try:
             profile = read_profile(self._snapshots, run)
+            if not self._sessions.sign_ins.may_start(profile.provider, None):
+                return self._state(run, OrchestratorRunState.QUEUED, run.current_step_id)
             return self._launch(run, profile, self._first_start(run, profile))
         except _START_ERRORS as exc:
             self._fail_unstarted(run, exc)
             return self._runs.get_run(run.id)
 
     def _start_again(
-        self, run: OrchestratorRun, reason: ReturnReason, previous: Session
+        self, run: OrchestratorRun, reason: ReturnReason, returns: int, previous: Session
     ) -> OrchestratorRun:
         profile = read_profile(self._snapshots, run)
         if isinstance(reason, ChecksFailed):
@@ -398,6 +399,10 @@ class OrchestratorRunner:
             prompt = refused_prompt(profile.prompt, reason.report)
         workspace = self._sessions.host.storage.workspace(previous)
         stage = partial(copy_artifacts, self._sessions.artifact_directory(previous.id))
-        source = SharedWorkspace(stage)
+
+        def save_return(session: Session) -> None:
+            self._runs.add_return(run_return(reason, returns + 1, session))
+
+        source = SharedWorkspace(stage, save_return)
         start = _WorkStart(prompt, str(workspace), source, previous.needs_graphics)
         return self._launch(run, profile, start)

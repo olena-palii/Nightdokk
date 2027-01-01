@@ -7,7 +7,7 @@ for (const [name, screen, shown] of [
 ] as const) {
   test(`the footer of ${name} the short limits beside the node status`, async ({ page }) => {
     await page.setViewportSize(screen);
-    await page.goto('/prototype.html#/inbox');
+    await page.goto('/prototype.html#/projects');
     const button = page.getByRole('button', { name: 'Show provider limits' });
     await expect(button.getByText('Online')).toBeVisible();
     await expect(button.getByTitle('claude')).toBeVisible({ visible: shown });

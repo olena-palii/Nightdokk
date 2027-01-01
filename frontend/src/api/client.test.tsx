@@ -2,6 +2,7 @@ import { act, render, screen, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { useEventStream } from '@/hooks/useEventStream';
+import { onConnection } from './answers';
 import { api } from './client';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -13,6 +14,20 @@ test('reports the HTTP status and validation messages', async () => {
     status: 422,
     message: 'Field required',
   });
+});
+
+test('tells that Nightdokk answered also after an action and a refusal, but not without an answer', async () => {
+  const heard = vi.fn();
+  const stopListening = onConnection(heard);
+  const fetched = vi.fn().mockRejectedValueOnce(new TypeError('Load failed'));
+  vi.stubGlobal('fetch', fetched);
+  await expect(api.changeBackupSettings({ auto_backup: true })).rejects.toThrow('Nightdokk does not answer');
+  expect(heard).not.toHaveBeenCalled();
+  fetched.mockResolvedValueOnce(new Response('{}')).mockResolvedValueOnce(new Response('{}', { status: 409 }));
+  await api.changeBackupSettings({ auto_backup: true });
+  await expect(api.changeBackupSettings({ auto_backup: true })).rejects.toThrow();
+  expect(heard.mock.calls).toEqual([[false], [false]]);
+  stopListening();
 });
 
 const issue = { title: 'Slow test', details: '', priority: 'P1', tags: ['ci'], process_cause: null } as const;

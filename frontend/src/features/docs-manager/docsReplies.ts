@@ -1,6 +1,6 @@
 import { diffCounts, lineDiff } from '@/domain/lineDiff';
 import type { ProjectDoc } from '@/domain/projectDocs';
-import { keyPoints } from '@/features/knowledge-manager/knowledgeReplies';
+import { keyPoints } from '@/features/notes-manager/notesReplies';
 import { firstReply, mentions, readPrompt, type ReplyRule } from '@/features/manager-chat/replyRules';
 
 export interface DocsContext {

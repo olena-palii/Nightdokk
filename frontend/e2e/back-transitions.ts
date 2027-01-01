@@ -71,10 +71,10 @@ export const backTransitions: Transition[] = [
   { from: 'stages', leave: link('autonomous'), to: 'library', back: SETUP },
   { from: 'stages/profile/Low%20cost', leave: button(/^Coordinator/), to: 'stages', back: SETUP },
   {
-    from: 'knowledge/note-1',
+    from: 'notes/note-7',
     leave: (page) => page.getByRole('list', { name: 'Attached runs' }).getByRole('button').first(),
     to: 'run',
-    back: 'Knowledge',
+    back: 'Notes',
   },
   { from: 'stages/implement', leave: link(/^View agent: coder/), to: 'library', back: 'Agent setup' },
   {

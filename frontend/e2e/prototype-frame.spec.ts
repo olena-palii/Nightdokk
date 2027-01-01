@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/test';
 import { laptop, monitor, phone, screens, tabletLandscape, tabletPortrait } from './screens';
 
 const PAGES = [
-  '#/inbox',
   '#/agents/requests',
   '#/agents/orchestrators',
   '#/sessions/active',
@@ -17,7 +16,7 @@ const PAGES = [
   '#/statistics/profiles',
   '#/experiments',
   '#/blind-tests',
-  '#/knowledge',
+  '#/notes',
   '#/settings',
 ] as const;
 
@@ -111,7 +110,7 @@ for (const { width, height } of screens) {
 for (const { route, opener, title } of [
   { route: 'agents/orchestrators', opener: 'Create new', title: 'Create new' },
   { route: 'experiments', opener: 'Create experiment', title: 'Create Experiment' },
-  { route: 'knowledge', opener: 'New note', title: 'New note' },
+  { route: 'notes', opener: 'New note', title: 'New note' },
   { route: 'issues/issues', opener: 'Edit OA-10', title: 'Edit OA-10' },
 ]) {
   test(`the ${title} dialog shows its whole title and close button on a phone`, async ({ page }) => {
@@ -132,7 +131,7 @@ for (const { route, opener, title } of [
 
 test('a phone page keeps at least 55% of the height for its content', async ({ page }) => {
   await page.setViewportSize(phone);
-  for (const hash of ['#/inbox', '#/projects', '#/statistics/overview', '#/agents/orchestrators', '#/boards', '#/settings']) {
+  for (const hash of ['#/projects', '#/statistics/overview', '#/agents/orchestrators', '#/boards', '#/settings']) {
     await page.goto(`/prototype.html${hash}`);
     const box = await page.locator('.workspace-scroll:visible').boundingBox();
     expect((box?.height ?? 0) / phone.height, hash).toBeGreaterThanOrEqual(0.55);
@@ -158,7 +157,7 @@ test('the limits and the node status keep their place from page to page, with or
 
 test('in reading mode the floating launcher leaves the book frame alone on a laptop', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/knowledge');
+  await page.goto('/prototype.html#/notes');
   await page.getByRole('button', { name: 'Expand' }).last().click();
   await expect(page.locator('.shift-mast')).toBeHidden();
   const launcher = await page.getByRole('button', { name: 'Open Statement import · Manager' }).boundingBox();
@@ -168,7 +167,7 @@ test('in reading mode the floating launcher leaves the book frame alone on a lap
 
 test('Boards All tasks keeps the column headings in view while the page scrolls', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/boards');
+  await page.goto('/prototype.html#/boards/brd-1');
   await page.getByRole('button', { name: 'Status', exact: true }).click();
   const heading = page.getByRole('region', { name: 'All tasks Waiting' }).locator('header');
   const scroller = page.locator('.workspace-scroll:visible');

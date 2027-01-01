@@ -25,7 +25,7 @@ const actions: Record<string, (stores: Stores, choice: number) => void> = {
   addManager: ({ addManager, boards, managers }, choice) => {
     const board = pick(boards, choice);
     const add = () => addManager({ name: `Manager ${String(managers.length)}`, goal: '', projectId: board.projectId, boardId: board.id });
-    if (board.archived || managers.some(({ boardId }) => boardId === board.id)) expect(add).toThrow(board.key);
+    if (board.archived || board.small || managers.some(({ boardId }) => boardId === board.id)) expect(add).toThrow(board.key);
     else add();
   },
   archiveManager: ({ archiveManager, managers }, choice) => {

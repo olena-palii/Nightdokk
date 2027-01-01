@@ -21,7 +21,7 @@ async function topAt(page: Page, selector: string) {
 
 test('only P0 and P1 tasks show their priority in the danger colour on a board', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/boards');
+  await page.goto('/prototype.html#/boards/brd-1');
   const pickers = page.getByRole('combobox', { name: /^Priority of/ });
   await expect(pickers).toHaveCount(25);
   const marked = await pickers.evaluateAll((items) =>
@@ -69,7 +69,7 @@ test('a long dropdown reopens with the chosen option in view', async ({ page }) 
 
 test('the Workspace map is drawn above the open manager window', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/knowledge');
+  await page.goto('/prototype.html#/notes');
   await page.getByRole('button', { name: 'Open Statement import · Manager' }).click();
   await page.getByRole('button', { name: 'Workspace map' }).click();
   expect(await topAt(page, '.port-map')).toEqual([]);
@@ -77,7 +77,7 @@ test('the Workspace map is drawn above the open manager window', async ({ page }
 
 test('a widened manager window keeps its resize handle on screen, also after the viewport shrinks', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/knowledge');
+  await page.goto('/prototype.html#/notes');
   await page.getByRole('button', { name: 'Open Statement import · Manager' }).click();
   const handle = page.getByRole('button', { name: 'Resize Statement import · Manager' });
   await handle.focus();

@@ -6,7 +6,6 @@ import { initialFullTab } from '@/features/agents/RunSections';
 import type { DetailTab } from '@/domain/detailTabs';
 import { AgentsView } from '@/features/agents/AgentsView';
 import { SessionsView } from '@/features/sessions/SessionsView';
-import { InboxView } from '@/features/attention/InboxView';
 import { BoardsView } from '@/features/boards/BoardsView';
 import { DesignsView } from '@/features/designs/DesignsView';
 import { ExperimentsView } from '@/features/experiments/ExperimentsView';
@@ -15,7 +14,7 @@ import { IssuesView } from '@/features/issues/IssuesView';
 import { LoopLinksProvider, type LoopLinks } from '@/features/loop-links/loopLinks';
 import { experimentStartingToday } from '@/domain/experiment';
 import { agents } from '@/features/definition-link/definitions';
-import { KnowledgeView } from '@/features/knowledge/KnowledgeView';
+import { NotesView } from '@/features/notes/NotesView';
 import { StatisticsView } from '@/features/statistics/StatisticsView';
 import { ManagerFullView } from '@/features/manager-details/ManagerDetails';
 import { ManagerProfilesView } from '@/features/manager-profiles/ManagerProfilesView';
@@ -25,7 +24,6 @@ import { ProjectDocsView } from '@/features/project-docs/ProjectDocsView';
 import { ProjectsView } from '@/features/projects/ProjectsView';
 import { SettingsView } from '@/features/settings/SettingsView';
 import { routeLabel, sessionsRoute, statisticsRoute, type PrototypeRoute } from '@/domain/route';
-import type { InboxConversion } from '@/domain/types';
 import { TaskPage } from '@/features/task-page/TaskPage';
 import type { RunFileTarget } from '@/features/task-card/TaskCard';
 import { BackRow, EmptyState, PageHeader, SPLIT_ROOM, useMediaQuery } from '@/ui';
@@ -51,26 +49,6 @@ interface PageNavigation extends Navigation {
 type RouteOfPage = { [R in PrototypeRoute as R['page']]: R };
 type Page = keyof RouteOfPage;
 type PageProps<P extends Page> = { route: RouteOfPage[P]; nav: PageNavigation };
-
-function openConversion(conversion: InboxConversion, navigate: Navigation['navigate']) {
-  switch (conversion.target) {
-    case 'task':
-      navigate({ page: 'boards', boardId: conversion.boardId });
-      return;
-    case 'note':
-      navigate({ page: 'knowledge', noteId: conversion.noteId });
-      return;
-    case 'issue':
-      navigate({ page: 'issues', tab: 'issues' });
-      return;
-    case 'idea':
-      navigate({ page: 'designs', designId: conversion.designId });
-  }
-}
-
-function AttentionPage({ nav: { navigate } }: PageProps<'attention'>) {
-  return <InboxView onOpenConversion={(conversion) => openConversion(conversion, navigate)} />;
-}
 
 function useRunListProps<R extends RouteOfPage['agents' | 'sessions']>(route: R, { navigate, backRoute, defaultTab }: PageNavigation) {
   const besideList = useMediaQuery(SPLIT_ROOM);
@@ -285,8 +263,8 @@ function BoardTaskPage({ route, nav }: PageProps<'task'>) {
   return <TaskPage taskId={route.taskId} backLabel={routeLabel(nav.backRoute)} onBack={nav.goBack} onOpenRun={openTaskRun(nav)} />;
 }
 
-function KnowledgePage({ route, nav: { navigate, openRunById } }: PageProps<'knowledge'>) {
-  return <KnowledgeView noteId={route.noteId} onSelectNote={(noteId) => navigate({ page: 'knowledge', noteId })} onOpenRun={openRunById} />;
+function NotesPage({ route, nav: { navigate, openRunById } }: PageProps<'notes'>) {
+  return <NotesView noteId={route.noteId} onSelectNote={(noteId) => navigate({ page: 'notes', noteId })} onOpenRun={openRunById} />;
 }
 
 function DesignsPage({ route, nav: { navigate, backRoute, goBack } }: PageProps<'designs'>) {
@@ -345,7 +323,6 @@ function ExperimentsPage({ route, nav: { navigate, backRoute, goBack } }: PagePr
 }
 
 const PAGES: { [P in Page]: (props: PageProps<P>) => ReactNode } = {
-  attention: AttentionPage,
   agents: AgentsPage,
   sessions: SessionsPage,
   run: RunPage,
@@ -359,7 +336,7 @@ const PAGES: { [P in Page]: (props: PageProps<P>) => ReactNode } = {
   statistics: StatisticsRoutePage,
   boards: BoardsPage,
   task: BoardTaskPage,
-  knowledge: KnowledgePage,
+  notes: NotesPage,
   designs: DesignsPage,
   experiments: ExperimentsPage,
   issues: IssuesPage,

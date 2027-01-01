@@ -27,7 +27,7 @@ describe('the chat with a manager', () => {
   });
 
   it('keeps the chosen manager and the conversation on another page', () => {
-    open('#/inbox');
+    open('#/statistics');
     press('Open Statement import · Manager');
     pick('Manager to talk to', /^Run reliability/);
     askSuggested('Plan');
@@ -41,7 +41,7 @@ describe('the chat with a manager', () => {
   it('says the same about the manager in its chat as in the list, and keeps the author short', () => {
     open('#/managers');
     press('Run reliability');
-    fireEvent.click(pages().getByRole('button', { name: 'Knowledge' }));
+    fireEvent.click(pages().getByRole('button', { name: 'Notes' }));
     press('Open Run reliability · Manager');
     const picker = screen.getByRole('combobox', { name: 'Manager to talk to' });
     const caption = 'Run reliabilityFeature lead · Nightdokk';
@@ -52,7 +52,7 @@ describe('the chat with a manager', () => {
   });
 
   it('changes the emoji of the manager from the head of its chat, and leaves the list of managers closed', () => {
-    open('#/inbox');
+    open('#/statistics');
     press('Open Statement import · Manager');
     pick('Manager to talk to', /^Run reliability/);
     press('Change the emoji of Run reliability');
@@ -66,8 +66,30 @@ describe('the chat with a manager', () => {
     expect(emojisOf(screen.getByRole('option', { name: /^Statement import/ }))).toEqual(['🏦']);
   });
 
+  it('offers the lead of every project on any page and answers as that lead', () => {
+    open('#/statistics');
+    press('Open Statement import · Manager');
+    fireEvent.click(screen.getByRole('combobox', { name: 'Manager to talk to' }));
+    const leads = screen.getAllByRole('option', { name: /lead ?Project lead$/ });
+    expect(leads.map((option) => option.textContent.replace(/ ?lead ?Project lead$/, ''))).toEqual([
+      'Nightdokk',
+      'GrandCapital',
+      'OrbitAudio',
+    ]);
+    fireEvent.click(screen.getByRole('option', { name: /^Nightdokk lead ?Project lead$/ }));
+    const chat = () => within(screen.getByRole('dialog', { name: 'Nightdokk lead' }));
+    expect(chat().getByText('Project lead')).toBeInTheDocument();
+    press('Change the emoji of Nightdokk lead');
+    press('rocket launch start');
+    expect(emojisOf(screen.getByRole('button', { name: 'Open Nightdokk lead' }))).toEqual(['🚀']);
+    const field = chat().getByRole('textbox', { name: 'Ask Nightdokk lead' });
+    fireEvent.change(field, { target: { value: 'new goal: ship it' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(chat().getByText('Noted. Boards and managers are not built yet, so I only answer here.')).toBeInTheDocument();
+  });
+
   it('starts a new manager from the chat and talks to it', () => {
-    open('#/inbox');
+    open('#/statistics');
     press('Open Statement import · Manager');
     pick('Manager to talk to', 'New manager');
     const dialog = within(screen.getByRole('dialog', { name: 'New manager' }));
@@ -140,7 +162,7 @@ describe('the chat with a manager', () => {
     open('#/boards/brd-2');
     expect(screen.getByRole('button', { name: 'Open Statement import · Manager' })).toBeInTheDocument();
     fireEvent.click(within(screen.getByRole('group', { name: 'Project filter' })).getByRole('button', { name: 'OrbitAudio' }));
-    expect(screen.getByRole('button', { name: 'Open Notification chimes · Manager' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open OrbitAudio lead' })).toBeInTheDocument();
   });
 
   it('shows the news of a board only in the chat with its own manager', () => {

@@ -1,9 +1,9 @@
+import { announceAnswer } from './answers';
 import type { paths } from './schema';
 import type {
   BackupSettings,
   CreateSessionRequest,
   IssueDecision,
-  NewInboxItem,
   NewIssue,
   RemoteAccessChange,
   SessionState,
@@ -42,6 +42,7 @@ const orNoAnswer = (error: unknown): never => {
 
 async function answered(path: string, init?: RequestInit): Promise<{ body: unknown; at: number }> {
   const response = await fetch(path, init).catch(orNoAnswer);
+  announceAnswer();
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => undefined);
     const detail = typeof body === 'object' && body !== null && 'detail' in body ? body.detail : undefined;
@@ -157,19 +158,14 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }),
-  inbox: (signal: AbortSignal) => request<Get<'/api/inbox'>>('/api/inbox', { signal }),
-  captureToInbox: (body: NewInboxItem) =>
-    request<Post<'/api/inbox'>>('/api/inbox', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    }),
-  dismissInboxItem: (id: string) => request<Delete<'/api/inbox/{item_id}'>>(`/api/inbox/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   updates: (signal: AbortSignal) => request<Get<'/api/updates'>>('/api/updates', { signal }),
   checkForUpdates: (signal: AbortSignal) => request<Post<'/api/updates/check'>>('/api/updates/check', { method: 'POST', signal }),
   installation: (signal: AbortSignal) => request<Get<'/api/updates/installation'>>('/api/updates/installation', { signal }),
   startUpdate: (signal: AbortSignal) => request<Post<'/api/updates/installation'>>('/api/updates/installation', { method: 'POST', signal }),
   nodes: (signal?: AbortSignal) => answered('/api/nodes', { signal: signal ?? null }) as Timed<Get<'/api/nodes'>>,
+  signIns: (signal?: AbortSignal) => request<Get<'/api/sign-ins'>>('/api/sign-ins', { signal: signal ?? null }),
+  trySignInAgain: (provider: string) =>
+    request<Post<'/api/sign-ins/{provider}/try-again'>>(`/api/sign-ins/${encodeURIComponent(provider)}/try-again`, { method: 'POST' }),
   limits: (signal?: AbortSignal) => answered('/api/limits', { signal: signal ?? null }) as Timed<Get<'/api/limits'>>,
   projects: () => request<Get<'/api/projects'>>('/api/projects'),
   worktrees: (id: string) => request<Get<'/api/projects/{project_id}/worktrees'>>(`/api/projects/${encodeURIComponent(id)}/worktrees`),

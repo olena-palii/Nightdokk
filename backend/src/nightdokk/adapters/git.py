@@ -19,6 +19,25 @@ _NEVER_ASK = _NEVER_PROMPT | {
     "SSH_ASKPASS_REQUIRE": "never",
 }
 
+_ON_GITHUB = {
+    "GIT_CONFIG_GLOBAL": os.devnull,
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "GIT_GRAFT_FILE": os.devnull,
+    "GIT_NO_REPLACE_OBJECTS": "1",
+    "LC_ALL": "C",
+}
+
+_ON_GITHUB_SETTINGS = (
+    "advice.graftFileDeprecated=false",
+    "core.hooksPath=/dev/null",
+    "credential.helper=",
+    "credential.https://github.com.helper=!gh auth git-credential",
+    "protocol.ext.allow=never",
+    "push.followTags=false",
+    "push.gpgSign=false",
+    "push.recurseSubmodules=no",
+)
+
 _CHOOSES_REPOSITORY = {
     "GIT_ALTERNATE_OBJECT_DIRECTORIES",
     "GIT_COMMON_DIR",
@@ -101,6 +120,43 @@ def _wait_for(process: subprocess.Popen[bytes], shown: str, is_stopped: Callable
                 raise VcsError(f"{shown} was stopped") from None
             if monotonic() >= deadline:
                 raise VcsError(f"{shown} did not finish in {_NETWORK_SECONDS:g} seconds") from None
+
+
+class _Program(NamedTuple):
+    command: list[str]
+    cwd: Path
+    environment: Mapping[str, str]
+
+
+def _run_over_network(
+    program: _Program, args: Sequence[str], is_stopped: Callable[[], bool]
+) -> str:
+    shown = f"git {' '.join(args)}"
+    if is_stopped():
+        raise VcsError(f"{shown} was stopped")
+    with TemporaryFile() as said, TemporaryFile() as errors:
+        try:
+            process = subprocess.Popen(
+                program.command,
+                cwd=program.cwd,
+                env=dict(program.environment),
+                stdin=subprocess.DEVNULL,
+                stdout=said,
+                stderr=errors,
+                start_new_session=True,
+            )
+        except OSError as exc:
+            raise VcsError(f"{shown} failed to execute: {exc}") from exc
+        try:
+            exit_code = _wait_for(process, shown, is_stopped)
+        except BaseException:
+            kill_group(process)
+            raise
+        if exit_code != 0:
+            errors.seek(0)
+            raise VcsError(f"{shown} failed: {errors.read().decode(errors='replace').strip()}")
+        said.seek(0)
+        return said.read().decode(errors="replace")
 
 
 def _clone_environment(home: Path) -> dict[str, str]:
@@ -238,6 +294,14 @@ class Git:
         home = git_dir.parent
         return _isolated(self._git, _Place(home, git_dir, home), args, args)
 
+    def run_on_github(
+        self, args: Sequence[str], folder: Path, is_stopped: Callable[[], bool]
+    ) -> str:
+        environment = os.environ | _NEVER_ASK | _ON_GITHUB
+        settings = [argument for setting in _ON_GITHUB_SETTINGS for argument in ("-c", setting)]
+        command = [str(self._git), *settings, *args]
+        return _run_over_network(_Program(command, folder, environment), args, is_stopped)
+
     def check_out_agent_commit(self, clone: Path, commit: str) -> None:
         with TemporaryDirectory(prefix="nightdokk-git-") as home:
             work_tree = clone.resolve()
@@ -273,28 +337,5 @@ class OwnCheckoutGit:
         return _run([*self._command, *args], self._folder, environment, args)
 
     def run_over_network(self, args: Sequence[str], is_stopped: Callable[[], bool]) -> None:
-        shown = f"git {' '.join(args)}"
-        if is_stopped():
-            raise VcsError(f"{shown} was stopped")
-        with TemporaryFile() as errors:
-            try:
-                process = subprocess.Popen(
-                    [*self._command, *args],
-                    cwd=self._folder,
-                    env=self._environment | _NEVER_ASK,
-                    stdin=subprocess.DEVNULL,
-                    stdout=subprocess.DEVNULL,
-                    stderr=errors,
-                    start_new_session=True,
-                )
-            except OSError as exc:
-                raise VcsError(f"{shown} failed to execute: {exc}") from exc
-            try:
-                exit_code = _wait_for(process, shown, is_stopped)
-            except BaseException:
-                kill_group(process)
-                raise
-            if exit_code != 0:
-                errors.seek(0)
-                problem = errors.read().decode(errors="replace").strip()
-                raise VcsError(f"{shown} failed: {problem}")
+        program = _Program([*self._command, *args], self._folder, self._environment | _NEVER_ASK)
+        _run_over_network(program, args, is_stopped)

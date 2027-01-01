@@ -13,7 +13,6 @@ export type ManagerTab = (typeof managerTabs)[number];
 export type StatisticsTab = (typeof statisticsTabs)[number];
 const reviewsParts = ['findings', 'cost', 'comments'] as const;
 export type ReviewsPart = (typeof reviewsParts)[number];
-export type AttentionRoute = { page: 'attention'; tab: 'inbox' };
 export type IssueDialogMode = { kind: 'create' } | { kind: 'edit'; issueId: string };
 
 const DEFAULT_DETAIL_TAB: Record<AgentTab, DetailTab> = {
@@ -22,8 +21,6 @@ const DEFAULT_DETAIL_TAB: Record<AgentTab, DetailTab> = {
   orchestrators: 'chat',
   done: 'report',
 };
-
-export const INBOX_ROUTE: AttentionRoute = { page: 'attention', tab: 'inbox' };
 
 export function agentsRoute(tab: AgentTab, runId: string | null = null): Extract<PrototypeRoute, { page: 'agents' }> {
   return { page: 'agents', tab, runId, detailTab: DEFAULT_DETAIL_TAB[tab] };
@@ -34,7 +31,6 @@ export function sessionsRoute(tab: SessionTab, runId: string | null = null): Ext
 }
 
 export type PrototypeRoute =
-  | AttentionRoute
   | { page: 'agents'; tab: AgentTab; runId: string | null; detailTab: DetailTab }
   | { page: 'sessions'; tab: SessionTab; runId: string | null; detailTab: DetailTab }
   | { page: 'run'; runId: string; tab: DetailTab | null }
@@ -51,7 +47,7 @@ export type PrototypeRoute =
   | { page: 'statistics'; tab: 'reviews'; part: ReviewsPart }
   | { page: 'boards'; boardId: string | null; taskId?: string }
   | { page: 'task'; taskId: string }
-  | { page: 'knowledge'; noteId: string | null }
+  | { page: 'notes'; noteId: string | null }
   | { page: 'designs'; designId: string | null; place?: { version: number; lines: readonly number[] } }
   | { page: 'experiments'; experimentId?: string }
   | { page: 'issues'; tab: IssueTab; tag?: string; dialog?: IssueDialogMode }
@@ -97,7 +93,6 @@ function openedManager([tab, proofId]: RouteParts): { tab: ManagerTab; proofId?:
 }
 
 const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
-  ['inbox', () => INBOX_ROUTE],
   [
     'agents',
     ([a, b, c, d]) => {
@@ -151,7 +146,8 @@ const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
   ['statistics', ([a, b]) => statisticsRoute(oneOf(statisticsTabs, a, 'overview'), oneOf(reviewsParts, b, 'findings'))],
   ['boards', ([a, b]) => ({ page: 'boards', boardId: a || null, taskId: b || undefined })],
   ['task', ([a]) => (a ? { page: 'task', taskId: a } : { page: 'boards', boardId: null })],
-  ['knowledge', ([a]) => ({ page: 'knowledge', noteId: a || null })],
+  ['notes', ([a]) => ({ page: 'notes', noteId: a || null })],
+  ['knowledge', ([a]) => ({ page: 'notes', noteId: a || null })],
   ['designs', ([a, b, c]) => ({ page: 'designs', designId: a || null, ...openedPlace(b, c) })],
   ['experiments', ([a]) => ({ page: 'experiments', experimentId: a || undefined })],
   ['issues', ([a, b]) => ({ page: 'issues', tab: oneOf(issueTabs, a, 'issues'), tag: b })],
@@ -195,7 +191,6 @@ function runListParts(route: RouteOf<'agents' | 'sessions'>): (string | null)[] 
 }
 
 const routeFormatters: { [P in PrototypeRoute['page']]: (route: RouteOf<P>) => (string | null)[] } = {
-  attention: () => ['inbox'],
   agents: (route) => ['agents', ...runListParts(route)],
   sessions: (route) => ['sessions', ...runListParts(route)],
   run: (route) => ['run', route.runId, route.tab],
@@ -218,7 +213,7 @@ const routeFormatters: { [P in PrototypeRoute['page']]: (route: RouteOf<P>) => (
   statistics: (route) => ['statistics', route.tab, route.tab === 'reviews' && route.part !== 'findings' ? route.part : null],
   boards: (route) => ['boards', route.boardId, route.taskId ?? null],
   task: (route) => ['task', route.taskId],
-  knowledge: (route) => ['knowledge', route.noteId],
+  notes: (route) => ['notes', route.noteId],
   designs: ({ designId, place }) => ['designs', designId, ...(place ? [String(place.version), place.lines.join(',')] : [])],
   experiments: (route) => ['experiments', route.experimentId ?? null],
   issues: (route) => {
@@ -274,7 +269,6 @@ export function parentRoute(route: PrototypeRoute): PrototypeRoute {
 }
 
 const PAGE_LABELS: Record<Exclude<PrototypeRoute['page'], 'issues'>, string> = {
-  attention: 'Inbox',
   agents: 'Agents',
   sessions: 'Sessions',
   run: 'Run',
@@ -288,7 +282,7 @@ const PAGE_LABELS: Record<Exclude<PrototypeRoute['page'], 'issues'>, string> = {
   statistics: 'Statistics',
   boards: 'Boards',
   task: 'Task',
-  knowledge: 'Knowledge',
+  notes: 'Notes',
   designs: 'Designs',
   experiments: 'Experiments',
   'blind-tests': 'Blind test',

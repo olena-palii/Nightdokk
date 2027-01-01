@@ -134,7 +134,8 @@ CREATE TABLE provider_sign_ins (
     shown_by INTEGER NOT NULL DEFAULT 0 CHECK (shown_by BETWEEN 0 AND counter),
     works INTEGER CHECK (works IN (0, 1)),
     signed_in_at INTEGER NOT NULL DEFAULT 0 CHECK (signed_in_at BETWEEN 0 AND counter),
-    seen_mark TEXT
+    seen_mark TEXT,
+    try_session_id TEXT
 ) WITHOUT ROWID;
 
 CREATE TABLE remote_access (
@@ -156,6 +157,30 @@ CREATE TABLE run_heads (
     run_id TEXT PRIMARY KEY REFERENCES orchestrator_runs(id),
     commit_sha TEXT NOT NULL,
     FOREIGN KEY (run_id, commit_sha) REFERENCES run_commits (run_id, commit_sha)
+);
+
+CREATE TABLE run_pull_requests (
+    run_id TEXT PRIMARY KEY REFERENCES orchestrator_runs(id),
+    wanted_commit TEXT NOT NULL CHECK (length(wanted_commit) = 40 AND wanted_commit NOT GLOB '*[^0-9a-f]*'),
+    published_commit TEXT,
+    number INTEGER,
+    url TEXT,
+    state TEXT CHECK (state IN ('open', 'closed', 'merged', 'none')),
+    problem TEXT,
+    problem_message TEXT,
+    CHECK ((number IS NULL) = (url IS NULL)),
+    CHECK ((problem IS NULL) = (problem_message IS NULL))
+);
+
+CREATE TABLE run_returns (
+    run_id TEXT NOT NULL REFERENCES orchestrator_runs(id),
+    number INTEGER NOT NULL CHECK (number >= 1),
+    source TEXT NOT NULL CHECK (source <> ''),
+    commit_sha TEXT,
+    report TEXT,
+    session_id TEXT NOT NULL REFERENCES sessions(id),
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (run_id, number)
 );
 
 CREATE TABLE run_tags (
@@ -253,3 +278,14 @@ CREATE TABLE "token_usage" (
 );
 
 CREATE INDEX token_usage_by_session ON token_usage (session_id);
+
+CREATE TABLE usage_totals (
+    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    conversation_id TEXT NOT NULL,
+    total_of TEXT NOT NULL,
+    input_tokens INTEGER NOT NULL,
+    output_tokens INTEGER NOT NULL,
+    cache_read_tokens INTEGER NOT NULL,
+    cache_write_tokens INTEGER NOT NULL,
+    PRIMARY KEY (session_id, conversation_id, total_of)
+);

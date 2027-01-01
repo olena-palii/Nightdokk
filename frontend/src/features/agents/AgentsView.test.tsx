@@ -499,7 +499,7 @@ describe('AgentsView', () => {
     );
 
     expect(screen.getByText('run-111')).toBeVisible();
-    for (const id of ['mgr-inbox', 'session-61', 'term-91c2']) expect(screen.queryByText(id)).not.toBeInTheDocument();
+    for (const id of ['mgr-boards', 'session-61', 'term-91c2']) expect(screen.queryByText(id)).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /Sessions/ })).not.toBeInTheDocument();
   });
 

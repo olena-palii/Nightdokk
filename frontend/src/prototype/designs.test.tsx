@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { askSuggested } from '@/test/askSuggested';
-import { stubObjectUrls } from '@/test/objectUrls';
 import { pressBack } from '@/test/pressBack';
 import { chooseValue, openList } from '@/test/select';
 import { PrototypeApp } from './PrototypeShell';
@@ -484,21 +483,6 @@ it('keeps the reason of a cancelled idea, and brings the idea back', () => {
   click('Reopen');
   expect(screen.queryByRole('region', { name: 'Why it was cancelled' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Start discussion' })).toBeVisible();
-});
-
-it('moves the text and the picture of an inbox note into the idea', () => {
-  stubObjectUrls();
-  open('#/inbox');
-  const capture = screen.getByRole('textbox', { name: /^Capture/ });
-  fireEvent.change(capture, { target: { value: 'Show the week as a strip' } });
-  fireEvent.paste(capture, { clipboardData: { files: [new File(['png'], 'strip.png', { type: 'image/png' })] } });
-  fireEvent.submit(capture);
-  click('Turn "Show the week as a strip" into a design idea');
-  click('Open idea');
-  expect(heading('Show the week as a strip')).toBeVisible();
-  const idea = within(screen.getByRole('article', { name: 'Text of the design' }));
-  expect(idea.getByText('Show the week as a strip')).toBeVisible();
-  expect(idea.getByRole('button', { name: 'Open strip.png' })).toBeVisible();
 });
 
 it('says so when there is no such design', () => {

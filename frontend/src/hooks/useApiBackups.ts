@@ -10,8 +10,13 @@ const loadBackups = (signal: AbortSignal) => api.backupSettings(signal);
 
 export function useApiBackups(): BackupsStore {
   const [backups, setBackups] = useState<SavedSetting<BackupState>>({ status: 'loading' });
+  const last = useRef<SavedSetting<BackupState>>({ status: 'loading' });
   const reading = useRef<FreshData | null>(null);
-  const show = useCallback((value: BackupState) => setBackups({ status: 'ready', value }), []);
+  const keep = useCallback((state: SavedSetting<BackupState>) => {
+    last.current = state;
+    setBackups(state);
+  }, []);
+  const show = useCallback((value: BackupState) => keep({ status: 'ready', value }), [keep]);
 
   const setAutoBackup = useCallback(
     async (enabled: boolean) => {
@@ -25,15 +30,14 @@ export function useApiBackups(): BackupsStore {
   );
 
   const watch = useCallback(() => {
-    setBackups({ status: 'loading' });
+    keep({ status: 'loading' });
     const fresh = keepFresh({
       read: loadBackups,
       everyMs: READ_AGAIN_MS,
       onData: show,
       onProblem: (error) => {
-        if (error instanceof NoAnswerError) return;
         const reason = error instanceof Error ? error.message : String(error);
-        setBackups({ status: 'unavailable', reason });
+        setBackups(error instanceof NoAnswerError ? last.current : { status: 'unavailable', reason });
       },
     });
     reading.current = fresh;
@@ -41,7 +45,7 @@ export function useApiBackups(): BackupsStore {
       fresh.stop();
       reading.current = null;
     };
-  }, [show]);
+  }, [keep, show]);
 
   return useMemo(() => {
     const autoBackup: SavedSetting<boolean> = backups.status === 'ready' ? { status: 'ready', value: backups.value.auto_backup } : backups;

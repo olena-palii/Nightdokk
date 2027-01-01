@@ -61,7 +61,6 @@ def skipped_stages(facts: RunFacts, *, finished: bool = False) -> tuple[RunStage
     return tuple(gate for gate, held in passed.items() if not held)
 
 
-MAX_WORK_ROUNDS = 5
 CHECK_LOG_CHARS = 12_000
 
 
@@ -123,6 +122,7 @@ ALLOWED_RUN_TRANSITIONS: dict[OrchestratorRunState, frozenset[OrchestratorRunSta
     ),
     OrchestratorRunState.RUNNING: frozenset(
         {
+            OrchestratorRunState.QUEUED,
             OrchestratorRunState.RUNNING,
             OrchestratorRunState.WAITING_INPUT,
             OrchestratorRunState.PAUSED_LIMIT,

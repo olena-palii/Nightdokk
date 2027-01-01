@@ -14,12 +14,11 @@ async function box(locator: Locator) {
 }
 
 const headedRoutes = [
-  'inbox',
   'agents/orchestrators',
   'sessions/active',
   'stages',
   'library',
-  'boards',
+  'boards/brd-1',
   'projects',
   'docs',
   'statistics/history',
@@ -34,7 +33,7 @@ for (const screen of screens) {
   test.describe(`at ${String(screen.width)}x${String(screen.height)}`, () => {
     test.use({ viewport: screen });
 
-    for (const route of ['agents/orchestrators', 'inbox', 'run/run-105/chat', 'boards']) {
+    for (const route of ['agents/orchestrators', 'run/run-105/chat', 'boards/brd-1']) {
       test(`the manager button keeps its place in focus mode on ${route}`, async ({ page }) => {
         await page.goto(`/prototype.html#/${route}`);
         for (const design of designs) {
@@ -89,7 +88,7 @@ test.describe('an expanded note', () => {
   test.use({ viewport: laptop });
 
   test('has no other exit button than its own, and Escape still leaves', async ({ page }) => {
-    await page.goto('/prototype.html#/knowledge');
+    await page.goto('/prototype.html#/notes');
     await page.getByRole('button', { name: 'Expand' }).last().click();
     await expect(page.getByRole('banner')).toBeHidden();
     for (const design of designs) {

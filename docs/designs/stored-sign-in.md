@@ -1,6 +1,6 @@
 # The sign-in of a provider, stored
 
-Status: approved by the owner on 1 January 2027. Not built yet.
+Status: approved by the owner on 1 January 2027, and built.
 
 ## Goal
 
@@ -32,6 +32,7 @@ No row means that nothing is known, and nothing waits.
 - **An agent shows that it works** (a tool call, a question, a completed answer or a usage limit): `works` becomes true, the try is over, and everything goes on.
 - An agent with a lower number than `shown_by` changes nothing. It can still work with an old sign-in, or still fail with one, after a later agent has shown the opposite.
 - **While `works` is false,** queued runs and waiting sessions of this provider start only if you signed in after the agent that showed the sign-out had started (`signed_in_at` is higher than `shown_by`), and only one at a time. That one is the try. Waiting sessions come before queued runs, as after a usage limit.
+- **The try is given out at one moment.** The time, the paused sessions, the stored sign-in and the try that runs are read in the same database transaction that saves the new try. The order of the queue needs no lock of the database: only one pass over the queue runs at a time, and nothing else starts or cancels a run meanwhile. What a pass has read before can only make a run wait for the next pass. Reviews of step 4 found several orders in which something read earlier was no longer true when the try was given out.
 - **The try ends** when it shows something, or when its session is over. If it ended without showing anything, for example because its start failed, the next one tries.
 
 The start of a single session, of a later step of a run or after an answer is never held. If such an agent works, it proves the sign-in like any other. If it shows a sign-out, its session waits like every other session that met one.
@@ -47,7 +48,7 @@ If you sign in another way, or the mark cannot be written, **Try again** does th
 ### Guarantees
 
 1. After a known sign-out, no queued run and no waiting session of the provider starts before a sign-in or **Try again**. Two exceptions are accepted, because each costs one try for nothing, after which everything waits again: a mark that could not be read in time, and a sign-in within the few milliseconds between reading the mark and giving the agent its number. Only a lock shared by the command and Nightdokk would close the second one.
-2. Only one of them tries at a time, until an agent has shown that the sign-in works.
+2. Only one of them tries at a time, until an agent has shown that the sign-in works. A queued run never tries while a paused session of the provider is due to continue.
 3. What an agent showed stays known, whatever happens to its session, its run or Nightdokk. The newest agent decides. A session with a conversation that meets a sign-out waits and does not fail.
 4. After a sign-in that Nightdokk was told of, the work goes on without you, also after a restart in between.
 5. Work never waits for ever: there is always a sign-in or **Try again** that lets it go on.
@@ -88,7 +89,7 @@ Nothing is created that somebody has to clean up. Nothing waits for an outside c
 
 ## Model
 
-`backend/models/sign_in_model.py` tries every order of these steps: one queued run, one waiting session, one agent that is not held, one sign-out, one sign-in that Nightdokk is not told of, one pause of an agent and one restart, with two places. That is 47,751 states. It also starts from an earlier sign-in whose mark is not read yet (13,169 states), and from the same after another sign-out (38,661 states). Every guarantee holds. When one of its fourteen protections is switched off, it finds a broken guarantee each time.
+`backend/models/sign_in_model.py` tries every order of these steps: one queued run, one waiting session, one agent that is not held, one sign-out, one sign-in that Nightdokk is not told of, one pause of an agent and one restart, with two places. A paused session becomes due only after some time, so sessions can pause and become due between any two steps. That is 59,752 states. It also starts from an earlier sign-in whose mark is not read yet (14,269 states), and from the same after another sign-out (41,551 states). Every guarantee holds. When one of its fifteen protections is switched off, it finds a broken guarantee each time. Without the one moment, a queued run tries before a paused session, both when a session pauses in between and when only time passes.
 
 It changed the design: a try has to end when another agent proves the sign-in, or it would block a later one. The review of this design added to the model that every session that meets a sign-out waits, that a mark is read late or by two readers, that a paused try is cancelled, and that no session gets lost and no more agents run than there are places.
 

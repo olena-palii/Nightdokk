@@ -23,6 +23,7 @@ from nightdokk.adapters.clock import SystemClock
 from nightdokk.adapters.code_repository import GitCodeRepository
 from nightdokk.adapters.connection import TlsConnection
 from nightdokk.adapters.env import DatabaseFiles
+from nightdokk.adapters.github import GitHubCli
 from nightdokk.adapters.host import LocalHost, SleepGuard
 from nightdokk.adapters.lan import LinkSocket, NoHomeNetworkError, home_address, when_stdin_closes
 from nightdokk.adapters.podman import LocalPodmanNode, image_is_old
@@ -30,6 +31,7 @@ from nightdokk.adapters.podman_stats import PodmanContainerLoad
 from nightdokk.adapters.providers.antigravity import AntigravityProvider
 from nightdokk.adapters.providers.claude import ClaudeProvider
 from nightdokk.adapters.providers.codex import CodexProvider
+from nightdokk.adapters.push import GitPush
 from nightdokk.adapters.sqlite.catalog import (
     SqliteNodeRepository,
     SqliteProjectRepository,
@@ -55,7 +57,7 @@ from nightdokk.adapters.sqlite.update_state import UpdateState, installed_versio
 from nightdokk.adapters.sqlite.usage import SqliteLimitRepository, SqliteTokenUsageRepository
 from nightdokk.adapters.update_command import NodeUpdateCommand
 from nightdokk.adapters.vcs import GitVcsAdapter
-from nightdokk.adapters.web_build import build_pages, newer_pages_for_devices, pages_of
+from nightdokk.adapters.web_build import build_pages, built_site_of, newer_pages_for_devices
 from nightdokk.api.limits import build_limits_router
 from nightdokk.api.nodes import build_nodes_router
 from nightdokk.api.projects import build_projects_router
@@ -109,11 +111,11 @@ from nightdokk.core.ports import (
 from nightdokk.core.run_capacity import MAX_WORKING_RUNS
 from nightdokk.features.analytics import feature as analytics
 from nightdokk.features.doctor import feature as doctor
-from nightdokk.features.inbox import feature as inbox
 from nightdokk.features.installation import feature as installation
 from nightdokk.features.issues import feature as issues
 from nightdokk.features.local_checks import feature as local_checks
 from nightdokk.features.prototype_link import feature as prototype_link
+from nightdokk.features.pull_requests import feature as pull_requests
 from nightdokk.features.remote_access import feature as remote_access
 from nightdokk.features.resource_usage import feature as resource_usage
 from nightdokk.features.settings import feature as settings
@@ -141,6 +143,7 @@ class SessionRuntime:
     keep_awake: Callable[[bool], None] = lambda _: None
     container_load: ContainerLoadPort | None = None
     limit_source: LimitSource | None = None
+    remotes: pull_requests.Remotes | None = None
 
 
 _logger = logging.getLogger(__name__)
@@ -236,7 +239,7 @@ def _compose(
     branches = BranchFetcher(repositories=repositories, host=host, environment=os.environ)
     reconciler = StartupReconciler(service, execution)
     home = runtime.home.resolve()
-    gate = QueueGate(host, sessions, limits, runtime.image)
+    gate = QueueGate(host, repositories, service.sign_ins, runtime.image)
     runner = OrchestratorRunner(
         repositories=OrchestratorRepositories(
             runs=SqliteOrchestratorRepository(db),
@@ -293,7 +296,11 @@ def _compose(
         build_sign_ins_router(service.sign_ins),
         build_nodes_router(catalog),
     ]
+    published = (
+        (pull_requests.build(db, runtime.remotes, clock),) if runtime.remotes is not None else ()
+    )
     beside = (
+        *published,
         KeepAwake(sessions, node, runtime.keep_awake),
         KeepChecking(service, connections),
         KeepReadingLimits(LimitReader(repositories, host, runtime.limit_source)),
@@ -305,7 +312,6 @@ def _compose(
     )
     analytics.install(app, db)
     issues.install(app, db, clock)
-    inbox.install(app, db, clock)
 
     def working() -> bool:
         return sessions.has_working_session() and not node.down
@@ -318,12 +324,9 @@ def _compose(
         remote_access.RemoteAccessWiring(
             clock,
             home_address,
-            lambda folder: pages_of(
-                runtime.installed,
-                folder,
-                lambda empty: build_pages(empty, lambda: service.starts.stopping),
-            ),
+            lambda folder: build_pages(folder, lambda: service.starts.stopping),
             lambda: service.starts.stop(_STOP_WAIT.total_seconds()),
+            built_site=built_site_of(runtime.installed),
             newer_pages=lambda: newer_pages_for_devices(runtime.page_version),
         ),
     )
@@ -377,10 +380,11 @@ def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, Se
         "antigravity": AntigravityProvider("agy"),
     }
 
+    git = Path(git_binary)
     return _compose(
         flags=env.load_feature_flags_from_env(),
         database=database,
-        git_binary=Path(git_binary),
+        git_binary=git,
         runtime=SessionRuntime(
             execution=node,
             limit_source=LimitSource(node, providers, image),
@@ -404,6 +408,9 @@ def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, Se
             installed=installed_version(os.environ, _CODE_FOLDER),
             keep_awake=SleepGuard(sys.platform).hold,
             container_load=PodmanContainerLoad(podman, instance_id, limits),
+            remotes=pull_requests.Remotes(
+                GitHubCli(LocalHost().run_until), GitPush(git), GitVcsAdapter(git).remote_url
+            ),
         ),
     )
 

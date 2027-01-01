@@ -99,24 +99,6 @@ class SnapshotRepositoryPort(Protocol):
     def get_snapshot(self, snapshot_id: UUID) -> ConfigSnapshot: ...
 
 
-class OrchestratorRepositoryPort(Protocol):
-    def create_run(self, run: OrchestratorRun, tags: tuple[str, ...] = ()) -> None: ...
-
-    def get_run(self, run_id: UUID) -> OrchestratorRun: ...
-
-    def update_run(self, run: OrchestratorRun) -> None: ...
-
-    def list_running_runs(self) -> list[OrchestratorRun]: ...
-
-    def list_queued_runs(self) -> list[OrchestratorRun]: ...
-
-    def step_sessions(self, run_id: UUID) -> list[Session]: ...
-
-    def record_head(self, run_id: UUID, commit: str, *, handed_over: bool) -> None: ...
-
-    def run_facts(self, run_id: UUID) -> RunFacts: ...
-
-
 class RetentionRepositoryPort(Protocol):
     def prune_events_before(self, cutoff: datetime) -> None: ...
 
@@ -276,10 +258,11 @@ class UsageRecord:
     model: str | None
     counts: TokenCounts
     recorded_at: datetime
+    total_key: tuple[str, str] = ("", "")
 
 
 class TokenUsageRepositoryPort(Protocol):
-    def record_usage(self, record: UsageRecord) -> TokenUsage: ...
+    def record_usage(self, record: UsageRecord) -> TokenUsage | None: ...
 
     def usage_by_model(self, session_id: UUID) -> dict[str | None, TokenCounts]: ...
 
@@ -420,6 +403,7 @@ class StopEvent:
 class TokenUsageEvent:
     model: str | None
     counts: TokenCounts
+    total_of: str = ""
     kind: Literal["token_usage"] = "token_usage"
 
 
