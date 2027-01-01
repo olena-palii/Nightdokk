@@ -133,7 +133,7 @@ class BranchFetcher:
 
     def _attempt(self, session: Session) -> BranchFetch:
         workspace = self._storage.workspace(session)
-        if not workspace.exists():
+        if not self._vcs.has_workspace(workspace):
             return BranchFetchDone(kind="no_workspace", at=self._clock.now())
         secrets = None if session.orchestrator is None else self._secrets
         if secrets is not None and not secrets.is_ready():

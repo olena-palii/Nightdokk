@@ -93,7 +93,7 @@ class SessionService:
         self._sessions = repositories.sessions
         self._events = repositories.events
         self._artifacts = repositories.artifacts
-        self._uploads = UploadStore(repositories.artifacts, host.clock)
+        self._uploads = UploadStore(repositories.artifacts, host.files, host.clock)
         self.host = host
         self._usage = repositories.usage
         self._limits = repositories.limits
@@ -116,9 +116,6 @@ class SessionService:
         self.readers = LogReaders(self, host.spawn)
         self.failed_starts = self.executor.failed_starts
         self.waiting_actions = WaitingActions(self.executor, self.starts, host.spawn)
-
-    def _session_directory(self, session_id: UUID) -> Path:
-        return self._storage.workspaces / str(session_id)
 
     def artifact_directory(self, session_id: UUID) -> Path:
         return self._storage.artifacts / str(session_id)
@@ -171,10 +168,8 @@ class SessionService:
                     source.save_taking_over(session)
                 session = self._states.move(session, SessionState.PROVISIONING)
             try:
-                self._session_directory(session.id).mkdir()
-                self.artifact_directory(session.id).mkdir()
-                folders = (self._storage.workspace(session), self.artifact_directory(session.id))
-                prepare_workspace(self._vcs, source, session, folders)
+                self.host.files.create_folders(session.id)
+                prepare_workspace(self.host, source, session)
                 return self._launch(session, command)
             except Exception as exc:
                 current = self.executor.fail_start(session.id, str(exc))
@@ -191,10 +186,13 @@ class SessionService:
         save_with: Callable[[], None] = lambda: None,
     ) -> Session:
         repository = self._projects.get_project(session.project_id).repo_path
+        remote_url = self._vcs.remote_url(repository)
+        workspace = self._storage.workspace(session)
+        check_workspace(self._execution, session.provider, workspace)
         place = LaunchPlace(
-            repository,
-            self._vcs.remote_url(repository),
-            self._storage.workspace(session),
+            remote_url,
+            self._vcs.manifest_names(repository),
+            workspace,
             self.artifact_directory(session.id),
             self._image,
         )
@@ -205,7 +203,6 @@ class SessionService:
             self.sign_ins.note_start(session, is_held=is_held)
             return True
 
-        check_workspace(self._execution, session.provider, place.workspace)
         spec = container_spec(session, self._providers[session.provider], command, place)
         session = self.executor.launch(session, replace(spec, may_start=starts), save_with)
         if session.state == SessionState.RUNNING and session.container_id is not None:
@@ -252,8 +249,7 @@ class SessionService:
             with self._sessions.stream_transaction():
                 session = self._sessions.get_session(session_id)
                 require_open_question(session, question)
-                directory = self.artifact_directory(session_id)
-                attachments = self._uploads.store_all(directory, session_id, files)
+                attachments = self._uploads.store_all(session_id, files)
                 self._states.event(session, UserReplyPayload(text=text, files=tuple(attachments)))
             session = session.validated_copy(recovery=Recovery())
             return self._resume(session, "\n".join((text, *attachments)))

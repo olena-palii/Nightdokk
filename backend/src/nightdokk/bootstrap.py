@@ -34,6 +34,7 @@ from nightdokk.adapters.providers.antigravity import AntigravityProvider
 from nightdokk.adapters.providers.claude import ClaudeProvider
 from nightdokk.adapters.providers.codex import CodexProvider
 from nightdokk.adapters.push import GitPush
+from nightdokk.adapters.session_files import LocalSessionFiles
 from nightdokk.adapters.sqlite.catalog import (
     SqliteNodeRepository,
     SqliteProjectRepository,
@@ -217,7 +218,13 @@ def _compose(
     execution = NodeGate(runtime.execution)
     connections = ConnectionWatch(runtime.connection, runtime.providers, clock, in_thread)
     host = SessionHost(
-        execution, GitVcsAdapter(git_binary), clock, runtime.storage, in_thread, connections
+        execution=execution,
+        vcs=GitVcsAdapter(git_binary),
+        files=LocalSessionFiles(runtime.storage.workspaces, runtime.storage.artifacts),
+        clock=clock,
+        storage=runtime.storage,
+        spawn=in_thread,
+        connections=connections,
     )
     limits = SqliteLimitRepository(db)
     sessions = SqliteSessionRepository(db)
@@ -486,6 +493,7 @@ def main() -> None:
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--stop-seconds", type=int, default=int(_STOP_WAIT.total_seconds()))
     parser.add_argument("--only-known-database", action="store_true")
+    parser.set_defaults(logs_requests=env.logs_requests_from_env(os.environ))
     arguments = parser.parse_args()
     try:
         app, sessions = _compose_from_env(only_known_database=arguments.only_known_database)

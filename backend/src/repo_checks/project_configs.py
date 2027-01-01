@@ -17,7 +17,11 @@ from repo_checks.project_config import (
 
 CONFIGS_FOLDER = "projects-configs"
 CONFIG_SUFFIX = ".yml"
-NIGHTDOKK_FEATURE_ROOTS = ("frontend/src/features", "backend/src/nightdokk/features")
+NIGHTDOKK_FEATURE_ROOTS = (
+    "frontend/src/features",
+    "backend/src/nightdokk/features",
+    "server/src/features",
+)
 
 
 def _describe(error: ValidationError) -> str:
