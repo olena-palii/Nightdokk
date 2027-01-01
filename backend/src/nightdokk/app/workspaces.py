@@ -1,4 +1,3 @@
-import os
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -33,7 +32,7 @@ def worktree_path(vcs: VcsPort, project: Project, source_ref: str) -> Path:
             f"Expected one discovered worktree for source ref {source_ref!r}"
         )
     path = selected[0].path
-    if not os.access(path, os.R_OK | os.X_OK):
+    if not vcs.can_read_folder(path):
         raise UnknownSourceRefError(f"Cannot read the worktree folder {path}")
     return path
 
@@ -48,7 +47,7 @@ def prepare_workspace(
     if isinstance(source, CloneSource):
         vcs.create_isolated_clone(source.path, session.branch_name, workspace)
         return
-    if not workspace.is_dir():
+    if not vcs.is_folder(workspace):
         raise RuntimeError(f"Run workspace is missing: {workspace}")
     source.stage_artifacts(artifacts)
 

@@ -11,7 +11,6 @@ from uuid import UUID, uuid4
 
 from nightdokk.app.check_logs import check_log, write_check_log
 from nightdokk.app.containers_in_use import ContainersInUse
-from nightdokk.app.egress import manifest_names
 from nightdokk.app.session_host import SessionStorage, Spawn
 from nightdokk.core.egress import egress_policy
 from nightdokk.core.ports import ClockPort, ContainerSpec, ExecutionNodePort, VcsPort
@@ -169,7 +168,7 @@ class LocalChecks:
             if pending not in self._repository.pending_checks():
                 return None
             artifacts.mkdir()
-            egress = egress_policy(frozenset(), None, manifest_names(pending.repository))
+            manifests = self._host.vcs.manifest_names(pending.repository)
             spec = ContainerSpec(
                 check_id,
                 self._settings.node_id,
@@ -178,7 +177,7 @@ class LocalChecks:
                 artifacts,
                 ("/bin/sh", "-c", self._settings.checks.script()),
                 provider=None,
-                egress=egress,
+                egress=egress_policy(frozenset(), None, manifests),
             )
             with self._host.in_use.using(check_id):
                 finished = self._container(pending, spec)

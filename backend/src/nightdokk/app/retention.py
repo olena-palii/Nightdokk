@@ -115,7 +115,7 @@ class RetentionService:
             raise ValueError(f"Expired session {session.id} is not archived")
         workspace = self._storage.workspace(session)
         if (
-            workspace.exists()
+            self._vcs.has_workspace(workspace)
             and self._repository.is_last_in_expired_workspace(session.id, workspace_cutoff)
             and self._commits_are_safe(session)
         ):

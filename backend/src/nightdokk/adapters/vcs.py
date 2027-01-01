@@ -1,3 +1,4 @@
+import os
 import re
 import shutil
 import stat
@@ -6,6 +7,7 @@ from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 
 from nightdokk.adapters.git import CloneGit, Git
+from nightdokk.adapters.manifests import manifest_names
 from nightdokk.core.forbidden import added_lines
 from nightdokk.core.models import WorktreeInfo, WorktreeStatus
 from nightdokk.core.ports import (
@@ -286,6 +288,18 @@ class GitVcsAdapter:
         if "origin" not in self._run(["remote"], repo_path).split():
             return None
         return self._run(["remote", "get-url", "origin"], repo_path).strip()
+
+    def manifest_names(self, repo_path: Path) -> frozenset[str]:
+        return manifest_names(repo_path)
+
+    def is_folder(self, path: Path) -> bool:
+        return path.is_dir()
+
+    def can_read_folder(self, path: Path) -> bool:
+        return os.access(path, os.R_OK | os.X_OK)
+
+    def has_workspace(self, workspace: Path) -> bool:
+        return workspace.exists()
 
     def list_files(self, repo_path: Path) -> list[PurePosixPath]:
         listing = self._run(

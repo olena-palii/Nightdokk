@@ -351,12 +351,6 @@ model {
             file 'backend/src/nightdokk/app/recovery.py'
           }
         }
-        egress = module 'Manifests' {
-          description 'Finds the manifests in your checkout that decide which registries a session reaches'
-          metadata {
-            file 'backend/src/nightdokk/app/egress.py'
-          }
-        }
         workspaces = module 'Workspaces' {
           description 'Where a session\'s clone comes from'
           metadata {
