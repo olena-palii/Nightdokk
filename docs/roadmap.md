@@ -119,7 +119,7 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 | Milestone | Wave | Can start | Same code, so one after another |
 |---|---|---|---|
 | mvp | 1 | `coordinator`, `pr-create`, `agent-rules`, `round-limit`, `run-budget`, `provider-config-lock`, `turn-recovery` | **runner:** `coordinator`, `round-limit`<br>**sessions:** `coordinator`, `agent-rules`, `run-budget`, `turn-recovery`<br>**providers:** `provider-config-lock`, `turn-recovery` |
-| mvp | 2 | `pr-status`, `run-plan`, `workflow-choice`, `limit-settings`, `run-decisions` | **runner:** `run-plan`, `workflow-choice`, `limit-settings`<br>**runs-ui:** `run-plan`, `run-decisions` |
+| mvp | 2 | `run-plan`, `pr-status`, `workflow-choice`, `limit-settings`, `run-decisions` | **runner:** `run-plan`, `workflow-choice`, `limit-settings`<br>**runs-ui:** `run-plan`, `run-decisions` |
 | mvp | 3 | `independent-review`, `orchestrator-profiles` | **runner:** `independent-review`, `orchestrator-profiles` |
 | mvp | 4 | `issue-triage`, `review-comments` | **runner:** `issue-triage`, `review-comments` |
 | mvp | 5 | `run-report`, `pr-problems` | – |
