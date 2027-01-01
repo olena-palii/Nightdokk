@@ -57,6 +57,7 @@ _RULES = (
     ),
 )
 _NOT_INSTALLED = 127
+_PAGE = 100
 _NEEDS_SIGN_IN = 4
 
 
@@ -182,5 +183,6 @@ class GitHubCli:
             return reading(answer, frozenset())
         base = quote(answer.pull_request.base, safe="")
         path = f"repos/{repository.owner}/{repository.name}/rules/branches/{base}"
-        rules = _read(RULES, self._api(is_stopped, f"{path}?per_page=100"))
-        return reading(answer, required_checks(rules))
+        rules = _read(RULES, self._api(is_stopped, f"{path}?per_page={_PAGE}"))
+        found = reading(answer, required_checks(rules))
+        return found.validated_copy(all_listed=found.all_listed and len(rules) < _PAGE)
