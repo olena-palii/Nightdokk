@@ -25,7 +25,7 @@ from nightdokk.core.models import (
 )
 from nightdokk.core.ports import RunRecords, TokenCounts
 from nightdokk.core.queue_holds import HeldReason, QueueHold
-from nightdokk.core.run_requests import RunPullRequest, request_question
+from nightdokk.core.run_requests import WITHOUT_ANSWER, RunPullRequest, request_question
 from nightdokk.core.run_stages import RunStage, skipped_stages, stage
 from nightdokk.core.sign_ins import SignedOutReason
 from nightdokk.core.start_pace import OverloadedReason
@@ -216,12 +216,13 @@ def _workflow_reason(run: OrchestratorRun, steps: Sequence[Session]) -> Workflow
     return run.failure
 
 
-def _request(run: OrchestratorRun, records: RunRecords) -> RunPullRequest | None:
+def _request(run: OrchestratorRun, records: RunRecords, *, works: bool) -> RunPullRequest | None:
     request = records.pull_requests.get(run.id)
     if request is None:
         return None
     question = request_question(request, records.facts[run.id], run.state)
-    return request.validated_copy(question=question)
+    about_checks = question is not None and question in WITHOUT_ANSWER
+    return request.validated_copy(question=None if works and about_checks else question)
 
 
 def _workflow_run(
@@ -233,12 +234,12 @@ def _workflow_run(
     asking = steps[-1] if steps and steps[-1].question_id is not None else None
     asking = None if state in TERMINAL_STATES else asking
     facts = records.facts[run.id]
-    request = _request(run, records)
+    works = bool(steps) and steps[-1].state not in TERMINAL_STATES
+    request = _request(run, records, works=works)
     asks = asking is not None or (request is not None and request.question is not None)
     state = SessionState.WAITING_INPUT if asks else state
     ready = open_approval(run, steps)
     finished = ready is not None or run.state == OrchestratorRunState.COMPLETED
-    works = bool(steps) and steps[-1].state not in TERMINAL_STATES
     started = [step.started_at for step in steps if step.started_at is not None]
     return WorkflowRun(
         id=run.id,

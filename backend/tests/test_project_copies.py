@@ -1,11 +1,15 @@
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
+from threading import Barrier
 
 import pytest
 
+from nightdokk.adapters.git import Git
 from nightdokk.adapters.project_copies import GitProjectCopies
 from nightdokk.adapters.push import GitPush
 from nightdokk.adapters.vcs import GitVcsAdapter
-from nightdokk.core.pull_requests import ProjectCopy, RemoteError, RemoteProblem
+from nightdokk.core.pull_requests import IsStopped, ProjectCopy, RemoteError, RemoteProblem
 from support import GIT
 from test_git_push import commit, git
 
@@ -69,6 +73,24 @@ def test_a_lock_of_a_git_that_was_killed_does_not_stop_the_project(
     _refresh(copy)
 
     assert git(copy.folder, "rev-parse", "HEAD") == newest
+
+
+def test_a_slow_project_does_not_hold_another_one_up(
+    copy: ProjectCopy, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    other = replace(copy, folder=tmp_path / "projects" / "two")
+    both, run = Barrier(2, timeout=10), Git.run_on_github
+
+    def together(git_: Git, args: list[str], folder: Path, is_stopped: IsStopped) -> str:
+        if args[0] == "fetch":
+            both.wait()
+        return run(git_, args, folder, is_stopped)
+
+    monkeypatch.setattr(Git, "run_on_github", together)
+    with ThreadPoolExecutor() as pool:
+        list(pool.map(_refresh, [copy, other]))
+
+    assert (other.folder / "package.json").is_file()
 
 
 def test_the_branches_of_runs_survive_a_refresh_and_own_work_is_told_apart(
