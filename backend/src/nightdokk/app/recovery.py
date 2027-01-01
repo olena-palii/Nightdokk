@@ -6,6 +6,7 @@ from nightdokk.core.connection import ConnectionLostEvent, ReconnectingEvent
 from nightdokk.core.models import LimitWindow, Recovery, ResumeProblem, Session
 from nightdokk.core.ports import (
     CompletedEvent,
+    ConversationLostEvent,
     LimitRepositoryPort,
     ProviderEvent,
     RateLimitEvent,
@@ -183,6 +184,9 @@ def hold_for_event(
 
 def progressed(session: Session, event: ProviderEvent) -> Session:
     recovery = session.recovery
+    if isinstance(event, ConversationLostEvent):
+        lost = recovery.validated_copy(conversation_lost=True)
+        return session.validated_copy(recovery=lost)
     if not isinstance(event, (ToolCallEvent, ToolResultEvent, CompletedEvent)):
         return session
     fresh = recovery.validated_copy(retries=0, limit_reset=None, lost_connections=0)

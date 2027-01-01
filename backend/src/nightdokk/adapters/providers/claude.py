@@ -10,6 +10,7 @@ from nightdokk.core.connection import ConnectionLostEvent
 from nightdokk.core.models import LimitWindow, StopKind
 from nightdokk.core.ports import (
     CompletedEvent,
+    ConversationLostEvent,
     ErrorEvent,
     LockedPath,
     ProviderEvent,
@@ -59,6 +60,7 @@ _NOTICES = frozenset(
         "tool_use_summary",
     }
 )
+_CONVERSATION_LOST = "No conversation found with session ID"
 _SIGNED_OUT = "Failed to authenticate"
 _TOO_MANY_REQUESTS = 429
 _NO_CONNECTION = "connection_failed"
@@ -168,6 +170,8 @@ def _error_event(result: _Line) -> ProviderEvent:
     if message is not None and message.startswith(_SIGNED_OUT):
         return StopEvent(StopKind.SIGN_IN, message)
     text = message or "Claude reported an error"
+    if text.startswith(_CONVERSATION_LOST):
+        return ConversationLostEvent(text)
     status = result.api_error_status
     if result.subtype == "error_max_turns":
         return RetryEvent("turn_limit", text)

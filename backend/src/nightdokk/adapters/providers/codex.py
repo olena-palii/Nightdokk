@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -8,6 +9,7 @@ from nightdokk.core.connection import ReconnectingEvent
 from nightdokk.core.models import LimitWindow
 from nightdokk.core.ports import (
     CompletedEvent,
+    ConversationLostEvent,
     ErrorEvent,
     LockedPath,
     ProviderEvent,
@@ -19,6 +21,7 @@ from nightdokk.core.ports import (
 )
 
 _STDIN_NOTICE = "Reading additional input from stdin..."
+_CONVERSATION_LOST = re.compile(r"no rollout found for (?:thread|conversation) id ")
 _RECONNECTING = "Reconnecting... "
 _ITEM_EVENTS = ("item.started", "item.updated", "item.completed")
 _TOOL_ITEMS = frozenset({"command_execution", "mcp_tool_call", "file_change", "web_search"})
@@ -49,10 +52,15 @@ class _Line(BaseModel):
     message: str | None = None
 
 
+def _error_event(message: str) -> ProviderEvent:
+    lost = _CONVERSATION_LOST.search(message)
+    return ConversationLostEvent(message) if lost else ErrorEvent(message)
+
+
 def _error_events(line: str, message: str) -> tuple[ProviderEvent, ...]:
     if message.startswith(_RECONNECTING):
         return (warning_for(line, "reconnecting"), ReconnectingEvent(message))
-    return (ErrorEvent(message),)
+    return (_error_event(message),)
 
 
 class CodexProvider:
@@ -83,6 +91,8 @@ class CodexProvider:
     def parse_stream_line(self, line: str) -> tuple[ProviderEvent, ...]:
         if line.strip() == _STDIN_NOTICE:
             return ()
+        if not line.lstrip().startswith("{") and _CONVERSATION_LOST.search(line):
+            return (ConversationLostEvent(line.strip()),)
         return parse_line(line, _Line, self._events)
 
     def _events(self, line: str, event: _Line) -> tuple[ProviderEvent, ...]:
@@ -110,7 +120,7 @@ class CodexProvider:
                 )
                 return (TokenUsageEvent(self._model, counts), CompletedEvent())
             case _Line(type="turn.failed", error=_Failure(message=message)):
-                return (ErrorEvent(message),)
+                return (_error_event(message),)
             case _Line(type="error", message=str(message)):
                 return _error_events(line, message)
             case _:

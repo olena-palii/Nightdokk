@@ -11,6 +11,7 @@ from nightdokk.core.connection import ConnectionLostEvent
 from nightdokk.core.models import LimitWindow
 from nightdokk.core.ports import (
     CompletedEvent,
+    ConversationLostEvent,
     EmptyFolder,
     ErrorEvent,
     LockedPath,
@@ -70,6 +71,7 @@ _NO_ANSWER = re.compile(
     r"(?:net/http: |(?:dial|read|write) tcp [0-9a-f.:>\[\]-]+: )?"
     rf"(?:{'|'.join(map(re.escape, _NETWORK_ERRORS))})"
 )
+_CONVERSATION_LOST = re.compile(r'conversation "[^"]*" not found')
 _TOOL_STEPS = frozenset({"tool", "subagent"})
 
 
@@ -111,6 +113,8 @@ def _step_events(line: str, step: _Step) -> tuple[ProviderEvent, ...]:
 def _error_event(message: str) -> ProviderEvent:
     if _NO_ANSWER.fullmatch(message.removeprefix(_AGENT_ERROR)):
         return ConnectionLostEvent(message)
+    if _CONVERSATION_LOST.match(message):
+        return ConversationLostEvent(message)
     return ErrorEvent(message)
 
 

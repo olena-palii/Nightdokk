@@ -118,10 +118,10 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 <!-- generated:waves -->
 | Milestone | Wave | Can start | Same code, so one after another |
 |---|---|---|---|
-| mvp | 1 | `stage-loops`, `pr-create`, `agent-rules`, `run-budget`, `provider-config-lock`, `turn-recovery` | **sessions:** `agent-rules`, `run-budget`, `turn-recovery`<br>**providers:** `provider-config-lock`, `turn-recovery` |
-| mvp | 2 | `coordinator`, `pr-status`, `round-limit` | **runner:** `coordinator`, `round-limit` |
-| mvp | 3 | `run-plan`, `independent-review`, `workflow-choice`, `limit-settings`, `run-decisions` | **runner:** `run-plan`, `independent-review`, `workflow-choice`, `limit-settings`<br>**runs-ui:** `run-plan`, `run-decisions` |
-| mvp | 4 | `issue-triage`, `review-comments`, `orchestrator-profiles` | **runner:** `issue-triage`, `review-comments`, `orchestrator-profiles` |
+| mvp | 1 | `coordinator`, `pr-create`, `agent-rules`, `round-limit`, `run-budget`, `provider-config-lock`, `turn-recovery` | **runner:** `coordinator`, `round-limit`<br>**sessions:** `coordinator`, `agent-rules`, `run-budget`, `turn-recovery`<br>**providers:** `provider-config-lock`, `turn-recovery` |
+| mvp | 2 | `pr-status`, `run-plan`, `workflow-choice`, `limit-settings`, `run-decisions` | **runner:** `run-plan`, `workflow-choice`, `limit-settings`<br>**runs-ui:** `run-plan`, `run-decisions` |
+| mvp | 3 | `independent-review`, `orchestrator-profiles` | **runner:** `independent-review`, `orchestrator-profiles` |
+| mvp | 4 | `issue-triage`, `review-comments` | **runner:** `issue-triage`, `review-comments` |
 | mvp | 5 | `run-report`, `pr-problems` | – |
 | mvp | 6 | `merge-run`, `request-changes` | **report-ui:** `merge-run`, `request-changes` |
 | next | 1 | `boards`, `run-activity`, `agent-artifacts`, `saved-endings`, `run-diff`, `stage-proof`, `library`, `projects-page`, `speech-to-text`, `requests-list`, `inbox-images`, `load-test`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `review-queue`, `codex-signals`, `antigravity-signals`, `provider-quota`, `provider-sign-in`, `inbox-to-issue`, `inbox-project`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue`, `migration-rollback` | **runs-ui:** `run-activity`, `stage-proof`, `stage-columns`<br>**sessions:** `run-activity`, `agent-artifacts`, `saved-endings`, `load-test`, `run-retry`, `session-caches`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `provider-quota`, `provider-sign-in`, `context-size`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types`<br>**shell:** `inbox-images`, `project-filter`, `provider-sign-in` |
@@ -147,7 +147,6 @@ flowchart LR
     provider-config-lock["provider-config-lock"]
   end
   subgraph s1["Stages"]
-    stage-loops["stage-loops"]
     round-limit["round-limit"]
     independent-review["independent-review"]
     review-comments["review-comments"]
@@ -174,14 +173,11 @@ flowchart LR
   subgraph s4["Agents and skills"]
     agent-rules["agent-rules"]
   end
-  stage-loops --> round-limit
-  stage-loops --> independent-review
   pr-status --> independent-review
   independent-review --> review-comments
   coordinator --> workflow-choice
   workflow-choice --> orchestrator-profiles
   agent-rules --> orchestrator-profiles
-  stage-loops --> coordinator
   coordinator --> run-plan
   coordinator --> issue-triage
   independent-review --> issue-triage
@@ -194,9 +190,7 @@ flowchart LR
   pr-status --> merge-run
   run-report --> merge-run
   run-report --> request-changes
-  stage-loops --> request-changes
   pr-status --> pr-problems
-  stage-loops --> pr-problems
   review-comments --> pr-problems
 ```
 <!-- /generated -->
@@ -316,7 +310,7 @@ flowchart LR
 |---|---|---|---|---|
 | `run-activity` | Live activity in the chat: each tool call with its state (running, done, failed), what it printed, commands shown as a terminal; how long the agent thought; its own task list; replies as Markdown with copyable, coloured code. Tool calls keep the provider's call id, so a result always finds its call, and a call that loads a skill keeps the skill's name, which outlives the 90 days events are kept | next | – | `runs-ui`, `sessions`, `providers` |
 | `run-message` | Write to a run's coordinator at any time: it answers, and passes what you wrote on to the current work agent after its turn, or interrupts it if you say so. Files can be dropped, pasted or picked, up to 10 of 20 MB each and 50 MB in total, which raises today's limit of 25 MB in total, and a message that fails to send stays in the box | next | `run-activity`, `coordinator`, `saved-starts` | `sessions` |
-| `run-retry` | Run a failed run or step again, such as after a provider error or a crashed container, on the same branch | next | `stage-loops` | `sessions` |
+| `run-retry` | Run a failed run or step again, such as after a provider error or a crashed container, on the same branch | next | – | `sessions` |
 | `run-takeover` | Take a run over, add commits by hand, and give it back to Checks | next | `run-pause`, `independent-review` | `sessions`, `git` |
 | `session-caches` | Agents start with the project's toolchain and shared package caches (npm, uv, cargo), so a run does not download everything again | next | – | `sessions` |
 | `run-files` | Open and download the files of a run | next | `agent-artifacts` | – |
@@ -333,7 +327,6 @@ flowchart LR
 flowchart LR
   coordinator(["coordinator"]):::outside
   saved-starts(["saved-starts"]):::outside
-  stage-loops(["stage-loops"]):::outside
   run-pause(["run-pause"]):::outside
   independent-review(["independent-review"]):::outside
   agent-artifacts(["agent-artifacts"]):::outside
@@ -353,7 +346,6 @@ flowchart LR
   run-activity --> run-message
   coordinator --> run-message
   saved-starts --> run-message
-  stage-loops --> run-retry
   run-pause --> run-takeover
   independent-review --> run-takeover
   agent-artifacts --> run-files
@@ -385,14 +377,13 @@ Agents only return a result: a review step its findings, the coordinator its dec
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
 | `stage-columns` | Compare runs on the Agents page: a thin bar of the four stages under the current one, rounds used with how the last one ended, and cost with time in one column. The API returns only tokens, so it has to return the money too | next | – | `runs-ui` |
-| `stage-loops` | Your feedback sends the run back to Work with the reason, and a work agent that is called again continues its own session; a failed check already does, with its log | mvp | – | `runner` |
-| `round-limit` | After the maximum number of rounds the run stops and asks you. Each review step also has limits of its own, set in the profile: how many times it runs in one run, its time, and its tokens | mvp | `stage-loops` | `runner` |
+| `round-limit` | After the maximum number of rounds the run stops and asks you. Each review step also has limits of its own, set in the profile: how many times it runs in one run, its time, and its tokens | mvp | – | `runner` |
 | `stage-proof` | What each stage left as evidence | next | `pr-status` | `runs-ui` |
-| `independent-review` | Agent review: the review steps run one after another, in the order you set, each a separate agent that reads the change and returns a verdict: no problems, or a list of findings. Nightdokk checks the verdict and logs every finding as an issue. A step that changes files, such as mutation testing, works on its own copy of the clone. A step can be limited to areas, such as `ui`, and to sizes of the change, such as `size/s`: it runs only when the run's changes match, so a cheaper review agent can take the small changes | mvp | `stage-loops`, `pr-status` | `runner` |
+| `independent-review` | Agent review: the review steps run one after another, in the order you set, each a separate agent that reads the change and returns a verdict: no problems, or a list of findings. Nightdokk checks the verdict and logs every finding as an issue. A step that changes files, such as mutation testing, works on its own copy of the clone. A step can be limited to areas, such as `ui`, and to sizes of the change, such as `size/s`: it runs only when the run's changes match, so a cheaper review agent can take the small changes | mvp | `pr-status` | `runner` |
 | `review-comments` | Every issue that Agent review finds is a thread on the pull request, at the line it is about. When the issue is fixed, or decided in a way that needs no fix, Nightdokk replies with the result and resolves the thread. When the review passes, one comment sums up all its rounds and lists what was not fixed and why | mvp | `independent-review` | `runner`, `git` |
 | `workflow-choice` | The coordinator chooses the route through Work: whether Reproduce is needed, when to refactor, and which work agent gets what. Each choice is recorded with its reason, and a profile can require or forbid a work agent | mvp | `coordinator` | `runner` |
 | `orchestrator-profiles` | The settings of a run are saved under a name as an orchestrator profile, as the prototype's Agent setup page does: the coordinator, the work agents, the review steps in their order with their limits, and the run's limits, each agent with its provider, model, effort, and skills. One profile is the default, and you pick one when you start or delegate a task, such as one with other providers when a limit is near. The run keeps a copy of it, so editing the profile later changes no run that already started. A profile names a model family, such as `opus`, without a version. When a run starts, each family in its copy becomes an exact version, and every step, retry and resume passes that version, also after a newer one is released. A provider can still switch to a fallback model, and the step records it. Codex and Antigravity do not report the model that ran, so for them the run records what it passed. A profile also lists the skills and MCP servers of each step, and a step gets only those and nothing from your machine: for Claude, `--mcp-config` with `--strict-mcp-config` can do this; how Codex and Antigravity do it is still to be found, so finding it comes first | mvp | `workflow-choice`, `agent-rules` | `runner`, `shell` |
-| `coordinator` | Every run has a coordinator, an agent in a container of its own. It reads your task, asks until it is clear, calls the work agents, and is the run's chat. It sees the clone read-only, and its commits are never fetched. It acts only through commands of Nightdokk: start a work agent, say the work is ready, decide an issue, change the plan, ask you, and write the report | mvp | `stage-loops` | `runner`, `sessions` |
+| `coordinator` | Every run has a coordinator, an agent in a container of its own. It reads your task, asks until it is clear, calls the work agents, and is the run's chat. It sees the clone read-only, and its commits are never fetched. It acts only through commands of Nightdokk: start a work agent, say the work is ready, decide an issue, change the plan, ask you, and write the report | mvp | – | `runner`, `sessions` |
 | `run-plan` | A run keeps the task's plan in versions: what to do, when it is done, and what is out of scope. The coordinator writes it with you when your task is short, and the run shows the current version and its history | mvp | `coordinator` | `runner`, `runs-ui` |
 | `issue-triage` | The coordinator decides what happens to each issue: its priority, its tags, whether it was useful, and one decision from a fixed list with a reason. It can dismiss any issue a review step logged, and asks you only when it cannot decide. After the work it names the issues that each commit fixes | mvp | `coordinator`, `independent-review`, `run-plan` | `runner` |
 | `run-decisions` | A Decisions tab in the run lists what the coordinator decided, in order, each with its reason and a link to what it is about: the route, a change of the plan, an issue, a question to you, or a note it wants to keep | mvp | `coordinator` | `runs-ui` |
@@ -408,7 +399,6 @@ flowchart LR
   pr-status(["pr-status"]):::outside
   agent-rules(["agent-rules"]):::outside
   stage-columns["stage-columns"]
-  stage-loops["stage-loops"]
   round-limit["round-limit"]
   stage-proof["stage-proof"]
   independent-review["independent-review"]
@@ -424,15 +414,12 @@ flowchart LR
   review-queue["review-queue"]
   parallel-work-agents["parallel-work-agents"]
   change-size["change-size"]
-  stage-loops --> round-limit
   pr-status --> stage-proof
-  stage-loops --> independent-review
   pr-status --> independent-review
   independent-review --> review-comments
   coordinator --> workflow-choice
   workflow-choice --> orchestrator-profiles
   agent-rules --> orchestrator-profiles
-  stage-loops --> coordinator
   coordinator --> run-plan
   coordinator --> issue-triage
   independent-review --> issue-triage
@@ -444,7 +431,7 @@ flowchart LR
   independent-review --> review-queue
   coordinator --> parallel-work-agents
   pr-status --> change-size
-  class stage-loops,round-limit,independent-review,review-comments,workflow-choice,orchestrator-profiles,coordinator,run-plan,issue-triage,run-decisions mvp
+  class round-limit,independent-review,review-comments,workflow-choice,orchestrator-profiles,coordinator,run-plan,issue-triage,run-decisions mvp
   class parallel-work-agents,change-size later
   classDef outside stroke-dasharray: 4 4
   classDef mvp stroke-width:3px
@@ -501,8 +488,8 @@ The control plane talks to GitHub, never the container. Approving merges the pul
 | `run-report` | The coordinator writes the run's report in the form that suits the task, with pictures or structured text: what was done, the proof, what differs from the plan, and what it decided for you, the dismissed issues first | mvp | `issue-triage` | `report-ui` |
 | `report-page` | A full page with the coordinator's report, criteria, proof, issues, effort, diff, and files | next | `run-report`, `run-files`, `run-diff`, `stage-proof` | `report-ui` |
 | `merge-run` | Approve in the report, and Nightdokk merges the pull request itself, with no agent; while there is a conflict, you can send it to be fixed but not approve | mvp | `pr-status`, `run-report` | `report-ui` |
-| `request-changes` | Your feedback on the report starts a new round. The coordinator asks you what is unclear, decides what to do, and logs issues that say why the run did not get it right the first time | mvp | `run-report`, `stage-loops` | `report-ui`, `runner` |
-| `pr-problems` | A failed check, a merge conflict, and unresolved comments send the run back to Work by themselves, also after Checks passed. While the run waits for your review, a failed check and comments still do, but a conflict waits until you press Fix conflict or request changes, so runs that wait together are not redone after each merge. Your review on GitHub starts work too: you leave comments, and the work starts. Each comment becomes an issue that the coordinator decides; its decision is posted as a reply and the thread is resolved, as in `review-comments`. If you reopen a thread of Agent review or write in it, its issue goes back to Work. Before a work agent resolves a conflict, the Control Plane fetches the newest base branch into its clone | mvp | `pr-status`, `stage-loops`, `review-comments` | `runner` |
+| `request-changes` | Your feedback on the report starts a new round, in which the work agent continues its own session and gets your feedback. The coordinator asks you what is unclear, decides what to do, and logs issues that say why the run did not get it right the first time | mvp | `run-report` | `report-ui`, `runner` |
+| `pr-problems` | A failed check, a merge conflict, and unresolved comments send the run back to Work by themselves, also after Checks passed. While the run waits for your review, a failed check and comments still do, but a conflict waits until you press Fix conflict or request changes, so runs that wait together are not redone after each merge. Your review on GitHub starts work too: you leave comments, and the work starts. Each comment becomes an issue that the coordinator decides; its decision is posted as a reply and the thread is resolved, as in `review-comments`. If you reopen a thread of Agent review or write in it, its issue goes back to Work. Before a work agent resolves a conflict, the Control Plane fetches the newest base branch into its clone | mvp | `pr-status`, `review-comments` | `runner` |
 | `report-comparison` | Before and after screenshots in the report | later | `report-page` | `report-ui` |
 | `report-choices` | Choose between visual proposals in the report | later | `report-page` | `report-ui` |
 | `report-charts` | Measured results before and after a change | later | `report-page` | `report-ui` |
@@ -515,7 +502,6 @@ flowchart LR
   run-files(["run-files"]):::outside
   run-diff(["run-diff"]):::outside
   stage-proof(["stage-proof"]):::outside
-  stage-loops(["stage-loops"]):::outside
   review-comments(["review-comments"]):::outside
   pr-create["pr-create"]
   pr-status["pr-status"]
@@ -537,9 +523,7 @@ flowchart LR
   pr-status --> merge-run
   run-report --> merge-run
   run-report --> request-changes
-  stage-loops --> request-changes
   pr-status --> pr-problems
-  stage-loops --> pr-problems
   review-comments --> pr-problems
   report-page --> report-comparison
   report-page --> report-choices
@@ -940,11 +924,11 @@ Update Nightdokk while agents keep working. Their containers already survive a r
 |---|---|---|---|---|
 | `observability` | Logs and traces show what Nightdokk, each container, and each agent did, with the run and session they belong to | next | – | `sessions` |
 | `auto-continue` | After a crash or an update, a run whose container is gone continues the same session by itself | next | – | `sessions` |
-| `migration-rollback` | Every new migration has a rollback. If a new version changed the database and then does not start, Nightdokk undoes the change by itself and starts the version from before the update | next | `stage-loops` | – |
+| `migration-rollback` | Every new migration has a rollback. If a new version changed the database and then does not start, Nightdokk undoes the change by itself and starts the version from before the update | next | – | – |
 | `signed-changes` | Your computer signs each pull request before its merge, and an update shows a warning for a change in `main` without a valid signature | later | – | – |
 | `automatic-updates` | Simple new versions are installed by themselves. A setting turns this off, and the button **Update and reload** stays | later | `signed-changes` | `shell` |
 
-**Why `migration-rollback` waits for `stage-loops`.** `stage-loops` removes the YAML graph and changes how a run is stored. Until then the old structure can simply be dropped, and a rollback for it would be work for data that nobody keeps. Waiting costs nothing, because migrations merged earlier never need a rollback. Build it before you use Nightdokk every day: from then on the data matters, and you may update from a tablet, away from the computer. Until it is built, the database is [restored by hand](./development.md#restoring-the-database-after-an-update).
+**When to build `migration-rollback`.** Migrations merged before it never need a rollback. Build it before you use Nightdokk every day: from then on the data matters, and you may update from a tablet, away from the computer. Until it is built, the database is [restored by hand](./development.md#restoring-the-database-after-an-update).
 
 **Why a rollback and not a copy.** Putting back a copy of the whole database loses everything saved since, and gives a device you disconnected its access back. A rollback changes only what the migration changed.
 
@@ -994,13 +978,11 @@ Update Nightdokk while agents keep working. Their containers already survive a r
 <!-- generated:diagram -->
 ```mermaid
 flowchart LR
-  stage-loops(["stage-loops"]):::outside
   observability["observability"]
   auto-continue["auto-continue"]
   migration-rollback["migration-rollback"]
   signed-changes["signed-changes"]
   automatic-updates["automatic-updates"]
-  stage-loops --> migration-rollback
   signed-changes --> automatic-updates
   class signed-changes,automatic-updates later
   classDef outside stroke-dasharray: 4 4
@@ -1021,7 +1003,6 @@ Only the features that come up first. Add the others when their turn comes.
 | `antigravity-signals` | The same as for Codex |
 | `provider-quota` | The header shows the provider's own number, or "unavailable" |
 | `orchestrator-profiles` | A profile saved with its coordinator, work agents, review steps, and skills is picked when a run starts, and the run keeps its copy: editing the profile afterwards changes the run's recorded settings in no way, and a restart keeps both. A step that starts or resumes after a newer version of a family is released still gets the version the run started with. A step whose profile lists no MCP server starts with none, even if your own settings define some, in all three providers. A profile can turn the provider's web tools on, and without that they stay off |
-| `stage-loops` | Tests of the deciding function cover every next move and every reason to return to Work, without Git, Podman, or a database. After your feedback and after a failed check, the work agent continues its own session and gets the reason. If Nightdokk stops at any point of a move, the restart starts no second work agent for it and counts no extra round. A run starts and finishes with no YAML graph. A run that waits for your approval can still be approved |
 | `coordinator` | A test shows that a commit made in the coordinator's container never reaches the run's branch. Its instructions tell it to write down at once what matters, in the plan, a decision, or an issue. It continues one conversation from turn to turn; only after a crash or a lost session does it start again from the plan, the decisions, the open issues, and the last work agent's result. Its tokens are shown per run. Each command has an id that the sender makes, and the same id sent again returns the first answer, so a retry starts no second work agent. The Control Plane decides which commands exist and which run they act on; nothing the agent writes in its container adds one |
 | `run-plan` | The first version is kept, each change is a new version with its reason, a work agent gets the current version read-only, and only the coordinator's command changes it |
 | `issue-triage` | Review does not open while an issue has no decision, or is decided as fix now and not fixed. Nightdokk gives the coordinator the list of open issues and returns the ones it left out; after 3 attempts the run stops and asks you. A decision without a reason, and a fix whose commit is not in the pull request, are refused with the cause. An issue decided as out of plan offers a new task. The report lists the dismissed issues |

@@ -1,6 +1,6 @@
 import hashlib
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
 from threading import RLock
@@ -30,16 +30,19 @@ from nightdokk.core.next_move import (
     AskForApproval,
     Cancel,
     Complete,
+    ContinueWork,
     Fail,
     Follow,
     MoveFacts,
     SettledMove,
+    StartNewAgent,
     StartWork,
     Wait,
     WorkFacts,
     next_move,
 )
 from nightdokk.core.ports import (
+    NodeUnavailableError,
     ProjectRepositoryPort,
     SnapshotRepositoryPort,
 )
@@ -47,10 +50,18 @@ from nightdokk.core.queue_holds import QueueHold
 from nightdokk.core.run_capacity import free_places
 from nightdokk.core.run_ports import OrchestratorRepositoryPort
 from nightdokk.core.run_profile import WORK_STEP, RunProfile
-from nightdokk.core.run_returns import ChecksFailed, ReturnReason, run_return
+from nightdokk.core.run_returns import (
+    ChecksFailed,
+    ReturnReason,
+    RunReturn,
+    in_one_line,
+    reason_of,
+    run_return,
+)
 from nightdokk.core.run_stages import (
-    refused_prompt,
-    rework_prompt,
+    checks_remark,
+    mention_remark,
+    new_agent_prompt,
     transition_run,
 )
 from nightdokk.core.run_start import UNNAMED, NewRun
@@ -87,6 +98,11 @@ class _WorkStart:
     prompt: str
     source_ref: str
     source: CloneSource | SharedWorkspace | None
+
+
+def _lost_remark(last: Session, returns: Sequence[RunReturn]) -> ReturnReason | None:
+    took_it = bool(returns) and returns[-1].session_id == last.id
+    return reason_of(returns[-1]) if took_it and last.recovery.conversation_lost else None
 
 
 class OrchestratorRunner:
@@ -310,21 +326,25 @@ class OrchestratorRunner:
         attempts = self._runs.step_sessions(run.id)
         facts = replace(self._facts(run, attempts), approved=approved)
         move = next_move(facts)
-        if not isinstance(move, StartWork):
+        if not isinstance(move, StartWork | ContinueWork | StartNewAgent):
             return self._carry_out(run, facts.step_id, move)
         if not self._execution.is_available():
             return run
-        if move.reason is None:
-            return self._start_lost_work(run)
-        return self._start_again(run, move.reason, facts.returns, attempts[-1])
+        match move:
+            case StartWork():
+                return self._start_lost_work(run)
+            case ContinueWork(reason):
+                return self._continue_work(run, reason, attempts[-1])
+            case StartNewAgent():
+                return self._start_new_agent(run, move, attempts[-1])
 
     def _facts(self, run: OrchestratorRun, attempts: list[Session]) -> MoveFacts:
         step_id = run.current_step_id or WORK_STEP
         if not attempts:
             return MoveFacts(run.state, step_id, None)
         last = attempts[-1]
-        returns = self._runs.count_returns(run.id)
-        facts = MoveFacts(run.state, step_id, WorkFacts(last.state), returns)
+        returns = self._runs.list_returns(run.id)
+        facts = MoveFacts(run.state, step_id, WorkFacts(last.state), len(returns))
         if last.state not in TERMINAL_STATES:
             return facts
         if last.branch_fetch is None and self._may_still_run(last.id):
@@ -337,7 +357,12 @@ class OrchestratorRunner:
             self._runs.record_head(run.id, fetch.head, handed_over=handed_over)
         facts = replace(
             facts,
-            work=WorkFacts(last.state, fetch=fetch),
+            work=WorkFacts(
+                last.state,
+                fetch=fetch,
+                has_conversation=last.provider_session_id is not None,
+                lost_remark=_lost_remark(last, returns),
+            ),
             commits=self._runs.run_facts(run.id),
             is_checked=self._hooks.is_checked(run.id),
         )
@@ -380,20 +405,46 @@ class OrchestratorRunner:
             self._fail_unstarted(run, exc)
             return self._runs.get_run(run.id)
 
-    def _start_again(
-        self, run: OrchestratorRun, reason: ReturnReason, returns: int, previous: Session
+    def _remark(self, run: OrchestratorRun, reason: ReturnReason) -> str:
+        if not isinstance(reason, ChecksFailed):
+            return mention_remark(reason.report)
+        commit = reason.commit
+        log = None if commit is None else self._hooks.check_log(run.id, commit)
+        return checks_remark(commit, log)
+
+    def _save_return(self, run: OrchestratorRun, reason: ReturnReason, session: Session) -> None:
+        number = len(self._runs.list_returns(run.id)) + 1
+        self._runs.add_return(run_return(reason, number, session, self._clock.now()))
+
+    def _continue_work(
+        self, run: OrchestratorRun, reason: ReturnReason, session: Session
+    ) -> OrchestratorRun:
+        step_id = run.current_step_id or WORK_STEP
+        save = partial(self._save_return, run, reason, session)
+        with self._sessions.starts.starting():
+            try:
+                self._sessions.continue_work(session, self._remark(run, reason), save)
+            except _START_ERRORS as exc:
+                if isinstance(exc, NodeUnavailableError) or not self._execution.is_available():
+                    return run
+                failure = LaunchFailedReason(step_id=step_id, error=str(exc))
+                return self._state(run, OrchestratorRunState.FAILED, step_id, failure)
+            return self._state(run, OrchestratorRunState.RUNNING, step_id)
+
+    def _start_new_agent(
+        self, run: OrchestratorRun, move: StartNewAgent, previous: Session
     ) -> OrchestratorRun:
         profile = read_profile(self._snapshots, run)
-        if isinstance(reason, ChecksFailed):
-            log = self._hooks.check_log(run.id, reason.commit)
-            prompt = rework_prompt(profile.prompt, reason.commit, log)
-        else:
-            prompt = refused_prompt(profile.prompt, reason.report)
+        returns = self._runs.list_returns(run.id)
+        earlier = returns if move.is_return else returns[:-1]
+        remark = self._remark(run, move.reason)
+        prompt = new_agent_prompt(profile.prompt, [in_one_line(each) for each in earlier], remark)
         workspace = self._sessions.host.storage.workspace(previous)
         stage = partial(copy_artifacts, self._sessions.artifact_directory(previous.id))
 
         def save_return(session: Session) -> None:
-            self._runs.add_return(run_return(reason, returns + 1, session))
+            if move.is_return:
+                self._save_return(run, move.reason, session)
 
         start = _WorkStart(prompt, str(workspace), SharedWorkspace(stage, save_return))
         return self._launch(run, profile, start)

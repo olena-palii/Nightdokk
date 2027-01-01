@@ -14,6 +14,7 @@ from nightdokk.core.ports import (
     ArtifactRepositoryPort,
     ClockPort,
     CompletedEvent,
+    ConversationLostEvent,
     ErrorEvent,
     EventRepositoryPort,
     ProviderEvent,
@@ -255,7 +256,9 @@ _ENDING = (
     StopEvent,
     CompletedEvent,
     ConnectionLostEvent,
+    ConversationLostEvent,
     ErrorEvent,
+    ConversationLostEvent,
 )
 
 

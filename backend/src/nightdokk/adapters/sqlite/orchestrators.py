@@ -112,12 +112,12 @@ class SqliteOrchestratorRepository:
             row = conn.execute(FACTS, {"ids": json.dumps([str(run_id)])}).fetchone()
         return RunFacts(head=None) if row is None else head_facts(row)
 
-    def count_returns(self, run_id: UUID) -> int:
+    def list_returns(self, run_id: UUID) -> list[RunReturn]:
         with self._database.connect() as conn:
-            row = conn.execute(
-                "SELECT count(*) FROM run_returns WHERE run_id = ?", (str(run_id),)
-            ).fetchone()
-        return int(row[0])
+            rows = conn.execute(
+                "SELECT * FROM run_returns WHERE run_id = ? ORDER BY number", (str(run_id),)
+            ).fetchall()
+        return [RunReturn.model_validate_json(json.dumps(dict(row))) for row in rows]
 
     def add_return(self, returned: RunReturn) -> None:
         with self._database.write() as conn:

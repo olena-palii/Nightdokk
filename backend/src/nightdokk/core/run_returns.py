@@ -10,7 +10,7 @@ MAX_RETURNS = 6
 
 @dataclass(frozen=True)
 class ChecksFailed:
-    commit: CommitSha
+    commit: CommitSha | None
 
 
 @dataclass(frozen=True)
@@ -35,7 +35,22 @@ def source_of(reason: ReturnReason) -> RoundsCause:
     return "checks" if isinstance(reason, ChecksFailed) else "forbidden_mention"
 
 
-def run_return(reason: ReturnReason, number: int, session: Session) -> RunReturn:
+def reason_of(returned: RunReturn) -> ReturnReason:
+    if returned.source == "checks":
+        return ChecksFailed(returned.commit_sha)
+    return MentionRefused(returned.report or "")
+
+
+def in_one_line(returned: RunReturn) -> str:
+    if returned.source == "forbidden_mention":
+        return "the commits mentioned something this repository must not mention"
+    named = "" if returned.commit_sha is None else f" of commit {returned.commit_sha}"
+    return f"the automatic checks{named} failed"
+
+
+def run_return(
+    reason: ReturnReason, number: int, session: Session, now: AwareDatetime
+) -> RunReturn:
     if session.orchestrator is None:
         raise ValueError("Only the session of a run can take its work back")
     return RunReturn(
@@ -45,5 +60,5 @@ def run_return(reason: ReturnReason, number: int, session: Session) -> RunReturn
         commit_sha=reason.commit if isinstance(reason, ChecksFailed) else None,
         report=reason.report if isinstance(reason, MentionRefused) else None,
         session_id=session.id,
-        created_at=session.created_at,
+        created_at=now,
     )

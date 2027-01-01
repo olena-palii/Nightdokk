@@ -65,6 +65,12 @@ def _read_uploads(files: list[UploadFile]) -> tuple[ReplyFile, ...]:
     return tuple(uploads)
 
 
+def _is_over(session: Session) -> bool:
+    may_work_again = session.orchestrator is not None and session.state == SessionState.COMPLETED
+    ended = session.state in TERMINAL_STATES and not may_work_again
+    return ended or session.archived_at is not None
+
+
 async def _event_frames(
     service: SessionService, session_id: UUID, request: Request, after_id: int
 ) -> AsyncIterator[str]:
@@ -79,8 +85,8 @@ async def _event_frames(
             cursor = event.id
             yield f"id: {event.id}\ndata: {event.model_dump_json()}\n\n"
             sent = monotonic()
-        archived = session_before_events.archived_at is not None
-        if archived or session_before_events.state in TERMINAL_STATES:
+        if _is_over(session_before_events):
+            yield "event: over\ndata: {}\n\n"
             break
         if monotonic() - sent >= SIGN_OF_LIFE_SECONDS:
             yield "event: alive\ndata: {}\n\n"

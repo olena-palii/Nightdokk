@@ -13,6 +13,7 @@ from nightdokk.core.connection import ConnectionLostEvent, ReconnectingEvent
 from nightdokk.core.models import StopKind
 from nightdokk.core.ports import (
     CompletedEvent,
+    ConversationLostEvent,
     EmptyFolder,
     ErrorEvent,
     ProviderEvent,
@@ -35,6 +36,7 @@ ANTIGRAVITY = AntigravityProvider("/opt/bin/agy")
 FIXTURES = Path(__file__).parent / "fixtures" / "providers"
 RECORDED_WARNINGS = {
     "codex/unsupported-model.jsonl": {WarningEvent("item.completed/error")},
+    "claude/lost-conversation.jsonl": {WarningEvent("non_json")},
     "antigravity/connection-lost.jsonl": {WarningEvent("step_update/error_message")},
     "codex/reconnected.jsonl": {
         WarningEvent("error reconnecting"),
@@ -281,6 +283,49 @@ def test_claude_runs() -> None:
     assert isinstance(signed_out, StopEvent)
     assert signed_out.stop is StopKind.SIGN_IN
     assert signed_out.message.startswith("Failed to authenticate")
+
+
+LOST_THREAD = "no rollout found for thread id 0199"
+
+
+@pytest.mark.parametrize(
+    ("provider", "line", "message"),
+    [
+        (
+            ANTIGRAVITY,
+            json.dumps(
+                {
+                    "event": "result",
+                    "result": {"status": "ERROR", "error": 'conversation "1" not found'},
+                }
+            ),
+            'conversation "1" not found',
+        ),
+        (CODEX, f"Error: {LOST_THREAD}", f"Error: {LOST_THREAD}"),
+        (CODEX, json.dumps({"type": "error", "message": LOST_THREAD}), LOST_THREAD),
+        (
+            CODEX,
+            json.dumps({"type": "turn.failed", "error": {"message": LOST_THREAD}}),
+            LOST_THREAD,
+        ),
+    ],
+)
+def test_each_provider_says_that_a_conversation_is_lost(
+    provider: AntigravityProvider | CodexProvider, line: str, message: str
+) -> None:
+    assert provider.parse_stream_line(line) == (ConversationLostEvent(message),)
+
+
+def test_claude_says_that_a_conversation_is_lost() -> None:
+    lost = parse_fixture(CLAUDE, "claude/lost-conversation.jsonl")[-1]
+    assert isinstance(lost, ConversationLostEvent)
+    assert lost.message.startswith("No conversation found with session ID")
+
+
+def test_an_agent_that_reads_about_a_lost_conversation_has_not_lost_its_own() -> None:
+    item = {"type": "command_execution", "aggregated_output": LOST_THREAD}
+    line = json.dumps({"type": "item.completed", "item": item})
+    assert CODEX.parse_stream_line(line) == (ToolResultEvent(1),)
 
 
 def _claude_result(**fields: object) -> tuple[ProviderEvent, ...]:

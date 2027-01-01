@@ -8,6 +8,7 @@ from nightdokk.core.ports import (
     CompletedEvent,
     ContainerInfo,
     ContainerSpec,
+    ConversationLostEvent,
     ErrorEvent,
     LockedPath,
     ProviderEvent,
@@ -36,6 +37,7 @@ _SIGNALS: dict[str, ProviderEvent] = {
     "unknown reset": RateLimitEvent(None),
     "lost": ConnectionLostEvent("Could not connect"),
     "reconnecting": ReconnectingEvent("Reconnecting"),
+    "forgotten": ConversationLostEvent("No such conversation"),
     "broken": ErrorEvent("Something went wrong"),
 }
 

@@ -16,10 +16,12 @@ from nightdokk.core.next_move import (
     AskForApproval,
     Cancel,
     Complete,
+    ContinueWork,
     Fail,
     Follow,
     Move,
     MoveFacts,
+    StartNewAgent,
     StartWork,
     Wait,
     WorkFacts,
@@ -48,12 +50,15 @@ ENDED = MoveFacts(
     is_checked=True,
     needs_approval=True,
 )
+LOST = ChecksFailed("b" * 40)
 
 WORK = st.builds(
     WorkFacts,
     state=st.sampled_from(SessionState),
     may_still_run=st.booleans(),
     fetch=st.sampled_from([None, DONE, BROKEN, REFUSED]),
+    has_conversation=st.booleans(),
+    lost_remark=st.sampled_from([None, LOST]),
 )
 FACTS = st.builds(
     MoveFacts,
@@ -75,7 +80,7 @@ def _target(move: Move) -> OrchestratorRunState | None:
             return None
         case Follow(state):
             return state
-        case StartWork():
+        case StartWork() | ContinueWork() | StartNewAgent():
             return Run.RUNNING
         case AskForApproval():
             return Run.WAITING_INPUT
@@ -108,16 +113,20 @@ def test_nothing_starts_or_ends_while_the_agent_may_still_work(facts: MoveFacts)
 
 
 @given(FACTS)
-def test_work_starts_again_only_for_a_reason_and_within_the_limit(facts: MoveFacts) -> None:
+def test_work_goes_on_only_for_a_reason_and_within_the_limit(facts: MoveFacts) -> None:
     move = next_move(facts)
-    if not isinstance(move, StartWork):
+    if isinstance(move, StartWork):
+        assert facts.work is None
+    if not isinstance(move, ContinueWork | StartNewAgent):
         return
-    if facts.work is None:
-        assert move.reason is None
+    assert facts.work is not None
+    assert facts.profile_error is None
+    if isinstance(move, StartNewAgent) and not move.is_return:
+        assert move.reason == facts.work.lost_remark
         return
     assert facts.work.state == SessionState.COMPLETED
     assert facts.returns < MAX_RETURNS
-    assert facts.profile_error is None
+    assert isinstance(move, ContinueWork) == facts.work.has_conversation
     if isinstance(move.reason, ChecksFailed):
         assert (facts.is_checked, facts.commits) == (True, RED)
     else:
@@ -130,7 +139,8 @@ def test_only_finished_work_that_is_not_red_is_shown_or_completed(facts: MoveFac
     move = next_move(facts)
     if not isinstance(move, AskForApproval | Complete):
         return
-    assert facts.work == WorkFacts(SessionState.COMPLETED, fetch=DONE)
+    assert facts.work is not None
+    assert (facts.work.state, facts.work.fetch) == (SessionState.COMPLETED, DONE)
     assert not facts.is_checked or facts.commits not in (RED, UNCHECKED)
     assert isinstance(move, Complete) == (facts.approved or not facts.needs_approval)
 
@@ -165,8 +175,20 @@ def test_green_work_is_shown_and_completed_once_you_approve() -> None:
 def test_each_reason_to_return_to_work_is_named() -> None:
     red = replace(ENDED, commits=RED, returns=MAX_RETURNS - 1)
     refused = replace(red, work=WorkFacts(SessionState.COMPLETED, fetch=REFUSED))
-    assert next_move(red) == StartWork(ChecksFailed(HEAD))
-    assert next_move(refused) == StartWork(MentionRefused("a name"))
+    assert next_move(red) == StartNewAgent(ChecksFailed(HEAD), is_return=True)
+    assert next_move(refused) == StartNewAgent(MentionRefused("a name"), is_return=True)
+    for facts, reason in ((red, ChecksFailed(HEAD)), (refused, MentionRefused("a name"))):
+        assert facts.work is not None
+        knows = replace(facts, work=replace(facts.work, has_conversation=True))
+        assert next_move(knows) == ContinueWork(reason)
+
+
+def test_a_new_agent_takes_over_a_lost_conversation_also_in_the_last_round() -> None:
+    lost = WorkFacts(SessionState.FAILED, fetch=DONE, has_conversation=True, lost_remark=LOST)
+    last_round = replace(ENDED, work=lost, returns=MAX_RETURNS)
+    assert next_move(last_round) == StartNewAgent(LOST, is_return=False)
+    assert next_move(replace(last_round, work=replace(lost, fetch=None))) == Wait()
+    assert isinstance(next_move(replace(last_round, profile_error="damaged")), Fail)
 
 
 def test_each_reason_to_fail_is_named() -> None:

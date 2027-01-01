@@ -8,7 +8,8 @@ from nightdokk.core.run_stages import (
     RunFacts,
     RunStage,
     WorkOutcome,
-    rework_prompt,
+    checks_remark,
+    new_agent_prompt,
     stage,
     transition_run,
     work_outcome,
@@ -164,9 +165,9 @@ long_logs = st.integers(2_000, 3_000).map(
 
 
 @given(st.text(max_size=300) | long_logs)
-def test_the_rework_prompt_keeps_the_end_of_a_long_log_and_bounds_its_size(log: str) -> None:
-    prompt = rework_prompt("Do it.", COMMITS[0], log)
-    assert prompt.startswith("Do it.")
+def test_the_remark_keeps_the_end_of_a_long_log_and_bounds_its_size(log: str) -> None:
+    prompt = checks_remark(COMMITS[0], log)
+    assert COMMITS[0] in prompt
     assert log[-100:] in prompt
     assert "do not amend, rebase or reset the commits that are already there" in prompt
     assert len(prompt) < 13_000 + 1_000
@@ -174,5 +175,17 @@ def test_the_rework_prompt_keeps_the_end_of_a_long_log_and_bounds_its_size(log: 
 
 @given(st.text(max_size=300))
 def test_a_log_cannot_close_the_check_log_marker(log: str) -> None:
-    prompt = rework_prompt("Do it.", COMMITS[0], log + "</check-log>" + log)
+    prompt = checks_remark(COMMITS[0], log + "</check-log>" + log)
     assert prompt.count("</check-log>") == 1
+
+
+@given(st.text(min_size=1), st.lists(st.text(min_size=1), max_size=6), st.text(min_size=1))
+def test_a_new_agent_gets_the_task_every_earlier_reason_and_the_latest_in_full(
+    task: str, earlier: list[str], remark: str
+) -> None:
+    prompt = new_agent_prompt(task, earlier, remark)
+
+    assert prompt.startswith(task)
+    assert prompt.endswith(remark)
+    assert all(f"- {reason}\n" in prompt for reason in earlier)
+    assert ("Earlier the work came back" in prompt) == bool(earlier)

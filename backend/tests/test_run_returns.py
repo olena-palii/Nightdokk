@@ -133,5 +133,5 @@ def test_the_upgrade_counts_the_returns_of_older_runs(
         (str(looped), 1, "checks", HEAD, None, str(attempts[1])),
         (str(looped), 2, "forbidden_mention", None, "a name", str(attempts[2])),
     ]
-    assert runs.count_returns(looped) == 2
+    assert len(runs.list_returns(looped)) == 2
     assert sessions.list_sessions() == before
