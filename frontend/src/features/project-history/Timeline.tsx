@@ -16,6 +16,7 @@ const blockerOf = (row: HistoryRow) => (row.kind === 'change' && row.offered ? r
 function TimelineRow({
   row,
   withActions,
+  pointed,
   takesFocus,
   onTookFocus,
   onOpenRun,
@@ -23,6 +24,7 @@ function TimelineRow({
 }: {
   row: HistoryRow;
   withActions: boolean;
+  pointed: boolean;
   takesFocus: boolean;
   onTookFocus: () => void;
   onOpenRun: (runId: string) => void;
@@ -32,6 +34,12 @@ function TimelineRow({
   const { failures } = useRollbacksStore();
   const reasonId = useId();
   const button = useRef<HTMLButtonElement>(null);
+  const item = useRef<HTMLLIElement>(null);
+  const shownOnce = useRef(false);
+  useEffect(() => {
+    if (pointed && !shownOnce.current) item.current?.focus();
+    shownOnce.current = pointed;
+  }, [pointed]);
   useEffect(() => {
     if (!takesFocus) return;
     button.current?.focus();
@@ -66,6 +74,8 @@ function TimelineRow({
   }
   return (
     <HistoryRowShell
+      ref={item}
+      pointed={pointed}
       mark={
         <span aria-hidden="true" className="absolute top-0.5 -left-2 bg-surface text-danger-text">
           <Undo2 size={15} strokeWidth={2.5} />
@@ -81,7 +91,15 @@ function TimelineRow({
   );
 }
 
-export function Timeline({ days, onOpenRun }: { days: readonly TimelineDay[]; onOpenRun: (runId: string) => void }) {
+export function Timeline({
+  days,
+  pointedId,
+  onOpenRun,
+}: {
+  days: readonly TimelineDay[];
+  pointedId?: string;
+  onOpenRun: (runId: string) => void;
+}) {
   const { rollBack } = useRollbacksStore();
   const [asked, setAsked] = useState<HistoryRow | null>(null);
   const [rolledBackId, setRolledBackId] = useState<string | null>(null);
@@ -103,6 +121,7 @@ export function Timeline({ days, onOpenRun }: { days: readonly TimelineDay[]; on
                 key={row.id}
                 row={row}
                 withActions={withActions}
+                pointed={row.id === pointedId}
                 takesFocus={row.kind === 'rollback' && row.rollback.target === rolledBackId}
                 onTookFocus={() => setRolledBackId(null)}
                 onOpenRun={onOpenRun}
