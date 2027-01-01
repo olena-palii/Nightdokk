@@ -54,6 +54,7 @@ function pythonFacts(entries) {
   const named = (kinds) => entries.filter(({ kind }) => kinds.includes(kind)).map(({ name }) => name);
   return {
     names: new Set(named(['function', 'class', 'constant']).map(bareName)),
+    values: new Set(),
     functions: new Set(named(['function']).map(bareName)),
     tests: new Set(named(['test']).map(testWords)),
     routes: new Set(named(['route']).map(routeKey)),
@@ -75,6 +76,7 @@ function hasName(names, name, spelled, owner) {
 
 function hasSameName(facts, { kind, name, hasTwin }, owner) {
   const spelled = spellings(name.split('.').at(-1));
+  if (kind === 'constant' && hasName(facts.values, name, hasTwin ? spelled.slice(0, 1) : spelled, owner)) return true;
   if (!hasTwin) return hasName(facts.names, name, spelled, owner);
   return kind === 'function' ? hasName(facts.functions, name, spelled, owner) : hasName(facts.names, name, spelled.slice(0, 1), owner);
 }

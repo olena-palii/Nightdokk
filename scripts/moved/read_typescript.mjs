@@ -54,6 +54,13 @@ function membersOf(ts, node) {
   return collect(ts, node, isNamedFunction, true);
 }
 
+const isValue = (ts, node) => ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node) || ts.isVariableDeclaration(node);
+
+const readValues = (ts, { name, node }) =>
+  ts.isVariableDeclaration(node) || ts.isFunctionDeclaration(node)
+    ? collect(ts, node, (child) => isValue(ts, child), true).map((child) => ({ name: `${name}.${nameOf(child)}` }))
+    : [];
+
 function readDeclarations(ts, source) {
   const declared = source.statements.flatMap((statement) =>
     ts.isVariableStatement(statement) ? [...statement.declarationList.declarations] : [statement],
@@ -90,6 +97,7 @@ export function readTypeScript(ts, file, text) {
   const facts = {
     names: namesOf(declared),
     functions: namesOf(functions),
+    values: namesOf(declared.flatMap((each) => readValues(ts, each))),
     tests: new Set(),
     routes: new Set(),
     texts: new Set(),

@@ -132,6 +132,18 @@ test('a constant and a function with the same spelling need a partner each', (t)
   );
 });
 
+test('a constant of a class may become a value of an object or a factory, and a method may not', (t) => {
+  const source = 'backend/src/nightdokk/adapters/claude.py';
+  const target = 'server/src/providers/claude.ts';
+  const python = 'class Claude:\n    api_hosts = 1\n    def run(self) -> None: ...\n';
+  const open = (typescript, name) =>
+    list(t, { [source]: python, [target]: typescript }, [`HASH(${source}) | moved to ${target}`, `  Claude | moved to ${target} ${name}`])
+      .open;
+  assert.deepEqual(open('const claude = { apiHosts: 1, run() {} };', 'claude'), []);
+  assert.deepEqual(open('function createClaude() { const apiHosts = 1; return { apiHosts, run: () => {} }; }', 'createClaude'), []);
+  assert.deepEqual(open('const claude = { run: 1 };', 'claude'), ['Claude.api_hosts', 'Claude.run']);
+});
+
 test('a target that does not exist fails the check', (t) => {
   const missing = list(t, MOVED, [`HASH(${LOCK}) | moved to server/src/app/locks.ts`]);
   assert.deepEqual(missing.problems, ['server/moved/E1.txt:1: there is no file server/src/app/locks.ts']);

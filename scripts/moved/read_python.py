@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROUTE_METHODS = ("get", "post", "put", "delete", "patch")
 SETTING = re.compile(r"NIGHTDOKK_[A-Z_]+")
-NOT_LISTED = ("__init__", "__all__", "_logger", "model_config")
+NOT_LISTED = ("__init__", "__all__", "_logger", "model_config", "__pydantic_config__")
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 CHECK = re.compile(r"\bCHECK\s*\(", re.IGNORECASE)
 
