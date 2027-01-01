@@ -262,6 +262,26 @@ def test_an_older_workflow_with_more_steps_to_go_fails_and_says_why(gated: Gated
     assert "no longer runs workflows of several steps" in reason["error"]
 
 
+@pytest.mark.parametrize("needs_approval", [True, False])
+def test_an_update_between_two_steps_does_not_skip_the_last_one(
+    gated: Gated, needs_approval: bool
+) -> None:
+    last: dict[str, object] = {"id": "implement", "human_gate": needs_approval}
+    _store_as_before_the_update(gated, _graph({"id": "plan", "on_success": "implement"}, last))
+    with gated.database.write() as conn:
+        conn.execute("UPDATE sessions SET orchestrator_step_id = 'plan'")
+    assert gated.run()["current_step_id"] == "implement"
+
+    gated.finish_step()
+
+    run = gated.run()
+    assert (run["state"], run["approval"]) == ("failed", None)
+    reason = run["reason"]
+    assert isinstance(reason, dict)
+    assert reason["kind"] == "profile_unreadable"
+    assert "Step 'plan' is followed by another step" in reason["error"]
+
+
 def test_a_run_queued_before_the_update_with_a_source_starts_from_it(gated: Gated) -> None:
     for _ in range(MAX_WORKING_RUNS - 1):
         gated.direct.runner.start(GATED, gated.direct.run.project_id)
