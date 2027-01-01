@@ -111,7 +111,6 @@ from nightdokk.core.ports import (
 from nightdokk.core.run_capacity import MAX_WORKING_RUNS
 from nightdokk.features.analytics import feature as analytics
 from nightdokk.features.doctor import feature as doctor
-from nightdokk.features.inbox import feature as inbox
 from nightdokk.features.installation import feature as installation
 from nightdokk.features.issues import feature as issues
 from nightdokk.features.local_checks import feature as local_checks
@@ -312,7 +311,6 @@ def _compose(
     )
     analytics.install(app, db)
     issues.install(app, db, clock)
-    inbox.install(app, db, clock)
 
     def working() -> bool:
         return sessions.has_working_session() and not node.down

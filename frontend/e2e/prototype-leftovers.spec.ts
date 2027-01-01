@@ -109,7 +109,7 @@ function managerProblems(element: Element) {
   return out;
 }
 
-for (const hash of ['#/agents/orchestrators', '#/notes', '#/boards/brd-1', '#/inbox', '#/experiments']) {
+for (const hash of ['#/agents/orchestrators', '#/notes', '#/boards/brd-1', '#/experiments']) {
   for (const { name, width, height, stored } of [
     { name: 'its smallest size', ...laptop, stored: { width: 1, height: 1 } },
     { name: 'a phone', ...phone, stored: undefined },
@@ -200,7 +200,6 @@ function overlapProblems() {
 }
 
 const TOUCH: { name: string; hash: string; prepare?: (page: Page) => Promise<unknown>; controls: (page: Page) => Locator[] }[] = [
-  { name: 'inbox', hash: '#/inbox', controls: (page) => [page.getByRole('button', { name: /^Turn "/ })] },
   {
     name: 'prevention chips',
     hash: '#/issues/tags',
@@ -259,7 +258,6 @@ test.describe('on a touch screen', () => {
 
   for (const hash of [
     '#/notes',
-    '#/inbox',
     '#/agents/requests',
     '#/agents/ready',
     '#/sessions/active',

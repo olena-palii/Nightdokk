@@ -3,7 +3,7 @@ import { INITIAL_NOTES, VAULT_NAME } from '@/mocks/mockData';
 import type { NotesStore } from '@/store/notes';
 import { updateById, addToListOf, removeFromListOf } from '@/domain/lists';
 import { TODAY } from '@/domain/today';
-import type { Note, InboxImage } from '@/domain/types';
+import type { Note } from '@/domain/types';
 import { uniqueNotePath } from '@/prototype/runHelpers';
 import type { Setter } from './setter';
 
@@ -11,7 +11,7 @@ const OWN_NOTES_FOLDER = 'Notes';
 
 function useNoteActions(setNotes: Setter<Note[]>) {
   const addNote = useCallback(
-    ({ title, images = [] }: { title: string; images?: readonly InboxImage[] }): string => {
+    ({ title }: { title: string }): string => {
       const id = `note-${String(Date.now())}`;
       const slug = title
         .toLowerCase()
@@ -23,8 +23,7 @@ function useNoteActions(setNotes: Setter<Note[]>) {
           path: uniqueNotePath(previous, OWN_NOTES_FOLDER, slug || id),
           title,
           properties: { tags: [], created: TODAY },
-          body: [`# ${title}`, ...images.map((image) => `![[attachments/${image.name}]]`)].join('\n\n'),
-          ...(images.length > 0 ? { images } : {}),
+          body: `# ${title}`,
           runIds: [],
         },
         ...previous,
