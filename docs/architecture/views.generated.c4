@@ -12,6 +12,7 @@ model {
   nightdokk.control.features.http -[importsShared]-> nightdokk.control.core 'imports (shared)'
   nightdokk.control.features.wiring -[importsShared]-> nightdokk.control.core 'imports (shared)'
   nightdokk.control.adapters.sqlite -[importsShared]-> nightdokk.control.core 'imports (shared)'
+  nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.signIns 'SignIns'
   nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.stopping 'StartGate'
   nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.streamFiles 'OUTPUT_FULL, LogReader, OutputLimits, OutputLine, ReplyFile, SavedLog, UploadStore, new_warnings'
   nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.sessionRepositories 'SessionRepositories'

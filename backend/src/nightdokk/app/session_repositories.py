@@ -9,6 +9,7 @@ from nightdokk.core.ports import (
     SessionRepositoryPort,
     TokenUsageRepositoryPort,
 )
+from nightdokk.core.sign_ins import SignInRepositoryPort
 
 
 @dataclass(frozen=True)
@@ -20,3 +21,4 @@ class SessionRepositories:
     limits: LimitRepositoryPort
     artifacts: ArtifactRepositoryPort
     projects: ProjectRepositoryPort
+    sign_ins: SignInRepositoryPort

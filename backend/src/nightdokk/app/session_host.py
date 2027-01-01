@@ -23,6 +23,10 @@ class SessionStorage:
     max_events: int
     max_stream_bytes: int
 
+    @property
+    def sign_in_marks(self) -> Path:
+        return self.workspaces.parent / "sign-ins"
+
     def workspace(self, session: Session) -> Path:
         return self.workspaces / str(session.workspace_id) / "workspace"
 

@@ -52,6 +52,7 @@ from nightdokk.adapters.sqlite.sessions import (
     SqliteEventRepository,
     SqliteSessionRepository,
 )
+from nightdokk.adapters.sqlite.sign_ins import SqliteSignInRepository
 from nightdokk.adapters.sqlite.update_state import UpdateState
 from nightdokk.adapters.sqlite.usage import SqliteLimitRepository, SqliteTokenUsageRepository
 from nightdokk.adapters.update_command import NodeUpdateCommand
@@ -66,6 +67,7 @@ from nightdokk.api.queue import build_queue_router
 from nightdokk.api.routes import build_api_router, create_fastapi_app
 from nightdokk.api.runs import build_runs_router
 from nightdokk.api.sessions import SessionApi, build_sessions_router
+from nightdokk.api.sign_ins import build_sign_ins_router
 from nightdokk.app.background import BackgroundLoop, Jobs, KeepAwake, KeepChecking
 from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.catalog import CatalogService
@@ -217,6 +219,7 @@ def _compose(
         limits=limits,
         artifacts=SqliteArtifactRepository(db),
         projects=projects,
+        sign_ins=SqliteSignInRepository(db),
     )
     service = SessionService(
         repositories=repositories,
@@ -228,6 +231,7 @@ def _compose(
     branches = BranchFetcher(repositories=repositories, host=host, environment=os.environ)
     reconciler = StartupReconciler(service, execution)
     home = runtime.home.resolve()
+    gate = QueueGate(host, sessions, limits, runtime.image)
     runner = OrchestratorRunner(
         repositories=OrchestratorRepositories(
             runs=SqliteOrchestratorRepository(db),
@@ -236,11 +240,7 @@ def _compose(
             nodes=nodes,
         ),
         sessions=service,
-        placement=Placement(
-            node_id,
-            MAX_WORKING_RUNS,
-            QueueGate(host, sessions, limits, runtime.image),
-        ),
+        placement=Placement(node_id, MAX_WORKING_RUNS, gate),
         hooks=StepHooks(
             branches.fetch_once,
             partial(read_check_log, host.storage.artifacts),
@@ -277,7 +277,6 @@ def _compose(
     project_service = ProjectService(projects=projects, vcs=host.vcs, clock=clock)
     _register_home(project_service, home)
     runs = RunService(SqliteRunRepository(db), sessions, usage, node)
-    starter = RunStarter(runner, projects, home)
     stored = RequestRepositories(projects, snapshots)
     requests = SessionRequests(service, stored, node_id, execution)
     catalog = CatalogService(nodes, limits)
@@ -287,9 +286,10 @@ def _compose(
         build_projects_router(project_service),
         build_orchestrators_router(OrchestratorApi(workflows, flags)),
         build_sessions_router(SessionApi(service, requests, runs)),
-        build_runs_router(runs, starter, workflows),
+        build_runs_router(runs, RunStarter(runner, projects, home), workflows),
         build_queue_router(lambda: () if node.down else runner.queue_holds),
         build_limits_router(catalog),
+        build_sign_ins_router(service.sign_ins),
         build_nodes_router(catalog),
     ]
     beside = (KeepAwake(sessions, node, runtime.keep_awake), KeepChecking(service, connections))

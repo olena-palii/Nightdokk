@@ -48,6 +48,7 @@ class LimitScheduler:
 
     def tick(self, *, node_down: bool = False) -> None:
         self._sessions.failed_starts.save_again()
+        self._sessions.sign_ins.read_marks()
         if not node_down:
             self._sessions.readers.start_missing()
         now = self._clock.now()
