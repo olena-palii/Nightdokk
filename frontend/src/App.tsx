@@ -1,12 +1,15 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { sessionAddress, sessionAt, sessionDetailTab } from '@/domain/sessionAddress';
 import { agentsRoute, formatRoute, INBOX_ROUTE, parseRoute, sessionsRoute, type AgentTab, type PrototypeRoute } from '@/domain/route';
 import { listedTab, shownState } from '@/domain/listedRuns';
+import { waitingItems } from '@/domain/waitingItems';
 import { AiLimitsBar } from '@/features/ai-limits/AiLimitsBar';
 import { AppShell } from '@/features/app-shell/AppShell';
 import { CapturedInboxView } from '@/features/attention/CapturedInboxView';
 import { QuickCaptureForm } from '@/features/quick-capture/QuickCaptureForm';
 import { MapLink } from '@/features/app-shell/MapLink';
+import { NotificationsGroup } from '@/features/browser-notice/NotificationsGroup';
+import { useWaitingNotice } from '@/features/browser-notice/useWaitingNotice';
 import { DirectSessionsView } from '@/features/direct-sessions/DirectSessionsView';
 import { OpenedSessionPage } from '@/features/direct-sessions/OpenedSessionPage';
 import { OpenedRunPage } from '@/features/orchestrator-run/OpenedRunPage';
@@ -17,6 +20,7 @@ import { RemoteAccessPanel } from '@/features/remote-access/RemoteAccessPanel';
 import { GeneralSettings } from '@/features/settings/GeneralSettings';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { UpdatePanel } from '@/features/updates/UpdatePanel';
+import { useApiAskingSessions } from '@/hooks/useApiAskingSessions';
 import { useApiBackups } from '@/hooks/useApiBackups';
 import { useApiDefaultTheme } from '@/hooks/useApiDefaultTheme';
 import { useApiInbox } from '@/hooks/useApiInbox';
@@ -61,7 +65,15 @@ function ProductSettings({ hash }: { hash: string }) {
       section={route.page === 'settings' ? route.section : undefined}
       onSection={openSettingsSection}
       sections={[
-        { id: 'general', label: 'General', content: <GeneralSettings /> },
+        {
+          id: 'general',
+          label: 'General',
+          content: (
+            <GeneralSettings>
+              <NotificationsGroup />
+            </GeneralSettings>
+          ),
+        },
         { id: 'remote-access', label: 'Remote access', content: <RemoteAccessPanel /> },
         { id: 'update', label: 'Update', content: <UpdatePanel /> },
       ]}
@@ -290,6 +302,12 @@ function useStartTab({ replace }: PageHistory, counts: RunCounts | null) {
   }, [counts, replace]);
 }
 
+function useWaiting({ connection, runs }: OrchestratorRunsStore) {
+  const sessions = useApiAskingSessions();
+  const known = connection === 'live';
+  return useMemo(() => (known && sessions ? waitingItems(runs, sessions) : null), [known, runs, sessions]);
+}
+
 export function App() {
   const history = usePageHistory(pageKindAt);
   const { pages, place } = history;
@@ -299,6 +317,7 @@ export function App() {
   const providerStatus = useApiProviderStatus();
   const counts = countRuns(runs);
   useStartTab(history, counts);
+  useWaitingNotice(useWaiting(runs));
   const remoteAccess = useApiRemoteAccess();
   const defaultTheme = useApiDefaultTheme();
   const inbox = useApiInbox(page === 'inbox');
