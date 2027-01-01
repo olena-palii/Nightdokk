@@ -54,7 +54,7 @@ class SqliteRequestCommentsRepository:
                 """
                 SELECT q.run_id, q.number, q.url FROM run_pull_requests AS q
                 JOIN orchestrator_runs AS r ON r.id = q.run_id
-                WHERE q.state = 'open' AND q.published_at IS NOT NULL
+                WHERE q.state = 'open' AND q.waiting_since IS NOT NULL
                   AND r.state IN ('running', 'paused_limit', 'waiting_input')
                 ORDER BY r.created_at, r.id
                 """

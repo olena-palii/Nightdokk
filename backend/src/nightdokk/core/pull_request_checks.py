@@ -1,6 +1,6 @@
 import re
 from collections.abc import Sequence
-from datetime import timedelta
+from datetime import datetime, timedelta
 from enum import StrEnum
 
 from pydantic import Field
@@ -87,6 +87,13 @@ def _while_unfinished(reading: PullRequestReading, waited: timedelta) -> Judgeme
     if waited >= SILENT_AFTER:
         return Judgement(verdict=Verdict.SILENT, checks=_unfinished(reading))
     return Judgement(verdict=Verdict.WAITING, checks=_unfinished(reading))
+
+
+_TIMED = (Verdict.OTHER_HEAD, Verdict.NO_CHECKS, Verdict.SILENT, Verdict.WAITING)
+
+
+def waits_since(before: Judgement | None, since: datetime, now: datetime) -> datetime:
+    return since if before is None or before.verdict in _TIMED else now
 
 
 def judge(reading: PullRequestReading, commit: CommitSha, waited: timedelta) -> Judgement:
