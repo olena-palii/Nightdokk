@@ -291,7 +291,7 @@ npm run api-types
 
 ## Messages to the executor
 
-The TypeScript server will leave Podman, Git and the files of sessions to a Python process, the executor in `backend/src/nightdokk/executor/`. So far the executor only sends lines back, and nothing starts it except the tests.
+The TypeScript server will leave Podman, Git and the files of sessions to a Python process, the executor in `backend/src/nightdokk/executor/`. So far it answers the messages about Git, the folders of projects and the files of sessions. It refuses the others with `not_supported`, and nothing starts it except the tests.
 
 - **Where they are described.** [`messages.py`](../backend/src/nightdokk/executor/messages.py) has the list of methods. The messages are there, in `git_messages.py` and in `github_messages.py`. After a change, raise `PROTOCOL` in `fields.py`, run `npm run executor-messages` and commit `messages.schema.json` and `messages.ts` in `server/src/executor/`. Never edit those two by hand. `npm run check:executor-messages`, part of `npm run check`, the commit hook and CI's Repository checks job, fails when they are out of date.
 - **Examples.** [`executor_messages.json`](../backend/tests/fixtures/executor_messages.json) has valid and broken messages, with the answer written by hand. The tests of both sides read it. Zod ignores a keyword of JSON Schema that it does not know, so a keyword fails the server's tests until an example breaks it and both sides refuse that example. A rule for a value belongs in a named type in `fields.py`, because a validator never reaches Zod.
@@ -302,12 +302,20 @@ The TypeScript server will leave Podman, Git and the files of sessions to a Pyth
 - **Paths.** A message names a session, a check or a project by its id. Only a field whose description says so holds a path, and it belongs to the computer of that executor.
 - **Two folders of a project.** A Git message says `owner` for the folder that you chose, or `copy` for the copy that the executor fetches from GitHub for runs. A message that has only the id of a project says in its name or its description which folder it means.
 
+The code in between:
+
+- **In Python,** `git_answers.py` and `file_answers.py` answer the messages with the adapters that the Python server uses too. `--data` names the folder that holds `sessions/`, `artifacts/`, `uploads/` and `projects/`, and only `folders.py` turns an id into a path in it. A new message needs a line in `handlers` of its file, and the executor does not start if the types there are not those in `messages.py`.
+- **In the server,** `NodeExecutors` in `server/src/executor/` gives the executor of a node, and `ownErrors.ts` turns the kinds of errors into the errors of `core/errors.ts`.
+- **Tests.** The tests of Git in `backend/tests/` take the fixture `vcs`, so each runs twice: with the adapter directly and through the process.
+
 The code that uses these messages has to follow these rules:
 
 - **Files.** Compare `version` between the pieces of a file. When it changes, the file was replaced during the download, so start again.
 - **Secrets and forbidden phrases.** `secrets.find_in_branch` and `git.added_by_branch` read the branch one after the other. Compare the `head` of both answers, and fetch the branch only with that commit as `checked`.
 - **Time limits.** The client waits for an answer without a limit. Each caller needs its own.
 - **A new start.** Nothing starts the executor again after it ends. Until the new one has said `hello`, the server treats it as "Podman is not responding".
+- **Folders of projects.** The executor forgets them when it ends, and answers requests at the same time. So send `project.set_folder` for each project after every start, and wait for the answer before the next request about that project. A project without a folder gives the kind `not_ready`, which the server also treats as "Podman is not responding". The kind has a second meaning only in methods that start with `secrets.`: the search itself is not ready. So those keep their message.
+- **Attachments.** The pieces of `writeAttachment` go to `uploads/` first. The file appears under its name only after the last piece, and never replaces another one. The executor empties `uploads/` when it starts. When the last answer is lost, the whole file can be there without an entry in the database.
 - **Errors.** `errors.py` turns the exception classes of `core/` into kinds of errors. `files.read_artifact` raises `NoSuchArtifactError` when the file, or a folder on the way to it, does not exist. Every other problem with the file stays `failed`. Move those classes together with the Podman and Git code.
 
 The tests in `server/src/executor/` start the real Python process from `backend/.venv`, which `npm run setup` creates.

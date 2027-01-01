@@ -463,6 +463,10 @@ views {
       title 'imports'
       line solid
     }
+    include nightdokk.control.executor -> nightdokk.control.adapters with {
+      title 'imports'
+      line solid
+    }
     include nightdokk.control.checks -> nightdokk.control.adapters with {
       title 'imports'
       line solid
@@ -784,6 +788,10 @@ views {
     title 'Layers · Control Plane · 06 executor∕'
     description 'A process for the TypeScript server: describes their messages and answers them. The Control Plane never starts it'
     include nightdokk.control.executor
+    include nightdokk.control.executor -> nightdokk.control.adapters with {
+      title 'imports'
+      line solid
+    }
     include nightdokk.control.executor -> nightdokk.control.core with {
       line solid
     }
@@ -948,7 +956,7 @@ views {
       line solid
     }
     include nightdokk.server.executor -> nightdokk.server.core with {
-      line dashed
+      line solid
     }
     exclude * -> * where kind is uses
     exclude * -> * where kind is implements

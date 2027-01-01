@@ -1,13 +1,19 @@
 import argparse
 import os
+import shutil
 import signal
 import sys
 from collections.abc import Callable
+from pathlib import Path
 from threading import Thread
 from types import FrameType
+from typing import Any
 from uuid import UUID
 
 from nightdokk.executor.channel import BadMessageError, Call, Channel, Handler, ServerGoneError
+from nightdokk.executor.file_answers import file_handlers
+from nightdokk.executor.folders import DataFolder, ProjectFolders
+from nightdokk.executor.git_answers import GitAnswers
 from nightdokk.executor.messages import ECHO, Echo, LineCount
 
 
@@ -37,14 +43,29 @@ def _take_over_streams() -> tuple[int, int]:
     return requests, answers
 
 
+def _handlers(data: DataFolder) -> tuple[Handler[Any, Any], ...]:
+    git = shutil.which("git")
+    if git is None:
+        sys.exit("The executor stops: git binary not found on PATH")
+    data.create()
+    return (
+        Handler(ECHO, _echo),
+        *GitAnswers(Path(git), data, ProjectFolders(data)).handlers,
+        *file_handlers(data),
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m nightdokk.executor")
     parser.add_argument("--node", type=UUID, required=True)
-    node: UUID = parser.parse_args().node
+    parser.add_argument("--data", type=Path, required=True)
+    arguments = parser.parse_args()
+    node: UUID = arguments.node
+    handlers = _handlers(DataFolder(arguments.data.resolve()))
     for number in (signal.SIGINT, signal.SIGHUP, signal.SIGTERM):
         signal.signal(number, _until_stdin_closes)
     requests, answers = _take_over_streams()
-    channel = Channel(answers, (Handler(ECHO, _echo),), _in_thread)
+    channel = Channel(answers, handlers, _in_thread)
     try:
         with open(requests, "rb") as lines:
             channel.serve(node, lines)
