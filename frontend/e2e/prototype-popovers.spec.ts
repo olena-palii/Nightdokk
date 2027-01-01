@@ -94,6 +94,8 @@ for (const { width, height } of [laptop, tabletLandscape, tabletPortrait, phone]
         await document.fonts.ready;
         await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
       });
+      const docked = page.getByRole('button', { name: /^Close .* lead$/ });
+      if (await docked.isVisible()) await docked.click();
       const names = await openersOf(page);
       found.push(`${hash}: ${names.join(' | ')}`);
       expect(names.length, `${hash} openers`).toBeGreaterThanOrEqual(AT_LEAST[hash] ?? 1);

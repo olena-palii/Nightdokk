@@ -40,6 +40,7 @@ export const pageStates: PageState[] = [
   { name: 'Notes in reading mode', route: 'notes', open: press('Expand') },
   { name: 'Notes, new note', route: 'notes', open: press('New note'), modal: true },
   { name: 'Notes, new tag', route: 'notes/note-3', open: press('Add tag'), closesOnEscape: '[aria-label="New tag"]' },
+  { name: 'Home', route: 'home' },
   { name: 'Designs', route: 'designs' },
   { name: 'Designs, new idea', route: 'designs', open: press('New idea'), modal: true },
   {

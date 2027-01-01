@@ -1,3 +1,4 @@
+import { provideHome } from '@/store/home';
 import { useCallback, useMemo, type ReactNode } from 'react';
 import type { Manager } from '@/domain/managers';
 import { reviewRuns } from './managerReview';
@@ -46,6 +47,7 @@ import { useMockExperiments } from './slices/experiments';
 import { MOCK_INSIGHTS } from './slices/insights';
 import { useMockIssues } from './slices/issues';
 import { useMockLibrary } from './slices/library';
+import { useMockHome } from './slices/home';
 import { useMockLimits } from './slices/limits';
 import { useMockManagers } from './slices/managers';
 import { useMockNotes } from './slices/notes';
@@ -72,6 +74,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
   const runs = useMockRuns(initialRuns);
   const { setRuns } = runs;
   const limits = useMockLimits();
+  const home = useMockHome();
   const profiles = useMockProfiles();
   const notes = useMockNotes();
   const boards = useMockBoards({
@@ -103,6 +106,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
 
   return [
     provideProjects(projects.store),
+    provideHome(home.store),
     provideProjectDocs(MOCK_PROJECT_DOCS),
     provideRuns(runs.store),
     provideLimits(limits.store),

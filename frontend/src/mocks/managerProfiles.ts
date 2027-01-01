@@ -33,7 +33,7 @@ export const MANAGER_PROFILES: readonly ManagerProfile[] = [
     agent: "docs-keeper", skills: ["repo-search", "manager-records"], routingSkill: "run-routing",
     actions: [{ what: "Start a run that fixes the docs", rule: "itself" }],
     wakes: "A pull request merges, and every Friday",
-    opensOn: [],
+    opensOn: ["Notes"],
     pageSkills: onPages("Agents", "Notes"),
   },
   {
