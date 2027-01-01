@@ -115,6 +115,7 @@ The volume also holds the provider's conversations from earlier sessions, which 
 
 - **Limits:** 2 CPUs, 4096 MB of memory with no extra swap, and 4096 processes. CPUs and memory are [configurable](#9-configuration). On macOS all containers also share the memory of the Podman machine: a limit larger than that never applies.
 - **Rootless Linux:** the limits need the `cpu`, `memory`, and `pids` cgroup controllers delegated to your user. If a container fails to start and one is missing, the session's error says so: run `sudo systemctl edit user@.service`, add `Delegate=cpu cpuset io memory pids` under `[Service]`, then sign out and in again.
+- **SELinux** (Fedora): on a computer that runs it, Podman relabels the clone, the artifacts, and the locked files of a session for that one container (`Z`), so its protection stays on. Relabeling walks the whole folder each time a session starts. Two containers never use one of these folders at the same time, because the second would take it from the first. Nothing else on your computer is relabeled. On macOS the folders are given as they are.
 
 ### 2.5 The network
 
