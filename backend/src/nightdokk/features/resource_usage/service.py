@@ -38,6 +38,10 @@ class ResourceUsage:
     def sample(self) -> None:
         try:
             readings = self._read()
+            if readings is None:
+                self._previous = {}
+                self._current = {}
+                return
             loads = {reading.session_id: self._load(reading) for reading in readings}
             self._previous = {reading.container_id: reading for reading in readings}
             with self._saved:
@@ -67,9 +71,9 @@ class ResourceUsage:
             ],
         )
 
-    def _read(self) -> list[ContainerReading]:
+    def _read(self) -> list[ContainerReading] | None:
         if self._source is None or not self._working():
-            return []
+            return None
         return self._source.read()
 
     def _load(self, reading: ContainerReading) -> ContainerLoad:

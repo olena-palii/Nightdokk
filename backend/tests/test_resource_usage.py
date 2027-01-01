@@ -383,3 +383,20 @@ def test_the_app_waits_for_the_measurement_without_a_limit_before_it_closes(
         pass
 
     assert order == ["waited None", "closed"]
+
+
+def test_a_failure_is_not_logged_again_after_a_time_without_agents(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    database, _, _, source = _stored(tmp_path)
+    working = [True]
+    usage = ResourceUsage(SqliteResourceUsageRepository(database), source, lambda: working[0])
+    source.broken = True
+    usage.sample()
+
+    working[0] = False
+    usage.sample()
+    working[0] = True
+    usage.sample()
+
+    assert len(caplog.records) == 1
