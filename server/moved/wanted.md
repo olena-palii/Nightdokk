@@ -41,6 +41,13 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **Half a line at the end of a saved log is removed** when the log is opened or archived, also one that another container wrote. Order: cut the line, flush the file, then remove the marker.
 - **The folder of the log is flushed** after the marker is renamed and before the line is written, and when the first line creates the log. Without this and the line above, a power cut can damage the log. Both are in [python-mistakes.md](./python-mistakes.md).
 
+## HTTP
+
+- **Wrong input** is answered with 422 and a list with `type`, `loc`, `msg` and `input`, as in Python, but `type` and `msg` come from Zod. Only one part of the request is named (query, then path, then body), because the library stops at the first wrong one. The pages show only `msg`.
+- **A body that is not JSON** gets 400, and a JSON body sent as another type gets 415. Python answers 422 for both. The pages and the commands in the README send JSON as JSON.
+- **A form that ends in the middle** gets 400. Python takes the fields that arrived whole and drops the rest, so an upload could be missing without an error.
+- **A wrong method on a known path** gets 404 instead of 405, and a path with a slash at its end gets 404 instead of a redirect. The pages use neither.
+
 ## Several computers
 
 - **An executor is found by `node_id`**, although there is only one.
