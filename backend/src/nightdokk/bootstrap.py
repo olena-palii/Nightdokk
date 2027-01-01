@@ -234,7 +234,6 @@ def _compose(
     nodes = SqliteNodeRepository(db)
     branches = BranchFetcher(repositories=repositories, host=host, environment=os.environ)
     reconciler = StartupReconciler(service, execution)
-    cleanup = reconciler.cleanup
     home = runtime.home.resolve()
     runner = OrchestratorRunner(
         repositories=OrchestratorRepositories(
@@ -274,8 +273,8 @@ def _compose(
             fetch_branches=branches.tick,
             advance_workflows=runner.tick,
             run_checks=checks.tick,
-            remove_containers=cleanup.remove_finished,
-            stop_containers=cleanup.stop_unneeded,
+            remove_containers=reconciler.cleanup.remove_finished,
+            stop_containers=reconciler.cleanup.stop_unneeded,
             carry_out_actions=service.waiting_actions.carry_out_waiting,
         ),
     )
