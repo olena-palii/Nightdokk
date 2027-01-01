@@ -6,7 +6,7 @@ import { useManagerChat } from '@/features/manager-chat/useManagerChat';
 import { useBoardLists } from '@/features/board-lists/useBoardLists';
 
 import { FloatingChat } from '@/ui';
-import { boardChatTitle, boardContext, boardReply, boardThreadKey } from './boardReplies';
+import { boardChatTitle, boardContext, boardReply, boardThreadKey, offersNewTask } from './boardReplies';
 import { useProjectsStore } from '@/store/projects';
 import { useBoardsStore } from '@/store/boards';
 import { useRunsStore } from '@/store/runs';
@@ -83,8 +83,14 @@ export function BoardsManagerBot({ activeBoardId, defaultOpen = false, embedded 
       ]}
       welcome={
         <>
-          Hi! I can help manage <strong>{contextTitle}</strong> ({ctx.stories.length} stories, {ctx.tasks.length} tasks). Ask for a summary,
-          next priority, or type <span className="text-style-code">add task: ...</span>.
+          Hi! I can help manage <strong>{contextTitle}</strong> ({ctx.stories.length} stories, {ctx.tasks.length} tasks). Ask for a summary
+          {offersNewTask(ctx) ? (
+            <>
+              , next priority, or type <span className="text-style-code">add task: ...</span>.
+            </>
+          ) : (
+            ' or the next priority.'
+          )}
         </>
       }
       messages={[...boardNotes, ...chat.messages]}

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { BoardsView } from './BoardsView';
+import { BoardsManagerBot } from '@/features/boards-manager/BoardsManagerBot';
 
 const done = () => within(screen.getByRole('region', { name: 'All tasks Done' }));
 const cards = () =>
@@ -26,4 +27,15 @@ it('opens on the small tasks, and shows older finished ones only when you ask', 
   fireEvent.click(screen.getByRole('button', { name: 'Board actions' }));
   expect(screen.getByRole('menuitem', { name: 'New board' })).toBeInTheDocument();
   expect(screen.queryByRole('menuitem', { name: /Add a manager|Archive board/ })).not.toBeInTheDocument();
+});
+
+it('offers no new task in its chat, where it has no story to put one in', () => {
+  render(
+    <PrototypeStoreProvider>
+      <BoardsManagerBot activeBoardId="brd-small-nd" defaultOpen />
+    </PrototypeStoreProvider>,
+  );
+  const chat = within(screen.getByRole('dialog', { name: 'Nightdokk lead' }));
+  expect(chat.getByText(/help manage/)).toHaveTextContent('Ask for a summary or the next priority.');
+  expect(chat.queryByText(/add task:/)).not.toBeInTheDocument();
 });
