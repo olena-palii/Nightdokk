@@ -1,12 +1,14 @@
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from nightdokk.core.connection import ConnectionLostEvent, ReconnectingEvent, StartRefusedError
 from nightdokk.core.models import DiskFullError, LimitWindow, NetworkBlockedPayload, StopKind
 from nightdokk.core.ports import (
     CompletedEvent,
     ContainerInfo,
     ContainerSpec,
+    ErrorEvent,
     LockedPath,
     ProviderEvent,
     RateLimitEvent,
@@ -32,14 +34,62 @@ _SIGNALS: dict[str, ProviderEvent] = {
     "flaky": RetryEvent("transient", "Overloaded"),
     "turns": RetryEvent("turn_limit", "Too many turns"),
     "unknown reset": RateLimitEvent(None),
+    "lost": ConnectionLostEvent("Could not connect"),
+    "reconnecting": ReconnectingEvent("Reconnecting"),
+    "broken": ErrorEvent("Something went wrong"),
 }
 
 
 class FakeClock:
     offset = timedelta()
+    asleep = timedelta()
 
     def now(self) -> datetime:
         return NOW + self.offset
+
+    def sleep(self, duration: timedelta) -> None:
+        self.offset += duration
+        self.asleep += duration
+
+    def awake_seconds(self) -> float:
+        return (self.offset - self.asleep).total_seconds()
+
+
+class FakeConnection:
+    def __init__(self) -> None:
+        self.up = True
+        self.asked: list[str] = []
+
+    def reaches(self, host: str) -> bool:
+        self.asked.append(host)
+        return self.up
+
+
+class FakeConnections:
+    def __init__(self) -> None:
+        self.steady, self.down = True, False
+        self.broke_at: datetime | None = None
+        self.checked: set[str] = set()
+        self.looked: list[str] = []
+        self.started: list[str] = []
+        self.checking = False
+
+    def check(self, names: Collection[str]) -> None:
+        self.checked.update(names)
+
+    def holds(self, name: str) -> bool:
+        return self.steady and not self.down
+
+    def note_start(self, name: str) -> None:
+        self.started.append(name)
+
+    def check_now(self, name: str) -> bool:
+        if not self.checking:
+            self.looked.append(name)
+        return not self.checking
+
+    def broke_since(self, name: str, moment: datetime) -> bool:
+        return self.broke_at is not None and self.broke_at >= moment
 
 
 _CHECK = "check-"
@@ -82,6 +132,8 @@ class FakeExecutionNode:
         if spec.provider is None:
             self.checks.append(spec)
             return f"{_CHECK}{len(self.checks)}"
+        if not spec.may_start():
+            raise StartRefusedError
         self.launched.append(spec)
         return str(len(self.launched))
 
@@ -166,6 +218,7 @@ class FakeExecutionNode:
 
 class FakeProvider:
     api_hosts = frozenset({"api.provider.test"})
+    ai_host = "api.provider.test"
 
     def build_command(
         self, prompt: str, resume_session_id: str | None, mode: str

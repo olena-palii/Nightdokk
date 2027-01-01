@@ -17,6 +17,7 @@ Last checked against the code: 2026-12-22.
 | Problem | Where | Roadmap |
 |---|---|---|
 | Only Claude can ask a question or report a usage limit. A limit in Codex or Antigravity fails the run. | `adapters/providers/` | `codex-signals`, `antigravity-signals` |
+| When Antigravity loses its connection without noticing, it stays silent. Its session waits for the connection only after 20 minutes without output, because Antigravity gives no earlier sign. If the break lasted under 10 seconds, Nightdokk may not see it, and the session then stops as `stalled`. | `app/limits.py`, `app/connections.py` | – |
 | Nothing can pause a session, although the `paused_user` state exists. | `app/sessions.py` | `run-pause` |
 | Each workflow step, retries included, starts an agent without memory of earlier attempts. | `app/orchestrator_runner.py` | `stage-loops` |
 | The 5h/7d limits appear only after a limit is hit, because no provider reports its quota. | `fetch_quota` in `adapters/providers/` | `provider-quota` |

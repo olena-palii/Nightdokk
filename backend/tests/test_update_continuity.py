@@ -11,7 +11,7 @@ import pytest
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
 
-from demo.fakes import FakeClock, FakeExecutionNode, FakeProvider
+from demo.fakes import FakeClock, FakeConnection, FakeExecutionNode, FakeProvider
 from nightdokk.adapters.sqlite import database
 from nightdokk.app.session_host import SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
@@ -64,6 +64,7 @@ def _version(folder: Path, path: Path, node: FakeExecutionNode) -> FastAPI:
         database=DatabaseFiles(path, folder / "backups"),
         git_binary=Path(GIT),
         runtime=SessionRuntime(
+            connection=FakeConnection(),
             execution=node,
             providers={"codex": FakeProvider()},
             storage=SessionStorage(folder / "sessions", folder / "artifacts", 100, 4096),

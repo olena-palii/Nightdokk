@@ -11,8 +11,8 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from demo.fakes import NOW, FakeClock, FakeExecutionNode, FakeProvider
-from nightdokk.app.background import BackgroundLoop
+from demo.fakes import NOW, FakeClock, FakeConnection, FakeExecutionNode, FakeProvider
+from nightdokk.app.background import BackgroundLoop, KeepChecking
 from nightdokk.app.session_host import SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
 from nightdokk.core.flags import FeatureFlags
@@ -53,6 +53,17 @@ def no_background_work(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
+def checkers(monkeypatch: pytest.MonkeyPatch) -> list[KeepChecking]:
+    started: list[KeepChecking] = []
+
+    def run(checker: KeepChecking, _: Event) -> None:
+        started.append(checker)
+
+    monkeypatch.setattr(KeepChecking, "run", run)
+    return started
+
+
+@pytest.fixture
 def clock() -> FakeClock:
     return FakeClock()
 
@@ -84,6 +95,7 @@ def api(tmp_path: Path, clock: FakeClock) -> Iterator[tuple[TestClient, FakeExec
         database=DatabaseFiles(tmp_path / "dock.db"),
         git_binary=git,
         runtime=SessionRuntime(
+            connection=FakeConnection(),
             execution=execution,
             providers={"codex": QuotaProvider()},
             storage=SessionStorage(tmp_path / "sessions", tmp_path / "artifacts", 100, 4096),
@@ -670,3 +682,11 @@ def test_an_answer_to_a_question_that_is_not_current_is_refused_and_changes_noth
     assert client.get(f"/api/sessions/{session_id}").json() == before
     assert len(execution.launched) == launched
     assert client.get(f"/api/sessions/{session_id}/artifacts").json() == []
+
+
+def test_the_connections_are_checked_beside_the_background_loop(
+    no_background_work: None,
+    checkers: list[KeepChecking],
+    api: tuple[TestClient, FakeExecutionNode, str],
+) -> None:
+    assert len(checkers) == 1

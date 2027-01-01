@@ -8,6 +8,7 @@ from nightdokk.app.node_watch import require_node
 from nightdokk.app.session_executor import SessionExecutor
 from nightdokk.app.session_host import SessionHost
 from nightdokk.app.session_repositories import SessionRepositories
+from nightdokk.app.stopping import SessionIsClosingError
 from nightdokk.core.forbidden import (
     Finding,
     ForbiddenPhrases,
@@ -26,7 +27,6 @@ from nightdokk.core.ports import (
     BranchMovedError,
     ContainerNotStoppedError,
     NodeUnavailableError,
-    SessionIsClosingError,
 )
 
 _logger = logging.getLogger(__name__)

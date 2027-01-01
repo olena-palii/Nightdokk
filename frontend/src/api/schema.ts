@@ -846,6 +846,9 @@ export interface components {
       tags?: string[];
       title: string;
     };
+    NoConnectionReason: {
+      kind: 'no_connection';
+    };
     Node: {
       capabilities: ('cpu' | 'xvfb' | 'gpu')[];
       created_at: string;
@@ -929,6 +932,7 @@ export interface components {
       continued: boolean;
       failed_resumes: number;
       limit_reset: string | null;
+      lost_connections: number;
       outside_stops: number;
       problem: components['schemas']['ResumeProblem'] | null;
       retries: number;
@@ -950,7 +954,7 @@ export interface components {
     };
     ResumeProblem: {
       error: string;
-      kind: 'node_unavailable' | 'retrying';
+      kind: 'node_unavailable' | 'no_connection' | 'retrying';
     };
     RetriesExhaustedReason: {
       kind: 'retries_exhausted';
@@ -1048,6 +1052,7 @@ export interface components {
             | components['schemas']['CancellingReason']
             | components['schemas']['UsageLimitReason']
             | components['schemas']['NodeUnavailableReason']
+            | components['schemas']['NoConnectionReason']
             | components['schemas']['RetryingReason']
           )
         | null;
@@ -1167,6 +1172,7 @@ export interface components {
             | components['schemas']['CancellingReason']
             | components['schemas']['UsageLimitReason']
             | components['schemas']['NodeUnavailableReason']
+            | components['schemas']['NoConnectionReason']
             | components['schemas']['RetryingReason']
           )
         | null;
