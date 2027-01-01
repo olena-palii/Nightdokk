@@ -154,6 +154,26 @@ def test_checks_on_the_test_merge_of_github_count_too(more: bool) -> None:
     assert found.all_listed != more
 
 
+def test_a_required_check_must_be_on_the_commit_that_github_decides_by() -> None:
+    merged = _answer(_status("SUCCESS"), oid="c" * 40)
+
+    found = _read(_with_test_merge(_answer(_job("SUCCESS")), merged))
+
+    judged = judge(found, HEAD, timedelta())
+    assert (judged.verdict, judged.checks) == ("waiting", ("tests",))
+    nothing_on_it = _with_test_merge(_answer(_job("SUCCESS")), _answer(oid="c" * 40))
+    assert judge(_read(nothing_on_it), HEAD, timedelta()).verdict == "passed"
+
+
+def test_a_private_project_without_rules_in_its_plan_has_no_required_checks() -> None:
+    upgrade = "Upgrade to GitHub Pro or make this repository public to enable this feature."
+    found = _read(_answer(_job("SUCCESS")), Completed(1, "", f"gh: {upgrade} (HTTP 403)"))
+
+    assert (found.required, found.all_listed) == (frozenset(), True)
+    with pytest.raises(RemoteError):
+        _read(_answer(), Completed(1, "", "gh: Resource not accessible (HTTP 403)"))
+
+
 def test_a_workflow_on_the_test_merge_is_waited_for_and_can_be_broken() -> None:
     def read(status: str, conclusion: str | None) -> PullRequestReading:
         merged = _answer(suites=(_suite(status, conclusion, "CI"),), oid="c" * 40)

@@ -120,6 +120,8 @@ _CHECKS = TypeAdapter(ChecksAnswer)
 _COMMENTS = TypeAdapter(CommentsAnswer)
 _PERMISSION = TypeAdapter(PermissionAnswer)
 
+_NOT_IN_THE_PLAN = "or make this repository public to enable this feature"
+
 
 def _problem(done: Completed) -> RemoteError:
     said = done.stderr.strip() or f"gh ended with exit code {done.exit_code}"
@@ -243,9 +245,17 @@ class GitHubCli:
             return reading(answer, frozenset())
         base = quote(answer.pull_request.base, safe="")
         path = f"repos/{repository.owner}/{repository.name}/rules/branches/{base}"
-        rules = _read(RULES, self._api(is_stopped, f"{path}?per_page={_PAGE}"))
+        rules = _read(RULES, self._rules(is_stopped, f"{path}?per_page={_PAGE}"))
         found = reading(answer, required_checks(rules))
         return found.validated_copy(all_listed=found.all_listed and len(rules) < _PAGE)
+
+    def _rules(self, is_stopped: IsStopped, path: str) -> str:
+        try:
+            return self._api(is_stopped, path)
+        except RemoteError as exc:
+            if _NOT_IN_THE_PLAN in str(exc):
+                return "[]"
+            raise
 
     def comments(
         self, repository: GitHubRepository, number: int, is_stopped: IsStopped
