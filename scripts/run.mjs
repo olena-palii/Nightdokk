@@ -9,6 +9,7 @@ import { AUTH_PROVIDERS, probeSignIns } from './auth-status.mjs';
 import { backendEnv } from './backend-env.mjs';
 import { IMAGE_LABEL, removeOldImages } from './image-label.mjs';
 import { freePort } from './ports.mjs';
+import { markSignIn } from './sign-in-mark.mjs';
 import { buildPages, Site } from './site.mjs';
 import { Supervisor } from './supervisor.mjs';
 
@@ -125,6 +126,11 @@ function runAuth(provider) {
     image,
     ...config.command,
   ]);
+  try {
+    markSignIn(backendEnv(process.env, realpathSync.native(process.cwd())).NIGHTDOKK_DB_PATH, provider);
+  } catch (error) {
+    console.error(`You are signed in, but Nightdokk could not be told: ${error.message}`);
+  }
 }
 
 function runAuthStatus() {

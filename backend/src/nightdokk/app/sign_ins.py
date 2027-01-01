@@ -1,0 +1,63 @@
+import logging
+from collections.abc import Iterable, Sequence
+from pathlib import Path
+from threading import Lock
+
+from nightdokk.core.models import Session
+from nightdokk.core.ports import ProviderEvent
+from nightdokk.core.sign_ins import SignIn, SignInRepositoryPort, shown_sign_in
+
+_logger = logging.getLogger(__name__)
+
+
+class SignIns:
+    def __init__(
+        self, marks: Path, sign_ins: SignInRepositoryPort, providers: Iterable[str]
+    ) -> None:
+        self._marks = marks
+        self._sign_ins = sign_ins
+        self._providers = tuple(providers)
+        self._stored: dict[str, str] = {}
+        self._reported: set[str] = set()
+        self._reading = Lock()
+
+    def list_sign_ins(self) -> list[SignIn]:
+        return [self._sign_ins.get_sign_in(provider) for provider in sorted(self._providers)]
+
+    def note_start(self, session: Session) -> None:
+        with self._reading:
+            self._save_mark(session.provider)
+        self._sign_ins.note_start(session.id, session.provider)
+
+    def note_output(self, session: Session, events: Sequence[ProviderEvent]) -> None:
+        works = shown_sign_in(events)
+        if works is not None:
+            self._sign_ins.note_shown(session.id, session.provider, works)
+
+    def read_marks(self) -> None:
+        for provider in self._providers:
+            try:
+                with self._reading:
+                    self._save_mark(provider)
+            except Exception:
+                _logger.exception("The mark of a sign-in to %s could not be saved", provider)
+
+    def _save_mark(self, provider: str) -> None:
+        mark = self._read_mark(provider)
+        if mark and mark != self._stored.get(provider):
+            self._sign_ins.note_mark(provider, mark)
+            self._stored[provider] = mark
+
+    def _read_mark(self, provider: str) -> str | None:
+        mark = None
+        try:
+            mark = (self._marks / provider).read_text(encoding="utf-8").strip()
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError):
+            if provider not in self._reported:
+                _logger.exception("The mark of a sign-in to %s is tried again", provider)
+            self._reported.add(provider)
+            return None
+        self._reported.discard(provider)
+        return mark

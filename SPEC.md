@@ -103,6 +103,8 @@ The image also sets the environment variable `CLAUDE_CODE_STARTUP_FAILURE_RESULT
 
 Each provider's login is a file in its state volume, which `npm run auth:<provider>` writes. Only the session's provider's volume is mounted. The CLI runs as the same user as every command the agent runs, so any file the CLI can read, the agent can read and send out through an [allowed host](#25-the-network). Mounting the file read-only would not hide it, and each CLI rewrites it when it refreshes its token. Hiding the token needs a broker outside the container, which Nightdokk does not have ([known issues](./docs/known-issues.md#fix-first)). So **sign each CLI in with an account used for nothing else**, and treat what it can reach as readable by every agent.
 
+**Whether a provider is signed in** is stored in `provider_sign_ins`, because only an agent can find it out. A tool call, a question, a completed answer or a usage limit shows that the sign-in works, and the stop `sign_in` that it does not. The agent that started last decides, by a number that each start of an agent gets (`agent_starts`). `npm run auth:<provider>` leaves a mark in `sign-ins/<provider>` next to the database, a new random value for each sign-in. Nightdokk reads it every second and before each start of an agent, and keeps the last one it has seen, so a sign-in counts once and is not lost while Nightdokk is off. A sign-in in the same moment as the start of an agent, or a mark that cannot be read for a while, can count as newer than that agent. If the agent is signed out, this allows one try for nothing. `GET /api/sign-ins` returns for each provider whether it `works` (`null` while no agent has shown it) and whether work of it `may_try`, which is false after a sign-out without a later sign-in. Nothing waits for a sign-in yet, so work of a signed-out provider still fails.
+
 | Provider | Login file in the volume | What an agent can read |
 |---|---|---|
 | `claude` | `/home/agent/.claude/.credentials.json` | The OAuth access and refresh tokens of your Claude account, enough to use its subscription until you sign out; `.claude.json` with the account's email and settings |
@@ -256,6 +258,8 @@ The schema is defined by the [engine migrations](./backend/src/nightdokk/adapter
 | `token_usage` | Tokens per session and model, one row for what a report added |
 | `usage_totals` | The highest total each CLI has reported for a conversation |
 | `limit_windows` | The latest 5h/7d limit per provider and account |
+| `provider_sign_ins` | What the newest agent showed about the sign-in of each provider, and your last sign-in |
+| `agent_starts` | The number of the last agent start of each session |
 | `artifacts` | Files in a session's artifacts folder |
 
 - **Engine:** WAL mode, `synchronous = FULL`, `fullfsync`, foreign keys on, a 5-second busy timeout, and incremental vacuum. Writes are serialized with `BEGIN IMMEDIATE`. Up to 4 idle connections stay open for the next query, so SQLite copies its log into the database file every 1,000 pages and when Nightdokk stops, not after every query. `FULL` syncs each commit before the next step, and `fullfsync` makes macOS keep that order on the drive, because replaying a container's log after a power cut needs the database to keep up with `stream.jsonl`.
@@ -439,10 +443,11 @@ Two numbers are kept strictly apart:
 | Provider | Question | What it reports |
 |---|---|---|
 | `claude` | The control request `get_usage` to `claude --print --input-format stream-json` | What is used of the 5-hour and the weekly window, and when each resets. Weekly limits of single models are left out |
-| `codex` | `account/rateLimits/read` to `codex app-server` | What is used of the 5-hour and the weekly window of the limit `codex`, and when each resets. Windows of another length, such as the month of the Free and Go plans, are left out |
-| `antigravity` | `agy usage --json` | What is left of the 5-hour and the weekly window of the Gemini models, and when each resets. Nightdokk passes no model, so agents run on the default one. The Claude and GPT models are metered apart and left out |
+| `codex` | `account/rateLimits/read` to `codex app-server` | What is used of the 5-hour and the weekly window of the limit `codex`, and when each resets. Windows of another length, such as the month of the Free and Go plans, or without a length are left out |
+| `antigravity` | `agy usage --json` | What is left of the 5-hour and the weekly window of the Gemini models, and when each resets. Nightdokk passes no model, so agents run on the default one. The Claude and GPT models are metered apart and left out, and so is any other limit with a name of its own |
 
 - **How often:** every 5 minutes while an agent of that provider works, otherwise every 30 minutes, one minute after a window resets, and right after an agent hit a limit without a known reset. Several agents can use up a noticeable part of the 5-hour window in a few minutes, while an idle account changes only if you use it elsewhere. A failed question waits for the next turn and keeps the numbers. An answer replaces all earlier numbers of its provider, so a window that the account no longer has is forgotten, but not a refusal. Nothing is asked while Podman does not answer.
+- **An answer that looks different:** the formats come from the programs themselves and from projects that already read them, not from a real account. So Nightdokk takes a number only in exactly the known form. Anything else is a failed question, and the footer shows "unknown" once the earlier numbers are too old.
 - **Where:** each question runs in a container of its own, without a workspace, started as [a session's](#24-the-container-sandbox) and with the provider's state volume, because the program may have to refresh its sign-in. It reaches only [that provider's hosts](#25-the-network), so settings that an agent left in the volume cannot send the sign-in elsewhere. Claude also loads no user settings and no MCP servers. It may use 1 CPU and 1 GB, ends after 30 seconds at the latest, and is removed with its network. What a crash leaves behind is removed like any abandoned network.
 - **No place is taken:** questions run one after another on a thread of their own. They are no sessions, so they do not count as working runs and hold up no agent, no queue and no stop of Nightdokk.
 

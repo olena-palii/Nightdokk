@@ -575,6 +575,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/sign-ins': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['list_sign_ins_api_sign_ins_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/updates': {
     parameters: {
       query?: never;
@@ -921,6 +937,11 @@ export interface components {
       accent_color: string | null;
       background_style: ('solid' | 'tint' | 'gradient') | null;
       badge_icon: string | null;
+    };
+    ProviderSignIn: {
+      may_try: boolean;
+      provider: string;
+      works: boolean | null;
     };
     QueueHold: {
       kind: 'disk_full' | 'disk_unchecked' | 'image_missing' | 'image_unchecked' | 'usage_limit';
@@ -2453,6 +2474,25 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  list_sign_ins_api_sign_ins_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProviderSignIn'][];
         };
       };
     };
