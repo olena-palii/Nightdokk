@@ -44,7 +44,6 @@ def _add_piece(upload: Path, offset: int, content: bytes) -> None:
 def write_piece(upload: Path, target: Path, piece: AttachmentPiece) -> None:
     if piece.offset == 0:
         upload.parent.mkdir(exist_ok=True)
-        upload.unlink(missing_ok=True)
     _add_piece(upload, piece.offset, piece.content)
     if not piece.is_last:
         return

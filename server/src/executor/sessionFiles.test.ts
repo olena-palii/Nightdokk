@@ -118,7 +118,7 @@ it('never writes over a file, through a link or outside the folder', async () =>
   expect(readdirSync(path.join(data, 'uploads', ID))).toEqual([]);
 });
 
-it('gives an attachment its name only after the last piece, and starts again at the first one', async () => {
+it('gives an attachment its name only after the last piece, and refuses a second one of that name', async () => {
   const { connection, folder, data } = await session();
   const upload = path.join(data, 'uploads', ID, 'notes');
   const write = (offset: number, content: string, isLast = false) =>
@@ -129,8 +129,8 @@ it('gives an attachment its name only after the last piece, and starts again at 
       content: Buffer.from(content).toString('base64'),
       is_last: isLast,
     });
-  await write(0, 'an older try');
   await write(0, 'one');
+  await expect(write(0, 'two')).rejects.toThrow('File exists');
   await write(3, 'two');
   await expect(write(3, 'two')).rejects.toThrow('The attachment changed while it was written');
   expect(readdirSync(folder)).toEqual([]);
