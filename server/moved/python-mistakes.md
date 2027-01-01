@@ -16,3 +16,5 @@ The move carries these over as they are, so that a difference always means a mis
 | A byte order mark before `# comment` in the first line of the list of forbidden phrases makes that line a phrase | `parse_phrases` | kept |
 | If the path to the list of forbidden phrases leads to a folder, everything is allowed without a warning | `ForbiddenPhrases.load` | kept |
 | The forbidden phrase `straße` does not find `STRASSE` | `ForbiddenPhrases.mentions` | kept |
+| Backups are sorted by the date in their name. If the clock was wrong and seven daily or four weekly copies have a later date, a new copy is deleted as soon as it is made | `RetentionService._rotate` | kept |
+| If the server is killed while it makes a backup, the folder with the unfinished copy stays in `backups` for ever | `RetentionService._rotate` | kept |
