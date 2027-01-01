@@ -1,5 +1,6 @@
+import { announceSilence } from '@/api/answers';
 import { NoAnswerError } from '@/api/client';
-import { announceAnswer, announceSilence, nightdokkAnswers } from './silence';
+import { nightdokkAnswers } from './silence';
 
 const ANSWER_MS = 8_000;
 
@@ -7,6 +8,7 @@ interface Reading<T> {
   read: (signal: AbortSignal) => Promise<T>;
   everyMs: number | null;
   answerMs?: number;
+  readsAgainWithAll?: boolean;
   isFinal?: ((data: T) => boolean) | undefined;
   onData: (data: T) => void;
   onProblem: (problem: unknown) => void;
@@ -24,19 +26,13 @@ export function readAllAgain() {
   for (const fresh of kept) fresh.readAgain();
 }
 
-export function keepFresh<T>({ read, everyMs, answerMs = ANSWER_MS, isFinal = () => false, onData, onProblem }: Reading<T>): FreshData {
-  let current: AbortController | null = null;
-  let answerTimer: ReturnType<typeof setTimeout> | undefined;
-  let nextTimer: ReturnType<typeof setTimeout> | undefined;
-  let overdue = false;
-  let stopped = false;
-  let waiting: (() => void)[] = [];
+function explained(onProblem: (problem: unknown) => void) {
   let round = 0;
   let ownProblem: Error | null = null;
 
-  const tellWaiting = () => {
-    for (const tell of waiting) tell();
-    waiting = [];
+  const settle = () => {
+    round += 1;
+    ownProblem = null;
   };
 
   const explain = async (problem: NoAnswerError) => {
@@ -48,24 +44,43 @@ export function keepFresh<T>({ read, everyMs, answerMs = ANSWER_MS, isFinal = ()
     onProblem(ownProblem ?? problem);
   };
 
-  const noteAnswer = () => {
-    round += 1;
-    ownProblem = null;
-    announceAnswer();
-  };
-
   const showProblem = (problem: unknown) => {
     if (problem instanceof NoAnswerError) {
       onProblem(ownProblem ?? problem);
       void explain(problem);
     } else {
-      noteAnswer();
+      settle();
       onProblem(problem);
     }
   };
 
+  return { showProblem, settle };
+}
+
+export function keepFresh<T>({
+  read,
+  everyMs,
+  answerMs = ANSWER_MS,
+  readsAgainWithAll = true,
+  isFinal = () => false,
+  onData,
+  onProblem,
+}: Reading<T>): FreshData {
+  let current: AbortController | null = null;
+  let answerTimer: ReturnType<typeof setTimeout> | undefined;
+  let nextTimer: ReturnType<typeof setTimeout> | undefined;
+  let overdue = false;
+  let stopped = false;
+  let waiting: (() => void)[] = [];
+  const { showProblem, settle } = explained(onProblem);
+
+  const tellWaiting = () => {
+    for (const tell of waiting) tell();
+    waiting = [];
+  };
+
   const drop = () => {
-    round += 1;
+    settle();
     clearTimeout(answerTimer);
     clearTimeout(nextTimer);
     current?.abort();
@@ -99,7 +114,7 @@ export function keepFresh<T>({ read, everyMs, answerMs = ANSWER_MS, isFinal = ()
     read(request.signal).then(
       (data) =>
         finish(() => {
-          noteAnswer();
+          settle();
           if (isFinal(data)) {
             clearTimeout(nextTimer);
             overdue = false;
@@ -124,7 +139,7 @@ export function keepFresh<T>({ read, everyMs, answerMs = ANSWER_MS, isFinal = ()
       tellWaiting();
     },
   };
-  kept.add(fresh);
+  if (readsAgainWithAll) kept.add(fresh);
   ask();
   return fresh;
 }

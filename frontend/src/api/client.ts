@@ -1,3 +1,4 @@
+import { announceAnswer } from './answers';
 import type { paths } from './schema';
 import type {
   BackupSettings,
@@ -42,6 +43,7 @@ const orNoAnswer = (error: unknown): never => {
 
 async function answered(path: string, init?: RequestInit): Promise<{ body: unknown; at: number }> {
   const response = await fetch(path, init).catch(orNoAnswer);
+  announceAnswer();
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => undefined);
     const detail = typeof body === 'object' && body !== null && 'detail' in body ? body.detail : undefined;
