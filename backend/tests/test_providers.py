@@ -499,6 +499,39 @@ def test_a_new_claude_content_block_does_not_hide_the_others() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("message", "event"),
+    [
+        (
+            "You\u2019ve hit your usage limit. Upgrade to Pro, or try again at 3:05 PM.",
+            RateLimitEvent(None),
+        ),
+        ("You've hit your usage limit.", RateLimitEvent(None)),
+        (
+            "Selected model is at capacity. Please try a different model.",
+            RateLimitEvent(None, overloaded=True),
+        ),
+        (
+            "exceeded retry limit, last status: 429 Too Many Requests, request id: 1",
+            RateLimitEvent(None, overloaded=True),
+        ),
+        (
+            "exceeded retry limit, last status: 500",
+            ErrorEvent("exceeded retry limit, last status: 500"),
+        ),
+        ("Your workspace is out of credits.", ErrorEvent("Your workspace is out of credits.")),
+    ],
+)
+def test_codex_tells_a_used_up_limit_and_an_overload_from_other_errors(
+    message: str, event: ProviderEvent
+) -> None:
+    for line in (
+        {"type": "error", "message": message},
+        {"type": "turn.failed", "error": {"message": message}},
+    ):
+        assert CODEX.parse_stream_line(json.dumps(line)) == (event,)
+
+
 @pytest.mark.parametrize("subtype", ["permission_denied", "model_refusal_no_fallback"])
 def test_a_claude_line_that_signals_trouble_is_a_warning(subtype: str) -> None:
     line = json.dumps({"type": "system", "subtype": subtype, "message": "secret"})

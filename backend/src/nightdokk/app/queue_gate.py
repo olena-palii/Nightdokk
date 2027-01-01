@@ -64,12 +64,19 @@ class QueueGate:
 class QueueRound:
     def __init__(self, gate: QueueGate) -> None:
         self.holds: list[QueueHold] = []
+        self.held_runs: dict[UUID, QueueHold] = {}
         self._gate = gate
         self._limit_of = gate.limits_now()
         self._computer: tuple[QueueHold, ...] | None = None
         self._signed_out: dict[str, QueueHold] = {}
 
-    def is_held(self, provider: str, session_id: UUID | None = None) -> bool:
+    def nothing_waits_for_a_hold(self) -> None:
+        self.holds.clear()
+        self.held_runs.clear()
+
+    def is_held(
+        self, provider: str, session_id: UUID | None = None, run_id: UUID | None = None
+    ) -> bool:
         limit = self._limit_of(provider)
         if self._computer is None:
             self._computer = self._gate.computer_holds()
@@ -86,4 +93,6 @@ class QueueRound:
         if not found:
             self._computer = None
         self.holds.extend(found)
+        if found and run_id is not None:
+            self.held_runs[run_id] = found[0]
         return bool(found)
