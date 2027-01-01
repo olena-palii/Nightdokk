@@ -32,6 +32,7 @@ import { provideProjects } from '@/store/projects';
 import { provideRemoteAccess } from '@/store/remoteAccess';
 import { provideRunLoad } from '@/store/runLoad';
 import { provideRunPlans } from '@/store/runPlans';
+import { provideRollbacks } from '@/store/rollbacks';
 import { provideRunDecisions } from '@/store/runDecisions';
 import { provideRuns } from '@/store/runs';
 import { provideInstallation } from '@/store/installation';
@@ -56,6 +57,7 @@ import { useMockProfiles } from './slices/profiles';
 import { useMockProjects } from './slices/projects';
 import { useMockRemoteAccess } from './slices/remoteAccess';
 import { MOCK_RUN_LOAD } from './slices/runLoad';
+import { useMockRollbacks } from './slices/rollbacks';
 import { useMockRuns } from './slices/runs';
 import { useMockInstallation } from './slices/installation';
 import { useMockUpdates } from './slices/updates';
@@ -100,6 +102,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
   const defaultTheme = useMockDefaultTheme();
   const remoteAccess = useMockRemoteAccess();
   const updates = useMockUpdates();
+  const rollbacks = useMockRollbacks();
   const installation = useMockInstallation();
   const blindTests = useMockBlindTests(setRuns, runs.nextSessionId);
   const library = useMockLibrary();
@@ -123,6 +126,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
     provideDefaultTheme(defaultTheme.store),
     provideRemoteAccess(remoteAccess.store),
     provideUpdates(updates),
+    provideRollbacks(rollbacks),
     provideInstallation(installation.store),
     provideBlindTests(blindTests.store),
     provideInsights(MOCK_INSIGHTS),

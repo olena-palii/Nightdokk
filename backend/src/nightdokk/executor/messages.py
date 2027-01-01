@@ -4,15 +4,64 @@ from typing import Any, Literal
 from pydantic import Field
 
 from nightdokk.executor.fields import (
-    Commit,
     Content,
     Count,
     ExitCode,
     Id,
-    Limit,
     Message,
     PieceSize,
     Version,
+)
+from nightdokk.executor.git_messages import (
+    AddedText,
+    BaseAnswer,
+    BaseOrder,
+    BranchFetch,
+    BranchFetched,
+    BranchHead,
+    BranchPushOrder,
+    ChangesAnswer,
+    CloneOrder,
+    CommitCloneOrder,
+    CopyOrder,
+    FileNames,
+    FolderAnswer,
+    FolderPath,
+    FoundSecrets,
+    Place,
+    ProjectCommit,
+    ProjectFolder,
+    ProjectId,
+    ProjectQuestion,
+    PushAnswer,
+    RemoteUrl,
+    SecretReport,
+    SecretSearch,
+    Subjects,
+    TextSearch,
+    WorkAnswer,
+    WorkQuestion,
+    WorkspaceBranch,
+    WorkspaceFolder,
+    WorkspaceId,
+    Worktrees,
+    WorktreeStates,
+)
+from nightdokk.executor.github_messages import (
+    AnswerOrder,
+    CheckLogRequest,
+    Conversation,
+    MergeAnswer,
+    MergeOrder,
+    PullRequestChecks,
+    PullRequestFound,
+    PullRequestInfo,
+    PullRequestNumber,
+    PullRequestOrder,
+    PullRequestSearch,
+    RerunAnswer,
+    RerunOrder,
+    ThreadOrder,
 )
 
 MAX_LINE_BYTES = 8 * 1024 * 1024
@@ -104,11 +153,6 @@ class LineCount(Message):
 class Echo(Message):
     lines: tuple[str, ...]
     repeat: Count
-
-
-class Place(Message):
-    kind: Literal["session", "check"]
-    id: Id
 
 
 class ContainerId(Message):
@@ -208,181 +252,19 @@ class ImageAnswer(Message):
     found: bool | None
 
 
+class ProviderName(Message):
+    provider: str
+
+
+class SignInMark(Message):
+    mark: str | None = Field(
+        description="Without spaces around it, null when there is no file. A file that cannot be "
+        "read is an error"
+    )
+
+
 class FreeSpace(Message):
     free_bytes: Count
-
-
-class ProjectFolder(Message):
-    project: Id
-    folder: str = Field(description="A path on the computer of this executor")
-    worktrees: str | None = Field(description="A path on the computer of this executor")
-
-
-class ProjectId(Message):
-    project: Id
-
-
-class FolderPath(Message):
-    path: str = Field(description="A path on the computer of this executor")
-
-
-class FolderAnswer(Message):
-    exists: bool
-    readable: bool
-
-
-class Worktree(Message):
-    path: str = Field(description="A path on the computer of this executor")
-    branch: str | None
-    head: Commit
-
-
-class Worktrees(Message):
-    worktrees: tuple[Worktree, ...]
-
-
-class WorktreeState(Worktree):
-    is_dirty: bool
-
-
-class WorktreeStates(Message):
-    worktrees: tuple[WorktreeState, ...]
-
-
-class CloneOrder(Message):
-    project: Id
-    worktree: str | None = Field(description="The path of a listed worktree, or the project itself")
-    branch: str
-    workspace: Place
-
-
-class CommitCloneOrder(Message):
-    project: Id
-    commit: Commit
-    workspace: Place
-
-
-class WorkspaceBranch(Message):
-    project: Id
-    workspace: Place
-    branch: str
-
-
-class BranchFetch(WorkspaceBranch):
-    checked: Commit | None
-
-
-class BranchFetched(Message):
-    changed: bool
-    head: Commit
-
-
-class BranchHead(Message):
-    head: Commit
-
-
-class SecretSearch(WorkspaceBranch):
-    limit: Limit = Field(description="The answer has at most so many secrets")
-
-
-class FoundSecret(Message):
-    rule: str
-    where: str
-
-
-class SecretReport(Message):
-    head: Commit = Field(description="The commit that was searched")
-    secrets: tuple[FoundSecret, ...]
-
-
-class WorkspaceId(Message):
-    workspace: Place
-
-
-class WorkspaceFolder(Message):
-    exists: bool
-    folder: str | None = Field(description="A path to show, if it is a folder")
-
-
-class ChangesAnswer(Message):
-    found: bool
-
-
-class RemoteUrl(Message):
-    url: str | None
-
-
-class FileNames(Message):
-    names: tuple[str, ...]
-
-
-class BranchPushOrder(Message):
-    project: Id
-    url: str
-    branch: str
-    commit: Commit
-
-
-class PushAnswer(Message):
-    pushed: bool
-
-
-class ProjectCommit(Message):
-    project: Id
-    commit: Commit
-
-
-class Subjects(Message):
-    subjects: tuple[str, ...]
-
-
-class Repository(Message):
-    owner: str
-    name: str
-
-
-class PullRequestNumber(Message):
-    repository: Repository
-    number: Count
-
-
-class PullRequestSearch(Message):
-    repository: Repository
-    branch: str
-
-
-class PullRequestOrder(Message):
-    repository: Repository
-    branch: str
-    base: str
-    title: str
-    body: str
-
-
-class PullRequestInfo(Message):
-    number: Count
-    url: str
-    state: Literal["open", "closed", "merged"]
-
-
-class PullRequestFound(Message):
-    pull_request: PullRequestInfo | None
-
-
-class CheckInfo(Message):
-    name: str
-    outcome: Literal["passed", "failed", "broken", "pending"]
-    url: str | None
-    may_be_required: bool
-
-
-class PullRequestChecks(Message):
-    state: Literal["open", "closed", "merged"]
-    head: Commit
-    has_conflict: bool | None
-    checks: tuple[CheckInfo, ...]
-    all_listed: bool
-    required: tuple[str, ...]
 
 
 class SessionId(Message):
@@ -429,6 +311,7 @@ class Method[P: Message, R: Message]:
     params: type[P]
     result: type[R]
     sends: str | None = None
+    line: type[Message] | None = None
 
 
 ECHO = Method("executor.echo", Echo, LineCount, sends="The same lines, as often as asked")
@@ -451,6 +334,7 @@ METHODS: tuple[Method[Any, Any], ...] = (
     Method("node.check", Nothing, Availability),
     Method("node.has_image", ImageName, ImageAnswer),
     Method("node.check_free_space", Nothing, FreeSpace),
+    Method("node.read_sign_in_mark", ProviderName, SignInMark),
     Method("project.set_folder", ProjectFolder, Nothing),
     Method("folder.look", FolderPath, FolderAnswer),
     Method("git.list_worktrees", ProjectId, Worktrees),
@@ -462,18 +346,36 @@ METHODS: tuple[Method[Any, Any], ...] = (
         "git.added_by_branch",
         WorkspaceBranch,
         BranchHead,
-        sends="Two lines for each text: where it is, then the text",
+        sends="One added text in each line, as JSON",
+        line=AddedText,
     ),
     Method("secrets.check", Nothing, Availability),
     Method("secrets.find_in_branch", SecretSearch, SecretReport),
-    Method("git.remote_url", ProjectId, RemoteUrl),
-    Method("git.manifest_names", ProjectId, FileNames),
+    Method("secrets.find_in_texts", TextSearch, FoundSecrets),
+    Method("git.remote_url", ProjectQuestion, RemoteUrl),
+    Method("git.manifest_names", ProjectQuestion, FileNames),
     Method("git.push", BranchPushOrder, PushAnswer),
     Method("git.new_subjects", ProjectCommit, Subjects),
+    Method("git.has_work", WorkQuestion, WorkAnswer),
+    Method("git.refresh_copy", CopyOrder, Nothing),
+    Method("git.write_newest_base", BaseOrder, BaseAnswer),
     Method("github.read_pull_request", PullRequestNumber, PullRequestChecks),
     Method("github.find_pull_request", PullRequestSearch, PullRequestFound),
     Method("github.open_pull_request", PullRequestOrder, PullRequestInfo),
     Method("github.close_pull_request", PullRequestNumber, PullRequestInfo),
+    Method("github.reopen_pull_request", PullRequestNumber, PullRequestInfo),
+    Method("github.merge_pull_request", MergeOrder, MergeAnswer),
+    Method("github.rerun_checks", RerunOrder, RerunAnswer),
+    Method("github.read_check_log", CheckLogRequest, LineCount, sends="The log of the check"),
+    Method(
+        "github.read_comments",
+        PullRequestNumber,
+        LineCount,
+        sends="One conversation in each line, as JSON",
+        line=Conversation,
+    ),
+    Method("github.answer_comment", AnswerOrder, Nothing),
+    Method("github.set_resolved", ThreadOrder, Nothing),
     Method("workspace.look", WorkspaceId, WorkspaceFolder),
     Method("workspace.has_uncommitted_changes", WorkspaceId, ChangesAnswer),
     Method("workspace.remove", WorkspaceId, Nothing),

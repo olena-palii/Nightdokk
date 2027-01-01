@@ -12,7 +12,7 @@ from pydantic import (
     WithJsonSchema,
 )
 
-PROTOCOL = 1
+PROTOCOL = 2
 MAX_EXACT_INTEGER = 2**53 - 1
 _ID = r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 _BASE64 = r"^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$"
@@ -44,6 +44,9 @@ Content = Annotated[
     WithJsonSchema({"type": "string", "pattern": _BASE64}),
 ]
 Commit = Annotated[str, Field(pattern=r"^[0-9a-f]{40}$")]
+Moment = Annotated[
+    str, Field(pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?Z$")
+]
 Count = Annotated[int, Field(ge=0, le=MAX_EXACT_INTEGER)]
 ExitCode = Annotated[int, Field(ge=-MAX_EXACT_INTEGER, le=MAX_EXACT_INTEGER)]
 

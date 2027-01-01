@@ -20,7 +20,7 @@ const PAGES = [
   '#/issues/tags',
   '#/statistics/overview',
   '#/statistics/profiles',
-  '#/statistics/history',
+  '#/history',
   '#/statistics/reviews/comments',
   '#/experiments',
   '#/blind-tests',

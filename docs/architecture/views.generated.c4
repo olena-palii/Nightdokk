@@ -467,6 +467,10 @@ views {
       title 'imports'
       line solid
     }
+    include nightdokk.control.checks -> nightdokk.control.executor with {
+      title 'imports'
+      line solid
+    }
     include nightdokk.control.checks -> nightdokk.control.libraries.subprocess with {
       title 'imports'
       line solid
@@ -791,9 +795,13 @@ views {
 
   view rules_control_checks {
     title 'Layers · Control Plane · 07 repo_checks∕'
-    description 'Checks CI runs on this repository: project configs and pull request labels. The Control Plane never imports it'
+    description 'Checks CI runs on this repository: project configs, labels and the messages to the executor. Only CI and hooks run it'
     include nightdokk.control.checks
     include nightdokk.control.checks -> nightdokk.control.adapters with {
+      title 'imports'
+      line solid
+    }
+    include nightdokk.control.checks -> nightdokk.control.executor with {
       title 'imports'
       line solid
     }

@@ -21,9 +21,9 @@ for (const { name, route, open, closes } of closing) {
     await page.addInitScript(() => window.sessionStorage.setItem('nightdokk:manager-window', '{"width":320,"height":320}'));
     await page.goto(`/prototype.html#/${route}`);
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
-    const manager = page.getByRole('dialog', { name: / Manager$/ });
+    const manager = page.getByRole('dialog', { name: / (Manager|lead)$/ });
     if (overManager) {
-      await page.getByRole('button', { name: /^Open .* Manager$/ }).click();
+      await page.getByRole('button', { name: /^Open .* (Manager|lead)$/ }).click();
       await expect(manager).toBeVisible();
     }
     await page.evaluate(() => {

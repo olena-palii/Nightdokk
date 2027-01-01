@@ -580,7 +580,7 @@ model {
       }
 
       checks = module 'repo_checks/' {
-        description 'Checks CI runs on this repository: project configs and pull request labels. The Control Plane never imports it'
+        description 'Checks CI runs on this repository: project configs, labels and the messages to the executor. Only CI and hooks run it'
         metadata {
           path 'backend/src/repo_checks'
         }
@@ -898,6 +898,7 @@ model {
   control.features.wiring -[imports]-> control.libraries.fastapi
   control.adapters.sqlite -[imports]-> control.libraries.sqlite3
   control.checks -[imports]-> control.adapters
+  control.checks -[imports]-> control.executor
   control.checks -[imports]-> control.libraries.subprocess
   control.features.storage -[imports]-> control.libraries.sqlite3
   control.adapters -[imports]-> control.libraries.subprocess
