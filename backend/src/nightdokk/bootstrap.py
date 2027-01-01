@@ -12,10 +12,8 @@ from datetime import timedelta
 from functools import partial
 from pathlib import Path
 from threading import Event, Thread
-from types import FrameType
 from uuid import NAMESPACE_URL, uuid5
 
-import uvicorn
 from fastapi import FastAPI
 from starlette.types import Lifespan
 
@@ -68,13 +66,21 @@ from nightdokk.api.routes import build_api_router, create_fastapi_app
 from nightdokk.api.runs import build_runs_router
 from nightdokk.api.sessions import SessionApi, build_sessions_router
 from nightdokk.api.sign_ins import build_sign_ins_router
-from nightdokk.app.background import BackgroundLoop, Jobs, KeepAwake, KeepChecking
+from nightdokk.app.background import (
+    BackgroundLoop,
+    Beside,
+    Jobs,
+    KeepAwake,
+    KeepChecking,
+    KeepReadingLimits,
+)
 from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.catalog import CatalogService
 from nightdokk.app.check_logs import read_check_log
 from nightdokk.app.connections import ConnectionWatch
 from nightdokk.app.health import HealthService
-from nightdokk.app.limits import LimitScheduler, QuotaRefresher
+from nightdokk.app.limit_reader import LimitReader, LimitSource
+from nightdokk.app.limits import LimitScheduler
 from nightdokk.app.node_gate import NodeGate
 from nightdokk.app.node_watch import Heartbeat, NodeWatch
 from nightdokk.app.orchestrator_requests import WorkflowRequests
@@ -116,6 +122,7 @@ from nightdokk.features.resource_usage import feature as resource_usage
 from nightdokk.features.settings import feature as settings
 from nightdokk.features.update_try import feature as update_try
 from nightdokk.features.updates import feature as updates
+from nightdokk.server import DockServer
 
 _CODE_FOLDER = Path(__file__).resolve().parents[3]
 
@@ -135,6 +142,7 @@ class SessionRuntime:
     page_version: PageVersionReader | None = None
     keep_awake: Callable[[bool], None] = lambda _: None
     container_load: ContainerLoadPort | None = None
+    limit_source: LimitSource | None = None
 
 
 _logger = logging.getLogger(__name__)
@@ -149,11 +157,10 @@ def _lifespan(
     database: Database,
     service: SessionService,
     jobs: BackgroundLoop,
-    beside: tuple[KeepAwake | KeepChecking, ...],
+    beside: tuple[Beside, ...],
 ) -> Lifespan[FastAPI]:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
-        jobs.refresh_quotas()
         stopped, tried_to_recover = Event(), Event()
         thread = Thread(target=jobs.run, args=(stopped, tried_to_recover), daemon=True)
         thread.start()
@@ -264,7 +271,6 @@ def _compose(
             recover=partial(execution.recover, reconciler.reconcile),
             scheduler=LimitScheduler(service, clock),
             node=node,
-            refresh_quotas=QuotaRefresher(limits, runtime.providers).refresh,
             keep_database=retention.run,
             fetch_branches=branches.tick,
             advance_workflows=runner.tick,
@@ -292,7 +298,11 @@ def _compose(
         build_sign_ins_router(service.sign_ins),
         build_nodes_router(catalog),
     ]
-    beside = (KeepAwake(sessions, node, runtime.keep_awake), KeepChecking(service, connections))
+    beside = (
+        KeepAwake(sessions, node, runtime.keep_awake),
+        KeepChecking(service, connections),
+        KeepReadingLimits(LimitReader(repositories, host, runtime.limit_source)),
+    )
     app = create_fastapi_app(
         __version__,
         routers,
@@ -361,18 +371,21 @@ def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, Se
 
     instance_id = uuid5(NAMESPACE_URL, database_path.as_uri())
     limits = env.load_podman_limits_from_env(os.environ)
+    node = LocalPodmanNode(podman, instance_id, limits=limits)
+    providers = {
+        "claude": ClaudeProvider("claude"),
+        "codex": CodexProvider("codex"),
+        "antigravity": AntigravityProvider("agy"),
+    }
 
     return _compose(
         flags=env.load_feature_flags_from_env(),
         database=database,
         git_binary=Path(git_binary),
         runtime=SessionRuntime(
-            execution=LocalPodmanNode(podman, instance_id, limits=limits),
-            providers={
-                "claude": ClaudeProvider("claude"),
-                "codex": CodexProvider("codex"),
-                "antigravity": AntigravityProvider("agy"),
-            },
+            execution=node,
+            limit_source=LimitSource(node, providers, image),
+            providers=providers,
             connection=TlsConnection(),
             storage=SessionStorage(
                 database_path.parent / "sessions",
@@ -402,34 +415,6 @@ def build_app_from_env() -> FastAPI:
 
 def start_headers() -> list[tuple[str, str]]:
     return [("x-nightdokk-start", os.environ.get("NIGHTDOKK_START", ""))]
-
-
-class _DockServer(uvicorn.Server):
-    def __init__(self, app: FastAPI, sessions: SessionService, address: argparse.Namespace) -> None:
-        super().__init__(
-            uvicorn.Config(
-                app,
-                host=address.host,
-                port=address.port,
-                timeout_graceful_shutdown=address.stop_seconds,
-                headers=start_headers(),
-            )
-        )
-        self._sessions = sessions
-        self._stop_seconds: int = address.stop_seconds
-        self.restart_requested = False
-
-    def handle_exit(self, sig: int, frame: FrameType | None) -> None:
-        self._sessions.starts.stop(self._stop_seconds)
-        if self.restart_requested:
-            self.restart_requested = False
-            self.should_exit = False
-        super().handle_exit(sig, frame)
-
-    def restart(self, _signal: int, _frame: FrameType | None) -> None:
-        self._sessions.starts.stop(self._stop_seconds)
-        self.restart_requested = True
-        self.should_exit = True
 
 
 def _doctor(options: list[str]) -> int:
@@ -491,7 +476,7 @@ def main() -> None:
         app, sessions = _compose_from_env(only_known_database=arguments.only_known_database)
     except UnknownMigrationsError as error:
         sys.exit(str(error))
-    server = _DockServer(app, sessions, arguments)
+    server = DockServer(app, sessions, arguments, start_headers())
     signal.signal(signal.SIGUSR1, server.restart)
     server.run()
     if server.restart_requested:

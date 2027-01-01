@@ -330,7 +330,6 @@ class World:
                 recover=self.recover,
                 scheduler=self.scheduler,
                 node=NodeWatch(self.gate),
-                refresh_quotas=lambda: None,
                 keep_database=lambda: None,
                 fetch_branches=branches.tick,
                 advance_workflows=lambda: None,

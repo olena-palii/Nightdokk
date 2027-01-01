@@ -40,6 +40,7 @@ from nightdokk.core.ports import (
     NodeTimeoutError,
     ReadOnlyFile,
 )
+from nightdokk.core.provider_limits import LimitQuestion, LimitReading, LimitRequest
 
 INSTANCE = UUID("00000000-0000-0000-0000-000000000001")
 EGRESS = EgressPolicy(frozenset({"registry.npmjs.org", "api.openai.com"}))
@@ -70,6 +71,8 @@ class FakePodman:
             "start": "",
         }
         self.proxy_output = READY
+        self.answers: list[str] = []
+        self.typed: list[tuple[str, ...]] = []
 
     def __call__(self, arguments: tuple[str, ...]) -> str:
         self.calls.append(arguments)
@@ -79,8 +82,15 @@ class FakePodman:
         self.calls.append(arguments)
         yield from self.proxy_output.splitlines(keepends=True)
 
+    def converse(
+        self, arguments: tuple[str, ...], typed: tuple[str, ...], seconds: float
+    ) -> Generator[str]:
+        self.calls.append(arguments)
+        self.typed.append(typed)
+        yield from self.answers
+
     def commands(self) -> PodmanCommands:
-        return PodmanCommands(self, self.follow)
+        return PodmanCommands(self, self.follow, converse=self.converse)
 
 
 def _node(fake: FakePodman, limits: PodmanLimits = NO_DISK_GUARD) -> LocalPodmanNode:
@@ -97,6 +107,69 @@ def _removal(network: str) -> list[tuple[str, ...]]:
     remove = ("/configured/podman", "rm", "--force", "--time", "0")
     label = f"label=nightdokk.egress={network}"
     return [(*remove, "--ignore", "--", network), (*remove, "--filter", label)]
+
+
+def _limit_request() -> LimitRequest:
+    def read(line: str) -> tuple[LimitReading, ...] | None:
+        return (LimitReading("5h", float(line), None),) if line.strip().isdigit() else None
+
+    question = LimitQuestion(("claude", "--ask"), ("limits?",), read)
+    return LimitRequest("claude", "image", frozenset({"api.anthropic.com"}), question)
+
+
+def test_limits_are_asked_behind_a_proxy_with_only_the_sign_in() -> None:
+    fake = FakePodman()
+    fake.responses |= {"create": "proxy\n", "rm": ""}
+    fake.answers = ["hello\n", "42\n", "7\n"]
+
+    assert _node(fake).ask_limits(_limit_request()) == (LimitReading("5h", 42, None),)
+
+    network = fake.calls[0][-1]
+    (proxy,) = [call for call in fake.calls if call[1] == "create"]
+    assert proxy[-1] == "api.anthropic.com"
+    (asked,) = [call for call in fake.calls if call[1] == "run"]
+    assert asked[-4:] == ("--", "image", "claude", "--ask")
+    assert fake.typed == [("limits?",)]
+    options = {name: value for name, value in itertools.pairwise(asked) if name.startswith("--")}
+    assert options["--network"] == network
+    assert {"--rm", "--cap-drop=ALL", "--read-only", "no-new-privileges"} <= set(asked)
+    mounts = [part for part in asked if part.startswith("type=")]
+    assert [mount for mount in mounts if not mount.startswith("type=tmpfs")] == [
+        "type=volume,src=nightdokk-claude-state,dst=/home/agent/.claude"
+    ]
+    assert "--volume" not in asked
+    labels = [value for name, value in itertools.pairwise(asked) if name == "--label"]
+    assert labels == [f"nightdokk.instance_id={INSTANCE}", f"nightdokk.egress={network}"]
+    assert fake.calls[-3:-1] == _removal(network)
+
+
+def test_a_question_without_an_answer_leaves_no_network_behind() -> None:
+    fake = FakePodman()
+    fake.responses |= {"create": "proxy\n", "rm": ""}
+    fake.answers = ["hello\n"]
+    node = _node(fake)
+
+    with pytest.raises(RuntimeError, match="claude ended without naming its usage limits"):
+        node.ask_limits(_limit_request())
+
+    assert fake.calls[-3:-1] == _removal(fake.calls[0][-1])
+
+
+def test_a_conversation_keeps_the_input_open_until_it_is_closed() -> None:
+    script = 'read -r asked; echo "asked $asked"; read -r more || echo ended'
+    lines = PodmanCommands().converse(("/bin/sh", "-c", script), ("limits?",), 20)
+    started = monotonic()
+
+    assert next(lines) == "asked limits?\n"
+    lines.close()
+
+    assert monotonic() - started < 10
+
+
+def test_a_conversation_ends_at_its_time_limit() -> None:
+    lines = PodmanCommands().converse(("/bin/sh", "-c", "exec sleep 20"), ("limits?",), 0.2)
+    with pytest.raises(NodeTimeoutError):
+        next(lines)
 
 
 def test_start_mounts_only_session_directories(tmp_path: Path) -> None:

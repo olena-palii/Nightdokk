@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Generator, Mapping
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from uuid import UUID
@@ -9,7 +9,7 @@ from nightdokk.app.sessions import SessionService
 from nightdokk.app.stopping import StoppingError
 from nightdokk.app.stops import is_stalled
 from nightdokk.core.models import Session, StopKind
-from nightdokk.core.ports import ClockPort, LimitRepositoryPort, ProviderPort
+from nightdokk.core.ports import ClockPort
 from nightdokk.core.state_machine import SessionState
 
 _logger = logging.getLogger(__name__)
@@ -24,17 +24,6 @@ def _one_session(session_id: UUID) -> Generator[None]:
         raise
     except Exception:
         _logger.exception("The limit scheduler skipped session %s", session_id)
-
-
-class QuotaRefresher:
-    def __init__(self, limits: LimitRepositoryPort, providers: Mapping[str, ProviderPort]) -> None:
-        self._limits = limits
-        self._providers = providers
-
-    def refresh(self) -> None:
-        for provider in self._providers.values():
-            for window in provider.fetch_quota():
-                self._limits.upsert_limit(window)
 
 
 class LimitScheduler:

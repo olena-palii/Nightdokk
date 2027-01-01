@@ -125,7 +125,7 @@ def test_a_limit_without_a_known_reset_holds_the_queue_until_the_paused_run_cont
     waiting = line.start()
     line.print(line.working[0], "id", "unknown reset")
 
-    line.after(hours=5)
+    line.after(minutes=59)
     assert line.states([waiting]) == [State.QUEUED]
 
     for run_id in line.working[1:]:
@@ -251,6 +251,32 @@ def test_a_new_run_does_not_overtake_a_paused_run_between_two_rounds(
 
     line.after(seconds=0)
     assert line.states([*line.working, waiting]) == [State.RUNNING] * 3 + [State.QUEUED]
+
+
+def test_an_unknown_reset_lets_no_new_run_start_while_the_hourly_tries_hit_the_limit(
+    line: Line,
+) -> None:
+    for run_id in line.working:
+        line.print(run_id, "id", "unknown reset")
+    line.runner.tick()
+    waiting = line.start()
+    line.runner.tick()
+    for hour in range(1, 4):
+        assert line.holds() == [("usage_limit", "codex", NOW + timedelta(hours=hour, minutes=1))]
+        line.after(minutes=59)
+        assert line.states(line.working) == [State.PAUSED_LIMIT] * 3
+        line.after(minutes=1)
+        assert line.states([*line.working, waiting]) == [State.RUNNING] * 3 + [State.QUEUED]
+        for run_id in line.working:
+            line.print(run_id, "unknown reset")
+        line.runner.tick()
+
+    line.after(hours=1)
+    line.print(line.working[0], "progress", "done")
+    line.runner.tick()
+    assert line.states([waiting]) == [State.QUEUED]
+    line.after(minutes=1)
+    assert line.states([waiting]) == [State.RUNNING]
 
 
 def _use_up(line: Line, provider: str, hours: int = 1) -> None:

@@ -4,11 +4,11 @@ from nightdokk.core.endings import ActionRepositoryPort
 from nightdokk.core.ports import (
     ArtifactRepositoryPort,
     EventRepositoryPort,
-    LimitRepositoryPort,
     ProjectRepositoryPort,
     SessionRepositoryPort,
     TokenUsageRepositoryPort,
 )
+from nightdokk.core.provider_limits import LimitRepositoryPort
 from nightdokk.core.sign_ins import SignInRepositoryPort
 
 
