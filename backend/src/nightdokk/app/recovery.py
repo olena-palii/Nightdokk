@@ -20,7 +20,7 @@ RESUME_DELAY = timedelta(minutes=1)
 RESUME_GROWTH = 2
 NODE_CHECK_DELAY = timedelta(seconds=30)
 STOPPED_FROM_OUTSIDE = (130, 137, 143)
-UNKNOWN_RESET = timedelta(hours=5, minutes=1)
+UNKNOWN_RESET = timedelta(hours=1)
 RESET_MARGIN = timedelta(minutes=1)
 
 
@@ -118,13 +118,15 @@ def hold_for_limit(
     limits: LimitRepositoryPort, session: Session, resets_at: datetime | None, now: datetime
 ) -> Hold | Fail:
     reset = _known_reset(limits, session, resets_at, now)
-    held = session.recovery.limit_reset
-    if held is not None and (reset is None or reset <= held):
-        return Fail(f"The usage limit was reached again without progress after {held.isoformat()}")
-    if reset is None:
-        resumes = now + UNKNOWN_RESET
-        return Hold(resumes, session.recovery.validated_copy(limit_reset=resumes))
-    return Hold(reset + RESET_MARGIN, session.recovery.validated_copy(limit_reset=reset))
+    recovery = session.recovery
+    held = recovery.limit_reset
+    if reset is not None and (held is None or reset > held):
+        waiting = recovery.validated_copy(limit_reset=reset, reset_unknown=False)
+        return Hold(reset + RESET_MARGIN, waiting)
+    if reset is not None and not recovery.reset_unknown:
+        return Fail(f"The usage limit was reached again without progress after {reset.isoformat()}")
+    resumes = now + UNKNOWN_RESET
+    return Hold(resumes, recovery.validated_copy(limit_reset=resumes, reset_unknown=True))
 
 
 def hold_for_event(
@@ -145,4 +147,5 @@ def progressed(session: Session, event: ProviderEvent) -> Session:
         return session
     if recovery.retries == 0 and recovery.limit_reset is None:
         return session
-    return session.validated_copy(recovery=recovery.validated_copy(retries=0, limit_reset=None))
+    fresh = recovery.validated_copy(retries=0, limit_reset=None, reset_unknown=False)
+    return session.validated_copy(recovery=fresh)

@@ -931,6 +931,7 @@ export interface components {
       limit_reset: string | null;
       outside_stops: number;
       problem: components['schemas']['ResumeProblem'] | null;
+      reset_unknown: boolean;
       retries: number;
     };
     RemoteAccess: {
