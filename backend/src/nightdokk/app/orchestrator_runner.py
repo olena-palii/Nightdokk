@@ -81,6 +81,7 @@ class _WorkStart:
     prompt: str
     source_ref: str
     source: CloneSource | SharedWorkspace | None
+    needs_graphics: bool = False
 
 
 class OrchestratorRunner:
@@ -269,6 +270,7 @@ class OrchestratorRunner:
             mode=profile.mode,
             source_ref=start.source_ref,
             branch_name=f"nightdokk/{run.id}",
+            needs_graphics=start.needs_graphics,
             state=SessionState.QUEUED,
             created_at=now,
             updated_at=now,
@@ -431,5 +433,6 @@ class OrchestratorRunner:
             return run
         workspace = self._sessions.host.storage.workspace(previous)
         stage = partial(copy_artifacts, self._sessions.artifact_directory(previous.id))
-        start = _WorkStart(prompt, str(workspace), SharedWorkspace(stage))
+        source = SharedWorkspace(stage)
+        start = _WorkStart(prompt, str(workspace), source, previous.needs_graphics)
         return self._launch(run, profile, start)

@@ -206,3 +206,21 @@ def test_a_run_that_needs_approval_waits_for_the_verdict_then_asks_once(
     direct.runner.approve(direct.run.id, direct.first().id)
     direct.runner.tick()
     assert _state(direct) == OrchestratorRunState.COMPLETED
+
+
+@pytest.mark.parametrize("needs_graphics", [True, False])
+def test_work_that_goes_back_keeps_the_graphics_it_started_with(
+    looping: tuple[DirectRun, LoggingNode, Database], needs_graphics: bool
+) -> None:
+    direct, execution, database = looping
+    with database.write() as conn:
+        conn.execute("UPDATE sessions SET needs_graphics = ?", (int(needs_graphics),))
+    broken = _first_commit(execution, "broken")
+    _finish_last(direct, execution)
+    direct.runner.tick()
+    _verdict(database, broken, passed=False)
+
+    direct.runner.tick()
+
+    assert len(execution.launched) == 2
+    assert execution.launched[-1].needs_graphics == needs_graphics
