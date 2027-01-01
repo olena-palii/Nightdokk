@@ -393,6 +393,7 @@ class OrchestratorRunner:
         link = previous.orchestrator
         if link is None:
             raise ValueError("Orchestrator session is missing its step link")
+        run = run.validated_copy(current_step_id=link.step_id)
         held = self._held(run, previous, link.step_id)
         if held is not None:
             return held
