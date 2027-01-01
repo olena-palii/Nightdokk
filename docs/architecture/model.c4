@@ -127,7 +127,7 @@ model {
         #closed
         description 'Creates the adapters and passes them to the services; runs the background scheduler'
         metadata {
-          path ['backend/src/nightdokk/bootstrap.py', 'backend/src/nightdokk/api_schema.py', 'backend/src/nightdokk/__init__.py', 'backend/src/nightdokk/__main__.py']
+          path ['backend/src/nightdokk/bootstrap.py', 'backend/src/nightdokk/api_schema.py', 'backend/src/nightdokk/server.py', 'backend/src/nightdokk/__init__.py', 'backend/src/nightdokk/__main__.py']
         }
       }
 
@@ -187,6 +187,12 @@ model {
           description 'Resumes sessions when a provider limit resets'
           metadata {
             file 'backend/src/nightdokk/app/limits.py'
+          }
+        }
+        limitReader = module 'LimitReader' {
+          description 'Asks each provider what is left of its usage limits'
+          metadata {
+            file 'backend/src/nightdokk/app/limit_reader.py'
           }
         }
         connections = module 'ConnectionWatch' {
@@ -638,6 +644,7 @@ model {
   control.services.queueGate -[uses]-> control.core.ports 'reads limits through'
   control.services.containers -[uses]-> control.core.ports 'uses'
   control.services.limits -[uses]-> control.core.ports 'uses'
+  control.services.limitReader -[uses]-> control.core.ports 'uses'
   control.services.connections -[uses]-> control.core.ports 'uses'
   control.services.retention -[uses]-> control.core.ports 'uses'
   control.services.branches -[uses]-> control.core.ports 'uses'

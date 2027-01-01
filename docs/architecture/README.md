@@ -43,7 +43,7 @@ In the tables, ✓: allowed and used; T: only types are allowed, and used; ○: 
 
 | # | Part | Folders or packages | Description |
 | --- | --- | --- | --- |
-| 1 | bootstrap `#closed` | `backend/src/nightdokk/bootstrap.py`<br>`backend/src/nightdokk/api_schema.py`<br>`backend/src/nightdokk/__init__.py`<br>`backend/src/nightdokk/__main__.py` | Creates the adapters and passes them to the services; runs the background scheduler |
+| 1 | bootstrap `#closed` | `backend/src/nightdokk/bootstrap.py`<br>`backend/src/nightdokk/api_schema.py`<br>`backend/src/nightdokk/server.py`<br>`backend/src/nightdokk/__init__.py`<br>`backend/src/nightdokk/__main__.py` | Creates the adapters and passes them to the services; runs the background scheduler |
 | 2 | api/ | `backend/src/nightdokk/api` | HTTP endpoints and the live event stream |
 | 2.1 | ↳ errors.py | `backend/src/nightdokk/api/errors.py` | Turns domain errors into HTTP errors, for the feature endpoints too |
 | 3 | app/ | `backend/src/nightdokk/app` | Use cases |

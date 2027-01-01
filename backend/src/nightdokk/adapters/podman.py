@@ -1,6 +1,7 @@
 import shutil
 import subprocess
 from collections.abc import Iterator, Mapping
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryFile
@@ -24,12 +25,15 @@ from nightdokk.adapters.podman_egress import (
 )
 from nightdokk.core.models import BlockedHost, DiskFullError, NetworkBlockedPayload
 from nightdokk.core.ports import ContainerInfo, ContainerSpec, EmptyFolder
+from nightdokk.core.provider_limits import LimitReading, LimitRequest
 
 SESSION_LABEL = "nightdokk.session_id"
 NODE_LABEL = "nightdokk.node_id"
 INSTANCE_LABEL = "nightdokk.instance_id"
 PROXY_STOP_SECONDS = 5
 MIN_SESSION_MEMORY_MB = 512
+_ANSWER_TO_LIMITS_SECONDS = 30
+_AS_AGENT = "--userns=keep-id:uid=1000,gid=1000"
 _PROVIDER_STATE_MOUNTS: dict[str, tuple[str, str]] = {
     "claude": ("nightdokk-claude-state", "/home/agent/.claude"),
     "codex": ("nightdokk-codex-state", "/home/agent/.codex"),
@@ -181,6 +185,14 @@ class PodmanLimits:
         )
 
 
+_ASKING_LIMITS = PodmanLimits(pids_limit=256, cpus=1, memory_mb=1024)
+
+
+def _state_mount(provider: str | None) -> tuple[str, ...]:
+    mount = None if provider is None else _PROVIDER_STATE_MOUNTS.get(provider)
+    return () if mount is None else ("--mount", f"type=volume,src={mount[0]},dst={mount[1]}")
+
+
 class LocalPodmanNode:
     def __init__(
         self,
@@ -214,7 +226,7 @@ class LocalPodmanNode:
         with self._egress.launch(spec.image, spec.egress.hosts) as (network, proxy):
             graphics = {"DISPLAY": ":99"} if spec.needs_graphics else {}
             return self._cli.start(
-                "--userns=keep-id:uid=1000,gid=1000",
+                _AS_AGENT,
                 *ISOLATION_OPTIONS,
                 *self._limits.tmpfs_options(),
                 *self._limits.run_options(),
@@ -239,21 +251,48 @@ class LocalPodmanNode:
                 may_start=spec.may_start,
             )
 
+    def ask_limits(self, request: LimitRequest) -> tuple[LimitReading, ...]:
+        with self._egress.launch(request.image, request.hosts) as (network, proxy):
+            lines = self._cli.converse(
+                _ANSWER_TO_LIMITS_SECONDS,
+                request.question.input_lines,
+                "run",
+                "--rm",
+                "--interactive",
+                "--pull=never",
+                _AS_AGENT,
+                *ISOLATION_OPTIONS,
+                *_ASKING_LIMITS.tmpfs_options(),
+                *_ASKING_LIMITS.run_options(),
+                "--network",
+                network,
+                *container_environment(proxy_variables(proxy)),
+                "--workdir",
+                "/home/agent",
+                "--label",
+                self._instance_label,
+                "--label",
+                f"{EGRESS_LABEL}={network}",
+                *_state_mount(request.provider),
+                "--",
+                request.image,
+                *request.question.command,
+            )
+            with closing(lines):
+                answers = map(request.question.read_answer, lines)
+                found = next((answer for answer in answers if answer is not None), None)
+            if found is None:
+                raise RuntimeError(f"{request.provider} ended without naming its usage limits")
+        self._egress.remove(network)
+        return found
+
     def _mounts(self, spec: ContainerSpec, workspace: Path, artifacts: Path) -> tuple[str, ...]:
-        provider_mount = (
-            None if spec.provider is None else _PROVIDER_STATE_MOUNTS.get(spec.provider)
-        )
-        state_options = (
-            ("--mount", f"type=volume,src={provider_mount[0]},dst={provider_mount[1]}")
-            if provider_mount is not None
-            else ()
-        )
         return (
             "--volume",
             f"{workspace}:/workspace",
             "--volume",
             f"{artifacts}:/artifacts",
-            *state_options,
+            *_state_mount(spec.provider),
         )
 
     def _egress_network(self, container_id: str) -> str | None:

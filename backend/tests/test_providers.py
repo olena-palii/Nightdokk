@@ -110,7 +110,7 @@ def test_claude_rejected_limit_with_reset() -> None:
     )
 
 
-def test_resume_commands_and_quota() -> None:
+def test_resume_commands() -> None:
     assert CLAUDE.build_command("-prompt", "abc", "autonomous") == (
         "/opt/bin/claude",
         "--print",
@@ -156,7 +156,6 @@ def test_resume_commands_and_quota() -> None:
         "prompt", None, "autonomous"
     )
     for provider in (CLAUDE, CODEX, ANTIGRAVITY):
-        assert provider.fetch_quota() == []
         with pytest.raises(ValueError, match="Unsupported"):
             provider.build_command("prompt", None, "invalid")
 
