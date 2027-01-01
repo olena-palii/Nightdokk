@@ -81,6 +81,7 @@ type ErrorKind = Literal[
     "node_timeout",
     "node_unavailable",
     "no_such_container",
+    "no_such_artifact",
     "branch_moved",
     "vcs",
     "remote",
