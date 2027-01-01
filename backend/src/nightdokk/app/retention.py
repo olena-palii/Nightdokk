@@ -84,13 +84,13 @@ class RetentionService:
             self._back_up(now)
 
     def auto_backup(self) -> bool:
-        return self._repository.auto_backup()
+        return bool(self._repository.auto_backup())
 
     def backup_failure(self) -> str | None:
         return self._repository.backup_failure()
 
     def decide_auto_backup(self) -> None:
-        if self._repository.backup_choice_open():
+        if self._repository.auto_backup() is None:
             self._repository.set_auto_backup(not _has_backups(self._backups))
 
     def set_auto_backup(self, enabled: bool) -> None:
