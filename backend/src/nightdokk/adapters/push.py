@@ -40,11 +40,14 @@ class GitPush:
 
     def _contains(self, push: BranchPush, tip: str) -> bool:
         try:
-            self._git.run(["merge-base", "--is-ancestor", tip, push.commit], push.folder)
+            args = ["merge-base", "--is-ancestor", tip, push.commit]
+            self._git.run_on_github(args, push.folder, lambda: False)
         except VcsError:
             return False
         return True
 
     def new_subjects(self, folder: Path, commit: str) -> list[str]:
-        args = ["log", "--reverse", "--no-merges", "--format=%s", commit, "--not", "--remotes"]
-        return [line for line in self._git.run(args, folder).splitlines() if line]
+        shown = ["log", "--reverse", "--no-merges", "--no-show-signature", "--format=%s", commit]
+        args = [*shown, "--not", "--exclude=*/nightdokk/*", "--remotes"]
+        said = self._git.run_on_github(args, folder, lambda: False)
+        return [line for line in said.splitlines() if line]
