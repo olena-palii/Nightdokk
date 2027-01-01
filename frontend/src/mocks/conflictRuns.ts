@@ -123,7 +123,7 @@ export const CONFLICT_RUNS: Run[] = [
         {
           kind: "text",
           title: "Changed since your review",
-          body: "`main` added an account filter to the same lines of `AccountList.tsx`.\n\n- The list is filtered first and then sorted.\n- One new test covers a filtered list.\n\nNothing else changed. Checks and Agent review passed again.",
+          body: "`main` added an account filter to the same lines of `AccountList.tsx`.\n\n- The list is filtered first and then sorted.\n- One new test covers a filtered list.\n\nNothing else changed. Every check passed again.",
         },
         { kind: "criteria" },
       ],
