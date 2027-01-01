@@ -24,6 +24,7 @@ export class ApiError extends Error {
   constructor(
     public readonly status: number,
     message: string,
+    public readonly explained = false,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -44,7 +45,8 @@ async function answered(path: string, init?: RequestInit): Promise<{ body: unkno
       : typeof detail === 'string'
         ? detail
         : '';
-    throw new ApiError(response.status, message || `Request failed (HTTP ${String(response.status)})`);
+    const fallback = `Request failed (HTTP ${String(response.status)})`;
+    throw new ApiError(response.status, message || fallback, message !== '');
   }
   const body: unknown = await response.json();
   const sent = Date.parse(response.headers.get('date') ?? '');

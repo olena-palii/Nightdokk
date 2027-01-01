@@ -1,8 +1,8 @@
 import { useCallback } from 'react';
 import { ApiError, api } from '@/api/client';
+import { StartRefused } from '@/domain/startRefused';
 import type { OrchestratorRunsStore } from '@/store/orchestratorRuns';
 import { connectionOf } from './connectionOf';
-import { dropStartKey, startKey } from './startKey';
 import { useLiveData } from './useLiveData';
 
 type Listed = OrchestratorRunsStore['runs'][number];
@@ -11,27 +11,24 @@ type ApiRun = Awaited<ReturnType<typeof api.runs>>[number];
 const NO_RUNS: readonly Listed[] = [];
 const REFUSALS = new Set([409, 422, 503]);
 
-async function startOnce(task: string, tags: readonly string[]) {
-  const key = startKey(task);
+const workflows = (runs: readonly ApiRun[]) => runs.flatMap((run): Listed[] => (run.kind === 'workflow' ? [run] : []));
+const loadRuns = async (signal: AbortSignal) => workflows(await api.runs(signal));
+
+async function startRun(task: string, tags: readonly string[], key: string) {
   try {
-    const run = await api.startRun(task, tags, key);
-    dropStartKey(key);
-    return run;
+    return await api.startRun(task, tags, key);
   } catch (error) {
-    if (error instanceof ApiError && REFUSALS.has(error.status)) dropStartKey(key);
+    if (error instanceof ApiError && error.explained && REFUSALS.has(error.status)) throw new StartRefused(error.message);
     throw error;
   }
 }
-
-const workflows = (runs: readonly ApiRun[]) => runs.flatMap((run): Listed[] => (run.kind === 'workflow' ? [run] : []));
-const loadRuns = async (signal: AbortSignal) => workflows(await api.runs(signal));
 
 export function useApiRuns(): OrchestratorRunsStore {
   const { data, answered, problem, change, readAgain } = useLiveData(loadRuns);
 
   const start = useCallback(
-    async (task: string, tags: readonly string[]) => {
-      const run = await startOnce(task, tags);
+    async (task: string, tags: readonly string[], key: string) => {
+      const run = await startRun(task, tags, key);
       const started = workflows([run]);
       change((runs) => [...started, ...(runs ?? NO_RUNS).filter(({ id }) => id !== run.id)]);
       return run.id;

@@ -4,6 +4,7 @@ import { useSending } from '@/features/sending/useSending';
 import { useUnsentText } from '@/features/unsent-text/useUnsentText';
 import { useOrchestratorRunsStore } from '@/store/orchestratorRuns';
 import { Button, Dialog, DialogActions } from '@/ui';
+import { dropStartKey, startOnce } from './startKey';
 
 export interface StartRunDialogProps {
   open: boolean;
@@ -32,12 +33,16 @@ function useStart(open: boolean, onStarted: (runId: string) => void) {
     if (!ready) return;
     const startedIn = opening.current;
     void send(async () => {
-      const runId = await start(task, []);
+      const runId = await startOnce(task, (key) => start(task, [], key));
       forget(task);
       if (opening.current === startedIn) onStarted(runId);
     });
   };
-  return { task, write, problem, ready, submit };
+  const change = (next: string) => {
+    if (next.trim() === '') dropStartKey();
+    write(next);
+  };
+  return { task, write: change, problem, ready, submit };
 }
 
 function StartRunForm({ task, write, problem, ready, submit, onClose }: ReturnType<typeof useStart> & { onClose: () => void }) {

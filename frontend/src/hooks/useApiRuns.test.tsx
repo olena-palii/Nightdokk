@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api } from '@/api/client';
+import { ApiError, api } from '@/api/client';
+import { StartRefused } from '@/domain/startRefused';
 import { useApiRuns } from './useApiRuns';
 
 type Runs = Awaited<ReturnType<typeof api.runs>>;
@@ -25,8 +26,8 @@ describe('useApiRuns', () => {
     const startRun = vi.spyOn(api, 'startRun').mockResolvedValue(run('new'));
     const { result } = renderHook(() => useApiRuns());
     await act(async () => {});
-    await act(() => result.current.start('Fix it', ['a']));
-    expect(startRun).toHaveBeenCalledWith('Fix it', ['a'], expect.any(String));
+    await act(() => result.current.start('Fix it', ['a'], 'k1'));
+    expect(startRun).toHaveBeenCalledWith('Fix it', ['a'], 'k1');
     expect(result.current.runs.map(({ id }) => id)).toEqual(['new', 'old']);
     expect(runs).toHaveBeenCalledTimes(2);
   });
@@ -43,7 +44,7 @@ describe('useApiRuns', () => {
     vi.spyOn(api, 'startRun').mockResolvedValue(run('new'));
     const { result } = renderHook(() => useApiRuns());
     await act(() => vi.advanceTimersByTimeAsync(5_000));
-    await act(() => result.current.start('Fix it', []));
+    await act(() => result.current.start('Fix it', [], 'k1'));
     answerLate([run('old')]);
     await act(() => vi.advanceTimersByTimeAsync(0));
     expect(result.current.runs.map(({ id }) => id)).toEqual(['new', 'old']);
@@ -53,11 +54,11 @@ describe('useApiRuns', () => {
     vi.spyOn(api, 'runs').mockImplementationOnce(noAnswer).mockRejectedValue(new Error('offline'));
     vi.spyOn(api, 'startRun').mockResolvedValueOnce(run('first')).mockResolvedValueOnce(run('second'));
     const { result } = renderHook(() => useApiRuns());
-    const starting = result.current.start('Fix it', []);
+    const starting = result.current.start('Fix it', [], 'k1');
     vi.mocked(api.runs).mockImplementationOnce(noAnswer);
     await act(() => starting);
     expect(result.current).toMatchObject({ connection: 'loading', runs: [{ id: 'first' }] });
-    await act(() => result.current.start('Fix it', []));
+    await act(() => result.current.start('Fix it', [], 'k1'));
     expect(result.current).toMatchObject({ connection: 'offline', runs: [{ id: 'second' }, { id: 'first' }] });
   });
 
@@ -74,5 +75,21 @@ describe('useApiRuns', () => {
     expect(result.current).toMatchObject({ connection: 'offline', runs: [{ id: 'old' }] });
     await act(() => vi.advanceTimersByTimeAsync(5_000));
     expect(result.current).toMatchObject({ connection: 'live', runs: [{ id: 'next' }] });
+  });
+});
+
+describe('a start that fails', () => {
+  it.each([
+    ['Nightdokk explains its refusal', new ApiError(503, 'Podman does not answer', true), true],
+    ['a gateway answers', new ApiError(503, 'Request failed (HTTP 503)'), false],
+    ['the connection breaks', new TypeError('Failed to fetch'), false],
+  ])('is a refusal only when %s', async (_, failure, refused) => {
+    vi.spyOn(api, 'runs').mockImplementation(noAnswer);
+    vi.spyOn(api, 'startRun').mockRejectedValue(failure);
+    const { result } = renderHook(() => useApiRuns());
+
+    const problem: unknown = await result.current.start('Fix it', [], 'k1').catch((error: unknown) => error);
+
+    expect(problem instanceof StartRefused).toBe(refused);
   });
 });
