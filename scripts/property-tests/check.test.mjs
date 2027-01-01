@@ -86,7 +86,7 @@ test('server logic in each pure folder needs a property test, before anything im
 
 test('server declarations, error classes and code outside the pure folders need no property test', (t) => {
   const error =
-    'export class Missing extends Error {\n  id: string;\n  constructor(id: string) {\n    super("x");\n    this.id = id;\n  }\n}\n';
+    'export class Missing extends Error {\n  id: string;\n  rest: unknown[];\n  constructor(id: string, cause: Error) {\n    super(`No run ${id}`, { cause });\n    this.id = id;\n    this.rest = [null, -1, true, { at: cause.name }];\n  }\n}\n';
   assert.deepEqual(
     flagged(t, {
       'server/src/core/ports.ts': `${error}export interface Port {\n  get(): number;\n}\n`,
@@ -103,6 +103,8 @@ test('a constructor that decides something is logic, in the frontend and in the 
     'frontend/src/main.tsx': "import './domain/limit';\n",
     'frontend/src/domain/limit.ts': limit,
     'server/src/core/limit.ts': limit,
+    'server/src/core/list.ts':
+      'export class List {\n  items: number[];\n  constructor(value: number) {\n    this.items = [value > 9 ? 9 : value];\n  }\n}\n',
     'server/src/core/store.ts':
       'export class Store {\n  value: number;\n  constructor(value: number) {\n    this.value = value > 9 ? 9 : value;\n  }\n}\n',
     'server/src/core/wrong.ts':
@@ -111,6 +113,7 @@ test('a constructor that decides something is logic, in the frontend and in the 
   assert.deepEqual(flagged(t, files), [
     'frontend/src/domain/limit.ts',
     'server/src/core/limit.ts',
+    'server/src/core/list.ts',
     'server/src/core/store.ts',
     'server/src/core/wrong.ts',
   ]);

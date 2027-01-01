@@ -186,7 +186,7 @@ A property test states what holds for every input, and the library looks for an 
 | `server/src/core/`, `server/src/providers/`, `server/src/features/*/models.ts` | as for `frontend/src/domain/`, also before anything imports the module |
 | `frontend/src/domain/`, once `src/main.tsx` or `src/prototype/main.tsx` imports it, directly or through other files | `<module>.property.test.ts` next to it: it imports the module and calls `fc.assert` |
 
-A module has logic when it has a function: declarations, stubs and constructors alone need no test. Type-only imports do not count. The check reads which module a test imports, not how much of it the test covers.
+A module has logic when it has a function: declarations, stubs and constructors alone need no test. In TypeScript a constructor counts as logic when it does more than store plain values or pass them to `super`. Type-only imports do not count. The check reads which module a test imports, not how much of it the test covers.
 
 `PROPERTY_PROFILE` sets how many examples each test tries:
 
