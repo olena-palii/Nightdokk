@@ -1,6 +1,6 @@
 import json
 import sqlite3
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
@@ -333,7 +333,13 @@ def test_samples_start_ten_seconds_apart_however_long_they_take(
     assert stopped.asked == [10, 7, 6, 9]
 
 
-def test_asking_whether_an_agent_works_does_not_read_every_session(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "ask",
+    [SqliteSessionRepository.has_working_session, SqliteSessionRepository.list_running_sessions],
+)
+def test_asking_which_agents_work_does_not_read_every_session(
+    tmp_path: Path, ask: Callable[[SqliteSessionRepository], object]
+) -> None:
     database, _, _, _ = _stored(tmp_path)
     connect = database.connect
     statements: list[str] = []
@@ -345,7 +351,7 @@ def test_asking_whether_an_agent_works_does_not_read_every_session(tmp_path: Pat
             yield conn
 
     database.connect = traced
-    SqliteSessionRepository(database).has_working_session()
+    ask(SqliteSessionRepository(database))
     database.connect = connect
     [query] = [statement for statement in statements if "FROM sessions" in statement]
 

@@ -236,6 +236,8 @@ class SessionRepositoryPort(Protocol):
 
     def list_resumable_sessions(self) -> list[Session]: ...
 
+    def list_running_sessions(self) -> list[Session]: ...
+
     def list_unfetched_sessions(self) -> list[Session]: ...
 
     def has_working_session(self) -> bool: ...
@@ -360,11 +362,6 @@ class NodeUnavailableError(RuntimeError):
         super().__init__("Podman is not responding")
 
 
-class SessionIsClosingError(RuntimeError):
-    def __init__(self) -> None:
-        super().__init__("The session is being closed")
-
-
 class ContainerNotStoppedError(RuntimeError):
     def __init__(self, reason: Exception) -> None:
         super().__init__(f"The container did not stop: {reason}")
@@ -388,6 +385,8 @@ class ExecutionNodePort(Protocol):
     def list_managed_containers(self) -> list[ContainerInfo]: ...
 
     def is_available(self) -> bool: ...
+
+    def has_image(self, image: str) -> bool | None: ...
 
     def stream_logs(self, container_id: str) -> Iterator[str]: ...
 

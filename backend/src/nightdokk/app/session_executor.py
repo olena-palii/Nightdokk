@@ -12,6 +12,7 @@ from nightdokk.app.session_host import SessionHost
 from nightdokk.app.session_repositories import SessionRepositories
 from nightdokk.app.session_states import SessionStates
 from nightdokk.app.session_turns import AN_END, ANYTHING, NOTHING, Turn
+from nightdokk.app.stopping import SessionIsClosingError
 from nightdokk.app.stops import Stopped, can_cancel
 from nightdokk.core.connection import StartRefusedError
 from nightdokk.core.models import Session
@@ -19,7 +20,6 @@ from nightdokk.core.ports import (
     ContainerInfo,
     ContainerSpec,
     NodeUnavailableError,
-    SessionIsClosingError,
 )
 from nightdokk.core.state_machine import SessionState
 

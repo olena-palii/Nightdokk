@@ -20,6 +20,7 @@ from nightdokk.adapters.sqlite.catalog import (
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.orchestrators import SqliteOrchestratorRepository
 from nightdokk.adapters.sqlite.runs import SqliteRunRepository
+from nightdokk.adapters.sqlite.usage import SqliteLimitRepository
 from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.orchestrator_runner import (
     OrchestratorRepositories,
@@ -27,6 +28,7 @@ from nightdokk.app.orchestrator_runner import (
     Placement,
     StepHooks,
 )
+from nightdokk.app.queue_gate import QueueGate
 from nightdokk.app.session_host import SessionStorage
 from nightdokk.app.sessions import SessionService
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
@@ -372,6 +374,8 @@ def start_direct_run_in(
         repositories=session_repositories(db), host=service.host, environment=environment
     )
     runs = SqliteOrchestratorRepository(db)
+    sessions = session_repositories(db).sessions
+    gate = QueueGate(service.host, sessions, SqliteLimitRepository(db), "test-image")
     runner = OrchestratorRunner(
         repositories=OrchestratorRepositories(
             runs=runs,
@@ -380,7 +384,7 @@ def start_direct_run_in(
             nodes=SqliteNodeRepository(db),
         ),
         sessions=service,
-        placement=Placement(seed.node_id, MAX_WORKING_RUNS),
+        placement=Placement(seed.node_id, MAX_WORKING_RUNS, gate),
         hooks=StepHooks(branches.fetch_once, _check_log(execution), _is_checked(execution)),
     )
     run = runner.start(parse_orchestrator_data(safe_load(pipeline)), seed.project_id, None)
