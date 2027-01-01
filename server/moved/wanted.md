@@ -26,7 +26,13 @@ The length of a text is not a difference: an emoji counts as one character in bo
 ## The database
 
 - **Starting schema:** one file without `inbox_items`, whose feature is gone, and without `sessions.pr_url`, which nothing writes. The API still answers `pr_url` with `null`, because the pages must not change during the move.
-- **No try of an update on a copy of the database**, and no refusal of a database from a newer version. There is only one schema at the start. The first later migration adds both.
+- **No try of an update on a copy of the database, and no copy before a migration.** There is only one schema at the start. The first later migration adds both, and a test fails until then.
+- **Each migration names the newest migration that a version must know to open the database** (`needs`, a column of `schema_migrations`). An installed Python version refuses a database with any migration that it does not know, and a start from a checkout only warns. Here every start checks, and a version opens the database if it knows the one that each unknown migration needs. Reason: the button that returns to the version before, which the owner approved.
+- **Migrations are numbered files in one folder**, listed in `migrations.ts`. Python has dates and a folder for each feature. With numbers, a gap or a number used twice fails a test.
+- **A file that is not empty and was not made by this server is refused.** The file and its `-wal` file stay unchanged. Python would add its tables to it.
+- **One connection instead of several**, because the server has one thread. Only the check before the start and a backup open their own. After `close` no call that reads or writes works, while Python opens a new connection for work that still runs. So the stop (N1) closes the database last.
+- **After an error that ends the whole transaction**, such as a full disk, every later call in the same transaction fails. Python would save what the code writes after it caught the error. No code does that today.
+- **The lock of the database is an open SQLite transaction** on `<database>.lock` instead of `flock`, which Node does not have. A start waits for it for half a second, because two starts at the same moment could otherwise refuse each other.
 
 ## The executor
 
