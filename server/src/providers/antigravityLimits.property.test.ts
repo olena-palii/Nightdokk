@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { env } from 'node:process';
 import fc from 'fast-check';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { ExpectedError } from '../core/errors.ts';
@@ -112,9 +113,9 @@ describe("Antigravity's limits", () => {
     const program = path.join(folder, 'agy');
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- the folder of this test
     writeFileSync(program, `#!/bin/sh\n[ "$*" = 'usage --json' ] && cat <<'E'\n${printed}\nE\n`, { mode: 0o755 });
-    const { command } = antigravityLimitQuestion(program);
-    expect(command.slice(0, 2)).toEqual(['/bin/sh', '-c']);
-    const output = execFileSync('/bin/sh', command.slice(1), { encoding: 'utf8' });
+    expect(QUESTION.command.slice(0, 2)).toEqual(['/bin/sh', '-c']);
+    const searched = { ...env, PATH: `${folder}:${env.PATH ?? ''}` };
+    const output = execFileSync('/bin/sh', QUESTION.command.slice(1), { encoding: 'utf8', env: searched });
     expect(output).not.toContain('\n');
     expect(QUESTION.readAnswer(output)).toEqual(HALF);
   });

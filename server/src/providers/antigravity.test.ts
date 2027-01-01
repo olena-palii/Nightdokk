@@ -86,11 +86,11 @@ describe('Antigravity', () => {
       const answer = execFileSync('/bin/sh', [DENY_WEB_TOOLS], { input, encoding: 'utf8' });
       expect(JSON.parse(answer)).toMatchObject({ decision: 'deny' });
     }
-    const names = groups[0]?.matcher.split('|') ?? [];
-    const denies = (tool: string): boolean =>
-      names.some((name) => (name.endsWith('.*') ? tool.startsWith(name.slice(0, -2)) : tool === name));
-    for (const tool of ['search_web', 'read_url_content', 'open_browser_url', 'browser_get_dom']) expect(denies(tool), tool).toBe(true);
-    for (const tool of ['run_command', 'view_file']) expect(denies(tool), tool).toBe(false);
+    // eslint-disable-next-line security/detect-non-literal-regexp -- the matcher of our own image
+    const matcher = new RegExp(`^(?:${groups[0]?.matcher ?? ''})$`);
+    for (const tool of ['search_web', 'read_url_content', 'open_browser_url', 'browser_get_dom'])
+      expect(matcher.test(tool), tool).toBe(true);
+    for (const tool of ['run_command', 'view_file']) expect(matcher.test(tool), tool).toBe(false);
   });
 
   it('recorded output of Antigravity warns only about the recorded error', () => {
