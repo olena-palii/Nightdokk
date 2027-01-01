@@ -135,6 +135,18 @@ If only the owner can unblock it, put it under Waits for the owner and go on wit
 - The owner may dictate, so a strange word may be a mistake of the dictation. Go by the meaning.
 - Admit a mistake in one sentence, and fix it.
 
+### An update
+
+When the owner comes back, asks what is going on, or has just answered many questions, write an update in this order. Leave out a part with nothing in it.
+
+1. **The plan.** One sentence on the goal, and where we are on the way to it.
+2. **New.** What is finished since the last update, as something the owner can use or see.
+3. **Next.** What you do now, and what comes after it.
+4. **Not as planned.** What was built or designed in another way than the roadmap, an approved design or the owner's words say, and why. Say it at once and unasked, also when it is small or an earlier approval already contains it.
+5. **Questions.** Numbered from 1, so that the owner can answer by number.
+
+Each question must be clear to someone who remembers nothing of the earlier talk. Name the screen or the thing it is about, give an example of what happens today, and then your suggestion with its reason. If the reason is a source or another project, name it. If it is only your guess, say so.
+
 ## What you never do
 
 - Write or fix code, or run long tests, in the conversation with the owner.
