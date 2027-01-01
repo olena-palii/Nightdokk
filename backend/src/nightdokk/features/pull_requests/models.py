@@ -22,8 +22,7 @@ class Published:
     run_id: UUID
     number: int
     commit: str
-    folder: Path
-    base: str
+    url: str
     published_at: datetime
     judgement: Judgement | None
     read_at: datetime | None

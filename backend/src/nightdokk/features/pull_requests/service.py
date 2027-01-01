@@ -20,6 +20,7 @@ from nightdokk.core.pull_requests import (
     RemoteProblem,
     body_from,
     github_repository,
+    repository_of,
     title_from,
 )
 from nightdokk.features.pull_requests.models import Publication, Published
@@ -107,10 +108,10 @@ class PullRequests:
     def _read(self, published: Published, is_stopped: IsStopped) -> None:
         now = self._clock.now()
         try:
-            remote = self._remote(published.folder)
-            reading = self._remotes.github.read(
-                remote, published.number, published.base, is_stopped
-            )
+            remote = repository_of(published.url)
+            if remote is None:
+                raise RemoteError(RemoteProblem.NO_GITHUB, f"{published.url} is not on GitHub")
+            reading = self._remotes.github.read(remote, published.number, is_stopped)
         except (RemoteError, VcsError) as exc:
             self._read_at[published.run_id] = now + _TRY_AGAIN
             self._show_problem(published.run_id, exc, is_stopped)

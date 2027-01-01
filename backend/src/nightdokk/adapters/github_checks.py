@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, TypeAdapter
+from pydantic import BaseModel, Field, TypeAdapter, field_validator
 
 from nightdokk.core.pull_request_checks import (
     CheckOutcome,
@@ -13,10 +13,13 @@ READ = """
 query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
-      state headRefOid mergeable
+      state headRefOid mergeable baseRefName
+      baseRef { refUpdateRule { requiredStatusCheckContexts } }
       commits(last: 1) { nodes { commit {
         oid
-        checkSuites(first: 100) { nodes { status conclusion workflowRun { workflow { name } } } }
+        checkSuites(first: 100) { nodes {
+          status conclusion workflowRun { databaseId workflow { name } }
+        } }
         statusCheckRollup { contexts(first: 100) {
           pageInfo { hasNextPage }
           nodes {
@@ -49,6 +52,7 @@ class _Named(BaseModel):
 
 
 class _Workflow(BaseModel):
+    id: Annotated[int, Field(alias="databaseId")]
     workflow: _Named
 
 
@@ -66,8 +70,12 @@ class _Count(BaseModel):
     total: Annotated[int, Field(alias="totalCount")]
 
 
+class _JobOfRun(BaseModel):
+    id: Annotated[int, Field(alias="databaseId")]
+
+
 class _SuiteOfRun(BaseModel):
-    run: Annotated[dict[str, int] | None, Field(alias="workflowRun")]
+    run: Annotated[_JobOfRun | None, Field(alias="workflowRun")]
 
 
 class _CheckRun(BaseModel):
@@ -130,11 +138,31 @@ class _Commits(BaseModel):
     nodes: list[_CommitNode]
 
 
+class _Protection(BaseModel):
+    checks: Annotated[list[str] | None, Field(alias="requiredStatusCheckContexts")]
+
+
+class _Base(BaseModel):
+    protection: Annotated[_Protection | None, Field(alias="refUpdateRule")]
+
+
 class _PullRequest(BaseModel):
-    state: str
+    state: PullRequestState
+    base: Annotated[str, Field(alias="baseRefName")]
+    base_branch: Annotated[_Base | None, Field(alias="baseRef")]
     head: Annotated[str, Field(alias="headRefOid")]
     mergeable: Literal["MERGEABLE", "CONFLICTING", "UNKNOWN"]
     commits: _Commits
+
+    @field_validator("state", mode="before")
+    @classmethod
+    def in_lower_case(cls, value: object) -> object:
+        return value.lower() if isinstance(value, str) else value
+
+    @property
+    def protected_by(self) -> frozenset[str]:
+        rule = None if self.base_branch is None else self.base_branch.protection
+        return frozenset(() if rule is None else rule.checks or ())
 
 
 class _Repository(BaseModel):
@@ -147,6 +175,10 @@ class _Data(BaseModel):
 
 class ChecksAnswer(BaseModel):
     data: _Data
+
+    @property
+    def pull_request(self) -> _PullRequest:
+        return self.data.repository.pull_request
 
 
 class _Required(BaseModel):
@@ -171,15 +203,19 @@ def required_checks(rules: list[_Rule]) -> frozenset[str]:
 
 
 def _suite_results(commit: _Commit) -> list[CheckResult]:
+    contexts = [] if commit.rollup is None else commit.rollup.contexts.nodes
+    suites = [each.suite for each in contexts if isinstance(each, _CheckRun)]
+    with_jobs = {suite.run.id for suite in suites if suite.run is not None}
+    newest = {suite.run.workflow.name: suite for suite in commit.suites.nodes if suite.run}
     return [
-        CheckResult(name=suite.run.workflow.name, outcome=CheckOutcome.BROKEN)
-        for suite in commit.suites.nodes
-        if suite.run is not None and suite.conclusion == "STARTUP_FAILURE"
+        CheckResult(name=name, outcome=CheckOutcome.BROKEN)
+        for name, suite in newest.items()
+        if suite.conclusion in _BROKEN and suite.run and suite.run.id not in with_jobs
     ]
 
 
 def reading(answer: ChecksAnswer, required: frozenset[str]) -> PullRequestReading:
-    found = answer.data.repository.pull_request
+    found = answer.pull_request
     commit = next(
         (node.commit for node in found.commits.nodes if node.commit.oid == found.head), None
     )
@@ -188,12 +224,12 @@ def reading(answer: ChecksAnswer, required: frozenset[str]) -> PullRequestReadin
     listed = [] if contexts is None else [node.result() for node in contexts.nodes]
     broken = [] if commit is None else _suite_results(commit)
     return PullRequestReading(
-        state=PullRequestState(found.state.lower()),
+        state=found.state,
         head=found.head,
         has_conflict={"MERGEABLE": False, "CONFLICTING": True}.get(found.mergeable),
         checks=(*listed, *broken),
         all_listed=commit is not None
         and all(suite.status == "COMPLETED" for suite in suites)
         and (contexts is None or not contexts.page.has_more),
-        required=required,
+        required=required | found.protected_by,
     )

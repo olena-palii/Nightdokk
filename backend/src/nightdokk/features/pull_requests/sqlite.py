@@ -15,8 +15,7 @@ def _published(row: Row) -> Published:
         run_id=UUID(row["run_id"]),
         number=row["number"],
         commit=row["published_commit"],
-        folder=Path(row["repo_path"]),
-        base=row["default_branch"],
+        url=row["url"],
         published_at=datetime.fromisoformat(row["published_at"]),
         judgement=None if judged is None else Judgement.model_validate_json(judged),
         read_at=None if read_at is None else datetime.fromisoformat(read_at),
@@ -116,10 +115,8 @@ class SqlitePullRequestRepository:
         with self._database.connect() as conn:
             rows = conn.execute(
                 """
-                SELECT q.*, p.repo_path, p.default_branch
-                FROM run_pull_requests AS q
+                SELECT q.* FROM run_pull_requests AS q
                 JOIN orchestrator_runs AS r ON r.id = q.run_id
-                JOIN projects AS p ON p.id = r.project_id
                 WHERE q.state = 'open' AND q.published_commit = q.wanted_commit
                   AND q.published_at IS NOT NULL
                   AND r.state IN ('running', 'paused_limit', 'waiting_input')
