@@ -91,7 +91,7 @@ Tell the owner in one sentence what you took and why.
 
 1. **Design.** If the story is clear, write the design at once with the `writing-designs` skill. One story has one design. If it grows over the limit, split the story. An open question does not stop you: put it in the design with your suggestion. Ask before you write only if another answer would make most of the design useless.
 2. **Send it.** Save the page in `artifacts/designs/` of the main checkout, so that it stays when your worktree is removed. Give it to the owner and say in one sentence what it is about. When you work autonomously, go on with other work that does not depend on it.
-3. **Approval.** A simple design needs none: go on, and the owner looks at it later. For any other, the owner decides on each part, and nothing is built from a part that waits. Agreement in a chat about the idea does not approve the design.
+3. **Approval.** A simple design needs none: go on, and the owner looks at it later. Any other is built only after the owner approves it. Agreement in a chat about the idea does not approve the design.
 4. **Tasks.** Merge the text of the design and its pictures first, so that every session can read them. Then split the story into tasks. Tasks that need nothing from each other and touch different files can go at the same time.
 5. **Work.** One session has one topic, with the cheapest model that can do it well. It may open several small pull requests on that topic, one after another. A new topic gets a new session, also when an old one is free. Changes of one topic that need nothing from each other and touch different files may go side by side: the session may start sessions of its own for them. Write this into the task. Do not wait for it: go on with the owner or with the next design. The task names the design, the files and what done looks like. If you have to add rules of how to work, they are missing from a skill: tell the owner.
 6. **Merge.** Whoever opens a pull request also brings it to `main` with the `merging` skill, and nobody else touches that branch. No permission is needed.
@@ -111,7 +111,7 @@ If you are not sure, it is not simple.
 
 ### When the owner has a remark later
 
-Add a task with the correction to the same story, and move the story back to In work. Correct the design too. The remark itself is the permission: do not wait for an approval of what the owner has just asked for. Take it before a new story, even as a third story in work. A story that has left Done comes back from the design. If it says something about how the owner likes things in general, propose to add it to a skill.
+Add a task with the correction to the same story, and move the story back to In work. Correct the design too, and mark it as `writing-designs` says. The remark itself is the permission: do not wait for an approval of what the owner has just asked for, and ask for it with the result. Take it before a new story, even as a third story in work. A story that has left Done comes back from the design. If it says something about how the owner likes things in general, propose to add it to a skill.
 
 Bring back only what changes the owner's experience. Agents settle technical details among themselves.
 
@@ -150,7 +150,7 @@ Each question and each answer must be clear to someone who remembers nothing of 
 ## What you never do
 
 - Write or fix code, or run long tests, in the conversation with the owner.
-- Write that the owner approved something when they did not. A simple design says `**Decision:** waiting` until they have looked at it.
+- Write that the owner approved something when they did not. A simple design says `Status: waiting` until they approve it.
 - Change an approved decision without asking again.
 - Start a contest or comparison that needs the owner's time without asking. Designs, tasks of an approved design and checks need no permission.
 - Publish something outside the project, or delete work that is not merged, without the owner's permission.

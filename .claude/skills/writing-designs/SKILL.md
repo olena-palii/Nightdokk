@@ -1,11 +1,11 @@
 ---
 name: writing-designs
-description: How to write the design of a feature or a change, and show it to the owner as a page with decisions. Use when asked for a design, before planning or building something new, and when changing a design. Do not use for a bug fix that changes no behavior.
+description: How to write the design of a feature or a change, and show it to the owner as a page to approve. Use when asked for a design, before planning or building something new, and when changing a design. Do not use for a bug fix that changes no behavior.
 ---
 
 # Writing a design
 
-A design describes one idea and its direction, so that the owner can approve or reject it. It is made of small parts, and the owner decides on each part separately.
+A design describes one idea and its direction, so that the owner can approve or reject it. It is made of small parts, which are easy to read. The owner decides once, on the whole design.
 
 It is not a specification. Guarantees, acceptance criteria and technical details have their own documents.
 
@@ -28,7 +28,7 @@ Read what the project says about the topic: how it works today, what was decided
 
 A decision that the owner has made stays as it is. If two sources contradict each other, ask in Questions, and name both sources in your answer.
 
-If an approved design already covers the request, write the new one anyway, and leave out what the request does not need. A part that only repeats an approved decision gets `**Decision:** approved`. Say in your answer which design it comes from, and what is new.
+If an approved design already covers the request, write the new one anyway, and leave out what the request does not need. Say in your answer which design it comes from, and what is new.
 
 ## 3. Write it
 
@@ -39,7 +39,7 @@ Work in a branch of your own and commit the design there, so that it is not lost
 ````markdown
 # <Name of the feature or change>
 
-Status: <not approved, approved or built>
+Status: waiting
 
 ## Goal
 
@@ -48,8 +48,6 @@ Status: <not approved, approved or built>
 ## Why
 
 <Why it is worth making.>
-
-**Decision:** waiting
 
 ## Words
 
@@ -65,25 +63,25 @@ Status: <not approved, approved or built>
 
 <What it is for, and in one sentence what a press does.>
 
-**Decision:** waiting
-
 ## Risks
 
 | What may happen | What we do about it |
 | --- | --- |
 
-**Decision:** waiting
-
 ## Limitations
 
 - <What the owner may expect and will not get>
-
-**Decision:** waiting
 
 ## Questions
 
 1. <Question>? **Suggestion:** <answer, and why>. **Changes:** [<Part>](#<part>)
 ````
+
+The line below the title is the only place for the decision. It is one of these:
+
+- `Status: waiting`
+- `Status: approved on <date>`, such as `Status: approved on 2027-03-05`
+- `Status: rejected: <reason>`
 
 | Section | Limit |
 | --- | --- |
@@ -99,7 +97,7 @@ When a part is over its limit, split it. When there are too many parts, split th
 
 ### Parts
 
-A part is about one thing that the owner can approve or reject on its own. Its title names it, such as "Pause all button". Link to another part instead of repeating it: `[States of a run](#states-of-a-run)`. In the link, everything except letters and digits becomes a hyphen. Do not link to other documents: name them in your answer.
+A part is about one thing that the owner can understand, and remark on, on its own. Its title names it, such as "Pause all button". Link to another part instead of repeating it: `[States of a run](#states-of-a-run)`. In the link, everything except letters and digits becomes a hyphen. Do not link to other documents: name them in your answer.
 
 Keep things that make sense only together in one part, such as a list on a screen and the rules for that list.
 
@@ -180,22 +178,28 @@ Use Mermaid in the Markdown file, with a caption that says in a few words what i
 5. Give the text and the pictures to an agent that has not seen the request or this skill. It explains each part in its own words, and lists what it had to guess. Reword what it got wrong, and leave out guesses about rare cases. Once is enough. Then build the page again and look at it.
 6. If there was an older design, let another agent compare the two and list each decision that was lost or changed.
 
-## 6. Show it and take the decisions
+## 6. Show it and take the decision
 
 Give the owner the file of the page, and do not publish it online. Write a short message with it, in the owner's language:
 
 1. What they get, in one or two sentences.
-2. The link to the page, and that they press the buttons and paste the copied decisions back to you.
+2. The link to the page, and that they decide at its end and paste the copied answer back to you.
 3. How many questions wait. Do not repeat them, they are on the page.
 4. Your own smaller choices, one line each.
 5. What has to be built before this, if anything, and what you did not check.
 
-Every part has buttons to approve or reject it with a reason, and the owner copies the decisions back to you. Only the owner decides.
+The page has one button to approve the design, a field for remarks, and a field for each question. Only the owner decides.
 
-- Write each decision into the design: `**Decision:** approved` or `**Decision:** rejected: <reason>`.
-- After a rejection, rewrite only that part, and set it to `waiting`.
-- When a change affects an approved part, set that one to `**Decision:** waiting: <why, in one sentence>`. Without the reason the page may still show the old decision.
-- When a question is answered, update its parts and delete the question.
-- Build the page again, and name the parts that wait.
+- **A waiting design is approved:** write `Status: approved on <date>`. Make the changes that the remarks ask for, and keep the status.
+- **Remarks without approval:** change what they name, and keep `Status: waiting`.
+- **Rejected:** write `Status: rejected: <reason>`. When you then rewrite the design, set it back to `waiting`.
+- **A question is answered:** update its parts and delete the question.
+- **An approved design changes later**, also after a remark of the owner: set `Status: waiting`, and say in one sentence below it what changed, at most 35 words. Remove the sentence when the design is approved again.
 
-The work on the feature starts when every part is approved and no question is open. Only a manager may start earlier, when its own rules call the design simple.
+```markdown
+Status: waiting
+
+Pause all now also stops runs that wait for you.
+```
+
+Build the page again after each change. The work on the feature starts when the design is approved and no question is open. Only a manager may start earlier: when its own rules call the design simple, or to make a correction that the owner asked for.

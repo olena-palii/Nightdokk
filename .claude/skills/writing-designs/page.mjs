@@ -8,7 +8,7 @@ import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const LIMITS = { parts: 7, words: { Goal: 40, Why: 40 }, partWords: 100, bullets: 5, bulletWords: 15, questions: 5, terms: 5, termWords: 20, riskWords: 35, questionWords: 25, suggestionWords: 35, boxes: 6 }
+const LIMITS = { parts: 7, words: { Goal: 40, Why: 40 }, partWords: 100, bullets: 5, bulletWords: 15, questions: 5, terms: 5, termWords: 20, riskWords: 35, questionWords: 25, suggestionWords: 35, boxes: 6, changeWords: 35 }
 const SECTIONS = ['Goal', 'Why', 'Words', 'Design', 'Risks', 'Limitations', 'Questions']
 
 const stop = (messages) => {
@@ -20,7 +20,8 @@ if (!input || !output) stop('Usage: node page.mjs <design.md> <page.html>')
 if (!existsSync(input)) stop(`No such design: ${input}`)
 const folder = dirname(resolve(input))
 const here = dirname(fileURLToPath(import.meta.url))
-const text = readFileSync(input, 'utf8').replace(/\r/g, '')
+// Older designs had a decision line in each part. The status line has replaced them.
+const text = readFileSync(input, 'utf8').replace(/\r/g, '').replace(/^\*\*Decision:\*\*.*(\n|$)/gm, '')
 
 // Read the sections
 const title = text.match(/^# (.+)$/m)?.[1].trim()
@@ -39,13 +40,14 @@ const problems = []
 const DIAGRAM = /```mermaid\n([\s\S]*?)```/g
 const PICTURE = /^!\[([^\]]*)\]\(([^)]+)\)$/
 const CAPTION = /^\*([^*].*)\*$/
-const DECISION = /^\*\*Decision:\*\* (waiting(?:: .+)?|approved|rejected: .+)$/m
+// "not approved" and the longer lines that begin with "approved" are from older designs.
+const STATUS = /^(waiting|not approved|approved(\..*| (on|by) .+)?|rejected: .*\S.*)$/
+const ALLOWED = '"Status: waiting", "Status: approved on <date>" or "Status: rejected: <reason>"'
 const words = (value) =>
   value
     .replace(DIAGRAM, '')
     .replace(/^!\[.*$/gm, '')
     .replace(/^\*[^*].*\*$/gm, '')
-    .replace(/^\*\*Decision:.*$/gm, '')
     .replace(/^\|[ :|-]+\|$/gm, '')
     .replace(/\]\([^)]*\)/g, ']')
     .match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu)?.length ?? 0
@@ -72,31 +74,35 @@ if (section('Risks')) {
   if (tableRows(section('Risks').body) < 1) problems.push('Risks is a table: What may happen | What we do about it.')
   over('Risks', 'risks', tableRows(section('Risks').body), LIMITS.bullets)
 }
-for (const s of [section('Why'), ...parts, section('Risks'), section('Limitations')].filter(Boolean))
-  if (!DECISION.test(s.body)) problems.push(`${s.name}: the line "**Decision:** waiting" is missing.`)
 if (/\bTo confirm\b\s*(:|\.|$)/m.test(text)) problems.push('"To confirm" belongs in Questions.')
 for (const line of bullets(section('Words')?.body ?? '')) over(`Words, "${line.slice(0, 40)}…"`, 'words', words(line), LIMITS.termWords)
 for (const line of (section('Risks')?.body ?? '').split('\n').filter((l) => l.startsWith('|')).slice(2)) over(`Risks, "${line.slice(2, 42)}…"`, 'words in a row', words(line), LIMITS.riskWords)
 
 // Everything must have a place on the page
 const beforeFirst = text.slice(text.match(/^# .+$/m).index).split('\n').slice(1).join('\n').split(/^## /m)[0]
-const status = beforeFirst.trim().match(/^Status: ([^\n]+)$/)?.[1]
-if (beforeFirst.trim() && !status) problems.push('Only one line, "Status: …", may stand between the title and Goal.')
+const [statusLine = '', change = '', ...more] = beforeFirst.split('\n').map((l) => l.trim()).filter(Boolean)
+const written = statusLine.match(/^Status:(.*)$/)?.[1].trim()
+const status = written === undefined || written === 'not approved' ? 'waiting' : written
+if (written === undefined) problems.push(`Below the title stands the status line: ${ALLOWED}.`)
+else if (!STATUS.test(written)) problems.push(`"${statusLine}" is not a status. Write ${ALLOWED}.`)
+if (more.length) problems.push('Below the status line stands at most one line: what changed.')
+if (change && status !== 'waiting') problems.push('The line about what changed stands there only with "Status: waiting". Remove it.')
+over('The line about what changed', 'words', words(change), LIMITS.changeWords)
 if (section('Design')?.body.trim()) problems.push('Nothing stands between "## Design" and its first part. Give it a part of its own.')
 if (/^#{4,} /m.test(text)) problems.push('No headings below "### <Part>".')
 for (const { name, body } of sections.filter(({ name }) => name !== 'Questions')) {
   const rows = body.replace(DIAGRAM, '').split('\n')
   if (rows.some((l) => /^\s*\d+[.)] /.test(l))) problems.push(`${name}: use bullets or a diagram, not a numbered list.`)
   if (rows.some((l) => /^\s+\S/.test(l))) problems.push(`${name}: no indented lines.`)
-  const plainRow = (l) => l?.trim() && !/^(- |\||!\[|\*\*Decision:)/.test(l)
+  const plainRow = (l) => l?.trim() && !/^(- |\||!\[)/.test(l)
   if (rows.some((l, i) => i && plainRow(l) && rows[i - 1].trim())) problems.push(`${name}: write each paragraph or bullet on one line, with an empty line around a paragraph.`)
 }
 
 const slug = (value) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')
-const ids = ['goal-and-why', ...parts.map(({ name }) => slug(name)), 'risks', 'limitations', 'questions']
+const ids = ['goal-and-why', ...parts.map(({ name }) => slug(name)), 'risks', 'limitations', 'questions', 'your-answer']
 if (new Set(ids).size !== ids.length) problems.push('Two parts have the same name.')
 for (const [, target] of text.matchAll(/(?<!!)\[[^\]]*\]\(([^#)][^)]*)\)/g)) problems.push(`Link only to parts of this design, not to ${target}.`)
-for (const [, target] of text.matchAll(/\]\(#([^)]+)\)/g)) if (!ids.includes(target)) problems.push(`No part for the link #${target}. The links are: ${ids.map((id) => `#${id}`).join(', ')}.`)
+for (const [, target] of text.matchAll(/\]\(#([^)]+)\)/g)) if (!ids.includes(target)) problems.push(`No part for the link #${target}. The links are: ${ids.slice(0, -1).map((id) => `#${id}`).join(', ')}.`)
 
 const questionLines = (section('Questions')?.body ?? '').split('\n').filter((l) => /^\d+\. /.test(l))
 const questions = questionLines.map((line, i) => {
@@ -173,7 +179,7 @@ const html = (body) => {
   }
   for (let i = 0; i < rows.length; ) {
     const row = rows[i]
-    if (!row.trim() || DECISION.test(row)) i++
+    if (!row.trim()) i++
     else if (row === '```mermaid') {
       while (rows[i] !== '```') i++
       const [caption, next] = captionAfter(i + 1)
@@ -204,7 +210,6 @@ const html = (body) => {
   return out.join('\n')
 }
 const hash = (value) => [...value].reduce((h, c) => (Math.imul(h, 33) ^ c.codePointAt(0)) >>> 0, 5381).toString(36)
-const content = (body) => body.replace(new RegExp(DECISION.source, 'gm'), '').trim()
 
 const first = ['Goal', 'Why', 'Words'].map(section).filter(Boolean)
 const blocks = [
@@ -212,17 +217,12 @@ const blocks = [
   ...parts.map((s, i) => ({ id: slug(s.name), name: s.name, number: i + 1, body: s.body, html: `<h2>${inline(s.name)}</h2>${html(s.body)}` })),
   ...['Risks', 'Limitations'].map(section).filter(Boolean).map((s) => ({ id: slug(s.name), name: s.name, body: s.body, html: `<h2>${s.name}</h2>${html(s.body)}` })),
 ]
-const decision = (name) =>
-  `<div class="dec" role="group" aria-label="Рішення: ${esc(name)}"><button type="button" class="yes" data-d="yes" aria-pressed="false">Погодити</button><button type="button" class="no" data-d="no" aria-pressed="false">Відхилити</button><label class="why" hidden><span>Чому відхилено?</span><textarea rows="2"></textarea></label></div>`
+const head = `<div class="num" lang="en">Status: ${inline(status)}</div>${change ? `<p class="chg" lang="en">${inline(change)}</p>` : ''}`
 const main = blocks.map((b) => {
-  const [, state = 'waiting'] = b.body.match(DECISION) ?? []
-  const saved = state === 'approved' ? ' data-d="yes"' : state.startsWith('rejected') ? ` data-d="no" data-r="${esc(state.slice(10))}"` : ''
-  const why = state.startsWith('waiting: ') ? state.slice(9) : ''
-  const again = why ? `<p class="dep">Чекає на нове рішення: <span lang="en">${inline(why)}</span></p>` : ''
   const asked = questions.map((q, i) => (q.changes.includes(b.id) ? i + 1 : 0)).filter(Boolean)
   const depends = asked.length ? `<p class="dep">Може змінитися після відповіді на питання ${asked.map((n) => `<a href="#questions">${n}</a>`).join(', ')}.</p>` : ''
-  const number = b.number ? `<div class="num">Частина ${b.number} з ${parts.length}</div>` : b.id === 'goal-and-why' && status ? `<div class="num" lang="en">${inline(status)}</div>` : ''
-  return `<section class="block" id="${b.id}" data-h="${hash(content(b.body) + why)}" data-t="${esc(b.name)}"${saved}>${number}<div lang="en">${b.html}</div>${again}${depends}${decision(b.name)}</section>`
+  const number = b.number ? `<div class="num">Частина ${b.number} з ${parts.length}</div>` : b.id === 'goal-and-why' ? head : ''
+  return `<section class="block" id="${b.id}">${number}<div lang="en">${b.html}</div>${depends}</section>`
 })
 if (questions.length)
   main.push(
@@ -230,13 +230,17 @@ if (questions.length)
       .map((q, i) => `<div class="q" id="${q.id}" data-h="${hash(q.question + q.suggestion)}"><p lang="en" class="qt"><b>${i + 1}.</b> ${inline(q.question)}</p><p lang="en" class="sg"><b>Suggestion:</b> ${inline(q.suggestion)}</p><button type="button" class="acc" aria-pressed="false">Прийняти пропозицію</button><label><span>Або твоя відповідь</span><textarea rows="2"></textarea></label></div>`)
       .join('')}</section>`,
   )
-const links = [...blocks, ...(questions.length ? [{ id: 'questions', name: 'Questions' }] : [])]
-const nav = links.map((b) => `<li><a href="#${b.id}" data-id="${b.id}"><span class="mk" aria-hidden="true"></span><span class="nt" lang="en">${b.number ? `${b.number}. ` : ''}${esc(b.name)}</span><span class="st"></span></a></li>`).join('')
+// One answer for the whole design. The page forgets it when the design changes.
+main.push(
+  `<section class="block" id="your-answer" data-h="${hash(text)}"${status.startsWith('approved') ? ' data-yes' : status.startsWith('rejected') ? ' data-no' : ''}><h2>Рішення</h2><button type="button" class="yes" aria-pressed="false">Погодити дизайн</button><label><span>Зауваження</span><textarea rows="5"></textarea></label></section>`,
+)
+const links = [...blocks, ...(questions.length ? [{ id: 'questions', name: 'Questions' }] : []), { id: 'your-answer', name: 'Рішення', lang: 'uk' }]
+const nav = links.map((b) => `<li><a href="#${b.id}" data-id="${b.id}"><span class="nt" lang="${b.lang ?? 'en'}">${b.number ? `${b.number}. ` : ''}${esc(b.name)}</span><span class="st"></span></a></li>`).join('')
 const [css, script] = ['page.css', 'page.js'].map((name) => readFileSync(join(here, name), 'utf8'))
 writeFileSync(
   output,
   `<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>${esc(title)}</title><link rel="icon" href="data:,"><style>${css}</style></head><body data-key="${esc(slug(title))}">
-<header><div class="ttl" lang="en">${esc(title)}</div><div class="prog"><span id="prog" role="status"></span><i><b id="bar"></b></i></div><div class="act"><button type="button" id="mode" aria-pressed="false">По одній частині</button><button type="button" id="copy" class="pri">Скопіювати мої рішення</button></div></header>
+<header><div class="ttl" lang="en">${esc(title)}</div><div class="prog"><span id="prog" role="status"></span></div><div class="act"><button type="button" id="mode" aria-pressed="false">По одній частині</button><button type="button" id="copy" class="pri">Скопіювати мою відповідь</button></div></header>
 <div class="lay"><nav aria-label="Частини"><details id="nd" open><summary>Усі частини</summary><ol>${nav}</ol></details></nav><main>${main.join('\n')}<div class="pn" hidden><button type="button" id="prev">← Попередня</button><button type="button" id="next">Наступна →</button></div></main></div>
 <dialog id="lb" aria-label="Збільшене зображення"><button type="button" id="lbx">Закрити</button><div id="lbc"></div></dialog><dialog id="cp"><p>Не вдалося скопіювати автоматично. Скопіюй текст звідси:</p><textarea rows="14" readonly></textarea><button type="button" id="cpx">Закрити</button></dialog><div id="toast" role="status"></div>
 <script>${script}</script></body></html>`,
