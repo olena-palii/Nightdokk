@@ -32,6 +32,7 @@ class CheckResult(DomainModel):
     name: str
     outcome: CheckOutcome
     url: str | None = None
+    is_workflow: bool = False
 
 
 class PullRequestReading(DomainModel):
@@ -75,7 +76,7 @@ def _named(reading: PullRequestReading, outcome: CheckOutcome) -> tuple[str, ...
 
 
 def _unfinished(reading: PullRequestReading) -> tuple[str, ...]:
-    missing = reading.required - {check.name for check in reading.checks}
+    missing = reading.required - {each.name for each in reading.checks if not each.is_workflow}
     return tuple(sorted({*_named(reading, CheckOutcome.PENDING), *missing}))
 
 
