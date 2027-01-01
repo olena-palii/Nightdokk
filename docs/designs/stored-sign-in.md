@@ -1,14 +1,16 @@
 # The sign-in of a provider, stored
 
-Status: proposed. No code yet.
+Status: approved by the owner on 1 January 2027. Not built yet.
 
 ## Goal
 
-When a provider is signed out, its queued runs wait instead of failing one after the other. One run an hour tries, and the queue goes on by itself once a try works.
+When a provider is signed out, its work waits instead of failing. It goes on by itself after you sign in.
 
 ## Why
 
 Pull request 275 worked the sign-in out on every check, from the states that the sessions had at that moment. When a session moved on, the knowledge went with it, and three reviews each found another such case. Here it is written down once, when an agent shows it.
+
+An earlier version of this design tried again every hour. Nobody but you can sign in, so those tries would only fail. Your sign-in is the event that starts the next try.
 
 ## Design
 
@@ -17,73 +19,97 @@ One row per provider:
 | Field | What it holds |
 | --- | --- |
 | `provider` | The provider |
-| `agent_started_at` | When the agent started that told us last |
+| `counter` | Goes up by one before each start of an agent and with each sign-in, so their order is known without a clock |
+| `shown_by` | The number of the newest agent that has shown its sign-in |
 | `works` | Whether that agent was signed in |
-| `next_try_at` | Before this moment no queued run of the provider starts. Empty while `works` is true |
+| `signed_in_at` | The number of your last sign-in |
+| `seen_mark` | The last mark of a sign-in that Nightdokk has read |
+| `try_session_id` | The session that tries now |
 
-No row means that nothing is known, and the queue does not wait.
+No row means that nothing is known, and nothing waits.
 
-- **A line of output shows a sign-out:** `works` becomes false, and the next try is an hour later.
-- **A line of output shows that the agent works** (a tool call, a question, a completed answer or a usage limit): `works` becomes true, and the queue goes on.
-- **A queued run starts while `works` is false:** the next try moves to an hour from now, before the agent starts.
-- An agent that started before `agent_started_at` changes nothing. It can still work with an old sign-in, or still fail with one, after a later agent has shown the opposite.
+- **An agent shows a sign-out:** `works` becomes false. Its session does not fail. It waits, and later continues the same conversation.
+- **An agent shows that it works** (a tool call, a question, a completed answer or a usage limit): `works` becomes true, the try is over, and everything goes on.
+- An agent with a lower number than `shown_by` changes nothing. It can still work with an old sign-in, or still fail with one, after a later agent has shown the opposite.
+- **While `works` is false,** queued runs and waiting sessions of this provider start only if you signed in after the agent that showed the sign-out had started (`signed_in_at` is higher than `shown_by`), and only one at a time. That one is the try. Waiting sessions come before queued runs, as after a usage limit.
+- **The try ends** when it shows something, or when its session is over. If it ended without showing anything, for example because its start failed, the next one tries.
 
-This replaces the last failure, last proof and last try as three separate times. The queue needs only the newest answer and the next try, and two times can contradict each other.
+An agent that you start yourself never waits: a single session, an answer, a later step of a run. If it works, it proves the sign-in like any other.
 
-The rule that a run proves the sign-in after 10 minutes is gone. An agent calls a tool or answers long before, and the rule caused several of the findings.
+### How Nightdokk learns of a sign-in
+
+`npm run auth:<provider>` writes a mark when the sign-in has succeeded: the file `sign-ins/<provider>` next to the database, with a new random value each time. It is written under another name first and then renamed, so Nightdokk never reads half a mark. Nightdokk reads the files every second and after a start, and compares the value with `seen_mark`. A new value is a new sign-in, and both are saved in one write. Nothing deletes the file, so a restart at any moment loses nothing, and reading the same mark twice does nothing.
+
+An API call instead of a file would need the file as well, for the time when Nightdokk does not run.
+
+If you sign in another way, or the mark cannot be written, **Try again** does the same as a mark. It stands where the sign-out is shown.
 
 ### Guarantees
 
-1. While a provider is known to be signed out, at most one queued run of it starts in an hour, however that run ends.
-2. What an agent showed stays known, whatever happens to its session, its run or Nightdokk.
-3. The newest agent decides. An older one never overrules it.
-4. The queue is never stuck: at the latest an hour after the last failure or try, the next run starts.
-5. Runs of other providers, single sessions, later steps, answers and paused runs do not wait for it.
+1. After a known sign-out, no queued run and no waiting session of the provider starts before a sign-in or **Try again**.
+2. Only one of them tries at a time, until an agent has shown that the sign-in works.
+3. What an agent showed stays known, whatever happens to its session, its run or Nightdokk. The newest agent decides.
+4. After a sign-in that Nightdokk was told of, the work goes on without you, also after a restart in between.
+5. Work never waits for ever: there is always a sign-in or **Try again** that lets it go on.
+
+Work that was already starting when the sign-out was saved is not held. So up to three agents can meet the same sign-out. They wait afterwards, and none fails.
 
 ### Who changes it
 
 | Action | Where | Step in the model |
 | --- | --- | --- |
 | The log reader saves a line that shows a sign-out or a working agent | `_record_line` in `app/sessions.py` | the line and what it shows are saved |
-| The queue starts a run | `_launch_queued` in `app/orchestrator_runner.py` | a queued run may start, its agent starts |
-| A new run starts at once | `start` in `app/orchestrator_runner.py` | the same, because both hold the runner's lock |
-| That start fails | `_fail_unstarted` in `app/orchestrator_runner.py` | the start fails, and its run with it |
-| A single session, a later step, a retry, an answer or a resume starts an agent | `_launch` in `app/sessions.py` | an agent outside the queue starts |
-| An agent ends, is cancelled or is stopped without showing anything | `app/session_executor.py` | an agent ends and shows nothing |
+| A waiting session continues | `_resume_due` in `app/limits.py` | a waiting session may start, the paused try may go on |
+| The queue starts a run, or a new run starts at once | `_start_queued` and `start` in `app/orchestrator_runner.py` | a queued run may start |
+| A start fails | `_fail_unstarted` in `app/orchestrator_runner.py`, `hold_for_problem` in `app/session_executor.py` | the start fails, an agent pauses and shows nothing |
+| A single session, a later step or an answer starts an agent | `launch` in `app/session_executor.py` | an agent that is not held starts |
+| An agent ends, is cancelled, archived or stopped | `app/session_executor.py` | an agent ends and shows nothing |
+| The try loses its connection | `hold_for_connection` in `app/recovery.py` | an agent pauses and shows nothing |
+| You sign in with the command | `scripts/run.mjs`, then the background loop | you sign in, the sign-in is stored |
+| You sign in another way | outside Nightdokk | you sign in, and Nightdokk is not told |
+| You press **Try again** | the API | you press Try again |
+| The provider signs you out | outside Nightdokk | the provider signs you out |
 | Nightdokk stops and starts again | `bootstrap.py` | Nightdokk restarts |
-| You sign in, or the provider signs you out | outside Nightdokk | you sign in, the provider signs you out |
-| Old sessions are deleted | `app/retention.py` | none: the row does not depend on sessions |
+| Old sessions are deleted | `app/retention.py` | none: a missing session is a try that is over |
 
 ### What can fail
 
 | Failure | What happens |
 | --- | --- |
-| The database refuses the line | The line, the end of the session and the row are one write, so none is saved. The line is read again |
-| The database refuses the try | The run does not start and stays in the queue until the next round |
-| Nightdokk stops between the try and the start | The run stays in the queue and waits up to an hour |
-| The try fails for another reason | It fails alone. The next one comes after an hour |
+| The mark cannot be written | The command says that the sign-in worked and that you have to press **Try again** |
+| The mark cannot be read | It is read again a second later, and the log says so once |
+| The database refuses the line | The line, the wait of the session and the row are one write, so none is saved. The line is read again |
+| The database refuses the sign-in | `seen_mark` is not saved either, so the same mark counts again a second later |
+| The database refuses the try | The work does not start and waits for the next round |
+| Nightdokk stops between the try and the start of its agent | A waiting session is still the try and starts next time. A queued run has no session yet, so the next one may try |
+| The try fails for another reason | It fails alone, and the next one tries |
 
 Nothing is created that somebody has to clean up. Nothing waits for an outside call while the database is locked.
 
-### What the code needs
-
-- A migration for the table, and for `launched_at` on `sessions`, because `started_at` keeps the first start and an answer or a resume starts a new agent.
-- One call in `_record_line`. `session_states.py` does not have to change.
-- A `signed_out` hold in `QueueGate` with `until`. One pass over the queue reads the limits once, so the pass has to remember a try it has just made, or it would start a second run of the same provider.
-
 ## Model
 
-`backend/models/sign_in_model.py` tries every order of these steps with two places, three queued runs, two other agents, one sign-out and one restart: 74,740 states. All guarantees hold except the fifth, which it does not check. It also finds a broken guarantee for each of the six protections when that one is switched off.
+`backend/models/sign_in_model.py` tries every order of these steps: one queued run, one waiting session, one agent that is not held, one sign-out, one sign-in that Nightdokk is not told of, one pause of an agent and one restart, with two places. That is 67,247 states, and every guarantee holds. When one of its ten protections is switched off, it finds a broken guarantee each time.
 
-It leaves out: other providers, because each has its own row; a refused write, because it changes nothing; and real time, which it counts in two steps per hour.
+It changed the design twice. A try has to end when another agent proves the sign-in, or it would block a later one. And a sign-out of an old agent must not erase a newer sign-in.
+
+It leaves out: other providers, because each has its own row; a refused write, because it changes nothing and is done again; and more than one restart.
+
+## Order of the pull requests
+
+1. This design and its model.
+2. Claude's other message of a sign-out, `Not logged in`, is recognised. Today only an expired login is.
+3. The row, what agents show, and the mark of `npm run auth:<provider>`. Nothing waits yet.
+4. Queued runs and sessions wait for a sign-in, with **Try again** in the API.
+5. The page shows the sign-out and **Try again**.
+
+Work waits only from step 4 on, when both ways to release it exist.
 
 ## Limits
 
-- **Only Claude shows a sign-out today.** Codex and Antigravity report a general error, so their queued runs still fail one after the other until their output is recognised too.
-- After you sign in again, the queue can wait up to an hour, unless another agent of that provider works first.
-- Up to three runs can fail before the first failure is known, because they start together.
+- **Only Claude shows a sign-out today.** Codex and Antigravity report a general error, so their work still fails until their output is recognised too. That is a later pull request and needs a recorded example of each.
+- All checkouts of Nightdokk on a computer share the sign-ins, but the mark reaches only the one whose database the command finds. The others need **Try again**.
+- A session that was signed out before the agent reported a conversation still fails, because there is nothing to continue.
 
-## Questions for the owner
+## Checked
 
-1. Is an hour between two tries right?
-2. Should the sign-out of Codex and Antigravity be recognised first? It needs a recorded example of each.
+A signed-out Claude Code 2.1.346 was started in an empty container and then resumed: it reports its conversation before the sign-out, keeps it, and finds it again. That it also goes on after a sign-in was not tried.
