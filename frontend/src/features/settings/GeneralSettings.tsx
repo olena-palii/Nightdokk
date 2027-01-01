@@ -52,12 +52,12 @@ function useSaving() {
       setSaving(false);
     }
   };
-  return { saving, save, problem: failure ? <Problem>The change was not saved: {failure}</Problem> : null };
+  return { saving, save, refusal: failure, problem: failure ? <Problem>The change was not saved: {failure}</Problem> : null };
 }
 
 function BackupsGroup() {
   const { autoBackup, failure, setAutoBackup, watch } = useBackupsStore();
-  const { saving, save, problem } = useSaving();
+  const { saving, save, refusal, problem } = useSaving();
   const hintId = useId();
   useEffect(watch, [watch]);
 
@@ -79,7 +79,7 @@ function BackupsGroup() {
       </SettingRow>
       {autoBackup.status === 'unavailable' ? <Problem>Backup settings are unavailable: {autoBackup.reason}</Problem> : null}
       {failure ? <Problem>The last backup failed: {failure}</Problem> : null}
-      {problem}
+      {refusal === failure ? null : problem}
     </SettingsGroup>
   );
 }

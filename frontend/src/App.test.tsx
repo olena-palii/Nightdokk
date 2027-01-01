@@ -803,12 +803,23 @@ describe('the product Settings page', () => {
   it('says the change was not saved, and why, when the backend cannot make the copy', async () => {
     await openSettings();
     const toggle = await screen.findByRole('switch', { name: 'Daily backups', checked: false });
-    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
-      init?.method === 'PUT' ? reply({ detail: 'The backup folder could not be written: disk full' }, 503) : reply(settings[url]),
-    );
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      if (init?.method !== 'PUT') return reply(settings[url]);
+      settings[url] = { auto_backup: false, failure: 'The backup folder could not be written: disk full' };
+      return reply({ detail: 'The backup folder could not be written: disk full' }, 503);
+    });
     fireEvent.click(toggle);
-    expect(await screen.findByRole('alert')).toHaveTextContent('disk full');
+    expect(await screen.findByText(/The last backup failed/)).toHaveTextContent('disk full');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
     expect(toggle).not.toBeChecked();
+  });
+
+  it('keeps saying that the change was not saved when the backup state cannot be read again', async () => {
+    await openSettings();
+    const toggle = await screen.findByRole('switch', { name: 'Daily backups', checked: false });
+    vi.stubGlobal('fetch', () => reply({ detail: 'The backup folder could not be written: disk full' }, 503));
+    fireEvent.click(toggle);
+    expect(await screen.findByText(/The change was not saved/)).toHaveTextContent('disk full');
   });
 
   it('turns remote access on, makes a link, and hides the link once a device used it', async () => {

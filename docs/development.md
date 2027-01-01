@@ -64,7 +64,7 @@ Internal commands for running the mock UI server, individual services, linters, 
 | container disk space | – | less than 5 GB is free where Podman keeps containers and images, on macOS the disk of the Podman machine |
 | session image | the image is missing, or was not built from the current `containers/` | – |
 | database | it cannot be read and written, or its migrations differ from the code's | it does not exist yet, or another write keeps it busy |
-| backups | daily backups are on and the last one failed, or the newest is older than yesterday (UTC) and Nightdokk is running, or there is none | the newest is old but Nightdokk is not running, or a file is named for no real past date |
+| backups | the last one failed, also while daily backups are off, or they are on and the newest is older than yesterday (UTC) and Nightdokk is running, or there is none | the newest is old but Nightdokk is not running, or a file is named for no real past date |
 | sign-ins | no provider is signed in | one provider is signed out |
 | backend and frontend port | – | port `8000` or `5173` is held by another program, named with its PID, or by Nightdokk from another checkout |
 
