@@ -92,6 +92,18 @@ def hold_for_exit(
     return Hold(now + RETRY_DELAY * RETRY_GROWTH**stops, stopped)
 
 
+def _used_up_until(limits: LimitRepositoryPort, provider: str, now: datetime) -> datetime | None:
+    known = [
+        window.resets_at
+        for window in limits.list_limits()
+        if window.provider == provider
+        and window.remaining_pct == 0.0
+        and window.resets_at is not None
+        and window.resets_at > now
+    ]
+    return max(known, default=None)
+
+
 def _known_reset(
     limits: LimitRepositoryPort, session: Session, event: RateLimitEvent, now: datetime
 ) -> datetime | None:
@@ -109,15 +121,7 @@ def _known_reset(
                 )
             )
         return event.resets_at
-    known = [
-        window.resets_at
-        for window in limits.list_limits()
-        if window.provider == session.provider
-        and window.remaining_pct == 0.0
-        and window.resets_at is not None
-        and window.resets_at > now
-    ]
-    return max(known, default=None)
+    return _used_up_until(limits, session.provider, now)
 
 
 def hold_for_limit(
@@ -133,6 +137,19 @@ def hold_for_limit(
         return Hold(reset + RESET_MARGIN, waiting)
     next_try = now + UNKNOWN_RESET
     return Hold(next_try, recovery.validated_copy(next_limit_try=next_try))
+
+
+def hold_for_learned_reset(
+    limits: LimitRepositoryPort, session: Session, now: datetime
+) -> Hold | None:
+    paused, recovery = session.paused_limit, session.recovery
+    if paused is None or paused.resume_at != recovery.next_limit_try:
+        return None
+    reset = _used_up_until(limits, session.provider, now)
+    if reset is None:
+        return None
+    waiting = recovery.validated_copy(limit_reset=reset, next_limit_try=None)
+    return Hold(reset + RESET_MARGIN, waiting)
 
 
 def hold_for_connection(session: Session, error: str, now: datetime) -> Hold | Fail:
