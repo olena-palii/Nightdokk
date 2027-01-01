@@ -99,7 +99,7 @@ describe('the list of designs', () => {
     expect(row('design-31').getByText('1 change').parentElement).toHaveAttribute('data-tone', 'quiet');
     expect(row('design-34').getByText('2 questions')).toBeVisible();
     expect(row('design-38').getByText('To approve')).toBeVisible();
-    expect(row('design-41').queryByText(/change|approve|question/)).not.toBeInTheDocument();
+    expect(row('design-37').queryByText(/change|approve|question/)).not.toBeInTheDocument();
   });
 
   it('keeps the tab while the user looks at a design and comes back', async () => {
