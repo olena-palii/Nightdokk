@@ -32,6 +32,12 @@ class StartRun(BaseModel):
     key: UUID | None = None
 
 
+class ApproveRun(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: UUID
+
+
 def build_runs_router(
     service: RunService, starter: RunStarter, workflows: WorkflowRequests
 ) -> APIRouter:
@@ -50,6 +56,12 @@ def build_runs_router(
     @router.get("/{run_id}")
     def get_run(run_id: UUID) -> Run:
         with http_errors((LookupError, 404)):
+            return service.get_run(run_id)
+
+    @router.post("/{run_id}/approve")
+    def approve_run(run_id: UUID, body: ApproveRun) -> Run:
+        with http_errors((LookupError, 404), (ValueError, 409), (UNAVAILABLE, 503)):
+            workflows.approve(run_id, body.session_id)
             return service.get_run(run_id)
 
     @router.post("/{run_id}/cancel")

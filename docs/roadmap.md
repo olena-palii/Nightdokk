@@ -369,7 +369,7 @@ flowchart LR
 
 ### Stages
 
-A run that Agent review sends back twice shows three rounds with reasons, and all its commits are on one branch. These features replace the YAML graph of steps: a run's route is no longer written by hand, and `stage-loops` removes the graph, `/api/orchestrators`, and its `yaml_orchestrator` flag. A run started from a task waits for your approval, and `POST /api/orchestrators/{id}/approve` is the only way to give it, so `stage-loops` keeps a way to approve.
+A run that Agent review sends back twice shows three rounds with reasons, and all its commits are on one branch. These features replace the YAML graph of steps: a run's route is no longer written by hand, and `stage-loops` removes the graph, `/api/orchestrators`, and its `yaml_orchestrator` flag. A run started from a task waits for your approval, and `POST /api/runs/{id}/approve` is the only way to give it, so `stage-loops` keeps it.
 
 Build `stage-loops` on one function in `core/` that decides a run's next move: wait, start Work, ask you, finish, or fail. Today `app/orchestrator_runner.py` makes these decisions between its calls to Podman, Git, and the database. The runner first collects the facts: it checks that the step's container has stopped, fetches the branch, records the commit, and reads the verdict of the checks. The function then decides from those facts alone and calls nothing outside `core/`. The runner carries the decision out. A decision to start Work again names its reason, such as failed checks on a commit, and the runner reads the log and writes the prompt after that. The limit on how many runs work at once stays in `core/run_capacity.py`, because it depends on all runs and not on one.
 

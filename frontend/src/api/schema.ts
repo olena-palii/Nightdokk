@@ -143,22 +143,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/orchestrators/{run_id}/approve': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations['approve_api_orchestrators__run_id__approve_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   '/api/projects': {
     parameters: {
       query?: never;
@@ -313,6 +297,22 @@ export interface paths {
     get: operations['get_run_api_runs__run_id__get'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/runs/{run_id}/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['approve_run_api_runs__run_id__approve_post'];
     delete?: never;
     options?: never;
     head?: never;
@@ -630,7 +630,7 @@ export interface components {
     AcknowledgeStop: {
       number: number;
     };
-    ApproveStep: {
+    ApproveRun: {
       session_id: string;
     };
     ArchivePreview: {
@@ -1459,39 +1459,6 @@ export interface operations {
       };
     };
   };
-  approve_api_orchestrators__run_id__approve_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        run_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['ApproveStep'];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OrchestratorRun'];
-        };
-      };
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
   list_projects_api_projects_get: {
     parameters: {
       query?: never;
@@ -1827,6 +1794,39 @@ export interface operations {
       cookie?: never;
     };
     requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SessionRun'] | components['schemas']['WorkflowRun'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  approve_run_api_runs__run_id__approve_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ApproveRun'];
+      };
+    };
     responses: {
       200: {
         headers: {

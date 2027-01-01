@@ -20,7 +20,7 @@ const decision = { kind: 'fix_now', reason: 'Quick', useful: true } as const;
 
 test.each([
   ['POST', '/api/runs', { task: 'Fix it', tags: ['ci'], key: 'k1' }, () => api.startRun('Fix it', ['ci'], 'k1')],
-  ['POST', '/api/orchestrators/run/approve', { session_id: 'step' }, () => api.approve('run', 'step')],
+  ['POST', '/api/runs/run/approve', { session_id: 'step' }, () => api.approve('run', 'step')],
   ['POST', '/api/runs/run/issues', issue, () => api.addIssue('run', { ...issue, tags: [...issue.tags] })],
   ['PUT', '/api/issues/issue/decision', decision, () => api.decideIssue('issue', decision)],
 ])('sends %s %s with the fields that the server reads', async (method, path, body, send) => {
