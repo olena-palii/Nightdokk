@@ -2,7 +2,6 @@ from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
-from nightdokk.core.pull_request_checks import Judgement
 from nightdokk.core.pull_requests import PullRequest, RemoteProblem
 from nightdokk.features.pull_requests.models import Publication, Published
 
@@ -18,7 +17,7 @@ class PullRequestRepositoryPort(Protocol):
 
     def published(self) -> list[Published]: ...
 
-    def save_judgement(self, published: Published, judgement: Judgement, at: datetime) -> None: ...
+    def save_judgement(self, judged: Published) -> None: ...
 
     def save_ended(self, run_id: UUID, found: PullRequest | None) -> None: ...
 
