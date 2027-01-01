@@ -25,7 +25,7 @@ MAX_CONNECTION_DELAY = timedelta(minutes=15)
 NODE_CHECK_DELAY = timedelta(seconds=30)
 UNFINISHED = "The agent stopped before it finished its answer"
 STOPPED_FROM_OUTSIDE = (130, 137, 143)
-UNKNOWN_RESET = timedelta(hours=5, minutes=1)
+UNKNOWN_RESET = timedelta(hours=1)
 RESET_MARGIN = timedelta(minutes=1)
 
 
@@ -123,13 +123,15 @@ def hold_for_limit(
     limits: LimitRepositoryPort, session: Session, resets_at: datetime | None, now: datetime
 ) -> Hold | Fail:
     reset = _known_reset(limits, session, resets_at, now)
-    held = session.recovery.limit_reset
-    if held is not None and (reset is None or reset <= held):
-        return Fail(f"The usage limit was reached again without progress after {held.isoformat()}")
-    if reset is None:
-        resumes = now + UNKNOWN_RESET
-        return Hold(resumes, session.recovery.validated_copy(limit_reset=resumes))
-    return Hold(reset + RESET_MARGIN, session.recovery.validated_copy(limit_reset=reset))
+    recovery = session.recovery
+    tried, next_try = recovery.limit_reset, recovery.next_limit_try
+    if reset is not None and tried is not None and reset <= tried:
+        return Fail(f"The usage limit was reached again without progress after {tried.isoformat()}")
+    if reset is not None and (next_try is None or reset > next_try):
+        waiting = recovery.validated_copy(limit_reset=reset, next_limit_try=None)
+        return Hold(reset + RESET_MARGIN, waiting)
+    next_try = now + UNKNOWN_RESET
+    return Hold(next_try, recovery.validated_copy(next_limit_try=next_try))
 
 
 def hold_for_connection(session: Session, error: str, now: datetime) -> Hold | Fail:
@@ -185,5 +187,7 @@ def progressed(session: Session, event: ProviderEvent) -> Session:
     recovery = session.recovery
     if not isinstance(event, (ToolCallEvent, ToolResultEvent, CompletedEvent)):
         return session
-    fresh = recovery.validated_copy(retries=0, limit_reset=None, lost_connections=0)
+    fresh = recovery.validated_copy(
+        retries=0, limit_reset=None, next_limit_try=None, lost_connections=0
+    )
     return session if fresh == recovery else session.validated_copy(recovery=fresh)
