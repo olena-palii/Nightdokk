@@ -34,7 +34,8 @@ class SqliteResourceUsageRepository:
                 SELECT s.id, u.cpu_peak, u.memory_peak_bytes
                 FROM sessions AS s
                 LEFT JOIN session_resource_usage AS u ON u.session_id = s.id
-                WHERE s.id = :run OR s.orchestrator_run_id = :run
+                WHERE s.orchestrator_run_id = :run
+                    OR (s.id = :run AND s.orchestrator_run_id IS NULL)
                 ORDER BY s.created_at, s.id
                 """,
                 {"run": str(run_id)},

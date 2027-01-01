@@ -1,6 +1,7 @@
 import logging
 from collections.abc import Callable
-from threading import Event
+from threading import Event, Lock
+from time import monotonic
 from uuid import UUID
 
 from nightdokk.core.container_load import ContainerLoadPort, ContainerReading
@@ -24,19 +25,29 @@ class ResourceUsage:
         self._previous: dict[str, ContainerReading] = {}
         self._current: dict[UUID, ContainerLoad] = {}
         self._failing = False
+        self._saved = Lock()
 
-    def run(self, stopped: Event) -> None:
-        while not stopped.wait(SAMPLE_SECONDS):
+    def run(self, stopped: Event, now: Callable[[], float] = monotonic) -> None:
+        due = now() + SAMPLE_SECONDS
+        while not stopped.wait(max(0.0, due - now())):
             self.sample()
+            due += SAMPLE_SECONDS
+            while due <= now():
+                due += SAMPLE_SECONDS
 
     def sample(self) -> None:
         try:
             readings = self._read()
+            if readings is None:
+                self._previous = {}
+                self._current = {}
+                return
             loads = {reading.session_id: self._load(reading) for reading in readings}
             self._previous = {reading.container_id: reading for reading in readings}
-            self._current = loads
-            if loads:
-                self._repository.raise_peaks(loads)
+            with self._saved:
+                if loads:
+                    self._repository.raise_peaks(loads)
+                self._current = loads
         except Exception:
             self._previous = {}
             self._current = {}
@@ -47,10 +58,11 @@ class ResourceUsage:
         self._failing = False
 
     def of_run(self, run_id: UUID) -> RunResources | None:
-        peaks = self._repository.run_peaks(run_id)
+        with self._saved:
+            peaks = self._repository.run_peaks(run_id)
+            current = self._current
         if peaks is None:
             return None
-        current = self._current
         return RunResources(
             ceiling=None if self._source is None else self._source.ceiling(),
             sessions=[
@@ -59,9 +71,9 @@ class ResourceUsage:
             ],
         )
 
-    def _read(self) -> list[ContainerReading]:
+    def _read(self) -> list[ContainerReading] | None:
         if self._source is None or not self._working():
-            return []
+            return None
         return self._source.read()
 
     def _load(self, reading: ContainerReading) -> ContainerLoad:
