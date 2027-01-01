@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { readPages } from '../site.mjs';
 import { commitOf } from '../supervisor.mjs';
-import { isInstalled, isLost, unknownMigrations } from './choice.mjs';
+import { isInstalled, isLost, newerCheckoutHint, unknownMigrations } from './choice.mjs';
 import { gitIdsOf } from './git-ids.mjs';
 import { canBeKept } from './keeper.mjs';
 import { holdLock, isOpen, stateFile, UpdateStore, versionsFolder } from './store.mjs';
@@ -37,6 +37,7 @@ export class VersionSwitch {
   #kept;
   #lock;
   #open = null;
+  #project;
   #serving = false;
   #shown = null;
   #sources;
@@ -53,6 +54,7 @@ export class VersionSwitch {
     this.#store = new UpdateStore(versions);
     this.#versions = versions;
     this.#databasePath = databasePath;
+    this.#project = env.NIGHTDOKK_PROJECT_DIR;
     this.#follow = follow;
     this.#before = code;
     this.#sources = sourcesOf(code);
@@ -90,6 +92,10 @@ export class VersionSwitch {
     if (this.guards(folder) || (this.#follow && this.#store.read().update?.phase === 'trying')) return;
     const unknown = unknownMigrations(this.#databasePath, folder);
     if (unknown.length > 0) console.warn(`Warning: this code is older than your database and does not know ${unknown.join(', ')}`);
+  }
+
+  newerCheckoutHint() {
+    return isInstalled(this.#versions, this.#before) ? newerCheckoutHint(this.#project, this.#before) : null;
   }
 
   hooks() {

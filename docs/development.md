@@ -234,7 +234,7 @@ It also starts the backend again when the backend crashes, up to 5 times with gr
 
 `npm run update` downloads the newest commit of `main` from the `origin` remote of the project folder and prepares it in a folder of its own, in `data/nightdokk.db.versions/` next to the database. Your checkout stays as it is, so it does not matter that it is behind or has changes. It tries the new version on a temporary copy of the database, and a version that fails there is not used. Nightdokk switches when everything is ready: a running one at once, a stopped one at the next `npm start`. If only the page changed, a running one shows the new page without a restart. Agents keep working. If the new version does not start, the old one comes back, unless the new one has already changed the database schema. The [specification](../SPEC.md#29-updating-nightdokk) describes each step.
 
-After an update, `npm start` in the project folder starts the version it switched to, not the code of the checkout. To run the checkout's own code:
+After an update, `npm start` in the project folder starts the version it switched to, not the code of the checkout, also after a `git pull`. To get the newest version, update again. To run the checkout's own code:
 
 ```sh
 npm start -- --here

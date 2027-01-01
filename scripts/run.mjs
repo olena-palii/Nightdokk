@@ -254,9 +254,10 @@ function startFrontend(port) {
   });
 }
 
-function announce(port) {
+function announce(port, hint) {
   const url = `http://localhost:${port}`;
   console.log(`Nightdokk is open at ${url}`);
+  if (hint) console.warn(hint);
   if (process.env.BROWSER === 'none') return;
   openUrl(url).on('error', (error) => console.error(`Open ${url} in a browser: ${error.message}`));
 }
@@ -336,7 +337,7 @@ async function runStack(mode, { own = false, kept = null } = {}) {
       frontend = startFrontend(port);
       frontendExited = new Promise((resolve) => frontend.once('exit', resolve));
       frontendExited.then((code) => stop(code ?? 0));
-    } else if (site && !takesOver) announce(sitePort);
+    } else if (site && !takesOver) announce(sitePort, versions.newerCheckoutHint());
   };
   if (mode === 'start') console.log('Preparing the site...');
   versions?.watch({ restart: () => supervisor.restart(), showPages: (pages) => site?.showPages(pages) });

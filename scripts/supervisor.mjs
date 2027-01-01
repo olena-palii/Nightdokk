@@ -19,15 +19,14 @@ const STOP_SIGNALS = ['SIGTERM', 'SIGINT', 'SIGHUP', 'SIGQUIT'];
 const TRY_MS = 2_000;
 const PAUSE_MS = 250;
 
-export function commitOf(folder) {
+export function readGit(folder, ...args) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
-  const { status, stdout } = spawnSync('git', ['--git-dir=.git', '--work-tree=.', 'rev-parse', '--verify', 'HEAD^{commit}'], {
-    cwd: folder,
-    encoding: 'utf8',
-    env,
-  });
+  const own = ['--no-optional-locks', '-c', 'core.fsmonitor=false', '--git-dir=.git', '--work-tree=.'];
+  const { status, stdout } = spawnSync('git', [...own, ...args], { cwd: folder, encoding: 'utf8', env });
   return status === 0 ? stdout.trim() : null;
 }
+
+export const commitOf = (folder) => readGit(folder, 'rev-parse', '--verify', 'HEAD^{commit}');
 
 async function answers(url, id, signal) {
   while (!signal.aborted) {
