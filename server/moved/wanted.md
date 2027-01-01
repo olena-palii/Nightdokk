@@ -56,7 +56,7 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **`archive_stream` always keeps an archive that is there.** Python has a second way that replaces it, which only tests use.
 - **The markers of Python are not read**, neither those with two numbers nor those with four. The logs of the new server start empty, and the marker is JSON now.
 - **The text of an error of the disk** is the one of Node, such as `ENOSPC: no space left on device, write`. Python writes `[Errno 28] No space left on device`. It can appear in the error of a session.
-- **The first line creates the folder and an empty log before the marker**, so that one flush of the folder covers the log and its marker. After a stop right there, the archive holds an empty log, where Python makes none.
+- **The first line creates the folder and an empty log before the marker**, so that one flush of the folder covers the log and its marker. After a stop before the first line is written, the archive holds an empty log, where Python makes none.
 - **A `SavedLog` refuses a line until it is opened, and again after a failed write.** Python allows both, but no code does it. The model needs the log to be opened again.
 
 ## HTTP

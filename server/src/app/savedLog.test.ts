@@ -141,16 +141,20 @@ it.each(LOSSES)('an archive that stops twice at the same step is finished later,
   for (const [index, name] of steps.entries()) {
     const story = new Story();
     await story.read(FIRST);
-    for (let stops = 0; stops < 2; stops += 1) {
+    let stopped = 0;
+    for (let tries = 0; tries < 2; tries += 1) {
       story.disk.breakAtNext(name, 'the server stops');
       await story.archive().catch(() => undefined);
-      if (story.disk.isStopped) story.disk.startAgain(lost);
+      if (!story.disk.isStopped) continue;
+      stopped += 1;
+      story.disk.startAgain(lost);
     }
     story.disk.breakAt(Infinity, 'the server stops');
     await story.archive();
     story.check();
     const isNamed = steps.indexOf('link to stream.jsonl.gz') < index;
     expect(isNamed || !story.keepsBoth, name).toBe(true);
+    expect(isNamed || stopped === 2, name).toBe(true);
   }
 });
 
@@ -166,6 +170,41 @@ it.each(LOSSES)('a log is archived without half a line when its last write broke
     story.check();
     expect(existsSync(path.join(story.folder, 'stream.jsonl'))).toBe(false);
   }
+});
+
+async function withHalfALine(): Promise<Story> {
+  const story = new Story();
+  await story.read(FIRST.slice(0, 2));
+  story.disk.breakAtNext('half of the write to stream.jsonl', 'the server stops');
+  await expect(story.read(FIRST)).rejects.toThrow(StoppedError);
+  story.disk.startAgain('new names');
+  story.disk.breakAt(Infinity, 'the server stops');
+  expect(() => story.check()).toThrow();
+  return story;
+}
+
+it('half a line that was cut does not come back after a power cut while the log is archived', async () => {
+  const calm = await withHalfALine();
+  const before = calm.disk.steps.length;
+  await calm.archive();
+  const steps = calm.disk.steps.slice(before);
+  expect(steps.slice(0, 3)).toEqual(['cut stream.jsonl', 'flush stream.jsonl', 'unlink stream.pending']);
+  for (const index of steps.keys()) {
+    const story = await withHalfALine();
+    story.disk.breakAt(index, 'the server stops');
+    await story.archive().catch(() => undefined);
+    expect(story.disk.isStopped).toBe(true);
+    story.disk.startAgain('contents');
+    await story.archive();
+    story.check();
+  }
+});
+
+it('half a line is removed also when the next container opens the log', async () => {
+  const story = await withHalfALine();
+  await new SavedLog(story.folder).open({ container_id: 'second', stream_line_offset: 0 });
+  story.check();
+  expect(existsSync(path.join(story.folder, 'stream.pending'))).toBe(false);
 });
 
 it('a line that was written but not flushed is flushed before the next reader counts it', async () => {

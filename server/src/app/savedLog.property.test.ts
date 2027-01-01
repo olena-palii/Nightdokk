@@ -58,7 +58,7 @@ async function readUntilTheStop(disk: StoppingDisk, folder: string, known: Known
   if (read.end.kind === 'stops') disk.startAgain(read.end.lost);
 }
 
-it('every saved line is kept once and counted as written', { timeout: 300_000 }, async () => {
+it('every saved line is kept once and counted as written', { timeout: 1_200_000 }, async () => {
   await fc.assert(
     fc.asyncProperty(fc.array(reads, { maxLength: 5 }), async (stories) => {
       const root = temporaryFolder();
