@@ -1,5 +1,5 @@
 import { formatElapsed, formatTokens } from '@/domain/format';
-import { secondsSoFar, tokensOf } from '@/domain/listedRuns';
+import { secondsSoFar, tokensOf, workLabel } from '@/domain/listedRuns';
 import { STATE_LABEL } from '@/domain/orchestratorRuns';
 import type { RunDetail, RunStep } from '@/domain/runDetails';
 import { STEP_STATE, stepTime } from '@/domain/stepTimes';
@@ -20,13 +20,13 @@ function StepFacts({ step }: { step: RunStep }) {
   return <span>{[step.agent, ...step.models].join(' · ')}</span>;
 }
 
-function chartStep(run: RunDetail, step: RunStep, now: number): ChartStep {
+function chartStep(run: RunDetail, step: RunStep, { label, now }: { label: string; now: number }): ChartStep {
   const time = stepTime({ ...run, finished_at: endOf(run) }, step, now);
   const tokens = tokensOf(step);
   const state = endedState(run, step);
   return {
     id: step.id,
-    label: step.step_id ?? step.title,
+    label,
     look: lookOfStep(step, state),
     working: STEP_STATE[state] === 'running',
     reached: time !== null,
@@ -45,7 +45,7 @@ export function OpenedRunEffort({ run, steps }: { run: RunDetail; steps: readonl
   const seconds = secondsSoFar(run, now);
   const elapsed = seconds === null ? '–' : formatElapsed(seconds);
   const tokens = formatTokens(tokensOf(run));
-  const rows = steps.map((step) => chartStep(run, step, now));
+  const rows = steps.map((step, index) => chartStep(run, step, { label: workLabel(steps, index), now }));
   const span = Math.max(1, Math.floor((seconds ?? 0) / 60), ...rows.map(({ start, minutes }) => start + minutes));
   return (
     <div className="space-y-5">
