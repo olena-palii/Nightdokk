@@ -37,6 +37,16 @@ it('a start sent again with its key is answered with the same run', async () => 
   expect(storedRunIds(world)).toEqual([KEY]);
 });
 
+it('capital letters in the key make no second run', async () => {
+  const world = readyWorld();
+  const key = 'abcdef00-0000-4000-8000-00000000000a';
+  const first = await world.starter.start('Fix the login', [], key.toUpperCase());
+  expect(first.id).toBe(key);
+  for (const again of [key.toUpperCase(), key]) expect(await world.starter.start('Fix the login', [], again)).toEqual(first);
+  expect(storedRunIds(world)).toEqual([key]);
+  await expect(world.starter.start('Fix the login', [], 'no key')).rejects.toThrow(InvalidValueError);
+});
+
 it('two keys start two runs of one task', async () => {
   const world = readyWorld();
   await world.starter.start('Fix the login', [], KEY);
