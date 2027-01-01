@@ -356,7 +356,10 @@ class Model:
         if self.has(Protection.ARCHIVE_REMOVES_HALF_LINE):
             s = self._without_half_line(s, s.container)
         unmarked = s._replace(marker=None)
-        yield Step("the log is compressed", unmarked._replace(archived=True, session_turn=""))
+        yield Step(
+            "the log is compressed",
+            unmarked._replace(archived=True, session_turn="", unflushed_cut=False),
+        )
         if s.failures:
             failed = unmarked._replace(failures=s.failures - 1, session_turn="")
             yield Step("the log is not compressed", failed)
