@@ -15,3 +15,13 @@ it('a report names each secret once in order up to the limit', () => {
     }),
   );
 });
+
+it('two secrets that read the same are both named and both count', () => {
+  const found = [
+    { rule: 'z) in q', where: 'w' },
+    { rule: 'z', where: 'q) in w' },
+  ];
+  const named = (limit: number) => secretsReport(found, limit).split('\n\n')[0];
+  expect(named(2)).toBe('A secret (z) in q) in w\nA secret (z) in q) in w');
+  expect(named(1)).toBe('A secret (z) in q) in w');
+});

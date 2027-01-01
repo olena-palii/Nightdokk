@@ -162,3 +162,12 @@ it('a report names each finding once and ends with the message', () => {
   expect(distinctFindings(found)).toEqual(found.slice(0, 2));
   expect(render(found, 'Rewrite it.')).toBe('Forbidden mention of "Zed" in a:1\nForbidden mention of "Acme" in a:1\n\nRewrite it.');
 });
+
+it('two findings that read the same are both named', () => {
+  const found = [
+    { phrase: 'A', where: 'b" in c' },
+    { phrase: 'A" in b', where: 'c' },
+  ];
+  const line = 'Forbidden mention of "A" in b" in c';
+  expect(render(found, 'Rewrite it.')).toBe(`${line}\n${line}\n\nRewrite it.`);
+});
