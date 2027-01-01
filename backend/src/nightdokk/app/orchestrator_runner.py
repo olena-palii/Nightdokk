@@ -132,6 +132,7 @@ class OrchestratorRunner:
         self._clock = sessions.host.clock
         self._lock = RLock()
         self.queue_holds: tuple[QueueHold, ...] = ()
+        self.held_runs: dict[UUID, QueueHold] = {}
 
     def start(
         self,
@@ -217,23 +218,24 @@ class OrchestratorRunner:
         queued = self._runs.list_queued_runs()
         free = self._free_places() if queued else 0
         if free <= 0 or not self._execution.is_available():
-            self.queue_holds = ()
+            self.queue_holds, self.held_runs = (), {}
             return
         round_ = QueueRound(self._gate)
         try:
             self._launch_queued(round_, queued, free)
         finally:
             self.queue_holds = tuple(dict.fromkeys(round_.holds))
+            self.held_runs = round_.held_runs
 
     def _launch_queued(self, round_: QueueRound, queued: list[OrchestratorRun], free: int) -> None:
         for run in queued:
             try:
                 profile = read_profile(self._snapshots, run)
                 start = self._first_start(run, profile)
-                if round_.is_held(profile.provider, start.session_id):
+                if round_.is_held(profile.provider, start.session_id, run.id):
                     continue
                 if not self._execution.is_available():
-                    round_.holds.clear()
+                    round_.nothing_waits_for_a_hold()
                     break
                 self._launch(run, profile, start)
             except _START_ERRORS as exc:
@@ -241,7 +243,7 @@ class OrchestratorRunner:
                 continue
             free -= 1
             if free <= 0:
-                round_.holds.clear()
+                round_.nothing_waits_for_a_hold()
                 break
 
     def get_run(self, run_id: UUID) -> OrchestratorRun:

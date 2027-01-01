@@ -63,7 +63,8 @@ class SignIns:
                 message = f"After a sign-in to {provider}, one run tries it before the others start"
             case StartAnswer.AFTER_AN_OVERLOAD:
                 message = f"After an overload of {provider}, fewer runs start at once"
-                return QueueHold(kind="overloaded", provider=provider, message=message)
+                until = self._sign_ins.get_pace(provider).pause_ends(self._host.clock.now())
+                return QueueHold(kind="overloaded", provider=provider, message=message, until=until)
         return QueueHold(kind="signed_out", provider=provider, message=message)
 
     def _answer(self, provider: str, session_id: UUID | None) -> StartAnswer:
