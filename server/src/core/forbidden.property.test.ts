@@ -59,6 +59,8 @@ it('a letter that is newer than the tables of Python is a letter too', () => {
   expect(forbidden.mentions('Zed\u1c89')).toEqual([]);
   expect(forbidden.mentions('\u1c89Zed')).toEqual([]);
   expect(forbidden.mentions('\u1c89 Zed')).toHaveLength(1);
+  expect(new ForbiddenPhrases(['Zed\u1c89']).mentions('see zed x')).toEqual([]);
+  expect(new ForbiddenPhrases(['Zed\u1c89']).mentions('see zed\u1c89 x')).toHaveLength(1);
 });
 
 it('other words are no match', () => {
