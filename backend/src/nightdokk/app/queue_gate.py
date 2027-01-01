@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from functools import partial
+from pathlib import Path
 
 from nightdokk.app.session_host import SessionHost
 from nightdokk.core.models import DiskFullError
@@ -31,16 +32,22 @@ class QueueGate:
             now=self._clock.now(),
         )
 
-    def computer_holds(self) -> tuple[QueueHold, ...]:
-        holds: list[QueueHold] = []
+    def _disk_hold(self, root: Path) -> QueueHold | None:
         try:
-            for root in (self._storage.workspaces, self._storage.artifacts):
-                self._execution.check_disk_space_bytes(root)
+            self._execution.check_disk_space_bytes(root)
         except DiskFullError as exc:
-            holds.append(QueueHold(kind="disk_full", message=str(exc)))
+            return QueueHold(kind="disk_full", message=str(exc))
         except OSError as exc:
             message = f"The free disk space could not be checked: {exc}"
-            holds.append(QueueHold(kind="disk_unchecked", message=message))
+            return QueueHold(kind="disk_unchecked", message=message)
+        return None
+
+    def computer_holds(self) -> tuple[QueueHold, ...]:
+        on_disk: dict[str, QueueHold] = {}
+        for root in (self._storage.workspaces, self._storage.artifacts):
+            if (hold := self._disk_hold(root)) is not None:
+                on_disk.setdefault(hold.kind, hold)
+        holds = list(on_disk.values())
         has_image = self._execution.has_image(self._image)
         if has_image is None:
             message = f"Podman could not check whether the session image {self._image} exists"
