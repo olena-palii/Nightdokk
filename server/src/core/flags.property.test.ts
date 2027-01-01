@@ -5,6 +5,7 @@ import { DEFAULT_FLAGS, flagsFromEnv, InvalidFeatureFlagError } from './flags.ts
 const NAMES = Object.keys(DEFAULT_FLAGS);
 const TRUE_WORDS = ['1', 'true', 'yes', 'on'];
 const FALSE_WORDS = ['0', 'false', 'no', 'off'];
+const anyText = fc.string({ unit: 'binary' });
 const padding = fc.string({ unit: fc.constantFrom(' ', '\t', '\n'), maxLength: 3 });
 const keyOf = (name: string): string => `NIGHTDOKK_FF_${name.toUpperCase()}`;
 
@@ -27,7 +28,7 @@ it('set flags are read and the rest keep defaults', () => {
 });
 
 it('any other value is rejected', () => {
-  const others = fc.string().filter((raw) => ![...TRUE_WORDS, ...FALSE_WORDS].includes(raw.trim().toLowerCase()));
+  const others = anyText.filter((raw) => ![...TRUE_WORDS, ...FALSE_WORDS].includes(raw.trim().toLowerCase()));
   fc.assert(
     fc.property(fc.constantFrom(...NAMES), others, (name, raw) => {
       expect(() => flagsFromEnv({ [keyOf(name)]: raw })).toThrow(InvalidFeatureFlagError);
@@ -36,9 +37,9 @@ it('any other value is rejected', () => {
 });
 
 it('unrelated variables change nothing', () => {
-  const unrelated = fc.string().filter((key) => !key.startsWith('NIGHTDOKK_FF_'));
+  const unrelated = anyText.filter((key) => !key.startsWith('NIGHTDOKK_FF_'));
   fc.assert(
-    fc.property(fc.dictionary(unrelated, fc.string()), (env) => {
+    fc.property(fc.dictionary(unrelated, anyText), (env) => {
       expect(flagsFromEnv(env)).toEqual(DEFAULT_FLAGS);
     }),
   );

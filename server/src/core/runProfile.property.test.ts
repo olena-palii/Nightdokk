@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { create, InvalidDataError } from './model.ts';
 import { parseProfile, RunProfile } from './runProfile.ts';
 
-const names = fc.string({ minLength: 1 });
+const names = fc.string({ unit: 'binary', minLength: 1 });
 const profiles = fc
   .record({ name: names, provider: names, mode: names, agent: names, prompt: names, needs_approval: fc.boolean() })
   .map((fields) => create(RunProfile, { version: 2, ...fields }));
@@ -68,7 +68,7 @@ it('a step that the workflow does not have is refused', () => {
 
 it('a profile of another version is refused', () => {
   fc.assert(
-    fc.property(profiles, fc.option(fc.integer().filter((version) => version !== 2)), (profile, version) => {
+    fc.property(profiles, fc.option(fc.maxSafeInteger().filter((version) => version !== 2)), (profile, version) => {
       const text = JSON.stringify({ ...profile, version: version ?? undefined });
       expect(() => parseProfile(text, 'implement')).toThrow(InvalidDataError);
     }),

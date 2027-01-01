@@ -4,6 +4,7 @@ import { EgressPolicy, egressPolicy, registryHosts, remoteHost } from './egress.
 it('registries come from the manifests a repository has', () => {
   expect(registryHosts(['README.md', 'constructor'])).toEqual(new Set());
   expect(registryHosts(['package.json', 'uv.lock'])).toEqual(new Set(['registry.npmjs.org', 'pypi.org', 'files.pythonhosted.org']));
+  expect(registryHosts(['yarn.lock'])).toEqual(new Set(['registry.npmjs.org', 'registry.yarnpkg.com']));
 });
 
 it.each([
