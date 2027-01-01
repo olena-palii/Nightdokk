@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { StartRefused } from '@/domain/startRefused';
+import { StartFailed } from '@/domain/startFailed';
 import { provideOrchestratorRuns, type OrchestratorRunsStore } from '@/store/orchestratorRuns';
 import { StartRunDialog } from './StartRunDialog';
 
@@ -45,12 +45,28 @@ describe('the key of a run being started', () => {
     expect(keys()[1]).toBe(keys()[0]);
   });
 
-  it.each([
-    ['the run started', () => start.mockResolvedValueOnce('run')],
-    ['Nightdokk refused it', () => start.mockRejectedValueOnce(new StartRefused('Podman does not answer'))],
-    ['the field was emptied', () => undefined],
-  ])('is a new one after %s', async (_, first) => {
-    first();
+  it('is a new one for the same task after the run started', async () => {
+    start.mockResolvedValueOnce('run');
+    openDialog();
+    type('Fix the login');
+    await press();
+    type('Fix the login');
+    await press();
+
+    expect(keys()[1]).not.toBe(keys()[0]);
+  });
+
+  it('is a new one when you try again after the run failed to start', async () => {
+    start.mockRejectedValueOnce(new StartFailed('The image is missing'));
+    openDialog();
+    type('Fix the login');
+    await press();
+    await press();
+
+    expect(keys()[1]).not.toBe(keys()[0]);
+  });
+
+  it('is a new one after the field was emptied', async () => {
     openDialog();
     type('Fix the login');
     await press();

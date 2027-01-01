@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, api } from '@/api/client';
-import { StartRefused } from '@/domain/startRefused';
+import { StartFailed } from '@/domain/startFailed';
 import { useApiRuns } from './useApiRuns';
 
 type Runs = Awaited<ReturnType<typeof api.runs>>;
@@ -80,16 +80,18 @@ describe('useApiRuns', () => {
 
 describe('a start that fails', () => {
   it.each([
-    ['Nightdokk explains its refusal', new ApiError(503, 'Podman does not answer', true), true],
-    ['a gateway answers', new ApiError(503, 'Request failed (HTTP 503)'), false],
-    ['the connection breaks', new TypeError('Failed to fetch'), false],
-  ])('is a refusal only when %s', async (_, failure, refused) => {
+    ['its run exists and failed', () => Promise.resolve({ ...run('k1'), state: 'failed' as const }), true],
+    ['its run is still going', () => Promise.resolve({ ...run('k1'), state: 'running' as const }), false],
+    ['Nightdokk cannot say', () => Promise.reject(new TypeError('Failed to fetch')), false],
+  ])('counts as failed only when %s', async (_, saved, failed) => {
     vi.spyOn(api, 'runs').mockImplementation(noAnswer);
-    vi.spyOn(api, 'startRun').mockRejectedValue(failure);
+    vi.spyOn(api, 'startRun').mockRejectedValue(new ApiError(503, 'Podman does not answer'));
+    vi.spyOn(api, 'run').mockImplementation(saved);
     const { result } = renderHook(() => useApiRuns());
 
     const problem: unknown = await result.current.start('Fix it', [], 'k1').catch((error: unknown) => error);
 
-    expect(problem instanceof StartRefused).toBe(refused);
+    expect(problem instanceof StartFailed).toBe(failed);
+    expect(problem).toHaveProperty('message', 'Podman does not answer');
   });
 });
