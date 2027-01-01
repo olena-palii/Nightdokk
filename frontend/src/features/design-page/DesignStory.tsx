@@ -3,7 +3,7 @@ import { storyOfDesign } from '@/domain/designStories';
 import type { Design } from '@/domain/designs';
 import { ManagerLink } from '@/features/design-parts/ManagerLink';
 import { useDesignManager } from '@/features/design-parts/useDesignManager';
-import { RecordLink } from '@/features/linked-text/LinkedText';
+import { RecordLink } from '@/features/linked-text/RecordLink';
 import { useBoardsStore } from '@/store/boards';
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {

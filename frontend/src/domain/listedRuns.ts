@@ -24,11 +24,11 @@ export function shownState({ state, reason }: Pick<ListedRun, 'state' | 'reason'
   return stands ? 'paused_limit' : state;
 }
 
-const latestFirst = (a: string, b: string) => Date.parse(b) - Date.parse(a);
+export const latestFirst = (a: string, b: string) => Date.parse(b) - Date.parse(a);
 const finishedAt = (run: ListedRun) => run.finished_at ?? run.updated_at;
 
 const STATE_RANK: Partial<Record<ListedRun['state'], number>> = { failed: 0, waiting_input: 1 };
-const rank = (run: ListedRun) => STATE_RANK[run.state] ?? 2;
+export const rank = (run: Pick<ListedRun, 'state'>) => STATE_RANK[run.state] ?? 2;
 
 export function runsOnTab(runs: readonly ListedRun[], tab: ListedTab, term = ''): ListedRun[] {
   const matches = (run: ListedRun) =>
@@ -80,7 +80,7 @@ function waitingStatus({ question, current_step_id: step }: ListedRun): ListedSt
   return { lead: OWNER_MOVE_LABELS.review, text: `${step === null ? 'The run' : `Step ${step}`} waits for your approval` };
 }
 
-function pausedStatus({ reason }: ListedRun): ListedStatus {
+export function pausedStatus({ reason }: Pick<ListedRun, 'reason'>): ListedStatus {
   if (reason?.kind !== 'usage_limit' && reason?.kind !== 'retrying') return { lead: null, text: STATE_LABEL.paused_limit };
   return {
     lead: `Resumes ${formatMoment(new Date(reason.resume_at))}`,
@@ -107,7 +107,7 @@ const STATUS_OF: Record<ListedState, (run: ListedRun) => ListedStatus> = {
   cancelled: stateOnly,
 };
 
-const HELD_UP: Partial<Record<ListedReason['kind'], string>> = {
+export const HELD_UP: Partial<Record<ListedReason['kind'], string>> = {
   cancelling: 'The agent is being stopped',
   node_unavailable: 'Podman is not responding',
 };

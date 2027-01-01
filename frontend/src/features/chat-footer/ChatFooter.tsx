@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { canWrite } from '@/domain/sessions';
 import type { Run } from '@/domain/types';
-import { RecordLink } from '@/features/linked-text/LinkedText';
+import { RecordLink } from '@/features/linked-text/RecordLink';
 
 export function ChatFooter({ run, composer }: { run: Run; composer: ReactNode }) {
   if (run.agentOf) return <CoordinatorNote runId={run.agentOf.runId} />;

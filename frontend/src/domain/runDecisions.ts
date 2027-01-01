@@ -91,6 +91,7 @@ function loopEntries(run: JournalRun): JournalEntry[] {
     const path = `the work back from ${label(loop.from)} to ${label(loop.to)}`;
     const base = { id: `loop-${String(index)}`, atMin: loop.atMin, who: COORDINATOR, link: null };
     const result = `Round ${String(index + 2)} started.`;
+    if (loop.byManager) return { ...base, kind: 'decision', what: `The manager sent ${path}`, why: sentence(loop.reason), result };
     return loop.byOwner
       ? { ...base, kind: 'action', what: `You sent ${path}`, result: sentence(loop.reason) }
       : { ...base, kind: 'decision', what: `Sent ${path}`, why: sentence(loop.reason), result };

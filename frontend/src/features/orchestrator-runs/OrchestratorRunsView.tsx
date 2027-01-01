@@ -5,10 +5,13 @@ import type { Connection } from '@/domain/orchestratorRuns';
 import { AgentsHeader } from '@/features/agents-frame/AgentsHeader';
 import { AgentTabs } from '@/features/agents-frame/AgentTabs';
 import { emptyMessage } from '@/features/agents-frame/emptyMessage';
+import { ConnectionNote } from '@/features/connection-note/ConnectionNote';
+import { DetailActions } from '@/features/list-split/DetailActions';
 import { ListSplit } from '@/features/list-split/ListSplit';
+import { tabCounts } from '@/features/list-split/tabCounts';
+import { useSearch } from '@/features/list-split/useSearch';
 import { OpenedRun } from '@/features/orchestrator-run/OpenedRun';
 import { useOrchestratorRunsStore } from '@/store/orchestratorRuns';
-import { Button, TroubleNote } from '@/ui';
 import { OrchestratorRunList } from './OrchestratorRunList';
 import { StartRunDialog } from './StartRunDialog';
 
@@ -35,11 +38,10 @@ function emptyText(connection: Connection, answered: boolean, tab: ListedTab, te
 export function OrchestratorRunsView({ tab, onTabChange, opened, onStarted }: OrchestratorRunsViewProps) {
   const { runId } = opened;
   const { connection, answered, runs } = useOrchestratorRunsStore();
-  const [query, setQuery] = useState('');
+  const { query, setQuery, term } = useSearch();
   const [creating, setCreating] = useState(false);
-  const term = query.trim().toLowerCase();
   const shown = runsOnTab(runs, tab, term);
-  const countOn = (id: ListedTab) => (answered ? runs.filter((run) => listedTab(run) === id).length : undefined);
+  const countOn = tabCounts(answered ? runs : null, listedTab);
 
   return (
     <section aria-label="Agents" className="flex h-full min-h-0 flex-col">
@@ -52,11 +54,7 @@ export function OrchestratorRunsView({ tab, onTabChange, opened, onStarted }: Or
               value={tab}
               onChange={onTabChange}
             />
-            {connection === 'offline' && (
-              <TroubleNote tone="attention" label="Connection">
-                No live connection to Nightdokk.{answered && ' This is the last list it sent.'}
-              </TroubleNote>
-            )}
+            {connection === 'offline' && <ConnectionNote last={answered ? 'list' : null} />}
           </>
         }
         listKey={tab}
@@ -71,16 +69,7 @@ export function OrchestratorRunsView({ tab, onTabChange, opened, onStarted }: Or
               tab={opened.detailTab}
               onTabChange={opened.showTab}
               level={2}
-              actions={
-                <>
-                  <Button variant="secondary" size="sm" className="no-split:hidden" onClick={opened.openFullPage}>
-                    Full view
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => opened.open(null)} aria-label="Close run details">
-                    Close
-                  </Button>
-                </>
-              }
+              actions={<DetailActions name="run" onOpenFullPage={opened.openFullPage} onClose={() => opened.open(null)} />}
             />
           )
         }

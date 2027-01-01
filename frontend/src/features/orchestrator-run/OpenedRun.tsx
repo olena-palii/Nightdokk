@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
 import type { DetailTab } from '@/domain/detailTabs';
-import { listedStatus } from '@/domain/listedRuns';
+import { branchOf, listedStatus } from '@/domain/listedRuns';
 import type { OpenApproval, OpenQuestion } from '@/domain/orchestratorRuns';
 import type { RunDetail, RunStep } from '@/domain/runDetails';
+import { questionPlace } from '@/features/answer-chat/questionPlace';
 import type { Decision } from '@/features/quick-decision/RunDecision';
+import { WorkFacts } from '@/features/run-facts/WorkFacts';
 import { RunPanelFrame } from '@/features/run-panel/RunPanelFrame';
 import { useRefusal, type RefusalWatch } from '@/features/sending/useRefusal';
 import { useSending } from '@/features/sending/useSending';
@@ -12,7 +14,6 @@ import { useRunDetailsStore, type RunDetailsLoad } from '@/store/runDetails';
 import { Button, EmptyState, Panel, type TabItem } from '@/ui';
 import { OpenedRunEffort } from './OpenedRunEffort';
 import { OpenedRunHead } from './OpenedRunHead';
-import { OpenedRunOverview } from './OpenedRunOverview';
 import { RunQuestion } from './RunQuestion';
 
 type OpenedTab = Extract<DetailTab, 'chat' | 'overview' | 'effort'>;
@@ -33,8 +34,6 @@ const TABS: readonly TabItem<OpenedTab>[] = [
 function tabsOf({ question }: RunDetail, tab: DetailTab): readonly TabItem<OpenedTab>[] {
   return question ? [{ id: 'chat', label: 'Chat', count: tab === 'chat' ? undefined : 1 }, ...TABS] : TABS;
 }
-
-const placeOf = ({ session_id, id }: OpenQuestion) => `${session_id}/${String(id)}`;
 
 const bar = { pinned: true, content: null, expandLabel: null } as const;
 
@@ -61,7 +60,7 @@ function useApproval(run: RunDetail, approval: OpenApproval | null, { refusal, w
 }
 
 function questionDecision({ question }: RunDetail, { refusal }: RefusalWatch, active: OpenedTab, onOpenChat: () => void): Decision | null {
-  const outdated = refusal && refusal.about !== (question && placeOf(question)) ? refusal.text : null;
+  const outdated = refusal && refusal.about !== (question && questionPlace(question)) ? refusal.text : null;
   if (!question || active === 'chat') return outdated === null ? null : { ...bar, text: outdated, actionable: false };
   return {
     ...bar,
@@ -87,15 +86,15 @@ function TabContent({ run, steps, active, watch }: TabContentProps) {
   const { readAgain } = useOrchestratorRunsStore();
   const { question } = run;
   if (active === 'effort') return <OpenedRunEffort run={run} steps={steps} />;
-  if (active === 'overview' || !question) return <OpenedRunOverview run={run} />;
-  const onAnswer = async (text: string) => {
+  if (active === 'overview' || !question) return <WorkFacts tags={run.tags} branch={branchOf(run)} />;
+  const onAnswer = async ({ session_id, id }: OpenQuestion, text: string) => {
     try {
-      await watch(placeOf(question), 'The answer was not sent', () => answer(question.session_id, question.id, text));
+      await watch(questionPlace({ session_id, id }), 'The answer was not sent', () => answer(session_id, id, text));
     } finally {
       readAgain();
     }
   };
-  return <RunQuestion title={run.title} name={run.title} question={question} onAnswer={onAnswer} />;
+  return <RunQuestion title={run.title} question={question} onAnswer={onAnswer} />;
 }
 
 type Found = Extract<RunDetailsLoad, { phase: 'found' }>;
