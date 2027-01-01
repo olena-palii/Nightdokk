@@ -10,7 +10,7 @@ from uuid import UUID, uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from demo.fakes import FakeClock, FakeExecutionNode, FakeProvider
+from demo.fakes import FakeClock, FakeConnection, FakeExecutionNode, FakeProvider
 from nightdokk.adapters.podman import INSTANCE_LABEL, SESSION_LABEL, PodmanLimits
 from nightdokk.adapters.podman_commands import PodmanCommands
 from nightdokk.adapters.podman_stats import PodmanContainerLoad
@@ -182,6 +182,7 @@ def _app(root: Path, source: _Source) -> TestClient:
             database=DatabaseFiles(root / "test.db"),
             git_binary=Path(GIT),
             runtime=SessionRuntime(
+                connection=FakeConnection(),
                 execution=FakeExecutionNode(),
                 providers={"codex": FakeProvider()},
                 storage=SessionStorage(root / "sessions", root / "artifacts", 100, 4096),

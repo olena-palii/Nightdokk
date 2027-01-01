@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, create_model
 
 from nightdokk.adapters.clock import SystemClock
+from nightdokk.adapters.connection import TlsConnection
 from nightdokk.adapters.podman import LocalPodmanNode
 from nightdokk.app.session_host import SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
@@ -31,6 +32,7 @@ def api_schema() -> dict[str, Any]:
             runtime=SessionRuntime(
                 execution=LocalPodmanNode(Path("podman"), UUID(int=0)),
                 providers={},
+                connection=TlsConnection(),
                 storage=SessionStorage(
                     root / "sessions", root / "artifacts", max_events=1, max_stream_bytes=1
                 ),

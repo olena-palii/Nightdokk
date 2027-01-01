@@ -6,6 +6,7 @@ from pydantic import BaseModel, ValidationError
 
 from nightdokk.adapters.providers import TokenCount
 from nightdokk.adapters.providers.lines import parse_line, tag, warning_for
+from nightdokk.core.connection import ConnectionLostEvent
 from nightdokk.core.models import LimitWindow, StopKind
 from nightdokk.core.ports import (
     CompletedEvent,
@@ -60,6 +61,7 @@ _NOTICES = frozenset(
 )
 _SIGNED_OUT = "Failed to authenticate"
 _TOO_MANY_REQUESTS = 429
+_NO_CONNECTION = "connection_failed"
 _SILENT_BLOCKS = frozenset(
     {"text", "thinking", "redacted_thinking", "server_tool_use", "web_search_tool_result"}
 )
@@ -106,6 +108,7 @@ class _Line(BaseModel):
     errors: list[str] | None = None
     result: str | None = None
     api_error_status: int | None = None
+    api_error: str | None = None
     stop_reason: str | None = None
     rate_limit_info: _RateLimitInfo | None = None
 
@@ -165,6 +168,8 @@ def _error_event(result: _Line) -> ProviderEvent:
     status = result.api_error_status
     if result.subtype == "error_max_turns":
         return RetryEvent("turn_limit", text)
+    if status is None and result.api_error == _NO_CONNECTION:
+        return ConnectionLostEvent(text)
     if status == _TOO_MANY_REQUESTS:
         return RateLimitEvent(None)
     if status is not None and 500 <= status < 600:
@@ -219,6 +224,7 @@ def _events(line: str, event: _Line) -> tuple[ProviderEvent, ...]:
 
 class ClaudeProvider:
     api_hosts = frozenset({"api.anthropic.com", "platform.claude.com"})
+    ai_host = "api.anthropic.com"
 
     def __init__(self, binary: str, *, model: str | None = None) -> None:
         self._binary = binary

@@ -52,6 +52,11 @@ describe('the status of a listed run', () => {
     expect(listedStatus(run({ reason: { kind: 'node_unavailable' } }))).toEqual({ lead: null, text: 'Podman is not responding' });
     expect(listedSignal(run({ reason: { kind: 'node_unavailable' } }))).toEqual({ state: 'waiting', label: 'Paused' });
     expect(listedStatus(run({ reason: { kind: 'cancelling' } }))).toEqual({ lead: null, text: 'The agent is being stopped' });
+    for (const state of ['running', 'paused_limit'] as const) {
+      const offline = run({ state, reason: { kind: 'no_connection' } });
+      expect(listedStatus(offline)).toEqual({ lead: null, text: 'Waiting for connection. Continues by itself' });
+      expect(listedSignal(offline)).toEqual({ state: 'waiting', label: 'Paused' });
+    }
     const resume_at = '2026-12-01T09:00:00Z';
     expect(listedStatus(run({ state: 'paused_limit', reason: { kind: 'usage_limit', resume_at } })).lead).toMatch(/^Resumes 1 Dec/);
     expect(listedStatus(run({ state: 'paused_limit', reason: { kind: 'retrying', resume_at, error: 'no answer' } })).text).toBe(

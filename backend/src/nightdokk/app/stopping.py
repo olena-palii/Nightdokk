@@ -9,6 +9,11 @@ class StoppingError(Exception):
         super().__init__("Nightdokk is stopping, so no session can start")
 
 
+class SessionIsClosingError(RuntimeError):
+    def __init__(self) -> None:
+        super().__init__("The session is being closed")
+
+
 class _Depth(local):
     value = 0
 

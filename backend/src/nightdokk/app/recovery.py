@@ -1,6 +1,8 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from nightdokk.core.connection import ConnectionLostEvent, ReconnectingEvent
 from nightdokk.core.models import LimitWindow, Recovery, ResumeProblem, Session
 from nightdokk.core.ports import (
     CompletedEvent,
@@ -10,6 +12,7 @@ from nightdokk.core.ports import (
     RetryEvent,
     ToolCallEvent,
     ToolResultEvent,
+    WarningEvent,
 )
 
 MAX_RETRIES = 3
@@ -18,6 +21,7 @@ RETRY_GROWTH = 3
 MAX_RESUME_RETRIES = 6
 RESUME_DELAY = timedelta(minutes=1)
 RESUME_GROWTH = 2
+MAX_CONNECTION_DELAY = timedelta(minutes=15)
 NODE_CHECK_DELAY = timedelta(seconds=30)
 STOPPED_FROM_OUTSIDE = (130, 137, 143)
 UNKNOWN_RESET = timedelta(hours=5, minutes=1)
@@ -127,9 +131,46 @@ def hold_for_limit(
     return Hold(reset + RESET_MARGIN, session.recovery.validated_copy(limit_reset=reset))
 
 
+def hold_for_connection(session: Session, error: str, now: datetime) -> Hold | Fail:
+    if session.provider_session_id is None:
+        return Fail(error)
+    recovery = session.recovery
+    delay = timedelta()
+    if recovery.lost_connections:
+        growing = RESUME_DELAY * RESUME_GROWTH ** min(recovery.lost_connections - 1, 4)
+        delay = min(growing, MAX_CONNECTION_DELAY)
+    waiting = recovery.validated_copy(
+        lost_connections=recovery.lost_connections + 1,
+        problem=ResumeProblem(kind="no_connection", error=error),
+    )
+    return Hold(now + delay, waiting)
+
+
+def without_connection(session: Session, error: str) -> Session:
+    problem = ResumeProblem(kind="no_connection", error=error)
+    return session.validated_copy(recovery=session.recovery.validated_copy(problem=problem))
+
+
+def follow_reconnects(session: Session, events: Sequence[ProviderEvent]) -> Session:
+    for event in events:
+        if isinstance(event, ReconnectingEvent):
+            return without_connection(session, event.message)
+    problem = session.recovery.problem
+    if problem is None or problem.kind != "no_connection":
+        return session
+    if events and all(isinstance(event, WarningEvent) for event in events):
+        return session
+    return session.validated_copy(recovery=session.recovery.validated_copy(problem=None))
+
+
 def hold_for_event(
-    limits: LimitRepositoryPort, session: Session, event: RateLimitEvent | RetryEvent, now: datetime
+    limits: LimitRepositoryPort,
+    session: Session,
+    event: RateLimitEvent | RetryEvent | ConnectionLostEvent,
+    now: datetime,
 ) -> Hold | Fail:
+    if isinstance(event, ConnectionLostEvent):
+        return hold_for_connection(session, event.message, now)
     if isinstance(event, RetryEvent):
         outcome = hold_for_retry(session.recovery, event, now)
     else:
@@ -143,6 +184,5 @@ def progressed(session: Session, event: ProviderEvent) -> Session:
     recovery = session.recovery
     if not isinstance(event, (ToolCallEvent, ToolResultEvent, CompletedEvent)):
         return session
-    if recovery.retries == 0 and recovery.limit_reset is None:
-        return session
-    return session.validated_copy(recovery=recovery.validated_copy(retries=0, limit_reset=None))
+    fresh = recovery.validated_copy(retries=0, limit_reset=None, lost_connections=0)
+    return session if fresh == recovery else session.validated_copy(recovery=fresh)

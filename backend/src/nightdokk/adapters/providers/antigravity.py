@@ -1,3 +1,4 @@
+import re
 from collections.abc import Mapping
 from pathlib import Path, PurePosixPath
 from typing import Literal
@@ -6,6 +7,7 @@ from pydantic import BaseModel
 
 from nightdokk.adapters.providers import TokenCount
 from nightdokk.adapters.providers.lines import parse_line, warning_for
+from nightdokk.core.connection import ConnectionLostEvent
 from nightdokk.core.models import LimitWindow
 from nightdokk.core.ports import (
     CompletedEvent,
@@ -50,6 +52,24 @@ WORKSPACE_CONFIG = (
     "agents.txt",
 )
 _SILENT_STEPS = frozenset({"user_input", "agent_response", "system_message", "unknown"})
+_NETWORK_ERRORS = (
+    "Bad Gateway",
+    "EOF",
+    "unexpected EOF",
+    "TLS handshake timeout",
+    "connect: connection refused",
+    "connect: network is unreachable",
+    "connect: no route to host",
+    "i/o timeout",
+    "read: connection reset by peer",
+    "write: broken pipe",
+)
+_AGENT_ERROR = "agent executor error: generating and executing: "
+_NO_ANSWER = re.compile(
+    r'doRequest: error sending request: Post "https://[^"\s]+": '
+    r"(?:net/http: |(?:dial|read|write) tcp [0-9a-f.:>\[\]-]+: )?"
+    rf"(?:{'|'.join(map(re.escape, _NETWORK_ERRORS))})"
+)
 _TOOL_STEPS = frozenset({"tool", "subagent"})
 
 
@@ -88,6 +108,12 @@ def _step_events(line: str, step: _Step) -> tuple[ProviderEvent, ...]:
     return (ToolResultEvent(1),)
 
 
+def _error_event(message: str) -> ProviderEvent:
+    if _NO_ANSWER.fullmatch(message.removeprefix(_AGENT_ERROR)):
+        return ConnectionLostEvent(message)
+    return ErrorEvent(message)
+
+
 class AntigravityProvider:
     api_hosts = frozenset(
         {
@@ -97,6 +123,7 @@ class AntigravityProvider:
             "www.googleapis.com",
         }
     )
+    ai_host = "cloudcode-pa.googleapis.com"
 
     def __init__(self, binary: str, *, model: str | None = None) -> None:
         self._binary = binary
@@ -151,7 +178,7 @@ class AntigravityProvider:
             else ()
         )
         if result.status == "ERROR":
-            return (*usage, ErrorEvent(result.error or "Antigravity reported an error"))
+            return (*usage, _error_event(result.error or "Antigravity reported an error"))
         return (*usage, CompletedEvent())
 
     def locked_paths(self) -> tuple[LockedPath, ...]:

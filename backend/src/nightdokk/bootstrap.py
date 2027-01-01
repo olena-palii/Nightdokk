@@ -23,6 +23,7 @@ from nightdokk import __version__
 from nightdokk.adapters import env
 from nightdokk.adapters.clock import SystemClock
 from nightdokk.adapters.code_repository import GitCodeRepository
+from nightdokk.adapters.connection import TlsConnection
 from nightdokk.adapters.env import DatabaseFiles
 from nightdokk.adapters.host import LocalHost, SleepGuard
 from nightdokk.adapters.lan import LinkSocket, NoHomeNetworkError, home_address, when_stdin_closes
@@ -63,10 +64,11 @@ from nightdokk.api.queue import build_queue_router
 from nightdokk.api.routes import build_api_router, create_fastapi_app
 from nightdokk.api.runs import build_runs_router
 from nightdokk.api.sessions import SessionApi, build_sessions_router
-from nightdokk.app.background import BackgroundLoop, Jobs, KeepAwake
+from nightdokk.app.background import BackgroundLoop, Jobs, KeepAwake, KeepChecking
 from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.catalog import CatalogService
 from nightdokk.app.check_logs import read_check_log
+from nightdokk.app.connections import ConnectionWatch
 from nightdokk.app.health import HealthService
 from nightdokk.app.limits import LimitScheduler, QuotaRefresher
 from nightdokk.app.node_gate import NodeGate
@@ -87,10 +89,10 @@ from nightdokk.app.session_host import SessionHost, SessionStorage, in_thread
 from nightdokk.app.session_repositories import SessionRepositories
 from nightdokk.app.session_requests import RequestRepositories, SessionRequests
 from nightdokk.app.sessions import SessionService
+from nightdokk.core.connection import AwakeClockPort, ConnectionPort
 from nightdokk.core.container_load import ContainerLoadPort
 from nightdokk.core.flags import FeatureFlags
 from nightdokk.core.ports import (
-    ClockPort,
     DuplicateProjectNameError,
     ExecutionNodePort,
     PageVersionReader,
@@ -117,9 +119,10 @@ _CODE_FOLDER = Path(__file__).resolve().parents[3]
 class SessionRuntime:
     execution: ExecutionNodePort
     providers: Mapping[str, ProviderPort]
+    connection: ConnectionPort
     storage: SessionStorage
     image: str
-    clock: ClockPort
+    clock: AwakeClockPort
     home: Path
     code: Path | None = None
     update_command: installation.UpdateCommand | None = None
@@ -138,7 +141,10 @@ _FIRST_RECOVERY_SECONDS = 10
 
 
 def _lifespan(
-    database: Database, service: SessionService, jobs: BackgroundLoop, awake: KeepAwake
+    database: Database,
+    service: SessionService,
+    jobs: BackgroundLoop,
+    beside: tuple[KeepAwake | KeepChecking, ...],
 ) -> Lifespan[FastAPI]:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
@@ -146,8 +152,9 @@ def _lifespan(
         stopped, tried_to_recover = Event(), Event()
         thread = Thread(target=jobs.run, args=(stopped, tried_to_recover), daemon=True)
         thread.start()
-        guard = Thread(target=awake.run, args=(stopped,), daemon=True)
-        guard.start()
+        guards = [Thread(target=loop.run, args=(stopped,), daemon=True) for loop in beside]
+        for guard in guards:
+            guard.start()
         await asyncio.to_thread(tried_to_recover.wait, _FIRST_RECOVERY_SECONDS)
         try:
             yield
@@ -156,7 +163,8 @@ def _lifespan(
             stopped.set()
             if not await asyncio.to_thread(service.starts.wait):
                 _logger.warning("Sessions were still being prepared when the stop deadline passed")
-            await asyncio.to_thread(guard.join)
+            for guard in guards:
+                await asyncio.to_thread(guard.join)
             database.close()
 
     return lifespan
@@ -185,12 +193,16 @@ def _compose(
 ) -> tuple[FastAPI, SessionService]:
     db = _migrated(database)
     clock = runtime.clock
+    nodes = SqliteNodeRepository(db)
     node_id = register_local_node(db, clock.now())
     for directory in (runtime.storage.workspaces, runtime.storage.artifacts):
         directory.mkdir(parents=True, exist_ok=True)
     projects = SqliteProjectRepository(db)
     execution = NodeGate(runtime.execution)
-    host = SessionHost(execution, GitVcsAdapter(git_binary), clock, runtime.storage, in_thread)
+    connections = ConnectionWatch(runtime.connection, runtime.providers, clock, in_thread)
+    host = SessionHost(
+        execution, GitVcsAdapter(git_binary), clock, runtime.storage, in_thread, connections
+    )
     limits = SqliteLimitRepository(db)
     sessions = SqliteSessionRepository(db)
     usage = SqliteTokenUsageRepository(db)
@@ -210,7 +222,6 @@ def _compose(
         image=runtime.image,
     )
     snapshots = SqliteSnapshotRepository(db)
-    nodes = SqliteNodeRepository(db)
     branches = BranchFetcher(repositories=repositories, host=host, environment=os.environ)
     reconciler = StartupReconciler(service, execution)
     home = runtime.home.resolve()
@@ -239,7 +250,6 @@ def _compose(
         policy=RetentionPolicy(backups=database.backups),
     )
     node = NodeWatch(execution, Heartbeat(nodes, node_id, runtime.execution, clock))
-
     checks = local_checks.build(
         db,
         local_checks.CheckWiring(host, service.starts, runtime.image, node_id, home),
@@ -276,10 +286,11 @@ def _compose(
         build_limits_router(catalog),
         build_nodes_router(catalog),
     ]
+    beside = (KeepAwake(sessions, node, runtime.keep_awake), KeepChecking(service, connections))
     app = create_fastapi_app(
         __version__,
         routers,
-        lifespan=_lifespan(db, service, jobs, KeepAwake(sessions, node, runtime.keep_awake)),
+        lifespan=_lifespan(db, service, jobs, beside),
     )
     analytics.install(app, db)
     issues.install(app, db, clock)
@@ -350,16 +361,13 @@ def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, Se
         database=database,
         git_binary=Path(git_binary),
         runtime=SessionRuntime(
-            execution=LocalPodmanNode(
-                podman,
-                instance_id,
-                limits=limits,
-            ),
+            execution=LocalPodmanNode(podman, instance_id, limits=limits),
             providers={
                 "claude": ClaudeProvider("claude"),
                 "codex": CodexProvider("codex"),
                 "antigravity": AntigravityProvider("agy"),
             },
+            connection=TlsConnection(),
             storage=SessionStorage(
                 database_path.parent / "sessions",
                 database_path.parent / "artifacts",
