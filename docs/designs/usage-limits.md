@@ -59,7 +59,7 @@ For Claude this worked before. The session waits until one minute after the rese
 
 - **Codex** says "You've hit your usage limit" without an exact reset. Before, that failed the run. Now Nightdokk asks Codex for its limits at once and waits for the reset it names. Until the reset is known, the session tries once an hour.
 - **Old numbers never hold a run.** A number that Nightdokk asked for counts for 2 hours, for queued and for paused runs. A refusal counts until its reset. The footer keeps showing an old 0% until its reset, because that is the last thing that is known.
-- **A queued run says why it waits,** and until when if that is known, in the place where "Waits for a free place" stands.
+- **A queued run says why it waits,** and until when if that is known: the reset, or the end of the 2 minutes after an overload. It says so in the place where "Waits for a free place" stands.
 
 ### An overload
 

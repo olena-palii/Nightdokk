@@ -84,6 +84,7 @@ describe('a queued run', () => {
     expect(limit.text).toBe('Waits for a usage limit to reset');
     expect(status('usage_limit')).toEqual({ lead: null, text: 'Paused runs continue first' });
     expect(status('overloaded').text).toBe('The AI is overloaded. Starts by itself');
+    expect(status('overloaded', '2026-12-01T09:00:00Z').lead).toMatch(/^Starts after 1 Dec/);
     expect(status('disk_full').text).toBe('Not enough space');
   });
 
