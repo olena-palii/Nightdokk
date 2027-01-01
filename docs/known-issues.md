@@ -36,6 +36,9 @@ Last checked against the code: 2026-12-22.
 | Check logs under `artifacts/checks/` are never removed. | `features/local_checks/service.py` | – |
 | A check set that keeps ending without a verdict, such as code in the commit that kills the check shell, runs again every 10 minutes with no limit, and its run stays `running` with no session and nothing to cancel, and the hourly container cleanup can remove a check container before its exit code is read, which also costs a rerun. | `features/local_checks/service.py`, `app/containers.py` | – |
 | A run that returns from `waiting_input` (approval or an answer) or `paused_limit` continues at once, so the number of working runs can be above `MAX_WORKING_RUNS` until others finish; the limit holds back only new starts. The limit counts runs, not what a run's container uses. | `app/orchestrator_runner.py`, `core/run_capacity.py` | `limit-settings`, `resource-usage` |
+| The Agents page says `Waits for a free place` also for a run that a shared problem holds in the queue. The real reason is only in `GET /api/queue`. | `frontend/src/domain/listedRuns.ts` | – |
+| A provider that is signed out fails all its queued runs one after the other, because Nightdokk can only see it when an agent fails. | `app/queue_gate.py` | – |
+| A usage limit that was lifted early holds the queue until its first reset time. | `core/queue_holds.py` | – |
 | The same request to start a run, sent twice, starts two runs, for example when the connection breaks before the answer and you press Start again. `POST /api/runs` takes no id from the sender by which it could recognise the repeat. | `api/runs.py`, `app/run_starts.py` | – |
 | A `queued` run cannot be cancelled: the only cancel goes through a session, and a queued run has none, so it starts when a place is free. | `core/run_stages.py` | `run-cancel` |
 

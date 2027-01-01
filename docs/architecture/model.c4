@@ -165,6 +165,18 @@ model {
             file 'backend/src/nightdokk/app/orchestrator_runner.py'
           }
         }
+        queueGate = module 'QueueGate' {
+          description 'Says which shared problem, such as a usage limit or a full disk, holds the queued runs'
+          metadata {
+            file 'backend/src/nightdokk/app/queue_gate.py'
+          }
+        }
+        stepArtifacts = module 'Step artifacts' {
+          description 'Copies the files a step handed over into the next step\'s folder, without following links'
+          metadata {
+            file 'backend/src/nightdokk/app/step_artifacts.py'
+          }
+        }
         runProfiles = module 'Run profiles' {
           description 'Reads the stored profile of a workflow run'
           metadata {
@@ -608,6 +620,7 @@ model {
   control.services.runner -[uses]-> control.core.ports 'uses'
   control.services.reconciler -[uses]-> control.core.ports 'uses'
   control.services.nodeGate -[uses]-> control.core.ports 'uses'
+  control.services.queueGate -[uses]-> control.core.ports 'reads limits through'
   control.services.containers -[uses]-> control.core.ports 'uses'
   control.services.limits -[uses]-> control.core.ports 'uses'
   control.services.retention -[uses]-> control.core.ports 'uses'

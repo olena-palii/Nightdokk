@@ -62,12 +62,16 @@ class FakeExecutionNode:
         self.blocked: NetworkBlockedPayload | None = None
         self.disk_full = False
         self.available = True
+        self.image_missing = False
         self.running: bool | None = None
         self.exited: set[str] = set()
         self.interrupt = False
 
     def is_available(self) -> bool:
         return self.available
+
+    def has_image(self, image: str) -> bool:
+        return not self.image_missing
 
     def _require_podman(self) -> None:
         if not self.available:

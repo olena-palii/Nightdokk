@@ -81,6 +81,9 @@ _START_WITH_XVFB = (
 )
 
 
+_ONLY_BUILT_HERE = "localhost/"
+
+
 def image_is_old(podman: Path, image: str, label: str) -> bool:
     labels = '{{range $name, $value := .Labels}}{{$name}}={{$value}}{{"\\n"}}{{end}}'
     try:
@@ -427,6 +430,11 @@ class LocalPodmanNode:
 
     def is_available(self) -> bool:
         return self._commands.answers((self._binary, "ps", "--quiet", "--last", "1"))
+
+    def has_image(self, image: str) -> bool:
+        if not image.startswith(_ONLY_BUILT_HERE):
+            return True
+        return self._commands.answers((self._binary, "image", "exists", image))
 
     def _listed(self) -> list[_Listed]:
         label = f"label={self._instance_label}"

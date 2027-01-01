@@ -13,7 +13,7 @@ from functools import partial
 from pathlib import Path
 from threading import Event, Thread
 from types import FrameType
-from uuid import NAMESPACE_URL, UUID, uuid5
+from uuid import NAMESPACE_URL, uuid5
 
 import uvicorn
 from fastapi import FastAPI
@@ -33,6 +33,7 @@ from nightdokk.adapters.sqlite.catalog import (
     SqliteNodeRepository,
     SqliteProjectRepository,
     SqliteSnapshotRepository,
+    register_local_node,
 )
 from nightdokk.adapters.sqlite.database import Database, lock_database
 from nightdokk.adapters.sqlite.known_database import (
@@ -58,6 +59,7 @@ from nightdokk.api.limits import build_limits_router
 from nightdokk.api.nodes import build_nodes_router
 from nightdokk.api.orchestrators import OrchestratorApi, build_orchestrators_router
 from nightdokk.api.projects import build_projects_router
+from nightdokk.api.queue import build_queue_router
 from nightdokk.api.routes import build_api_router, create_fastapi_app
 from nightdokk.api.runs import build_runs_router
 from nightdokk.api.sessions import SessionApi, build_sessions_router
@@ -76,6 +78,7 @@ from nightdokk.app.orchestrator_runner import (
     StepHooks,
 )
 from nightdokk.app.projects import InvalidProjectPathError, ProjectService
+from nightdokk.app.queue_gate import QueueGate
 from nightdokk.app.reconciler import StartupReconciler
 from nightdokk.app.retention import RetentionPolicy, RetentionService
 from nightdokk.app.run_starts import RunStarter
@@ -167,20 +170,6 @@ def _lifespan(
     return lifespan
 
 
-def _register_local_node(database: Database, clock: ClockPort) -> UUID:
-    node_id = uuid5(NAMESPACE_URL, "nightdokk:local-execution-node")
-    with database.write() as conn:
-        conn.execute(
-            """
-            INSERT INTO nodes (id, name, transport, capabilities_json, status, created_at)
-            VALUES (?, 'local', 'local', '["cpu","xvfb"]', 'online', ?)
-            ON CONFLICT(id) DO NOTHING
-            """,
-            (str(node_id), clock.now().isoformat()),
-        )
-    return node_id
-
-
 def _register_home(projects: ProjectService, home: Path) -> None:
     try:
         projects.ensure_project("Nightdokk", home)
@@ -204,7 +193,7 @@ def _compose(
 ) -> tuple[FastAPI, SessionService]:
     db = _migrated(database)
     clock = runtime.clock
-    node_id = _register_local_node(db, clock)
+    node_id = register_local_node(db, clock.now())
     for directory in (runtime.storage.workspaces, runtime.storage.artifacts):
         directory.mkdir(parents=True, exist_ok=True)
     projects = SqliteProjectRepository(db)
@@ -242,7 +231,11 @@ def _compose(
             nodes=nodes,
         ),
         sessions=service,
-        placement=Placement(node_id, MAX_WORKING_RUNS),
+        placement=Placement(
+            node_id,
+            MAX_WORKING_RUNS,
+            QueueGate(host, sessions, limits, runtime.image),
+        ),
         hooks=StepHooks(
             branches.fetch_once,
             local_checks.log_reader(host.storage.artifacts),
@@ -291,6 +284,7 @@ def _compose(
         build_orchestrators_router(OrchestratorApi(workflows, flags)),
         build_sessions_router(SessionApi(service, requests, runs)),
         build_runs_router(runs, starter, workflows),
+        build_queue_router(lambda: () if node.down else runner.queue_holds),
         build_limits_router(catalog),
         build_nodes_router(catalog),
     ]
