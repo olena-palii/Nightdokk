@@ -265,3 +265,14 @@ CREATE TABLE "token_usage" (
 );
 
 CREATE INDEX token_usage_by_session ON token_usage (session_id);
+
+CREATE TABLE usage_totals (
+    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    conversation_id TEXT NOT NULL,
+    total_of TEXT NOT NULL,
+    input_tokens INTEGER NOT NULL,
+    output_tokens INTEGER NOT NULL,
+    cache_read_tokens INTEGER NOT NULL,
+    cache_write_tokens INTEGER NOT NULL,
+    PRIMARY KEY (session_id, conversation_id, total_of)
+);
