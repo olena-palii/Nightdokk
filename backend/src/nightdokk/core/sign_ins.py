@@ -1,5 +1,6 @@
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import datetime
+from enum import StrEnum
 from typing import Literal, Protocol
 from uuid import UUID
 
@@ -34,6 +35,12 @@ class SignIn(DomainModel):
         return not self.is_signed_out or self.signed_in_at > self.shown_by
 
 
+class StartAnswer(StrEnum):
+    MAY_START = "may_start"
+    NEEDS_SIGN_IN = "needs_sign_in"
+    AFTER_THE_TRY = "after_the_try"
+
+
 class SignInRepositoryPort(Protocol):
     def get_sign_in(self, provider: str) -> SignIn: ...
 
@@ -45,7 +52,9 @@ class SignInRepositoryPort(Protocol):
 
     def note_sign_in(self, provider: str) -> None: ...
 
-    def claim_try(self, provider: str, session_id: UUID, now: datetime) -> bool: ...
+    def answer_start(
+        self, provider: str, session_id: UUID | None, now: Callable[[], datetime]
+    ) -> StartAnswer: ...
 
 
 def shown_sign_in(events: Iterable[ProviderEvent]) -> bool | None:
