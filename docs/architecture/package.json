@@ -1,7 +1,7 @@
 {
   "name": "nightdokk-architecture",
   "private": true,
-  "license": "Apache-2.0",
+  "license": "MIT",
   "scripts": {
     "start": "likec4 start",
     "check": "likec4 validate",
