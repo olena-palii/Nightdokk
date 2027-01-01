@@ -18,7 +18,7 @@ const PLAN = [
   ['B', 'adapters/providers/.*', 'properties/test_adapters_providers_.*|test_providers|test_learned_reset'],
   [
     'C',
-    'adapters/sqlite/.*',
+    'adapters/sqlite/(?!update_state\\.).*',
     'properties/test_adapters_sqlite_.*|test_sqlite_repositories|test_usage_totals|test_archive|test_default_backups',
   ],
   [
@@ -49,7 +49,7 @@ const PLAN = [
   ],
   [
     'U',
-    'features/(updates|update_try|installation|doctor|doctor_database)/.*|adapters/(clock|connection|env|lan|update_command|web_build|__init__)',
+    'features/(updates|update_try|installation|doctor|doctor_database)/.*|adapters/(clock|connection|env|lan|update_command|web_build|__init__|sqlite/update_state)',
     'properties/test_features_(updates|installation)_.*|test_update.*|test_doctor',
   ],
 ].map(([stream, sources, tests]) => [stream, new RegExp(`^(${SOURCE}(${sources})\\.(py|sql)|${TESTS}(${tests})\\.py)$`)]);
