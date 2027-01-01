@@ -1,3 +1,5 @@
+import { HomeView } from '@/features/home/HomeView';
+import type { HomeTarget } from '@/features/home/homeLists';
 import type { ReactNode } from 'react';
 import { Library } from '@/features/library/Library';
 import { StagesView } from '@/features/stages/StagesView';
@@ -338,6 +340,7 @@ const PAGES: { [P in Page]: (props: PageProps<P>) => ReactNode } = {
   task: BoardTaskPage,
   notes: NotesPage,
   designs: DesignsPage,
+  home: HomePage,
   experiments: ExperimentsPage,
   issues: IssuesPage,
   'blind-tests': BlindTestsPage,
@@ -345,6 +348,23 @@ const PAGES: { [P in Page]: (props: PageProps<P>) => ReactNode } = {
     <SettingsView section={route.section} onSection={(section) => nav.replace({ page: 'settings', section })} />
   ),
 };
+
+function homeRoute(target: HomeTarget): PrototypeRoute {
+  switch (target.kind) {
+    case 'task':
+      return { page: 'task', taskId: target.taskId };
+    case 'run':
+      return { page: 'run', runId: target.runId, tab: target.tab };
+    case 'design':
+      return { page: 'designs', designId: target.designId };
+    case 'questions':
+      return { page: 'manager', managerId: target.managerId, tab: 'questions' };
+  }
+}
+
+function HomePage({ nav: { navigate } }: PageProps<'home'>) {
+  return <HomeView onOpen={(target) => navigate(homeRoute(target))} />;
+}
 
 function PageOf<P extends Page>({ page, route, nav }: PageProps<P> & { page: P }) {
   const Component: (props: PageProps<P>) => ReactNode = PAGES[page];

@@ -31,6 +31,7 @@ export function sessionsRoute(tab: SessionTab, runId: string | null = null): Ext
 }
 
 export type PrototypeRoute =
+  | { page: 'home' }
   | { page: 'agents'; tab: AgentTab; runId: string | null; detailTab: DetailTab }
   | { page: 'sessions'; tab: SessionTab; runId: string | null; detailTab: DetailTab }
   | { page: 'run'; runId: string; tab: DetailTab | null }
@@ -93,6 +94,7 @@ function openedManager([tab, proofId]: RouteParts): { tab: ManagerTab; proofId?:
 }
 
 const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
+  ['home', () => ({ page: 'home' })],
   [
     'agents',
     ([a, b, c, d]) => {
@@ -191,6 +193,7 @@ function runListParts(route: RouteOf<'agents' | 'sessions'>): (string | null)[] 
 }
 
 const routeFormatters: { [P in PrototypeRoute['page']]: (route: RouteOf<P>) => (string | null)[] } = {
+  home: () => ['home'],
   agents: (route) => ['agents', ...runListParts(route)],
   sessions: (route) => ['sessions', ...runListParts(route)],
   run: (route) => ['run', route.runId, route.tab],
@@ -269,6 +272,7 @@ export function parentRoute(route: PrototypeRoute): PrototypeRoute {
 }
 
 const PAGE_LABELS: Record<Exclude<PrototypeRoute['page'], 'issues'>, string> = {
+  home: 'Home',
   agents: 'Agents',
   sessions: 'Sessions',
   run: 'Run',

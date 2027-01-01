@@ -27,12 +27,15 @@ class RemoteAccessWiring:
     port: int = _USUAL_PORT
     pause: Callable[[float], Awaitable[None]] = asyncio.sleep
     newer_pages: Callable[[], Path | None] = lambda: None
+    built_site: Path | None = None
 
 
 def install(app: FastAPI, database: Database, wiring: RemoteAccessWiring) -> None:
     store = SqliteRemoteAccessStore(database)
     registry = DeviceRegistry(wiring.clock, LINK_LIFETIME, store)
-    network = HomeNetwork(wiring.home_address, wiring.build_site, wiring.port, wiring.newer_pages)
+    network = HomeNetwork(
+        wiring.home_address, wiring.build_site, wiring.port, wiring.newer_pages, wiring.built_site
+    )
     site = HomeNetworkSite(app, registry, network)
     service = RemoteAccessService(registry, site, store, wiring.clock)
     app.include_router(build_remote_access_router(service))

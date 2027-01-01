@@ -68,6 +68,7 @@ function families(route: PrototypeRoute, counts: NavCounts): NavGroup[] {
     {
       title: 'Notes',
       items: [
+        { page: 'home', label: 'Home', route: { page: 'home' }, active: route.page === 'home' },
         {
           page: 'designs',
           label: 'Designs',

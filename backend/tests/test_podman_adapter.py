@@ -93,10 +93,11 @@ class FakePodman:
         return PodmanCommands(self, self.follow, converse=self.converse)
 
 
-def _node(fake: FakePodman, limits: PodmanLimits = NO_DISK_GUARD) -> LocalPodmanNode:
-    return LocalPodmanNode(
-        Path("/configured/podman"), INSTANCE, limits=limits, commands=fake.commands()
-    )
+def _node(
+    fake: FakePodman, limits: PodmanLimits = NO_DISK_GUARD, *, selinux: bool = False
+) -> LocalPodmanNode:
+    commands = replace(fake.commands(), selinux=selinux)
+    return LocalPodmanNode(Path("/configured/podman"), INSTANCE, limits=limits, commands=commands)
 
 
 def _spec(path: Path) -> ContainerSpec:
@@ -899,6 +900,29 @@ def test_locked_paths_are_written_beside_the_workspace_and_mounted_read_only(
     )
     assert sources[0].read_text(encoding="utf-8") == "{}"
     assert sources[1].is_dir() and not any(sources[1].iterdir())
+
+
+def test_on_a_computer_with_selinux_each_folder_is_relabeled_for_its_container(
+    tmp_path: Path,
+) -> None:
+    fake = FakePodman()
+    fake.responses["create"] = "container\n"
+    workspace, artifacts = tmp_path / "run" / "workspace", tmp_path / "artifacts"
+    workspace.mkdir(parents=True)
+    artifacts.mkdir()
+    hooks = ReadOnlyFile(PurePosixPath("/home/agent/.gemini/config/hooks.json"), "{}")
+    spec = replace(_spec(workspace), artifacts=artifacts, locked=(hooks,))
+
+    _node(fake, selinux=True).start_container(spec)
+
+    create = fake.calls[-2]
+    volumes = [create[index + 1] for index, part in enumerate(create) if part == "--volume"]
+    assert volumes == [
+        f"{workspace.resolve()}:/workspace:Z",
+        f"{artifacts.resolve()}:/artifacts:Z",
+    ]
+    [locked] = [part for part in create if part.startswith("type=bind,")]
+    assert locked.endswith("dst=/home/agent/.gemini/config/hooks.json,ro,relabel=private")
 
 
 @pytest.mark.parametrize(
