@@ -28,6 +28,7 @@ _ON_GITHUB = {
 }
 
 _ON_GITHUB_SETTINGS = (
+    "advice.graftFileDeprecated=false",
     "core.hooksPath=/dev/null",
     "credential.helper=",
     "credential.https://github.com.helper=!gh auth git-credential",
