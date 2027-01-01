@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, NoAnswerError } from '@/api/client';
 import { keepFresh } from './keepFresh';
-import { onSilence } from './silence';
+import { noteAnswer, onSilence } from './silence';
 
 const never = (signal: AbortSignal) =>
   new Promise<never>((_resolve, reject) => {
@@ -54,10 +54,24 @@ describe('a request without an answer', () => {
 
   it('is not reported after the reader has left', async () => {
     vi.spyOn(api, 'health').mockImplementation(never);
-    const { problems, leave } = readWithoutAnswer();
+    const { problems, silences, leave } = readWithoutAnswer();
+    const other = vi.fn();
+    const stopListening = onSilence(other);
     await vi.advanceTimersByTimeAsync(9_000);
     leave();
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(problems).toEqual([]);
+    expect([problems, silences.mock.calls, other.mock.calls]).toEqual([[], [], []]);
+    stopListening();
+  });
+
+  it('is no silence when Nightdokk answered someone else after the question', async () => {
+    vi.spyOn(api, 'health').mockImplementation(never);
+    const { problems, silences, leave } = readWithoutAnswer();
+    await vi.advanceTimersByTimeAsync(9_000);
+    noteAnswer();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(problems).toEqual([new Error('The answer took too long or was cut off')]);
+    expect(silences).not.toHaveBeenCalled();
+    leave();
   });
 });

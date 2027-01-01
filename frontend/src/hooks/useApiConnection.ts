@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, NoAnswerError } from '@/api/client';
 import type { ConnectionStore } from '@/store/connection';
 import { keepFresh, readAllAgain } from './keepFresh';
-import { onSilence } from './silence';
+import { noteAnswer, onSilence } from './silence';
 
 const POLL_MS = 5_000;
 const SILENT_POLL_MS = 2_000;
@@ -15,16 +15,17 @@ export function useApiConnection(): ConnectionStore {
   useEffect(() => {
     if (wasSilent.current && !isSilent) readAllAgain();
     wasSilent.current = isSilent;
-    const answers = () => setSilentSince(null);
-    const isSilentNow = () => setSilentSince((since) => since ?? Date.now());
-    const stopListening = onSilence(isSilentNow);
+    const answers = () => {
+      noteAnswer();
+      setSilentSince(null);
+    };
+    const stopListening = onSilence(() => setSilentSince((since) => since ?? Date.now()));
     const fresh = keepFresh({
       read: api.health,
       everyMs: isSilent ? SILENT_POLL_MS : POLL_MS,
       onData: answers,
       onProblem: (error) => {
-        if (error instanceof NoAnswerError) isSilentNow();
-        else answers();
+        if (!(error instanceof NoAnswerError)) answers();
       },
       explain: (problem) => problem,
     });

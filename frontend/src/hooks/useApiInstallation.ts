@@ -7,8 +7,8 @@ import {
   afterPressAnswer,
   afterRefusal,
   afterSilence,
-  goesOn,
   isStarting,
+  isUnderWay,
   needsReload,
   NOTHING_READ,
   viewOf,
@@ -40,14 +40,16 @@ export function useApiInstallation(shown: boolean, version: UpdatesStore['versio
   const [lastRead, setLastRead] = useState<Installation | null>(null);
   const source = useRef<FreshData | null>(null);
   const presses = useRef(0);
-  const watched = shown || isStarting(reading) || goesOn(viewOf(reading));
+  const [otherRuns, setOtherRuns] = useState(false);
+  const goesOn = isStarting(reading) || (reading.last !== null && isUnderWay(reading.last));
+  const watched = shown || goesOn || otherRuns;
 
   useEffect(() => {
     if (version.status !== 'ready') return;
     const { commit } = version.value;
     firstCommit.current ??= commit;
-    if (!shown && !isSameOrUnknown(firstCommit.current, commit)) window.location.reload();
-  }, [version, shown]);
+    setOtherRuns(!isSameOrUnknown(firstCommit.current, commit));
+  }, [version]);
 
   const show = useCallback((installation: Installation) => {
     firstCommit.current ??= installation.running_commit;
