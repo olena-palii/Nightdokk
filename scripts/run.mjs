@@ -20,6 +20,7 @@ const HERE = '--here';
 const IF_NEEDED = '--if-needed';
 const OWN_CODE = `To run the code of this checkout instead: npm start -- ${HERE}`;
 const STOP_SECONDS = 60;
+const OLDEST_NPM = 10;
 const SECOND_CTRL_C_MS = 1_000;
 const STOP_MS = STOP_SECONDS * 1000 + 10_000;
 
@@ -165,8 +166,19 @@ function runAuthStatus() {
   }
 }
 
+function refuseOldNpm(npmCmd) {
+  const version = spawnSync(npmCmd, ['--version'], { encoding: 'utf8' }).stdout?.trim();
+  if (!version || parseInt(version, 10) >= OLDEST_NPM) return;
+  console.error(
+    `npm ${version} is too old: Nightdokk needs npm ${OLDEST_NPM} or newer. ` +
+      'Install a current Node.js from https://nodejs.org, then run npm run setup again.',
+  );
+  process.exit(1);
+}
+
 function runSetup() {
   const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+  refuseOldNpm(npmCmd);
   runSyncOrExit('uv', ['--directory', 'backend', 'sync', '--frozen']);
   runSyncOrExit(npmCmd, ['--prefix', 'frontend', 'install']);
   runSyncOrExit(npmCmd, ['--prefix', 'docs/architecture', 'ci']);
