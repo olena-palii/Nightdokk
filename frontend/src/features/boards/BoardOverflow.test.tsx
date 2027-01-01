@@ -75,6 +75,6 @@ it('pins the selected board first and remembers it across navigation', () => {
   render(view);
   expect(screen.getAllByRole('tab')[0]).toHaveTextContent('Statement Importer');
   chooseAction('Unpin board');
-  expect(screen.getAllByRole('tab')[0]).toHaveTextContent('Prototype Refactor');
+  expect(screen.getAllByRole('tab')[0]).toHaveTextContent('Small tasks · Nightdokk');
   sessionStorage.removeItem('nightdokk:pinned-boards');
 });

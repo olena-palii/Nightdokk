@@ -3,6 +3,7 @@ import type { Board, BoardColumn, BoardTask, Story, Ticket } from '@/domain/type
 import { EmptyState, Panel } from '@/ui';
 import type { useBoardCards } from '@/features/board-cards/useBoardCards';
 import { FlatColumns } from '@/features/board-layouts/FlatColumns';
+import { doneLongAgo } from '@/features/board-layouts/olderDone';
 import { StoryGrid } from '@/features/board-layouts/StoryGrid';
 import type { LanesProps, ParentOf } from '@/features/board-layouts/layout';
 import { BoardList } from '@/features/board-list/BoardList';
@@ -45,13 +46,23 @@ export function BoardTasks({ board, view, stories, parentOf, laneOf, getCardProp
   }
   const renderCard = (task: BoardTask, parent?: Ticket) => <TaskCard key={task.id} parent={parent} {...getCardProps(task)} />;
   const { visibleTasks, tasksInColumn, columnDropProps } = props;
+  const columns = () => (
+    <FlatColumns
+      key={board.id}
+      {...{ visibleTasks, parentOf, tasksInColumn, columnDropProps, renderCard }}
+      isOlder={board.small && !props.filtering ? doneLongAgo : undefined}
+    />
+  );
   const views: Record<BoardView, () => ReactNode> = {
-    story: () => (
-      <StoryGrid stories={stories} parentOf={parentOf} laneOf={laneOf} onOpenStory={onOpenStory} renderCard={renderCard} {...props} />
-    ),
+    story: () =>
+      board.small && stories.length === 0 ? (
+        columns()
+      ) : (
+        <StoryGrid stories={stories} parentOf={parentOf} laneOf={laneOf} onOpenStory={onOpenStory} renderCard={renderCard} {...props} />
+      ),
     priority: () => <PriorityGrid parentOf={parentOf} renderCard={renderCard} {...props} />,
     blocks: () => <BlocksGrid parentOf={parentOf} renderCard={renderCard} {...props} />,
-    status: () => <FlatColumns {...{ visibleTasks, parentOf, tasksInColumn, columnDropProps, renderCard }} />,
+    status: columns,
     list: () => <BoardList {...{ visibleTasks, parentOf, tasksInColumn, getCardProps }} />,
     timeline: () => <BoardTimeline items={visibleTasks.map(getCardProps).filter(isPlanned)} itemOf={getCardProps} />,
   };

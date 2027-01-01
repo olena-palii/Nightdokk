@@ -124,14 +124,14 @@ export function ActiveBoardTabs({
         activeBoardId={activeBoard.id}
         archivedCount={archivedBoards.length}
         showArchived={showArchived}
-        canArchiveActive={!activeBoard.archived && !(manager && isLastActive(managers, manager))}
+        canArchiveActive={!activeBoard.archived && !activeBoard.small && !(manager && isLastActive(managers, manager))}
         notifications={notificationsByBoardId}
         onSelect={onSelectBoard}
         onAdd={(name) => {
           const newId = addBoard(activeBoard.projectId, name);
           onSelectBoard(newId);
         }}
-        onAddManager={manager || activeBoard.archived ? undefined : () => openDialog('manager')}
+        onAddManager={manager || activeBoard.archived || activeBoard.small ? undefined : () => openDialog('manager')}
         onArchiveActive={() => openDialog('archive')}
         onToggleArchived={onToggleArchived}
       />

@@ -365,13 +365,7 @@ export interface InboxItem {
 export const boardColumns = ['backlog', 'ready', 'doing', 'review', 'done'] as const;
 export type BoardColumn = (typeof boardColumns)[number];
 
-export interface Board {
-  id: string;
-  key: string;
-  projectId: string;
-  name: string;
-  archived?: boolean;
-}
+export type { Board } from './board';
 
 export interface DescriptionVersion {
   text: string;
