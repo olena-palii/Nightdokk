@@ -4,10 +4,10 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { INITIAL_NOTES } from '@/mocks/mockData';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { ReadingModeProvider, useReadingModeState } from '@/features/focus-mode/readingMode';
-import { KnowledgeView } from './KnowledgeView';
+import { NotesView } from './NotesView';
 
 function Frame({ children }: { children: ReactNode }) {
-  return <ReadingModeProvider value={useReadingModeState('knowledge')}>{children}</ReadingModeProvider>;
+  return <ReadingModeProvider value={useReadingModeState('notes')}>{children}</ReadingModeProvider>;
 }
 
 function Harness({ initialNoteId = null, onSelect }: { initialNoteId?: string | null; onSelect?: (id: string) => void }) {
@@ -19,16 +19,16 @@ function Harness({ initialNoteId = null, onSelect }: { initialNoteId?: string | 
   return (
     <PrototypeStoreProvider>
       <Frame>
-        <KnowledgeView noteId={noteId} onSelectNote={select} onOpenRun={() => {}} />
+        <NotesView noteId={noteId} onSelectNote={select} onOpenRun={() => {}} />
       </Frame>
     </PrototypeStoreProvider>
   );
 }
 
 const notePage = () => screen.getByRole('region', { name: 'Note page' });
-const vault = () => screen.getByRole('navigation', { name: 'Knowledge contents' });
+const vault = () => screen.getByRole('navigation', { name: 'Notes contents' });
 
-describe('KnowledgeView', () => {
+describe('NotesView', () => {
   it('ends the note with the Obsidian link and keeps the attached runs outside it', () => {
     render(<Harness initialNoteId="note-5" />);
     const article = screen.getByRole('article');
@@ -44,7 +44,7 @@ describe('KnowledgeView', () => {
     const folders = within(vault())
       .getAllByRole('button', { expanded: false })
       .map((button) => button.textContent);
-    expect(folders).toEqual(['Discovery', 'Notes', 'Projects']);
+    expect(folders).toEqual(['Discovery', 'Notes']);
     expect(within(vault()).getByRole('button', { name: 'Dictionary', expanded: true })).toBeInTheDocument();
     expect(within(vault()).getByRole('button', { name: 'Hill climbing' })).toHaveAttribute('aria-current', 'true');
     expect(within(vault()).queryByText('_templates')).toBeNull();
@@ -122,10 +122,10 @@ describe('KnowledgeView', () => {
   });
 
   it('renders the body after the front matter as Markdown', () => {
-    render(<Harness initialNoteId="note-1" />);
-    const detail = screen.getByRole('article', { name: 'Feature-Flag Boundaries for Prototype UI' });
-    expect(within(detail).getByText('Projects/Nightdokk/feature-flag-boundaries.md')).toBeInTheDocument();
-    expect(within(detail).getByRole('heading', { name: 'Feature-Flag Boundaries' })).toBeInTheDocument();
+    render(<Harness initialNoteId="note-3" />);
+    const detail = screen.getByRole('article', { name: 'Give your agent a goal, and let it be creative' });
+    expect(within(detail).getByText('Discovery/give-your-agent-a-goal.md')).toBeInTheDocument();
+    expect(within(detail).getByRole('heading', { name: 'Key points' })).toBeInTheDocument();
   });
 
   it('opens a new note', () => {

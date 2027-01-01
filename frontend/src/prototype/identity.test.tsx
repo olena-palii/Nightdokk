@@ -15,7 +15,7 @@ const MAP_ENTRIES: Record<string, WorkspacePage> = {
   Boards: 'boards',
   Issues: 'issues',
   Statistics: 'statistics',
-  Knowledge: 'knowledge',
+  Notes: 'notes',
   Designs: 'designs',
   Experiments: 'experiments',
   Prevention: 'prevention',
@@ -24,7 +24,7 @@ const MAP_ENTRIES: Record<string, WorkspacePage> = {
 
 const ONLY_ON_MAP: Record<string, WorkspacePage> = { 'Agent setup': 'stages', 'Manager setup': 'manager-setup', Settings: 'settings' };
 
-const PAGES_WITH_CHAT = ['#/knowledge', '#/inbox', '#/agents/orchestrators', '#/issues/issues', '#/statistics/efficiency', '#/managers'];
+const PAGES_WITH_CHAT = ['#/notes', '#/inbox', '#/agents/orchestrators', '#/issues/issues', '#/statistics/efficiency', '#/managers'];
 
 const emojisOf = (element: HTMLElement) => [...element.querySelectorAll('[data-emoji]')].map((face) => face.getAttribute('data-emoji'));
 
@@ -36,7 +36,7 @@ describe('page icons and the agent icon', () => {
   beforeEach(() => {
     window.localStorage.clear();
     window.sessionStorage.clear();
-    window.location.hash = '#/knowledge';
+    window.location.hash = '#/notes';
   });
 
   it('shows a distinct destination icon for every Map entry', () => {
@@ -60,7 +60,7 @@ describe('page icons and the agent icon', () => {
       expect(pageOf(button), label).toBe(page);
       expect(agentIcons(button)).toBe(0);
     }
-    expect(pages.getByRole('button', { name: 'Knowledge' })).toHaveAttribute('aria-current', 'page');
+    expect(pages.getByRole('button', { name: 'Notes' })).toHaveAttribute('aria-current', 'page');
     fireEvent.click(pages.getByRole('button', { name: 'Statistics' }));
     expect(pages.getByRole('button', { name: 'Statistics' })).toHaveAttribute('aria-current', 'page');
   });
@@ -80,7 +80,7 @@ describe('page icons and the agent icon', () => {
       within(screen.getByRole('navigation', { name: 'Pages' }))
         .getAllByRole('button')
         .slice(0, 3);
-    expect(start().map((button) => button.getAttribute('aria-label'))).toEqual(['Inbox', 'Designs', 'Knowledge']);
+    expect(start().map((button) => button.getAttribute('aria-label'))).toEqual(['Inbox', 'Designs', 'Notes']);
     const labels = setup()
       .getAllByRole('button')
       .map((button) => button.textContent);
@@ -97,7 +97,7 @@ describe('page icons and the agent icon', () => {
     render(<PrototypeApp />);
     const banner = screen.getByRole('banner', { name: 'Nightdokk' });
     expect(banner).toHaveTextContent('Nightdokk');
-    expect(banner).not.toHaveTextContent('Knowledge');
+    expect(banner).not.toHaveTextContent('Notes');
     expect(agentIcons(banner)).toBe(0);
   });
 

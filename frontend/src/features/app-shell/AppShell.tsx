@@ -46,7 +46,7 @@ export function AppShell({ groups, project, mapLinks, tools, settings, inbox, pa
           className="night-workspace"
           data-room={settings?.active ? 'Settings' : active?.label}
           data-menu={menu.collapsed ? 'icons' : undefined}
-          data-reading={readingMode.reading ? (pageKey === 'knowledge' ? 'book' : 'focus') : undefined}
+          data-reading={readingMode.reading ? (pageKey === 'notes' ? 'book' : 'focus') : undefined}
           data-reading-moved={readingMode.moved ? 'true' : undefined}>
           <DefaultDesign />
           <header className="shift-mast" aria-label="Nightdokk">

@@ -63,8 +63,8 @@ async function lowScrollers(page: Page) {
   );
 }
 
-test('Knowledge shows the list and the note at a usable height on a phone', async ({ page }) => {
-  await open(page, 'knowledge', phone.width, phone.height);
+test('Notes shows the list and the note at a usable height on a phone', async ({ page }) => {
+  await open(page, 'notes', phone.width, phone.height);
   const contents = page.getByRole('region', { name: 'Contents' });
   const note = page.getByRole('region', { name: 'Note page' });
   await contents.or(note).first().scrollIntoViewIfNeeded();

@@ -16,7 +16,7 @@ interface InboxSources {
   boards: readonly Board[];
   stories: readonly Ticket[];
   nextKey: (projectId: string) => string;
-  addNote: (input: { title: string; projectId: string | null; images?: readonly InboxImage[] }) => string;
+  addNote: (input: { title: string; images?: readonly InboxImage[] }) => string;
   createIdea: (input: NewIdea) => string;
   removeIdea: (id: string) => void;
   setInbox: Setter<InboxItem[]>;
@@ -72,8 +72,8 @@ function useConvertInboxItem({
       const images = item.images ?? [];
       const stamp = String(Date.now());
       if (target === 'note') {
-        const noteId = addNote({ title: text, projectId: project.id, images });
-        setLastInboxConversion({ text, target, noteId, place: project.vaultFolder, images: images.length });
+        const noteId = addNote({ title: text, images });
+        setLastInboxConversion({ text, target, noteId, place: 'Notes', images: images.length });
       } else if (target === 'idea') {
         const designId = createIdea({ title: ideaTitle(text), text: item.text, projectId: project.id, images });
         setLastInboxConversion({ text, target, designId, place: project.name, images: images.length });

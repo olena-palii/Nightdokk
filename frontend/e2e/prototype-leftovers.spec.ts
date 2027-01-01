@@ -109,7 +109,7 @@ function managerProblems(element: Element) {
   return out;
 }
 
-for (const hash of ['#/agents/orchestrators', '#/knowledge', '#/boards', '#/inbox', '#/experiments']) {
+for (const hash of ['#/agents/orchestrators', '#/notes', '#/boards', '#/inbox', '#/experiments']) {
   for (const { name, width, height, stored } of [
     { name: 'its smallest size', ...laptop, stored: { width: 1, height: 1 } },
     { name: 'a phone', ...phone, stored: undefined },
@@ -258,7 +258,7 @@ test.describe('on a touch screen', () => {
   }
 
   for (const hash of [
-    '#/knowledge',
+    '#/notes',
     '#/inbox',
     '#/agents/requests',
     '#/agents/ready',

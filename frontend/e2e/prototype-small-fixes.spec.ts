@@ -64,7 +64,7 @@ test('the project chips are only shown when all of them fit', async ({ page }) =
 
 for (const reading of [false, true]) {
   test(`the open note stays on screen when the page narrows${reading ? ' in reading mode' : ''}`, async ({ page }) => {
-    await open(page, 'knowledge', tabletPortrait);
+    await open(page, 'notes', tabletPortrait);
     if (reading) await page.getByRole('button', { name: 'Expand' }).first().click();
     const note = page.getByRole('region', { name: 'Note page' }).getByRole('article');
     await expect(note).toBeVisible();
@@ -77,7 +77,7 @@ for (const reading of [false, true]) {
 }
 
 test('a phone still starts with the contents list', async ({ page }) => {
-  await open(page, 'knowledge', phone);
+  await open(page, 'notes', phone);
   await expect(page.getByRole('region', { name: 'Contents' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Note page' })).toBeHidden();
 });

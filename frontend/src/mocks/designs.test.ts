@@ -32,7 +32,7 @@ it('links every run that wrote a version of a design to a ticket of that design'
   expect(written.filter((pair) => !linked.includes(pair))).toEqual([]);
 });
 
-it('shares its numbers with the notes in Knowledge without repeating one', () => {
+it('shares its numbers with the vault notes without repeating one', () => {
   expect(repeated([...INITIAL_DESIGNS, ...INITIAL_NOTES].map(({ id }) => id))).toEqual([]);
   expect(Math.max(...INITIAL_DESIGNS.map(({ id }) => Number(id.replace('design-', ''))))).toBe(LAST_DESIGN_NUMBER);
 });

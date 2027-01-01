@@ -69,9 +69,9 @@ for (const { width, height } of [monitor, laptop, tabletLandscape, tabletPortrai
   }
 }
 
-test('the Knowledge contents and the note share the width between two limits', async ({ page }) => {
+test('the Notes contents and the note share the width between two limits', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/knowledge');
+  await page.goto('/prototype.html#/notes');
   await expect(contents(page)).toBeVisible();
   const book = await box(page, '.book');
   const before = await box(page, '.book-contents');
@@ -97,12 +97,12 @@ test('the Knowledge contents and the note share the width between two limits', a
 test('a kept width changes nothing where only one side is shown', async ({ page }) => {
   await page.addInitScript(() => {
     window.localStorage.setItem('nightdokk:details-width', '0');
-    window.localStorage.setItem('nightdokk:knowledge-contents', '0.5');
+    window.localStorage.setItem('nightdokk:notes-contents', '0.5');
   });
   for (const { screen, route, card, handle } of [
     { screen: { width: 699, height: 800 }, route: 'agents/orchestrators/run-104/overview', card: '.run-panel', handle: details },
     { screen: { width: 800, height: 530 }, route: 'agents/orchestrators/run-104/overview', card: '.run-panel', handle: details },
-    { screen: phone, route: 'knowledge/note-3', card: '.book-page', handle: contents },
+    { screen: phone, route: 'notes/note-3', card: '.book-page', handle: contents },
   ]) {
     await page.setViewportSize(screen);
     await page.goto(`/prototype.html#/${route}`);

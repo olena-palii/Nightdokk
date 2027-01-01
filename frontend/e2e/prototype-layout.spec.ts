@@ -189,7 +189,7 @@ const MAP_ROUTES = [
   '#/statistics/profiles',
   '#/experiments',
   '#/blind-tests',
-  '#/knowledge',
+  '#/notes',
   '#/issues/tags',
   '#/settings',
   '#/run/run-104/effort',

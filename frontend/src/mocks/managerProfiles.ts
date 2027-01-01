@@ -7,7 +7,7 @@ const PAGE_SKILLS: readonly PageSkill[] = [
   { page: "Boards", skill: "task-planning", help: "Splits work into tasks and dependencies" },
   { page: "Agents", skill: "run-follow-up", help: "Reads runs, answers them or sends them back" },
   { page: "Issues", skill: "issue-patterns", help: "Finds problems that come back" },
-  { page: "Knowledge", skill: "note-linking", help: "Writes down what was learned and links it" },
+  { page: "Notes", skill: "note-linking", help: "Writes down what was learned and links it" },
 ];
 
 const onPages = (...pages: readonly string[]) => PAGE_SKILLS.filter(({ page }) => pages.includes(page));
@@ -35,7 +35,7 @@ export const MANAGER_PROFILES: readonly ManagerProfile[] = [
     actions: [{ what: "Start a run that fixes the docs", rule: "itself" }],
     wakes: "A pull request merges, and every Friday",
     opensOn: [],
-    pageSkills: onPages("Agents", "Knowledge"),
+    pageSkills: onPages("Agents", "Notes"),
   },
   {
     name: "Prevention",

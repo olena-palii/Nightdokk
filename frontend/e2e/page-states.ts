@@ -36,10 +36,10 @@ const boardAction = (name: string | RegExp) => async (page: Page) => {
 };
 
 export const pageStates: PageState[] = [
-  { name: 'Knowledge', route: 'knowledge' },
-  { name: 'Knowledge in reading mode', route: 'knowledge', open: press('Expand') },
-  { name: 'Knowledge, new note', route: 'knowledge', open: press('New note'), modal: true },
-  { name: 'Knowledge, new tag', route: 'knowledge/note-3', open: press('Add tag'), closesOnEscape: '[aria-label="New tag"]' },
+  { name: 'Notes', route: 'notes' },
+  { name: 'Notes in reading mode', route: 'notes', open: press('Expand') },
+  { name: 'Notes, new note', route: 'notes', open: press('New note'), modal: true },
+  { name: 'Notes, new tag', route: 'notes/note-3', open: press('Add tag'), closesOnEscape: '[aria-label="New tag"]' },
   { name: 'Designs', route: 'designs' },
   { name: 'Designs, new idea', route: 'designs', open: press('New idea'), modal: true },
   {

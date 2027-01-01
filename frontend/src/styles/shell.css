@@ -373,7 +373,7 @@
 .night-workspace:has(.workspace-page:last-child :is(.page-head, .back-row) .focus-toggle) > .workspace-tools > .focus-toggle {
   display: none;
 }
-.night-workspace[data-room='Knowledge'] .page-head > .focus-toggle {
+.night-workspace[data-room='Notes'] .page-head > .focus-toggle {
   display: none;
 }
 :is(.page-head, .back-row) > .focus-toggle {
