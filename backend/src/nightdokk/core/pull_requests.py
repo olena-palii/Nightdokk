@@ -10,7 +10,7 @@ from nightdokk.core.pull_request_checks import PullRequestReading, PullRequestSt
 type IsStopped = Callable[[], bool]
 
 _GITHUB_REMOTE = re.compile(
-    r"^(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)"
+    r"^(?:https://(?:[^@/]+@)?github\.com/|git@github\.com:|ssh://git@github\.com/)"
     r"([A-Za-z0-9-]+)/([A-Za-z0-9._-]+?)(?:\.git)?/?$"
 )
 
@@ -22,6 +22,8 @@ class RemoteProblem(StrEnum):
     REFUSED = "refused"
     BRANCH_MOVED = "branch_moved"
     NO_GITHUB = "no_github"
+    LOCAL_GIT = "local_git"
+    ELSEWHERE = "elsewhere"
 
 
 class RemoteError(RuntimeError):

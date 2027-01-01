@@ -1,4 +1,5 @@
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import timedelta
 from pathlib import Path
@@ -12,6 +13,7 @@ from fake_github import FakeGitHub
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.orchestrators import SqliteOrchestratorRepository
 from nightdokk.core.models import OrchestratorRun, OrchestratorRunState, Session
+from nightdokk.core.ports import VcsError
 from nightdokk.core.pull_request_checks import CheckOutcome, CheckResult, PullRequestState
 from nightdokk.core.pull_requests import (
     BranchPush,
@@ -32,8 +34,10 @@ class FakePush:
     pushes: list[BranchPush] = field(default_factory=list[BranchPush])
     foreign: bool = False
     problem: RemoteProblem | None = None
+    before_push: Callable[[], None] = lambda: None
 
     def push(self, push: BranchPush, is_stopped: IsStopped) -> bool:
+        self.before_push()
         if self.problem is not None:
             raise RemoteError(self.problem, "the push did not work")
         if self.foreign:
@@ -360,3 +364,51 @@ def test_an_answer_that_arrives_after_a_newer_commit_is_dropped(world: World) ->
 
     assert world.github.reads == 1
     assert world.judged() == (None, "open", None)
+
+
+def test_a_run_cancelled_during_the_look_or_the_push_opens_no_pull_request(
+    world: World,
+) -> None:
+    def cancelled_meanwhile(call: str) -> bool:
+        if call == "find":
+            world.set_state(OrchestratorRunState.CANCELLED)
+        return False
+
+    world.github.fails_before = cancelled_meanwhile
+    world.service.add(world.run.id, ONE)
+    world.tick()
+    assert world.git.pushes == []
+
+    world.set_state(OrchestratorRunState.RUNNING)
+    world.github.fails_before = lambda _: False
+    world.git.before_push = lambda: world.set_state(OrchestratorRunState.CANCELLED)
+    world.later()
+    assert len(world.git.pushes) == 1
+    assert world.states() == []
+
+
+def test_a_project_folder_that_cannot_be_read_is_a_problem_of_the_run(world: World) -> None:
+    def broken(_: Path) -> str:
+        raise VcsError("the folder is gone")
+
+    world.service.add(world.run.id, ONE)
+    world.service = build(world.database, Remotes(world.github, world.git, broken), world.clock)
+    world.tick()
+
+    assert world.row() == (None, None, None, "local_git")
+
+
+@pytest.mark.parametrize("state", [OrchestratorRunState.RUNNING, OrchestratorRunState.CANCELLED])
+def test_a_pull_request_in_another_repository_is_not_forgotten(
+    world: World, state: OrchestratorRunState
+) -> None:
+    world.service.add(world.run.id, ONE)
+    world.tick()
+    world.github.requests.clear()
+    world.service.add(world.run.id, TWO)
+    world.set_state(state)
+    world.later()
+
+    assert world.row() == (ONE, 7, "open", "elsewhere")
+    assert world.states() == []
+    assert len(world.git.pushes) == 1
