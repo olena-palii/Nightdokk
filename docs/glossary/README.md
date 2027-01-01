@@ -14,8 +14,8 @@ One name for each concept, used in the interface, the code and the documents. A 
 | **Sessions page** | The page with the sessions you work with directly, outside any run. It also shows those started outside Nightdokk. |
 | **Run** | The work on one task, from your words to the merge, on one branch. It consists of several sessions. |
 | **Step** | One agent's part of a run. |
-| **Coordinator** | The agent that leads one run and answers for its result. |
-| **Work agent** | An agent that changes the code in the stage Work, in the role of Reproduce, Implement or Refactor. |
+| **Coordinator** | An agent that leads several work agents in one run. Runs have none now. |
+| **Work agent** | The agent that does the whole work of a run and answers for its result. |
 | **Review agent** | An agent that examines the change in the stage Agent review, such as one that looks for security problems. |
 | **Manager** | An agent you talk to about one page or one direction of work, not about a single run. |
 | **Orchestrator profile** | The saved settings of a run: its agents with their models and skills, its review steps, and its limits. |
@@ -26,7 +26,7 @@ One name for each concept, used in the interface, the code and the documents. A 
 | Term | Meaning |
 |---|---|
 | **Stage** | The part of the way a run is in: Work, Checks, Agent review or Review. |
-| **Work** | The stage in which work agents change the code. |
+| **Work** | The stage in which the work agent changes the code. |
 | **Checks** | The stage in which Nightdokk waits until the pull request is ready to be reviewed. |
 | **CI** | The automatic checks a project has on GitHub. |
 | **Agent review** | The stage in which review agents examine the change. |
@@ -38,7 +38,7 @@ One name for each concept, used in the interface, the code and the documents. A 
 | **Ready for review** | A run whose pull request waits only for your decision. On a board, **Ready** means a task that can start. |
 | **Loop** | One return of a run to Work, with its reason. |
 | **Round** | One pass of a run through the work. The first pass is round 1, and each loop starts another. |
-| **Decision** | A choice the coordinator made, with its reason. |
+| **Decision** | A choice the work agent made, with its reason. |
 | **Proof** | What lets you see for yourself that a statement about the work is true. For example, a picture before and after, the cases a test or a design model tried, a measurement, or a page you can open and try. |
 
 ## Planning
