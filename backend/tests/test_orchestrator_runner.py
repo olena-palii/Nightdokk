@@ -42,6 +42,7 @@ from nightdokk.core.ports import ContainerInfo, ContainerSpec, ErrorEvent, Provi
 from nightdokk.core.run_capacity import MAX_WORKING_RUNS
 from nightdokk.core.run_profile import RunProfile
 from nightdokk.core.runs import WorkflowRun, build_runs
+from nightdokk.core.secret_search import SecretSearchPort
 from nightdokk.core.state_machine import SessionState
 from support import GIT, CancelDuringLaunch, Lifecycle, session_repositories
 
@@ -248,6 +249,7 @@ class DirectRun:
 class LoggingNode(FakeExecutionNode):
     log: str | None = None
     checked = True
+    secrets: SecretSearchPort | None = None
     containers_gone = False
     asked: list[tuple[UUID, str]]
 
@@ -304,7 +306,10 @@ def start_direct_run_in(
         image="test-image",
     )
     branches = BranchFetcher(
-        repositories=session_repositories(db), host=service.host, environment=environment
+        repositories=session_repositories(db),
+        host=service.host,
+        environment=environment,
+        secrets=execution.secrets if isinstance(execution, LoggingNode) else None,
     )
     runs = SqliteOrchestratorRepository(db)
     gate = QueueGate(service.host, session_repositories(db), service.sign_ins, "test-image")

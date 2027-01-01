@@ -129,6 +129,7 @@ class FetchedBranch:
 class AddedText:
     where: str
     text: str
+    path: str | None = None
 
 
 @dataclass(frozen=True)
