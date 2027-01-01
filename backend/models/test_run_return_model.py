@@ -6,6 +6,7 @@ EVERY_FAILURE = State(losses=3, silences=1, save_failures=1, start_failures=1, r
 BROKEN_WITHOUT = {
     Protection.COUNTS_TOGETHER: "a return is counted that no finished round caused",
     Protection.STOPS_OTHERS: "two work agents of a run work at the same time",
+    Protection.TRIES_AGAIN: "a leftover container works for ever",
     Protection.FORGETS_THE_RESULT: "a return is counted that no finished round caused",
     Protection.LOOKS_AGAIN: "a fetch of the last round stopped the agent of this one",
     Protection.REPLACES_ONCE: "one return starts two new agents",

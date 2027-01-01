@@ -121,6 +121,8 @@ def test_a_new_agent_hears_of_a_mention_that_came_after_the_failed_checks(
     assert "FAILED test_a" in prompt
     assert 'Forbidden mention of "Acme Rocket" in the message of commit' in prompt
     assert f"already has the commits up to {handed_over}" in prompt
+    assert "do not amend, rebase or reset that commit or an earlier one" in prompt
+    assert "the commits that are already there" not in prompt
     assert len(setup.direct.runs.list_returns(setup.direct.run.id)) == 1
 
 

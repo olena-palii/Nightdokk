@@ -13,7 +13,7 @@ from nightdokk.core.models import OrchestratorRunState, Session
 from nightdokk.core.ports import ContainerSpec
 from nightdokk.core.run_returns import RunReturn
 from nightdokk.core.state_machine import InvalidTransitionError, SessionState
-from support import Lifecycle, session_like
+from support import Lifecycle, run_jobs, session_like
 from test_orchestrator_runner import DirectRun, LoggingNode, git, start_direct_run
 
 type Loop = tuple[DirectRun, LoggingNode, Database]
@@ -151,6 +151,41 @@ def test_a_restart_stops_the_container_that_was_not_saved_and_sends_the_work_bac
     direct.runner.tick()
     assert _working(execution) == ["3"]
     assert len(_returns(direct)) == 1
+
+
+@pytest.mark.parametrize("cancels", [False, True], ids=["next round", "cancel"])
+def test_a_leftover_that_outlives_a_restart_never_works_beside_another_agent(
+    red: Loop, cancels: bool
+) -> None:
+    direct, execution, _ = red
+
+    def refuses(_self: LoggingNode, _container: str) -> None:
+        raise RuntimeError("It does not stop")
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(LoggingNode, "stop_container", refuses)
+        with pytest.MonkeyPatch.context() as crash:
+            crash.setattr(
+                LoggingNode, "start_container", _cut_off_after(LoggingNode.start_container)
+            )
+            crash.setattr(SessionContainers, "stop", _stays_running)
+            direct.runner.tick()
+        StartupReconciler(direct.service, execution).reconcile()
+        assert _working(execution) == ["2"]
+
+        if cancels:
+            direct.runner.cancel(direct.run.id)
+            run_jobs(direct.service)
+        direct.runner.tick()
+
+        assert _working(execution) == ["2"]
+        assert _returns(direct) == []
+
+    direct.service.waiting_actions.carry_out_waiting()
+    run_jobs(direct.service)
+    StartupReconciler(direct.service, execution).reconcile()
+
+    assert _working(execution) == []
 
 
 def test_a_return_waits_for_podman_and_then_goes_on(red: Loop) -> None:

@@ -12,6 +12,7 @@ ENDED = frozenset({"completed", "failed"})
 class Protection(StrEnum):
     COUNTS_TOGETHER = "the return is saved together with the session that works again"
     STOPS_OTHERS = "a container that nobody saved is stopped before the next one starts"
+    TRIES_AGAIN = "a container that did not stop is stopped later"
     FORGETS_THE_RESULT = "the old result is removed when the session works again"
     LOOKS_AGAIN = "the fetch looks again whether the session is still over"
     REPLACES_ONCE = "a new agent starts only for the session that took the last return"
@@ -63,18 +64,28 @@ class Model:
         yield from self._results(s)
         if s.tick == "idle" and s.run == "running":
             yield from self._decides(s)
-            over = s._replace(run="cancelled", works=False, strays=0)
-            yield Step("you cancel the run, and its containers stop", over, comes_by_itself=False)
+            leftover = s._replace(run="cancelled", works=False, strays=s.works + s.strays)
+            yield Step("you cancel the run", leftover, comes_by_itself=False)
+        if s.tick == "idle" and s.strays and self.has(Protection.TRIES_AGAIN):
+            yield Step("the cleanup stops the leftover", s._replace(strays=0))
         yield from self._starts_a_round(s)
         yield from self._saves_the_round(s)
         yield from self._replaces(s)
         if s.restarts:
-            strays = 0 if self.has(Protection.STOPS_OTHERS) else s.strays
-            calm = s._replace(tick="idle", fetcher="idle", strays=strays, restarts=s.restarts - 1)
-            lost = s.session == "provisioning"
-            session = "failed" if lost else s.session
-            restarted = calm._replace(session=session)
-            yield Step("Nightdokk restarts", restarted, comes_by_itself=False)
+            yield from self._restarts(s)
+
+    def _restarts(self, s: State) -> Iterator[Step]:
+        calm = s._replace(tick="idle", fetcher="idle", restarts=s.restarts - 1)
+        lost = s.session == "provisioning"
+        if lost and s.strays:
+            found = calm._replace(session="running", works=True, strays=s.strays - 1)
+            yield Step("a restart finds the new agent at work", found, comes_by_itself=False)
+        if lost:
+            calm = calm._replace(session="failed")
+        yield Step("Nightdokk restarts", calm._replace(strays=0), comes_by_itself=False)
+        if s.strays:
+            label = "Nightdokk restarts, and a leftover container does not stop"
+            yield Step(label, calm, comes_by_itself=False)
 
     def _agent(self, s: State) -> Iterator[Step]:
         if not s.works:
@@ -145,8 +156,11 @@ class Model:
             yield Step("a container starts", started)
             if s.start_failures:
                 fewer = s.start_failures - 1
-                waits = s._replace(strays=strays, tick="idle", start_failures=fewer)
+                waits = s._replace(tick="idle", start_failures=fewer)
                 yield Step("Podman does not answer", waits)
+            if s.strays and self.has(Protection.STOPS_OTHERS):
+                failed = s._replace(run="failed", tick="idle")
+                yield Step("the leftover does not stop, and the run fails", failed)
 
     def _saves_the_round(self, s: State) -> Iterator[Step]:
         if s.tick != "save":
@@ -168,6 +182,9 @@ class Model:
             fewer = s.save_failures - 1
             failed = s._replace(strays=s.strays - 1, tick="idle", save_failures=fewer)
             yield Step("it is not saved, and its container stops", failed)
+            left = failed._replace(strays=s.strays)
+            yield Step("it is not saved, and its container does not stop", left)
+            yield Step("that fails the run", left._replace(run="failed"))
 
     def _replaces(self, s: State) -> Iterator[Step]:
         if s.tick == "replace":
@@ -207,13 +224,15 @@ def broken_guarantees(s: State) -> Iterator[str]:
         yield "a fetch of the last round stopped the agent of this one"
     if s.new_agents_of_this_return > 1:
         yield "one return starts two new agents"
-    if s.run in OVER and (s.works or s.strays):
+    if s.run in OVER and s.works:
         yield "an agent works for a run that is over"
 
 
 def broken_at_the_end(s: State) -> Iterator[str]:
     if s.run not in OVER:
         yield "a run waits for ever"
+    if s.strays:
+        yield "a leftover container works for ever"
 
 
 class Explored(NamedTuple):
