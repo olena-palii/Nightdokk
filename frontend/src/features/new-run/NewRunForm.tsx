@@ -4,8 +4,9 @@ import { runModelIds, runModels, type ProviderId, type RunLimits, type RunModelI
 import { ProfileSummary } from '@/features/blind-test-profiles/ProfilePicker';
 import { managerSettings } from '@/features/orchestrator-profiles/profiles';
 
-import { Button, Chip, ChatInput, DialogActions, Input, NumberField, Select, type SelectOption } from '@/ui';
+import { Button, Chip, DialogActions, Input, NumberField, Select, type SelectOption } from '@/ui';
 import { providerNames } from './providerNames';
+import { TaskField } from './TaskField';
 import type { NewRunInput } from './newRunTypes';
 import { offeredOptions } from '@/features/orchestrator-profiles/profileOptions';
 import { useProfilesStore } from '@/store/profiles';
@@ -172,18 +173,13 @@ export function NewRunForm({ only, onCreate, onCancel }: { only?: 'job'; onCreat
       }}>
       <ModeChips only={only} mode={mode} onChange={setMode} />
 
-      <div className="flex min-w-0 flex-col gap-1.5 text-style-caption">
-        <span className="text-text-muted">Task</span>
-        <ChatInput
-          label="Task"
-          placeholder="Describe the task. Drop or attach images and files."
-          value={prompt}
-          onChange={setPrompt}
-          onSubmit={submit}
-          attachments={{ files, onChange: setFiles }}
-          actions={null}
-        />
-      </div>
+      <TaskField
+        placeholder="Describe the task. Drop or attach images and files."
+        value={prompt}
+        onChange={setPrompt}
+        onSubmit={submit}
+        attachments={{ files, onChange: setFiles }}
+      />
 
       <div className="grid grid-cols-1 gap-3 @sm:grid-cols-2">
         <Field label="Project">

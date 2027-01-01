@@ -107,4 +107,83 @@ describe('the runs on the Agents page', () => {
     expect(titles()).toEqual(['Speed up the page']);
     expect(screen.getByRole('note', { name: 'Connection' })).toHaveTextContent('This is the last list it sent.');
   });
+
+  it('starts a run with your task and opens it, and keeps the task when that fails', async () => {
+    const task = 'Sort the projects\n\nThe last used comes first.';
+    const started = run('44444444-dddd', 'Sort the projects', { state: 'queued', started_at: null, steps: [], tags: [] });
+    const start = vi.spyOn(api, 'startRun').mockRejectedValueOnce(new Error('It is stopping'));
+    vi.spyOn(api, 'run').mockResolvedValue(started);
+    await open([finished]);
+    fireEvent.click(screen.getByRole('button', { name: 'Create new' }));
+    const box = screen.getByRole('textbox', { name: 'Task' });
+    const submit = () => screen.getByRole('button', { name: 'Start orchestrator' });
+    expect(submit()).toBeDisabled();
+    fireEvent.change(box, { target: { value: task } });
+    fireEvent.click(submit());
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getByRole('alert')).toHaveTextContent('The run was not started: It is stopping');
+    expect(box).toHaveValue(task);
+    start.mockResolvedValue(started);
+    vi.mocked(api.runs).mockResolvedValue([started, finished]);
+    fireEvent.click(submit());
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(start).toHaveBeenLastCalledWith(task, []);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(window.location.hash).toBe('#/agents/orchestrators/44444444-dddd/chat');
+    expect(screen.getByRole('heading', { level: 2, name: 'Sort the projects' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['closed', false],
+    ['closed and opened again', true],
+  ])('leaves you where you are when the dialog was %s before the run started', async (_case, again) => {
+    const started = run('44444444-dddd', 'Sort the projects', { state: 'queued', started_at: null, steps: [], tags: [] });
+    let answer: () => void = () => undefined;
+    const start = vi.spyOn(api, 'startRun').mockReturnValue(
+      new Promise((done) => {
+        answer = () => done(started);
+      }),
+    );
+    await open([finished]);
+    const place = window.location.hash;
+    const openDialog = () => fireEvent.click(screen.getByRole('button', { name: 'Create new' }));
+    const box = () => screen.getByRole('textbox', { name: 'Task' });
+    openDialog();
+    fireEvent.change(box(), { target: { value: 'Sort the projects' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Start orchestrator' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+    if (again) {
+      openDialog();
+      expect(screen.getByRole('button', { name: 'Start orchestrator' })).toBeDisabled();
+      fireEvent.change(box(), { target: { value: 'Something else' } });
+    }
+    vi.mocked(api.runs).mockResolvedValue([started, finished]);
+    answer();
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(window.location.hash).toBe(place);
+    expect(titles()).toContain('Sort the projects');
+    expect(start).toHaveBeenCalledTimes(1);
+    if (!again) openDialog();
+    expect(box()).toHaveValue(again ? 'Something else' : '');
+  });
+
+  it('shows a failed start when you open the dialog again', async () => {
+    let fail: () => void = () => undefined;
+    vi.spyOn(api, 'startRun').mockReturnValue(
+      new Promise((_done, reject) => {
+        fail = () => reject(new Error('offline'));
+      }),
+    );
+    await open([finished]);
+    fireEvent.click(screen.getByRole('button', { name: 'Create new' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Task' }), { target: { value: 'Sort the projects' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Start orchestrator' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+    fail();
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    fireEvent.click(screen.getByRole('button', { name: 'Create new' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('The run was not started: offline');
+    expect(screen.getByRole('textbox', { name: 'Task' })).toHaveValue('Sort the projects');
+  });
 });
