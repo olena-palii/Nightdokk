@@ -1,5 +1,4 @@
 import re
-import shutil
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -60,7 +59,7 @@ class RetentionService:
         self._branches = branches
         self._clock = host.clock
         self._storage = host.storage
-        self._artifacts = host.storage.artifacts
+        self._files = host.files
         self._backups = policy.backups
         self._artifact_ttl = policy.artifact_ttl
         self._switch = Lock()
@@ -121,9 +120,7 @@ class RetentionService:
         ):
             self._vcs.remove_workspace(workspace)
         if archived_at < artifact_cutoff and not session.pinned:
-            artifacts = self._artifacts / str(session.id)
-            if artifacts.is_dir() and not artifacts.is_symlink():
-                shutil.rmtree(artifacts)
+            self._files.delete_artifacts(session.id)
 
     def _commits_are_safe(self, session: Session) -> bool:
         fetch = session.branch_fetch

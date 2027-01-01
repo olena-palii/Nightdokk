@@ -1,9 +1,6 @@
 import hashlib
 import logging
-import os
-import stat
 from dataclasses import dataclass
-from pathlib import Path
 from typing import BinaryIO, Literal
 from uuid import UUID, uuid4
 
@@ -72,26 +69,6 @@ class ArtifactFile:
 class RequestRepositories:
     projects: ProjectRepositoryPort
     snapshots: SnapshotRepositoryPort
-
-
-def _open_artifact(directory: Path, relative_path: str) -> BinaryIO:
-    parts = Path(relative_path).parts
-    parent = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    try:
-        for part in parts[:-1]:
-            child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
-            os.close(parent)
-            parent = child
-        fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
-        try:
-            if not stat.S_ISREG(os.fstat(fd).st_mode):
-                raise OSError("Artifact content must be a regular file")
-            return os.fdopen(fd, "rb")
-        except BaseException:
-            os.close(fd)
-            raise
-    finally:
-        os.close(parent)
 
 
 class SessionRequests:
@@ -187,9 +164,9 @@ class SessionRequests:
         artifact = next((entry for entry in artifacts if entry.id == artifact_id), None)
         if artifact is None:
             raise ArtifactUnavailableError("Artifact not found")
-        directory = self._service.artifact_directory(session_id)
+        files = self._service.host.files
         try:
-            content = _open_artifact(directory, artifact.relative_path)
+            content = files.open_artifact(session_id, artifact.relative_path)
         except (OSError, IndexError) as exc:
             raise ArtifactUnavailableError("Artifact content unavailable") from exc
         return ArtifactFile(artifact, content)

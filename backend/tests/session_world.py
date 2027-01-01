@@ -14,6 +14,7 @@ import pytest
 
 from demo.fakes import FakeClock, FakeConnections, FakeProvider
 from nightdokk.adapters.manifests import manifest_names
+from nightdokk.adapters.session_files import LocalSessionFiles
 from nightdokk.adapters.sqlite.catalog import SqliteSnapshotRepository
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
@@ -317,6 +318,7 @@ class World:
         host = SessionHost(
             self.gate,
             TurnVcs(self._turns),
+            LocalSessionFiles(storage.workspaces, storage.artifacts),
             self.clock,
             storage,
             self._start_reader,

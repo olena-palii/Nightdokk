@@ -1,7 +1,9 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from uuid import UUID
 
+from nightdokk.app.session_host import SessionHost
 from nightdokk.core.models import Project, Session
 from nightdokk.core.ports import VcsPort
 
@@ -17,7 +19,7 @@ class CloneSource:
 
 @dataclass(frozen=True)
 class SharedWorkspace:
-    stage_artifacts: Callable[[Path], None]
+    previous: UUID
     save_taking_over: Callable[[Session], None]
 
 
@@ -38,18 +40,15 @@ def worktree_path(vcs: VcsPort, project: Project, source_ref: str) -> Path:
 
 
 def prepare_workspace(
-    vcs: VcsPort,
-    source: CloneSource | SharedWorkspace,
-    session: Session,
-    folders: tuple[Path, Path],
+    host: SessionHost, source: CloneSource | SharedWorkspace, session: Session
 ) -> None:
-    workspace, artifacts = folders
+    workspace = host.storage.workspace(session)
     if isinstance(source, CloneSource):
-        vcs.create_isolated_clone(source.path, session.branch_name, workspace)
+        host.vcs.create_isolated_clone(source.path, session.branch_name, workspace)
         return
-    if not vcs.is_folder(workspace):
+    if not host.vcs.is_folder(workspace):
         raise RuntimeError(f"Run workspace is missing: {workspace}")
-    source.stage_artifacts(artifacts)
+    host.files.copy_artifacts(source.previous, session.id)
 
 
 class UnsafeWorkspaceError(RuntimeError):
