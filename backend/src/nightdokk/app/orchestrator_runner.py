@@ -154,9 +154,8 @@ class OrchestratorRunner:
         with self._lock, self._sessions.starts.starting():
             line_is_empty = not self._runs.list_queued_runs()
             self._runs.create_run(run, tags)
-            if not (line_is_empty and self._free_places() > 0):
-                return run
-            if self._hold_of(spec) is not None:
+            may_start = line_is_empty and self._hold_of(spec) is None
+            if not (may_start and self._free_places() > 0):
                 return run
             try:
                 return self._launch(run, spec, self._first_start(run, spec))
@@ -211,7 +210,10 @@ class OrchestratorRunner:
     def _launch_queued(self, holds: list[QueueHold]) -> None:
         queued, free = self._runs.list_queued_runs(), self._free_places()
         for run in queued:
-            if free <= 0 or not self._execution.is_available():
+            if free <= 0:
+                holds.clear()
+                return
+            if not self._execution.is_available():
                 return
             try:
                 spec = read_profile(self._snapshots, run.snapshot_id)
@@ -226,6 +228,8 @@ class OrchestratorRunner:
                 self._fail_unstarted(run, exc)
                 continue
             free -= 1
+        if free <= 0:
+            holds.clear()
 
     def _launch_first(self, run: OrchestratorRun) -> OrchestratorRun:
         spec = read_profile(self._snapshots, run.snapshot_id)

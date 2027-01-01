@@ -12,10 +12,11 @@ moments = st.integers(-3000, 3000).map(lambda minutes: NOW + timedelta(minutes=m
 past = st.integers(0, 3000).map(lambda minutes: NOW - timedelta(minutes=minutes))
 evidence = st.builds(
     ProviderEvidence,
-    resumes=st.lists(moments, max_size=3).map(tuple),
+    limit_resets=st.lists(moments, max_size=3).map(tuple),
     signed_out_at=st.none() | past,
     worked_since=st.booleans(),
-    tries=st.lists(past, max_size=3).map(tuple),
+    running=st.lists(past, max_size=3).map(tuple),
+    starting=st.lists(past, max_size=3).map(tuple),
 )
 windows = st.lists(
     st.builds(
@@ -68,11 +69,15 @@ def test_a_sign_in_failure_holds_for_an_hour_unless_a_later_session_worked(
     hold = sign_in_hold("claude", evidence, NOW)
     failed = evidence.signed_out_at
     proven = evidence.worked_since or any(
-        NOW - begun >= timedelta(minutes=10) for begun in evidence.tries
+        NOW - begun >= timedelta(minutes=10) for begun in evidence.running
     )
     if failed is None or proven:
         assert hold is None
-    elif NOW - failed < timedelta(hours=1) or evidence.tries:
+    elif (
+        evidence.running
+        or NOW - failed < timedelta(hours=1)
+        or any(NOW - created < timedelta(hours=1) for created in evidence.starting)
+    ):
         assert hold is not None
     else:
         assert hold is None

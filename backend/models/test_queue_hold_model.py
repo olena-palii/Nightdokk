@@ -10,6 +10,9 @@ BROKEN_WITHOUT = {
     Protection.WAIT_ENDS: "the queue waits for ever",
     Protection.LIMIT_HOLDS: "a run started into a known limit",
     Protection.PAUSED_FIRST: "more runs work than there are places",
+    Protection.SAVED_ENDINGS: "a run started before the wait after a sign-in failure was over",
+    Protection.FAILED_RESUME_HOLDS: "more runs work than there are places",
+    Protection.COUNT_RESUMED: "more runs work than there are places",
     Protection.FRESH_CHECK: "a run started on a full disk",
 }
 

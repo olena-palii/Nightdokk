@@ -9,6 +9,8 @@ RunLoad = tuple[OrchestratorRunState, SessionState | None]
 
 
 def holds_place(run: OrchestratorRunState, step: SessionState | None) -> bool:
+    if run == OrchestratorRunState.PAUSED_LIMIT:
+        return step not in (None, SessionState.PAUSED_LIMIT, SessionState.WAITING_INPUT)
     return run == OrchestratorRunState.RUNNING and step != SessionState.WAITING_INPUT
 
 

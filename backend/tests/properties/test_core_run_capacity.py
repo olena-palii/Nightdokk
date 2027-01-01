@@ -32,9 +32,16 @@ def test_runs_that_hold_no_place_never_change_the_free_places(
 
 
 @given(st.none() | st.sampled_from(list(SessionState)))
-def test_only_a_running_run_whose_step_does_not_wait_for_an_answer_holds_a_place(
+def test_a_run_holds_a_place_unless_it_or_its_step_waits(
     step: SessionState | None,
 ) -> None:
     for run in OrchestratorRunState:
-        expected = run == OrchestratorRunState.RUNNING and step != SessionState.WAITING_INPUT
-        assert holds_place(run, step) == expected
+        idle: dict[OrchestratorRunState, set[SessionState | None]] = {
+            OrchestratorRunState.RUNNING: {SessionState.WAITING_INPUT},
+            OrchestratorRunState.PAUSED_LIMIT: {
+                None,
+                SessionState.WAITING_INPUT,
+                SessionState.PAUSED_LIMIT,
+            },
+        }
+        assert holds_place(run, step) == (run in idle and step not in idle[run])

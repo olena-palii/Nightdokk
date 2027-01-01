@@ -26,10 +26,11 @@ class RunQueue(DomainModel):
 
 @dataclass(frozen=True)
 class ProviderEvidence:
-    resumes: tuple[datetime, ...] = ()
+    limit_resets: tuple[datetime, ...] = ()
     signed_out_at: datetime | None = None
     worked_since: bool = False
-    tries: tuple[datetime, ...] = ()
+    running: tuple[datetime, ...] = ()
+    starting: tuple[datetime, ...] = ()
 
 
 class QueueEvidencePort(Protocol):
@@ -47,7 +48,11 @@ def limit_hold(
         and window.resets_at is not None
         and window.resets_at + RESET_MARGIN > now
     ]
-    resumes = [resume for resume in evidence.resumes if resume + RESUME_TIME > now]
+    resumes = [
+        reset + RESET_MARGIN
+        for reset in evidence.limit_resets
+        if reset + RESET_MARGIN + RESUME_TIME > now
+    ]
     if not resets and not resumes:
         return None
     message = f"The usage limit of {provider} is reached"
@@ -60,9 +65,11 @@ def sign_in_hold(provider: str, evidence: ProviderEvidence, now: datetime) -> Qu
     signed_out_at = evidence.signed_out_at
     if signed_out_at is None or evidence.worked_since:
         return None
-    if any(begun + TRY_TIME <= now for begun in evidence.tries):
+    if any(begun + TRY_TIME <= now for begun in evidence.running):
         return None
-    until = max([signed_out_at + SIGN_IN_WAIT, *(begun + TRY_TIME for begun in evidence.tries)])
+    tries = [begun + TRY_TIME for begun in evidence.running]
+    starts = [created + SIGN_IN_WAIT for created in evidence.starting]
+    until = max([signed_out_at + SIGN_IN_WAIT, *tries, *starts])
     if until <= now:
         return None
     message = f"{provider} was signed out in its last session. Sign in: npm run auth:{provider}"

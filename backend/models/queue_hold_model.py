@@ -15,6 +15,9 @@ class Protection(StrEnum):
     WAIT_ENDS = "the wait after a sign-in failure ends by itself"
     LIMIT_HOLDS = "a usage limit holds the queue"
     PAUSED_FIRST = "paused runs continue before the queue does"
+    SAVED_ENDINGS = "an ending holds the queue as soon as it is saved"
+    FAILED_RESUME_HOLDS = "a paused run that failed to continue still holds the queue"
+    COUNT_RESUMED = "a continued run takes its place before the round sees it"
     FRESH_CHECK = "every start is checked, not every round of starts"
 
 
@@ -22,6 +25,9 @@ class State(NamedTuple):
     queue: int = 4
     working: int = 0
     paused: int = 0
+    resumed: int = 0
+    resume_failed: bool = False
+    ending: bool = False
     trying: tuple[bool, ...] = ()
     signed_in: bool = True
     failed_ago: int | None = None
@@ -57,7 +63,10 @@ class Model:
     def _held(self, s: State) -> bool:
         if s.disk_full:
             return True
-        limited = s.limit or (s.paused and self.has(Protection.PAUSED_FIRST))
+        if s.ending and not self.has(Protection.SAVED_ENDINGS):
+            return False
+        lost = s.resume_failed and not self.has(Protection.FAILED_RESUME_HOLDS)
+        limited = s.limit or (s.paused and not lost and self.has(Protection.PAUSED_FIRST))
         if limited and self.has(Protection.LIMIT_HOLDS):
             return True
         if s.failed_ago is None or not self.has(Protection.SIGN_IN_HOLDS):
@@ -67,7 +76,8 @@ class Model:
         return self.has(Protection.ONE_TRY) and any(s.trying)
 
     def _queue_moves(self, s: State) -> Iterator[Step]:
-        if not s.queue or s.working + len(s.trying) >= PLACES:
+        resumed = s.resumed if self.has(Protection.COUNT_RESUMED) else 0
+        if not s.queue or s.working + resumed + len(s.trying) >= PLACES:
             return
         fresh = self.has(Protection.FRESH_CHECK)
         if not fresh and not s.checked and not self._held(s):
@@ -89,7 +99,7 @@ class Model:
             rest.remove(known)
             left = s._replace(trying=tuple(rest))
             if not s.signed_in:
-                yield Step("a run fails signed out", left._replace(failed_ago=0))
+                yield Step("a run fails signed out", left._replace(failed_ago=0, ending=True))
             elif s.limit:
                 paused = left._replace(paused=s.paused + 1, failed_ago=None)
                 yield Step("a run starts into the limit", paused)
@@ -103,9 +113,14 @@ class Model:
             left = s._replace(working=s.working - 1, paused=s.paused + 1)
             yield Step("a working run pauses for the limit", left)
         if s.paused and not s.limit:
-            yield Step(
-                "a paused run continues", s._replace(paused=s.paused - 1, working=s.working + 1)
-            )
+            continued = s._replace(paused=s.paused - 1, resumed=s.resumed + 1, resume_failed=False)
+            yield Step("a paused run continues", continued)
+            yield Step("a paused run fails to continue", s._replace(resume_failed=True))
+        if s.resumed:
+            seen = s._replace(resumed=s.resumed - 1, working=s.working + 1)
+            yield Step("the round sees a continued run", seen)
+        if s.ending:
+            yield Step("a saved ending is carried out", s._replace(ending=False))
 
     def _world(self, s: State) -> Iterator[Step]:
         if s.failed_ago is not None and s.failed_ago < LONG_AGO:
@@ -135,7 +150,7 @@ def broken_guarantees(s: State) -> Iterator[str]:
         yield "a run started into a known limit"
     if s.into_full_disk:
         yield "a run started on a full disk"
-    if s.working + len(s.trying) > PLACES:
+    if s.working + s.resumed + len(s.trying) > PLACES:
         yield "more runs work than there are places"
 
 
@@ -166,8 +181,12 @@ def explore(model: Model, start: State) -> Explored:
     return Explored(len(before), broken)
 
 
+def _busy(s: State) -> bool:
+    return bool(s.working or s.paused or s.resumed or s.trying)
+
+
 def _can_finish(before: dict[State, list[State]]) -> set[State]:
-    waiting = [s for s in before if not (s.queue or s.working or s.paused or s.trying)]
+    waiting = [s for s in before if not (s.queue or _busy(s))]
     reached = set(waiting)
     while waiting:
         for state in before[waiting.pop()]:

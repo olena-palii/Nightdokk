@@ -28,12 +28,13 @@ State = OrchestratorRunState
 OTHER = ONE_STEP.replace("provider: codex", "provider: claude")
 
 
-def _parsed(pipeline: str) -> OrchestratorSpec:
+def parsed(pipeline: str) -> OrchestratorSpec:
     return parse_orchestrator_data(safe_load(pipeline))
 
 
 class Line:
     def __init__(self, lifecycle: Lifecycle, stored: tuple[Database, Session]) -> None:
+        self.database = stored[0]
         self.node = LoggingNode()
         self.node.checked = False
         self.direct = start_direct_run(lifecycle[0], stored, self.node, ONE_STEP)
@@ -46,7 +47,7 @@ class Line:
         self.working = [self.direct.run.id, *(self.start() for _ in range(2))]
 
     def start(self, spec: OrchestratorSpec | None = None) -> UUID:
-        return self.runner.start(spec or _parsed(ONE_STEP), self.direct.run.project_id, None).id
+        return self.runner.start(spec or parsed(ONE_STEP), self.direct.run.project_id, None).id
 
     def print(self, run_id: UUID, *lines: str) -> None:
         self.node.lines = list(lines)
@@ -216,7 +217,7 @@ def test_a_session_that_ended_before_the_sign_in_failure_does_not_prove_a_sign_i
 
 def test_another_provider_is_not_held_and_its_broken_run_fails_alone(line: Line) -> None:
     first = line.start()
-    other = line.start(_parsed(OTHER))
+    other = line.start(parsed(OTHER))
     line.print(line.working[0], "id", "quota")
 
     line.runner.tick()
