@@ -24,7 +24,10 @@ fragment Checks on Commit {
   oid
   checkSuites(first: 100) {
     pageInfo { hasNextPage }
-    nodes { status conclusion workflowRun { databaseId event workflow { databaseId name } } }
+    nodes {
+      status conclusion branch { name }
+      workflowRun { databaseId event workflow { databaseId name } }
+    }
   }
   statusCheckRollup { contexts(first: 100) {
     pageInfo { hasNextPage }
@@ -65,8 +68,13 @@ class _Workflow(BaseModel):
     workflow: _Named
 
 
+class _Branch(BaseModel):
+    name: str
+
+
 class _Suite(BaseModel):
     status: str
+    branch: _Branch | None
     conclusion: str | None
     run: Annotated[_Workflow | None, Field(alias="workflowRun")]
 
@@ -126,6 +134,11 @@ class _Contexts(BaseModel):
     nodes: list[Annotated[_CheckRun | _Status, Field(discriminator="kind")]]
 
 
+def _run_of(context: _CheckRun | _Status) -> int | None:
+    job = context.suite.run if isinstance(context, _CheckRun) else None
+    return None if job is None else job.id
+
+
 class _Rollup(BaseModel):
     contexts: _Contexts
 
@@ -136,8 +149,22 @@ class _Commit(BaseModel):
     rollup: Annotated[_Rollup | None, Field(alias="statusCheckRollup")]
 
     @property
+    def newest_runs(self) -> dict[int, _Suite]:
+        runs = [(each.run.id, each) for each in self.suites.nodes if each.run]
+        runs.sort(key=lambda each: each[0])
+        newest = {
+            (each.run.workflow.id, each.run.event, each.branch and each.branch.name): (run, each)
+            for run, each in runs
+            if each.run
+        }
+        return dict(newest.values())
+
+    @property
     def contexts(self) -> list[_CheckRun | _Status]:
-        return [] if self.rollup is None else self.rollup.contexts.nodes
+        listed = [] if self.rollup is None else self.rollup.contexts.nodes
+        every = {each.run.id for each in self.suites.nodes if each.run}
+        replaced = every - set(self.newest_runs)
+        return [each for each in listed if _run_of(each) not in replaced]
 
     @property
     def is_all_listed(self) -> bool:
@@ -220,21 +247,20 @@ def required_checks(rules: list[_Rule]) -> frozenset[str]:
 
 
 def _suite_results(commit: _Commit) -> list[CheckResult]:
-    explained = {
-        each.suite.run.id
-        for each in commit.contexts
-        if isinstance(each, _CheckRun)
-        and each.suite.run is not None
-        and each.result().outcome in (CheckOutcome.FAILED, CheckOutcome.BROKEN)
-    }
-    ended = [(each.run, each.conclusion) for each in commit.suites.nodes if each.run]
-    ended.sort(key=lambda each: each[0].id)
-    newest = {(run.workflow.id, run.event): (run, conclusion) for run, conclusion in ended}
+    bad = (CheckOutcome.FAILED, CheckOutcome.BROKEN)
+    explained = {_run_of(each) for each in commit.contexts if each.result().outcome in bad}
     return [
-        CheckResult(name=run.workflow.name, outcome=CheckOutcome.BROKEN, may_be_required=False)
-        for run, conclusion in newest.values()
-        if conclusion is not None and conclusion not in _PASSED and run.id not in explained
+        CheckResult(
+            name=suite.run.workflow.name, outcome=CheckOutcome.BROKEN, may_be_required=False
+        )
+        for run, suite in commit.newest_runs.items()
+        if suite.run and suite.conclusion not in (None, *_PASSED) and run not in explained
     ]
+
+
+def _as_reported(required: frozenset[str], statuses: list[_Status]) -> frozenset[str]:
+    spelled = {each.context.casefold(): each.context for each in statuses}
+    return frozenset(spelled.get(name.casefold(), name) for name in required)
 
 
 def reading(answer: ChecksAnswer, required: frozenset[str]) -> PullRequestReading:
@@ -250,11 +276,15 @@ def reading(answer: ChecksAnswer, required: frozenset[str]) -> PullRequestReadin
         for context in each.contexts
     ]
     broken = [result for each in checked for result in _suite_results(each)]
+    names = {each.name for each in listed}
+    statuses = [each for one in checked for each in one.contexts if isinstance(each, _Status)]
+    wanted = required | found.protected_by
+    wanted = (wanted & names) | _as_reported(wanted - names, statuses)
     return PullRequestReading(
         state=found.state,
         head=found.head,
         has_conflict={"MERGEABLE": False, "CONFLICTING": True}.get(found.mergeable),
         checks=(*listed, *broken),
         all_listed=commit is not None and all(each.is_all_listed for each in checked),
-        required=required | found.protected_by,
+        required=wanted,
     )
