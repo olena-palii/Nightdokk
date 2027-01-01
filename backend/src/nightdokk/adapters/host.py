@@ -1,5 +1,6 @@
 import logging
 import os
+import signal
 import socket
 import subprocess
 from collections.abc import Callable
@@ -7,8 +8,6 @@ from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from time import monotonic
-
-from nightdokk.adapters.process_groups import kill_group
 
 _TIMEOUT_SECONDS = 120
 _LOOK_SECONDS = 0.1
@@ -22,6 +21,17 @@ class Completed:
     exit_code: int
     stdout: str
     stderr: str
+
+
+def _signal_group(group: int) -> None:
+    with suppress(ProcessLookupError, PermissionError):
+        os.killpg(group, signal.SIGKILL)
+
+
+def kill_group[T: (str, bytes)](process: subprocess.Popen[T]) -> None:
+    _signal_group(process.pid)
+    process.wait()
+    _signal_group(process.pid)
 
 
 class LocalHost:

@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory, TemporaryFile
 from time import monotonic
 from typing import NamedTuple
 
-from nightdokk.adapters.process_groups import kill_group
+from nightdokk.adapters.host import kill_group
 from nightdokk.core.ports import VcsError
 
 _NEVER_PROMPT = {"GIT_TERMINAL_PROMPT": "0"}
