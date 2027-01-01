@@ -1,0 +1,45 @@
+backend/src/nightdokk/core/provider_limits.py | 4911bee08e65 | parts moved to server/src/core/providerLimits.ts
+  NUMBERS_LAST
+  is_used_up
+backend/src/nightdokk/core/queue_holds.py | fc3581697326 | parts moved to server/src/core/queueHolds.ts
+  RESET_MARGIN
+  HeldReason
+  RunQueue
+  _limit_ends
+  _waits_to_continue
+  limit_hold
+backend/src/nightdokk/core/sign_ins.py | d8af7c58a5fb | parts moved to server/src/core/signIns.ts, server/src/core/starts.ts
+  SignedOutReason
+  SignIn
+  SignIn.is_signed_out
+  SignIn.may_try
+  shown_sign_in
+backend/src/nightdokk/core/start_pace.py | e90f14370e0e | moved to server/src/core/startPace.ts, server/src/core/starts.ts
+  StartPace.is_pausing
+backend/src/nightdokk/core/run_profile.py | cc39691f5101 | moved to server/src/core/runProfile.ts
+  _Graph | replaced by z.object in server/src/core/runProfile.ts, which drops unknown fields
+  _GraphDefaults | replaced by Chosen in server/src/core/runProfile.ts
+  _STORED | replaced by Stored in server/src/core/runProfile.ts
+backend/src/nightdokk/core/egress.py | 3c1f87d25079 | moved to server/src/core/egress.ts
+  EgressPolicy.__post_init__ | replaced by the constructor of EgressPolicy in server/src/core/egress.ts
+  _named | replaced by hostAfterUser in server/src/core/egress.ts
+backend/src/nightdokk/core/flags.py | 513861057f85 | moved to server/src/core/flags.ts
+  FeatureFlags.from_env_mapping | replaced by flagsFromEnv in server/src/core/flags.ts
+  FeatureFlags.as_dict | left out, because FeatureFlags is plain data here
+backend/src/nightdokk/core/session_files.py | 735bfb502289 | parts moved to server/src/core/attachments.ts
+  check_attachment_name
+backend/tests/properties/test_core_provider_limits.py | 34836cc0db1c | moved to server/src/core/providerLimits.property.test.ts
+backend/tests/properties/test_core_queue_holds.py | 4367cb15f455 | moved to server/src/core/queueHolds.property.test.ts
+backend/tests/properties/test_core_sign_ins.py | cbfa2fcc60b3 | moved to server/src/core/signIns.property.test.ts
+backend/tests/properties/test_core_start_pace.py | 0392c55b51b6 | moved to server/src/core/startPace.property.test.ts
+backend/tests/properties/test_core_run_profile.py | 9b4588442616 | moved to server/src/core/runProfile.property.test.ts
+backend/tests/properties/test_core_egress.py | 4d4397ddbeec | moved to server/src/core/egress.property.test.ts
+backend/tests/properties/test_core_flags.py | 8f313bbf1ffd | moved to server/src/core/flags.property.test.ts
+backend/tests/properties/test_core_session_files.py | 62389812c67a | moved to server/src/core/attachments.property.test.ts
+backend/tests/test_flags.py | 0286c5b6d0d2 | moved to server/src/core/flags.test.ts
+backend/tests/test_egress_policy.py | 34a49f1d9098 | parts moved to server/src/core/egress.test.ts
+  test_registries_come_from_the_manifests_a_repository_has
+  test_the_git_host_comes_from_the_remote
+  test_a_policy_joins_the_provider_git_host_and_registries
+  test_a_remote_without_a_host_name_allows_no_git_host
+  test_a_policy_refuses_anything_but_host_names
