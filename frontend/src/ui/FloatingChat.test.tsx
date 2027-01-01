@@ -99,6 +99,24 @@ describe('FloatingChat', () => {
     expect(Number.parseInt(dialog().style.width, 10)).toBe(after);
   });
 
+  it('takes the full screen and returns to the size it had', () => {
+    window.sessionStorage.clear();
+    renderChat();
+    const size = () => {
+      const { width, height } = screen.getByRole('dialog', { name: 'Agents Manager' }).style;
+      return [width, height];
+    };
+    const button = () => screen.getByRole('button', { name: 'Full screen for Agents Manager' });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Resize Agents Manager' }), { key: 'ArrowRight' });
+    const before = size();
+    fireEvent.click(button());
+    expect(size()).toEqual([`${String(window.innerWidth - 16)}px`, `${String(window.innerHeight - 16)}px`]);
+    expect(button()).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(button());
+    expect(size()).toEqual(before);
+    expect(button()).toHaveAttribute('aria-pressed', 'false');
+  });
+
   it("sends pasted files with the message, as an agent's chat does", () => {
     stubObjectUrls();
     const onSend = renderChat();

@@ -513,6 +513,14 @@
     display: none;
   }
 }
+@container manager (width < 360px) {
+  .manager-head {
+    padding-inline: 0.5rem;
+  }
+  .manager-actions > * {
+    padding-inline: 0.25rem;
+  }
+}
 @container manager (width < 480px) or (height < 420px) {
   .manager-head {
     padding-block: 0.375rem;
