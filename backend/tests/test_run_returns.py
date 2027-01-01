@@ -119,6 +119,12 @@ def test_the_upgrade_counts_the_returns_of_older_runs(
     looped, attempts = add_run(
         ("implement", done, GREEN), ("implement", done, REFUSED), ("implement", running, None)
     )
+    unfetched, later = add_run(
+        ("implement", done, GREEN),
+        ("implement", done, BranchFetchDone(kind="no_workspace", at=NOW)),
+        ("implement", done, REFUSED),
+        ("implement", running, None),
+    )
     add_run(("implement", failed, GREEN), ("implement", running, None))
     add_run(("plan", done, GREEN), ("implement", done, GREEN))
     add_run()
@@ -129,9 +135,13 @@ def test_the_upgrade_counts_the_returns_of_older_runs(
 
     assert database.migrate() == [MIGRATION]
 
-    assert _returns(database) == [
+    expected = [
         (str(looped), 1, "checks", HEAD, None, str(attempts[1])),
         (str(looped), 2, "forbidden_mention", None, "a name", str(attempts[2])),
+        (str(unfetched), 1, "checks", HEAD, None, str(later[1])),
+        (str(unfetched), 2, "checks", HEAD, None, str(later[2])),
+        (str(unfetched), 3, "forbidden_mention", None, "a name", str(later[3])),
     ]
+    assert _returns(database) == sorted(expected, key=lambda row: row[:2])
     assert len(runs.list_returns(looped)) == 2
     assert sessions.list_sessions() == before

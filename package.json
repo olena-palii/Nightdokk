@@ -1,7 +1,7 @@
 {
   "name": "nightdokk",
   "private": true,
-  "license": "Apache-2.0",
+  "license": "MIT",
   "scripts": {
     "setup": "node scripts/run.mjs setup",
     "image:build": "node scripts/run.mjs image:build",

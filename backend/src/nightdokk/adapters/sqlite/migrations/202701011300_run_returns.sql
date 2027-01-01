@@ -24,7 +24,15 @@ SELECT run_id,
        row_number() OVER (PARTITION BY run_id ORDER BY position),
        CASE json_extract(previous_fetch, '$.kind')
            WHEN 'forbidden_mention' THEN 'forbidden_mention' ELSE 'checks' END,
-       json_extract(previous_fetch, '$.head'),
+       CASE WHEN json_extract(previous_fetch, '$.kind') IS NOT 'forbidden_mention' THEN (
+           SELECT json_extract(earlier.branch_fetch_json, '$.head')
+           FROM sessions AS earlier
+           WHERE earlier.orchestrator_run_id = attempts.run_id
+             AND earlier.rowid < attempts.position
+             AND json_extract(earlier.branch_fetch_json, '$.head') IS NOT NULL
+           ORDER BY earlier.rowid DESC
+           LIMIT 1
+       ) END,
        json_extract(previous_fetch, '$.report'),
        id,
        created_at
