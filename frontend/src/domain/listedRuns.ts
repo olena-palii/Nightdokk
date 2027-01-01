@@ -118,7 +118,6 @@ export function pausedStatus({ reason }: Pick<ListedRun, 'reason'>): ListedStatu
 
 const QUEUE_TEXTS: Partial<Record<QueueProblem, string>> = {
   usage_limit: 'Waits for a usage limit to reset',
-  signed_out: 'The AI is signed out. Starts after you sign in',
   overloaded: 'The AI is overloaded. Starts by itself',
 };
 
@@ -173,7 +172,9 @@ function stoppedText({ steps, reason }: { steps: readonly RunStep[]; reason: Lis
 export function listedTrouble(run: ListedRun, steps: readonly RunStep[]): RunTrouble | null {
   if (run.state === 'failed') return { tone: 'danger', text: stoppedText({ steps, reason: run.reason }) };
   const { lead, text } = listedStatus(run);
-  if (shownState(run) === 'paused_limit') return { tone: 'quiet', text: lead === null ? text : `${text}. ${lead}` };
+  if (shownState(run) === 'paused_limit' || (run.state === 'queued' && run.reason?.kind === 'held')) {
+    return { tone: 'quiet', text: lead === null ? text : `${text}. ${lead}` };
+  }
   return run.state === 'waiting_input' && !isReadyForYou(run) ? { tone: 'attention', text } : null;
 }
 

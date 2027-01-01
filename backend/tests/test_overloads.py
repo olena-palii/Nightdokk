@@ -180,6 +180,15 @@ def test_an_overload_while_the_limit_is_known_to_be_used_up_takes_no_place(
     assert line.running() == line.working
 
 
+def test_an_old_number_does_not_turn_an_overload_into_a_used_up_limit(line: Overloads) -> None:
+    use_up(line, "codex", hours=100)
+    line.after(hours=2, seconds=1)
+    line.overload(*line.working)
+    line.after(minutes=2)
+
+    assert len(line.running()) == 2
+
+
 def test_an_overloaded_session_tries_after_two_five_and_then_every_fifteen_minutes(
     line: Overloads,
 ) -> None:

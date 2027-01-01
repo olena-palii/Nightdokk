@@ -58,7 +58,7 @@ The queue and the paused sessions already ask one function whether an agent may 
 For Claude this worked before. The session waits until one minute after the reset and then continues its conversation, and queued runs of the provider wait too.
 
 - **Codex** says "You've hit your usage limit" without an exact reset. Before, that failed the run. Now Nightdokk asks Codex for its limits at once and waits for the reset it names. Until the reset is known, the session tries once an hour.
-- **Old numbers never hold a run.** A number that Nightdokk asked for counts for 2 hours, as in the footer. A refusal counts until its reset.
+- **Old numbers never hold a run.** A number that Nightdokk asked for counts for 2 hours, for queued and for paused runs. A refusal counts until its reset. The footer keeps showing an old 0% until its reset, because that is the last thing that is known.
 - **A queued run says why it waits,** and until when if that is known, in the place where "Waits for a free place" stands.
 
 ### An overload

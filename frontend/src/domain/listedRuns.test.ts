@@ -84,8 +84,22 @@ describe('a queued run', () => {
     expect(limit.text).toBe('Waits for a usage limit to reset');
     expect(status('usage_limit')).toEqual({ lead: null, text: 'Paused runs continue first' });
     expect(status('overloaded').text).toBe('The AI is overloaded. Starts by itself');
-    expect(status('signed_out').text).toBe('The AI is signed out. Starts after you sign in');
     expect(status('disk_full').text).toBe('Not enough space');
+  });
+
+  it('tells a sign-out from the wait for the first run after a sign-in', () => {
+    const hold = { kind: 'signed_out' as const, until: null };
+    const text = (message: string) => listedStatus(run({ state: 'queued', reason: { kind: 'held', hold: { ...hold, message } } })).text;
+    expect(text('Signed out of codex')).toBe('Signed out of codex');
+    expect(text('One run tries the sign-in first')).toBe('One run tries the sign-in first');
+  });
+
+  it('shows the reason and the time at the top of the opened run', () => {
+    const hold = { kind: 'usage_limit' as const, message: 'Used up', until: '2026-12-01T09:00:00Z' };
+    const held = run({ state: 'queued', reason: { kind: 'held', hold } });
+    const text = expect.stringMatching(/^Waits for a usage limit to reset\. Starts after 1 Dec/) as string;
+    expect(listedTrouble(held, [])).toEqual({ tone: 'quiet', text });
+    expect(listedTrouble(run({ state: 'queued', reason: null }), [])).toBeNull();
   });
 
   it('waits for a free place when nothing holds it', () => {
