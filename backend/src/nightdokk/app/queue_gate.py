@@ -35,14 +35,6 @@ class QueueGate:
             now=self._clock.now(),
         )
 
-    def providers_to_continue(self) -> set[str]:
-        now = self._clock.now()
-        return {
-            session.provider
-            for session in self._sessions.list_resumable_sessions()
-            if session.paused_limit is not None and session.paused_limit.resume_at <= now
-        }
-
     def _disk_hold(self, root: Path) -> QueueHold | None:
         try:
             self._execution.check_disk_space_bytes(root)
@@ -74,7 +66,6 @@ class QueueRound:
         self.holds: list[QueueHold] = []
         self._gate = gate
         self._limit_of = gate.limits_now()
-        self._continue_first = gate.providers_to_continue()
         self._computer: tuple[QueueHold, ...] | None = None
         self._signed_out: dict[str, QueueHold] = {}
 
@@ -83,7 +74,7 @@ class QueueRound:
         if self._computer is None:
             self._computer = self._gate.computer_holds()
         found = self._computer if limit is None else (*self._computer, limit)
-        may_claim = None if found or provider in self._continue_first else session_id
+        may_claim = None if found else session_id
         signed_out = self._signed_out.get(provider)
         if signed_out is None:
             signed_out = self._gate.sign_ins.queue_hold(provider, may_claim)

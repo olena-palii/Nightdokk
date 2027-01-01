@@ -5,6 +5,15 @@ import { FloatingChat } from '@/ui';
 export function GeneralManagerBot() {
   const { chosen } = useManagersStore();
   const chat = useManagerChat(false);
+  if (chosen.lead) {
+    return (
+      <FloatingChat
+        {...chat}
+        welcome="Write anything about the project. I make a task of something small, a board of something large, and keep your ideas."
+        inputPlaceholder="Write or dictate anything…"
+      />
+    );
+  }
   return (
     <FloatingChat
       {...chat}

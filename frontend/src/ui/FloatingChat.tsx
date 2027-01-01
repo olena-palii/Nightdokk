@@ -1,6 +1,6 @@
 import { AgentIcon } from './AgentIcon';
 import { Portrait } from './Portrait';
-import { Download, Send, X } from 'lucide-react';
+import { Download, Maximize2, Minimize2, Send, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Badge, CountBadge, type StatusTone } from './Badge';
@@ -182,13 +182,15 @@ function ChatDialog({
   onClose: () => void;
 }) {
   const input = useRef<HTMLTextAreaElement>(null);
+  const [full, setFull] = useState(false);
+  const fullScreen = embedded ? undefined : { on: full, toggle: () => setFull(!full) };
   const suggest = (prompt: string) => {
     onDraftChange(withSuggestion(draft, prompt, view.quickActions));
     input.current?.focus();
   };
   const content = (
     <>
-      <ChatHeader {...view} onClose={onClose} />
+      <ChatHeader {...view} fullScreen={fullScreen} onClose={onClose} />
       <QuickActionChips quickActions={view.quickActions} onChoose={suggest} />
       <MessageLog author={view.author ?? view.title} welcome={view.welcome} messages={view.messages} />
       <div className="border-t border-divider p-2.5">
@@ -218,7 +220,7 @@ function ChatDialog({
   );
   if (!embedded) {
     return (
-      <ManagerWindow anchor={anchor} label={view.title}>
+      <ManagerWindow anchor={anchor} label={view.title} full={full} onResize={() => setFull(false)}>
         {content}
       </ManagerWindow>
     );
@@ -242,8 +244,10 @@ function ChatHeader({
   badgeLabel,
   badgeTone = 'run',
   messages,
+  fullScreen,
   onClose,
 }: Pick<FloatingChatProps, 'title' | 'author' | 'picker' | 'subtitle' | 'emoji' | 'badgeLabel' | 'badgeTone' | 'messages'> & {
+  fullScreen: { on: boolean; toggle: () => void } | undefined;
   onClose: () => void;
 }) {
   return (
@@ -261,7 +265,7 @@ function ChatHeader({
           </>
         )}
       </div>
-      <div className="flex items-center gap-1">
+      <div className="manager-actions flex items-center gap-1">
         {badgeLabel ? (
           <Badge tone={badgeTone} className="manager-badge">
             {badgeLabel}
@@ -276,6 +280,17 @@ function ChatHeader({
             className={cx('p-1 rounded-control text-text-muted hover:bg-hover hover:text-heading', focusRing)}>
             <Download size={14} aria-hidden />
           </a>
+        )}
+        {fullScreen && (
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={`Full screen for ${title}`}
+            aria-pressed={fullScreen.on}
+            title={fullScreen.on ? 'Return to the former size' : 'Full screen'}
+            onClick={fullScreen.toggle}>
+            {fullScreen.on ? <Minimize2 size={14} aria-hidden /> : <Maximize2 size={14} aria-hidden />}
+          </Button>
         )}
         <Button variant="ghost" size="sm" aria-label={`Close ${title}`} onClick={onClose}>
           <X size={14} aria-hidden />

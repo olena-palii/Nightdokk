@@ -1,7 +1,9 @@
+from collections.abc import Callable
+from datetime import datetime
 from uuid import UUID
 
 from nightdokk.adapters.sqlite.database import Database
-from nightdokk.core.sign_ins import SignIn
+from nightdokk.core.sign_ins import SignIn, StartAnswer
 
 
 class SqliteSignInRepository:
@@ -69,21 +71,40 @@ class SqliteSignInRepository:
                 {"session": str(session_id), "provider": provider},
             )
 
-    def claim_try(self, provider: str, session_id: UUID) -> bool:
+    def answer_start(
+        self, provider: str, session_id: UUID | None, now: Callable[[], datetime]
+    ) -> StartAnswer:
         with self._database.write() as conn:
+            known = self.get_sign_in(provider)
+            if not known.is_signed_out:
+                return StartAnswer.MAY_START
+            if not known.may_try:
+                return StartAnswer.NEEDS_SIGN_IN
+            if session_id is None:
+                return StartAnswer.AFTER_THE_TRY
             claimed = conn.execute(
                 """
                 UPDATE provider_sign_ins SET try_session_id = :session
-                WHERE provider = :provider AND works = 0 AND signed_in_at > shown_by
+                WHERE provider = :provider
                   AND NOT EXISTS (
                       SELECT 1 FROM sessions
                       WHERE id = try_session_id AND id != :session AND archived_at IS NULL
                         AND state NOT IN ('completed', 'failed', 'cancelled')
                   )
+                  AND (EXISTS (SELECT 1 FROM sessions WHERE id = :session) OR NOT EXISTS (
+                      SELECT 1 FROM sessions
+                      WHERE provider = :provider AND state = 'paused_limit'
+                        AND archived_at IS NULL AND NOT EXISTS (
+                            SELECT 1 FROM session_actions AS a
+                            WHERE a.session_id = sessions.id AND a.state = 'waiting'
+                              AND a.kind IN ('cancel', 'archive')
+                        )
+                        AND julianday(resume_at) <= julianday(:now)
+                  ))
                 """,
-                {"session": str(session_id), "provider": provider},
+                {"session": str(session_id), "provider": provider, "now": now().isoformat()},
             )
-            return claimed.rowcount == 1
+            return StartAnswer.MAY_START if claimed.rowcount else StartAnswer.AFTER_THE_TRY
 
     def note_sign_in(self, provider: str) -> None:
         with self._database.write() as conn:

@@ -1,3 +1,6 @@
+from contextlib import AbstractContextManager
+from datetime import timedelta
+from sqlite3 import Connection
 from uuid import UUID
 
 import pytest
@@ -87,7 +90,7 @@ def test_after_a_sign_in_one_paused_run_tries_first_and_then_everything_goes_on(
 
     [tried] = line.working_now()
     assert tried in line.working
-    assert "tries the sign-in" in line.runner.queue_holds[0].message
+    assert "one run tries it" in line.runner.queue_holds[0].message
 
     line.print(tried, "done")
     line.after(seconds=1)
@@ -345,3 +348,74 @@ def test_a_sign_in_shown_during_a_pass_lets_no_newer_run_go_before_an_older_one(
 
     line.after(seconds=1)
     assert line.states(line.queued)[0] == State.RUNNING
+
+
+def test_a_session_that_pauses_during_a_pass_still_tries_before_a_queued_run(
+    line: SignedOut, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for run_id in line.queued:
+        line.runner.cancel(run_id)
+    line.start(OTHER)
+    queued = line.start()
+    last, *others = line.working
+    for run_id in others:
+        line.runner.cancel(run_id)
+    asked: list[str] = []
+    answer = line.node.has_image
+
+    def sign_out_at_the_second_look(image: str) -> bool | None:
+        asked.append(image)
+        if len(asked) == 2:
+            line.sign_out(last)
+            line.service.sign_ins.try_again("codex")
+        return answer(image)
+
+    monkeypatch.setattr(line.node, "has_image", sign_out_at_the_second_look)
+    line.runner.tick()
+
+    assert len(asked) == 2
+    assert line.states([queued]) == [State.QUEUED]
+    line.after(seconds=1)
+    assert line.states([last, queued]) == [State.RUNNING, State.QUEUED]
+
+
+def test_a_session_that_pauses_right_before_the_lock_still_tries_before_a_queued_run(
+    line: SignedOut, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    last, *others = line.working
+    line.sign_out(*others)
+    for run_id in others:
+        line.runner.cancel(run_id)
+    line.service.sign_ins.try_again("codex")
+    hold, write = line.service.sign_ins.queue_hold, line.database.write
+    waiting = [last]
+
+    def write_after_the_pause() -> AbstractContextManager[Connection]:
+        monkeypatch.setattr(line.database, "write", write)
+        line.clock.offset += timedelta(seconds=1)
+        line.sign_out(waiting.pop())
+        return write()
+
+    def ask(provider: str, session_id: UUID | None) -> QueueHold | None:
+        if waiting:
+            monkeypatch.setattr(line.database, "write", write_after_the_pause)
+        return hold(provider, session_id)
+
+    monkeypatch.setattr(line.service.sign_ins, "queue_hold", ask)
+    line.runner.tick()
+
+    assert waiting == []
+    assert line.states(line.queued) == [State.QUEUED] * 3
+    line.after(seconds=1)
+    assert line.working_now() == [last]
+
+
+def test_the_queue_says_that_a_try_comes_first_and_not_that_it_runs(line: SignedOut) -> None:
+    line.sign_out(*line.working)
+    line.node.image_missing = True
+    line.sign_in("new")
+    line.service.sign_ins.read_marks()
+    line.runner.tick()
+
+    [message] = [hold.message for hold in line.runner.queue_holds if hold.kind == "signed_out"]
+    assert message == "After a sign-in to codex, one run tries it before the others start"

@@ -1,22 +1,23 @@
 import logging
 from collections.abc import Iterable, Sequence
-from pathlib import Path
 from threading import Lock
 from uuid import UUID
 
+from nightdokk.app.session_host import SessionHost
 from nightdokk.core.models import Session
 from nightdokk.core.ports import ProviderEvent
 from nightdokk.core.queue_holds import QueueHold
-from nightdokk.core.sign_ins import SignIn, SignInRepositoryPort, shown_sign_in
+from nightdokk.core.sign_ins import SignIn, SignInRepositoryPort, StartAnswer, shown_sign_in
 
 _logger = logging.getLogger(__name__)
 
 
 class SignIns:
     def __init__(
-        self, marks: Path, sign_ins: SignInRepositoryPort, providers: Iterable[str]
+        self, host: SessionHost, sign_ins: SignInRepositoryPort, providers: Iterable[str]
     ) -> None:
-        self._marks = marks
+        self._host = host
+        self._marks = host.storage.sign_in_marks
         self._sign_ins = sign_ins
         self._providers = tuple(providers)
         self._stored: dict[str, str] = {}
@@ -33,20 +34,20 @@ class SignIns:
         return self._sign_ins.get_sign_in(provider)
 
     def may_start(self, provider: str, session_id: UUID | None) -> bool:
-        known = self._sign_ins.get_sign_in(provider)
-        if not known.is_signed_out:
-            return True
-        if session_id is None or not known.may_try:
-            return False
-        return self._sign_ins.claim_try(provider, session_id)
+        return self._answer(provider, session_id) == StartAnswer.MAY_START
 
     def queue_hold(self, provider: str, session_id: UUID | None) -> QueueHold | None:
-        if self.may_start(provider, session_id):
-            return None
-        message = f"Signed out of {provider}. Sign in: npm run auth:{provider}"
-        if self._sign_ins.get_sign_in(provider).may_try:
-            message = f"One run tries the sign-in to {provider} first"
+        match self._answer(provider, session_id):
+            case StartAnswer.MAY_START:
+                return None
+            case StartAnswer.NEEDS_SIGN_IN:
+                message = f"Signed out of {provider}. Sign in: npm run auth:{provider}"
+            case StartAnswer.AFTER_THE_TRY:
+                message = f"After a sign-in to {provider}, one run tries it before the others start"
         return QueueHold(kind="signed_out", provider=provider, message=message)
+
+    def _answer(self, provider: str, session_id: UUID | None) -> StartAnswer:
+        return self._sign_ins.answer_start(provider, session_id, self._host.clock.now)
 
     def note_start(self, session: Session) -> None:
         with self._reading:

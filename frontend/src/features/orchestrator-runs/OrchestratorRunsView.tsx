@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { DetailTab } from '@/domain/detailTabs';
-import { listedTab, runsOnTab, type ListedTab } from '@/domain/listedRuns';
+import { listedTab, runsOnTab } from '@/domain/listedRuns';
 import type { Connection } from '@/domain/orchestratorRuns';
+import type { AgentTab } from '@/domain/route';
 import { AgentsHeader } from '@/features/agents-frame/AgentsHeader';
 import { AgentTabs } from '@/features/agents-frame/AgentTabs';
 import { emptyMessage } from '@/features/agents-frame/emptyMessage';
@@ -24,13 +25,13 @@ export interface OpenedRunPlace {
 }
 
 export interface OrchestratorRunsViewProps {
-  tab: ListedTab;
-  onTabChange: (tab: ListedTab) => void;
+  tab: AgentTab;
+  onTabChange: (tab: AgentTab) => void;
   opened: OpenedRunPlace;
   onStarted: (runId: string) => void;
 }
 
-function emptyText(connection: Connection, answered: boolean, tab: ListedTab, term: string): string {
+function emptyText(connection: Connection, answered: boolean, tab: AgentTab, term: string): string {
   if (answered) return emptyMessage(tab, term);
   return connection === 'loading' ? 'Loading…' : 'The runs could not be loaded.';
 }
@@ -50,7 +51,12 @@ export function OrchestratorRunsView({ tab, onTabChange, opened, onStarted }: Or
         header={
           <>
             <AgentTabs
-              counts={{ requests: countOn('requests'), orchestrators: countOn('orchestrators'), done: countOn('done') }}
+              counts={{
+                requests: countOn('requests'),
+                ready: countOn('ready'),
+                orchestrators: countOn('orchestrators'),
+                done: countOn('done'),
+              }}
               value={tab}
               onChange={onTabChange}
             />

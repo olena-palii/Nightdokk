@@ -106,7 +106,7 @@ class SessionService:
         self.starts = StartGate()
         limits = host.storage.max_events, host.storage.max_stream_bytes
         self._output = OutputLimits(repositories.events, *limits)
-        self.sign_ins = SignIns(host.storage.sign_in_marks, repositories.sign_ins, providers)
+        self.sign_ins = SignIns(host, repositories.sign_ins, providers)
         self.executor = SessionExecutor(repositories, host)
         self.containers = self.executor.containers
         self._states = self.executor.states
@@ -166,6 +166,8 @@ class SessionService:
                 self._execution.check_disk_space_bytes(root)
             with self._sessions.stream_transaction():
                 self._sessions.create_session(session, tags)
+                if isinstance(source, SharedWorkspace):
+                    source.save_taking_over(session)
                 session = self._states.move(session, SessionState.PROVISIONING)
             try:
                 self._session_directory(session.id).mkdir()
@@ -308,10 +310,16 @@ class SessionService:
             case SessionIdEvent(session_id=identifier):
                 session = session.validated_copy(provider_session_id=identifier)
                 self._sessions.update_session(session)
-            case TokenUsageEvent(model=model, counts=counts):
+            case TokenUsageEvent(model=model, counts=counts, total_of=total_of):
                 self._usage.record_usage(
                     UsageRecord(
-                        session.id, session.provider, "default", model, counts, self._clock.now()
+                        session.id,
+                        session.provider,
+                        "default",
+                        model,
+                        counts,
+                        self._clock.now(),
+                        (session.provider_session_id or "", total_of),
                     )
                 )
             case ToolCallEvent(name=name):

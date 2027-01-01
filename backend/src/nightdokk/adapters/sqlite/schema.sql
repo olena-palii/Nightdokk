@@ -159,6 +159,17 @@ CREATE TABLE run_heads (
     FOREIGN KEY (run_id, commit_sha) REFERENCES run_commits (run_id, commit_sha)
 );
 
+CREATE TABLE run_returns (
+    run_id TEXT NOT NULL REFERENCES orchestrator_runs(id),
+    number INTEGER NOT NULL CHECK (number >= 1),
+    source TEXT NOT NULL CHECK (source <> ''),
+    commit_sha TEXT,
+    report TEXT,
+    session_id TEXT NOT NULL REFERENCES sessions(id),
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (run_id, number)
+);
+
 CREATE TABLE run_tags (
     run_id TEXT NOT NULL,
     tag TEXT NOT NULL,
@@ -254,3 +265,14 @@ CREATE TABLE "token_usage" (
 );
 
 CREATE INDEX token_usage_by_session ON token_usage (session_id);
+
+CREATE TABLE usage_totals (
+    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    conversation_id TEXT NOT NULL,
+    total_of TEXT NOT NULL,
+    input_tokens INTEGER NOT NULL,
+    output_tokens INTEGER NOT NULL,
+    cache_read_tokens INTEGER NOT NULL,
+    cache_write_tokens INTEGER NOT NULL,
+    PRIMARY KEY (session_id, conversation_id, total_of)
+);

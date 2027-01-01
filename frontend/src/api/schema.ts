@@ -1161,6 +1161,7 @@ export interface components {
           )
         | null;
       session_ids: string[];
+      skipped_stages: components['schemas']['RunStage'][];
       stage: components['schemas']['RunStage'];
       started_at: string | null;
       state: components['schemas']['SessionState'];

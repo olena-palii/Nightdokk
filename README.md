@@ -116,4 +116,4 @@ An approval counts only for that session. If the run waits for something else, t
 
 ## License
 
-Nightdokk is licensed under the [Apache License 2.0](LICENSE).
+Nightdokk is licensed under the [MIT License](LICENSE).
