@@ -1,5 +1,4 @@
 from datetime import datetime
-from pathlib import Path
 from sqlite3 import Row
 from uuid import UUID
 
@@ -11,14 +10,13 @@ from nightdokk.core.pull_requests import RemoteError
 from nightdokk.features.request_checks.models import Published
 
 
-def _published(row: Row, folder: Path) -> Published:
+def _published(row: Row) -> Published:
     judged, read_at = row["judgement_json"], row["read_at"]
     return Published(
         run_id=UUID(row["run_id"]),
         number=row["number"],
         commit=row["published_commit"],
-        folder=folder,
-        base=row["default_branch"],
+        url=row["url"],
         published_at=datetime.fromisoformat(row["published_at"]),
         judgement=None if judged is None else Judgement.model_validate_json(judged),
         read_at=None if read_at is None else datetime.fromisoformat(read_at),
@@ -36,18 +34,15 @@ _HAS_NO_ANSWER = """
 
 
 class SqliteRequestChecksRepository:
-    def __init__(self, database: Database, copies: Path) -> None:
+    def __init__(self, database: Database) -> None:
         self._database = database
-        self._copies = copies
 
     def published(self) -> list[Published]:
         with self._database.connect() as conn:
             rows = conn.execute(
                 """
-                SELECT q.*, r.project_id, p.default_branch
-                FROM run_pull_requests AS q
+                SELECT q.* FROM run_pull_requests AS q
                 JOIN orchestrator_runs AS r ON r.id = q.run_id
-                JOIN projects AS p ON p.id = r.project_id
                 WHERE q.state = 'open' AND q.published_at IS NOT NULL
                   AND (
                     q.recheck = 'reopening'
@@ -59,7 +54,7 @@ class SqliteRequestChecksRepository:
                 ORDER BY r.created_at, r.id
                 """
             ).fetchall()
-        return [_published(row, self._copies / row["project_id"]) for row in rows]
+        return [_published(row) for row in rows]
 
     def save_judgement(self, published: Published, judgement: Judgement, at: datetime) -> None:
         ended = judgement.verdict in (Verdict.CLOSED, Verdict.MERGED)

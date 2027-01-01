@@ -42,9 +42,10 @@ class FakeGitHub:
         return self.logs.get(url, "")
 
     def read(
-        self, repository: GitHubRepository, number: int, base: str, is_stopped: IsStopped
+        self, repository: GitHubRepository, number: int, is_stopped: IsStopped
     ) -> PullRequestReading:
         self.reads += 1
+        assert repository == GitHubRepository("someone", "project")
         self._reach("read")
         made = [each for requests in self.requests.values() for each in requests]
         state = next(each.state for each in made if each.number == number)
@@ -66,7 +67,9 @@ class FakeGitHub:
         if any(each.state == "open" for each in made):
             raise RemoteError(RemoteProblem.REFUSED, "A pull request already exists")
         number = 7 + sum(map(len, self.requests.values()))
-        opened = PullRequest(number, f"https://example.test/{number}", PullRequestState.OPEN)
+        opened = PullRequest(
+            number, f"https://github.com/someone/project/pull/{number}", PullRequestState.OPEN
+        )
         made.append(opened)
         self.texts.append(new)
         self._answer("open")

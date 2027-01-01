@@ -1,6 +1,5 @@
 from dataclasses import dataclass
 from datetime import datetime
-from pathlib import Path
 from typing import Literal
 from uuid import UUID
 
@@ -12,8 +11,7 @@ class Published:
     run_id: UUID
     number: int
     commit: str
-    folder: Path
-    base: str
+    url: str
     published_at: datetime
     judgement: Judgement | None
     read_at: datetime | None

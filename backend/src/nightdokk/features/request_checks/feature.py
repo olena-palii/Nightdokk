@@ -15,10 +15,10 @@ def build(
 ) -> tuple[RequestChecks, ...]:
     if remotes is None:
         return ()
-    repository = SqliteRequestChecksRepository(database, remotes.projects)
+    repository = SqliteRequestChecksRepository(database)
     return (RequestChecks(repository, remotes, artifacts, clock),)
 
 
 def router(database: Database) -> APIRouter:
-    answers = RequestAnswers(SqliteRequestChecksRepository(database, Path()))
+    answers = RequestAnswers(SqliteRequestChecksRepository(database))
     return build_request_checks_router(answers)
