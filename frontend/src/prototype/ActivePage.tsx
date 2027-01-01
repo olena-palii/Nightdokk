@@ -106,7 +106,7 @@ function RunPage({ route, nav: { replace, backRoute, goBack, defaultTab } }: Pag
 }
 
 const MANAGER_PAGES: readonly Page[] = ['managers', 'manager'];
-const SETUP_OPENERS: readonly Page[] = [...MANAGER_PAGES, 'agents'];
+const SETUP_OPENERS: readonly Page[] = [...MANAGER_PAGES, 'agents', 'history'];
 
 function backTo(pages: readonly Page[], origin: PageNavigation['origin']): ReactNode {
   return origin && pages.includes(origin.route.page) ? <BackRow destination={routeLabel(origin.route)} onBack={origin.goBack} /> : null;
@@ -341,7 +341,14 @@ const PAGES: { [P in Page]: (props: PageProps<P>) => ReactNode } = {
   projects: () => <ProjectsView />,
   docs: ({ route, nav }) => <ProjectDocsView address={route} onOpen={(address) => nav.navigate({ page: 'docs', ...address })} />,
   statistics: StatisticsRoutePage,
-  history: ({ nav }) => <HistoryPage onOpenRun={nav.openRunById} />,
+  history: ({ route, nav }) => (
+    <HistoryPage
+      tab={route.tab ?? 'history'}
+      at={route.at}
+      onTabChange={(tab) => nav.navigate({ page: 'history', tab: tab === 'rollbacks' ? tab : undefined })}
+      onOpenRun={nav.openRunById}
+    />
+  ),
   boards: BoardsPage,
   task: BoardTaskPage,
   notes: NotesPage,

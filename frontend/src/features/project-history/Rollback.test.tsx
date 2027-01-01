@@ -9,7 +9,7 @@ import { HistoryPage } from './ProjectHistory';
 function Nightdokk() {
   const { selectOnlyProject } = useProjectsStore();
   useEffect(() => selectOnlyProject('nightdokk'), [selectOnlyProject]);
-  return <HistoryPage onOpenRun={() => {}} />;
+  return <HistoryPage tab="history" onTabChange={() => {}} onOpenRun={() => {}} />;
 }
 
 function renderHistory() {

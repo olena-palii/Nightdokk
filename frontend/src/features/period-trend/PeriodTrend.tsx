@@ -5,7 +5,8 @@ import type { Run } from '@/domain/types';
 import { count } from '@/domain/usageMetrics';
 import { PERIOD_WORDS } from '@/features/period-switch/periodWords';
 import { PeriodHeading, type PeriodProps } from '@/features/period-switch/PeriodHeading';
-import { Panel, cx } from '@/ui';
+import { Panel } from '@/ui';
+import { TrendCard, type Trend } from './TrendCard';
 
 interface Measure {
   question: string;
@@ -53,34 +54,12 @@ const MEASURES: readonly Measure[] = [
   { question: 'Waiting for you', value: (m) => m.waitMinutes, format: whole, unit: ' minutes', better: 'down' },
 ];
 
-type Trend = 'better' | 'worse' | 'same';
-
 function trend(now: number | null, before: number | null, measure: Measure): Trend {
   if (now === null || before === null) return 'same';
   const diff = now - before;
   if (Math.abs(diff) < Math.max(0.05, Math.abs(before) * SAME_WITHIN)) return 'same';
   return diff > 0 === (measure.better === 'up') ? 'better' : 'worse';
 }
-
-function Values({ now, before, measure }: { now: number | null; before: number | null; measure: Measure }) {
-  const { format, unit = '' } = measure;
-  const sign = unit === '%' ? unit : '';
-  return (
-    <dd className="tabular-nums text-style-title text-heading">
-      {before !== null && (
-        <span className="text-text-muted">
-          {format(before)}
-          {sign} <span aria-hidden>→</span>
-          <span className="sr-only">to</span>{' '}
-        </span>
-      )}
-      {now === null ? '—' : `${format(now)}${sign}`}
-      {now !== null && !sign && unit && <span className="text-style-caption">{unit}</span>}
-    </dd>
-  );
-}
-
-const TREND_CLASS: Record<Trend, string> = { better: 'font-bold text-success-text', worse: 'font-bold text-danger-text', same: '' };
 
 function verdict(now: number | null, before: number | null, measure: Measure, period: InsightPeriod): string {
   if (now === null) return `no finished runs ${PERIOD_WORDS[period].now}`;
@@ -104,11 +83,16 @@ export function PeriodTrend({ runs, period, onPeriodChange }: PeriodProps & { ru
           const values = [measure.value(now), measure.value(before)] as const;
           const change = trend(...values, measure);
           return (
-            <Panel padding="sm" key={measure.question} data-trend={change} className="space-y-1 bg-surface-muted">
-              <dt className="text-style-overline">{measure.question}</dt>
-              <Values now={values[0]} before={values[1]} measure={measure} />
-              <dd className={cx('text-style-caption', TREND_CLASS[change])}>{verdict(...values, measure, period)}</dd>
-            </Panel>
+            <TrendCard
+              key={measure.question}
+              question={measure.question}
+              now={values[0]}
+              before={values[1]}
+              format={measure.format}
+              unit={measure.unit}
+              trend={change}
+              verdict={verdict(...values, measure, period)}
+            />
           );
         })}
       </dl>

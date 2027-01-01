@@ -132,6 +132,7 @@ export const PAST_HISTORY: readonly HistoryEntry[] = fresh.map((seed) => ({
   kind: seed.failed ? "failed" : "merged",
   title: seed.title,
   runId: seed.id,
+  profile: seed.profile,
   contributions: seed.steps.map(([agent, model, tokens]) => ({ agent, provider: runModels[model].provider, tokens })),
   ...(seed.back?.some(([gate]) => gate === "agent_review") ? { reviewRejections: seed.back.filter(([gate]) => gate === "agent_review").length } : {}),
 }));

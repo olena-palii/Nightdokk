@@ -49,6 +49,7 @@ export const backTransitions: Transition[] = [
   },
   { from: 'boards/brd-1', leave: button('REPORT.md'), to: 'run', back: 'Boards' },
   { from: 'history', leave: button(/^Open run-/), to: 'run', back: 'Project history' },
+  { from: 'history/rollbacks', leave: link('Low cost'), to: 'stages', back: 'Project history' },
   { from: 'statistics/profiles', leave: link('Low cost'), to: 'stages', back: 'Statistics' },
   {
     from: 'statistics/profiles',

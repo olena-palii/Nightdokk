@@ -1,5 +1,15 @@
 import { expect, test } from '@playwright/test';
 
+test('the rollback that is opened from Rollbacks is marked in History', async ({ page }) => {
+  await page.goto('/prototype.html#/history/rollbacks');
+  await page.getByRole('link', { name: /Shorten the titles in the menu/ }).click();
+  const background = (element: Element) => getComputedStyle(element).backgroundColor;
+  const opened = page.getByRole('listitem').and(page.locator('[aria-current="true"]'));
+  await expect(opened).toBeFocused();
+  const other = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Group the alerts of one run' }) });
+  expect(await opened.evaluate(background)).not.toBe(await other.first().evaluate(background));
+});
+
 for (const width of [320, 375]) {
   test(`at ${String(width)}px the block Rollback in Update fits the screen`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
@@ -44,6 +54,19 @@ for (const width of [320, 375]) {
     for (const row of rows) expect(row.titleWidth).toBeGreaterThan(width / 2);
     expect(new Set(buttons.map((row) => Math.round(row.box.right))).size).toBe(1);
     expect(new Set(counts.map((row) => Math.round(row.box.left))).size).toBe(1);
+    const sideways = await page.getByRole('main').evaluate((main) => {
+      const area = main.parentElement;
+      return area ? area.scrollWidth - area.clientWidth : -1;
+    });
+    expect(sideways).toBe(0);
+  });
+
+  test(`at ${String(width)}px the tab Rollbacks fits the screen with every name readable`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/prototype.html#/history/rollbacks');
+    const names = page.getByRole('link', { name: /^(Standard|Low cost|Double review)$/ });
+    await expect(names).toHaveCount(3);
+    expect(await names.evaluateAll((links) => links.filter((link) => link.scrollWidth > link.clientWidth).length)).toBe(0);
     const sideways = await page.getByRole('main').evaluate((main) => {
       const area = main.parentElement;
       return area ? area.scrollWidth - area.clientWidth : -1;

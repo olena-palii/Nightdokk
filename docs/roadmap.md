@@ -123,9 +123,9 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 | mvp | 4 | `run-report` | – |
 | mvp | 5 | `merge-run`, `request-changes` | **report-ui:** `merge-run`, `request-changes` |
 | next | 1 | `boards`, `run-activity`, `agent-artifacts`, `saved-endings`, `run-diff`, `stage-proof`, `library`, `projects-page`, `speech-to-text`, `requests-list`, `load-test`, `version-rollback`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `review-queue`, `codex-signals`, `antigravity-signals`, `usage-page`, `provider-sign-in`, `project-limits`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue` | **runs-ui:** `run-activity`, `stage-proof`, `stage-columns`<br>**sessions:** `run-activity`, `agent-artifacts`, `saved-endings`, `load-test`, `run-retry`, `session-caches`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `provider-sign-in`, `context-size`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types`<br>**shell:** `version-rollback`, `project-filter`, `usage-page`, `provider-sign-in`, `project-limits`<br>**runner:** `review-queue`, `project-limits` |
-| next | 2 | `task-run-link`, `saved-starts`, `run-files`, `library-versions`, `item-keys`, `task-dependencies`, `project-history`, `small-tasks`, `task-priority`, `task-details`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `issue-task-link`, `migration-rollback` | **boards-ui:** `task-run-link`, `item-keys`, `task-dependencies`, `small-tasks`, `task-priority`, `task-details`, `many-boards`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
-| next | 3 | `delegate-task`, `report-page`, `run-message`, `run-pause`, `ticket-parts`, `board-timeline`, `roadmap-import`, `board-badges`, `issue-keys`, `change-rollback`, `agent-evals` | **boards-ui:** `delegate-task`, `ticket-parts`, `board-timeline`, `board-badges`<br>**sessions:** `run-message`, `run-pause` |
-| next | 4 | `task-planning`, `chat-inputs`, `ready-list`, `run-takeover`, `multi-answer` | – |
+| next | 2 | `task-run-link`, `saved-starts`, `run-files`, `library-versions`, `project-history`, `item-keys`, `task-dependencies`, `small-tasks`, `task-priority`, `task-details`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `issue-task-link`, `migration-rollback` | **boards-ui:** `task-run-link`, `item-keys`, `task-dependencies`, `small-tasks`, `task-priority`, `task-details`, `many-boards`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
+| next | 3 | `delegate-task`, `report-page`, `run-message`, `run-pause`, `change-rollback`, `ticket-parts`, `board-timeline`, `roadmap-import`, `board-badges`, `issue-keys`, `agent-evals` | **boards-ui:** `delegate-task`, `ticket-parts`, `board-timeline`, `board-badges`<br>**sessions:** `run-message`, `run-pause` |
+| next | 4 | `task-planning`, `chat-inputs`, `ready-list`, `run-takeover`, `multi-answer`, `rollback-statistics` | – |
 | next | 5 | `manager-boards`, `dictation`, `plan-in-run` | – |
 | next | 6 | `project-lead`, `manager-agents`, `manager-approval` | – |
 | next | 7 | `home-page` | – |
@@ -746,6 +746,7 @@ Day totals add up to the project total, which matches `token_usage`. The page re
 |---|---|---|---|---|
 | `project-history` | A page with what happened in a project by day, with agents and tokens ([design](./designs/project-history.md)) | next | `projects-page` | – |
 | `change-rollback` | Rollback on Project history takes one bad change out of Nightdokk without an agent: a pull request, the automatic tests and the merge ([design](./designs/project-history.md)) | next | `project-history`, `merge-run` | – |
+| `rollback-statistics` | The tab Rollbacks in Project history counts how often a merged change of Nightdokk is rolled back, and by which profile ([design](./designs/rollback-statistics.md)) | next | `change-rollback` | – |
 | `pr-insights` | The Overview tab of Statistics charts merged pull requests and the median time to merge, by day, week, or month | later | `project-history`, `merge-run` | – |
 
 <!-- generated:diagram -->
@@ -755,10 +756,12 @@ flowchart LR
   merge-run(["merge-run"]):::outside
   project-history["project-history"]
   change-rollback["change-rollback"]
+  rollback-statistics["rollback-statistics"]
   pr-insights["pr-insights"]
   projects-page --> project-history
   project-history --> change-rollback
   merge-run --> change-rollback
+  change-rollback --> rollback-statistics
   project-history --> pr-insights
   merge-run --> pr-insights
   class pr-insights later

@@ -1,6 +1,7 @@
 import { issuesByProfile } from '@/domain/reviewReports';
 import type { Run } from '@/domain/types';
 import { Panel } from '@/ui';
+import { StackBar, StackLegend } from './StackBar';
 import { ProfileName } from './ProfileName';
 
 const PARTS = [
@@ -24,29 +25,17 @@ export function ProfileIssues({ runs }: { runs: readonly Run[] }) {
         {rows.map((row) => (
           <li key={row.profile} className="grid grid-cols-[7rem_minmax(0,1fr)_6.5rem] items-center gap-3">
             <ProfileName profile={row.profile} />
-            <div
-              role="img"
-              aria-label={`${row.profile}: ${String(row.useful)} useful, ${String(row.notUseful)} not useful, ${String(row.undecided)} not decided`}
-              className="chart-stack flex bar-height-6 overflow-hidden"
-              style={{ width: `${String((100 * row.logged) / peak)}%` }}>
-              {PARTS.filter(({ key }) => row[key] > 0).map(({ key, className }) => (
-                <div key={key} className={`grid place-items-center ${className}`} style={{ flexGrow: row[key] }}>
-                  <span className="bar-figure">{row[key]}</span>
-                </div>
-              ))}
-            </div>
+            <StackBar
+              parts={PARTS}
+              values={row}
+              label={`${row.profile}: ${String(row.useful)} useful, ${String(row.notUseful)} not useful, ${String(row.undecided)} not decided`}
+              width={(100 * row.logged) / peak}
+            />
             <span className="text-right tabular-nums text-style-label whitespace-nowrap">{pct(row.usefulShare)} useful</span>
           </li>
         ))}
       </ul>
-      <ul className="flex flex-wrap gap-3 text-style-caption">
-        {PARTS.map(({ key, label, className }) => (
-          <li key={key} className="flex items-center gap-1.5">
-            <span className={`chart-swatch ${className}`} />
-            {label}
-          </li>
-        ))}
-      </ul>
+      <StackLegend parts={PARTS} />
     </Panel>
   );
 }
