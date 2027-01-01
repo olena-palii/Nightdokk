@@ -3,8 +3,9 @@ import { useState, type ClipboardEvent, type DragEvent } from 'react';
 import { Glyph, Input, addAttachments, cx, focusRing } from '@/ui';
 
 export interface QuickCaptureFormProps {
-  onCapture: (text: string, images: readonly File[]) => void;
+  onCapture: (text: string, images: readonly File[]) => void | Promise<void>;
   placeholder?: string;
+  pictures?: boolean;
 }
 
 const onlyImages = (files: Iterable<File>) => [...files].filter((file) => file.type.startsWith('image/'));
@@ -28,14 +29,17 @@ function PendingImages({ count, onClear }: { count: number; onClear: () => void 
   );
 }
 
-export function QuickCaptureForm({ onCapture, placeholder = 'Capture to inbox…' }: QuickCaptureFormProps) {
+const notSaved = (error: unknown) => `Not saved: ${error instanceof Error ? error.message : 'the request failed.'}`;
+
+export function QuickCaptureForm({ onCapture, placeholder = 'Capture to inbox…', pictures = true }: QuickCaptureFormProps) {
+  const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState('');
   const [images, setImages] = useState<File[]>([]);
   const [saved, setSaved] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   const addImages = (incoming: File[]) => {
-    if (incoming.length === 0) return;
+    if (!pictures || incoming.length === 0) return;
     const { files, problem: why } = addAttachments(images, incoming);
     setImages(files);
     setProblem(why);
@@ -43,7 +47,7 @@ export function QuickCaptureForm({ onCapture, placeholder = 'Capture to inbox…
   };
   const onPaste = (event: ClipboardEvent) => {
     const pasted = onlyImages(event.clipboardData.files);
-    if (pasted.length === 0) return;
+    if (!pictures || pasted.length === 0) return;
     event.preventDefault();
     addImages(pasted);
   };
@@ -52,6 +56,22 @@ export function QuickCaptureForm({ onCapture, placeholder = 'Capture to inbox…
     addImages(onlyImages(event.dataTransfer.files));
   };
   const empty = !draft.trim() && images.length === 0;
+  const showSaved = () => {
+    setImages([]);
+    setProblem(null);
+    setDraft('');
+    setSaved(true);
+  };
+  const save = () => {
+    const pending = onCapture(draft.trim(), images);
+    if (!pending) {
+      showSaved();
+      return;
+    }
+    setSaving(true);
+    setProblem(null);
+    void pending.then(showSaved, (error: unknown) => setProblem(notSaved(error))).finally(() => setSaving(false));
+  };
 
   return (
     <form
@@ -60,12 +80,7 @@ export function QuickCaptureForm({ onCapture, placeholder = 'Capture to inbox…
       onDrop={onDrop}
       onSubmit={(event) => {
         event.preventDefault();
-        if (empty) return;
-        onCapture(draft.trim(), images);
-        setDraft('');
-        setImages([]);
-        setProblem(null);
-        setSaved(true);
+        if (!empty && !saving) save();
       }}>
       <Input
         aria-label="Capture to inbox"
@@ -73,6 +88,7 @@ export function QuickCaptureForm({ onCapture, placeholder = 'Capture to inbox…
         onBlur={() => setSaved(false)}
         onPaste={onPaste}
         value={draft}
+        readOnly={saving}
         onChange={(event) => {
           setSaved(false);
           setDraft(event.target.value);
@@ -86,7 +102,7 @@ export function QuickCaptureForm({ onCapture, placeholder = 'Capture to inbox…
           setProblem(null);
         }}
       />
-      <button type="submit" className="post-button" aria-label="Save to inbox" disabled={empty}>
+      <button type="submit" className="post-button" aria-label="Save to inbox" disabled={empty || saving}>
         {saved ? <Check size={18} aria-hidden /> : <Glyph name="capture" size={18} />}
       </button>
       <span role="status" className="sr-only">

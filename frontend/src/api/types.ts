@@ -9,6 +9,7 @@ export type BackupState = Schemas['BackupState'];
 export type ThemeSettings = Schemas['ThemeSettings'];
 export type RemoteAccessChange = Schemas['RemoteAccessChange'];
 export type NewIssue = Schemas['NewIssue'];
+export type NewInboxItem = Schemas['NewInboxItem'];
 export type IssueDecision = Schemas['Decision-Input'];
 export type TagComparison = Schemas['TagAnalytics'][];
 

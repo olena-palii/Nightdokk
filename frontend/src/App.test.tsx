@@ -89,6 +89,7 @@ describe('the product Settings page', () => {
       '/api/updates': currentVersion,
       '/api/updates/installation': notStarted,
       '/api/runs?kind=workflow&limit=500': [],
+      '/api/inbox': [],
     };
     remoteAccess = { enabled: false, available: false, problem: null, unused_link: null, on_this_computer: true, devices: [] };
     window.localStorage.clear();
@@ -814,6 +815,25 @@ describe('the product Settings page', () => {
     expect(toggle).not.toBeChecked();
   });
 
+  it('does not bring back an old refusal after the backups were switched on elsewhere', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await openSettings();
+    const toggle = await screen.findByRole('switch', { name: 'Daily backups', checked: false });
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      if (init?.method !== 'PUT') return reply(settings[url]);
+      settings[url] = { auto_backup: false, failure: 'disk full' };
+      return reply({ detail: 'disk full' }, 503);
+    });
+    fireEvent.click(toggle);
+    await screen.findByText(/The last backup failed/);
+
+    settings['/api/settings/backup'] = { auto_backup: true, failure: null };
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+
+    expect(toggle).toBeChecked();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('keeps saying that the change was not saved when the backup state cannot be read again', async () => {
     await openSettings();
     const toggle = await screen.findByRole('switch', { name: 'Daily backups', checked: false });
@@ -1022,7 +1042,7 @@ describe('the product Settings page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
     for (const name of ['Pages', 'Main']) {
       const items = within(screen.getByRole('navigation', { name })).getAllByRole('button');
-      expect(items.map((item) => item.textContent)).toEqual(['Agents', 'Sessions']);
+      expect(items.map((item) => item.textContent)).toEqual(['Inbox', 'Agents', 'Sessions']);
     }
   });
 

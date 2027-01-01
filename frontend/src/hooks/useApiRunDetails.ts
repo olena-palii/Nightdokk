@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { api, ApiError } from '@/api/client';
+import type { RunDetail } from '@/domain/runDetails';
 import type { RunDetailsLoad, RunDetailsStore } from '@/store/runDetails';
 import { sessionReason } from './sessionReason';
 import { useLiveData } from './useLiveData';
@@ -30,6 +31,8 @@ async function readRun(signal: AbortSignal, runId: string): Promise<Loaded> {
   return { phase: 'found', run, steps };
 }
 
+const isRefusal = (error: unknown) => error instanceof ApiError && error.status < 500;
+
 const NO_SUCH_RUN = [404, 422];
 
 async function loadRun(signal: AbortSignal, runId: string): Promise<Loaded> {
@@ -41,7 +44,10 @@ async function loadRun(signal: AbortSignal, runId: string): Promise<Loaded> {
   }
 }
 
-const isFinished = (loaded: Loaded) => loaded.phase === 'found' && loaded.run.finished_at !== null;
+const LAST_STATES: readonly RunDetail['state'][] = ['completed', 'cancelled'];
+
+const isFinished = (loaded: Loaded) =>
+  loaded.phase === 'found' && LAST_STATES.includes(loaded.run.state) && loaded.run.reason?.kind !== 'cancelling';
 
 function loadOf(data: Loaded | null, problem: unknown): RunDetailsLoad {
   if (data?.phase === 'found') return { ...data, offline: problem !== null };
@@ -50,10 +56,26 @@ function loadOf(data: Loaded | null, problem: unknown): RunDetailsLoad {
 }
 
 export function useApiRunDetails(runId: string | null, shown = true): RunDetailsStore {
-  const { data, problem, refresh } = useLiveData(loadRun, { of: runId, paused: !shown, isFinal: isFinished });
+  const { data, problem, change, refresh } = useLiveData(loadRun, { of: runId, paused: !shown, isFinal: isFinished });
 
   const { thenRefresh, answer } = useThenRefresh(refresh);
   const approve = useCallback((id: string, sessionId: string) => thenRefresh(() => api.approve(id, sessionId)), [thenRefresh]);
 
-  return { load: loadOf(data, problem), approve, answer };
+  const cancel = useCallback(
+    async (id: string) => {
+      try {
+        await thenRefresh(async () => {
+          const run = await api.cancelRun(id);
+          if (run.kind === 'workflow') change((shown) => (shown?.phase === 'found' ? { ...shown, run } : shown));
+        });
+        return 'cancelled';
+      } catch (error) {
+        if (isRefusal(error)) throw error;
+        return 'unconfirmed';
+      }
+    },
+    [change, thenRefresh],
+  );
+
+  return { load: loadOf(data, problem), approve, answer, cancel };
 }

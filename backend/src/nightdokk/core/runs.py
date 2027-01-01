@@ -172,8 +172,13 @@ def _session_run(session: Session, records: RunRecords) -> SessionRun:
     )
 
 
+def _may_still_run(run: OrchestratorRun, step: Session) -> bool:
+    cancelled = run.state == OrchestratorRunState.CANCELLED
+    return cancelled and step.archiving and step.state not in TERMINAL_STATES
+
+
 def _workflow_reason(run: OrchestratorRun, steps: Sequence[Session]) -> WorkflowReason | None:
-    if steps and _is_being_stopped(steps[-1]):
+    if steps and (_is_being_stopped(steps[-1]) or _may_still_run(run, steps[-1])):
         return CancellingReason()
     latest = _pause_reason(steps[-1]) if steps else None
     paused = run.state == OrchestratorRunState.PAUSED_LIMIT

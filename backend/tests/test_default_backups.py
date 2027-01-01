@@ -5,7 +5,7 @@ from contextlib import AbstractContextManager, closing, contextmanager
 from datetime import timedelta
 from pathlib import Path
 from threading import Event, Thread, current_thread
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 import pytest
 from fastapi.testclient import TestClient
@@ -52,6 +52,13 @@ def _older_installation(root: Path, *, auto_backup: int) -> None:
     database.migrate([older])
     with database.write() as conn:
         conn.execute("UPDATE settings SET auto_backup = ?", (auto_backup,))
+        conn.execute(
+            """
+            INSERT INTO nodes (id, name, transport, capabilities_json, status, created_at)
+            VALUES (?, 'local', 'local', '["cpu"]', 'online', ?)
+            """,
+            (str(uuid5(NAMESPACE_URL, "nightdokk:local-execution-node")), "2026-12-25T00:00:00Z"),
+        )
     SqliteProjectRepository(database).create_project(
         Project(
             id=uuid4(),
@@ -298,3 +305,16 @@ def test_a_read_during_a_switch_off_does_not_mix_the_two_moments(
 
     assert seen == [(True, "the disk is full")]
     assert repository.backup_state() == (False, None)
+
+
+def test_a_first_start_that_was_interrupted_still_ends_with_backups_on(tmp_path: Path) -> None:
+    older = tmp_path / "older"
+    older.mkdir()
+    for file in migration_files(migration_directories()):
+        if file.name < _BEFORE:
+            shutil.copy(file, older)
+    interrupted = Database(tmp_path / "test.db")
+    interrupted.migrate([older])
+    interrupted.close()
+
+    assert _on(_client(tmp_path)) is True

@@ -6,7 +6,7 @@ import type { SavedSetting } from '@/store/savedSetting';
 import { keepFresh, type FreshData } from './keepFresh';
 
 const READ_AGAIN_MS = 30_000;
-const loadBackups = () => api.backupSettings();
+const loadBackups = (signal: AbortSignal) => api.backupSettings(signal);
 
 export function useApiBackups(): BackupsStore {
   const [backups, setBackups] = useState<SavedSetting<BackupState>>({ status: 'loading' });

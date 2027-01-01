@@ -1,6 +1,5 @@
 from collections.abc import Callable
 from dataclasses import dataclass
-from functools import partial
 from pathlib import Path
 from uuid import UUID
 
@@ -11,7 +10,6 @@ from nightdokk.features.local_checks.service import (
     LocalChecks,
     StartGatePort,
     nightdokk_settings,
-    read_check_log,
 )
 from nightdokk.features.local_checks.sqlite import SqliteCheckRepository
 
@@ -33,7 +31,3 @@ def build(database: Database, wiring: CheckWiring) -> LocalChecks:
 
 def run_is_checked(database: Database, home: Path) -> Callable[[UUID], bool]:
     return SqliteCheckRepository(database, home).is_checked
-
-
-def log_reader(artifacts: Path) -> Callable[[UUID, str], str | None]:
-    return partial(read_check_log, artifacts)

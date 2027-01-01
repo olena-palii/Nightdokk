@@ -31,7 +31,7 @@ _QUESTIONS = (
 )
 _SESSION_DETAILS = ("/api/sessions/{}", "/api/sessions/{}/usage", "/api/sessions/{}/artifacts")
 _EVENTS = "/api/sessions/{}/events/stream"
-_RUN_DETAILS = ("/api/runs/{}", "/api/runs/{}/issues")
+_RUN_DETAILS = ("/api/runs/{}", "/api/runs/{}/issues", "/api/runs/{}/resources")
 
 
 @dataclass(frozen=True)

@@ -1,5 +1,6 @@
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy, X } from 'lucide-react';
 import { useEffect, useState, type CSSProperties } from 'react';
+import { copyText } from './copyText';
 import { cx, focusRing } from './cx';
 import { Panel } from './Panel';
 
@@ -35,26 +36,29 @@ function useHighlight(code: string, language: string) {
   return colored?.code === code && colored.language === language ? colored.tokens : null;
 }
 
+const COPY_LOOKS = {
+  ready: { label: 'Copy code', Icon: Copy },
+  copied: { label: 'Copied', Icon: Check },
+  failed: { label: 'Copy failed', Icon: X },
+} as const;
+
 function CopyButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
+  const [result, setResult] = useState<keyof typeof COPY_LOOKS>('ready');
   useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2000);
+    if (result === 'ready') return;
+    const timer = setTimeout(() => setResult('ready'), 2000);
     return () => clearTimeout(timer);
-  }, [copied]);
+  }, [result]);
+  const { label, Icon } = COPY_LOOKS[result];
   return (
     <button
       type="button"
-      aria-label={copied ? 'Copied' : 'Copy code'}
-      title={copied ? 'Copied' : 'Copy code'}
-      onClick={() => {
-        void navigator.clipboard.writeText(text).then(
-          () => setCopied(true),
-          () => undefined,
-        );
-      }}
+      aria-label={label}
+      title={label}
+      aria-live="polite"
+      onClick={() => void copyText(text).then((done) => setResult(done ? 'copied' : 'failed'))}
       className={cx('p-1 rounded-control text-text-muted hover:bg-hover hover:text-heading cursor-pointer', focusRing)}>
-      {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+      <Icon size={14} aria-hidden />
     </button>
   );
 }

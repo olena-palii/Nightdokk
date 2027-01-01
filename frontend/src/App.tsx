@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { sessionAddress, sessionAt, sessionDetailTab } from '@/domain/sessionAddress';
-import { agentsRoute, formatRoute, parseRoute, sessionsRoute, type AgentTab, type PrototypeRoute } from '@/domain/route';
+import { agentsRoute, formatRoute, INBOX_ROUTE, parseRoute, sessionsRoute, type AgentTab, type PrototypeRoute } from '@/domain/route';
 import { listedTab, shownState } from '@/domain/listedRuns';
 import { AppShell } from '@/features/app-shell/AppShell';
+import { CapturedInboxView } from '@/features/attention/CapturedInboxView';
+import { QuickCaptureForm } from '@/features/quick-capture/QuickCaptureForm';
 import { MapLink } from '@/features/app-shell/MapLink';
 import { DirectSessionsView } from '@/features/direct-sessions/DirectSessionsView';
 import { OpenedSessionPage } from '@/features/direct-sessions/OpenedSessionPage';
@@ -16,14 +18,17 @@ import { SettingsPage } from '@/features/settings/SettingsPage';
 import { UpdatePanel } from '@/features/updates/UpdatePanel';
 import { useApiBackups } from '@/hooks/useApiBackups';
 import { useApiDefaultTheme } from '@/hooks/useApiDefaultTheme';
+import { useApiInbox } from '@/hooks/useApiInbox';
 import { useApiInstallation } from '@/hooks/useApiInstallation';
 import { useApiRemoteAccess } from '@/hooks/useApiRemoteAccess';
 import { useApiRunDetails } from '@/hooks/useApiRunDetails';
+import { useApiRunResources } from '@/hooks/useApiRunResources';
 import { useApiRuns } from '@/hooks/useApiRuns';
 import { useApiSessionLog } from '@/hooks/useApiSessionLog';
 import { useApiSessions } from '@/hooks/useApiSessions';
 import { useApiUpdates } from '@/hooks/useApiUpdates';
 import { provideBackups } from '@/store/backups';
+import { provideCapturedInbox } from '@/store/capturedInbox';
 import { ChatDraftProvider } from '@/store/chatDrafts';
 import { StoreProviders } from '@/store/createSlice';
 import { provideDefaultTheme } from '@/store/defaultTheme';
@@ -31,6 +36,7 @@ import { provideInstallation } from '@/store/installation';
 import { provideOrchestratorRuns, type OrchestratorRunsStore } from '@/store/orchestratorRuns';
 import { provideRemoteAccess } from '@/store/remoteAccess';
 import { provideRunDetails } from '@/store/runDetails';
+import { provideRunResources } from '@/store/runResources';
 import { provideSessionLog } from '@/store/sessionLog';
 import { provideSessions } from '@/store/sessions';
 import { provideUpdates } from '@/store/updates';
@@ -84,24 +90,27 @@ function ProductAgents({ hash, shown, history }: PageProps) {
   const tab = route.tab === 'ready' ? 'requests' : route.tab;
   const { runId, detailTab } = route;
   const details = useApiRunDetails(runId, shown);
+  const resources = useApiRunResources(runId, shown);
   const go = goTo(history);
   const openBeside = (next: PrototypeRoute, id: string | null) =>
     go(id !== null && !besideList ? { page: 'run', runId: id, tab: null } : next);
   const openRun = (id: string | null) =>
     openBeside({ ...agentsRoute(tab, id), ...(runId !== null && tab !== 'requests' && { detailTab }) }, id);
-  return provideRunDetails(details)(
-    <OrchestratorRunsView
-      tab={tab}
-      onTabChange={openAgents}
-      opened={{
-        runId,
-        detailTab,
-        open: openRun,
-        showTab: (next) => go({ page: 'agents', tab, runId, detailTab: next }),
-        openFullPage: () => runId !== null && go({ page: 'run', runId, tab: detailTab }),
-      }}
-      onStarted={(id) => openBeside(agentsRoute('orchestrators', id), id)}
-    />,
+  return provideRunResources(resources)(
+    provideRunDetails(details)(
+      <OrchestratorRunsView
+        tab={tab}
+        onTabChange={openAgents}
+        opened={{
+          runId,
+          detailTab,
+          open: openRun,
+          showTab: (next) => go({ page: 'agents', tab, runId, detailTab: next }),
+          openFullPage: () => runId !== null && go({ page: 'run', runId, tab: detailTab }),
+        }}
+        onStarted={(id) => openBeside(agentsRoute('orchestrators', id), id)}
+      />,
+    ),
   );
 }
 
@@ -109,13 +118,16 @@ function ProductRun({ hash, shown, history }: PageProps) {
   const route = parseRoute(hash);
   const runId = route.page === 'run' ? route.runId : '';
   const details = useApiRunDetails(runId, shown);
-  return provideRunDetails(details)(
-    <OpenedRunPage
-      runId={runId}
-      tab={(route.page === 'run' && route.tab) || 'chat'}
-      onTabChange={(tab) => history.replace(formatRoute({ page: 'run', runId, tab }))}
-      onBack={() => history.goBack(formatRoute(agentsRoute('orchestrators')))}
-    />,
+  const resources = useApiRunResources(runId, shown);
+  return provideRunResources(resources)(
+    provideRunDetails(details)(
+      <OpenedRunPage
+        runId={runId}
+        tab={(route.page === 'run' && route.tab) || 'chat'}
+        onTabChange={(tab) => history.replace(formatRoute({ page: 'run', runId, tab }))}
+        onBack={() => history.goBack(formatRoute(agentsRoute('orchestrators')))}
+      />,
+    ),
   );
 }
 
@@ -169,6 +181,7 @@ function pageAt(hash: string) {
   if (NO_ADDRESS.test(hash) || /^#\/agents(\/|\?|$)/.test(hash)) return 'agents';
   if (sessionAt(hash)) return 'session';
   const { page } = parseRoute(hash.split('?')[0] ?? '');
+  if (page === 'attention') return 'inbox';
   return page === 'settings' || page === 'run' || page === 'sessions' ? page : 'unknown';
 }
 
@@ -184,6 +197,7 @@ const MAIN_CLASSES = {
   settings: 'mx-auto w-full max-w-6xl p-3 lg:p-5 mb-16',
   agents: 'h-full w-full p-3 lg:px-6 lg:py-3',
   run: 'h-full w-full p-3 lg:px-6 lg:py-3',
+  inbox: 'mx-auto w-full max-w-6xl p-3 lg:p-5 mb-16',
   sessions: 'h-full w-full p-3 lg:px-6 lg:py-3',
   session: 'h-full w-full p-3 lg:px-6 lg:py-3',
 };
@@ -199,6 +213,7 @@ const PAGES = {
   run: ProductRun,
   sessions: ProductSessions,
   session: ProductSession,
+  inbox: CapturedInboxView,
   unknown: NotFound,
 };
 
@@ -232,7 +247,7 @@ function RunSummary({ requests, running }: RunCounts) {
   );
 }
 
-function navGroups(page: ReturnType<typeof pageAt>, counts: RunCounts | null): WorkspaceNavGroup[] {
+function navGroups(page: ReturnType<typeof pageAt>, counts: RunCounts | null, captured: number | undefined): WorkspaceNavGroup[] {
   const agents = {
     id: 'agents',
     page: 'agents',
@@ -242,6 +257,16 @@ function navGroups(page: ReturnType<typeof pageAt>, counts: RunCounts | null): W
     tone: 'attention',
     onClick: () => openAgents('requests'),
   } as const;
+  const inbox = {
+    id: 'inbox',
+    page: 'inbox',
+    label: 'Inbox',
+    active: page === 'inbox',
+    count: captured,
+    onClick: () => {
+      window.location.hash = formatRoute(INBOX_ROUTE);
+    },
+  } as const;
   const sessions = {
     id: 'sessions',
     page: 'sessions',
@@ -249,7 +274,10 @@ function navGroups(page: ReturnType<typeof pageAt>, counts: RunCounts | null): W
     active: page === 'sessions' || page === 'session',
     onClick: open(formatRoute(sessionsRoute('active'))),
   } as const;
-  return [{ title: 'Agents', items: [agents, sessions] }];
+  return [
+    { title: 'Knowledge', items: [inbox] },
+    { title: 'Agents', items: [agents, sessions] },
+  ];
 }
 
 function useStartTab({ replace }: PageHistory, counts: RunCounts | null) {
@@ -271,12 +299,14 @@ export function App() {
   useStartTab(history, counts);
   const remoteAccess = useApiRemoteAccess();
   const defaultTheme = useApiDefaultTheme();
+  const inbox = useApiInbox(page === 'inbox');
   const updates = useApiUpdates();
   const installation = useApiInstallation(showsUpdate(hash), updates.version);
   const stores = [
     provideOrchestratorRuns(runs),
     provideRemoteAccess(remoteAccess),
     provideDefaultTheme(defaultTheme),
+    provideCapturedInbox(inbox),
     provideUpdates(updates),
     provideInstallation(installation),
   ];
@@ -292,7 +322,8 @@ export function App() {
               <ConnectedDevicesCount onOpen={() => openSettingsSection('remote-access')} />
             </>
           }
-          groups={navGroups(page, counts)}
+          inbox={<QuickCaptureForm pictures={false} onCapture={inbox.capture} />}
+          groups={navGroups(page, counts, inbox.items?.length)}
           mapLinks={<MapLink href="/prototype.html">Open prototype</MapLink>}
           pages={pages.map((open) => {
             const name = pageAt(open.address);

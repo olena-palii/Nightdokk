@@ -34,10 +34,9 @@ Last checked against the code: 2026-12-22.
 | Only runs in the Nightdokk home project are checked; a run in another project is never checked or sent back to Work, until projects have check sets (`orchestrator-profiles`). A verdict caused by the machine rather than the code, such as a registry outage, an out-of-memory kill, a full disk, or a project without `frontend/`, is red and permanent for its commit: the run goes back to Work and a work agent is asked to fix what it cannot, until the round cap fails the run. No page or endpoint shows the check log yet. | `features/local_checks/`, `app/orchestrator_runner.py` | `run-details` |
 | The checked commit defines its own check scripts: the `npm ci` lifecycle scripts and `check:frontend` come from the agent's commit, so an agent can change them until they pass. The change is visible to the agent review and to your review of the run. | `features/local_checks/models.py` | `orchestrator-profiles`: your check profile sets the commands |
 | Check logs under `artifacts/checks/` are never removed. | `features/local_checks/service.py` | – |
-| A check set that keeps ending without a verdict, such as code in the commit that kills the check shell, runs again every 10 minutes with no limit, and its run stays `running` with no session and nothing to cancel, and the hourly container cleanup can remove a check container before its exit code is read, which also costs a rerun. | `features/local_checks/service.py`, `app/containers.py` | – |
+| A check set that keeps ending without a verdict, such as code in the commit that kills the check shell, runs again every 10 minutes with no limit, and its run stays `running` until you cancel it, and the hourly container cleanup can remove a check container before its exit code is read, which also costs a rerun. | `features/local_checks/service.py`, `app/containers.py` | – |
 | A run that returns from `waiting_input` (approval or an answer) or `paused_limit` continues at once, so the number of working runs can be above `MAX_WORKING_RUNS` until others finish; the limit holds back only new starts. The limit counts runs, not what a run's container uses. | `app/orchestrator_runner.py`, `core/run_capacity.py` | `limit-settings`, `resource-usage` |
 | The same request to start a run, sent twice, starts two runs, for example when the connection breaks before the answer and you press Start again. `POST /api/runs` takes no id from the sender by which it could recognise the repeat. | `api/runs.py`, `app/run_starts.py` | – |
-| A `queued` run cannot be cancelled: the only cancel goes through a session, and a queued run has none, so it starts when a place is free. | `core/run_stages.py` | `run-cancel` |
 
 ## Backend
 
@@ -50,6 +49,7 @@ Last checked against the code: 2026-12-22.
 | A refused-hosts summary is lost if the proxy is killed instead of stopped, for example by memory; the session then changes state without a `network_blocked` event. | `adapters/podman.py` | – |
 | Debian packages in the session image are not pinned, so two builds can hold different versions of Git, Python, or Mesa. | `containers/Containerfile` | – |
 | Git on an agent's clone ignores your global config, so files that need a filter of yours, such as Git LFS, would show as changed. | `adapters/git.py` | `run-diff` |
+| A run fails, although its work is there, when the agent amends or rebases a commit that was already fetched, or commits on a branch of its own. The prompts tell it not to. The clone is kept. | `fetch_branch` in `adapters/vcs.py` | – |
 | Any Git failure while looking for a fetched commit counts as "the commit is missing", because Git reports an unknown object as an error. | `_has_commit` in `adapters/vcs.py` | – |
 
 ## Frontend

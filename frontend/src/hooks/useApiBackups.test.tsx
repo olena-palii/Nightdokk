@@ -53,6 +53,23 @@ describe('the backup settings', () => {
     expect(result.current.autoBackup).toEqual({ status: 'loading' });
   });
 
+  it('cancel a request that gets no answer before they ask again', async () => {
+    const signals: AbortSignal[] = [];
+    vi.spyOn(api, 'backupSettings').mockImplementation((signal) => {
+      signals.push(signal);
+      return new Promise(() => undefined);
+    });
+    const { result } = renderHook(() => useApiBackups());
+    let leave: () => void = () => undefined;
+    act(() => {
+      leave = result.current.watch();
+    });
+    await seconds(30);
+    expect(signals.map((signal) => signal.aborted)).toEqual([true, false]);
+    act(() => leave());
+    expect(signals.every((signal) => signal.aborted)).toBe(true);
+  });
+
   it('say why they could not be read', async () => {
     vi.spyOn(api, 'backupSettings').mockRejectedValue(new Error('offline'));
     const { result } = renderHook(() => useApiBackups());
