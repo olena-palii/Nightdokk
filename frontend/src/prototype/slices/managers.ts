@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   splitAnswers,
   withDraft,
@@ -15,7 +15,7 @@ import { newId } from '@/domain/newId';
 import { TODAY } from '@/domain/today';
 import { DEFAULT_MANAGER_PROFILE, MANAGER_PROFILES, RUN_ADVICE } from '@/mocks/managerProfiles';
 import { INITIAL_MANAGERS } from '@/mocks/managers';
-import type { Board } from '@/domain/types';
+import type { Board, PrototypeProject } from '@/domain/types';
 import type { ManagersStore, NewManager } from '@/store/managers';
 import { useMockArchive, type ArchiveSources } from './archive';
 
@@ -57,12 +57,56 @@ function withGoal(manager: Manager, goal: string): Manager {
   return { ...manager, goal, log: [...manager.log, entry] };
 }
 
+function projectLead(project: Pick<PrototypeProject, 'id' | 'name'>, profile: string): Manager {
+  return {
+    id: `lead-${project.id}`,
+    name: `${project.name} lead`,
+    emoji: '🧭',
+    lead: true,
+    projectId: project.id,
+    boardId: null,
+    goal: '',
+    profile,
+    overrides: {},
+    approver: 'auto',
+    criteria: [],
+    outOfScope: [],
+    regularWork: [],
+    log: [],
+    proofs: [],
+    questions: [],
+  };
+}
+
+type LeadChange = Partial<Pick<Manager, 'emoji' | 'overrides'>>;
+
+function useProjectLeads(projects: readonly PrototypeProject[], profiles: readonly ManagerProfile[]) {
+  const [changes, setChanges] = useState<Readonly<Record<string, LeadChange>>>({});
+  const leads = useMemo(
+    () =>
+      projects.map((project) => {
+        const lead = projectLead(project, DEFAULT_MANAGER_PROFILE);
+        return withOwnModel({ ...lead, ...changes[lead.id] }, profiles);
+      }),
+    [projects, profiles, changes],
+  );
+  const changeLead = useCallback(
+    (id: string, change: (lead: Manager) => LeadChange) => {
+      const lead = leads.find((item) => item.id === id);
+      if (lead) setChanges((current) => ({ ...current, [id]: { ...current[id], ...change(lead) } }));
+    },
+    [leads],
+  );
+  return { leads, changeLead };
+}
+
 type ManagerSources = Pick<ArchiveSources, 'setBoards'> & {
+  projects: readonly PrototypeProject[];
   boards: readonly Board[];
   reviewWaitingRuns: (managers: readonly Manager[], managerId: string) => void;
 };
 
-export function useMockManagers({ boards, setBoards, reviewWaitingRuns }: ManagerSources) {
+export function useMockManagers({ projects, boards, setBoards, reviewWaitingRuns }: ManagerSources) {
   const [managers, setManagers] = useState<readonly Manager[]>(() =>
     INITIAL_MANAGERS.map((manager) => withOwnModel(manager, MANAGER_PROFILES)),
   );
@@ -71,13 +115,15 @@ export function useMockManagers({ boards, setBoards, reviewWaitingRuns }: Manage
   const [chatOpen, setChatOpen] = useState(false);
   const [language, setLanguage] = useState<ManagerLanguage>('en');
   const active = managers.filter((manager) => !manager.archivedOn);
-  const chosen = active.find(({ id }) => id === chosenId) ?? active[0];
+  const { leads, changeLead } = useProjectLeads(projects, profiles);
+  const chosen = [...active, ...leads].find(({ id }) => id === chosenId) ?? active[0];
   if (!chosen) throw new Error('The last manager cannot be archived');
   if (chosen.id !== chosenId) setChosenId(chosen.id);
   const archive = useMockArchive({ managers, setManagers, setBoards });
   const store = useMemo<ManagersStore>(
     () => ({
       managers,
+      leads,
       profiles,
       chosen,
       chatOpen,
@@ -96,9 +142,14 @@ export function useMockManagers({ boards, setBoards, reviewWaitingRuns }: Manage
         return manager.id;
       },
       renameManager: (id, name) => setManagers((current) => patchById(current, id, { name })),
-      changeEmoji: (id, emoji) => setManagers((current) => patchById(current, id, { emoji })),
-      changeSettings: (id, patch) =>
-        setManagers((current) => updateById(current, id, (manager) => ({ ...manager, overrides: { ...manager.overrides, ...patch } }))),
+      changeEmoji: (id, emoji) => {
+        changeLead(id, () => ({ emoji }));
+        setManagers((current) => patchById(current, id, { emoji }));
+      },
+      changeSettings: (id, patch) => {
+        changeLead(id, (lead) => ({ overrides: { ...lead.overrides, ...patch } }));
+        setManagers((current) => updateById(current, id, (manager) => ({ ...manager, overrides: { ...manager.overrides, ...patch } })));
+      },
       setApprover: (id, approver) => {
         const next = patchById(managers, id, { approver });
         setManagers(next);
@@ -130,7 +181,7 @@ export function useMockManagers({ boards, setBoards, reviewWaitingRuns }: Manage
           })),
         ),
     }),
-    [boards, managers, profiles, chosen, chatOpen, language, archive, reviewWaitingRuns],
+    [boards, managers, leads, changeLead, profiles, chosen, chatOpen, language, archive, reviewWaitingRuns],
   );
   return { store, boardArchive: archive.ofBoards };
 }

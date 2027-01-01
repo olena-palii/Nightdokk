@@ -36,10 +36,10 @@ const boardAction = (name: string | RegExp) => async (page: Page) => {
 };
 
 export const pageStates: PageState[] = [
-  { name: 'Knowledge', route: 'knowledge' },
-  { name: 'Knowledge in reading mode', route: 'knowledge', open: press('Expand') },
-  { name: 'Knowledge, new note', route: 'knowledge', open: press('New note'), modal: true },
-  { name: 'Knowledge, new tag', route: 'knowledge/note-3', open: press('Add tag'), closesOnEscape: '[aria-label="New tag"]' },
+  { name: 'Notes', route: 'notes' },
+  { name: 'Notes in reading mode', route: 'notes', open: press('Expand') },
+  { name: 'Notes, new note', route: 'notes', open: press('New note'), modal: true },
+  { name: 'Notes, new tag', route: 'notes/note-3', open: press('Add tag'), closesOnEscape: '[aria-label="New tag"]' },
   { name: 'Designs', route: 'designs' },
   { name: 'Designs, new idea', route: 'designs', open: press('New idea'), modal: true },
   {
@@ -103,6 +103,22 @@ export const pageStates: PageState[] = [
   { name: 'Agents, done', route: 'agents/done' },
   { name: 'Agents, create new', route: 'agents/orchestrators', open: press('Create new'), modal: true },
   { name: 'Agents, manager', route: 'agents/orchestrators', open: press(/^Open .* Manager$/) },
+  {
+    name: 'Agents, manager on the full screen',
+    route: 'agents/orchestrators',
+    open: async (page) => {
+      await page.getByRole('button', { name: /^Open .* Manager$/ }).click();
+      await page.getByRole('button', { name: /^Full screen for / }).click();
+    },
+  },
+  {
+    name: 'Agents, list of managers and project leads',
+    route: 'agents/orchestrators',
+    open: async (page) => {
+      await page.getByRole('button', { name: /^Open .* Manager$/ }).click();
+      await page.getByRole('combobox', { name: 'Manager to talk to' }).click();
+    },
+  },
   { name: 'Agents, permission request', route: 'agents/requests/run-110/chat' },
   { name: 'Agents, link a board task', route: 'agents/orchestrators/run-118/overview', open: press('No task'), modal: true },
   ...RUN_TABS.map((name) => ({ name: `Run beside the list, ${name}`, route: `agents/orchestrators/run-104/${name}` })),

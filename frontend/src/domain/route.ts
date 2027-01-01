@@ -51,7 +51,7 @@ export type PrototypeRoute =
   | { page: 'statistics'; tab: 'reviews'; part: ReviewsPart }
   | { page: 'boards'; boardId: string | null; taskId?: string }
   | { page: 'task'; taskId: string }
-  | { page: 'knowledge'; noteId: string | null }
+  | { page: 'notes'; noteId: string | null }
   | { page: 'designs'; designId: string | null; place?: { version: number; lines: readonly number[] } }
   | { page: 'experiments'; experimentId?: string }
   | { page: 'issues'; tab: IssueTab; tag?: string; dialog?: IssueDialogMode }
@@ -151,7 +151,8 @@ const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
   ['statistics', ([a, b]) => statisticsRoute(oneOf(statisticsTabs, a, 'overview'), oneOf(reviewsParts, b, 'findings'))],
   ['boards', ([a, b]) => ({ page: 'boards', boardId: a || null, taskId: b || undefined })],
   ['task', ([a]) => (a ? { page: 'task', taskId: a } : { page: 'boards', boardId: null })],
-  ['knowledge', ([a]) => ({ page: 'knowledge', noteId: a || null })],
+  ['notes', ([a]) => ({ page: 'notes', noteId: a || null })],
+  ['knowledge', ([a]) => ({ page: 'notes', noteId: a || null })],
   ['designs', ([a, b, c]) => ({ page: 'designs', designId: a || null, ...openedPlace(b, c) })],
   ['experiments', ([a]) => ({ page: 'experiments', experimentId: a || undefined })],
   ['issues', ([a, b]) => ({ page: 'issues', tab: oneOf(issueTabs, a, 'issues'), tag: b })],
@@ -218,7 +219,7 @@ const routeFormatters: { [P in PrototypeRoute['page']]: (route: RouteOf<P>) => (
   statistics: (route) => ['statistics', route.tab, route.tab === 'reviews' && route.part !== 'findings' ? route.part : null],
   boards: (route) => ['boards', route.boardId, route.taskId ?? null],
   task: (route) => ['task', route.taskId],
-  knowledge: (route) => ['knowledge', route.noteId],
+  notes: (route) => ['notes', route.noteId],
   designs: ({ designId, place }) => ['designs', designId, ...(place ? [String(place.version), place.lines.join(',')] : [])],
   experiments: (route) => ['experiments', route.experimentId ?? null],
   issues: (route) => {
@@ -288,7 +289,7 @@ const PAGE_LABELS: Record<Exclude<PrototypeRoute['page'], 'issues'>, string> = {
   statistics: 'Statistics',
   boards: 'Boards',
   task: 'Task',
-  knowledge: 'Knowledge',
+  notes: 'Notes',
   designs: 'Designs',
   experiments: 'Experiments',
   'blind-tests': 'Blind test',

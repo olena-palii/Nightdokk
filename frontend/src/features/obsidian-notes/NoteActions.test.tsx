@@ -7,8 +7,8 @@ import type { Run } from '@/domain/types';
 import { NoteActions } from './NoteActions';
 import { useNotesStore } from '@/store/notes';
 
-const WITH_RUN = 'note-1';
-const WITHOUT_RUNS = 'note-2';
+const WITH_RUN = 'note-7';
+const WITHOUT_RUNS = 'note-5';
 const RUN_TITLE = 'Refactor prototype into feature-flagged modules';
 
 function StoredNote({ noteId, onOpenRun }: { noteId: string; onOpenRun: (id: string) => void }) {
@@ -31,7 +31,7 @@ describe('NoteActions', () => {
     renderNote(WITH_RUN);
     expect(screen.getByRole('link', { name: 'Open note in Obsidian' })).toHaveAttribute(
       'href',
-      'obsidian://open?vault=Nightdokk-Vault&file=Projects%2FNightdokk%2Ffeature-flag-boundaries.md',
+      'obsidian://open?vault=Nightdokk-Vault&file=Notes%2Freviewing-agent-prs.md',
     );
   });
 
@@ -48,13 +48,14 @@ describe('NoteActions', () => {
     expect(within(list).getByText('Failed')).toBeInTheDocument();
   });
 
-  it("offers only runs from the note's project, then attaches and detaches one", () => {
+  it('offers the runs of every project, then attaches and detaches one', () => {
     renderNote(WITHOUT_RUNS);
     expect(screen.getByText('No runs attached yet.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Attach run' })).toBeDisabled();
 
     const picker = screen.getByRole('combobox', { name: 'Run to attach' });
-    expect(openList(picker).queryByRole('option', { name: /run-104/ })).not.toBeInTheDocument();
+    expect(openList(picker).getByRole('option', { name: /run-104/ })).toBeInTheDocument();
+    expect(openList(picker).getByRole('option', { name: /run-103/ })).toBeInTheDocument();
     fireEvent.keyDown(picker, { key: 'Escape' });
 
     chooseValue(picker, 'run-103');
@@ -72,7 +73,7 @@ describe('NoteActions', () => {
   it('says when an attached run is gone and still lets you detach it', () => {
     renderNote(WITH_RUN, []);
     expect(screen.getByText('This run no longer exists.')).toBeInTheDocument();
-    expect(screen.getByText('There are no other runs in this project to attach.')).toBeInTheDocument();
+    expect(screen.getByText('There are no other runs to attach.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Detach run-104' }));
     expect(screen.getByText('No runs attached yet.')).toBeInTheDocument();
   });

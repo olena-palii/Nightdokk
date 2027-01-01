@@ -9,6 +9,7 @@ import { directionReply, directionSummary, type DirectionContext } from './manag
 import { useChatLog } from './useChatLog';
 
 const DIRECTION_ACTIONS = [{ label: 'Plan', prompt: 'Where are we?' }];
+const LEAD_REPLY = 'Noted. Boards and managers are not built yet, so I only answer here.';
 
 export function useManagerChat(startsOpen: boolean, pageReply?: (prompt: string) => string | null) {
   const { profiles, chosen, chatOpen, setChatOpen, changeGoal, changeSettings } = useManagersStore();
@@ -22,16 +23,17 @@ export function useManagerChat(startsOpen: boolean, pageReply?: (prompt: string)
     routingSkill: profile.routingSkill,
     changeGoal: (goal) => changeGoal(chosen.id, goal),
   };
-  const { messages, send } = useChatLog(
-    chosen.id,
-    (prompt) => directionReply(prompt, context) ?? pageReply?.(prompt) ?? directionSummary(context),
+  const { messages, send } = useChatLog(chosen.id, (prompt) =>
+    chosen.lead
+      ? (pageReply?.(prompt) ?? LEAD_REPLY)
+      : (directionReply(prompt, context) ?? pageReply?.(prompt) ?? directionSummary(context)),
   );
   const settings = settingsOf(chosen, profile);
   const { draft, files, update } = useChatDraft(`manager-${chosen.id}`);
-  const title = `${chosen.name} · Manager`;
+  const title = chosen.lead ? chosen.name : `${chosen.name} · Manager`;
   return {
     title,
-    author: 'Manager',
+    author: chosen.lead ? chosen.name : 'Manager',
     emoji: chosen.emoji,
     picker: <ManagerPicker />,
     kept: { draft, files, update },
@@ -46,7 +48,7 @@ export function useManagerChat(startsOpen: boolean, pageReply?: (prompt: string)
       />
     ),
     inputLabel: `Ask ${title}`,
-    quickActions: DIRECTION_ACTIONS,
+    quickActions: chosen.lead ? [] : DIRECTION_ACTIONS,
     open: startsOpen ? ownOpen : chatOpen,
     onOpenChange: startsOpen ? setOwnOpen : setChatOpen,
   };

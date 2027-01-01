@@ -161,6 +161,7 @@ OUTPUTS = (
     REACHES_A_LIMIT,
     Output(("id\n", "flaky\n")),
     Output(("signed out\n",)),
+    Output(("id\n", "signed out\n")),
     Output(("x" * 70,)),
 )
 
@@ -330,6 +331,7 @@ class Trial:
     def _check_nothing_waits_for_ever(self) -> None:
         for _ in range(5):
             self.world.pass_time(timedelta(hours=1))
+            self.world.service.sign_ins.try_again("codex")
             for work in (World.work_in_background, World.read_logs):
                 work(self.world)
                 self._check_now()

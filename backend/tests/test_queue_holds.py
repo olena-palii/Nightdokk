@@ -488,11 +488,15 @@ class CountingNode(FakeExecutionNode):
         self.disk_checks.release()
         return super().check_disk_space_bytes(path)
 
-    def let_a_round_end(self) -> None:
-        while self.disk_checks.acquire(blocking=False):
-            pass
-        for _ in range(3):
-            assert self.disk_checks.acquire(timeout=30)
+
+def wait_for_holds(client: TestClient, node: CountingNode, expected: list[object]) -> None:
+    shown = None
+    for _ in range(30):
+        shown = client.get("/api/queue").json()["holds"]
+        if shown == expected:
+            return
+        assert node.disk_checks.acquire(timeout=30), "The queue was not checked again"
+    pytest.fail(f"The queue shows {shown}")
 
 
 @pytest.mark.parametrize("runner_api", [CountingNode], indirect=True)
@@ -507,8 +511,7 @@ def test_the_api_shows_the_reason_once_and_the_run_starts_when_it_is_gone(
 
     held = {"kind": "disk_full", "provider": None, "message": "disk full", "until": None}
     assert isinstance(execution, CountingNode)
-    execution.let_a_round_end()
-    assert client.get("/api/queue").json() == {"holds": [held]}
+    wait_for_holds(client, execution, [held])
 
     execution.lines = ["done"]
     execution.check_exit_code = 0

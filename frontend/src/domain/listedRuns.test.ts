@@ -57,6 +57,10 @@ describe('the status of a listed run', () => {
       expect(listedStatus(offline)).toEqual({ lead: null, text: 'Waiting for connection. Continues by itself' });
       expect(listedSignal(offline)).toEqual({ state: 'waiting', label: 'Paused' });
     }
+    expect(listedStatus(run({ state: 'paused_limit', reason: { kind: 'signed_out', provider: 'claude' } }))).toEqual({
+      lead: null,
+      text: 'The AI is signed out. Continues after you sign in',
+    });
     const resume_at = '2026-12-01T09:00:00Z';
     expect(listedStatus(run({ state: 'paused_limit', reason: { kind: 'usage_limit', resume_at } })).lead).toMatch(/^Resumes 1 Dec/);
     expect(listedStatus(run({ state: 'paused_limit', reason: { kind: 'retrying', resume_at, error: 'no answer' } })).text).toBe(

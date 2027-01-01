@@ -236,7 +236,7 @@ def _compose(
     branches = BranchFetcher(repositories=repositories, host=host, environment=os.environ)
     reconciler = StartupReconciler(service, execution)
     home = runtime.home.resolve()
-    gate = QueueGate(host, sessions, limits, runtime.image)
+    gate = QueueGate(host, repositories, service.sign_ins, runtime.image)
     runner = OrchestratorRunner(
         repositories=OrchestratorRepositories(
             runs=SqliteOrchestratorRepository(db),

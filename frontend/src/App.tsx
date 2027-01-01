@@ -308,7 +308,7 @@ function navGroups(page: ReturnType<typeof pageAt>, counts: RunCounts | null, ca
     onClick: open(formatRoute(sessionsRoute('active'))),
   } as const;
   return [
-    { title: 'Knowledge', items: [inbox] },
+    { title: 'Notes', items: [inbox] },
     { title: 'Agents', items: [agents, sessions] },
   ];
 }

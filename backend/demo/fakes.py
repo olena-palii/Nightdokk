@@ -254,9 +254,9 @@ class FakeProvider:
             case "quota":
                 return (RateLimitEvent(NOW + timedelta(minutes=5), "5h"),)
             case "progress":
-                return (ToolCallEvent("read"), TokenUsageEvent(None, TokenCounts(5, 3)))
+                return (ToolCallEvent("read"), TokenUsageEvent(None, TokenCounts(5, 3), "progress"))
             case "done":
-                return (TokenUsageEvent(None, TokenCounts(2, 1)), CompletedEvent())
+                return (TokenUsageEvent(None, TokenCounts(2, 1), "done"), CompletedEvent())
             case text if text.startswith("new "):
                 return (WarningEvent(text.split()[1]),)
             case _:

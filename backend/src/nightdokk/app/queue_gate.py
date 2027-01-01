@@ -1,11 +1,12 @@
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
+from uuid import UUID
 
 from nightdokk.app.session_host import SessionHost
+from nightdokk.app.session_repositories import SessionRepositories
+from nightdokk.app.sign_ins import SignIns
 from nightdokk.core.models import DiskFullError
-from nightdokk.core.ports import SessionRepositoryPort
-from nightdokk.core.provider_limits import LimitRepositoryPort
 from nightdokk.core.queue_holds import QueueHold, limit_hold
 
 
@@ -13,15 +14,16 @@ class QueueGate:
     def __init__(
         self,
         host: SessionHost,
-        sessions: SessionRepositoryPort,
-        limits: LimitRepositoryPort,
+        repositories: SessionRepositories,
+        sign_ins: SignIns,
         image: str,
     ) -> None:
         self._execution = host.execution
         self._clock = host.clock
         self._storage = host.storage
-        self._sessions = sessions
-        self._limits = limits
+        self._sessions = repositories.sessions
+        self._limits = repositories.limits
+        self.sign_ins = sign_ins
         self._image = image
 
     def limits_now(self) -> Callable[[str], QueueHold | None]:
@@ -65,11 +67,21 @@ class QueueRound:
         self._gate = gate
         self._limit_of = gate.limits_now()
         self._computer: tuple[QueueHold, ...] | None = None
+        self._signed_out: dict[str, QueueHold] = {}
 
-    def is_held(self, provider: str) -> bool:
+    def is_held(self, provider: str, session_id: UUID | None = None) -> bool:
         limit = self._limit_of(provider)
-        if self._computer is None or not (limit or self._computer):
+        if self._computer is None:
             self._computer = self._gate.computer_holds()
         found = self._computer if limit is None else (*self._computer, limit)
+        may_claim = None if found else session_id
+        signed_out = self._signed_out.get(provider)
+        if signed_out is None:
+            signed_out = self._gate.sign_ins.queue_hold(provider, may_claim)
+        if signed_out is not None:
+            self._signed_out[provider] = signed_out
+            found = (*found, signed_out)
+        if not found:
+            self._computer = None
         self.holds.extend(found)
         return bool(found)

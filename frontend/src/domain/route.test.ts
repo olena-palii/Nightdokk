@@ -41,6 +41,8 @@ describe('routes', () => {
     ['#/agents/sessions/run-104/effort', '#/sessions/active/run-104/effort'],
     ['#/agents/sessions/run-104/overview/plan', '#/sessions/active/run-104/plan'],
     ['#/run/run-104/overview/plan', '#/run/run-104/plan'],
+    ['#/knowledge', '#/notes'],
+    ['#/knowledge/note-3', '#/notes/note-3'],
   ])('reads the old address %s as %s', (old, now) => {
     expect(formatRoute(parseRoute(old))).toBe(now);
   });

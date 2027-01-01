@@ -373,7 +373,7 @@
 .night-workspace:has(.workspace-page:last-child :is(.page-head, .back-row) .focus-toggle) > .workspace-tools > .focus-toggle {
   display: none;
 }
-.night-workspace[data-room='Knowledge'] .page-head > .focus-toggle {
+.night-workspace[data-room='Notes'] .page-head > .focus-toggle {
   display: none;
 }
 :is(.page-head, .back-row) > .focus-toggle {
@@ -517,6 +517,14 @@
   .chat-attach-label,
   .manager-badge {
     display: none;
+  }
+}
+@container manager (width < 360px) {
+  .manager-head {
+    padding-inline: 0.5rem;
+  }
+  .manager-actions > * {
+    padding-inline: 0.25rem;
   }
 }
 @container manager (width < 480px) or (height < 420px) {
