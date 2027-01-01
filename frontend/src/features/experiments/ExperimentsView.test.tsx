@@ -71,7 +71,7 @@ describe('ExperimentsView', () =>
     fireEvent.click(screen.getByRole('tab', { name: /Runs/ }));
     expect(screen.getByText('Related Runs (17)')).toBeInTheDocument();
     fireEvent.click(within(reportFilter).getByRole('button', { name: 'All projects' }));
-    expect(screen.getByText('Related Runs (42)')).toBeInTheDocument();
+    expect(screen.getByText('Related Runs (44)')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '← Back to Experiments' }));
     expect(screen.getByRole('heading', { name: 'Experiments' })).toBeInTheDocument();

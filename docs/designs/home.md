@@ -21,19 +21,31 @@ You say many things at once and do not sort them. The Inbox wants you to sort ea
 
 ### Home
 
-![Home with the chat of the project lead open](home/home.png)
+![The lists on Home, a report and the questions of a manager](home/needs-you-first.png)
 
-*Added: the page **Home**.*
+*Changed since the first version: the order, the buttons, the icons, and groups by manager.*
 
-Nightdokk opens with Home. It shows one project, the one whose lead you talk with, and collects from all its boards:
+Nightdokk opens with Home. It shows one project, the one whose lead you talk with.
 
-| List | What is in it |
-| --- | --- |
-| Needs you | Questions, designs to approve, finished work to review |
-| Working | What agents and managers do now |
-| Done | What was finished since you last looked |
+The order is **Needs you**, **Done**, **Working**, because there is nothing to do about work that goes on.
 
-**Got it** takes finished work off Home. It stays on its board.
+| Needs you | Button | What opens |
+| --- | --- | --- |
+| A design | Read | The design |
+| Questions of a manager, all in one row | Answer | All its questions, sent together |
+| Finished work | See result | Its report, with **Approve & merge** |
+
+Nothing else is there. Agents ask their manager first.
+
+**Decision:** approved
+
+### Done and Working
+
+**Done** and **Working** have one row for each manager. It opens to show the tasks, each with the icon of its state. A finished task opens its report.
+
+**Working** holds what runs, what waits in the queue, and what failed, in this order.
+
+**Got it** means "I have seen it", for one task or for all of a manager. It approves nothing, because this work is merged already.
 
 **Decision:** approved
 
@@ -43,14 +55,15 @@ Nightdokk opens with Home. It shows one project, the one whose lead you talk wit
 
 *Added on every page: the button for the full screen, next to the close button.*
 
-It is the same chat window as on other pages. Only two things are special on Home:
+The chat window of the other pages, with these differences on Home:
 
 - **Open from the start:** it takes half of the page each time you come.
-- **The lists make room:** they get narrower. On other pages the chat covers the page.
+- **The lists make room:** they get narrower, until the chat has to cover them.
+- **Reports, questions and designs** open on this half too, and the chat opens over them.
+- **You drag its edge** to make it wider, as with the chat.
+- **A link** in it opens the manager, the run or the page of the design.
 
-You drag the left edge, the top or the corner, as today. When the lists have no more room, the chat covers them.
-
-You can close the chat and open it again with the button at the bottom. On a phone and an upright tablet it starts closed and opens over the page.
+On a phone and an upright tablet the chat starts closed, and everything opens over the page.
 
 **Decision:** approved
 

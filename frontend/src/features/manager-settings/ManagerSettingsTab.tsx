@@ -51,9 +51,9 @@ export function ManagerSettingsTab({ manager }: { manager: Manager }) {
   if (manager.archivedOn) return <ArchivedManager manager={manager} />;
   return (
     <div className="space-y-8">
-      <ManagerName manager={manager} />
+      {manager.lead ? null : <ManagerName manager={manager} />}
       <WorkSettings manager={manager} />
-      <ArchivePart manager={manager} />
+      {manager.lead ? null : <ArchivePart manager={manager} />}
     </div>
   );
 }
