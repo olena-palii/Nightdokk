@@ -1,0 +1,30 @@
+backend/src/nightdokk/app/log_archive.py | 8b72c9ee5c40 | moved to server/src/app/logArchive.ts, server/src/app/logFiles.ts
+  LogArchive.pending_path | replaced by logFilesIn in server/src/app/logFiles.ts
+backend/src/nightdokk/app/stream_files.py | 86c9afdf3230 | parts moved to server/src/app/savedLog.ts, server/src/app/logFiles.ts, server/src/app/logArchive.ts
+  _CHUNK_BYTES
+  open_without_symlinks | replaced by withFile in server/src/app/logFiles.ts
+  _Place
+  SavedLog
+  SavedLog.open
+  SavedLog._remove_unfinished | replaced by removeHalfLine in server/src/app/logFiles.ts
+  SavedLog.size
+  SavedLog._find | replaced by findLine in server/src/app/savedLog.ts
+  SavedLog._ends_within_a_line | replaced by endsWithinALine in server/src/app/savedLog.ts
+  SavedLog._place
+  SavedLog.grows_by
+  SavedLog._announce
+  SavedLog.save
+  SavedLog.append
+  _open_log | replaced by withFile in server/src/app/logFiles.ts
+  _compress | replaced by compressTo in server/src/app/logArchive.ts
+  archive_stream
+backend/tests/test_saved_log.py | 3d3d4d31b175 | moved to server/src/app/savedLog.property.test.ts, server/src/app/savedLog.test.ts
+  test_every_saved_line_is_kept_once_and_counted_as_written
+  test_an_unfinished_write_of_the_version_before_is_removed | left out, because the logs of the new server start empty, so no marker of a version before exists
+backend/tests/test_stream_archive.py | 501e6c1085c0 | moved to server/src/app/logArchive.test.ts
+  test_an_interrupted_archive_can_be_repeated | replaced by the tests of a stop at every step in server/src/app/savedLog.test.ts
+  test_only_a_caller_that_keeps_archives_leaves_an_existing_one | replaced by a new log does not replace the archive in server/src/app/logArchive.test.ts
+backend/tests/test_leftover_logs.py | 72efaad8e31c | parts moved to server/src/app/logArchive.test.ts
+  test_a_later_start_finishes_a_compression_that_died | replaced by the tests of a stop at every step in server/src/app/savedLog.test.ts
+  test_a_new_log_does_not_replace_the_archive
+  test_a_bad_log_does_not_hold_back_the_next_one
