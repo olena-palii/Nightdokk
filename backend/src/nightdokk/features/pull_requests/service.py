@@ -101,7 +101,7 @@ class PullRequests(RepeatedLooks[Publication]):
             self._publish(each, is_stopped)
         except (RemoteError, VcsError) as exc:
             if not is_stopped():
-                self._repository.save_problem(each.run_id, exc)
+                self._repository.save_problem(each.run_id, each.commit, exc)
         except Exception:
             _logger.exception("The pull request of run %s was not changed", each.run_id)
 
