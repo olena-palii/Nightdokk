@@ -109,7 +109,7 @@ def test_a_retry_that_stops_before_the_merge_does_not_lose_a_detached_commit(loo
     loop.finish_round()
     prompt = loop.last_prompt()
     assert "you may switch branches" in prompt
-    assert -1 < prompt.index("git branch <new name>") < prompt.index("Check out the branch")
+    assert -1 < prompt.index("a new branch") < prompt.index("git merge")
 
     git(loop.workspace, "branch", "kept", stray)
     git(loop.workspace, "checkout", loop.branch)

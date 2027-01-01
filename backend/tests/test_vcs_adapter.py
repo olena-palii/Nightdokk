@@ -342,7 +342,7 @@ def test_a_rewritten_commit_is_named_and_a_merge_of_it_is_fetched(
         adapter.fetch_branch(repo, clone, branch)
 
     assert str(error.value) == (
-        f"- Commit {handed_over} was handed over before and is no longer on the branch {branch}."
+        f"- Commit {handed_over} was handed over before and is not on {branch}."
     )
     assert _git(repo, "rev-parse", branch) == handed_over
 
@@ -353,40 +353,47 @@ def test_a_rewritten_commit_is_named_and_a_merge_of_it_is_fetched(
     assert handed_over in kept and rewritten in kept
 
 
-def test_a_renamed_session_branch_is_reported_with_the_commit_of_the_work(
+def test_a_missing_session_branch_is_reported_with_the_work_and_without_a_commit_to_start_from(
     tmp_path: Path, isolated_git_env: None
 ) -> None:
     adapter = GitVcsAdapter(Path(GIT))
     repo, clone, branch = _clone_with_commit(tmp_path, adapter)
-    work = _git(clone, "rev-parse", "HEAD")
-    _git(clone, "branch", "-m", "feature")
-
-    for ask in (adapter.fetch_branch, adapter.added_by_branch):
-        with pytest.raises(OffBranchError, match=f"{branch} does not exist any more.*{work}"):
-            ask(repo, clone, branch)
-
-    _git(clone, "checkout", "-b", branch)
-    assert adapter.fetch_branch(repo, clone, branch).head == work
-
-
-def test_a_missing_session_branch_is_reported_with_every_commit_that_is_not_checked_out(
-    tmp_path: Path, isolated_git_env: None
-) -> None:
-    adapter = GitVcsAdapter(Path(GIT))
-    repo, clone, branch = _clone_with_commit(tmp_path, adapter)
+    handed_over = adapter.fetch_branch(repo, clone, branch).head
+    _git(clone, "commit", "--allow-empty", "-m", "more")
     work = _git(clone, "rev-parse", "HEAD")
     _git(clone, "branch", "-m", "feature")
     _git(clone, "checkout", "-q", "main")
-    base = _git(clone, "rev-parse", "HEAD")
+    refs = _git(clone, "show-ref")
 
-    with pytest.raises(OffBranchError) as error:
+    for ask in (adapter.fetch_branch, adapter.added_by_branch):
+        with pytest.raises(OffBranchError) as error:
+            ask(repo, clone, branch)
+        assert str(error.value).splitlines() == [
+            f"- The branch {branch} does not exist any more.",
+            f"- Commit {handed_over} was handed over before and is not on {branch}.",
+            f"- Commit {work} (refs/heads/feature) is not on {branch}.",
+        ]
+    assert _git(clone, "show-ref") == refs
+    assert _git(repo, "rev-parse", branch) == handed_over
+
+    _git(clone, "checkout", "-b", branch, work)
+    assert adapter.fetch_branch(repo, clone, branch).head == work
+
+
+@pytest.mark.parametrize("linked", [False, True])
+def test_a_rewrite_fails_with_the_reason_of_git_while_you_have_the_branch_checked_out(
+    tmp_path: Path, isolated_git_env: None, linked: bool
+) -> None:
+    adapter = GitVcsAdapter(Path(GIT))
+    repo, clone, branch = _clone_with_commit(tmp_path, adapter)
+    handed_over = adapter.fetch_branch(repo, clone, branch).head
+    place = ["worktree", "add", str(tmp_path / "linked")] if linked else ["checkout"]
+    _git(repo, *place, branch)
+    _amend(clone)
+
+    with pytest.raises(VcsError, match="refusing to fetch into branch"):
         adapter.fetch_branch(repo, clone, branch)
-
-    assert str(error.value).splitlines() == [
-        f"- The branch {branch} does not exist any more. "
-        f"Create it again at commit {base}, which is checked out.",
-        f"- Commit {work} (refs/heads/feature) is not on the branch {branch}.",
-    ]
+    assert _git(repo, "rev-parse", branch) == handed_over
 
 
 def _commit_file(clone: Path, name: str) -> str:
