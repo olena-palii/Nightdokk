@@ -73,7 +73,8 @@ function findProductModules(ts, root) {
 const CONSTANTS = ['NullKeyword', 'TrueKeyword', 'FalseKeyword'];
 
 const partsOf = (ts, node) => {
-  if (ts.isPropertyAccessExpression(node) || ts.isPropertyAssignment(node)) return [node.initializer ?? node.expression];
+  if (ts.isPropertyAccessExpression(node)) return [node.expression];
+  if (ts.isPropertyAssignment(node)) return ts.isComputedPropertyName(node.name) ? undefined : [node.initializer];
   if (ts.isTemplateExpression(node)) return node.templateSpans.map((span) => span.expression);
   if (ts.isArrayLiteralExpression(node)) return node.elements;
   if (ts.isObjectLiteralExpression(node)) return node.properties;
@@ -98,13 +99,17 @@ function onlyStores(ts, { expression }) {
   return isAssignment(ts, expression) && isThisMember(ts, expression.left) && isPlain(ts, expression.right);
 }
 
-const isFunction = (ts, node) =>
-  ts.isFunctionLike(node) &&
-  node.body !== undefined &&
-  !(
-    ts.isConstructorDeclaration(node) &&
-    node.body.statements.every((statement) => ts.isExpressionStatement(statement) && onlyStores(ts, statement))
-  );
+const hasPlainDefault = (ts, node) =>
+  ts.isOmittedExpression(node) ||
+  ((!node.initializer || isPlain(ts, node.initializer)) &&
+    (ts.isIdentifier(node.name) || node.name.elements.every((element) => hasPlainDefault(ts, element))));
+
+const isPlainConstructor = (ts, node) =>
+  ts.isConstructorDeclaration(node) &&
+  node.parameters.every((parameter) => hasPlainDefault(ts, parameter)) &&
+  node.body.statements.every((statement) => ts.isExpressionStatement(statement) && onlyStores(ts, statement));
+
+const isFunction = (ts, node) => ts.isFunctionLike(node) && node.body !== undefined && !isPlainConstructor(ts, node);
 
 const isAssertion = (ts, node) =>
   ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'assert';
