@@ -34,9 +34,10 @@ def _status(state: str) -> dict[str, object]:
 
 
 def _suite(
-    status: str, conclusion: str | None, workflow: str | None, run_id: int = 5
+    status: str, conclusion: str | None, workflow: str | None, ids: tuple[int, int] = (5, 1)
 ) -> dict[str, object]:
-    run = None if workflow is None else {"databaseId": run_id, "workflow": {"name": workflow}}
+    named = {"databaseId": ids[1], "name": workflow}
+    run = None if workflow is None else {"databaseId": ids[0], "workflow": named}
     return {"status": status, "conclusion": conclusion, "workflowRun": run}
 
 
@@ -50,7 +51,7 @@ def _answer(
     listed = {"contexts": {"pageInfo": {"hasNextPage": more}, "nodes": list(contexts)}}
     commit = {
         "oid": oid,
-        "checkSuites": {"nodes": list(suites)},
+        "checkSuites": {"pageInfo": {"hasNextPage": False}, "nodes": list(suites)},
         "statusCheckRollup": listed if contexts else None,
     }
     request = {
@@ -128,6 +129,27 @@ def test_the_list_is_complete_only_when_every_workflow_ended() -> None:
     assert not _read(_answer(_job("SUCCESS"), oid="b" * 40)).all_listed
 
 
+def test_a_second_page_of_workflows_or_rules_makes_the_list_incomplete() -> None:
+    answer = _answer(_job("SUCCESS"))
+    more = answer.stdout.replace(
+        '"checkSuites": {"pageInfo": {"hasNextPage": false}',
+        '"checkSuites": {"pageInfo": {"hasNextPage": true}',
+    )
+    assert more != answer.stdout
+    assert not _read(Completed(0, more, "")).all_listed
+    full = Completed(0, json.dumps([{"type": "deletion"}] * 100), "")
+    assert not _read(answer, full).all_listed
+
+
+def test_two_workflows_with_the_same_name_both_count() -> None:
+    broken = _suite("COMPLETED", "STARTUP_FAILURE", "CI", (6, 1))
+    passed = _suite("COMPLETED", "SUCCESS", "CI", (7, 2))
+
+    (check,) = _read(_answer(suites=(broken, passed))).checks
+
+    assert check.outcome == "broken"
+
+
 def test_a_workflow_that_could_not_start_is_a_broken_check() -> None:
     (check,) = _read(_answer(suites=(_suite("COMPLETED", "STARTUP_FAILURE", "CI"),))).checks
 
@@ -137,9 +159,9 @@ def test_a_workflow_that_could_not_start_is_a_broken_check() -> None:
 def test_a_workflow_cancelled_before_its_first_job_is_a_broken_check() -> None:
     passed, cancelled = (
         _suite("COMPLETED", "SUCCESS", "CI"),
-        _suite("COMPLETED", "CANCELLED", "B", 6),
+        _suite("COMPLETED", "CANCELLED", "B", (6, 2)),
     )
-    again = _suite("COMPLETED", "SUCCESS", "B", 7)
+    again = _suite("COMPLETED", "SUCCESS", "B", (7, 2))
 
     found = _read(_answer(_job("SUCCESS"), suites=(passed, cancelled))).checks
     assert [(check.name, check.outcome) for check in found] == [
