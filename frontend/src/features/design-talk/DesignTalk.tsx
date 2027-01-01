@@ -11,13 +11,14 @@ interface DesignTalkProps {
   design: Design;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  placed?: 'beside' | 'over';
 }
 
 const CANCEL = { label: 'We do not need it', prompt: 'We do not need it' };
 const MANAGER = 'Manager';
 const KEEP = { label: 'Keep it', prompt: 'Keep it' };
 
-export function DesignTalk({ design, open, onOpenChange }: DesignTalkProps) {
+export function DesignTalk({ design, open, onOpenChange, placed }: DesignTalkProps) {
   const { write, moveTo } = useDesignsStore();
   const manager = useDesignManager()(design);
   const title = manager?.name ?? design.title;
@@ -41,6 +42,8 @@ export function DesignTalk({ design, open, onOpenChange }: DesignTalkProps) {
       badgeLabel={STATUS_LABELS[design.status]}
       badgeTone="quiet"
       open={open}
+      launcher={placed === undefined}
+      docked={placed === 'beside'}
       onOpenChange={onOpenChange}
       quickActions={isClosed(design) ? [] : [waitsForReason(lastReply) ? KEEP : CANCEL]}
       welcome={greeting(design)}

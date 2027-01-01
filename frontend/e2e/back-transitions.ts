@@ -10,12 +10,14 @@ const SETUP = /^← Back to (Agent|Manager) setup$/;
 export const backTransitions: Transition[] = [
   {
     from: 'home',
-    open: (page) => page.getByRole('button', { name: 'Nightdokk lead, 4 tasks' }).click(),
+    open: (page) => page.getByRole('button', { name: 'Nightdokk lead, 4 running, 2 queued, 1 failed' }).click(),
     leave: exactButton('Count tokens once'),
     to: 'task',
     back: 'Home',
   },
-  { from: 'home', leave: button('Read: A container sees only the folders it needs'), to: 'designs', back: 'Home' },
+  { from: 'home/design/design-34', leave: link('Open page'), to: 'designs', back: 'Home' },
+  { from: 'home/report/run-075', leave: link('Open run'), to: 'run', back: 'Home' },
+  { from: 'home/questions/run-reliability', leave: link('Open manager'), to: 'manager', back: 'Home' },
   { from: 'agents/orchestrators', leave: button(/^#\d+$/), to: 'run', back: 'Agents' },
   { from: 'agents/orchestrators/run-104/overview', leave: button('Full view'), to: 'run', back: 'Agents' },
   {
