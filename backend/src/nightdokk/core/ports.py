@@ -15,7 +15,6 @@ from nightdokk.core.models import (
     ConfigSnapshot,
     DomainEvent,
     DomainEventKind,
-    LimitWindow,
     NetworkBlockedPayload,
     Node,
     OrchestratorRun,
@@ -26,6 +25,7 @@ from nightdokk.core.models import (
     WorktreeInfo,
     WorktreeStatus,
 )
+from nightdokk.core.provider_limits import LimitQuestion
 from nightdokk.core.run_query import RunQuery
 from nightdokk.core.run_stages import RunFacts
 from nightdokk.core.state_machine import SessionState
@@ -282,12 +282,6 @@ class RunRepositoryPort(Protocol):
     def get_run_records(self, run_id: UUID) -> RunRecords: ...
 
 
-class LimitRepositoryPort(Protocol):
-    def upsert_limit(self, window: LimitWindow) -> None: ...
-
-    def list_limits(self) -> list[LimitWindow]: ...
-
-
 class ArtifactRepositoryPort(Protocol):
     def add_artifact(self, artifact: Artifact) -> None: ...
 
@@ -473,7 +467,7 @@ class ProviderPort(Protocol):
 
     def parse_stream_line(self, line: str) -> tuple[ProviderEvent, ...]: ...
 
-    def fetch_quota(self) -> list[LimitWindow]: ...
+    def limit_question(self) -> LimitQuestion | None: ...
 
     def locked_paths(self) -> tuple[LockedPath, ...]: ...
 

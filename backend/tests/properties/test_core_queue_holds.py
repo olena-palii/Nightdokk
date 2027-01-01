@@ -27,7 +27,9 @@ windows = st.lists(
 )
 
 
-def _session(provider: str, reset: datetime | None, resume_at: datetime | None) -> Session:
+def _session(
+    provider: str, reset: datetime | None, next_try: datetime | None, resume_at: datetime | None
+) -> Session:
     return Session(
         id=UUID(int=1),
         node_id=UUID(int=2),
@@ -41,7 +43,7 @@ def _session(provider: str, reset: datetime | None, resume_at: datetime | None) 
         source_ref="main",
         branch_name=f"nightdokk/{UUID(int=1)}",
         paused_limit=PausedLimitInfo(resume_at=resume_at) if resume_at else None,
-        recovery=Recovery(limit_reset=reset),
+        recovery=Recovery(limit_reset=reset, next_limit_try=next_try),
         created_at=NOW,
         updated_at=NOW,
     )
@@ -49,7 +51,11 @@ def _session(provider: str, reset: datetime | None, resume_at: datetime | None) 
 
 sessions = st.lists(
     st.builds(
-        _session, st.sampled_from(["claude", "codex"]), st.none() | moments, st.none() | moments
+        _session,
+        st.sampled_from(["claude", "codex"]),
+        st.none() | moments,
+        st.none() | moments,
+        st.none() | moments,
     ),
     max_size=3,
 )
@@ -65,11 +71,12 @@ def test_a_limit_holds_until_its_last_reset_and_then_until_the_due_runs_have_con
         if (window.provider, window.remaining_pct) == ("claude", 0.0) and window.resets_at
     ]
     limited = [
-        (session.recovery.limit_reset, session.paused_limit)
+        (end, session.paused_limit)
         for session in sessions
-        if session.provider == "claude" and session.recovery.limit_reset
+        for end in (session.recovery.limit_reset, session.recovery.next_limit_try)
+        if session.provider == "claude" and end
     ]
-    last = max([*used_up, *(reset for reset, _ in limited)], default=None)
+    last = max([*used_up, *(end for end, _ in limited)], default=None)
     hold = limit_hold("claude", windows, sessions, NOW)
     if last is not None and last + MARGIN > NOW:
         assert hold is not None and hold.until == last + MARGIN

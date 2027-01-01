@@ -1,5 +1,6 @@
 from nightdokk.core.models import LimitWindow, Node
-from nightdokk.core.ports import LimitRepositoryPort, NodeRepositoryPort
+from nightdokk.core.ports import NodeRepositoryPort
+from nightdokk.core.provider_limits import LimitRepositoryPort
 
 
 class CatalogService:

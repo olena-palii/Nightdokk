@@ -27,9 +27,9 @@ def require_open_approval(run: OrchestratorRun, steps: Sequence[Session], sessio
     if approval is None:
         raise ValueError("Orchestrator run is not waiting for approval")
     if approval.session_id != session_id:
-        raise ApprovalNotCurrentError("The run is waiting for the approval of another step")
+        raise ApprovalNotCurrentError("The run moved on, and newer work waits for your review")
 
 
 def require_moved(run: OrchestratorRun) -> None:
     if run.state == OrchestratorRunState.WAITING_INPUT:
-        raise ApprovalNotAppliedError("The run could not move on yet, so approve the step again")
+        raise ApprovalNotAppliedError("The run could not move on yet, so approve it again")

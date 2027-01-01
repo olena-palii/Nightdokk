@@ -121,7 +121,7 @@ def checked(lifecycle: Lifecycle, stored_session: tuple[Database, Session]) -> C
     return Checked(lifecycle, host, database, run.id, repo, RecordingNode(), StartGate(), home)
 
 
-def test_green_checks_on_the_handed_over_commit_open_agent_review(checked: Checked) -> None:
+def test_green_checks_on_the_handed_over_commit_open_your_review(checked: Checked) -> None:
     commit = checked.commit("implemented")
     checked.hand_over(commit)
     checked.node.check_lines = ["$ npm run check:frontend", "all green"]
@@ -130,7 +130,7 @@ def test_green_checks_on_the_handed_over_commit_open_agent_review(checked: Check
 
     checked.checks().tick()
 
-    assert checked.stage() == "agent_review"
+    assert checked.stage() == "review"
     assert checked.node.checked_out == [commit]
     (spec,) = checked.node.checks
     assert spec.command == ("/bin/sh", "-c", NIGHTDOKK_CHECKS.script())
@@ -188,7 +188,7 @@ def test_checks_left_without_a_verdict_run_again_later_and_after_a_restart(
 
     checked.node.check_exit_code = 0
     checked.checks().tick()
-    assert checked.stage() == "agent_review"
+    assert checked.stage() == "review"
     assert checked.node.checked_out == [commit, commit]
 
 
@@ -202,7 +202,7 @@ def test_checks_run_again_after_the_retry_delay(checked: Checked) -> None:
     checked.lifecycle[3].offset = RETRY_AFTER
     checks.tick()
 
-    assert checked.stage() == "agent_review"
+    assert checked.stage() == "review"
 
 
 def test_a_new_commit_needs_its_own_verdict(checked: Checked) -> None:
@@ -211,7 +211,7 @@ def test_a_new_commit_needs_its_own_verdict(checked: Checked) -> None:
     checked.node.check_exit_code = 0
     checks = checked.checks()
     checks.tick()
-    assert checked.stage() == "agent_review"
+    assert checked.stage() == "review"
 
     second = checked.commit("changed")
     checked.hand_over(second)
