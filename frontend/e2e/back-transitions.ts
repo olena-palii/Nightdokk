@@ -10,8 +10,8 @@ const SETUP = /^← Back to (Agent|Manager) setup$/;
 export const backTransitions: Transition[] = [
   {
     from: 'home',
-    open: (page) => page.getByRole('button', { name: 'Nightdokk lead, 4 running, 2 queued, 1 failed' }).click(),
-    leave: exactButton('Count tokens once'),
+    open: (page) => page.getByRole('button', { name: 'Nightdokk lead, 2 queued, 1 failed' }).click(),
+    leave: exactButton('Warn when the disk is almost full'),
     to: 'task',
     back: 'Home',
   },

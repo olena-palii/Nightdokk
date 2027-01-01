@@ -82,12 +82,24 @@ describe('the lists of Home', () => {
   });
 
   it('asks you to approve only finished work that has a report', () => {
-    const own = ticket('Own', 'doing', { work: { kind: 'human', column: 'review' } });
-    const { needsYou, working } = lists([agentTask, own], new Set(), [waitingRun]);
+    const { needsYou, working } = lists([agentTask], new Set(), [waitingRun]);
     expect(needsYou.map(({ title, kind, target }) => [title, kind, target])).toEqual([
       ['Task', 'result', { kind: 'report', runId: 'run' }],
     ]);
-    expect(titles(working)).toEqual(['Own']);
+    expect(titles(working)).toEqual([]);
+  });
+
+  it('keeps out of Working what asks you and what you do yourself, and counts checks as running', () => {
+    const own = ticket('Own', 'doing', { work: { kind: 'human', column: 'doing' } });
+    const asks: Run = { ...runOf('a', 'running'), status: { state: 'waiting_input', reason: 'question' } };
+    const checked: Run = { ...waitingRun, id: 'c', pr: waitingRun.pr && { ...waitingRun.pr, review: 'none' } };
+    const paused: Run = { ...runOf('p', 'running'), status: { state: 'paused_limit', resumeAt: `${TODAY} 12:00` } };
+    const tickets = [own, taskOf('Asks', 'a'), taskOf('Paused', 'p'), taskOf('Checked', 'c')];
+    const { working } = lists(tickets, new Set(), [asks, checked, paused]);
+    expect(working.flatMap(({ tasks }) => tasks.map(({ title, standing, signal }) => [title, standing, signal.label]))).toEqual([
+      ['Checked', 'running', 'Working'],
+      ['Paused', 'paused', 'Paused'],
+    ]);
   });
 
   it('leaves a ticket with parts to its parts, and shows a finished part with its report', () => {

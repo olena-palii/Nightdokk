@@ -43,9 +43,9 @@ const STATEMENT_IMPORT: Manager = {
       recommended: { option: "B", reason: "It finds old mistakes in the reports you still use, and takes one run." },
     },
     {
-      question: "Which bank should the next statement come from?", reason: "Needed for the last check of the totals. No work waits for it yet.",
-      options: ["The bank with crowns", "The bank with pounds and francs"],
-      recommended: { option: "B", reason: "No statement with these currencies was tested yet." },
+      question: "How should the export round converted amounts?", reason: "GC-19 waits for it.",
+      options: ["Round each line", "Keep every decimal, and round the total", "Export both amounts"],
+      recommended: { option: "B", reason: "The total then matches the bank's to the cent." },
     },
     {
       question: "What do we show when a transfer has no account name?", reason: "Found in GC-8. The IBAN shows for now, so nothing is broken.",
@@ -91,9 +91,9 @@ const RUN_RELIABILITY: Manager = {
     options: ["Yes, once", "No, wait for me"],
     recommended: { option: "A", reason: "Most night failures are a provider that did not answer." },
   }, {
-    question: "Where do we keep the backups?", reason: "Needed for the backup check. No work waits for it yet.",
-    options: ["Next to the project", "In a folder that you choose"],
-    recommended: { option: "B", reason: "A copy on another disk survives when this one fails." },
+    question: "Where should the component gallery open?", reason: "ND-6 waits for it.",
+    options: ["At its own address", "In the sidebar of the app"],
+    recommended: { option: "A", reason: "The gallery is for development, not for daily use." },
   }],
 };
 
@@ -110,7 +110,18 @@ const NOTIFICATION_CHIMES: Manager = {
     ["2026-12-13", "08:00", "Manager", "event", "Started OA-3, OA-4 and OA-5.", "Nothing blocked them."],
   ]),
   proofs: [],
-  questions: [],
+  questions: [
+    {
+      question: "Is the chime that plays twice on wake a bug or a feature?", reason: "OA-7 waits for it.",
+      options: ["A bug: reproduce it with a failing test first", "A feature: there is nothing to reproduce"],
+      recommended: { option: "A", reason: "A chime that plays twice was never wanted." },
+    },
+    {
+      question: "May the agent start from its plan to mute chimes during screen sharing?", reason: "OA-8 waits for it.",
+      options: ["Yes, start", "No, change the plan first"],
+      recommended: { option: "A", reason: "The plan checks the result with tests and screenshots." },
+    },
+  ],
 };
 
 interface Permanent {

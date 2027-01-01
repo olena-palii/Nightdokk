@@ -43,7 +43,7 @@ Nothing else is there. Agents ask their manager first.
 
 **Done** and **Working** have one row for each manager. It opens to show the tasks, each with the icon of its state. A finished task opens its report.
 
-**Working** holds what runs, what waits in the queue, and what failed, in this order.
+**Working** holds what runs, what waits in the queue, what is paused, and what failed, in this order. Nothing that waits for you is in it.
 
 **Got it** means "I have seen it", for one task or for all of a manager. It approves nothing, because this work is merged already.
 
