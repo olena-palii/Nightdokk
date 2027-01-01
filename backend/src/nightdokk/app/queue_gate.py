@@ -1,28 +1,34 @@
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
+from uuid import UUID
 
 from nightdokk.app.session_host import SessionHost
+from nightdokk.app.session_repositories import SessionRepositories
+from nightdokk.app.sign_ins import SignIns
 from nightdokk.core.models import DiskFullError
 from nightdokk.core.orchestrator import OrchestratorSpec
-from nightdokk.core.ports import SessionRepositoryPort
-from nightdokk.core.provider_limits import LimitRepositoryPort
 from nightdokk.core.queue_holds import QueueHold, limit_hold
+
+
+def first_provider(spec: OrchestratorSpec) -> str:
+    return spec.steps[0].provider or spec.defaults.provider or ""
 
 
 class QueueGate:
     def __init__(
         self,
         host: SessionHost,
-        sessions: SessionRepositoryPort,
-        limits: LimitRepositoryPort,
+        repositories: SessionRepositories,
+        sign_ins: SignIns,
         image: str,
     ) -> None:
         self._execution = host.execution
         self._clock = host.clock
         self._storage = host.storage
-        self._sessions = sessions
-        self._limits = limits
+        self._sessions = repositories.sessions
+        self._limits = repositories.limits
+        self.sign_ins = sign_ins
         self._image = image
 
     def limits_now(self) -> Callable[[str], QueueHold | None]:
@@ -67,11 +73,13 @@ class QueueRound:
         self._limit_of = gate.limits_now()
         self._computer: tuple[QueueHold, ...] | None = None
 
-    def is_held(self, spec: OrchestratorSpec) -> bool:
-        provider = spec.steps[0].provider or spec.defaults.provider or ""
+    def is_held(self, spec: OrchestratorSpec, session_id: UUID | None = None) -> bool:
+        provider = first_provider(spec)
         limit = self._limit_of(provider)
         if self._computer is None or not (limit or self._computer):
             self._computer = self._gate.computer_holds()
         found = self._computer if limit is None else (*self._computer, limit)
+        if not found and (signed_out := self._gate.sign_ins.queue_hold(provider, session_id)):
+            found = (signed_out,)
         self.holds.extend(found)
         return bool(found)

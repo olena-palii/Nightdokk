@@ -20,7 +20,6 @@ from nightdokk.adapters.sqlite.catalog import (
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.orchestrators import SqliteOrchestratorRepository
 from nightdokk.adapters.sqlite.runs import SqliteRunRepository
-from nightdokk.adapters.sqlite.usage import SqliteLimitRepository
 from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.orchestrator_runner import (
     OrchestratorRepositories,
@@ -374,8 +373,7 @@ def start_direct_run_in(
         repositories=session_repositories(db), host=service.host, environment=environment
     )
     runs = SqliteOrchestratorRepository(db)
-    sessions = session_repositories(db).sessions
-    gate = QueueGate(service.host, sessions, SqliteLimitRepository(db), "test-image")
+    gate = QueueGate(service.host, session_repositories(db), service.sign_ins, "test-image")
     runner = OrchestratorRunner(
         repositories=OrchestratorRepositories(
             runs=runs,

@@ -2,9 +2,11 @@ import logging
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 from threading import Lock
+from uuid import UUID
 
 from nightdokk.core.models import Session
 from nightdokk.core.ports import ProviderEvent
+from nightdokk.core.queue_holds import QueueHold
 from nightdokk.core.sign_ins import SignIn, SignInRepositoryPort, shown_sign_in
 
 _logger = logging.getLogger(__name__)
@@ -23,6 +25,28 @@ class SignIns:
 
     def list_sign_ins(self) -> list[SignIn]:
         return [self._sign_ins.get_sign_in(provider) for provider in sorted(self._providers)]
+
+    def try_again(self, provider: str) -> SignIn:
+        if provider not in self._providers:
+            raise LookupError(f"Nightdokk has no provider {provider}")
+        self._sign_ins.note_sign_in(provider)
+        return self._sign_ins.get_sign_in(provider)
+
+    def may_start(self, provider: str, session_id: UUID | None) -> bool:
+        known = self._sign_ins.get_sign_in(provider)
+        if not known.is_signed_out:
+            return True
+        if session_id is None or not known.may_try:
+            return False
+        return self._sign_ins.claim_try(provider, session_id)
+
+    def queue_hold(self, provider: str, session_id: UUID | None) -> QueueHold | None:
+        if self.may_start(provider, session_id):
+            return None
+        message = f"Signed out of {provider}. Sign in: npm run auth:{provider}"
+        if self._sign_ins.get_sign_in(provider).may_try:
+            message = f"One run tries the sign-in to {provider} first"
+        return QueueHold(kind="signed_out", provider=provider, message=message)
 
     def note_start(self, session: Session) -> None:
         with self._reading:

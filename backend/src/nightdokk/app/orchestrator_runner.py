@@ -1,13 +1,13 @@
 import hashlib
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import partial
 from threading import RLock
 from uuid import UUID, uuid4
 
 from nightdokk.app.node_watch import require_node
-from nightdokk.app.queue_gate import QueueGate, QueueRound
+from nightdokk.app.queue_gate import QueueGate, QueueRound, first_provider
 from nightdokk.app.run_profiles import ProfileUnreadableError, read_profile
 from nightdokk.app.sessions import SessionService
 from nightdokk.app.step_artifacts import copy_artifacts
@@ -85,6 +85,7 @@ class _StepStart:
     step: OrchestratorStep
     source_ref: str
     source: CloneSource | SharedWorkspace | None
+    session_id: UUID = field(default_factory=uuid4)
 
 
 def _retries_exhausted(
@@ -218,12 +219,13 @@ class OrchestratorRunner:
         for run in queued:
             try:
                 spec = read_profile(self._snapshots, run.snapshot_id)
-                if round_.is_held(spec):
+                start = self._first_start(run, spec)
+                if round_.is_held(spec, start.session_id):
                     continue
                 if not self._execution.is_available():
                     round_.holds.clear()
                     break
-                self._launch(run, spec, self._first_start(run, spec))
+                self._launch(run, spec, start)
             except _START_ERRORS as exc:
                 self._fail_unstarted(run, exc)
                 continue
@@ -232,15 +234,15 @@ class OrchestratorRunner:
                 round_.holds.clear()
                 break
 
-    def _launch_first(self, run: OrchestratorRun) -> OrchestratorRun:
-        spec = read_profile(self._snapshots, run.snapshot_id)
-        return self._launch(run, spec, self._first_start(run, spec))
-
     def _start_lost_step(self, run: OrchestratorRun) -> OrchestratorRun:
         if not self._execution.is_available():
             return run
         try:
-            return self._launch_first(run)
+            spec = read_profile(self._snapshots, run.snapshot_id)
+            start = self._first_start(run, spec)
+            if not self._sessions.sign_ins.may_start(first_provider(spec), start.session_id):
+                return run
+            return self._launch(run, spec, start)
         except _START_ERRORS as exc:
             self._fail_unstarted(run, exc)
             return self._runs.get_run(run.id)
@@ -283,10 +285,9 @@ class OrchestratorRunner:
         mode = step.mode or spec.defaults.mode
         if provider is None or mode is None:
             raise ValueError("Validated orchestrator step requires a provider and mode")
-        identifier = uuid4()
         now = self._clock.now()
         session = Session(
-            id=identifier,
+            id=start.session_id,
             node_id=run.node_id,
             project_id=run.project_id,
             snapshot_id=run.snapshot_id,

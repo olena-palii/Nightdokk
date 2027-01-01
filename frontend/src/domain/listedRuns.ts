@@ -111,6 +111,7 @@ export const HELD_UP: Partial<Record<ListedReason['kind'], string>> = {
   cancelling: 'The agent is being stopped',
   node_unavailable: 'Podman is not responding',
   no_connection: 'Waiting for connection. Continues by itself',
+  signed_out: 'The AI is signed out. Continues after you sign in',
 };
 
 export function listedStatus(run: ListedRun): ListedStatus {

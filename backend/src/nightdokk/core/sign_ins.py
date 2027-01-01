@@ -1,5 +1,5 @@
 from collections.abc import Iterable
-from typing import Protocol
+from typing import Literal, Protocol
 from uuid import UUID
 
 from nightdokk.core.models import DomainModel, StopKind
@@ -11,6 +11,11 @@ from nightdokk.core.ports import (
     ToolCallEvent,
     WaitingInputEvent,
 )
+
+
+class SignedOutReason(DomainModel):
+    kind: Literal["signed_out"] = "signed_out"
+    provider: str
 
 
 class SignIn(DomainModel):
@@ -36,6 +41,10 @@ class SignInRepositoryPort(Protocol):
     def note_shown(self, session_id: UUID, provider: str, works: bool) -> None: ...
 
     def note_mark(self, provider: str, mark: str) -> None: ...
+
+    def note_sign_in(self, provider: str) -> None: ...
+
+    def claim_try(self, provider: str, session_id: UUID) -> bool: ...
 
 
 def shown_sign_in(events: Iterable[ProviderEvent]) -> bool | None:

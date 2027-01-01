@@ -115,7 +115,7 @@ def test_a_sign_out_is_saved_together_with_the_end_it_causes(
     assert agents.service.get_session(agent.id).state == "running"
 
     assert agents.shows(agent, "signed out").is_signed_out
-    assert agents.service.get_session(agent.id).state == "failed"
+    assert agents.service.get_session(agent.id).state == "paused_limit"
 
 
 def test_a_sign_in_counts_once_and_only_for_agents_that_started_before_it(agents: Agents) -> None:
@@ -198,6 +198,23 @@ def test_the_api_names_every_provider_and_whether_it_is_signed_in(agents: Agents
 
     assert signed_out == [unknown, {"provider": "codex", "works": False, "may_try": False}]
     assert signed_in == [unknown, {"provider": "codex", "works": False, "may_try": True}]
+
+
+def test_try_again_counts_as_a_sign_in_and_the_same_mark_does_not_count_after_it(
+    agents: Agents,
+) -> None:
+    app = FastAPI()
+    app.include_router(build_sign_ins_router(agents.service.sign_ins))
+    agents.mark("old")
+    agents.shows(agents.start(), "signed out")
+    with TestClient(app) as client:
+        assert client.post("/api/sign-ins/codex/try-again").json()["may_try"]
+        assert client.post("/api/sign-ins/other/try-again").status_code == 404
+    agents.shows(agents.start(), "signed out")
+
+    SignIns(agents.folder, agents.sign_ins, ["codex"]).read_marks()
+
+    assert not agents.known().may_try
 
 
 def test_nothing_is_known_of_a_provider_without_an_agent(tmp_path: Path) -> None:

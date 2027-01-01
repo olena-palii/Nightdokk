@@ -58,6 +58,42 @@ class SqliteSignInRepository:
                 """,
                 {"works": int(works), "session": str(session_id), "provider": provider},
             )
+            conn.execute(
+                """
+                UPDATE provider_sign_ins SET try_session_id = NULL
+                WHERE provider = :provider AND try_session_id IS NOT NULL
+                  AND (try_session_id = :session OR (works = 1 AND shown_by = (
+                      SELECT number FROM agent_starts WHERE session_id = :session
+                  )))
+                """,
+                {"session": str(session_id), "provider": provider},
+            )
+
+    def claim_try(self, provider: str, session_id: UUID) -> bool:
+        with self._database.write() as conn:
+            claimed = conn.execute(
+                """
+                UPDATE provider_sign_ins SET try_session_id = :session
+                WHERE provider = :provider AND works = 0 AND signed_in_at > shown_by
+                  AND NOT EXISTS (
+                      SELECT 1 FROM sessions
+                      WHERE id = try_session_id AND id != :session AND archived_at IS NULL
+                        AND state NOT IN ('completed', 'failed', 'cancelled')
+                  )
+                """,
+                {"session": str(session_id), "provider": provider},
+            )
+            return claimed.rowcount == 1
+
+    def note_sign_in(self, provider: str) -> None:
+        with self._database.write() as conn:
+            conn.execute(
+                """
+                UPDATE provider_sign_ins SET counter = counter + 1, signed_in_at = counter + 1
+                WHERE provider = ? AND works = 0 AND signed_in_at <= shown_by
+                """,
+                (provider,),
+            )
 
     def note_mark(self, provider: str, mark: str) -> None:
         with self._database.write() as conn:
