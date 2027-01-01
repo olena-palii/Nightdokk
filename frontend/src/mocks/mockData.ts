@@ -1,3 +1,4 @@
+import { SMALL_BOARDS, SMALL_TASKS } from './smallTasks';
 import { withSeededVerdict } from "./managerViews";
 import type {
   Board,
@@ -92,6 +93,7 @@ export const INITIAL_BOARDS: Board[] = [
   { id: "brd-5", key: "OA-1", projectId: "orbit-audio", name: "Audio Engine" },
   { id: "brd-arch-1", key: "ND-1", projectId: "nightdokk", name: "Prototype v0.1 Spike", archived: true },
   { id: "brd-arch-2", key: "GC-1", projectId: "grand-capital", name: "CSV Parser PoC", archived: true },
+  ...SMALL_BOARDS,
 ];
 
 const STORIES: readonly Parameters<typeof newTicket>[0][] = [
@@ -189,6 +191,7 @@ export const INITIAL_TASKS: BoardTask[] = [
   }),
   ...RELEASE_TASKS,
   ...CSV_PARSER_TASKS,
+  ...SMALL_TASKS,
 ];
 
 export const INITIAL_TICKETS: Ticket[] = [...INITIAL_STORIES, ...INITIAL_TASKS];

@@ -16,7 +16,7 @@ const STORIES = [
 
 async function openBoard(page: Page, size: { width: number; height: number }, layout: (typeof LAYOUTS)[number]) {
   await page.setViewportSize(size);
-  await page.goto('/prototype.html#/boards');
+  await page.goto('/prototype.html#/boards/brd-1');
   await page.getByRole('button', { name: layout, exact: true }).click();
   await expect(page.locator('main:visible [data-column]').first()).toBeVisible();
 }

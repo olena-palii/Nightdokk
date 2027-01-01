@@ -364,13 +364,7 @@ export interface InboxItem {
 export const boardColumns = ['backlog', 'ready', 'doing', 'review', 'done'] as const;
 export type BoardColumn = (typeof boardColumns)[number];
 
-export interface Board {
-  id: string;
-  key: string;
-  projectId: string;
-  name: string;
-  archived?: boolean;
-}
+export type { Board } from './board';
 
 export interface DescriptionVersion {
   text: string;
@@ -485,14 +479,13 @@ export {
   type FocusMetric,
 } from './experiment';
 
-export type NodeHealth = 'online' | 'offline' | 'unknown';
-
+export type { NodeHealth } from './nodeHealth';
 export interface ProviderLimit {
   provider: ProviderId;
   windows: { kind: '5h' | '7d'; remainingPct: number; resetsIn?: string }[] | null;
   reachedResetsIn?: string;
+  signIn?: 'missing' | 'trying';
 }
-
 export type { AgentTelemetry, SkillInvocation, SkillInvocations } from './runInsights';
 export type AgentSession = SessionRecord<StreamEvent>;
 export type { SessionOfRun } from './sessionTypes';

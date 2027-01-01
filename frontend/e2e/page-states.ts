@@ -66,6 +66,7 @@ export const pageStates: PageState[] = [
   { name: 'Design without a story', route: 'designs/design-38' },
   { name: 'Design, mentioned in tickets and designs', route: 'designs/design-12' },
   { name: 'Task, mentions of a design', route: 'task/tsk-13' },
+  { name: 'Boards, small tasks', route: 'boards' },
   { name: 'Story with a design', route: 'boards/brd-1', open: press('Full-Page Review & Screenshot Diff') },
   { name: 'Story in full view, with a design', route: 'task/st-4' },
   { name: 'Story without a design', route: 'boards/brd-1', open: press('Modular Feature Architecture') },
@@ -178,13 +179,13 @@ export const pageStates: PageState[] = [
   { name: 'Skill without an expectation', route: 'library/repo-search' },
   ...['Story', 'Priority', 'Blocks', 'Status', 'List', 'Timeline'].map((name) => ({
     name: `Boards, ${name}`,
-    route: 'boards',
+    route: 'boards/brd-1',
     open: boardView(name),
   })),
   { name: 'Boards, Timeline of a long chain', route: 'boards/brd-3', open: boardView('Timeline') },
   {
     name: 'Boards, Timeline with done tasks',
-    route: 'boards',
+    route: 'boards/brd-1',
     open: async (page: Page) => {
       await boardView('Timeline')(page);
       await press('Show 13 done')(page);
@@ -198,21 +199,21 @@ export const pageStates: PageState[] = [
       await page.getByRole('button', { name: 'Paths of ND-63' }).click();
     },
   },
-  { name: 'Boards, story details', route: 'boards', open: press(/^Modular Feature Architecture/) },
+  { name: 'Boards, story details', route: 'boards/brd-1', open: press(/^Modular Feature Architecture/) },
   { name: 'Boards, tasks without a story', route: 'boards/brd-3' },
-  { name: 'Boards, board actions', route: 'boards', open: press('Board actions'), closesOnEscape: '[data-popover]' },
+  { name: 'Boards, board actions', route: 'boards/brd-1', open: press('Board actions'), closesOnEscape: '[data-popover]' },
   { name: 'Boards, archiving a board with its manager', route: 'boards/brd-2', open: boardAction('Archive board'), modal: true },
   { name: 'Boards, new manager of a board', route: 'boards/brd-3', open: boardAction('Add a manager'), modal: true },
-  { name: 'Boards, new board', route: 'boards', open: boardAction('New board'), closesOnEscape: '[aria-label="New board name"]' },
-  { name: 'Boards, archived', route: 'boards', open: boardAction(/^Archived boards/) },
+  { name: 'Boards, new board', route: 'boards/brd-1', open: boardAction('New board'), closesOnEscape: '[aria-label="New board name"]' },
+  { name: 'Boards, archived', route: 'boards/brd-1', open: boardAction(/^Archived boards/) },
   {
     name: 'Boards, task details',
-    route: 'boards',
+    route: 'boards/brd-1',
     open: openTask,
   },
   {
     name: 'Boards, task comments',
-    route: 'boards',
+    route: 'boards/brd-1',
     open: async (page: Page) => {
       await openTask(page);
       await page.getByRole('tab', { name: /^Comments/ }).click();
@@ -221,7 +222,7 @@ export const pageStates: PageState[] = [
   },
   {
     name: 'Boards, task relations',
-    route: 'boards',
+    route: 'boards/brd-1',
     open: async (page: Page) => {
       await openTask(page);
       await page.getByRole('tab', { name: 'Relations' }).click();
@@ -229,7 +230,7 @@ export const pageStates: PageState[] = [
   },
   {
     name: 'Boards, splitting a ticket that has an agent',
-    route: 'boards',
+    route: 'boards/brd-1',
     open: async (page: Page) => {
       await page.getByRole('button', { name: 'Extract AI Limits header widget' }).first().click();
       await page.getByRole('tab', { name: 'Relations' }).click();
@@ -242,7 +243,7 @@ export const pageStates: PageState[] = [
   },
   {
     name: 'Boards, attached files',
-    route: 'boards',
+    route: 'boards/brd-1',
     open: async (page: Page) => {
       await openTask(page);
       await attachFiles(page);
@@ -250,7 +251,7 @@ export const pageStates: PageState[] = [
   },
   {
     name: 'Boards, versions of a description',
-    route: 'boards',
+    route: 'boards/brd-1',
     open: async (page: Page) => {
       await openTask(page);
       await page.getByRole('tab', { name: /^Versions/ }).click();
@@ -258,7 +259,7 @@ export const pageStates: PageState[] = [
   },
   {
     name: 'Boards, history of a task',
-    route: 'boards',
+    route: 'boards/brd-1',
     open: async (page: Page) => {
       await openTask(page);
       await page.getByRole('tab', { name: /^History/ }).click();

@@ -57,31 +57,6 @@ export function useTabOverflow(tabList: RefObject<HTMLDivElement | null>, boards
   return { overflow, atStart, atEnd, updateEdges, scrollTabs };
 }
 
-export function useSelectedTabInView(
-  tabList: RefObject<HTMLDivElement | null>,
-  {
-    activeBoardId,
-    boards,
-    overflow,
-    pinnedIds,
-  }: {
-    activeBoardId: string | null;
-    boards: Board[];
-    overflow: boolean;
-    pinnedIds: string[];
-  },
-) {
-  useLayoutEffect(() => {
-    const list = tabList.current;
-    const selected = list?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
-    if (!list || !selected) return;
-    const bounds = list.getBoundingClientRect();
-    const tabBounds = selected.getBoundingClientRect();
-    if (tabBounds.left < bounds.left) list.scrollLeft += tabBounds.left - bounds.left;
-    if (tabBounds.right > bounds.right) list.scrollLeft += tabBounds.right - bounds.right;
-  }, [tabList, activeBoardId, boards, overflow, pinnedIds]);
-}
-
 export function navigateTabs(event: KeyboardEvent<HTMLDivElement>, index: number, length: number) {
   if (event.altKey || event.ctrlKey || event.metaKey) return;
   const nextIndex = nextTabIndex(event.key, index, length);

@@ -3,8 +3,10 @@ import { useRef, useState } from 'react';
 import type { Board } from '@/domain/types';
 import { ActionMenu, Button, CountBadge, Input, Select, cx, focusRing, type ActionMenuItem } from '@/ui';
 import { BoardEmoji } from '@/features/board-manager/BoardEmoji';
+import { useBoardName } from '@/features/board-lists/useBoardName';
 import { formatBoardNotificationTitle, type BoardNotificationCounts } from './boardNotifications';
-import { navigateTabs, usePinnedBoards, useSelectedTabInView, useTabOverflow } from './useBoardTabs';
+import { useSelectedTabInView } from '@/features/board-strip/useSelectedTabInView';
+import { navigateTabs, usePinnedBoards, useTabOverflow } from './useBoardTabs';
 
 function BoardTab({
   board,
@@ -19,6 +21,7 @@ function BoardTab({
   counts: BoardNotificationCounts | undefined;
   onSelect: (id: string) => void;
 }) {
+  const nameOf = useBoardName();
   const waitingTotal = counts?.total ?? 0;
   return (
     <button
@@ -37,7 +40,7 @@ function BoardTab({
       <span className="flex items-center gap-1.5">
         {pinned && <Pin size={13} aria-hidden className="shrink-0 fill-current text-highlight-border" />}
         <BoardEmoji boardId={board.id} />
-        <span>{board.name}</span>
+        <span>{nameOf(board)}</span>
         {counts && waitingTotal > 0 ? <CountBadge count={waitingTotal} ariaHidden title={formatBoardNotificationTitle(counts)} /> : null}
       </span>
     </button>
@@ -53,6 +56,7 @@ function AllBoardsSelect({
   activeBoardId: string | null;
   onSelect: (id: string) => void;
 }) {
+  const nameOf = useBoardName();
   return (
     <div className="relative grid size-8 shrink-0 rounded-control place-items-center hover:bg-hover focus-within:ring-2 focus-within:ring-focus">
       <List size={16} aria-hidden />
@@ -62,7 +66,7 @@ function AllBoardsSelect({
           title="All boards"
           value={activeBoardId ?? ''}
           onChange={onSelect}
-          options={boards.map(({ id, name }) => ({ value: id, label: name, icon: <BoardEmoji boardId={id} /> }))}
+          options={boards.map((board) => ({ value: board.id, label: nameOf(board), icon: <BoardEmoji boardId={board.id} /> }))}
           className="h-full w-full"
         />
       </div>
