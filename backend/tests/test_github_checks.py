@@ -18,14 +18,16 @@ RULES = [
 ]
 
 
-def _job(conclusion: str | None, *, steps: int = 3, status: str = "COMPLETED") -> dict[str, object]:
+def _job(
+    conclusion: str | None, *, steps: int = 3, status: str = "COMPLETED", run: int = 5
+) -> dict[str, object]:
     return {
         "__typename": "CheckRun",
         "name": "tests",
         "status": status,
         "conclusion": conclusion,
         "detailsUrl": "https://example.test/job",
-        "checkSuite": {"workflowRun": {"databaseId": 5}},
+        "checkSuite": {"workflowRun": {"databaseId": run}},
         "steps": {"totalCount": steps},
     }
 
@@ -42,7 +44,12 @@ def _suite(
 ) -> dict[str, object]:
     named = {"databaseId": ids[1], "name": workflow}
     run = None if workflow is None else {"databaseId": ids[0], "event": ids[2], "workflow": named}
-    return {"status": status, "conclusion": conclusion, "workflowRun": run}
+    return {
+        "status": status,
+        "conclusion": conclusion,
+        "branch": {"name": "nightdokk/one"},
+        "workflowRun": run,
+    }
 
 
 def _answer(
@@ -216,6 +223,36 @@ def test_only_a_later_run_for_the_same_event_replaces_a_broken_one() -> None:
 
     assert check.outcome == "broken"
     assert _read(_answer(suites=(again, other_event, cancelled))).checks == ()
+
+
+def test_a_run_of_another_branch_does_not_replace_a_broken_one() -> None:
+    cancelled = _suite("COMPLETED", "CANCELLED", "CI", (6, 1, "push"))
+    elsewhere = _suite("COMPLETED", "SUCCESS", "CI", (7, 1, "push"))
+    elsewhere["branch"] = {"name": "other"}
+
+    (check,) = _read(_answer(suites=(cancelled, elsewhere))).checks
+
+    assert check.outcome == "broken"
+
+
+def test_jobs_of_a_replaced_run_no_longer_count() -> None:
+    cancelled = _suite("COMPLETED", "CANCELLED", "CI", (6, 1, "pull_request"))
+    again = _suite("COMPLETED", "SUCCESS", "CI", (7, 1, "pull_request"))
+    jobs = _job("CANCELLED", run=6), _job("SUCCESS", run=7)
+
+    (check,) = _read(_answer(*jobs, suites=(cancelled, again))).checks
+
+    assert check.outcome == "passed"
+
+
+def test_a_required_status_is_found_in_any_case_but_a_job_is_not() -> None:
+    wanted = {"required_status_checks": [{"context": "CI"}, {"context": "Tests"}]}
+    rules = Completed(0, json.dumps([{"type": "required_status_checks", "parameters": wanted}]), "")
+
+    found = _read(_answer(_status("SUCCESS"), _job("SUCCESS")), rules)
+
+    judged = judge(found, HEAD, timedelta())
+    assert (judged.verdict, judged.checks) == ("waiting", ("Tests",))
 
 
 @pytest.mark.parametrize(
