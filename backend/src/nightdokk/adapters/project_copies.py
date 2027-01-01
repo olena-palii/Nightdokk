@@ -25,12 +25,15 @@ class GitProjectCopies:
         except VcsError as exc:
             raise git_error(exc) from exc
 
-    def newest_base(self, copy: BaseCopy, target: Path) -> None:
+    def newest_base(self, copy: BaseCopy, target: Path) -> bool:
+        wanted = [f"refs/remotes/origin/{copy.base}", f"^{copy.known}"]
+        if not self._git.run(["rev-list", "-n", "1", *wanted], copy.folder).strip():
+            return False
         with TemporaryDirectory(prefix=".base-", dir=target.parent.parent) as directory:
             made = Path(directory) / target.name
-            wanted = [f"refs/remotes/origin/{copy.base}", f"^{copy.known}"]
             self._git.run(["bundle", "create", "--quiet", str(made), *wanted], copy.folder)
             made.replace(target)
+        return True
 
     def _on_github(self, copy: ProjectCopy, args: list[str]) -> None:
         self._git.run_on_github(args, copy.folder, lambda: False)

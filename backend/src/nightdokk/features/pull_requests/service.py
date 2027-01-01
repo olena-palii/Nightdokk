@@ -74,8 +74,9 @@ class PullRequests(RepeatedLooks[Publication]):
             return comments
         name = f"newest-base-{saved.wanted[:12]}.bundle"
         copy = BaseCopy(saved.folder, saved.base, saved.wanted)
-        self._remotes.copies.newest_base(copy, artifacts / name)
-        return [conflict_remark(saved.base, f"/artifacts/{name}"), *comments]
+        is_new = self._remotes.copies.newest_base(copy, artifacts / name)
+        bundle = f"/artifacts/{name}" if is_new else None
+        return [conflict_remark(saved.base, bundle), *comments]
 
     def sent_back(self, run_id: UUID) -> None:
         self._comments.sent(run_id)

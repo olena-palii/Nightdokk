@@ -55,8 +55,8 @@ class BareGitHub:
         local = replace(copy, url=str(self.folder))
         GitProjectCopies(Path(GIT)).refresh(local, is_stopped)
 
-    def newest_base(self, copy: BaseCopy, target: Path) -> None:
-        GitProjectCopies(Path(GIT)).newest_base(copy, target)
+    def newest_base(self, copy: BaseCopy, target: Path) -> bool:
+        return GitProjectCopies(Path(GIT)).newest_base(copy, target)
 
     def has_work(self, folder: Path, commit: str, base: str) -> bool:
         return GitPush(Path(GIT)).has_work(folder, commit, base)
@@ -438,6 +438,15 @@ def test_a_conflict_goes_back_at_once_with_the_newest_main(world: World) -> None
     merged = git(world.bare, "log", "-1", "--format=%P", world.pushed()).split()
     assert merged[1] == newest
     assert world.run().state == State.RUNNING
+
+
+def test_a_conflict_without_anything_new_on_main_still_reaches_the_agent(world: World) -> None:
+    _start_with_a_shared_file(world)
+    _conflict(world)
+    world.later(seconds=30)
+
+    assert world.run().state == State.RUNNING
+    assert "already contains the newest main" in world.node.launched[-1].command[-1]
 
 
 def test_a_conflict_of_a_ready_run_waits_for_fix_conflict(world: World) -> None:

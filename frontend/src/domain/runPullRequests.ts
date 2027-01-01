@@ -38,7 +38,9 @@ export const hasConflict = ({ judgement }: RunPullRequest) => judgement?.conflic
 
 export function readyText(pullRequest: RunPullRequest): string {
   const named = `Pull request #${String(pullRequest.number)}`;
-  return hasConflict(pullRequest) ? `${named} has a merge conflict. ${CONFLICT}` : `${named} waits for your review. Merge it on GitHub`;
+  return hasConflict(pullRequest)
+    ? `${named} has a merge conflict with the main branch`
+    : `${named} waits for your review. Merge it on GitHub`;
 }
 
 export function requestProgress(pullRequest: RunPullRequest): string {

@@ -41,7 +41,13 @@ class NoPullRequests:
         return None
 
 
-def conflict_remark(base: str, bundle: str) -> str:
+def conflict_remark(base: str, bundle: str | None) -> str:
+    if bundle is None:
+        return (
+            f"GitHub reports a merge conflict, but your last commit already contains the newest "
+            f"{base} that Nightdokk knows. Look for conflict markers that were left in the files. "
+            "If there are none, change nothing and say so."
+        )
     newest = f"refs/remotes/origin/{base}"
     return (
         f"The branch {base} of the project changed in the same places as your work, so your work "
