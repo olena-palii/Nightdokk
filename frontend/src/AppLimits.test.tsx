@@ -7,7 +7,7 @@ const from = (milliseconds: number) => new Date(Date.now() + milliseconds).toISO
 
 let nodes: unknown[];
 let limits: unknown[];
-let down: boolean;
+let down: string | null;
 
 const node = (status: string, beatAgo = 0) => ({ transport: { kind: 'local' }, status, last_heartbeat_at: from(-beatAgo) });
 const reached = (provider: string, resetsIn: number) => ({ provider, remaining_pct: 0, resets_at: from(resetsIn) });
@@ -27,10 +27,11 @@ beforeEach(() => {
   vi.useFakeTimers();
   nodes = [node('online')];
   limits = [];
-  down = false;
+  down = null;
   window.location.hash = '#/agents';
   vi.stubGlobal('fetch', (url: string) => {
-    if (url === '/api/nodes') return down ? Promise.reject(new TypeError('Failed to fetch')) : reply(nodes);
+    if (url === down) return Promise.reject(new TypeError('Failed to fetch'));
+    if (url === '/api/nodes') return reply(nodes);
     if (url === '/api/limits') return reply(limits);
     return new Promise<Response>(() => undefined);
   });
@@ -59,6 +60,25 @@ describe('the limits and the node in the product footer', () => {
     expect(provider('claude')).toHaveTextContent('unknown');
   });
 
+  it('keeps the days and the hours of a reset that is far away', async () => {
+    limits = [reached('claude', 47 * 60 * MINUTE)];
+    await open();
+
+    expect(within(provider('claude')).getByTitle('Resets in 1d 23h')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['/api/limits', 'Offline'],
+    ['/api/nodes', 'limit reached'],
+  ])('still shows what else it knows when %s cannot be read', async (broken, known) => {
+    nodes = [node('offline')];
+    limits = [reached('codex', 90 * MINUTE)];
+    down = broken;
+    await open();
+
+    expect(footer()).toHaveTextContent(known);
+  });
+
   it('shows a stopped Podman at the next look', async () => {
     await open();
     nodes = [node('offline')];
@@ -69,7 +89,7 @@ describe('the limits and the node in the product footer', () => {
 
   it.each([
     ['the last check is old', () => (nodes = [node('online', 3 * MINUTE)])],
-    ['Nightdokk does not answer', () => (down = true)],
+    ['Nightdokk does not answer', () => (down = '/api/nodes')],
   ])('does not call the node online when %s', async (_, happen) => {
     await open();
     happen();
