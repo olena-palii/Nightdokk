@@ -85,7 +85,9 @@ it('refuses the database of a Python server that still runs', () => {
   onTestFinished(() => old.close());
   const before = readFileSync(`${file}-wal`);
   expect(before.length).toBeGreaterThan(0);
-  expect(() => openDatabase(file)).toThrow('is not a database of this server');
+  const link = path.join(temporaryFolder(), 'link.db');
+  symlinkSync(file, link);
+  for (const name of [file, link]) expect(() => openDatabase(name)).toThrow('is not a database of this server');
   expect(readFileSync(`${file}-wal`).equals(before)).toBe(true);
 });
 
