@@ -57,8 +57,18 @@ function remember(size: Size): void {
   }
 }
 
+const shownPage = () => document.querySelector('.workspace-page:last-child');
+
+function contentBox() {
+  const page = shownPage()?.querySelector('main');
+  if (!page) return { left: 0, right: 0 };
+  const { left, right } = page.getBoundingClientRect();
+  const { paddingLeft, paddingRight } = window.getComputedStyle(page);
+  return { left: left + (parseFloat(paddingLeft) || 0), right: right - (parseFloat(paddingRight) || 0) };
+}
+
 function fullSize(area: ReturnType<typeof visibleArea>, right: number, bottom: number): Size {
-  const page = document.querySelector('.workspace-page:last-child')?.getBoundingClientRect();
+  const page = shownPage()?.getBoundingClientRect();
   return {
     width: area.width - right - Math.max(page?.left ?? 0, 0) - EDGE_PX,
     height: bottom - Math.max(page?.top ?? 0, area.top) - EDGE_PX,
@@ -73,6 +83,8 @@ function limits(anchor: DOMRect | undefined, touch: boolean, lastRight = EDGE_PX
   const maxHeight = anchorTop - area.top - EDGE_PX;
   const right = anchor && anchor.width > 0 ? Math.max(EDGE_PX, area.width - anchor.right) : lastRight;
   return {
+    content: contentBox(),
+    chatRight: area.width - right,
     full: fullSize(area, right, anchorTop),
     initialHeight: Math.min(DEFAULT_SIZE.height, touch && belowHead < ROOMY_PX ? maxHeight : belowHead),
     max: {
@@ -140,26 +152,45 @@ export interface ManagerWindowProps {
   anchor: RefObject<HTMLElement | null>;
   label: string;
   full: boolean;
+  docked?: boolean;
   onResize: () => void;
   children: ReactNode;
 }
 
-export function ManagerWindow({ anchor, label, full, onResize, children }: ManagerWindowProps) {
-  const [preferred, setSize] = useState(stored);
+const DOCKED_PROPERTY = '--docked-chat';
+const DOCKED_GAP_PX = 12;
+
+function useDockedRoom(docked: boolean, room: number) {
+  useEffect(() => {
+    if (!docked) return;
+    const root = document.documentElement.style;
+    root.setProperty(DOCKED_PROPERTY, `${String(Math.max(0, Math.round(room)))}px`);
+    return () => {
+      root.removeProperty(DOCKED_PROPERTY);
+    };
+  }, [docked, room]);
+}
+
+function startingSize(docked: boolean, box: ReturnType<typeof limits>, narrow: boolean): Size {
+  if (docked) return { width: (box.content.right - box.content.left) / 2, height: box.full.height };
+  return { width: narrow ? MIN_SIZE.width : DEFAULT_SIZE.width, height: box.initialHeight };
+}
+
+export function ManagerWindow({ anchor, label, full, docked = false, onResize, children }: ManagerWindowProps) {
+  const [preferred, setSize] = useState(() => (docked ? null : stored()));
   const dragged = useRef(false);
   const touch = useMediaQuery('(pointer: coarse)');
   const box = useAnchorBox(anchor, touch);
   const phone = useMediaQuery(PHONE);
   const short = useMediaQuery(SHORT);
-  const width = short && !touch ? MIN_SIZE.width : DEFAULT_SIZE.width;
-  const size = preferred ?? { width, height: box.initialHeight };
+  const size = preferred ?? startingSize(docked, box, short && !touch);
   const shown = full ? box.full : clamp(phone ? { ...size, width: box.max.width } : size, box.max);
   const base = full ? shown : size;
   const update = (next: Size) => {
     const clamped = clamp(next, box.max);
     const preference = phone ? { ...clamped, width: size.width } : clamped;
     setSize(preference);
-    remember(preference);
+    if (!docked) remember(preference);
     onResize();
   };
 
@@ -189,6 +220,8 @@ export function ManagerWindow({ anchor, label, full, onResize, children }: Manag
     event.preventDefault();
     update({ width: phone ? size.width : shown.width + step[0], height: shown.height + step[1] });
   };
+
+  useDockedRoom(docked, box.content.right - (box.chatRight - shown.width) + DOCKED_GAP_PX);
 
   const style: CSSProperties = { position: 'fixed', right: box.right, bottom: box.bottom, width: shown.width, height: shown.height };
   return createPortal(

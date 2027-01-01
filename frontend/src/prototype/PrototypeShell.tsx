@@ -7,6 +7,7 @@ import { AiLimitsBar } from '@/features/ai-limits/AiLimitsBar';
 import { useBoardsStore } from '@/store/boards';
 import { BoardsManagerBot } from '@/features/boards-manager/BoardsManagerBot';
 import { DocsManagerBot } from '@/features/docs-manager/DocsManagerBot';
+import { HomeManagerBot } from '@/features/home/HomeManagerBot';
 import { GeneralManagerBot } from '@/features/general-manager/GeneralManagerBot';
 import { NotesManagerBot } from '@/features/notes-manager/NotesManagerBot';
 import { PreventionManagerBot } from '@/features/prevention-manager/PreventionManagerBot';
@@ -49,6 +50,9 @@ function scrollResetKey(route: PrototypeRoute): string {
 }
 
 function mainClass(route: PrototypeRoute): string {
+  if (route.page === 'home') {
+    return 'w-full p-3 lg:px-6 lg:py-4 mb-8';
+  }
   if (showsRuns(route) || route.page === 'managers' || route.page === 'manager') {
     return 'h-full w-full p-3 lg:px-6 lg:py-3';
   }
@@ -79,7 +83,7 @@ function PrototypeShell() {
       onClick: () => navigate(target),
     })),
   }));
-  useStartPage(route, navGroups.counts.requests, replace);
+  useStartPage(route, replace);
 
   return (
     <DictationLanguageContext value={MANAGER_LANGUAGES[language].speech}>
@@ -162,6 +166,8 @@ function hasOwnChat(route: PrototypeRoute): boolean {
 function PageManagerBot({ route }: { route: PrototypeRoute }) {
   if (showsBoard(route)) return <BoardManagerBot route={route} />;
   switch (route.page) {
+    case 'home':
+      return <HomeManagerBot />;
     case 'agents':
     case 'sessions':
     case 'run':
@@ -178,6 +184,7 @@ function PageManagerBot({ route }: { route: PrototypeRoute }) {
 }
 
 function ownPage(route: PrototypeRoute): OwnPage | null {
+  if (route.page === 'notes') return 'Notes';
   if (route.page === 'experiments') return 'Experiments';
   return route.page === 'issues' && route.tab === 'tags' ? 'Prevention' : null;
 }
