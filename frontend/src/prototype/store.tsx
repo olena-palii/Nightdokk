@@ -37,6 +37,7 @@ import { provideRunDecisions } from '@/store/runDecisions';
 import { provideRuns } from '@/store/runs';
 import { provideInstallation } from '@/store/installation';
 import { provideUpdates } from '@/store/updates';
+import { provideVersionRollback } from '@/store/versionRollback';
 import { provideSounds } from '@/store/sounds';
 import { useMockBackups } from './slices/backups';
 import { INITIAL_BLIND_RUNS, useMockBlindTests } from './slices/blindTests';
@@ -61,6 +62,7 @@ import { useMockRollbacks } from './slices/rollbacks';
 import { useMockRuns } from './slices/runs';
 import { useMockInstallation } from './slices/installation';
 import { useMockUpdates } from './slices/updates';
+import { useMockVersionRollback } from './slices/versionRollback';
 import { useMockSounds } from './slices/sounds';
 
 export interface PrototypeStoreProviderProps {
@@ -101,9 +103,10 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
   const backups = useMockBackups();
   const defaultTheme = useMockDefaultTheme();
   const remoteAccess = useMockRemoteAccess();
-  const updates = useMockUpdates();
+  const versionRollback = useMockVersionRollback();
+  const updates = useMockUpdates(versionRollback.rolledBack);
   const rollbacks = useMockRollbacks();
-  const installation = useMockInstallation();
+  const installation = useMockInstallation(versionRollback.rolledBack);
   const blindTests = useMockBlindTests(setRuns, runs.nextSessionId);
   const library = useMockLibrary();
   const demo = useMockDemo(blindTests.completeBlindRounds);
@@ -126,6 +129,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
     provideDefaultTheme(defaultTheme.store),
     provideRemoteAccess(remoteAccess.store),
     provideUpdates(updates),
+    provideVersionRollback(versionRollback),
     provideRollbacks(rollbacks),
     provideInstallation(installation.store),
     provideBlindTests(blindTests.store),

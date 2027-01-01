@@ -80,6 +80,8 @@ const PARTS: Record<ChangeKind, string> = {
   start_scripts: 'the start scripts',
 };
 
+export const partNames = (brings: readonly ChangeKind[]) => brings.map((kind) => PARTS[kind]);
+
 export interface UpdateContents {
   summary: string;
   atComputer: string | null;
@@ -88,7 +90,7 @@ export interface UpdateContents {
 type Contents = Pick<RunningVersion, 'behind' | 'brings' | 'keeps_running'>;
 
 function whatChanges(brings: readonly ChangeKind[]): string {
-  const parts = brings.map((kind) => PARTS[kind]);
+  const parts = partNames(brings);
   const last = parts.pop();
   if (last === undefined) return 'Nightdokk itself does not change, only files such as documentation or tests.';
   if (parts.length === 0) return `Only ${last} ${last.endsWith('s') ? 'change' : 'changes'}.`;
