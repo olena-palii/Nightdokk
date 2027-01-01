@@ -1,0 +1,37 @@
+import { setTimeout as wait } from 'node:timers/promises';
+import { StoppingError } from '../core/errors.ts';
+import { withoutLocks } from '../core/lock.ts';
+import type { Log } from '../core/log.ts';
+
+export interface BackgroundJob {
+  run(stopped: AbortSignal): Promise<void>;
+}
+
+export type Spawn = (work: () => Promise<void>, failure: string) => void;
+
+export async function guarded(log: Log, work: () => void | Promise<void>, failure: string): Promise<boolean> {
+  try {
+    await work();
+  } catch (error) {
+    if (error instanceof StoppingError) log.info(`Skipped because Nightdokk is stopping: ${failure}`);
+    else log.error(failure, error);
+    return false;
+  }
+  return true;
+}
+
+export const spawnWith =
+  (log: Log): Spawn =>
+  (work, failure) =>
+    void withoutLocks(() => guarded(log, work, failure));
+
+export async function repeat(milliseconds: number, stopped: AbortSignal, look: () => Promise<unknown>): Promise<void> {
+  for (;;) {
+    try {
+      await wait(milliseconds, undefined, { signal: stopped });
+    } catch {
+      return;
+    }
+    await look();
+  }
+}
