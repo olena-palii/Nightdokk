@@ -206,6 +206,17 @@ describe('Home', () => {
     expect(screen.getByRole('heading', { name: 'Nightdokk lead' })).toBeVisible();
   });
 
+  it('offers on the page of a project lead only what works for a lead', () => {
+    window.location.hash = '#/manager/lead-nightdokk/settings';
+    render(<PrototypeApp />);
+    expect(screen.getByRole('tab', { name: 'Log' })).toBeVisible();
+    expect(screen.queryByRole('tab', { name: 'Plan' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Change the emoji/ })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Archive the manager' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: /name/i })).not.toBeInTheDocument();
+    expect(screen.queryByText('Who approves finished work')).not.toBeInTheDocument();
+  });
+
   it('opens a design in the panel, and drops its row once you approve it there', async () => {
     render(<PrototypeApp />);
     press('Read: A container sees only the folders it needs');

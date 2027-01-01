@@ -149,6 +149,9 @@ for (const screen of [monitor, laptop, tabletLandscape]) {
     for (let step = 0; step < 60; step += 1) await grip.press('ArrowLeft');
     const area = await page.getByRole('region', { name: 'Home', exact: true }).boundingBox();
     expect(await width()).toBeCloseTo(area?.width ?? 0, 0);
+    await page.setViewportSize({ width: 1024, height: screen.height });
+    const narrower = await page.getByRole('region', { name: 'Home', exact: true }).boundingBox();
+    expect(await width()).toBeCloseTo(narrower?.width ?? 0, 0);
     for (let step = 0; step < 60; step += 1) await grip.press('ArrowRight');
     expect(await width()).toBeCloseTo(320, 0);
   });
