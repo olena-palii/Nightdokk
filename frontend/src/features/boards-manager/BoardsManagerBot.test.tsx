@@ -50,6 +50,29 @@ describe('BoardsManagerBot', () => {
     expect(screen.getByRole('status', { name: 'Added tasks' })).toHaveTextContent(/^st-2$/);
   });
 
+  it('gives the first task of a new board a story named after the board', () => {
+    function EmptyBoard() {
+      const { addBoard, boards } = useBoardsStore();
+      const added = boards.find(({ name }) => name === 'Launch');
+      return added ? (
+        <BoardsManagerBot activeBoardId={added.id} defaultOpen />
+      ) : (
+        <button type="button" onClick={() => addBoard('nightdokk', 'Launch')}>
+          Add the board
+        </button>
+      );
+    }
+    render(
+      <PrototypeStoreProvider>
+        <EmptyBoard />
+      </PrototypeStoreProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add the board' }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'add task: Write the announcement' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(screen.getByText(/Added "Write the announcement" to a new story "Launch"/)).toBeInTheDocument();
+  });
+
   it('keeps the chosen manager while you look at an archived board', () => {
     const board = (id: string) => (
       <PrototypeStoreProvider>
