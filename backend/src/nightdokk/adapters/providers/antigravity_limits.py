@@ -7,6 +7,7 @@ from nightdokk.core.models import LimitWindowKind
 from nightdokk.core.provider_limits import LimitQuestion, LimitReading
 
 _SIGNED_OUT = "Error: Please sign in"
+_NOT_REPORTED = "contact your administrator for usage details"
 _AGENTS_MODELS = "gemini-"
 _KINDS: dict[str | None, LimitWindowKind] = {"5h": "5h", "weekly": "7d"}
 _NOT_STARTED = datetime.fromtimestamp(0, UTC)
@@ -20,6 +21,7 @@ class _Bucket(BaseModel):
 
 
 class _Group(BaseModel):
+    description: str | None = None
     buckets: list[_Bucket] | None = None
 
 
@@ -53,6 +55,10 @@ def _read_answer(line: str) -> tuple[LimitReading, ...] | None:
         groups = _Answer.model_validate_json(line).command.data.groups
     except ValidationError:
         return None
+    if not any(group.buckets for group in groups):
+        if any(_NOT_REPORTED in (group.description or "").lower() for group in groups):
+            return ()
+        raise RuntimeError(f"Antigravity answered without any usage limits: {line.strip()}")
     return tuple(
         reading
         for group in groups

@@ -69,8 +69,25 @@ def test_a_window_that_has_not_started_has_no_reset() -> None:
 def test_an_account_without_these_limits_gives_an_empty_answer() -> None:
     signed_out = "Error: Please sign in to view account usage. Launch the CLI without arguments."
     assert QUESTION.read_answer(signed_out) == ()
-    assert QUESTION.read_answer(_answer()) == ()
     assert QUESTION.read_answer(_answer(_bucket(None, 1), _bucket("5h", None))) == ()
+
+
+def _without_buckets(description: str | None) -> str:
+    groups = [{"name": "Models", "description": description, "buckets": None}]
+    return json.dumps(
+        {"status": "SUCCESS", "command": {"name": "usage", "data": {"groups": groups}}}
+    )
+
+
+def test_an_account_whose_administrator_sees_the_usage_has_no_limits_to_show() -> None:
+    line = _without_buckets("Please contact your administrator for usage details.")
+    assert QUESTION.read_answer(line) == ()
+
+
+@pytest.mark.parametrize("line", [_answer(), _without_buckets(None), _without_buckets("Gemini")])
+def test_an_unexplained_empty_answer_is_a_failure(line: str) -> None:
+    with pytest.raises(RuntimeError, match="without any usage limits"):
+        QUESTION.read_answer(line)
 
 
 def test_an_answer_that_reports_a_failure_is_no_answer() -> None:
