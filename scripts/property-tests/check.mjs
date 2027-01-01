@@ -70,13 +70,22 @@ function findProductModules(ts, root) {
   return [...seen];
 }
 
-const onlyStores = (ts, { expression }) =>
-  !!expression &&
-  ((ts.isCallExpression(expression) && expression.expression.kind === ts.SyntaxKind.SuperKeyword) ||
-    (ts.isBinaryExpression(expression) &&
-      expression.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-      ts.isPropertyAccessExpression(expression.left) &&
-      expression.left.expression.kind === ts.SyntaxKind.ThisKeyword));
+const isPlain = (ts, node) =>
+  ts.isIdentifier(node) ||
+  ts.isLiteralExpression(node) ||
+  (ts.isPropertyAccessExpression(node) && isPlain(ts, node.expression)) ||
+  (ts.isTemplateExpression(node) && node.templateSpans.every((span) => isPlain(ts, span.expression)));
+
+const isThisMember = (ts, node) => ts.isPropertyAccessExpression(node) && node.expression.kind === ts.SyntaxKind.ThisKeyword;
+
+const isAssignment = (ts, node) => ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken;
+
+function onlyStores(ts, { expression }) {
+  if (ts.isCallExpression(expression)) {
+    return expression.expression.kind === ts.SyntaxKind.SuperKeyword && expression.arguments.every((argument) => isPlain(ts, argument));
+  }
+  return isAssignment(ts, expression) && isThisMember(ts, expression.left) && isPlain(ts, expression.right);
+}
 
 const isFunction = (ts, node) =>
   ts.isFunctionLike(node) &&
