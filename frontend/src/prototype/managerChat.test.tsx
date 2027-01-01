@@ -27,7 +27,7 @@ describe('the chat with a manager', () => {
   });
 
   it('keeps the chosen manager and the conversation on another page', () => {
-    open('#/inbox');
+    open('#/statistics');
     press('Open Statement import · Manager');
     pick('Manager to talk to', /^Run reliability/);
     askSuggested('Plan');
@@ -52,7 +52,7 @@ describe('the chat with a manager', () => {
   });
 
   it('changes the emoji of the manager from the head of its chat, and leaves the list of managers closed', () => {
-    open('#/inbox');
+    open('#/statistics');
     press('Open Statement import · Manager');
     pick('Manager to talk to', /^Run reliability/);
     press('Change the emoji of Run reliability');
@@ -89,7 +89,7 @@ describe('the chat with a manager', () => {
   });
 
   it('starts a new manager from the chat and talks to it', () => {
-    open('#/inbox');
+    open('#/statistics');
     press('Open Statement import · Manager');
     pick('Manager to talk to', 'New manager');
     const dialog = within(screen.getByRole('dialog', { name: 'New manager' }));

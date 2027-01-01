@@ -82,53 +82,6 @@
   margin-top: var(--space-6);
   padding: var(--space-4);
 }
-.postcard {
-  position: relative;
-  display: grid;
-  grid-template-rows: auto 1fr auto;
-  gap: var(--space-3);
-  padding: var(--space-5) var(--space-4) var(--space-3);
-}
-.postcard::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 6px;
-  border-radius: var(--token-radius-panel) var(--token-radius-panel) 0 0;
-  background: repeating-linear-gradient(
-    -50deg,
-    var(--color-viz-1) 0 10px,
-    transparent 10px 20px,
-    var(--color-viz-6) 20px 30px,
-    transparent 30px 40px
-  );
-}
-.postcard > div > p {
-  font: var(--font-weight-medium) var(--token-size-heading) / 1.5rem var(--font-sans);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.postcard > div:last-child {
-  border-top: var(--token-line-width) dashed var(--color-border-strong);
-  padding-top: var(--space-3);
-}
-.post-address {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 2.5rem;
-}
-.post-address strong {
-  font: var(--font-weight-bold) var(--token-size-label) / 1.25rem var(--font-sans);
-  letter-spacing: var(--token-tracking-address);
-  text-transform: var(--token-case-address);
-  color: var(--color-heading);
-}
-.post-address time {
-  margin-inline-start: auto;
-  font: var(--font-weight-medium) var(--token-size-fine) / 1.125rem var(--font-sans);
-  color: var(--color-text-secondary);
-}
 @media (max-width: 767px) {
   .book {
     grid-template-columns: minmax(0, 1fr);

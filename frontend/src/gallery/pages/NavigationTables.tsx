@@ -1,4 +1,4 @@
-import { BellRing, Bot, Inbox, Kanban, type LucideIcon } from 'lucide-react';
+import { BellRing, Bot, Kanban, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Badge, CodeTag, DockMark, Panel, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, type StatusTone } from '@/ui';
 import { WorkspaceNav } from '@/gallery/WorkspaceNav';
@@ -10,10 +10,7 @@ const NAV_DEMO_GROUPS: readonly {
 }[] = [
   {
     title: 'Attention',
-    items: [
-      { icon: BellRing, id: 'attention', label: 'Attention', count: 2, tone: 'attention' },
-      { icon: Inbox, id: 'inbox', label: 'Inbox', count: 3, tone: 'quiet' },
-    ],
+    items: [{ icon: BellRing, id: 'attention', label: 'Attention', count: 2, tone: 'attention' }],
   },
   {
     title: 'Work',

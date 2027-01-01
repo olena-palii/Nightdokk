@@ -5,7 +5,6 @@ import { RunDetailPanel } from '@/features/agents/RunDetailPanel';
 import type { DetailTab } from '@/domain/detailTabs';
 import { AiLimitsBar } from '@/features/ai-limits/AiLimitsBar';
 import type { AgentTab, IssueDialogMode, IssueTab } from '@/domain/route';
-import { InboxView } from '@/features/attention/InboxView';
 import { BoardsManagerBot } from '@/features/boards-manager/BoardsManagerBot';
 import { BoardsView } from '@/features/boards/BoardsView';
 import { TaskCard } from '@/features/task-card/TaskCard';
@@ -14,7 +13,6 @@ import { IssuesView } from '@/features/issues/IssuesView';
 import { NotesView } from '@/features/notes/NotesView';
 import { NewRunForm } from '@/features/new-run/NewRunForm';
 import { ProjectFilterBar } from '@/features/project-filter/ProjectFilterBar';
-import { QuickCaptureForm } from '@/features/quick-capture/QuickCaptureForm';
 import { RunTimeline } from '@/features/run-timeline/RunTimeline';
 import { SettingsView } from '@/features/settings/SettingsView';
 import { PlanApproval } from '@/features/task-planning/PlanApproval';
@@ -33,7 +31,6 @@ import { useRunsStore } from '@/store/runs';
 
 export function HeaderWidgetsPage() {
   const [selectedIds, setSelectedIds] = useState<string[]>(['nightdokk']);
-  const [captured, setCaptured] = useState<string | null>(null);
 
   return (
     <div className="flex flex-col gap-6">
@@ -71,13 +68,6 @@ export function HeaderWidgetsPage() {
           <PrototypeStoreProvider>
             <NewRunForm onCreate={() => {}} onCancel={() => {}} />
           </PrototypeStoreProvider>
-        </Panel>
-      </Section>
-
-      <Section title="Quick Capture" className="flex-col items-stretch">
-        <Panel padding="sm" className="flex flex-wrap items-center gap-4">
-          <QuickCaptureForm onCapture={setCaptured} />
-          {captured ? <span className="text-style-caption">Last captured: {captured}</span> : null}
         </Panel>
       </Section>
     </div>
@@ -150,14 +140,6 @@ export function RunDetailGalleryPage() {
   return (
     <PrototypeStoreProvider>
       <RunDetailPreview />
-    </PrototypeStoreProvider>
-  );
-}
-
-export function AttentionGalleryPage() {
-  return (
-    <PrototypeStoreProvider>
-      <InboxView onOpenConversion={() => {}} />
     </PrototypeStoreProvider>
   );
 }

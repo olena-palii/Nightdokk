@@ -18,13 +18,11 @@ import {
   tagChoices,
   updatedAt,
   waitsForYou,
-  withdrawIdea,
   withoutFullGroups,
   writeDesign,
   type Design,
   type DesignBook,
 } from './designs';
-import { updateById } from './lists';
 import { changesToApprove, criteriaOf, currentVersion, designSections, lastApproval, textOf, writeSection } from './designText';
 import { INITIAL_DESIGNS, LAST_DESIGN_NUMBER } from '@/mocks/designs';
 
@@ -215,28 +213,6 @@ it('waits for the user only while the design is open and has a goal and criteria
   );
 });
 
-const bookStep = fc.oneof(
-  fc.record({ text: fc.constantFrom('Text', 'Like design-12.', 'More than design-1 and design-28') }),
-  fc.record({ number: fc.integer({ min: 12, max: 60 }) }),
-);
-
-it('never gives an id twice, whatever is added and withdrawn', () => {
-  fc.assert(
-    fc.property(fc.array(bookStep, { maxLength: 12 }), (steps) => {
-      const given = INITIAL_DESIGNS.map(({ id }) => id);
-      let book = BOOK;
-      for (const next of steps) {
-        if ('text' in next) {
-          book = addIdea(book, { title: 'New', projectId: 'nightdokk', text: next.text }, AT);
-          given.push(`design-${String(book.lastNumber)}`);
-        } else book = withdrawIdea(book, `design-${String(next.number)}`);
-      }
-      expect(new Set(given).size).toBe(given.length);
-      expect(new Set(book.designs.map(({ id }) => id)).size).toBe(book.designs.length);
-    }),
-  );
-});
-
 it('gives every new idea an id of its own and puts it first', () => {
   fc.assert(
     fc.property(fc.array(fc.constantFrom('Text', ' Like design-12. '), { maxLength: 8 }), (texts) => {
@@ -247,16 +223,6 @@ it('gives every new idea an id of its own and puts it first', () => {
         expect(book.designs[0]).toMatchObject({ id: `design-${String(book.lastNumber)}`, title: 'New', status: 'idea', history });
       }
       expect(new Set(book.designs.map(({ id }) => id)).size).toBe(INITIAL_DESIGNS.length + texts.length);
-    }),
-  );
-});
-
-it('withdraws only an idea nobody has worked on', () => {
-  fc.assert(
-    fc.property(anyDesign, (design) => {
-      const book = { designs: updateById(INITIAL_DESIGNS, design.id, () => design), lastNumber: LAST_DESIGN_NUMBER };
-      const left = withdrawIdea(book, design.id).designs.length;
-      expect(left).toBe(design.status === 'idea' && design.versions.length === 1 ? INITIAL_DESIGNS.length - 1 : INITIAL_DESIGNS.length);
     }),
   );
 });

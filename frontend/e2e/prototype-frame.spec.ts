@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/test';
 import { laptop, monitor, phone, screens, tabletLandscape, tabletPortrait } from './screens';
 
 const PAGES = [
-  '#/inbox',
   '#/agents/requests',
   '#/agents/orchestrators',
   '#/sessions/active',
@@ -132,7 +131,7 @@ for (const { route, opener, title } of [
 
 test('a phone page keeps at least 55% of the height for its content', async ({ page }) => {
   await page.setViewportSize(phone);
-  for (const hash of ['#/inbox', '#/projects', '#/statistics/overview', '#/agents/orchestrators', '#/boards', '#/settings']) {
+  for (const hash of ['#/projects', '#/statistics/overview', '#/agents/orchestrators', '#/boards', '#/settings']) {
     await page.goto(`/prototype.html${hash}`);
     const box = await page.locator('.workspace-scroll:visible').boundingBox();
     expect((box?.height ?? 0) / phone.height, hash).toBeGreaterThanOrEqual(0.55);

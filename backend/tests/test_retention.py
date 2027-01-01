@@ -254,6 +254,24 @@ def test_an_archive_that_waits_keeps_the_copy_of_the_run_and_its_own_files(
     assert run.left_after(130.01) == (False, False, False)
 
 
+def test_a_link_in_place_of_the_files_of_a_session_is_left_alone(
+    stored_session: tuple[Database, Session], tmp_path: Path
+) -> None:
+    run = _shared_run(stored_session, tmp_path, (35, 35))
+    linked, removed = (run.storage.artifacts / str(step) for step in run.steps)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / "kept.txt").write_text("kept")
+    linked.rmdir()
+    linked.symlink_to(elsewhere)
+
+    run.retention.run()
+
+    assert linked.is_symlink()
+    assert (elsewhere / "kept.txt").read_text() == "kept"
+    assert not removed.exists()
+
+
 def test_rotates_online_backups_by_day_and_iso_week(
     stored_session: tuple[Database, Session], tmp_path: Path
 ) -> None:
