@@ -43,6 +43,8 @@ class PullRequestReading(DomainModel):
     checks: tuple[CheckResult, ...] = ()
     all_listed: bool = True
     required: frozenset[str] = frozenset()
+    title: str = ""
+    merged_as: CommitSha | None = None
 
 
 class Verdict(StrEnum):
@@ -56,6 +58,9 @@ class Verdict(StrEnum):
     SILENT = "silent"
     WAITING = "waiting"
     PASSED = "passed"
+
+
+WITHOUT_ANSWER = (Verdict.BROKEN, Verdict.NO_CHECKS, Verdict.SILENT)
 
 
 class Judgement(DomainModel):
@@ -85,6 +90,8 @@ def _unfinished(reading: PullRequestReading) -> tuple[str, ...]:
 def _while_unfinished(reading: PullRequestReading, waited: timedelta) -> Judgement:
     if not reading.checks and reading.all_listed and waited >= NO_CHECKS_AFTER:
         return Judgement(verdict=Verdict.NO_CHECKS)
+    if waited >= SILENT_AFTER and (failed := _named(reading, CheckOutcome.FAILED)):
+        return Judgement(verdict=Verdict.FAILED, checks=failed)
     if waited >= SILENT_AFTER:
         return Judgement(verdict=Verdict.SILENT, checks=_unfinished(reading))
     return Judgement(verdict=Verdict.WAITING, checks=_unfinished(reading))
@@ -154,6 +161,7 @@ def judge_wait(
     judgement = judge(reading, wait.commit, now - wait.since)
     before = Verdict.WAITING if wait.judgement is None else wait.judgement.verdict
     is_still_late = before in _LATE and before == judgement.verdict
-    if before == Verdict.WAITING or is_still_late:
+    has_failed_late = before == Verdict.SILENT and judgement.verdict == Verdict.FAILED
+    if before == Verdict.WAITING or is_still_late or has_failed_late:
         return judgement, wait.since
     return judge(reading, wait.commit, timedelta()), now

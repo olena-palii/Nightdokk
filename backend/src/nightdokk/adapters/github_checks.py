@@ -13,7 +13,7 @@ READ = """
 query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
-      state headRefOid mergeable baseRefName
+      title state headRefOid mergeable baseRefName mergeCommit { oid }
       baseRef {
         refUpdateRule { requiredStatusCheckContexts }
         branchProtectionRule { requiredStatusCheckContexts }
@@ -232,7 +232,13 @@ class _Base(BaseModel):
     for_all: Annotated[_Protection | None, Field(alias="branchProtectionRule")]
 
 
+class _Merged(BaseModel):
+    oid: str
+
+
 class _PullRequest(BaseModel):
+    title: str
+    merged_as: Annotated[_Merged | None, Field(alias="mergeCommit")]
     state: PullRequestState
     base: Annotated[str, Field(alias="baseRefName")]
     base_branch: Annotated[_Base | None, Field(alias="baseRef")]
@@ -332,4 +338,6 @@ def reading(answer: ChecksAnswer, required: frozenset[str]) -> PullRequestReadin
         checks=(*listed, *broken),
         all_listed=commit is not None and all(each.is_all_listed for each in checked),
         required=wanted,
+        title=found.title,
+        merged_as=None if found.merged_as is None else found.merged_as.oid,
     )

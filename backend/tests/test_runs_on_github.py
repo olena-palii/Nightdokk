@@ -39,6 +39,8 @@ from nightdokk.features.request_checks import feature as request_checks
 from nightdokk.features.request_checks.service import RequestChecks
 from nightdokk.features.request_comments import feature as request_comments
 from nightdokk.features.request_comments.service import RequestComments
+from nightdokk.features.request_merges import feature as request_merges
+from nightdokk.features.request_merges.service import RequestMerges
 from nightdokk.features.run_copies import feature as run_copies
 from support import GIT, Lifecycle
 from test_orchestrator_runner import WORK, DirectRun, LoggingNode, git, start_direct_run
@@ -88,7 +90,7 @@ class World:
     direct: DirectRun
     node: LoggedNode
     github: FakeGitHub
-    readers: tuple[RequestChecks | RequestComments, ...]
+    readers: tuple[RequestChecks | RequestComments | RequestMerges, ...]
     bare: Path
     owners: Path
     move_clock: Callable[[timedelta], None]
@@ -170,7 +172,7 @@ def world(lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_pa
     direct = start_direct_run(base, stored_session, node, WORK)
     node.run = direct.run
     app = FastAPI()
-    app.include_router(request_answers.router(database))
+    app.include_router(request_answers.router(database, clock))
     runs = RunService(
         SqliteRunRepository(database),
         SqliteSessionRepository(database),
@@ -183,6 +185,7 @@ def world(lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_pa
 
     reading = (
         *request_checks.build(database, remotes, node.artifacts, clock),
+        *request_merges.build(database, remotes, clock),
         *request_comments.build(database, CommentsParts(remotes), base.host, {}),
     )
     return World(direct, node, github, reading, bare, owners, move_clock, TestClient(app), runs)
@@ -217,7 +220,7 @@ def test_a_run_waits_for_github_goes_back_and_ends_with_its_merge(world: World) 
 
     assert world.run().state == State.WAITING_INPUT
     assert len(world.github.texts) == 1
-    with pytest.raises(ValueError, match="on GitHub"):
+    with pytest.raises(ValueError, match="Approve & merge"):
         last = world.direct.runs.step_sessions(world.run().id)[-1]
         world.direct.runner.approve(world.run().id, last.id)
     world.github.end(7, PullRequestState.MERGED)
@@ -622,6 +625,233 @@ def test_a_comment_written_while_the_agent_works_gets_its_own_answer(world: Worl
     world.later(minutes=1)
     assert [answer.comment for answer in world.github.answers] == ["C0", "C1"]
     assert world.github.conversations[0].resolved
+
+
+def _approve(world: World, commit: str | None = None) -> int:
+    body = {"commit": commit or world.pushed()}
+    return world.client.post(f"/api/runs/{world.run().id}/merge", json=body).status_code
+
+
+def _merge_of(world: World) -> tuple[str | None, str | None]:
+    request = world.shown().pull_request
+    assert request is not None
+    return (None, None) if request.merge is None else (request.merge.state, request.merge.message)
+
+
+def test_one_press_merges_the_approved_commit_and_ends_the_run(world: World) -> None:
+    world.finish_work()
+    assert _approve(world) == 409
+    world.checks(CheckOutcome.PASSED)
+    world.later(seconds=30)
+    world.github.reading = world.github.reading.validated_copy(title="feat: one")
+    assert _approve(world, "b" * 40) == 409
+
+    assert _approve(world) == 200
+    assert _approve(world) == 200
+    world.settle()
+
+    assert world.github.merges == [(world.pushed(), "feat: one (#7)")]
+    assert world.run().state == State.COMPLETED
+    assert _merge_of(world) == ("merged", None)
+    assert _approve(world) == 409
+
+
+@pytest.mark.parametrize("trouble", ["fails", "loses"])
+def test_a_merge_whose_answer_is_missing_is_read_before_it_is_sent_again(
+    world: World, trouble: str
+) -> None:
+    _ready(world)
+    if trouble == "fails":
+        world.github.fails_before = lambda call: call == "merge"
+    else:
+        world.github.loses_answer = lambda call: call == "merge"
+    assert _approve(world) == 200
+    world.settle()
+    assert world.run().state == State.WAITING_INPUT
+    assert _merge_of(world)[0] == "sending"
+    with pytest.raises(ValueError, match="on its way"):
+        world.direct.runner.cancel(world.run().id)
+
+    world.github.fails_before = world.github.loses_answer = lambda _: False
+    world.later(minutes=1)
+    assert world.run().state == State.COMPLETED
+    assert len(world.github.merges) == 1
+
+
+def test_a_pull_request_closed_by_hand_ends_its_run_although_a_merge_was_sent(
+    world: World,
+) -> None:
+    _ready(world)
+    world.github.fails_before = lambda call: call == "merge"
+    assert _approve(world) == 200
+    world.settle()
+    assert _merge_of(world)[0] == "sending"
+
+    world.github.fails_before = lambda _: False
+    world.github.end(7, PullRequestState.CLOSED)
+    world.later(minutes=1)
+
+    assert world.run().state == State.CANCELLED
+    assert world.github.merges == []
+
+
+def test_a_cancel_before_the_merge_is_sent_wins(world: World) -> None:
+    _ready(world)
+    world.github.fails_before = lambda call: call == "read"
+    assert _approve(world) == 200
+    world.settle()
+    assert _merge_of(world) == ("wanted", "read did not work")
+
+    world.direct.runner.cancel(world.run().id)
+    world.github.fails_before = lambda _: False
+    world.later(minutes=1)
+    assert world.github.merges == []
+    assert world.github.requests[f"nightdokk/{world.run().id}"][0].state == "closed"
+
+
+def test_a_refused_merge_says_why_and_can_be_approved_again(world: World) -> None:
+    _ready(world)
+    world.github.refusal = "Required status check is expected"
+    assert _approve(world) == 200
+    world.settle()
+    assert _merge_of(world) == ("refused", "Required status check is expected")
+    world.later(minutes=10)
+    assert world.run().state == State.WAITING_INPUT
+
+    world.github.refusal = None
+    assert _approve(world) == 200
+    world.settle()
+    assert world.run().state == State.COMPLETED
+
+
+@pytest.mark.parametrize("trouble", ["conflict", "failed", "comment"])
+def test_an_approval_ends_when_the_work_has_a_new_problem(world: World, trouble: str) -> None:
+    _ready(world)
+    world.github.fails_before = lambda call: call == "read"
+    assert _approve(world) == 200
+    if trouble == "conflict":
+        _conflict(world, CheckOutcome.PASSED)
+    elif trouble == "failed":
+        world.checks(CheckOutcome.FAILED)
+    else:
+        world.github.write("owner", "Wait, please change this")
+        world.later(minutes=6)
+    world.github.fails_before = lambda _: False
+    world.later(minutes=1)
+    world.later(minutes=1)
+
+    assert world.github.merges == []
+    assert _merge_of(world) == (None, None)
+    request = world.shown().pull_request
+    assert request is not None
+    assert request.judgement is not None
+    if trouble == "conflict":
+        assert request.judgement.conflict
+        assert world.run().state == State.WAITING_INPUT
+    else:
+        assert world.run().state == State.RUNNING
+
+
+def test_a_merge_without_checks_is_left_to_the_rules_of_github(world: World) -> None:
+    world.finish_work()
+    world.github.reading = world.github.reading.validated_copy(
+        head=world.pushed(), has_conflict=False
+    )
+    world.later(minutes=16)
+    assert world.press("skip") == 200
+    world.settle()
+
+    assert _approve(world) == 200
+    world.settle()
+    assert world.run().state == State.COMPLETED
+
+
+def test_a_comment_after_a_merge_that_failed_goes_to_work(world: World) -> None:
+    _ready(world)
+    world.github.fails_before = lambda call: call == "merge"
+    assert _approve(world) == 200
+    world.settle()
+    assert _merge_of(world)[0] == "sending"
+    world.github.write("owner", "Wait, please change this")
+    world.later(minutes=1)
+    world.later(minutes=1)
+    world.later(minutes=6)
+
+    assert world.github.merges == []
+    assert world.run().state == State.RUNNING
+    assert "please change this" in world.node.launched[-1].command[-1]
+
+
+def test_a_check_that_fails_while_another_is_silent_is_not_merged(world: World) -> None:
+    world.finish_work()
+    world.checks(CheckOutcome.PENDING)
+    world.later(minutes=121)
+    assert world.question() == "silent"
+    assert world.press("skip") == 200
+    world.settle()
+    assert world.run().state == State.WAITING_INPUT
+
+    world.checks(CheckOutcome.FAILED, CheckOutcome.PENDING)
+    assert _approve(world) == 200
+    world.settle()
+    assert world.github.merges == []
+    assert world.run().state == State.RUNNING
+
+
+def test_a_refusal_goes_when_the_checks_pass_by_themselves(world: World) -> None:
+    _ready(world)
+    world.checks(CheckOutcome.BROKEN)
+    assert _approve(world) == 200
+    world.settle()
+    assert _merge_of(world)[0] in (None, "refused")
+    world.checks(CheckOutcome.PASSED)
+    world.later(minutes=6)
+
+    assert (_merge_of(world), world.run().state) == ((None, None), State.WAITING_INPUT)
+
+
+@pytest.mark.parametrize("choice", ["again", "skip"])
+def test_an_approval_that_cannot_be_used_says_why_and_what_helps(world: World, choice: str) -> None:
+    _ready(world)
+    world.checks(CheckOutcome.BROKEN)
+    world.later(minutes=6)
+    world.later(minutes=6)
+    assert world.run().state == State.WAITING_INPUT
+    assert _approve(world) == 200
+    world.settle()
+    state, message = _merge_of(world)
+    assert (state, message and "give no answer" in message) == ("refused", True)
+
+    if choice == "skip":
+        assert world.press("skip") == 200
+        assert _merge_of(world) == (None, None)
+        assert "checks" in world.shown().skipped_stages
+        assert _approve(world) == 200
+        world.settle()
+        assert world.run().state == State.COMPLETED
+        return
+    assert world.press("again") == 200
+    assert _merge_of(world) == (None, None)
+    world.checks(CheckOutcome.PASSED)
+    world.later(minutes=1)
+    assert _approve(world) == 200
+    world.settle()
+    assert world.run().state == State.COMPLETED
+
+
+def test_checks_cannot_start_again_while_the_merge_is_on_its_way(world: World) -> None:
+    world.finish_work()
+    world.github.reading = world.github.reading.validated_copy(
+        head=world.pushed(), has_conflict=False
+    )
+    world.later(minutes=16)
+    assert world.press("skip") == 200
+    world.settle()
+    world.github.fails_before = lambda call: call == "merge"
+    assert _approve(world) == 200
+    assert world.press("again") == 409
+    world.settle()
+    assert world.press("again") == 409
 
 
 def test_a_comment_written_while_its_thread_is_resolved_is_not_lost(world: World) -> None:

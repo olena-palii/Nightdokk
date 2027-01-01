@@ -66,6 +66,8 @@ def _answer(
         "statusCheckRollup": listed if contexts else None,
     }
     request = {
+        "title": "feat: one",
+        "mergeCommit": None,
         "state": "OPEN",
         "baseRefName": "release/1",
         "baseRef": {"refUpdateRule": None, "branchProtectionRule": None},

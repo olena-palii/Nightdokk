@@ -52,7 +52,8 @@ _RULES = (
     ),
     (
         re.compile(
-            r"error connecting|no answer in|dial tcp|timeout|timed out|connection re|no such host"
+            r"Base branch was modified|error connecting"
+            r"|no answer in|dial tcp|timeout|timed out|connection re|no such host"
             r"|HTTP 5\d\d|HTTP 429|rate limit|Nightdokk is stopping|unexpected EOF|TLS handshake",
             re.IGNORECASE,
         ),
@@ -102,6 +103,10 @@ class _Changed(BaseModel):
     merged_at: str | None = None
 
 
+class _MergedAs(BaseModel):
+    sha: str
+
+
 class _ActionRun(BaseModel):
     id: int
     conclusion: str | None
@@ -118,6 +123,7 @@ _ANSWER = TypeAdapter(_Answer)
 _CHANGED = TypeAdapter(_Changed)
 _CHECKS = TypeAdapter(ChecksAnswer)
 _COMMENTS = TypeAdapter(CommentsAnswer)
+_MERGED = TypeAdapter(_MergedAs)
 _PERMISSION = TypeAdapter(PermissionAnswer)
 
 _NOT_IN_THE_PLAN = "or make this repository public to enable this feature"
@@ -208,6 +214,20 @@ class GitHubCli:
         path = f"repos/{repository.owner}/{repository.name}/pulls/{number}"
         said = self._api(is_stopped, "--method", "PATCH", path, "-f", f"state={state}")
         return _pull_request(_read(_CHANGED, said))
+
+    def merge(
+        self,
+        repository: GitHubRepository,
+        number: int,
+        commit_and_title: tuple[str, str],
+        is_stopped: IsStopped,
+    ) -> str:
+        commit, title = commit_and_title
+        path = f"repos/{repository.owner}/{repository.name}/pulls/{number}/merge"
+        fields = {"merge_method": "squash", "sha": commit, "commit_title": title}
+        given = [part for name, value in fields.items() for part in ("-f", f"{name}={value}")]
+        said = self._api(is_stopped, "--method", "PUT", path, *given)
+        return _read(_MERGED, said).sha
 
     def rerun(self, repository: GitHubRepository, commit: str, is_stopped: IsStopped) -> bool:
         path = f"repos/{repository.owner}/{repository.name}/actions/runs"

@@ -63,6 +63,14 @@ class GitHubPort(Protocol):
         self, repository: GitHubRepository, number: int, is_stopped: IsStopped
     ) -> PullRequestReading: ...
 
+    def merge(
+        self,
+        repository: GitHubRepository,
+        number: int,
+        commit_and_title: tuple[str, str],
+        is_stopped: IsStopped,
+    ) -> str: ...
+
     def log(self, repository: GitHubRepository, url: str, is_stopped: IsStopped) -> str: ...
 
     def find(

@@ -188,6 +188,8 @@ def _after_hand_over(facts: MoveFacts, work: WorkFacts) -> Move:
         return Fail(ProfileUnreadableReason(error=facts.profile_error))
     if (unpublished := _unpublished(facts)) is not None:
         return unpublished
+    if facts.pull_request is not None and facts.pull_request.is_merging:
+        return Wait()
     if facts.pull_request is not None and facts.pull_request.has_comments:
         return _send_back(facts, work, RequestProblem(facts.commits.head, "comments"))
     if _conflict_goes_back(facts):

@@ -335,6 +335,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/runs/{run_id}/merge': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['approve_and_merge_api_runs__run_id__merge_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/runs/{run_id}/resources': {
     parameters: {
       query?: never;
@@ -961,6 +977,10 @@ export interface components {
       kind: 'remote_agent';
     };
     RemoteProblem: 'unreachable' | 'signed_out' | 'no_right' | 'refused' | 'branch_moved' | 'no_github' | 'local_git' | 'elsewhere';
+    RequestMerge: {
+      message: string | null;
+      state: 'wanted' | 'sending' | 'refused' | 'merged';
+    };
     RequestQuestion:
       'broken' | 'no_checks' | 'silent' | 'other_head' | 'signed_out' | 'no_right' | 'refused' | 'branch_moved' | 'no_github' | 'elsewhere';
     ResumeProblem: {
@@ -985,6 +1005,7 @@ export interface components {
     RunPullRequest: {
       commit: string | null;
       judgement: components['schemas']['Judgement'] | null;
+      merge: components['schemas']['RequestMerge'] | null;
       message: string | null;
       number: number | null;
       problem: components['schemas']['RemoteProblem'] | null;
@@ -1919,6 +1940,39 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['Issue'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  approve_and_merge_api_runs__run_id__merge_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AboutCommit'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AboutCommit'];
         };
       };
       422: {

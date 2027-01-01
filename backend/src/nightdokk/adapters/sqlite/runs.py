@@ -48,8 +48,11 @@ _STEPS = f"""
 
 _PULL_REQUESTS = """
     SELECT c.run_id, q.wanted_commit AS "commit", q.number, q.url, NULLIF(q.state, 'none') AS state,
-        q.judgement_json AS judgement, q.read_at, q.problem, q.problem_message AS message
+        q.judgement_json AS judgement, q.read_at, q.problem, q.problem_message AS message,
+        CASE WHEN a.state IS NOT NULL
+            THEN json_object('state', a.state, 'message', a.message) END AS merge
     FROM run_copies AS c LEFT JOIN run_pull_requests AS q ON q.run_id = c.run_id
+        LEFT JOIN run_approvals AS a ON a.run_id = c.run_id AND a.commit_sha = q.wanted_commit
     WHERE c.run_id IN (SELECT value FROM json_each(:ids))
 """
 
@@ -92,8 +95,9 @@ def _pull_requests(conn: sqlite3.Connection, ids: str) -> dict[UUID, RunPullRequ
     found: dict[UUID, RunPullRequest] = {}
     for row in conn.execute(_PULL_REQUESTS, {"ids": ids}):
         values = dict(row)
-        run_id, judged = UUID(str(values.pop("run_id"))), values["judgement"]
-        values["judgement"] = None if judged is None else json.loads(str(judged))
+        run_id = UUID(str(values.pop("run_id")))
+        for name in ("judgement", "merge"):
+            values[name] = None if values[name] is None else json.loads(str(values[name]))
         found[run_id] = RunPullRequest.model_validate_json(json.dumps(values))
     return found
 

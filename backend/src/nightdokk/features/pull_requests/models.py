@@ -24,3 +24,4 @@ class SavedRequest:
     wanted: str | None
     judgement: Judgement | None
     may_fix_conflict: bool
+    is_merging: bool

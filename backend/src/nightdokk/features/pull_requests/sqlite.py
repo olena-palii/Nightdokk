@@ -108,16 +108,40 @@ class SqlitePullRequestRepository:
                 "UPDATE run_pull_requests SET conflict_fix = NULL WHERE run_id = ?", (str(run_id),)
             )
 
+    def drop_approval(self, run_id: UUID) -> None:
+        with self._database.write() as conn:
+            conn.execute(
+                "DELETE FROM run_approvals WHERE run_id = ? AND state IN ('wanted', 'refused')",
+                (str(run_id),),
+            )
+
+    def stop_merge(self, run_id: UUID) -> None:
+        with self._database.write() as conn:
+            self.drop_approval(run_id)
+            sent = conn.execute(
+                """
+                SELECT 1 FROM run_approvals AS a
+                JOIN run_pull_requests AS q ON q.run_id = a.run_id
+                WHERE a.run_id = ? AND a.state = 'sending' AND q.state = 'open'
+                  AND a.commit_sha = q.wanted_commit
+                """,
+                (str(run_id),),
+            ).fetchone()
+            if sent is not None:
+                raise ValueError("The merge is already on its way to GitHub")
+
     def request_of(self, run_id: UUID) -> SavedRequest | None:
         with self._database.connect() as conn:
             row = conn.execute(
                 """
                 SELECT r.project_id, p.default_branch, q.state, q.wanted_commit, q.judgement_json,
-                    q.conflict_fix
+                    q.conflict_fix, a.state AS merge
                 FROM run_copies AS c
                 JOIN orchestrator_runs AS r ON r.id = c.run_id
                 JOIN projects AS p ON p.id = r.project_id
                 LEFT JOIN run_pull_requests AS q ON q.run_id = c.run_id
+                LEFT JOIN run_approvals AS a
+                    ON a.run_id = c.run_id AND a.commit_sha = q.wanted_commit
                 WHERE c.run_id = ?
                 """,
                 (str(run_id),),
@@ -133,4 +157,5 @@ class SqlitePullRequestRepository:
             wanted=row["wanted_commit"],
             judgement=None if judged is None else Judgement.model_validate_json(judged),
             may_fix_conflict=row["conflict_fix"] == "ready",
+            is_merging=row["merge"] == "sending",
         )

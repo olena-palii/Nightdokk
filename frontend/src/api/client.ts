@@ -141,7 +141,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ session_id: sessionId }),
     }),
-  answerPullRequest: (runId: string, commit: string, answer: 'checks/skip' | 'checks/again' | 'conflict/fix') =>
+  answerPullRequest: (runId: string, commit: string, answer: 'checks/skip' | 'checks/again' | 'conflict/fix' | 'merge') =>
     request<Post<'/api/runs/{run_id}/checks/skip'>>(`/api/runs/${encodeURIComponent(runId)}/${answer}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

@@ -171,3 +171,33 @@ def test_a_closed_pull_request_is_opened_again() -> None:
 
     assert opened.state == PullRequestState.OPEN
     assert gh.commands[0][-3:] == ("repos/someone/project/pulls/12", "-f", "state=open")
+
+
+def test_a_merge_names_the_approved_commit_and_squashes_it() -> None:
+    gh = Gh(Completed(0, json.dumps({"sha": "f" * 40, "merged": True}), ""))
+
+    merged = GitHubCli(gh).merge(REPOSITORY, 7, ("a" * 40, "feat: one (#7)"), lambda: False)
+
+    assert merged == "f" * 40
+    assert "repos/someone/project/pulls/7/merge" in gh.commands[0]
+    assert {"merge_method=squash", "sha=" + "a" * 40} <= set(gh.commands[0])
+
+
+@pytest.mark.parametrize(
+    ("said", "problem"),
+    [
+        (
+            "gh: Base branch was modified. Try again. (HTTP 405)",
+            RemoteProblem.UNREACHABLE,
+        ),
+        ("gh: Required status check is expected. (HTTP 405)", RemoteProblem.REFUSED),
+        ("gh: Head branch was modified. (HTTP 409)", RemoteProblem.REFUSED),
+    ],
+)
+def test_a_refused_merge_differs_from_one_to_try_again(said: str, problem: RemoteProblem) -> None:
+    with pytest.raises(RemoteError) as failed:
+        GitHubCli(Gh(Completed(1, "", said))).merge(
+            REPOSITORY, 7, ("a" * 40, "feat: one (#7)"), lambda: False
+        )
+
+    assert failed.value.problem == problem

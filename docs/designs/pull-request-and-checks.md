@@ -1,6 +1,6 @@
 # Pull request and checks of a run
 
-Status: approved on 1 January 2027. Built, except `merge-run` in the [roadmap](../roadmap.md).
+Status: approved on 1 January 2027. Built, with one addition: **Approve & merge** on the page of a run merges the pull request.
 
 ## Goal
 
@@ -136,7 +136,7 @@ Today the system checks its own project in a container on your computer. This go
 
 ## Limitations
 
-- There is no Approve yet. You merge on GitHub, and that makes the run Done.
+- **Approve & merge** was added after this design. You can still merge on GitHub, and that makes the run Done too.
 - The run may notice a change on GitHub up to five minutes later.
 - Pull requests and answers appear on GitHub under your name.
 - A run without rounds left fails. Asking you instead has its own design.

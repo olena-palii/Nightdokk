@@ -2,7 +2,6 @@ import hashlib
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from functools import partial
 from pathlib import Path
 from threading import RLock
 from uuid import UUID, uuid4
@@ -264,7 +263,13 @@ class OrchestratorRunner:
         )
         if state in _OVER:
             steps = [step.id for step in self._runs.step_sessions(run.id)]
-            self._sessions.archive_steps(steps, partial(self._runs.update_run, updated))
+
+            def end_run() -> None:
+                if state == OrchestratorRunState.CANCELLED:
+                    self._hooks.pull_requests.stop_merge(run.id)
+                self._runs.update_run(updated)
+
+            self._sessions.archive_steps(steps, end_run)
         else:
             self._runs.update_run(updated)
         return updated
@@ -314,8 +319,7 @@ class OrchestratorRunner:
             self._start_queued()
 
     def _waiting_for_github(self) -> list[OrchestratorRun]:
-        waiting = self._runs.list_waiting_runs()
-        return [run for run in waiting if self._is_on_github(run.id)]
+        return [run for run in self._runs.list_waiting_runs() if self._is_on_github(run.id)]
 
     def _is_on_github(self, run_id: UUID) -> bool:
         return self._hooks.pull_requests.facts(run_id, None) is not None
@@ -324,7 +328,7 @@ class OrchestratorRunner:
         with self._lock, self._sessions.starts.starting():
             run = self._runs.get_run(run_id)
             if self._is_on_github(run_id):
-                raise ValueError("Merge the pull request of this run on GitHub instead")
+                raise ValueError("This run is approved with Approve & merge")
             require_open_approval(run, self._runs.step_sessions(run_id), session_id)
             require_node(self._execution)
             moved = self._move_on(run, approved=True)

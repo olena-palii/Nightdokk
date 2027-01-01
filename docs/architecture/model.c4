@@ -449,6 +449,9 @@ model {
         request_comments = module 'request_comments/' {
           description 'Reads the comments on the pull request of a run, sends them back to work and posts the answers of the agent'
         }
+        request_merges = module 'request_merges/' {
+          description 'Merges the pull request of a run that you approved, and only the approved commit'
+        }
         request_checks = module 'request_checks/' {
           description 'Reads the checks of each open pull request and records whether the commit passed'
         }
@@ -800,6 +803,9 @@ model {
   control.features.request_answers -[uses]-> control.adapters.sqlite 'stores your answers through'
   control.features.request_comments -[uses]-> control.adapters.sqlite 'stores comments and their answers through'
   control.features.request_comments -[uses]-> control.core.ports 'reads the time through'
+  control.features.request_merges -[uses]-> control.adapters.sqlite 'stores approvals and merges through'
+  control.features.request_merges -[uses]-> control.core.ports 'reads the time through'
+  control.features.request_answers -[uses]-> control.core.ports 'reads the time through'
   control.features.request_checks -[uses]-> control.adapters.sqlite 'stores what the checks said through'
   control.features.request_checks -[uses]-> control.core.ports 'reads the time through'
   control.features.run_copies -[uses]-> control.adapters.sqlite 'remembers which runs started from a copy through'

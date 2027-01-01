@@ -57,7 +57,9 @@ def test_checks_are_judged_only_when_all_of_them_ended(
     verdict = judge(reading, COMMIT, waited).verdict
 
     if any(check.outcome == "pending" for check in reading.checks) or not reading.all_listed:
-        assert verdict in ("waiting", "silent")
+        has_failed = any(check.outcome == "failed" for check in reading.checks)
+        late = "failed" if has_failed else "silent"
+        assert verdict == (late if waited >= timedelta(hours=2) else "waiting")
 
 
 @given(OPEN)
@@ -83,7 +85,7 @@ def test_a_conflict_is_told_before_the_checks_end(
     conflicting = reading.validated_copy(has_conflict=True)
 
     judgement = judge(conflicting, COMMIT, waited)
-    failed = judge(reading, COMMIT, waited).verdict == Verdict.FAILED
+    failed = judge(reading, COMMIT, timedelta(0)).verdict == Verdict.FAILED
 
     assert judgement.conflict
     assert judgement.verdict == (Verdict.FAILED if failed else Verdict.CONFLICT)
@@ -157,4 +159,8 @@ def test_a_failed_check_waits_until_github_knows_about_a_conflict() -> None:
     )
 
     assert judge(reading, COMMIT, timedelta(minutes=5)).verdict == Verdict.WAITING
-    assert judge(reading, COMMIT, timedelta(hours=2)).verdict == Verdict.SILENT
+    assert judge(reading, COMMIT, timedelta(hours=2)).verdict == Verdict.FAILED
+    passed = reading.validated_copy(checks=())
+    assert judge(passed, COMMIT, timedelta(hours=2)).verdict == Verdict.NO_CHECKS
+    missing = passed.validated_copy(required=frozenset({"tests"}), all_listed=False)
+    assert judge(missing, COMMIT, timedelta(hours=2)).verdict == Verdict.SILENT

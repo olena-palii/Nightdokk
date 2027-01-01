@@ -15,6 +15,7 @@ class PullRequestFacts:
     has_conflict: bool = False
     may_fix_conflict: bool = False
     has_comments: bool = False
+    is_merging: bool = False
 
 
 class RunPullRequestsPort(Protocol):
@@ -25,6 +26,8 @@ class RunPullRequestsPort(Protocol):
     def remarks(self, run_id: UUID, artifacts: Path) -> list[str]: ...
 
     def sent_back(self, run_id: UUID) -> None: ...
+
+    def stop_merge(self, run_id: UUID) -> None: ...
 
 
 class NoPullRequests:
@@ -39,6 +42,9 @@ class NoPullRequests:
 
     def sent_back(self, run_id: UUID) -> None:
         return None
+
+    def stop_merge(self, run_id: UUID) -> None:
+        pass
 
 
 def conflict_remark(base: str, bundle: str | None) -> str:

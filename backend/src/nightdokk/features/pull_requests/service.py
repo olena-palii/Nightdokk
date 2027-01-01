@@ -63,6 +63,7 @@ class PullRequests(RepeatedLooks[Publication]):
             has_work,
             has_conflict=head == saved.wanted and _has_conflict(saved),
             may_fix_conflict=saved.may_fix_conflict,
+            is_merging=saved.is_merging,
             has_comments=self._comments.has_open(run_id),
         )
 
@@ -80,7 +81,12 @@ class PullRequests(RepeatedLooks[Publication]):
 
     def sent_back(self, run_id: UUID) -> None:
         self._comments.sent(run_id)
+
         self._repository.forget_conflict_fix(run_id)
+        self._repository.drop_approval(run_id)
+
+    def stop_merge(self, run_id: UUID) -> None:
+        self._repository.stop_merge(run_id)
 
     def add(self, run_id: UUID, commit: str) -> None:
         self._repository.add(run_id, commit)

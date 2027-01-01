@@ -44,9 +44,15 @@ export interface OpenApproval {
 export type RequestQuestion =
   'broken' | 'no_checks' | 'silent' | 'other_head' | 'signed_out' | 'no_right' | 'refused' | 'branch_moved' | 'no_github' | 'elsewhere';
 
-export type RequestAnswer = 'checks/skip' | 'checks/again' | 'conflict/fix';
+export type RequestAnswer = 'checks/skip' | 'checks/again' | 'conflict/fix' | 'merge';
+
+export interface RequestMerge {
+  state: 'wanted' | 'sending' | 'refused' | 'merged';
+  message: string | null;
+}
 
 export interface RunPullRequest {
+  merge?: RequestMerge | null;
   commit: string | null;
   number: number | null;
   url: string | null;
