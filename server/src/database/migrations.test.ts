@@ -4,6 +4,7 @@ import { expect, it } from 'vitest';
 import { emptyDatabase, temporaryFolder } from '../test/storedSession.ts';
 import { Database } from './database.ts';
 import { migrate, type Migration, MIGRATIONS, MIGRATIONS_FOLDER } from './migrations.ts';
+import { openDatabase } from './openDatabase.ts';
 import { sql } from './sql.ts';
 
 const NOTES: Migration = {
@@ -89,6 +90,19 @@ it('a failed migration leaves neither its tables nor its record', () => {
   expect(() => migrate(database, [...MIGRATIONS, broken])).toThrow('missing_table');
   expect(tablesOf(database)).not.toContain('half_done');
   expect(namesOf(database)).toEqual(['001_start.sql']);
+});
+
+it('a first start that fails leaves an empty database, which the next start fills', () => {
+  const file = path.join(temporaryFolder(), 'test.db');
+  const database = new Database(file);
+  expect(() => migrate(database, [{ ...NOTES, name: '001_start.sql', script: 'INSERT INTO missing_table VALUES (1)' }])).toThrow(
+    'missing_table',
+  );
+  expect(tablesOf(database)).toEqual([]);
+  database.close();
+  const { database: next, close } = openDatabase(file);
+  expect(namesOf(next)).toEqual(['001_start.sql']);
+  close();
 });
 
 it('an older version opens a newer database only if it knows what the new migrations need', () => {

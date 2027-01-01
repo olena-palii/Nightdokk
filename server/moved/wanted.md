@@ -28,8 +28,8 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **No try of an update on a copy of the database, and no copy before a migration.** There is only one schema at the start. The first later migration adds both, and a test fails until then.
 - **Each migration names the newest migration that a version must know to open the database** (`needs`, a column of `schema_migrations`). An installed Python version refuses a database with any migration that it does not know, and a start from a checkout only warns. Here every start checks, and a version opens the database if it knows the one that each unknown migration needs. Reason: the button that returns to the version before, which the owner approved.
 - **Migrations are numbered files in one folder**, listed in `migrations.ts`. Python has dates and a folder for each feature. With numbers, a gap or a number used twice fails a test.
-- **A file that holds tables but was not made by this server is refused** and stays unchanged. Python would add its tables to it.
-- **One connection instead of several**, because the server has one thread. Only a backup opens its own.
+- **A file that is not empty and was not made by this server is refused.** The file and its `-wal` file stay unchanged. Python would add its tables to it.
+- **One connection instead of several**, because the server has one thread. Only the check before the start and a backup open their own. After `close` no call works, while Python opens a new connection for work that still runs. So the stop (N1) closes the database last.
 - **The lock of the database is an open SQLite transaction** on `<database>.lock` instead of `flock`, which Node does not have.
 
 ## The executor

@@ -5,8 +5,9 @@ import path from 'node:path';
 import { execPath } from 'node:process';
 import { DatabaseSync } from 'node:sqlite';
 import { expect, it, onTestFinished } from 'vitest';
+import { sha256Of } from '../core/project.ts';
 import { temporaryFolder } from '../test/storedSession.ts';
-import { isLocked } from './database.ts';
+import { isLocked, lockDatabase, readWithoutTrace } from './database.ts';
 import { openDatabase } from './openDatabase.ts';
 import { sql } from './sql.ts';
 
@@ -63,7 +64,7 @@ function writeOldDatabase(file: string) {
   return old;
 }
 
-const contentOf = (folder: string) => readdirSync(folder).map((name) => [name, readFileSync(path.join(folder, name)).toString('base64')]);
+const contentOf = (folder: string) => readdirSync(folder).map((name) => [name, sha256Of(readFileSync(path.join(folder, name), 'latin1'))]);
 
 it('refuses the database of the Python server and changes nothing', () => {
   const folder = temporaryFolder();
@@ -86,6 +87,7 @@ it('refuses the database of a Python server that still runs', () => {
 
 it.each([
   ['a table of another program', (file: string) => new DatabaseSync(file).exec('CREATE TABLE state (id INTEGER)')],
+  ['only a view', (file: string) => new DatabaseSync(file).exec('CREATE VIEW one AS SELECT 1')],
   ['no database at all', (file: string) => writeFileSync(file, 'A letter to a friend, long enough to be more than a header. '.repeat(20))],
 ])('refuses a file with %s and changes nothing', (_, write) => {
   const folder = temporaryFolder();
@@ -108,12 +110,32 @@ it('starts beside the old file, which stays as it is', () => {
   expect(readdirSync(data).sort()).toEqual(['nightdokk.db', 'server']);
 });
 
-it('a start that fails frees the lock', () => {
+const objectsOf = (file: string) => [
+  ...readWithoutTrace(file, sql`SELECT name, sql FROM sqlite_master ORDER BY name`),
+  ...readWithoutTrace(file, sql`SELECT name, applied_at, needs FROM schema_migrations ORDER BY name`),
+];
+
+function newerDatabase(): string {
   const file = newFile();
   openDatabase(file).close();
   const newer = new DatabaseSync(file);
   newer.exec("INSERT INTO schema_migrations VALUES ('002_later.sql', '2027-01-02', '002_later.sql')");
   newer.close();
+  return file;
+}
+
+it('a database that this version does not know stays unchanged, and the lock is free again', () => {
+  const file = newerDatabase();
+  const before = objectsOf(file);
   expect(() => openDatabase(file)).toThrow('does not know 002_later.sql');
+  expect(objectsOf(file)).toEqual(before);
   expect(isLocked(file)).toBe(false);
+});
+
+it('the database is compared only while no other backend can change it', () => {
+  const file = newerDatabase();
+  const lock = lockDatabase(file);
+  expect(() => openDatabase(file)).toThrow('Another Nightdokk is already using');
+  lock.release();
+  expect(() => openDatabase(file)).toThrow('does not know 002_later.sql');
 });

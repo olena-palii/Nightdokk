@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { backup, DatabaseSync, type SQLOutputValue, type StatementSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
@@ -149,7 +149,7 @@ export function lockDatabase(database: string): DatabaseLock {
 
 export function isLocked(database: string): boolean {
   const file = lockFile(database);
-  if (!existsSync(file)) return false;
+  if (statSync(file, { throwIfNoEntry: false }) === undefined) return false;
   const lock = new DatabaseSync(file, { readOnly: true, timeout: 0 });
   try {
     lock.exec('BEGIN; SELECT name FROM sqlite_master');

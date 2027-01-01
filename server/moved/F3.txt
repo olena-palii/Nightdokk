@@ -26,7 +26,7 @@ backend/src/nightdokk/adapters/sqlite/database.py | 0ba884fc7671 | moved to serv
   migration_directories | left out, because all migrations are in one folder
   migration_files | replaced by MIGRATIONS in server/src/database/migrations.ts
   apply_migrations | replaced by migrate in server/src/database/migrations.ts
-  applied_migrations | replaced by migrate in server/src/database/migrations.ts
+  applied_migrations | replaced by appliedMigrations in server/src/database/migrations.ts
   _update_copy_name | left out, because the copy before a migration comes with the first later migration
   _prune_update_copies | left out, because the copy before a migration comes with the first later migration
   Database.connect | replaced by all and get of Database in server/src/database/database.ts
@@ -55,5 +55,6 @@ backend/tests/test_sqlite_sessions.py | d17a44dd9666 | parts moved to server/src
   test_event_limit_counts_utf8_bytes
   test_two_steps_of_one_run_can_share_a_tag
 backend/tests/test_schema.py | 0054c3a648d4 | left out, because the starting schema is one file, so there is no second copy to compare
-backend/tests/test_known_database.py | d6d86b6efc6f | left out, because it starts Python versions with old migrations. migrations.test.ts checks the refusal
+backend/tests/test_known_database.py | d6d86b6efc6f | parts moved to server/src/database/openDatabase.test.ts
+  test_the_database_is_compared_only_while_no_other_backend_can_change_it
 backend/tests/test_migration_backup.py | ac26989988a0 | left out, because the copy before a migration comes with the first later migration
