@@ -5,9 +5,10 @@ from typing import Literal
 from pydantic import BaseModel, ValidationError
 
 from nightdokk.adapters.providers import TokenCount
+from nightdokk.adapters.providers.claude_limits import claude_limit_question
 from nightdokk.adapters.providers.lines import parse_line, tag, warning_for
 from nightdokk.core.connection import ConnectionLostEvent
-from nightdokk.core.models import LimitWindow, StopKind
+from nightdokk.core.models import StopKind
 from nightdokk.core.ports import (
     CompletedEvent,
     ErrorEvent,
@@ -23,6 +24,7 @@ from nightdokk.core.ports import (
     ToolResultEvent,
     WaitingInputEvent,
 )
+from nightdokk.core.provider_limits import LimitQuestion
 
 _SYSTEM_NOTICES = frozenset(
     {
@@ -69,6 +71,8 @@ _GONE_MESSAGE = (
     "Start a new session and tell it what is left to do."
 )
 _FINISHED = (None, "completed", "stop_hook_prevented")
+_WEB_TOOLS = ("WebFetch", "WebSearch")
+_TOOLS_THAT_OUTLIVE_THE_ANSWER = ("Monitor", "ScheduleWakeup", "CronCreate", "Workflow")
 _SILENT_BLOCKS = frozenset(
     {"text", "thinking", "redacted_thinking", "server_tool_use", "web_search_tool_result"}
 )
@@ -263,7 +267,7 @@ class ClaudeProvider:
             "--print",
             "--dangerously-skip-permissions",
             "--disallowedTools",
-            "WebFetch,WebSearch",
+            ",".join((*_WEB_TOOLS, *_TOOLS_THAT_OUTLIVE_THE_ANSWER)),
             "--output-format",
             "stream-json",
             "--verbose",
@@ -282,5 +286,5 @@ class ClaudeProvider:
     def workspace_problem(self, workspace: Path) -> str | None:
         return None
 
-    def fetch_quota(self) -> list[LimitWindow]:
-        return []
+    def limit_question(self) -> LimitQuestion:
+        return claude_limit_question(self._binary)

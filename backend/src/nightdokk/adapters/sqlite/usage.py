@@ -1,6 +1,10 @@
 import json
+from collections.abc import Sequence
 from dataclasses import asdict
+from datetime import datetime
 from uuid import UUID
+
+from pydantic import AwareDatetime, TypeAdapter
 
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.core.models import (
@@ -58,31 +62,46 @@ class SqliteTokenUsageRepository:
         }
 
 
+_MOMENT = TypeAdapter(AwareDatetime)
+_UPSERT_LIMIT = """
+    INSERT INTO limit_windows (
+        provider, account_id, window_kind, remaining_pct, resets_at, source, updated_at
+    ) VALUES (
+        :provider, :account_id, :window_kind, :remaining_pct, :resets_at, :source,
+        :updated_at
+    )
+    ON CONFLICT(provider, account_id, window_kind) DO UPDATE SET
+        remaining_pct = excluded.remaining_pct, resets_at = excluded.resets_at,
+        source = excluded.source, updated_at = excluded.updated_at
+    WHERE rtrim(excluded.updated_at, 'Z') > rtrim(limit_windows.updated_at, 'Z')
+       OR (excluded.updated_at = limit_windows.updated_at AND (
+           excluded.source = 'rate_limit_signal'
+           OR limit_windows.source != 'rate_limit_signal'
+       ))
+"""
+
+
 class SqliteLimitRepository:
     def __init__(self, database: Database) -> None:
         self._database = database
 
     def upsert_limit(self, window: LimitWindow) -> None:
         with self._database.write() as conn:
+            conn.execute(_UPSERT_LIMIT, window.model_dump(mode="json"))
+
+    def replace_telemetry(
+        self, provider: str, asked_at: datetime, windows: Sequence[LimitWindow]
+    ) -> None:
+        with self._database.write() as conn:
             conn.execute(
                 """
-                INSERT INTO limit_windows (
-                    provider, account_id, window_kind, remaining_pct, resets_at, source, updated_at
-                ) VALUES (
-                    :provider, :account_id, :window_kind, :remaining_pct, :resets_at, :source,
-                    :updated_at
-                )
-                ON CONFLICT(provider, account_id, window_kind) DO UPDATE SET
-                    remaining_pct = excluded.remaining_pct, resets_at = excluded.resets_at,
-                    source = excluded.source, updated_at = excluded.updated_at
-                WHERE excluded.updated_at > limit_windows.updated_at
-                   OR (excluded.updated_at = limit_windows.updated_at AND (
-                       excluded.source = 'rate_limit_signal'
-                       OR limit_windows.source != 'rate_limit_signal'
-                   ))
+                DELETE FROM limit_windows
+                WHERE provider = ? AND source = 'provider_telemetry'
+                    AND rtrim(updated_at, 'Z') < rtrim(?, 'Z')
                 """,
-                window.model_dump(mode="json"),
+                (provider, _MOMENT.dump_python(asked_at, mode="json")),
             )
+            conn.executemany(_UPSERT_LIMIT, [window.model_dump(mode="json") for window in windows])
 
     def list_limits(self) -> list[LimitWindow]:
         with self._database.connect() as conn:

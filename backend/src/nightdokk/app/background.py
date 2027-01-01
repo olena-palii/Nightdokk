@@ -4,7 +4,9 @@ from dataclasses import dataclass
 from datetime import timedelta
 from functools import partial
 from threading import Event
+from typing import Protocol
 
+from nightdokk.app.limit_reader import LimitReader
 from nightdokk.app.limits import LimitScheduler
 from nightdokk.app.node_watch import NodeWatch
 from nightdokk.app.sessions import SessionService
@@ -14,7 +16,7 @@ from nightdokk.core.ports import ClockPort, NodeUnavailableError, SessionReposit
 from nightdokk.core.state_machine import SessionState
 
 _logger = logging.getLogger(__name__)
-_QUOTA_REFRESH = timedelta(minutes=1)
+_LIMITS_CHECK = timedelta(seconds=10)
 _CONTAINER_CLEANUP = timedelta(hours=1)
 _NODE_CHECK = timedelta(seconds=10)
 _CONTAINER_CHECK = timedelta(seconds=10)
@@ -69,12 +71,24 @@ class KeepChecking:
             _guarded(self.tick, "The connections could not be checked")
 
 
+class Beside(Protocol):
+    def run(self, stopped: Event) -> None: ...
+
+
+class KeepReadingLimits:
+    def __init__(self, reader: LimitReader) -> None:
+        self._reader = reader
+
+    def run(self, stopped: Event) -> None:
+        while not stopped.wait(_LIMITS_CHECK.total_seconds()):
+            _guarded(self._reader.tick, "The usage limits could not be read")
+
+
 @dataclass(frozen=True)
 class Jobs:
     recover: Callable[[], None]
     scheduler: LimitScheduler
     node: NodeWatch
-    refresh_quotas: Callable[[], None]
     keep_database: Callable[[], None]
     fetch_branches: Callable[[], None]
     advance_workflows: Callable[[], None]
@@ -92,14 +106,9 @@ class BackgroundLoop:
         self._reported_wait = False
         now = clock.now()
         self._next_node_check = now
-        self._next_quotas = now + _QUOTA_REFRESH
         self._next_retention = now
         self._next_cleanup = now
         self._next_container_check = now
-
-    def refresh_quotas(self) -> None:
-        _guarded(self._jobs.refresh_quotas, "Provider quota refresh failed")
-        self._next_quotas = self._clock.now() + _QUOTA_REFRESH
 
     def run(self, stopped: Event, tried_to_recover: Event) -> None:
         self._check_node()
@@ -141,8 +150,6 @@ class BackgroundLoop:
             self._check_node()
         if self._recovered:
             self._watch_sessions()
-        if self._clock.now() >= self._next_quotas:
-            self.refresh_quotas()
         if self._clock.now() >= self._next_retention:
             ran = _guarded(jobs.keep_database, "Retention scheduler tick failed")
             self._next_retention = self._clock.now() + (_RETENTION if ran else _RETENTION_RETRY)

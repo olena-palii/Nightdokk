@@ -6,7 +6,6 @@ from nightdokk.core.connection import ConnectionLostEvent, ReconnectingEvent
 from nightdokk.core.models import LimitWindow, Recovery, ResumeProblem, Session
 from nightdokk.core.ports import (
     CompletedEvent,
-    LimitRepositoryPort,
     ProviderEvent,
     RateLimitEvent,
     RetryEvent,
@@ -14,6 +13,7 @@ from nightdokk.core.ports import (
     ToolResultEvent,
     WarningEvent,
 )
+from nightdokk.core.provider_limits import LimitRepositoryPort
 
 MAX_RETRIES = 3
 RETRY_DELAY = timedelta(seconds=10)
