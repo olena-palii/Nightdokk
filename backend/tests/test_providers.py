@@ -82,7 +82,10 @@ def test_claude_stream() -> None:
         '{"type":"result","subtype":"success","is_error":false,"modelUsage":'
         '{"claude-sonnet":{"inputTokens":12,"outputTokens":8,'
         '"cacheReadInputTokens":4,"cacheCreationInputTokens":2}}}'
-    ) == (TokenUsageEvent("claude-sonnet", TokenCounts(12, 8, 4, 2)), CompletedEvent())
+    ) == (
+        TokenUsageEvent("claude-sonnet", TokenCounts(12, 8, 4, 2), "claude-sonnet"),
+        CompletedEvent(),
+    )
 
 
 def test_claude_records_the_version_that_an_alias_ran() -> None:
@@ -90,7 +93,7 @@ def test_claude_records_the_version_that_an_alias_ran() -> None:
         '{"type":"result","subtype":"success","is_error":false,"modelUsage":'
         '{"opus":{"canonicalModel":"claude-opus-5-6","inputTokens":12,"outputTokens":8,'
         '"cacheReadInputTokens":4,"cacheCreationInputTokens":2}}}'
-    ) == (TokenUsageEvent("claude-opus-5-6", TokenCounts(12, 8, 4, 2)), CompletedEvent())
+    ) == (TokenUsageEvent("claude-opus-5-6", TokenCounts(12, 8, 4, 2), "opus"), CompletedEvent())
 
 
 def test_claude_budget_error_is_a_cost_stop() -> None:
@@ -294,7 +297,7 @@ def test_claude_runs() -> None:
         ToolResultEvent(1),
         ToolCallEvent("Bash", running=True),
         ToolResultEvent(1),
-        TokenUsageEvent("claude-haiku-5-5", TokenCounts(12, 8, 4, 2)),
+        TokenUsageEvent("claude-haiku-5-5", TokenCounts(12, 8, 4, 2), "claude-haiku-5-5"),
         CompletedEvent(),
     ]
 
@@ -371,7 +374,7 @@ def test_claude_that_a_hook_stopped_at_work_has_not_finished() -> None:
     assert parse_fixture(CLAUDE, "claude/hook-stopped.jsonl")[1:] == [
         ToolCallEvent("Bash", running=True),
         ToolResultEvent(1),
-        TokenUsageEvent("claude-opus-5-5", TokenCounts(10, 5)),
+        TokenUsageEvent("claude-opus-5-5", TokenCounts(10, 5), "claude-opus-5-5"),
         ErrorEvent("Claude stopped before it finished its answer: hook_stopped"),
     ]
 

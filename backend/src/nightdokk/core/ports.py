@@ -258,10 +258,11 @@ class UsageRecord:
     model: str | None
     counts: TokenCounts
     recorded_at: datetime
+    total_key: tuple[str, str] = ("", "")
 
 
 class TokenUsageRepositoryPort(Protocol):
-    def record_usage(self, record: UsageRecord) -> TokenUsage: ...
+    def record_usage(self, record: UsageRecord) -> TokenUsage | None: ...
 
     def usage_by_model(self, session_id: UUID) -> dict[str | None, TokenCounts]: ...
 
@@ -402,6 +403,7 @@ class StopEvent:
 class TokenUsageEvent:
     model: str | None
     counts: TokenCounts
+    total_of: str = ""
     kind: Literal["token_usage"] = "token_usage"
 
 
