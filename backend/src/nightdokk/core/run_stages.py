@@ -27,18 +27,35 @@ class RunFacts(DomainModel):
     issues: tuple[IssueFact, ...] = ()
 
 
-def stage(facts: RunFacts) -> RunStage:
+AGENT_REVIEW_IS_BUILT: bool = False
+
+
+def _held_by_agent_review(facts: RunFacts) -> bool:
+    unread = AGENT_REVIEW_IS_BUILT and facts.head not in facts.reviewed
+    return unread or any(not issue.decided for issue in facts.issues)
+
+
+def stage(facts: RunFacts, *, finished: bool = False) -> RunStage:
     head = facts.head
     if head is None or head not in facts.handed_over:
-        return RunStage.WORK
+        return RunStage.REVIEW if finished else RunStage.WORK
     verdict = facts.checks_passed.get(head)
     if verdict is None:
         return RunStage.CHECKS
     if not verdict:
         return RunStage.WORK
-    if head not in facts.reviewed or any(not issue.decided for issue in facts.issues):
-        return RunStage.AGENT_REVIEW
-    return RunStage.REVIEW
+    return RunStage.AGENT_REVIEW if _held_by_agent_review(facts) else RunStage.REVIEW
+
+
+def skipped_stages(facts: RunFacts, *, finished: bool = False) -> tuple[RunStage, ...]:
+    if stage(facts, finished=finished) != RunStage.REVIEW:
+        return ()
+    handed_over = facts.head in facts.handed_over
+    passed = {
+        RunStage.CHECKS: handed_over,
+        RunStage.AGENT_REVIEW: handed_over and facts.head in facts.reviewed,
+    }
+    return tuple(gate for gate, held in passed.items() if not held)
 
 
 CHECK_LOG_CHARS = 12_000

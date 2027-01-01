@@ -12,6 +12,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from demo.fakes import NOW, FakeClock, FakeConnection, FakeExecutionNode, FakeProvider
+from nightdokk.adapters.sqlite.database import Database
+from nightdokk.adapters.sqlite.usage import SqliteLimitRepository
 from nightdokk.app.background import BackgroundLoop, KeepChecking
 from nightdokk.app.session_host import SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
@@ -21,23 +23,11 @@ from nightdokk.core.ports import NodeTimeoutError, ProviderEvent, TokenCounts, T
 from support import GIT
 
 
-class QuotaProvider(FakeProvider):
+class UsageProvider(FakeProvider):
     def parse_stream_line(self, line: str) -> tuple[ProviderEvent, ...]:
         if line.strip() == "named-usage":
             return (TokenUsageEvent("test-model", TokenCounts(10, 4, 3, 2)),)
         return super().parse_stream_line(line)
-
-    def fetch_quota(self) -> list[LimitWindow]:
-        return [
-            LimitWindow(
-                provider="codex",
-                account_id="default",
-                window_kind="5h",
-                remaining_pct=42,
-                source="provider_telemetry",
-                updated_at=NOW,
-            )
-        ]
 
 
 @pytest.fixture
@@ -97,7 +87,7 @@ def api(tmp_path: Path, clock: FakeClock) -> Iterator[tuple[TestClient, FakeExec
         runtime=SessionRuntime(
             connection=FakeConnection(),
             execution=execution,
-            providers={"codex": QuotaProvider()},
+            providers={"codex": UsageProvider()},
             storage=SessionStorage(tmp_path / "sessions", tmp_path / "artifacts", 100, 4096),
             image="test-image",
             clock=clock,
@@ -264,9 +254,7 @@ def test_multipart_reply_and_artifact_download(
     assert client.get(f"/api/sessions/{session_id}/artifacts/{uuid4()}/content").status_code == 404
 
 
-def test_cancel_missing_and_provider_limits(
-    api: tuple[TestClient, FakeExecutionNode, str],
-) -> None:
+def test_cancel_and_a_missing_session(api: tuple[TestClient, FakeExecutionNode, str]) -> None:
     client, execution, project_id = api
     execution.lines = ["id\n", "wait\n"]
     session_id = _start(client, project_id)
@@ -276,9 +264,6 @@ def test_cancel_missing_and_provider_limits(
     _wait_for(client, session_id, "cancelled")
     assert client.get(f"/api/sessions/{uuid4()}").status_code == 404
     assert client.post(f"/api/sessions/{session_id}/cancel").status_code == 409
-    (quota,) = client.get("/api/limits").json()
-    assert quota["remaining_pct"] == 42
-    assert quota["source"] == "provider_telemetry"
 
 
 def test_an_archive_closes_a_session(api: tuple[TestClient, FakeExecutionNode, str]) -> None:
@@ -482,9 +467,19 @@ def test_a_reply_answers_503_when_stopping_the_old_container_times_out(
 
 
 def test_rate_limit_event_replaces_quota_window(
-    api: tuple[TestClient, FakeExecutionNode, str],
+    api: tuple[TestClient, FakeExecutionNode, str], tmp_path: Path
 ) -> None:
     client, execution, project_id = api
+    SqliteLimitRepository(Database(tmp_path / "dock.db")).upsert_limit(
+        LimitWindow(
+            provider="codex",
+            account_id="default",
+            window_kind="5h",
+            remaining_pct=42,
+            source="provider_telemetry",
+            updated_at=NOW,
+        )
+    )
     assert client.get("/api/limits").json()[0]["remaining_pct"] == 42
     execution.lines = ["id\n", "quota\n"]
     session_id = _start(client, project_id)

@@ -6,6 +6,10 @@ export const RUN_STAGE_LABELS: Record<RunStageId, { label: string; shortLabel: s
   agent_review: { label: 'Agent review', shortLabel: 'G2 Review' },
   review: { label: 'You', shortLabel: 'You' },
 };
+export const SKIPPED_STAGE_NOTES: Partial<Record<RunStageId, string>> = {
+  checks: 'No checks ran',
+  agent_review: 'No agent review yet',
+};
 export type ListedState =
   'queued' | 'provisioning' | 'running' | 'waiting_input' | 'paused_limit' | 'paused_user' | 'completed' | 'failed' | 'cancelled';
 
@@ -33,11 +37,11 @@ export interface ListedRun {
   approval: OpenApproval | null;
   question: OpenQuestion | null;
   stage: RunStageId;
+  skipped_stages: readonly RunStageId[];
   id: string;
   title: string;
   state: ListedState;
   reason: ListedReason | null;
-  current_step_id: string | null;
   usage: { input_tokens: number; output_tokens: number };
   created_at: string;
   started_at: string | null;
@@ -58,3 +62,5 @@ export const STATE_LABEL: Record<ListedState, string> = {
   failed: 'Failed',
   cancelled: 'Cancelled',
 };
+
+export const READY_LABEL = 'Ready for your review';

@@ -20,10 +20,14 @@ class RunQueue(DomainModel):
     holds: tuple[QueueHold, ...]
 
 
+def _limit_ends(session: Session) -> list[datetime]:
+    recovery = session.recovery
+    return [end for end in (recovery.limit_reset, recovery.next_limit_try) if end is not None]
+
+
 def _waits_to_continue(session: Session, now: datetime) -> bool:
     paused = session.paused_limit
-    is_limited = session.recovery.limit_reset is not None
-    return is_limited and paused is not None and paused.resume_at <= now
+    return bool(_limit_ends(session)) and paused is not None and paused.resume_at <= now
 
 
 def limit_hold(
@@ -37,7 +41,7 @@ def limit_hold(
         and window.resets_at is not None
     ]
     limited = [session for session in sessions if session.provider == provider]
-    resets = [reset for session in limited if (reset := session.recovery.limit_reset) is not None]
+    resets = [end for session in limited for end in _limit_ends(session)]
     until = max((reset + RESET_MARGIN for reset in (*used_up, *resets)), default=now)
     if until > now:
         message = f"The usage limit of {provider} is reached"

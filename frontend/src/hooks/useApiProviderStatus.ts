@@ -9,6 +9,7 @@ const HEARTBEAT_LASTS = 2 * 60_000;
 const POLL_MS = 10_000;
 
 const DAY_MINUTES = 24 * 60;
+const PERCENTAGE_LASTS = 2 * 60 * 60_000;
 
 const readNodes = (signal: AbortSignal) => api.nodes(signal);
 const readLimits = async (signal: AbortSignal) => {
@@ -31,12 +32,19 @@ function timeLeft(minutes: number) {
 }
 
 function limitOf(provider: ProviderId, limits: Limits, now: number): ProviderLimit {
-  const resets = limits
-    .filter((window) => window.provider === provider && window.remaining_pct === 0)
-    .map(({ resets_at }) => (resets_at ? Date.parse(resets_at) : 0))
-    .filter((reset) => reset > now);
-  if (resets.length === 0) return { provider, windows: null };
-  return { provider, windows: null, reachedResetsIn: timeLeft(Math.ceil((Math.max(...resets) - now) / 60_000)) };
+  const resetsIn = (reset: number) => timeLeft(Math.ceil((reset - now) / 60_000));
+  const current = limits
+    .filter((window) => window.provider === provider)
+    .map((window) => ({ ...window, reset: window.resets_at === null ? null : Date.parse(window.resets_at) }))
+    .filter(({ reset }) => reset === null || reset > now);
+  const refused = current.flatMap(({ source, reset }) => (source === 'rate_limit_signal' && reset !== null ? [reset] : []));
+  if (refused.length > 0) return { provider, windows: null, reachedResetsIn: resetsIn(Math.max(...refused)) };
+  const windows = current.flatMap(({ window_kind: kind, remaining_pct: left, reset, updated_at }) => {
+    const isOld = now - Date.parse(updated_at) > PERCENTAGE_LASTS;
+    if (left === null || (isOld && (left > 0 || reset === null))) return [];
+    return [{ kind, remainingPct: Math.ceil(left), ...(reset !== null && { resetsIn: resetsIn(reset) }) }];
+  });
+  return { provider, windows: windows.length > 0 ? windows : null };
 }
 
 const NO_NODES: Nodes = { body: [], at: 0 };

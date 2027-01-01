@@ -36,6 +36,19 @@ function IssuesHarness({ initialTab = 'issues', onOpenRun = vi.fn() }: { initial
 }
 
 describe('IssuesView', () => {
+  it('opens the form for a new issue from Create new', () => {
+    render(
+      <PrototypeStoreProvider>
+        <IssuesHarness />
+      </PrototypeStoreProvider>,
+    );
+    expect(screen.queryByRole('dialog', { name: 'New issue' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create new' }));
+
+    expect(screen.getByRole('dialog', { name: 'New issue' })).toBeInTheDocument();
+  });
+
   it('renders visible issues with severity, run link, and switches to tags & prevention', () => {
     const onOpenRun = vi.fn();
     render(

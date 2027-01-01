@@ -66,9 +66,7 @@ function SessionHead({ session, level, actions }: { session: ListedSession } & P
             {shortId(session.id)}
           </span>
           {session.step && (
-            <RecordLink to={{ page: 'run', runId: session.step.runId, tab: null }}>
-              {shortId(session.step.runId)} · {session.step.name}
-            </RecordLink>
+            <RecordLink to={{ page: 'run', runId: session.step.runId, tab: null }}>Run {shortId(session.step.runId)}</RecordLink>
           )}
         </>
       }

@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from nightdokk.core.connection import ConnectionLostEvent, ReconnectingEvent, StartRefusedError
-from nightdokk.core.models import DiskFullError, LimitWindow, NetworkBlockedPayload, StopKind
+from nightdokk.core.models import DiskFullError, NetworkBlockedPayload, StopKind
 from nightdokk.core.ports import (
     CompletedEvent,
     ContainerInfo,
@@ -23,6 +23,7 @@ from nightdokk.core.ports import (
     WaitingInputEvent,
     WarningEvent,
 )
+from nightdokk.core.provider_limits import LimitQuestion, LimitReading, LimitRequest
 
 NOW = datetime(2026, 12, 11, tzinfo=UTC)
 
@@ -218,6 +219,19 @@ class FakeExecutionNode:
         return 10**10
 
 
+LIMIT_QUESTION = LimitQuestion(("limits",), ("?",), lambda _: None)
+
+
+class FakeLimitAsker:
+    def __init__(self, *readings: LimitReading) -> None:
+        self.readings = readings
+        self.asked: list[LimitRequest] = []
+
+    def ask_limits(self, request: LimitRequest) -> tuple[LimitReading, ...]:
+        self.asked.append(request)
+        return self.readings
+
+
 class FakeProvider:
     api_hosts = frozenset({"api.provider.test"})
     ai_host = "api.provider.test"
@@ -248,8 +262,8 @@ class FakeProvider:
             case _:
                 return ()
 
-    def fetch_quota(self) -> list[LimitWindow]:
-        return []
+    def limit_question(self) -> LimitQuestion | None:
+        return None
 
     def locked_paths(self) -> tuple[LockedPath, ...]:
         return ()
