@@ -252,13 +252,14 @@ class LocalPodmanNode:
             )
 
     def ask_limits(self, request: LimitRequest) -> tuple[LimitReading, ...]:
+        typed = request.question.input_lines
         with self._egress.launch(request.image, request.hosts) as (network, proxy):
             lines = self._cli.converse(
                 _ANSWER_TO_LIMITS_SECONDS,
-                request.question.input_lines,
+                typed,
                 "run",
                 "--rm",
-                "--interactive",
+                *(("--interactive",) if typed else ()),
                 "--pull=never",
                 _AS_AGENT,
                 *ISOLATION_OPTIONS,
