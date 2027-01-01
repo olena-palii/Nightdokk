@@ -1,0 +1,81 @@
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import path from 'node:path';
+import { execPath, kill } from 'node:process';
+import { expect, it, onTestFinished } from 'vitest';
+import { EXECUTOR_PROGRAM } from '../test/executorProgram.ts';
+import { startExecutor } from './startExecutor.ts';
+
+const SLOW = 60_000;
+const NOT_RESPONDING = { kind: 'node_unavailable', message: 'Podman is not responding' };
+const WITHOUT_END = { lines: ['still here'], repeat: 1_000_000_000 };
+
+async function started() {
+  const executor = await startExecutor(EXECUTOR_PROGRAM);
+  onTestFinished(executor.stop);
+  return executor;
+}
+
+it('carries ten thousand requests and ten thousand lines, in order', { timeout: SLOW }, async () => {
+  const { connection } = await started();
+  const texts = Array.from({ length: 10_000 }, (_, number) => `message ${String(number)} ї\n`);
+  const own = texts.map(async (line) => {
+    const received: string[] = [];
+    await connection.call('executor.echo', { lines: [line], repeat: 1 }, { onLine: (back) => received.push(back) });
+    return received;
+  });
+  const together: string[] = [];
+  const all = connection.call('executor.echo', { lines: texts, repeat: 1 }, { onLine: (line) => together.push(line) });
+  await expect(all).resolves.toEqual({ lines: 10_000 });
+  expect(together).toEqual(texts);
+  expect(await Promise.all(own)).toEqual(texts.map((line) => [line]));
+});
+
+it('carries a line that is longer than one message may be', { timeout: SLOW }, async () => {
+  const { connection } = await started();
+  const unit = 'ї\u0001'.repeat(500_000);
+  const received: string[] = [];
+  await connection.call('executor.echo', { lines: [unit], repeat: 2 }, { onLine: (line) => received.push(line) });
+  expect(received.map((line) => line === unit)).toEqual([true, true]);
+});
+
+it('stops a stream that is cancelled', { timeout: SLOW }, async () => {
+  const { connection } = await started();
+  const stop = new AbortController();
+  const call = connection.call('executor.echo', WITHOUT_END, { onLine: () => stop.abort(), signal: stop.signal });
+  const { lines } = await call;
+  expect(lines).toBeGreaterThan(0);
+  expect(lines).toBeLessThan(WITHOUT_END.repeat);
+});
+
+it('names a method that the executor does not answer yet', { timeout: SLOW }, async () => {
+  const { connection } = await started();
+  await expect(connection.call('node.check', {})).rejects.toMatchObject({ kind: 'not_supported' });
+});
+
+it('ends the waiting requests when the executor is killed', { timeout: SLOW }, async () => {
+  const { connection, pid } = await started();
+  const isRunning = Promise.withResolvers<undefined>();
+  const waiting = connection.call('executor.echo', WITHOUT_END, { onLine: () => isRunning.resolve(undefined) });
+  const ended = expect(waiting).rejects.toMatchObject(NOT_RESPONDING);
+  await isRunning.promise;
+  if (pid === undefined) throw new Error('The executor has no process');
+  kill(pid, 'SIGKILL');
+  await ended;
+  await expect(connection.call('node.check', {})).rejects.toMatchObject(NOT_RESPONDING);
+});
+
+it('ends the executor and its waiting work when the server is killed', { timeout: SLOW }, async () => {
+  const owner = spawn(execPath, [path.join(import.meta.dirname, '../test/executorOwner.ts')]);
+  owner.stderr.resume();
+  const everyHolderOfStderrEnded = once(owner.stderr, 'close');
+  const [line] = (await once(owner.stdout, 'data')) as [Buffer];
+  expect(line.toString()).toBe('still here\n');
+  owner.kill('SIGKILL');
+  await everyHolderOfStderrEnded;
+});
+
+it('reports an executor that cannot start', async () => {
+  const missing = { ...EXECUTOR_PROGRAM, python: path.join(import.meta.dirname, 'no-python') };
+  await expect(startExecutor(missing)).rejects.toMatchObject(NOT_RESPONDING);
+});

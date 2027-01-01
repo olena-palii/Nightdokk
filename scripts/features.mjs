@@ -6,7 +6,7 @@ const MAX_LINES = 400;
 
 const MAX_FILE_LINES = 500;
 
-const GENERATED_FILES = ['api/schema.ts'];
+const GENERATED_FILES = ['api/schema.ts', 'executor/messages.ts'];
 
 const LARGER_FOLDERS = {
   agents: 1300,

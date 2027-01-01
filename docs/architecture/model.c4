@@ -545,6 +545,13 @@ model {
         }
       }
 
+      executor = module 'executor/' {
+        description 'A process for the TypeScript server: describes their messages and answers them. The Control Plane never starts it'
+        metadata {
+          path 'backend/src/nightdokk/executor'
+        }
+      }
+
       checks = module 'repo_checks/' {
         description 'Checks CI runs on this repository: project configs and pull request labels. The Control Plane never imports it'
         metadata {
@@ -705,6 +712,10 @@ model {
   sandbox -[uses]-> files 'edits the clone, saves artifacts'
   sandbox -[uses]-> logins 'signs in with'
   sandbox -[uses]-> ai 'sends prompts'
+
+  server.executor -[uses]-> control.executor 'starts and asks' {
+    technology 'JSON lines over standard input and output'
+  }
 
   // Control Plane layers
   control.bootstrap -[uses]-> control.api 'adds routes'
