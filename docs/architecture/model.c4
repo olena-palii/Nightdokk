@@ -678,7 +678,7 @@ model {
         hono = library 'hono' {
           description 'The web framework: only the HTTP parts and start/ use it'
           metadata {
-            package ['hono', '@hono/zod-openapi', '@hono/node-server']
+            package ['hono', '@hono/zod-openapi', '@hono/node-server', '@fastify/busboy']
           }
         }
         sqlite = library 'node:sqlite' {
