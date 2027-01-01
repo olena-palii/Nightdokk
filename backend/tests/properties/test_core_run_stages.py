@@ -168,6 +168,7 @@ def test_the_rework_prompt_keeps_the_end_of_a_long_log_and_bounds_its_size(log: 
     prompt = rework_prompt("Do it.", COMMITS[0], log)
     assert prompt.startswith("Do it.")
     assert log[-100:] in prompt
+    assert "do not amend, rebase or reset the commits that are already there" in prompt
     assert len(prompt) < 13_000 + 1_000
 
 
