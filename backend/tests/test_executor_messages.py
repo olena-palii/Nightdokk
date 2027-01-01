@@ -42,7 +42,7 @@ def test_the_schema_is_the_same_in_every_process() -> None:
     assert first == generated("2")
 
 
-_NAMES = ("Id", "Content", "Commit", "Count", "ExitCode", "Version", "PieceSize")
+_NAMES = ("Id", "Content", "Commit", "Count", "ExitCode", "Version", "Limit", "PieceSize")
 _NAMED = tuple(getattr(fields, name) for name in _NAMES)
 
 

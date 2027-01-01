@@ -9,6 +9,7 @@ from nightdokk.executor.fields import (
     Count,
     ExitCode,
     Id,
+    Limit,
     Message,
     PieceSize,
     Version,
@@ -281,7 +282,7 @@ class BranchHead(Message):
 
 
 class SecretSearch(WorkspaceBranch):
-    limit: Count = Field(description="The answer has at most so many secrets")
+    limit: Limit = Field(description="The answer has at most so many secrets")
 
 
 class FoundSecret(Message):

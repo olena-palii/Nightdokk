@@ -48,6 +48,7 @@ Count = Annotated[int, Field(ge=0, le=MAX_EXACT_INTEGER)]
 ExitCode = Annotated[int, Field(ge=-MAX_EXACT_INTEGER, le=MAX_EXACT_INTEGER)]
 
 Version = Annotated[int, Field(ge=PROTOCOL, le=PROTOCOL)]
+Limit = Annotated[int, Field(ge=1, le=MAX_EXACT_INTEGER)]
 PieceSize = Annotated[int, Field(ge=1, le=1024 * 1024)]
 
 

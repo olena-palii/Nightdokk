@@ -995,7 +995,7 @@
         "limit": {
           "description": "The answer has at most so many secrets",
           "maximum": 9007199254740991,
-          "minimum": 0,
+          "minimum": 1,
           "title": "Limit",
           "type": "integer"
         }
