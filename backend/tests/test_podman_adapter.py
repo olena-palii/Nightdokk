@@ -941,16 +941,20 @@ def test_a_variable_outside_the_allowlist_is_refused(name: str) -> None:
         container_environment({"DISPLAY": ":99", name: "value"})
 
 
-def test_neither_the_allowlist_nor_the_image_names_a_secret() -> None:
+def _image_environment() -> dict[str, str]:
     text = CONTAINERFILE.read_text(encoding="utf-8").replace("\\\n", " ")
-    instructions = [shlex.split(line) for line in re.findall(r"^ENV\s+(.*)$", text, re.MULTILINE)]
-    image_names = {
-        word.partition("=")[0] if "=" in words[0] else words[0]
-        for words in instructions
-        for word in words
-    }
+    lines = re.findall(r"^ENV\s+(.*)$", text, re.MULTILINE)
+    return dict(word.split("=", 1) for line in lines for word in shlex.split(line))
+
+
+def test_neither_the_allowlist_nor_the_image_names_a_secret() -> None:
+    image_names = _image_environment().keys()
     assert {"CLAUDE_CONFIG_DIR", "DISABLE_AUTOUPDATER"} <= image_names
     assert not [n for n in CONTAINER_ENVIRONMENT | image_names if SECRET_NAME.search(n)]
+
+
+def test_the_image_makes_claude_say_why_it_could_not_start() -> None:
+    assert _image_environment()["CLAUDE_CODE_STARTUP_FAILURE_RESULTS"] == "1"
 
 
 def test_the_image_locks_claude_settings_where_claude_reads_them_first() -> None:
