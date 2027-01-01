@@ -3,6 +3,7 @@ import { laptop, monitor, phone, tabletPortrait } from './screens';
 import { pick } from './select';
 
 const PAGES = [
+  'Home',
   'Designs',
   'Notes',
   'Agents',

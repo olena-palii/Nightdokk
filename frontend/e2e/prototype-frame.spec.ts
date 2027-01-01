@@ -160,7 +160,7 @@ test('in reading mode the floating launcher leaves the book frame alone on a lap
   await page.goto('/prototype.html#/notes');
   await page.getByRole('button', { name: 'Expand' }).last().click();
   await expect(page.locator('.shift-mast')).toBeHidden();
-  const launcher = await page.getByRole('button', { name: 'Open Statement import · Manager' }).boundingBox();
+  const launcher = await page.getByRole('button', { name: 'Open Documentation · Manager' }).boundingBox();
   const book = await page.locator('.book').boundingBox();
   expect(launcher && book && book.y + book.height <= launcher.y).toBe(true);
 });
