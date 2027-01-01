@@ -105,7 +105,7 @@ The order of work. A phase is finished when its features are built; the next one
 | 4. Run details | More tabs and information per run: activity, writing to the coordinator, proof per stage, the diff, files, the full report page, the ready list, taking a run over, numbers per step, the state of Agent review on GitHub, and what a finished run teaches | `run-activity`, `run-message`, `stage-proof`, `run-diff`, `agent-artifacts`, `run-files`, `report-page`, `ready-list`, `run-takeover`, `step-stats`, `review-status`, `run-retro` | next |
 | 5. Requests and pause | Every run that needs you in one list, and pausing runs | `requests-list`, `saved-endings`, `saved-starts`, `run-pause` | next |
 | 6. Inbox | Add pictures to a captured thought, change its project, and turn it into an issue. Turning it into a task comes with the boards, and into a note with knowledge | `inbox-images`, `inbox-project`, `inbox-to-issue` | next |
-| 7. Boards | Boards with stories and tasks, their keys, priorities, and links to runs, starting an agent on a task and planning it in its run, and the inbox turned into tasks. The boards manager, which prepares tasks with you, the inbox manager, and last the agents manager come with it. A manager you let approves finished work | `boards`, `many-boards`, `item-keys`, `task-priority`, `task-dependencies`, `roadmap-import`, `task-run-link`, `delegate-task`, `task-planning`, `plan-in-run`, `board-badges`, `inbox-to-task`, `manager-boards`, `manager-approval`, `manager-inbox`, `manager-agents` | next |
+| 7. Boards | Boards with stories and tasks, their keys, priorities, and links to runs, starting an agent on a task and planning it in its run, and the inbox turned into tasks. The boards manager, which prepares tasks with you, the inbox manager, and last the agents manager come with it. A manager you let approves finished work | `boards`, `many-boards`, `item-keys`, `task-priority`, `task-dependencies`, `roadmap-import`, `task-run-link`, `delegate-task`, `task-planning`, `plan-in-run`, `board-badges`, `inbox-to-task`, `manager-boards`, `manager-approval`, `manager-inbox`, `manager-agents`, `small-tasks`, `project-lead`, `home-page` | next |
 | 8. Sessions | The Worktrees tab, renamed Sessions: the sessions of managers, of the agents of runs, and those started outside Nightdokk | `session-mirror` | next |
 | 9. Knowledge | One new Obsidian vault, its notes in Nightdokk, each project's own docs beside them, the inbox turned into notes, and the knowledge manager | `vault-design`, `vault-notes`, `project-docs`, `note-editing`, `note-runs`, `inbox-to-note`, `manager-knowledge` | later |
 
@@ -125,11 +125,12 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 | mvp | 5 | `run-report`, `pr-problems` | – |
 | mvp | 6 | `merge-run`, `request-changes` | **report-ui:** `merge-run`, `request-changes` |
 | next | 1 | `boards`, `run-activity`, `agent-artifacts`, `saved-endings`, `run-diff`, `stage-proof`, `library`, `projects-page`, `speech-to-text`, `requests-list`, `inbox-images`, `load-test`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `review-queue`, `codex-signals`, `antigravity-signals`, `usage-page`, `provider-sign-in`, `project-limits`, `inbox-to-issue`, `inbox-project`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue`, `migration-rollback` | **runs-ui:** `run-activity`, `stage-proof`, `stage-columns`<br>**sessions:** `run-activity`, `agent-artifacts`, `saved-endings`, `load-test`, `run-retry`, `session-caches`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `provider-sign-in`, `context-size`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types`<br>**shell:** `inbox-images`, `project-filter`, `usage-page`, `provider-sign-in`, `project-limits`<br>**runner:** `review-queue`, `project-limits` |
-| next | 2 | `task-run-link`, `saved-starts`, `run-files`, `library-versions`, `item-keys`, `task-dependencies`, `task-priority`, `task-details`, `inbox-to-task`, `project-history`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `issue-task-link` | **boards-ui:** `task-run-link`, `item-keys`, `task-dependencies`, `task-priority`, `task-details`, `many-boards`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
+| next | 2 | `task-run-link`, `saved-starts`, `run-files`, `library-versions`, `item-keys`, `task-dependencies`, `small-tasks`, `task-priority`, `task-details`, `inbox-to-task`, `project-history`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `issue-task-link` | **boards-ui:** `task-run-link`, `item-keys`, `task-dependencies`, `small-tasks`, `task-priority`, `task-details`, `many-boards`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
 | next | 3 | `delegate-task`, `report-page`, `run-message`, `run-pause`, `ticket-parts`, `board-timeline`, `roadmap-import`, `board-badges`, `issue-keys`, `agent-evals` | **boards-ui:** `delegate-task`, `ticket-parts`, `board-timeline`, `board-badges`<br>**sessions:** `run-message`, `run-pause` |
 | next | 4 | `task-planning`, `chat-inputs`, `ready-list`, `run-takeover`, `multi-answer` | – |
 | next | 5 | `manager-boards`, `dictation`, `plan-in-run` | – |
-| next | 6 | `manager-agents`, `manager-approval`, `manager-inbox` | – |
+| next | 6 | `project-lead`, `manager-agents`, `manager-approval`, `manager-inbox` | – |
+| next | 7 | `home-page` | – |
 | later | 1 | `vault-design`, `experiments`, `skill-usage`, `pr-labels`, `remote-access`, `signed-changes`, `node-protocol`, `storage-usage`, `dictation-settings`, `parallel-work-agents`, `change-size`, `report-comparison`, `report-choices`, `report-charts`, `read-gateway`, `request-page`, `sounds`, `inbox-image-text`, `friction-issues`, `library-editing`, `pr-insights` | **lab-ui:** `experiments`, `friction-issues`<br>**shell:** `storage-usage`, `dictation-settings`, `sounds`<br>**git:** `parallel-work-agents`, `change-size`<br>**report-ui:** `report-comparison`, `report-choices`, `report-charts`, `request-page` |
 | later | 2 | `vault-notes`, `experiment-reports`, `prevention`, `library-stats`, `label-stats`, `share-to-inbox`, `skill-expectations`, `automatic-updates` | **lab-ui:** `experiment-reports`, `prevention`<br>**library-ui:** `library-stats`, `skill-expectations`<br>**shell:** `share-to-inbox`, `automatic-updates` |
 | later | 3 | `prevention-reports`, `inbox-to-note`, `issue-discovery`, `project-docs`, `note-editing`, `note-runs`, `manager-experiments`, `manager-knowledge` | **lab-ui:** `prevention-reports`, `manager-experiments` |
@@ -852,6 +853,9 @@ The Control Plane keeps each manager's conversation, one thread per manager and 
 
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
+| `small-tasks` | The board **Small tasks**, the first one on Boards, for tasks that need no manager of their own. **Done** shows the last 7 days, and **Show older** the rest ([design](./designs/home.md)) | next | `boards` | `boards-ui` |
+| `project-lead` | One lead for each project, with one conversation that never ends. It makes a task of something small, a board of something large, keeps an idea and answers a question, and it never does long work itself. Every manager chat can take the full screen ([design](./designs/home.md)) | next | `manager-boards`, `small-tasks` | – |
+| `home-page` | **Home**, the page Nightdokk opens with: what needs you, what works and what is done in one project, collected from its boards, beside the chat with its lead ([design](./designs/home.md)) | next | `project-lead` | `shell` |
 | `manager-agents` | The agents manager, a chat on the Orchestrators tab and the last of the managers to build. It plans a run with you in conversation and fills in the Create new form (profile, task, and limits) for you to review and start; it never starts the run itself. What happens inside a run is the coordinator's work, not a manager's | next | `manager-boards`, `orchestrator-profiles`, `limit-settings` | `runs-ui` |
 | `manager-boards` | The boards manager, the first manager and the one that matters most: a chat that organises boards, splits work into tasks, and says who does each one: you or an agent. The plan of an agent's task is written later, by the coordinator of its run | next | `delegate-task`, `task-planning` | `boards-ui` |
 | `manager-approval` | For each manager you choose who approves the finished work of its tasks: always you, the manager with the risky runs left to you and the reason (Auto), or always the manager. A new manager starts with Auto. The list of finished runs names who approved each one | next | `manager-boards`, `merge-run`, `request-changes` | `report-ui` |
@@ -863,6 +867,7 @@ The Control Plane keeps each manager's conversation, one thread per manager and 
 <!-- generated:diagram -->
 ```mermaid
 flowchart LR
+  boards(["boards"]):::outside
   orchestrator-profiles(["orchestrator-profiles"]):::outside
   limit-settings(["limit-settings"]):::outside
   delegate-task(["delegate-task"]):::outside
@@ -873,6 +878,9 @@ flowchart LR
   experiment-reports(["experiment-reports"]):::outside
   prevention-reports(["prevention-reports"]):::outside
   vault-notes(["vault-notes"]):::outside
+  small-tasks["small-tasks"]
+  project-lead["project-lead"]
+  home-page["home-page"]
   manager-agents["manager-agents"]
   manager-boards["manager-boards"]
   manager-approval["manager-approval"]
@@ -880,6 +888,10 @@ flowchart LR
   manager-experiments["manager-experiments"]
   manager-prevention["manager-prevention"]
   manager-knowledge["manager-knowledge"]
+  boards --> small-tasks
+  manager-boards --> project-lead
+  small-tasks --> project-lead
+  project-lead --> home-page
   manager-boards --> manager-agents
   orchestrator-profiles --> manager-agents
   limit-settings --> manager-agents
