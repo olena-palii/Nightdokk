@@ -1,3 +1,4 @@
+import { withSeededVerdict } from "./managerViews";
 import type {
   Board,
   BoardTask,
@@ -79,7 +80,7 @@ export const INITIAL_LIMITS: ProviderLimit[] = [
   },
 ];
 
-export const INITIAL_RUNS: Run[] = withAgentSessions([...ORCHESTRATOR_RUNS, ...JOB_RUNS, ...CREATED_RUNS, ...PLANNING_RUNS, ...CONFLICT_RUNS, ...LIMIT_RUNS, ...EXTERNAL_SESSIONS, ...PAST_RUNS]);
+export const INITIAL_RUNS: Run[] = withAgentSessions([...ORCHESTRATOR_RUNS, ...JOB_RUNS, ...CREATED_RUNS, ...PLANNING_RUNS, ...CONFLICT_RUNS, ...LIMIT_RUNS, ...EXTERNAL_SESSIONS, ...PAST_RUNS]).map(withSeededVerdict);
 
 export const INITIAL_INBOX: InboxItem[] = [
   { id: "inb-1", text: "Add keyboard shortcut (Cmd+K) for quick feature-flag toggle in dev mode", projectId: "nightdokk", createdMinAgo: 25 },

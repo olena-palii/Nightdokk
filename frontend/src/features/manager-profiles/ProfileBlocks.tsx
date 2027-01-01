@@ -76,7 +76,7 @@ function PermissionsBlock({ profile, update }: BlockProps) {
   return (
     <Block
       title="What it may do"
-      note="It reads everything. It never deletes anything or edits code, and it merges only what you accept. That is a rule in code, not a setting.">
+      note="It reads everything. It never deletes anything or edits code. Who approves finished work is set on the Settings tab of each manager.">
       <Rows
         rows={[
           { label: 'Wakes when', value: profile.wakes },

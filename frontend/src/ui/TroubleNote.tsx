@@ -6,6 +6,7 @@ const TONES = {
   danger: { box: 'bg-danger-soft', state: 'failed' },
   attention: { box: 'bg-attention-soft', state: 'needs_you' },
   quiet: { box: 'bg-surface-muted', state: 'paused' },
+  done: { box: 'bg-surface-muted', state: 'done' },
 } as const;
 
 export type TroubleNoteTone = keyof typeof TONES;
