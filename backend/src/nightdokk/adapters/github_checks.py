@@ -14,7 +14,10 @@ query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
       state headRefOid mergeable baseRefName
-      baseRef { refUpdateRule { requiredStatusCheckContexts } }
+      baseRef {
+        refUpdateRule { requiredStatusCheckContexts }
+        branchProtectionRule { requiredStatusCheckContexts }
+      }
       potentialMergeCommit { ...Checks }
       commits(last: 1) { nodes { commit { ...Checks } } }
     }
@@ -44,6 +47,7 @@ fragment Checks on Commit {
 }
 """
 
+_NEVER_FILLED_IN = "${{"
 _PASSED = {"SUCCESS", "NEUTRAL", "SKIPPED"}
 _BROKEN = {"ACTION_REQUIRED", "CANCELLED", "STALE", "STARTUP_FAILURE", "TIMED_OUT"}
 _STATUSES = {
@@ -110,6 +114,10 @@ class _CheckRun(BaseModel):
     suite: Annotated[_SuiteOfRun, Field(alias="checkSuite")]
     steps: _Count | None
 
+    @property
+    def says_something(self) -> bool:
+        return self.conclusion != "SKIPPED" and _NEVER_FILLED_IN not in self.name
+
     def result(self) -> CheckResult:
         return CheckResult(name=self.name, outcome=self._outcome(), url=self.url)
 
@@ -158,13 +166,16 @@ class _Commit(BaseModel):
         runs = {each.run.id: each for each in self.suites.nodes if each.run}
         jobs: dict[int | None, set[str]] = {}
         for each in self._listed:
-            jobs.setdefault(_run_of(each), set()).add(each.result().name)
+            if isinstance(each, _CheckRun) and each.says_something:
+                jobs.setdefault(_run_of(each), set()).add(each.name)
+
+        def repeats(later: int, run: int) -> bool:
+            works = runs[later].status != "COMPLETED"
+            return works or jobs.get(run, set()) <= jobs.get(later, set())
 
         def is_replaced(run: int) -> bool:
             return any(
-                later > run
-                and suite.starts_for == runs[run].starts_for
-                and jobs.get(run, set()) <= jobs.get(later, set())
+                later > run and suite.starts_for == runs[run].starts_for and repeats(later, run)
                 for later, suite in runs.items()
             )
 
@@ -200,7 +211,8 @@ class _Protection(BaseModel):
 
 
 class _Base(BaseModel):
-    protection: Annotated[_Protection | None, Field(alias="refUpdateRule")]
+    for_viewer: Annotated[_Protection | None, Field(alias="refUpdateRule")]
+    for_all: Annotated[_Protection | None, Field(alias="branchProtectionRule")]
 
 
 class _PullRequest(BaseModel):
@@ -219,8 +231,9 @@ class _PullRequest(BaseModel):
 
     @property
     def protected_by(self) -> frozenset[str]:
-        rule = None if self.base_branch is None else self.base_branch.protection
-        return frozenset(() if rule is None else rule.checks or ())
+        base = self.base_branch
+        rules = () if base is None else (base.for_viewer, base.for_all)
+        return frozenset(name for rule in rules if rule for name in rule.checks or ())
 
 
 class _Repository(BaseModel):

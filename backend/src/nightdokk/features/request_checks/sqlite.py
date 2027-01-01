@@ -17,7 +17,7 @@ def _published(row: Row) -> Published:
         number=row["number"],
         commit=row["published_commit"],
         url=row["url"],
-        published_at=datetime.fromisoformat(row["published_at"]),
+        waiting_since=datetime.fromisoformat(row["waiting_since"]),
         judgement=None if judged is None else Judgement.model_validate_json(judged),
         read_at=None if read_at is None else datetime.fromisoformat(read_at),
         recheck=row["recheck"],
@@ -43,7 +43,7 @@ class SqliteRequestChecksRepository:
                 """
                 SELECT q.* FROM run_pull_requests AS q
                 JOIN orchestrator_runs AS r ON r.id = q.run_id
-                WHERE q.state = 'open' AND q.published_at IS NOT NULL
+                WHERE q.state = 'open' AND q.waiting_since IS NOT NULL
                   AND (
                     q.recheck = 'reopening'
                     OR (
@@ -56,23 +56,27 @@ class SqliteRequestChecksRepository:
             ).fetchall()
         return [_published(row) for row in rows]
 
-    def save_judgement(self, published: Published, judgement: Judgement, at: datetime) -> None:
+    def save_judgement(self, judged: Published) -> None:
+        judgement, read_at = judged.judgement, judged.read_at
+        if judgement is None or read_at is None:
+            raise ValueError("Only a pull request that was read has a judgement")
         ended = judgement.verdict in (Verdict.CLOSED, Verdict.MERGED)
         with self._database.write() as conn:
             conn.execute(
                 """
                 UPDATE run_pull_requests
-                SET judgement_json = ?, read_at = ?, state = ?, recheck = NULL,
-                    problem = NULL, problem_message = NULL
+                SET judgement_json = ?, read_at = ?, waiting_since = ?, state = ?,
+                    recheck = NULL, problem = NULL, problem_message = NULL
                 WHERE run_id = ? AND state = 'open'
                   AND (wanted_commit = ? OR recheck = 'reopening')
                 """,
                 (
                     judgement.model_dump_json(),
-                    at.isoformat(),
+                    read_at.isoformat(),
+                    judged.waiting_since.isoformat(),
                     judgement.verdict if ended else "open",
-                    str(published.run_id),
-                    published.commit,
+                    str(judged.run_id),
+                    judged.commit,
                 ),
             )
             if judgement.verdict in (Verdict.PASSED, Verdict.FAILED):
@@ -80,8 +84,8 @@ class SqliteRequestChecksRepository:
                     "UPDATE run_commits SET checks_passed = ? WHERE run_id = ? AND commit_sha = ?",
                     (
                         int(judgement.verdict == Verdict.PASSED),
-                        str(published.run_id),
-                        published.commit,
+                        str(judged.run_id),
+                        judged.commit,
                     ),
                 )
 
@@ -119,7 +123,7 @@ class SqliteRequestChecksRepository:
             conn.execute(
                 """
                 UPDATE run_pull_requests
-                SET recheck = NULL, published_at = ?, read_at = ?, judgement_json = ?,
+                SET recheck = NULL, waiting_since = ?, read_at = ?, judgement_json = ?,
                     problem = NULL, problem_message = NULL
                 WHERE run_id = ?
                 """,
