@@ -208,6 +208,25 @@ def test_a_run_that_needs_approval_waits_for_the_verdict_then_asks_once(
     assert _state(direct) == OrchestratorRunState.COMPLETED
 
 
+def test_green_work_stands_in_you_only_while_it_waits_for_you(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session]
+) -> None:
+    execution, database = LoggingNode(), stored_session[0]
+    direct = start_direct_run(lifecycle[0], stored_session, execution, GATED)
+    commit = _first_commit(execution, "implemented")
+    _finish_last(direct, execution)
+    direct.runner.tick()
+
+    _verdict(database, commit, passed=True)
+    assert run_stage(database, direct.run.id) == "checks"
+
+    direct.runner.tick()
+    assert run_stage(database, direct.run.id) == "review"
+
+    direct.runner.cancel(direct.run.id)
+    assert run_stage(database, direct.run.id) == "checks"
+
+
 @pytest.mark.parametrize("needs_graphics", [True, False])
 def test_work_that_goes_back_keeps_the_graphics_it_started_with(
     looping: tuple[DirectRun, LoggingNode, Database], needs_graphics: bool
