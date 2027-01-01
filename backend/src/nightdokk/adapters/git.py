@@ -129,7 +129,7 @@ class _Program(NamedTuple):
     command: list[str]
     cwd: Path
     environment: Mapping[str, str]
-    seconds: float = _NETWORK_SECONDS
+    seconds: float | None = None
 
 
 def _run_over_network(
@@ -152,7 +152,8 @@ def _run_over_network(
         except OSError as exc:
             raise VcsError(f"{shown} failed to execute: {exc}") from exc
         try:
-            exit_code = _wait_for(process, shown, is_stopped, program.seconds)
+            seconds = _NETWORK_SECONDS if program.seconds is None else program.seconds
+            exit_code = _wait_for(process, shown, is_stopped, seconds)
         except BaseException:
             kill_group(process)
             raise
