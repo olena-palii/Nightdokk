@@ -50,4 +50,17 @@ for (const width of [320, 375]) {
     });
     expect(sideways).toBe(0);
   });
+
+  test(`at ${String(width)}px the tab Rollbacks fits the screen with every name readable`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/prototype.html#/history/rollbacks');
+    const names = page.getByRole('link', { name: /^(Standard|Low cost|Double review)$/ });
+    await expect(names).toHaveCount(3);
+    expect(await names.evaluateAll((links) => links.filter((link) => link.scrollWidth > link.clientWidth).length)).toBe(0);
+    const sideways = await page.getByRole('main').evaluate((main) => {
+      const area = main.parentElement;
+      return area ? area.scrollWidth - area.clientWidth : -1;
+    });
+    expect(sideways).toBe(0);
+  });
 }

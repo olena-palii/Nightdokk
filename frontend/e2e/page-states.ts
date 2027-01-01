@@ -354,6 +354,7 @@ export const pageStates: PageState[] = [
   },
   { name: 'Statistics, profiles', route: 'statistics/profiles' },
   { name: 'Project history', route: 'history' },
+  { name: 'Project history, rollbacks', route: 'history/rollbacks' },
   { name: 'Project history, what was wrong', route: 'history', open: press(/^Rollback Show the queue/), modal: true },
   { name: 'Statistics, reviews', route: 'statistics/reviews' },
   { name: 'Statistics, review cost', route: 'statistics/reviews/cost' },
