@@ -1,0 +1,75 @@
+backend/src/nightdokk/app/session_turns.py | df64ba9e90d1 | moved to server/src/app/sessionTurns.ts
+  LAUNCH_WAIT_SECONDS | replaced by LAUNCH_WAIT_MS in server/src/app/sessionTurns.ts
+  NOTHING | replaced by 'nothing' of Outlasts in server/src/app/sessionTurns.ts
+  AN_END | replaced by 'an_end' of Outlasts in server/src/app/sessionTurns.ts
+  ANYTHING | replaced by 'anything' of Outlasts in server/src/app/sessionTurns.ts
+  SessionTurns.wait_for_turn | replaced by Locks.hold in server/src/core/lock.ts and the timer of SessionTurns.#startWaiting
+  SessionTurns._release | replaced by the end of SessionTurns.#holding in server/src/app/sessionTurns.ts
+  SessionTurns._reporting | replaced by the first and last lines of SessionTurns.turnOfAReport in server/src/app/sessionTurns.ts
+backend/src/nightdokk/app/stopping.py | 623bb0c736a6 | parts moved to server/src/app/startGate.ts
+  _Depth | replaced by the AsyncLocalStorage of ServerStartGate in server/src/app/startGate.ts
+  _Depth.value | replaced by the AsyncLocalStorage of ServerStartGate in server/src/app/startGate.ts
+  StartGate | moved to server/src/app/startGate.ts ServerStartGate
+  StartGate.stopping | moved to server/src/app/startGate.ts ServerStartGate.isStopping
+  StartGate.starting | moved to server/src/app/startGate.ts ServerStartGate.starting
+  StartGate.stop | moved to server/src/app/startGate.ts ServerStartGate.stop
+  StartGate.wait | moved to server/src/app/startGate.ts ServerStartGate.allStartsEnded
+backend/src/nightdokk/app/stops.py | 12e818ca9ec6 | moved to server/src/app/stops.ts
+  STALL_AFTER | replaced by STALL_AFTER_MS in server/src/app/stops.ts
+  Stopped.of | replaced by stoppedBy in server/src/app/stops.ts
+  can_cancel | replaced by requireCancellable in server/src/app/stops.ts
+backend/src/nightdokk/app/session_states.py | f9e1550a9ce4 | moved to server/src/app/sessionStates.ts
+backend/src/nightdokk/app/recovery.py | 5aa4c21c7bd1 | parts moved to server/src/app/recovery.ts
+  Hold
+  Fail
+backend/src/nightdokk/app/containers.py | 1db34a839f5e | parts moved to server/src/app/containers.ts
+  _asked_twice | replaced by SessionContainers.#askTwice in server/src/app/containers.ts
+  SessionContainers.of_session
+  SessionContainers.stop_all
+  SessionContainers.stop
+  SessionContainers._discard
+  SessionContainers.close_network
+  SessionContainers._report_network
+backend/src/nightdokk/app/session_executor.py | 44776057705e | parts moved to server/src/app/sessionStops.ts, server/src/app/stops.ts
+  Still
+  SessionExecutor.waiting_sessions | moved to server/src/app/sessionStops.ts SessionStops.waitingSessions
+  SessionExecutor.accept_cancel | moved to server/src/app/sessionStops.ts SessionStops.acceptCancel
+  SessionExecutor.accept_archive | moved to server/src/app/sessionStops.ts SessionStops.acceptArchive
+  SessionExecutor.accept_archives | moved to server/src/app/sessionStops.ts SessionStops.acceptArchives
+  SessionExecutor._save_archive | replaced by SessionStops.#saveArchive in server/src/app/sessionStops.ts
+  SessionExecutor._wake_for_closing | replaced by SessionStops.#accept in server/src/app/sessionStops.ts
+  SessionExecutor.carry_out | moved to server/src/app/sessionStops.ts SessionStops.carryOut
+  SessionExecutor._carry_out_ending | replaced by SessionStops.#carryOutEnding in server/src/app/sessionStops.ts
+  SessionExecutor._try_to_carry_out_ending | replaced by SessionStops.#saveAndCarryOut in server/src/app/sessionStops.ts
+  SessionExecutor._save_ending | moved to server/src/app/sessionStops.ts SessionStops.saveIfStill
+  SessionExecutor.end | moved to server/src/app/sessionStops.ts SessionStops.end
+  SessionExecutor._stop | moved to server/src/app/sessionStops.ts SessionStops.stop
+  SessionExecutor.report | moved to server/src/app/sessionStops.ts SessionStops.report
+  SessionExecutor.change_containers | moved to server/src/app/sessionStops.ts SessionStops.changeContainers
+  SessionExecutor.stop_containers | moved to server/src/app/sessionStops.ts SessionStops.stopContainers
+  SessionExecutor._saving_alone | moved to server/src/app/sessionStops.ts SessionStops.saveAlone
+backend/tests/test_graceful_stop.py | b335fdbb98df | parts moved to server/src/app/startGate.test.ts
+  test_the_wait_ends_at_the_deadline_of_the_first_stop_request
+  test_a_start_already_inside_the_gate_may_finish_its_session
+backend/tests/test_cancel.py | dd58f0749ecd | parts moved to server/src/app/sessionStops.test.ts
+  test_a_cancel_tries_once_more_to_stop_the_container | replaced by 'a cancel tries once more to stop the container: refused %s' in server/src/app/sessionStops.test.ts
+  test_a_cancel_says_so_when_podman_does_not_answer
+  test_a_repeated_cancel_releases_the_network_that_could_not_be_released_before
+  test_a_cancel_whose_stops_time_out_can_be_sent_again
+  test_a_cancel_sent_while_the_session_is_being_stopped_still_wins | replaced by 'a cancel sent while the session is being stopped still wins: its stop %s' in server/src/app/sessionStops.test.ts
+  test_a_cancel_whose_work_another_cancel_has_just_done_succeeds
+  test_a_cancel_already_sent_wins_over_a_clean_exit
+backend/tests/test_stall_orders.py | e25e91ace4b4 | parts moved to server/src/app/sessionStops.test.ts
+  test_a_finished_turn_that_waits_for_a_cleanup_is_saved_before_a_stall_check
+backend/tests/test_session_stops.py | 8f8b582a5640 | parts moved to server/src/app/sessionStops.test.ts
+  test_a_time_limit_stop_ends_the_running_session
+  test_no_container_command_runs_while_the_write_lock_is_held | left out, because Database.transaction refuses work that waits for a container command, and a test of database.ts proves it
+backend/tests/test_saved_endings.py | dac000acfb87 | parts moved to server/src/app/sessionStops.test.ts
+  test_an_end_is_kept_over_a_restart_and_shown_when_its_container_has_stopped | replaced by 'an end is kept over a restart and shown when its container has stopped: %s' in server/src/app/sessionStops.test.ts
+  test_a_question_is_kept_when_its_event_expires_before_its_container_stops
+  test_an_end_cut_off_after_its_container_stopped_still_reports_the_refused_hosts
+  test_a_cancel_replaces_an_end_that_waits
+  test_a_stalled_stop_keeps_its_reason_over_a_restart
+  test_the_update_keeps_a_cancel_that_waits | left out, because the new database starts empty and has no older form
+backend/tests/test_container_cleanup.py | d694db9dea29 | parts moved to server/src/app/containers.test.ts
+  test_a_reply_and_a_cancel_that_stop_the_same_container_report_it_once
