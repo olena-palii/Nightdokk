@@ -76,16 +76,18 @@ describe('the status of a listed run', () => {
 
 describe('a queued run', () => {
   const status = (kind: QueueProblem, until: string | null = null) =>
-    listedStatus(run({ state: 'queued', reason: { kind: 'held', hold: { kind, message: 'Not enough space', until } } }));
+    listedStatus(run({ state: 'queued', reason: { kind: 'held', hold: { kind, message: 'What holds it', until } } }));
 
   it('says why it waits and until when', () => {
     const limit = status('usage_limit', '2026-12-01T09:00:00Z');
     expect(limit.lead).toMatch(/^Starts after 1 Dec/);
     expect(limit.text).toBe('Waits for a usage limit to reset');
     expect(status('usage_limit')).toEqual({ lead: null, text: 'Paused runs continue first' });
-    expect(status('overloaded').text).toBe('The AI is overloaded. Starts by itself');
-    expect(status('overloaded', '2026-12-01T09:00:00Z').lead).toMatch(/^Starts after 1 Dec/);
-    expect(status('disk_full').text).toBe('Not enough space');
+    const overload = status('overloaded', '2026-12-01T09:00:00Z');
+    expect(overload.lead).toMatch(/^Starts after 1 Dec/);
+    expect(overload.text).toBe('The AI is overloaded. Starts by itself');
+    expect(status('overloaded').text).toBe('What holds it');
+    expect(status('disk_full').text).toBe('What holds it');
   });
 
   it('tells a sign-out from the wait for the first run after a sign-in', () => {

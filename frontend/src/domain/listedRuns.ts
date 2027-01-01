@@ -125,7 +125,7 @@ function queuedStatus({ reason }: ListedRun): ListedStatus {
   if (reason?.kind !== 'held') return { lead: null, text: 'Waits for a free place' };
   const { kind, message, until } = reason.hold;
   if (until !== null) return { lead: `Starts after ${formatMoment(new Date(until))}`, text: QUEUE_TEXTS[kind] ?? message };
-  return { lead: null, text: kind === 'usage_limit' ? 'Paused runs continue first' : (QUEUE_TEXTS[kind] ?? message) };
+  return { lead: null, text: kind === 'usage_limit' ? 'Paused runs continue first' : message };
 }
 
 const stateOnly = ({ state }: ListedRun): ListedStatus => ({ lead: null, text: STATE_LABEL[state] });
