@@ -18,6 +18,7 @@ The move carries these over as they are, so that a difference always means a mis
 | If the path to the list of forbidden phrases leads to a folder, everything is allowed without a warning | `ForbiddenPhrases.load` | kept |
 | The forbidden phrase `straße` does not find `STRASSE` | `ForbiddenPhrases.mentions` | kept |
 | If Podman fails while `POST /api/runs` starts the agent, the answer is a plain 500 without a reason. The run is saved as failed, with the reason | `http_errors` in `start_run` | kept |
+| The API on `127.0.0.1` looks at the name of the host and the origin only for the endpoints of remote access and updates. A page of another site whose name leads to `127.0.0.1` could use all others | `create_fastapi_app`, `known_visitor` | kept, as `EVERYONE` in `visitors.ts` |
 | Backups are sorted by the date in their name. If the clock was wrong and seven daily or four weekly copies have a later date, a new copy is deleted as soon as it is made | `RetentionService._rotate` | kept |
 | If the server is killed while it makes a backup, the folder with the unfinished copy stays in `backups` for ever | `RetentionService._rotate` | kept |
 | A backup that already has the name of today or of this week is not checked again. If that file is empty or damaged, no new copy is made and the backup counts as good | `RetentionService._rotate` | kept |

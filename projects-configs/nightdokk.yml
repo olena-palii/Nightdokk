@@ -27,6 +27,7 @@ labels:
   features:
     - frontend/src/features/{feature}/**
     - backend/src/nightdokk/features/{feature}/**
+    - server/src/features/{feature}/**
   shared:
     - week-bars
     - definition-link

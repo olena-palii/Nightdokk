@@ -4,6 +4,7 @@ import type { ProviderEvent } from '../core/providers.ts';
 export type WarningEvent = Extract<ProviderEvent, { kind: 'warning' }>;
 
 export const TokenCount = z.int().min(0);
+export const Whole = z.number().refine(Number.isInteger);
 
 const TAG = /^[A-Za-z0-9_.-]{1,40}$/;
 const SHAPE_KEYS = ['type', 'event', 'subtype'] as const;
@@ -43,13 +44,18 @@ export function warningFor(line: string, detail = ''): WarningEvent {
   return { kind: 'warning', shape: detail === '' ? found : `${found} ${detail}` };
 }
 
-export function parseLine<S extends z.ZodType>(
+export function valueIn<S extends z.ZodType>(line: string, schema: S): z.output<S> | null {
+  const parsed = jsonOf(line);
+  const value = parsed === null ? null : schema.safeParse(parsed.value);
+  return value?.success === true ? value.data : null;
+}
+
+export function parseLine<S extends z.ZodObject>(
   line: string,
   schema: S,
   read: (line: string, event: z.output<S>) => readonly ProviderEvent[],
 ): readonly ProviderEvent[] {
   if (line.trim() === '') return [];
-  const parsed = jsonOf(line);
-  const event = parsed === null ? null : schema.safeParse(parsed.value);
-  return event?.success === true ? read(line, event.data) : [warningFor(line)];
+  const event = valueIn(line, schema);
+  return event === null ? [warningFor(line)] : read(line, event);
 }

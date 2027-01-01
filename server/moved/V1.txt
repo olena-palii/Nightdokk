@@ -1,0 +1,58 @@
+backend/src/nightdokk/features/connected_devices/models.py | c4890aa94dc0 | moved to server/src/features/connected-devices/models.ts
+backend/src/nightdokk/features/connected_devices/ports.py | 3ee426feb291 | moved to server/src/features/connected-devices/registry.ts
+backend/src/nightdokk/features/connected_devices/service.py | 8e018b5b7361 | moved to server/src/features/connected-devices/registry.ts
+  DEVICE_LIFETIME | replaced by DEVICE_LIFETIME_MS in server/src/features/connected-devices/registry.ts
+  _SEEN_SAVED_EVERY | replaced by SEEN_SAVED_EVERY_MS in server/src/features/connected-devices/registry.ts
+  _MemoryOnly | replaced by MEMORY_ONLY in server/src/features/connected-devices/registry.ts
+  _MemoryOnly.devices | replaced by MEMORY_ONLY in server/src/features/connected-devices/registry.ts
+  _MemoryOnly.add | replaced by MEMORY_ONLY in server/src/features/connected-devices/registry.ts
+  _MemoryOnly.remove | replaced by MEMORY_ONLY in server/src/features/connected-devices/registry.ts
+  _MemoryOnly.remove_all | replaced by MEMORY_ONLY in server/src/features/connected-devices/registry.ts
+  _MemoryOnly.drop_expired | replaced by MEMORY_ONLY in server/src/features/connected-devices/registry.ts
+  _MemoryOnly.note_seen | replaced by MEMORY_ONLY in server/src/features/connected-devices/registry.ts
+  _digest | replaced by digestOf in server/src/features/connected-devices/registry.ts
+  DeviceRegistry.until_gone | replaced by DeviceRegistry.whenGone in server/src/features/connected-devices/registry.ts
+backend/src/nightdokk/features/connected_devices/sqlite.py | e3d191a1acf0 | moved to server/src/features/connected-devices/store.ts
+  _device | replaced by DeviceRow in server/src/features/connected-devices/store.ts
+  _best_effort | replaced by SqliteRemoteAccessStore.#bestEffort in server/src/features/connected-devices/store.ts
+backend/src/nightdokk/features/device_gate/api.py | c8297fd6ef3d | parts moved to server/src/features/device-gate/gate.ts, server/src/features/device-gate/pages.ts, server/src/api/visitors.ts
+  DEVICE_IN_SCOPE | replaced by VisitorOf in server/src/api/visitors.ts
+  _READING
+  _REFUSED
+  _CONNECTING
+  _CONNECTING_HASH
+  _OWN_HEADERS
+  _SHARED_HEADERS
+  _STYLE
+  _page | replaced by pageOf in server/src/features/device-gate/pages.ts
+  _connect_page
+  _REFUSED_PAGE
+  _refusal
+  _home
+  _is_addressed_here
+  _with_shared_headers | replaced by the constructor of DeviceGate in server/src/features/device-gate/gate.ts
+  DeviceGate
+  DeviceGate.new_link
+  DeviceGate.__call__ | replaced by DeviceGate.fetch in server/src/features/device-gate/gate.ts
+  DeviceGate._serve
+  DeviceGate._answer
+  DeviceGate._connect
+backend/src/nightdokk/features/remote_access/api.py | 4c3f5ba6ab9e | parts moved to server/src/api/visitors.ts
+  _THIS_COMPUTER | replaced by THIS_COMPUTER_NAME in server/src/api/visitors.ts
+  _is_loopback
+  _is_on_this_computer
+  _only_on_this_computer | replaced by checkVisitor in server/src/api/visitors.ts
+  _current_device
+  known_visitor | replaced by checkVisitor in server/src/api/visitors.ts
+  _connected_device | replaced by checkVisitor in server/src/api/visitors.ts
+backend/tests/properties/test_features_connected_devices_models.py | 39ea753f12dc | moved to server/src/features/connected-devices/models.property.test.ts
+backend/tests/properties/test_features_connected_devices_service.py | 222e124dafe7 | moved to server/src/features/connected-devices/registry.property.test.ts
+  TestLinksAndDevices | replaced by the tests "a device gets in exactly until it is removed or expires, also after a restart and when a write fails" and "the same holds for devices that are kept only in memory" in server/src/features/connected-devices/registry.property.test.ts
+backend/tests/test_device_gate.py | 5bf019be0758 | moved to server/src/features/device-gate/gate.test.ts
+backend/tests/test_remote_access_restart.py | bd4980aaf807 | parts moved to server/src/features/connected-devices/store.test.ts, server/src/features/device-gate/gate.test.ts
+  test_the_database_holds_no_token_and_no_link
+  test_the_last_use_is_saved_at_most_every_five_minutes
+  test_a_last_use_that_cannot_be_saved_does_not_refuse_the_device
+  test_a_device_that_expired_while_stopped_is_deleted
+  test_an_expired_device_is_deleted_once_the_database_can_be_written
+  test_a_device_that_cannot_be_saved_gets_no_cookie_and_can_try_again

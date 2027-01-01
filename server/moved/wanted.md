@@ -6,9 +6,9 @@ The TypeScript server differs from the Python one in these points, and a review 
 
 - **A whole number written as `1000.0`** is accepted wherever a whole number is expected, such as a token count, a status, the number of turns or a reset time. Python refuses it. No agent prints it, and JavaScript cannot tell it from `1000`.
 - **JSON nested more than about 200 levels deep** is read. Python refuses it, in the stream as `non_json`. No agent prints it.
-- **The names in `modelUsage` of Claude:** a name that is a whole number comes first, and `__proto__` is left out. No model has such a name.
-- **A number with more than about 300 digits** as a `resetsAt`, a status or a number of turns gives a warning with the plain shape of the line, because JavaScript reads it as infinite. Python reads the line, and for a `resetsAt` adds "with an impossible resetsAt".
-- **A reset time in the answer about Claude's limits** is read only as a date with a time and a zone. Python also takes seconds or milliseconds since 1970 in a string, a minus sign as U+2212, and a time that is outside the years 1 to 9999 in UTC. The other way round, a time written in the year 0000 that is in year 1 in UTC is read, and Python refuses it. One time that is not read makes the whole answer count as none, with the other window. We know of no answer of Claude with such a time.
+- **The names in `modelUsage` of Claude:** a name that is a whole number comes first, and `__proto__` is left out. No model has such a name. In the answer about the limits of Codex, a limit named `__proto__` is left out too, where Python checks it and can refuse the whole answer.
+- **A number with more than about 300 digits** as a `resetsAt`, a status or a number of turns gives a warning with the plain shape of the line, because JavaScript reads it as infinite. Python reads the line, and for a `resetsAt` adds "with an impossible resetsAt". As the length of a window in the answer about the limits of Codex, it makes the whole answer count as none. Python leaves out only that window.
+- **A reset time in the answer about the limits of an agent** is read as a date only with a time and a zone. Python also takes seconds or milliseconds since 1970 in a string, a minus sign as U+2212, and a time that is outside the years 1 to 9999 in UTC. The other way round, a time written in the year 0000 that is in year 1 in UTC is read, and Python refuses it. One time that is not read makes the whole answer count as none, with the other window. A plain number is read for Codex only, as in Python: as seconds, or as milliseconds above 20,000,000,000. We know of no answer of an agent with a time that is not read.
 - **Half of a surrogate pair** in JSON is accepted, for Python it is not JSON. `JSON.parse` takes it, and no agent prints it.
 - **A byte order mark before a line** of an agent gives a warning with the real shape of the line instead of `non_json`, because `trim()` removes the mark.
 - **Blank characters:** `trim()` and `\s` keep `\x1c` to `\x1f` and `\x85`, which Python takes as blank, and take a byte order mark as blank, which Python does not. This holds wherever a text is trimmed, split or matched at blanks. `\x1c` to `\x1e` do not end a line in the title of a run. They are rare in any text. The check for forbidden phrases is not covered: it has to find all that Python finds, except beside a letter that is newer than Unicode 15.0, or for an entry with such a letter.
@@ -75,6 +75,16 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A form that ends in the middle** gets 400. Python takes the fields that arrived whole and drops the rest, so an upload could be missing without an error.
 - **A wrong method on a known path** gets 404 instead of 405, and a path with a slash at its end gets 404 instead of a redirect. `HEAD` on the path of a `GET` gets 200 instead of 405. The pages use none of them.
 
+## Other devices
+
+- **Each endpoint needs a decision** about who may ask for it, in `api/visitors.ts`. Without one the server does not start. Python lets every visitor use an endpoint without a rule. The decisions are those of Python.
+- **Every address in `X-Forwarded-For` has to be of this computer**, without a port, a bracket or an empty part. Python (uvicorn) judges the last address that is neither `127.0.0.1` nor `::1`, so a foreign one before `127.0.0.2` is not seen. Here such a request does not count as coming from this computer. `FORWARDED_ALLOW_IPS` of uvicorn, which nothing sets, is not read.
+- **A device that is removed loses its connection**, and an upload still on its way fails. An action whose request had arrived whole goes on to its end. In Python this holds only for work that runs in a thread, which is most of it. Python cancels other work at its next `await`. If nothing was sent yet, Python answers 500, and here the connection just ends.
+- **An open request ends when its 30 days are over, also if the computer slept meanwhile**, then within an hour after it wakes up. Python waits the time that was left at the start, and its clock stands still during the sleep.
+- **The visitor is checked before the body** of `PUT /api/remote-access`. Python answers 422 first if the body is not JSON.
+- **Requests that our pages do not send** are read by Node and Hono: a path with `..`, `%2F` or a backslash, a whole address as the path, an unknown method or `CONNECT`, more than 16 KB of headers, an unusual or second name of the host, the same cookie or `Accept` twice, or a cookie with `%`. Some get another refusal, and a few work in only one of the two servers. Each still needs the exact host and a working link or cookie.
+- **An error in the gate** has our own text in the log, without the path, because it can hold a link. Its answer has the shared headers too. The warning about the list of devices ends with the reason instead of a traceback.
+
 ## Several computers
 
 - **An executor is found by `node_id`**, although there is only one.
@@ -88,4 +98,5 @@ The length of a text is not a difference: an emoji counts as one character in bo
 
 - **Taking the same lock twice fails at once.** Python has an `RLock` for the branches and for the runs, and `fetch_once` takes the first one twice through `fetch`. In TypeScript the inner function does not take the lock.
 - **A session turn inside a log turn fails at once**, and so do two turns of one kind, because they could wait for each other for ever.
+- **Turns of a session are first come, first served.** In Python any waiting thread may get the turn next. Two exceptions stay as in Python: after a cancel is asked, all others that wait give up, and a stop lets a waiting report go first. For that the stop gives the turn back, waits until the reports have ended, and then joins the end of the line.
 - **Spawned work that fails is logged.** In Python the thread ends, and the error is only printed.
