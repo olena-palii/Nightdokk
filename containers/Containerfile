@@ -105,6 +105,8 @@ RUN groupadd --gid 1000 agent \
 USER agent
 WORKDIR /workspace
 
-ENV CLAUDE_CONFIG_DIR=/home/agent/.claude
+# Claude Code looks at the second variable before it reads the managed settings, so it has to be here.
+ENV CLAUDE_CONFIG_DIR=/home/agent/.claude \
+    CLAUDE_CODE_STARTUP_FAILURE_RESULTS=1
 
 CMD ["/bin/bash"]
