@@ -19,7 +19,7 @@ query($owner: String!, $name: String!, $number: Int!) {
         oid
         checkSuites(first: 100) {
           pageInfo { hasNextPage }
-          nodes { status conclusion workflowRun { databaseId workflow { databaseId name } } }
+          nodes { status conclusion workflowRun { databaseId event workflow { databaseId name } } }
         }
         statusCheckRollup { contexts(first: 100) {
           pageInfo { hasNextPage }
@@ -59,6 +59,7 @@ class _Named(BaseModel):
 
 class _Workflow(BaseModel):
     id: Annotated[int, Field(alias="databaseId")]
+    event: str
     workflow: _Named
 
 
@@ -220,11 +221,13 @@ def _suite_results(commit: _Commit) -> list[CheckResult]:
         and each.suite.run is not None
         and each.result().outcome in (CheckOutcome.FAILED, CheckOutcome.BROKEN)
     }
-    newest = {suite.run.workflow.id: suite for suite in commit.suites.nodes if suite.run}
+    ended = [(each.run, each.conclusion) for each in commit.suites.nodes if each.run]
+    ended.sort(key=lambda each: each[0].id)
+    newest = {(run.workflow.id, run.event): (run, conclusion) for run, conclusion in ended}
     return [
-        CheckResult(name=suite.run.workflow.name, outcome=CheckOutcome.BROKEN, is_workflow=True)
-        for suite in newest.values()
-        if suite.run and suite.conclusion in _BROKEN and suite.run.id not in explained
+        CheckResult(name=run.workflow.name, outcome=CheckOutcome.BROKEN, is_workflow=True)
+        for run, conclusion in newest.values()
+        if conclusion is not None and conclusion not in _PASSED and run.id not in explained
     ]
 
 
