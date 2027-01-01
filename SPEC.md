@@ -93,6 +93,8 @@ The image has [`containers/claude/managed-settings.json`](./containers/claude/ma
 | `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` | Every clone is at `/workspace` on one state volume, so Claude's automatic memory would be shared by all projects |
 | `cleanupPeriodDays: 36500` | Claude Code deletes conversations after 30 days, and has no value for never |
 
+The image also sets the environment variable `CLAUDE_CODE_STARTUP_FAILURE_RESULTS=1`. With it, Claude Code prints the reason of a start that fails for a cause it knows, such as an unusable temporary folder, as a result line, and the session shows it. Without it the reason goes only to the error output, and the session fails with "Container exit code: 1". The managed settings are too late for it, because Claude Code checks its work folder before it reads them. A start that fails for an unknown cause still shows only the exit code.
+
 #### The provider login
 
 Each provider's login is a file in its state volume, which `npm run auth:<provider>` writes. Only the session's provider's volume is mounted. The CLI runs as the same user as every command the agent runs, so any file the CLI can read, the agent can read and send out through an [allowed host](#25-the-network). Mounting the file read-only would not hide it, and each CLI rewrites it when it refreshes its token. Hiding the token needs a broker outside the container, which Nightdokk does not have ([known issues](./docs/known-issues.md#fix-first)). So **sign each CLI in with an account used for nothing else**, and treat what it can reach as readable by every agent.

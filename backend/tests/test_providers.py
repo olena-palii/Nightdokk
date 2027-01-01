@@ -290,6 +290,11 @@ def test_claude_says_in_two_ways_that_it_is_signed_out(recording: str, message: 
     assert signed_out.message.startswith(message)
 
 
+def test_claude_says_why_it_could_not_start() -> None:
+    reason = "EEXIST: file already exists, mkdir '/tmp/claude-1000'"
+    assert parse_fixture(CLAUDE, "claude/failed-start.jsonl") == [ErrorEvent(reason)]
+
+
 def _claude_result(**fields: object) -> tuple[ProviderEvent, ...]:
     line = {"type": "result", "subtype": "success", "is_error": False, "result": "Hello"}
     return CLAUDE.parse_stream_line(json.dumps(line | fields))
