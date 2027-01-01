@@ -7,12 +7,7 @@ from nightdokk.app.session_host import SessionHost
 from nightdokk.app.session_repositories import SessionRepositories
 from nightdokk.app.sign_ins import SignIns
 from nightdokk.core.models import DiskFullError
-from nightdokk.core.orchestrator import OrchestratorSpec
 from nightdokk.core.queue_holds import QueueHold, limit_hold
-
-
-def first_provider(spec: OrchestratorSpec) -> str:
-    return spec.steps[0].provider or spec.defaults.provider or ""
 
 
 class QueueGate:
@@ -82,8 +77,7 @@ class QueueRound:
         self._continue_first = gate.providers_to_continue()
         self._computer: tuple[QueueHold, ...] | None = None
 
-    def is_held(self, spec: OrchestratorSpec, session_id: UUID | None = None) -> bool:
-        provider = first_provider(spec)
+    def is_held(self, provider: str, session_id: UUID | None = None) -> bool:
         limit = self._limit_of(provider)
         if self._computer is None:
             self._computer = self._gate.computer_holds()

@@ -2,7 +2,6 @@ from datetime import timedelta
 from uuid import UUID
 
 import pytest
-from yaml import safe_load
 
 from demo.fakes import FakeClock, FakeExecutionNode
 from nightdokk.adapters.sqlite.database import Database
@@ -17,15 +16,14 @@ from nightdokk.core.models import (
     OrchestratorRunState,
     Session,
 )
-from nightdokk.core.orchestrator import OrchestratorSpec, parse_orchestrator_data
 from nightdokk.core.ports import ContainerSpec
 from nightdokk.core.run_capacity import MAX_WORKING_RUNS
+from nightdokk.core.run_profile import RunProfile
 from nightdokk.core.run_query import RunQuery
 from nightdokk.core.runs import build_runs
 from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
 from support import Lifecycle
-from test_orchestrator_runner import DirectRun, LoggingNode, git, start_direct_run
-from test_stage_loops import GATED, ONE_STEP
+from test_orchestrator_runner import GATED, WORK, DirectRun, LoggingNode, git, start_direct_run
 
 State = OrchestratorRunState
 
@@ -38,10 +36,6 @@ class FailingOnceNode(LoggingNode):
             self.fail_next_start = False
             raise RuntimeError("no such mount")
         return super().start_container(spec)
-
-
-def _spec(pipeline: str) -> OrchestratorSpec:
-    return parse_orchestrator_data(safe_load(pipeline))
 
 
 def _state(direct: DirectRun, run_id: UUID) -> State:
@@ -57,18 +51,15 @@ def _finish(direct: DirectRun, execution: FakeExecutionNode, run_id: UUID) -> No
     direct.service.consume_logs(_sessions(direct, run_id)[-1].id)
 
 
-def _fill(direct: DirectRun, pipeline: str = ONE_STEP, first: UUID | None = None) -> list[UUID]:
+def _fill(direct: DirectRun, profile: RunProfile = WORK, first: UUID | None = None) -> list[UUID]:
     others = [
-        direct.runner.start(_spec(pipeline), direct.run.project_id, None).id
-        for _ in range(MAX_WORKING_RUNS - 1)
+        direct.runner.start(profile, direct.run.project_id).id for _ in range(MAX_WORKING_RUNS - 1)
     ]
     return [direct.run.id if first is None else first, *others]
 
 
-def _queue(direct: DirectRun, count: int = 1, pipeline: str = ONE_STEP) -> list[UUID]:
-    return [
-        direct.runner.start(_spec(pipeline), direct.run.project_id, None).id for _ in range(count)
-    ]
+def _queue(direct: DirectRun, count: int = 1, profile: RunProfile = WORK) -> list[UUID]:
+    return [direct.runner.start(profile, direct.run.project_id).id for _ in range(count)]
 
 
 def _set_run(database: Database, run_id: UUID, state: str) -> None:
@@ -82,7 +73,7 @@ def started(
 ) -> tuple[DirectRun, LoggingNode, Database]:
     execution = LoggingNode()
     execution.checked = False
-    direct = start_direct_run(lifecycle[0], stored_session, execution, ONE_STEP)
+    direct = start_direct_run(lifecycle[0], stored_session, execution)
     return direct, execution, stored_session[0]
 
 
@@ -186,7 +177,7 @@ def test_a_queued_run_that_fails_to_launch_does_not_block_the_next_one(
 ) -> None:
     execution = FailingOnceNode()
     execution.checked = False
-    direct = start_direct_run(lifecycle[0], stored_session, execution, ONE_STEP)
+    direct = start_direct_run(lifecycle[0], stored_session, execution)
     _fill(direct)
     unlucky, healthy = _queue(direct, 2)
     _finish(direct, execution, direct.run.id)
@@ -238,7 +229,7 @@ def test_a_queued_run_that_cannot_be_started_fails_with_its_reason_and_the_line_
 ) -> None:
     direct, execution, database = started
     working = _fill(direct)
-    (broken,) = _queue(direct, pipeline=GATED)
+    (broken,) = _queue(direct, profile=GATED)
     (healthy,) = _queue(direct)
     snapshot = direct.runs.get_run(broken).snapshot_id
     with database.write() as conn:
@@ -261,7 +252,7 @@ def test_runs_whose_profile_cannot_be_read_give_their_places_to_the_queue(
 ) -> None:
     direct, execution, database = started
     working = _fill(direct)
-    (healthy,) = _queue(direct, pipeline=GATED)
+    (healthy,) = _queue(direct, profile=GATED)
     for run_id in working:
         _finish(direct, execution, run_id)
     with database.write() as conn:

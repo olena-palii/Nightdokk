@@ -30,6 +30,7 @@ Last checked against the code: 2026-12-22.
 | The update command counts only the space that is free right now and asks for 2 GB, so on macOS it can refuse an update although Finder shows far more. | `scripts/updates/install.mjs` | – |
 | Token totals are missing while a turn is running, and no price is stored. | `adapters/providers/` | `run-budget` |
 | `pr_url` is never set. | `core/models.py` | `pr-create` |
+| A session whose prompt a `UserPromptSubmit` hook refused shows as Done, although the agent did nothing. Claude reports it like the answer to a command such as `/context`. | `adapters/providers/claude.py` | – |
 | The Claude parser has no recording of a successful run, only of ones that a hook stopped, that lost the connection or that were signed out; the successful sample is written from the documented message shapes. | `backend/tests/fixtures/providers/claude/` | – |
 | The session image pins Claude Code 2.1.346, where `opus` and `sonnet` still mean 5.5: 5.6 needs [2.1.354 or later](https://code.claude.com/docs/en/model-config). A family means the newest version that the pinned CLI knows, so each release needs a new pin. | `containers/Containerfile` | – |
 | Codex and Antigravity have no name for the newest version of a family and do not report the version that ran. Nightdokk passes them no model today. To pass a family, it would pick the highest version from `codex debug models` or `agy models` inside the container, and record what it passed. | `adapters/providers/` | – |

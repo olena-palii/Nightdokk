@@ -5,7 +5,6 @@ from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
-from yaml import safe_load
 
 from demo.fakes import NOW, FakeClock, FakeExecutionNode
 from nightdokk.adapters.sqlite.database import Database
@@ -13,25 +12,20 @@ from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.adapters.sqlite.usage import SqliteLimitRepository
 from nightdokk.app.limits import LimitScheduler
 from nightdokk.core.models import DiskFullError, LimitWindow, OrchestratorRunState, Session
-from nightdokk.core.orchestrator import OrchestratorSpec, parse_orchestrator_data
+from nightdokk.core.run_profile import RunProfile
 from support import Lifecycle
 from test_orchestrator_runner import (
-    PIPELINE,
+    WORK,
     LoggingNode,
     runner_api,
     start_direct_run,
     wait_for,
 )
-from test_stage_loops import ONE_STEP
 
 __all__ = ["runner_api"]
 
 State = OrchestratorRunState
-OTHER = ONE_STEP.replace("provider: codex", "provider: claude")
-
-
-def parsed(pipeline: str) -> OrchestratorSpec:
-    return parse_orchestrator_data(safe_load(pipeline))
+OTHER = WORK.validated_copy(provider="claude")
 
 
 class Line:
@@ -39,7 +33,7 @@ class Line:
         self.database = stored[0]
         self.node = LoggingNode()
         self.node.checked = False
-        self.direct = start_direct_run(lifecycle[0], stored, self.node, ONE_STEP)
+        self.direct = start_direct_run(lifecycle[0], stored, self.node)
         self.service = self.direct.service
         self.runner = self.direct.runner
         clock = self.service.host.clock
@@ -48,8 +42,8 @@ class Line:
         self.limits = LimitScheduler(self.service, clock)
         self.working = [self.direct.run.id, *(self.start() for _ in range(2))]
 
-    def start(self, spec: OrchestratorSpec | None = None) -> UUID:
-        return self.runner.start(spec or parsed(ONE_STEP), self.direct.run.project_id, None).id
+    def start(self, profile: RunProfile = WORK) -> UUID:
+        return self.runner.start(profile, self.direct.run.project_id).id
 
     def print(self, run_id: UUID, *lines: str) -> None:
         self.node.lines = list(lines)
@@ -138,7 +132,7 @@ def test_a_limit_without_a_known_reset_holds_the_queue_until_the_paused_run_cont
 
 def test_another_provider_is_not_held_and_its_broken_run_fails_alone(line: Line) -> None:
     first = line.start()
-    other = line.start(parsed(OTHER))
+    other = line.start(OTHER)
     line.print(line.working[0], "id", "quota")
 
     line.runner.tick()
@@ -294,7 +288,7 @@ def _use_up(line: Line, provider: str, hours: int = 1) -> None:
 
 
 def test_every_reason_that_applies_is_shown_once(line: Line) -> None:
-    waiting = [line.start(), line.start(parsed(OTHER)), line.start(), line.start(parsed(OTHER))]
+    waiting = [line.start(), line.start(OTHER), line.start(), line.start(OTHER)]
     line.print(line.working[0], "done")
     line.node.disk_full = line.node.image_missing = True
     _use_up(line, "codex")
@@ -353,7 +347,7 @@ def test_a_held_queue_asks_the_computer_as_often_for_many_runs_as_for_one(
 def test_a_run_stays_queued_when_podman_stops_answering_right_before_its_start(
     line: Line, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    held, next_up = line.start(parsed(OTHER)), line.start()
+    held, next_up = line.start(OTHER), line.start()
     _use_up(line, "claude")
     line.print(line.working[0], "done")
     has_image = line.node.has_image
@@ -457,7 +451,7 @@ def test_limits_are_read_only_when_a_queued_run_could_start(
 
 
 def test_no_problem_is_shown_once_the_last_place_is_taken(line: Line) -> None:
-    held, passing = line.start(parsed(OTHER)), line.start()
+    held, passing = line.start(OTHER), line.start()
     _use_up(line, "claude")
     line.print(line.working[0], "done")
 
@@ -503,13 +497,12 @@ class CountingNode(FakeExecutionNode):
 
 @pytest.mark.parametrize("runner_api", [CountingNode], indirect=True)
 def test_the_api_shows_the_reason_once_and_the_run_starts_when_it_is_gone(
-    runner_api: tuple[TestClient, FakeExecutionNode, str, Database],
+    runner_api: tuple[TestClient, FakeExecutionNode, Database],
 ) -> None:
-    client, execution, project_id, _ = runner_api
+    client, execution, _ = runner_api
     assert client.get("/api/queue").json() == {"holds": []}
     execution.disk_full = True
-    body = {"project_id": project_id, "yaml": PIPELINE}
-    runs = [client.post("/api/orchestrators", json=body).json() for _ in range(2)]
+    runs = [client.post("/api/runs", json={"task": "Do it"}).json() for _ in range(2)]
     assert [run["state"] for run in runs] == ["queued"] * 2
 
     held = {"kind": "disk_full", "provider": None, "message": "disk full", "until": None}
@@ -518,6 +511,7 @@ def test_the_api_shows_the_reason_once_and_the_run_starts_when_it_is_gone(
     assert client.get("/api/queue").json() == {"holds": [held]}
 
     execution.lines = ["done"]
+    execution.check_exit_code = 0
     execution.disk_full = False
     for run in runs:
         wait_for(client, str(run["id"]), "waiting_input")

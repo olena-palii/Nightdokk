@@ -11,7 +11,7 @@ from nightdokk.core.runs import build_runs
 from nightdokk.core.sign_ins import SignedOutReason
 from support import Lifecycle, younger
 from test_orchestrator_runner import runner_api
-from test_queue_holds import OTHER, Line, parsed
+from test_queue_holds import OTHER, Line
 
 __all__ = ["runner_api"]
 
@@ -224,7 +224,7 @@ def test_another_provider_goes_on(line: SignedOut) -> None:
     for run_id in line.queued:
         line.runner.cancel(run_id)
     line.sign_out(*line.working)
-    held, other = line.start(), line.start(parsed(OTHER))
+    held, other = line.start(), line.start(OTHER)
     line.after(seconds=1)
 
     assert line.states([held]) == [State.QUEUED]
@@ -251,10 +251,10 @@ def test_a_session_paused_for_another_reason_waits_for_the_sign_in_too(line: Sig
     assert paused.recovery.problem.kind == "signed_out"
 
 
-def test_a_lost_first_step_waits_in_the_queue_and_takes_no_place(line: SignedOut) -> None:
+def test_a_lost_first_session_waits_in_the_queue_and_takes_no_place(line: SignedOut) -> None:
     line.sign_out(*line.working)
     line.after(seconds=1)
-    others = [line.start(parsed(OTHER)) for _ in range(3)]
+    others = [line.start(OTHER) for _ in range(3)]
     lost = line.direct.runs.get_run(line.queued[0])
     line.direct.runs.update_run(lost.validated_copy(state=State.RUNNING))
 
