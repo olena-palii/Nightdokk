@@ -1,60 +1,12 @@
-import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Button, Switch, TitledPanel, useSaveNotice, type SavedChange } from '@/ui';
+import { useEffect, useId, useSyncExternalStore, type ReactNode } from 'react';
+import { Button, Switch } from '@/ui';
 import { AppearancePicker } from '@/features/appearance/AppearancePicker';
 import { DesignPicker } from '@/features/appearance/DesignPicker';
 import { designLabel, designOrFirst, followDefaultDesign, onDesign, shownDesign } from '@/features/appearance/design';
+import { Problem, SettingRow, SettingsGroup } from '@/features/setting-rows/SettingRow';
+import { useSaving } from '@/features/setting-rows/useSaving';
 import { useBackupsStore } from '@/store/backups';
 import { useDefaultThemeStore } from '@/store/defaultTheme';
-
-function SettingRow({ title, hint, hintId, children }: { title: string; hint: string; hintId?: string; children: ReactNode }) {
-  return (
-    <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-      <div className="min-w-0">
-        <p className="text-style-subheading">{title}</p>
-        <p id={hintId} className="text-style-caption">
-          {hint}
-        </p>
-      </div>
-      {children}
-    </li>
-  );
-}
-
-function SettingsGroup({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <TitledPanel title={title}>
-      <ul className="divide-y divide-divider">{children}</ul>
-    </TitledPanel>
-  );
-}
-
-function Problem({ children }: { children: ReactNode }) {
-  return (
-    <li role="alert" className="text-style-caption px-4 py-3 font-semibold text-danger-text">
-      {children}
-    </li>
-  );
-}
-
-function useSaving() {
-  const notifySaved = useSaveNotice();
-  const [saving, setSaving] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
-  const save = async (change: () => Promise<void>, notice: SavedChange) => {
-    setSaving(true);
-    setFailure(null);
-    try {
-      await change();
-      notifySaved(notice);
-    } catch (error) {
-      setFailure(error instanceof Error ? error.message : String(error));
-    } finally {
-      setSaving(false);
-    }
-  };
-  const forget = () => setFailure(null);
-  return { saving, save, forget, refusal: failure, problem: failure ? <Problem>The change was not saved: {failure}</Problem> : null };
-}
 
 function BackupsGroup() {
   const { autoBackup, failure, setAutoBackup, watch } = useBackupsStore();
@@ -131,10 +83,11 @@ function AppearanceGroup() {
   );
 }
 
-export function GeneralSettings() {
+export function GeneralSettings({ children }: { children?: ReactNode }) {
   return (
     <div className="space-y-4">
       <AppearanceGroup />
+      {children}
       <BackupsGroup />
     </div>
   );

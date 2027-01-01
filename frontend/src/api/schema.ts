@@ -463,6 +463,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/sessions/{session_id}/files': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['files_api_sessions__session_id__files_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/sessions/{session_id}/reply': {
     parameters: {
       query?: never;
@@ -980,6 +996,9 @@ export interface components {
     SessionFailedReason: {
       error: string | null;
       kind: 'session_failed';
+    };
+    SessionFiles: {
+      path: string | null;
     };
     SessionLoad: {
       current: components['schemas']['ContainerLoad'] | null;
@@ -1690,6 +1709,7 @@ export interface operations {
         before?: string | null;
         kind?: ('session' | 'workflow') | null;
         limit?: number;
+        asking?: boolean;
       };
       header?: never;
       path?: never;
@@ -2149,6 +2169,35 @@ export interface operations {
         };
         content: {
           'text/event-stream': components['schemas']['DomainEvent'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  files_api_sessions__session_id__files_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        session_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SessionFiles'];
         };
       };
       422: {

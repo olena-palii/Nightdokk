@@ -21,7 +21,7 @@ from nightdokk.core.models import Project, ProjectTheme
 from nightdokk.core.ports import BackupFailedError
 from support import GIT
 
-_BEFORE = "202701010100_default_backups.sql"
+_BEFORE = "202701010300_default_backups.sql"
 
 
 def _client(root: Path, clock: FakeClock | None = None) -> TestClient:

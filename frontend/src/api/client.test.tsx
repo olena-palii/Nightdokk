@@ -76,7 +76,7 @@ function renderStream(frames: string[]) {
   render(createElement(EventList));
   act(() => {
     for (const data of frames) source.dispatchEvent(new MessageEvent('message', { data }));
-    vi.runAllTimers();
+    vi.advanceTimersByTime(1_000);
   });
   vi.useRealTimers();
   const texts = (name: string) =>
@@ -156,4 +156,11 @@ test('reads the runs of all sessions, also when they fill more than one page', a
   const runs = await api.sessionRuns(new AbortController().signal);
   expect(runs.map(({ id }) => id)).toEqual(ids);
   expect(fetched).toHaveBeenCalledTimes(3);
+});
+
+test('asks only for the sessions with an open question, in one request', async () => {
+  const fetched = vi.fn<(url: string) => Promise<Response>>(() => Promise.resolve(new Response('[]')));
+  vi.stubGlobal('fetch', fetched);
+  await api.askingSessionRuns(new AbortController().signal);
+  expect(fetched.mock.calls.map(([url]) => url)).toEqual(['/api/runs?kind=session&asking=true&limit=500']);
 });

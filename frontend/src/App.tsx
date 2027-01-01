@@ -1,11 +1,15 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { sessionAddress, sessionAt, sessionDetailTab } from '@/domain/sessionAddress';
 import { agentsRoute, formatRoute, INBOX_ROUTE, parseRoute, sessionsRoute, type AgentTab, type PrototypeRoute } from '@/domain/route';
 import { listedTab, shownState } from '@/domain/listedRuns';
+import { waitingItems } from '@/domain/waitingItems';
+import { AiLimitsBar } from '@/features/ai-limits/AiLimitsBar';
 import { AppShell } from '@/features/app-shell/AppShell';
 import { CapturedInboxView } from '@/features/attention/CapturedInboxView';
 import { QuickCaptureForm } from '@/features/quick-capture/QuickCaptureForm';
 import { MapLink } from '@/features/app-shell/MapLink';
+import { NotificationsGroup } from '@/features/browser-notice/NotificationsGroup';
+import { useWaitingNotice } from '@/features/browser-notice/useWaitingNotice';
 import { DirectSessionsView } from '@/features/direct-sessions/DirectSessionsView';
 import { OpenedSessionPage } from '@/features/direct-sessions/OpenedSessionPage';
 import { OpenedRunPage } from '@/features/orchestrator-run/OpenedRunPage';
@@ -16,20 +20,22 @@ import { RemoteAccessPanel } from '@/features/remote-access/RemoteAccessPanel';
 import { GeneralSettings } from '@/features/settings/GeneralSettings';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { UpdatePanel } from '@/features/updates/UpdatePanel';
+import { useApiAskingSessions } from '@/hooks/useApiAskingSessions';
 import { useApiBackups } from '@/hooks/useApiBackups';
 import { useApiDefaultTheme } from '@/hooks/useApiDefaultTheme';
 import { useApiInbox } from '@/hooks/useApiInbox';
 import { useApiInstallation } from '@/hooks/useApiInstallation';
+import { useApiProviderStatus } from '@/hooks/useApiProviderStatus';
 import { useApiRemoteAccess } from '@/hooks/useApiRemoteAccess';
 import { useApiRunDetails } from '@/hooks/useApiRunDetails';
 import { useApiRunResources } from '@/hooks/useApiRunResources';
 import { useApiRuns } from '@/hooks/useApiRuns';
+import { useApiSessionFiles } from '@/hooks/useApiSessionFiles';
 import { useApiSessionLog } from '@/hooks/useApiSessionLog';
 import { useApiSessions } from '@/hooks/useApiSessions';
 import { useApiUpdates } from '@/hooks/useApiUpdates';
 import { provideBackups } from '@/store/backups';
 import { provideCapturedInbox } from '@/store/capturedInbox';
-import { ChatDraftProvider } from '@/store/chatDrafts';
 import { StoreProviders } from '@/store/createSlice';
 import { provideDefaultTheme } from '@/store/defaultTheme';
 import { provideInstallation } from '@/store/installation';
@@ -37,6 +43,7 @@ import { provideOrchestratorRuns, type OrchestratorRunsStore } from '@/store/orc
 import { provideRemoteAccess } from '@/store/remoteAccess';
 import { provideRunDetails } from '@/store/runDetails';
 import { provideRunResources } from '@/store/runResources';
+import { provideSessionFiles } from '@/store/sessionFiles';
 import { provideSessionLog } from '@/store/sessionLog';
 import { provideSessions } from '@/store/sessions';
 import { provideUpdates } from '@/store/updates';
@@ -60,7 +67,15 @@ function ProductSettings({ hash }: { hash: string }) {
       section={route.page === 'settings' ? route.section : undefined}
       onSection={openSettingsSection}
       sections={[
-        { id: 'general', label: 'General', content: <GeneralSettings /> },
+        {
+          id: 'general',
+          label: 'General',
+          content: (
+            <GeneralSettings>
+              <NotificationsGroup />
+            </GeneralSettings>
+          ),
+        },
         { id: 'remote-access', label: 'Remote access', content: <RemoteAccessPanel /> },
         { id: 'update', label: 'Update', content: <UpdatePanel /> },
       ]}
@@ -207,6 +222,10 @@ function showsUpdate(hash: string) {
   return route.page === 'settings' && route.section === 'update';
 }
 
+function WithSessionFiles({ shown, children }: { shown: boolean; children: ReactNode }) {
+  return provideSessionFiles(useApiSessionFiles(shown))(children);
+}
+
 const PAGES = {
   settings: ProductSettings,
   agents: ProductAgents,
@@ -289,14 +308,22 @@ function useStartTab({ replace }: PageHistory, counts: RunCounts | null) {
   }, [counts, replace]);
 }
 
+function useWaiting({ connection, runs }: OrchestratorRunsStore) {
+  const sessions = useApiAskingSessions();
+  const known = connection === 'live';
+  return useMemo(() => (known && sessions ? waitingItems(runs, sessions) : null), [known, runs, sessions]);
+}
+
 export function App() {
   const history = usePageHistory(pageKindAt);
   const { pages, place } = history;
   const hash = place.address;
   const page = pageAt(hash);
   const runs = useApiRuns();
+  const providerStatus = useApiProviderStatus();
   const counts = countRuns(runs);
   useStartTab(history, counts);
+  useWaitingNotice(useWaiting(runs));
   const remoteAccess = useApiRemoteAccess();
   const defaultTheme = useApiDefaultTheme();
   const inbox = useApiInbox(page === 'inbox');
@@ -312,30 +339,37 @@ export function App() {
   ];
   return (
     <StoreProviders slices={stores}>
-      <ChatDraftProvider>
-        <AppShell
-          pageKey={pageKindAt(hash)}
-          settings={{ active: page === 'settings', onOpen: open(SETTINGS_HASH) }}
-          summary={
-            <>
-              {counts && <RunSummary {...counts} />}
-              <ConnectedDevicesCount onOpen={() => openSettingsSection('remote-access')} />
-            </>
-          }
-          inbox={<QuickCaptureForm pictures={false} onCapture={inbox.capture} />}
-          groups={navGroups(page, counts, inbox.items?.length)}
-          mapLinks={<MapLink href="/prototype.html">Open prototype</MapLink>}
-          pages={pages.map((open) => {
-            const name = pageAt(open.address);
-            const Page = PAGES[name];
-            return {
-              id: open.page,
-              className: MAIN_CLASSES[name],
-              content: <Page hash={open.address} shown={open.page === place.page} history={history} />,
-            };
-          })}
-        />
-      </ChatDraftProvider>
+      <AppShell
+        pageKey={pageKindAt(hash)}
+        settings={{ active: page === 'settings', onOpen: open(SETTINGS_HASH) }}
+        summary={
+          <>
+            {counts && <RunSummary {...counts} />}
+            <ConnectedDevicesCount onOpen={() => openSettingsSection('remote-access')} />
+          </>
+        }
+        inbox={<QuickCaptureForm pictures={false} onCapture={inbox.capture} />}
+        tools={
+          <div className="limits">
+            <AiLimitsBar {...providerStatus} missing="unknown" />
+          </div>
+        }
+        groups={navGroups(page, counts, inbox.items?.length)}
+        mapLinks={<MapLink href="/prototype.html">Open prototype</MapLink>}
+        pages={pages.map((open) => {
+          const name = pageAt(open.address);
+          const Page = PAGES[name];
+          return {
+            id: open.page,
+            className: MAIN_CLASSES[name],
+            content: (
+              <WithSessionFiles shown={open.page === place.page}>
+                <Page hash={open.address} shown={open.page === place.page} history={history} />
+              </WithSessionFiles>
+            ),
+          };
+        })}
+      />
     </StoreProviders>
   );
 }
