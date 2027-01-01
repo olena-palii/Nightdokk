@@ -555,7 +555,7 @@ On reload the prototype's data starts again from the mocks. The browser keeps on
 
 ### While Nightdokk does not answer
 
-Every open page of the product asks `GET /api/health` every 5 seconds, and every 2 seconds while there is no answer. No answer means no connection or nothing for 8 seconds. An error is an answer. When any other request gets no answer, the page asks `GET /api/health` at once and waits 2 seconds for it. If that is answered, only the part of the page that got no answer says so.
+Every open page of the product asks `GET /api/health` every 5 seconds, and every 2 seconds while there is no answer. No answer means no connection or nothing for 8 seconds. An error is an answer. When a request gets no answer, the page asks `GET /api/health` at once and waits 2 seconds for it. Only if that gets no answer either does the page say that Nightdokk does not answer. If that is answered, only the part of the page that got no answer says so.
 
 - **The page stays as it is.** A note under the masthead says that Nightdokk is restarting, or is restarting or stopped, that nobody has to refresh, and that the page continues by itself. What was never read shows **Loading…**, without an error of its own. Only an action that you take meanwhile fails with a reason.
 - **After 2 minutes** the note also says what to do at the computer. A switch to another version and back takes at most about that long.

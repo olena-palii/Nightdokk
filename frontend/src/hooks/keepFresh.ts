@@ -1,5 +1,5 @@
 import { NoAnswerError } from '@/api/client';
-import { announceSilence, explainNoAnswer } from './silence';
+import { announceSilence, nightdokkAnswers } from './silence';
 
 const ANSWER_MS = 8_000;
 
@@ -9,7 +9,6 @@ interface Reading<T> {
   isFinal?: ((data: T) => boolean) | undefined;
   onData: (data: T) => void;
   onProblem: (problem: unknown) => void;
-  explain?: (problem: unknown) => unknown;
 }
 
 export interface FreshData {
@@ -24,27 +23,39 @@ export function readAllAgain() {
   for (const fresh of kept) fresh.readAgain();
 }
 
-export function keepFresh<T>({
-  read,
-  everyMs,
-  isFinal = () => false,
-  onData,
-  onProblem,
-  explain = explainNoAnswer,
-}: Reading<T>): FreshData {
+export function keepFresh<T>({ read, everyMs, isFinal = () => false, onData, onProblem }: Reading<T>): FreshData {
   let current: AbortController | null = null;
   let answerTimer: ReturnType<typeof setTimeout> | undefined;
   let nextTimer: ReturnType<typeof setTimeout> | undefined;
   let overdue = false;
   let stopped = false;
   let waiting: (() => void)[] = [];
+  let round = 0;
+  let ownProblem: Error | null = null;
 
   const tellWaiting = () => {
     for (const tell of waiting) tell();
     waiting = [];
   };
 
+  const explain = async (problem: NoAnswerError) => {
+    const asked = round;
+    const answers = await nightdokkAnswers();
+    if (asked !== round) return;
+    ownProblem = answers ? new Error('The answer took too long or was cut off') : null;
+    if (!answers) announceSilence();
+    onProblem(ownProblem ?? problem);
+  };
+
+  const showProblem = (problem: unknown) => {
+    if (problem instanceof NoAnswerError) {
+      onProblem(ownProblem ?? problem);
+      void explain(problem);
+    } else onProblem(problem);
+  };
+
   const drop = () => {
+    round += 1;
     clearTimeout(answerTimer);
     clearTimeout(nextTimer);
     current?.abort();
@@ -64,17 +75,6 @@ export function keepFresh<T>({
       tellWaiting();
       if (overdue) ask();
     };
-    let failed = false;
-    const fail = async (reason: unknown) => {
-      if (failed || current !== request) return;
-      failed = true;
-      clearTimeout(answerTimer);
-      const problem = await explain(reason);
-      finish(() => {
-        if (problem instanceof NoAnswerError) announceSilence();
-        onProblem(problem);
-      });
-    };
     if (everyMs !== null) {
       nextTimer = setTimeout(() => {
         if (current === null) ask();
@@ -84,18 +84,20 @@ export function keepFresh<T>({
     answerTimer = setTimeout(() => {
       const problem = new NoAnswerError();
       request.abort(problem);
-      void fail(problem);
+      finish(() => showProblem(problem));
     }, ANSWER_MS);
     read(request.signal).then(
       (data) =>
         finish(() => {
+          round += 1;
+          ownProblem = null;
           if (isFinal(data)) {
             clearTimeout(nextTimer);
             overdue = false;
           }
           onData(data);
         }),
-      (problem: unknown) => void fail(problem),
+      (problem: unknown) => finish(() => showProblem(problem)),
     );
   };
 
