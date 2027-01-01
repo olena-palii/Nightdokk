@@ -1,5 +1,5 @@
 import { NoAnswerError } from '@/api/client';
-import { explainNoAnswer } from './silence';
+import { announceSilence, explainNoAnswer } from './silence';
 
 const ANSWER_MS = 8_000;
 
@@ -69,8 +69,11 @@ export function keepFresh<T>({
       if (failed || current !== request) return;
       failed = true;
       clearTimeout(answerTimer);
-      const problem = reason instanceof NoAnswerError ? await explain(reason) : reason;
-      finish(() => onProblem(problem));
+      const problem = await explain(reason);
+      finish(() => {
+        if (problem instanceof NoAnswerError) announceSilence();
+        onProblem(problem);
+      });
     };
     if (everyMs !== null) {
       nextTimer = setTimeout(() => {

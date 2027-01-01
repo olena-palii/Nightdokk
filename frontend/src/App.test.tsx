@@ -823,6 +823,31 @@ describe('the product Settings page', () => {
       expect(screen.getByRole('note', { name: 'Connection' })).toHaveTextContent('Nightdokk is restarting or stopped.');
     });
 
+    it('waits on another page until the switch has ended before it reloads', async () => {
+      act(() => {
+        window.location.hash = '#/inbox';
+      });
+      settings['/api/updates'] = { ...currentVersion, commit: 'c41e7a95d20b' };
+      await answers({ phase: 'switching', running_commit: 'c41e7a95d20b' });
+      await act(() => vi.advanceTimersByTimeAsync(12_000));
+      expect(reload).not.toHaveBeenCalled();
+      await answers({ phase: 'done', running_commit: 'c41e7a95d20b' });
+      expect(reload).toHaveBeenCalled();
+    });
+
+    it('asks every 2 seconds on another page also while the state of the update is refused', async () => {
+      await answers({ phase: 'preparing', step: 'downloading' });
+      act(() => {
+        window.location.hash = '#/inbox';
+      });
+      const answering = globalThis.fetch;
+      const read = vi.fn(() => reply({ detail: 'It is busy' }, 503));
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) => (url.endsWith('/installation') ? read() : answering(url, init)));
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(read.mock.calls.length).toBeGreaterThanOrEqual(4);
+      expect(read.mock.calls.length).toBeLessThanOrEqual(6);
+    });
+
     it('reloads on any page once another version answers after a restart', async () => {
       act(() => {
         window.location.hash = '#/inbox';
@@ -833,6 +858,7 @@ describe('the product Settings page', () => {
       expect(screen.getByRole('note', { name: 'Connection' })).toHaveTextContent('Nightdokk is restarting or stopped.');
       expect(reload).not.toHaveBeenCalled();
       settings['/api/updates'] = { ...currentVersion, commit: 'c41e7a95d20b' };
+      settings['/api/updates/installation'] = { ...notStarted, phase: 'done', running_commit: 'c41e7a95d20b' };
       vi.stubGlobal('fetch', answering);
       await act(() => vi.advanceTimersByTimeAsync(2_000));
       expect(reload).toHaveBeenCalled();
