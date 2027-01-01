@@ -14,7 +14,11 @@ CREATE TABLE agent_starts (
 
 INSERT INTO agent_starts (session_id, number)
 SELECT id, ROW_NUMBER() OVER (
-    PARTITION BY provider ORDER BY COALESCE(started_at, created_at), created_at, id
+    PARTITION BY provider ORDER BY COALESCE((
+        SELECT MAX(events.id) FROM events
+        WHERE events.session_id = sessions.id AND events.kind = 'state_changed'
+          AND json_extract(events.payload_json, '$.state') = 'running'
+    ), 0), created_at, id
 )
 FROM sessions WHERE state IN ('provisioning', 'running');
 
