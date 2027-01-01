@@ -57,6 +57,14 @@ function remember(size: Size): void {
   }
 }
 
+function fullSize(area: ReturnType<typeof visibleArea>, right: number, bottom: number): Size {
+  const page = document.querySelector('.workspace-page:last-child')?.getBoundingClientRect();
+  return {
+    width: area.width - right - Math.max(page?.left ?? 0, 0) - EDGE_PX,
+    height: bottom - Math.max(page?.top ?? 0, area.top) - EDGE_PX,
+  };
+}
+
 function limits(anchor: DOMRect | undefined, touch: boolean, lastRight = EDGE_PX) {
   const area = visibleArea();
   const topLimit = document.querySelector('.workspace-page:last-child > .page-head-slot')?.getBoundingClientRect().bottom ?? 0;
@@ -65,6 +73,7 @@ function limits(anchor: DOMRect | undefined, touch: boolean, lastRight = EDGE_PX
   const maxHeight = anchorTop - area.top - EDGE_PX;
   const right = anchor && anchor.width > 0 ? Math.max(EDGE_PX, area.width - anchor.right) : lastRight;
   return {
+    full: fullSize(area, right, anchorTop),
     initialHeight: Math.min(DEFAULT_SIZE.height, touch && belowHead < ROOMY_PX ? maxHeight : belowHead),
     max: {
       width: area.width - right - EDGE_PX,
@@ -130,10 +139,12 @@ function WidthGrip({
 export interface ManagerWindowProps {
   anchor: RefObject<HTMLElement | null>;
   label: string;
+  full: boolean;
+  onResize: () => void;
   children: ReactNode;
 }
 
-export function ManagerWindow({ anchor, label, children }: ManagerWindowProps) {
+export function ManagerWindow({ anchor, label, full, onResize, children }: ManagerWindowProps) {
   const [preferred, setSize] = useState(stored);
   const dragged = useRef(false);
   const touch = useMediaQuery('(pointer: coarse)');
@@ -142,12 +153,14 @@ export function ManagerWindow({ anchor, label, children }: ManagerWindowProps) {
   const short = useMediaQuery(SHORT);
   const width = short && !touch ? MIN_SIZE.width : DEFAULT_SIZE.width;
   const size = preferred ?? { width, height: box.initialHeight };
-  const shown = clamp(phone ? { ...size, width: box.max.width } : size, box.max);
+  const shown = full ? box.full : clamp(phone ? { ...size, width: box.max.width } : size, box.max);
+  const base = full ? shown : size;
   const update = (next: Size) => {
     const clamped = clamp(next, box.max);
     const preference = phone ? { ...clamped, width: size.width } : clamped;
     setSize(preference);
     remember(preference);
+    onResize();
   };
 
   const onPointerDown = (event: PointerEvent<HTMLElement>, axis?: 'width' | 'height') => {
@@ -158,8 +171,8 @@ export function ManagerWindow({ anchor, label, children }: ManagerWindowProps) {
       if (axis === 'height' && !dragged.current && Math.abs(dy) < 3) return;
       dragged.current = true;
       update({
-        width: axis === 'height' ? size.width : start.width + start.x - moved.clientX,
-        height: axis === 'width' ? size.height : start.height + dy,
+        width: axis === 'height' ? base.width : start.width + start.x - moved.clientX,
+        height: axis === 'width' ? base.height : start.height + dy,
       });
     };
     followPointer(event, move);
@@ -187,7 +200,7 @@ export function ManagerWindow({ anchor, label, children }: ManagerWindowProps) {
         onPointerDown={(event) => onPointerDown(event, 'height')}
         onClick={(event) => {
           if (event.detail && dragged.current) return;
-          update({ width: size.width, height: shown.height === box.max.height ? box.initialHeight : box.max.height });
+          update({ width: base.width, height: shown.height === box.max.height ? box.initialHeight : box.max.height });
         }}
         onKeyDown={onKeyDown}
         className={cx(

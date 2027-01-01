@@ -5,6 +5,7 @@ export type NewManager = Pick<Manager, 'name' | 'projectId' | 'goal'> & { boardI
 
 export interface ManagersStore {
   managers: readonly Manager[];
+  leads: readonly Manager[];
   profiles: readonly ManagerProfile[];
   chosen: Manager;
   chatOpen: boolean;
