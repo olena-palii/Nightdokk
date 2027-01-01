@@ -8,7 +8,7 @@ import { aRun, storedRuns } from '../test/storedRuns.ts';
 const RUN = `/api/runs/${idOf(2)}`;
 const KEY = '0A1B2C3D-0000-4000-8000-00000000000F';
 
-it('a started run is answered as it is listed', async () => {
+it('the response is the run as listed', async () => {
   const stored = storedRuns();
   const { ask, post, runActions } = storedApi(stored.database);
   runActions.start.mockImplementation(() => {
@@ -90,7 +90,7 @@ it('an approval names the step that it approves and answers the run after it', a
   expect(runActions.approve).toHaveBeenCalledExactlyOnceWith(idOf(2), idOf(3));
 });
 
-it.each([{}, { session_id: null }, { session_id: 'latest' }, { session_id: ID, more: 1 }])(
+it.each([undefined, {}, { session_id: null }, { session_id: 'latest' }, { step_id: 'plan' }, { session_id: ID, more: 1 }])(
   'an approval with %j names no step and is refused',
   async (body) => {
     const { post, runActions } = storedApi(storedRuns(2).database);
