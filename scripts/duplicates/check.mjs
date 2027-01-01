@@ -29,12 +29,14 @@ export const JSCPD_OPTIONS = [
 ];
 
 export const isScanned = (file) =>
-  ((file.startsWith('frontend/src/') && /\.tsx?$/.test(file) && !file.endsWith('.d.ts')) ||
+  ((/^(frontend|server)\/src\//.test(file) && /\.tsx?$/.test(file) && !file.endsWith('.d.ts')) ||
     (file.startsWith('backend/src/') && file.endsWith('.py'))) &&
   !/\.test\.tsx?$/.test(file) &&
   !file.split('/').includes('test') &&
   !file.startsWith('frontend/src/mocks/') &&
   !file.split('/').includes('__pycache__');
+
+const SOURCES = ['frontend/src', 'server/src', 'backend/src'];
 
 const listFiles = () =>
   [
@@ -120,14 +122,11 @@ function findClones(files) {
   try {
     prepareCopies(files, folder);
     const output = path.join(folder, '.report');
-    execFileSync(
-      process.execPath,
-      [path.join(ROOT, JSCPD), 'frontend/src', 'backend/src', ...JSCPD_OPTIONS, '--absolute', '--output', output],
-      {
-        cwd: folder,
-        stdio: ['ignore', 'ignore', 'inherit'],
-      },
-    );
+    const sources = SOURCES.filter((source) => fs.existsSync(path.join(folder, source)));
+    execFileSync(process.execPath, [path.join(ROOT, JSCPD), ...sources, ...JSCPD_OPTIONS, '--absolute', '--output', output], {
+      cwd: folder,
+      stdio: ['ignore', 'ignore', 'inherit'],
+    });
     return readClones(JSON.parse(fs.readFileSync(path.join(output, 'jscpd-report.json'), 'utf-8')), folder);
   } finally {
     fs.rmSync(folder, { recursive: true, force: true });

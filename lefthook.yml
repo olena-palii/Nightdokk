@@ -67,20 +67,39 @@ pre-commit:
       glob: "*.{ts,tsx}"
       run: npm run cycles
 
+    - name: server tsc
+      root: server/
+      glob: "*.ts"
+      run: npm run typecheck
+
+    - name: server eslint
+      root: server/
+      glob: "*.{ts,js}"
+      run: npx eslint --max-warnings 0 --no-warn-ignored {staged_files}
+
+    - name: server import cycles
+      root: server/
+      glob: "*.ts"
+      run: npm run cycles
+
+    - name: server property tests
+      glob: "server/src/**"
+      run: PROPERTY_PROFILE=quick npm --prefix server run test:properties
+
     - name: property tests
       glob: "{backend/src/**,backend/tests/properties/**,frontend/src/domain/**}"
-      run: npm run test:properties:quick
+      run: cd backend && PROPERTY_PROFILE=quick uv run --frozen pytest tests/properties -q && PROPERTY_PROFILE=quick npm --prefix ../frontend run test:properties
 
     - name: property test coverage
-      glob: "{frontend/src/**,backend/src/**,backend/tests/properties/**,scripts/property-tests/*}"
+      glob: "{frontend/src/**,server/src/**,backend/src/**,backend/tests/properties/**,scripts/property-tests/*}"
       run: npm run check:property-tests
 
     - name: test hygiene
-      glob: "{.github/workflows/*,lefthook.yml,pytest.ini,tox.ini,setup.cfg,backend/*.ini,backend/setup.cfg,backend/pyproject.toml,backend/src/**,backend/tests/**,frontend/*,frontend/src/**,frontend/e2e/**,package.json,scripts/**}"
+      glob: "{.github/workflows/*,lefthook.yml,pytest.ini,tox.ini,setup.cfg,backend/*.ini,backend/setup.cfg,backend/pyproject.toml,backend/src/**,backend/tests/**,frontend/*,frontend/src/**,frontend/e2e/**,server/*,server/src/**,package.json,scripts/**}"
       run: npm run check:test-hygiene
 
     - name: feature folders
-      glob: "{frontend/src/**,backend/src/**,scripts/features*}"
+      glob: "{frontend/src/**,server/src/**,backend/src/**,scripts/features*}"
       run: npm run check:features
 
     - name: script tests
@@ -101,12 +120,12 @@ pre-commit:
 
     # Draws the layer tables again and stages them, then checks the imports against the model.
     - name: architecture
-      glob: "{frontend/src/**,backend/src/**,docs/architecture/*.c4,scripts/architecture/*}"
+      glob: "{frontend/src/**,server/src/**,backend/src/**,docs/architecture/*.c4,scripts/architecture/*}"
       run: node scripts/architecture/images.mjs --stage && node scripts/architecture/check.mjs
 
     # jscpd on prepared copies of the code; it takes about a second.
     - name: duplicate code
-      glob: "{frontend/src/**,backend/src/**,scripts/duplicates/*}"
+      glob: "{frontend/src/**,server/src/**,backend/src/**,scripts/duplicates/*}"
       run: npm run check:duplicates
 
     - name: secrets
