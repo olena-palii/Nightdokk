@@ -20,7 +20,15 @@ NEW_COMMIT = "e" * 40
 
 LIFECYCLE: dict[str, set[str]] = {
     "queued": {"running", "failed", "cancelled"},
-    "running": {"running", "waiting_input", "paused_limit", "completed", "failed", "cancelled"},
+    "running": {
+        "queued",
+        "running",
+        "waiting_input",
+        "paused_limit",
+        "completed",
+        "failed",
+        "cancelled",
+    },
     "paused_limit": {"running", "waiting_input", "completed", "failed", "cancelled"},
     "waiting_input": {"running", "completed", "failed", "cancelled"},
     "completed": set(),

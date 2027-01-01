@@ -240,8 +240,8 @@ class OrchestratorRunner:
         try:
             spec = read_profile(self._snapshots, run.snapshot_id)
             start = self._first_start(run, spec)
-            if not self._sessions.sign_ins.may_start(first_provider(spec), start.session_id):
-                return run
+            if not self._sessions.sign_ins.may_start(first_provider(spec), None):
+                return self._state(run, OrchestratorRunState.QUEUED, run.current_step_id)
             return self._launch(run, spec, start)
         except _START_ERRORS as exc:
             self._fail_unstarted(run, exc)
