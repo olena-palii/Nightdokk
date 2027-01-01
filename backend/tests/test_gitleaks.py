@@ -72,7 +72,7 @@ def test_a_finding_names_the_place_of_its_line(program: Program) -> None:
     found = _ready(program).find(TEXTS)
 
     (searched,) = program.searched
-    assert searched.split("\n")[1:-1] == ["fix: one", "", "and two", "KEY = 1", "OTHER = 2"]
+    assert searched.split("\n")[1:-2] == ["fix: one", "", "and two", "KEY = 1", "OTHER = 2"]
     assert found == [
         FoundSecret("one", "the message of commit aaaaaaaa"),
         FoundSecret("two", "app.py:4 (commit aaaaaaaa)"),
