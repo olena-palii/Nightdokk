@@ -1,6 +1,6 @@
 import hashlib
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
@@ -56,10 +56,9 @@ from nightdokk.core.run_profile import WORK_STEP, RunProfile
 from nightdokk.core.run_pull_requests import NoPullRequests, RunPullRequestsPort
 from nightdokk.core.run_returns import (
     ReturnReason,
-    RunReturn,
     TakenOver,
     in_one_line,
-    reason_of,
+    lost_remark,
     returns_in_a_row,
     run_return,
 )
@@ -106,13 +105,6 @@ class _WorkStart:
     source: CloneSource | SharedWorkspace | None
     needs_graphics: bool = False
     session_id: UUID = field(default_factory=uuid4)
-
-
-def _lost_remark(last: Session, returns: Sequence[RunReturn]) -> ReturnReason | None:
-    if not returns or not last.recovery.conversation_lost:
-        return None
-    continued = returns[-1].session_id == last.id and not returns[-1].new_agent
-    return reason_of(returns[-1]) if continued else None
 
 
 class OrchestratorRunner:
@@ -398,7 +390,7 @@ class OrchestratorRunner:
                 last.state,
                 fetch=fetch,
                 has_conversation=last.provider_session_id is not None,
-                lost_remark=_lost_remark(last, returns),
+                lost_remark=lost_remark(last, returns),
             ),
             commits=commits,
             returns=returns_in_a_row(returns, commits.checks_passed),

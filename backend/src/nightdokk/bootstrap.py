@@ -383,7 +383,6 @@ def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, Se
     lock_database(database_path)
     if only_known_database:
         refuse_unknown_migrations(database_path)
-
     instance_id = uuid5(NAMESPACE_URL, database_path.as_uri())
     limits = env.load_podman_limits_from_env(os.environ)
     node = LocalPodmanNode(podman, instance_id, limits=limits)
