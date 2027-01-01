@@ -345,3 +345,32 @@ def test_a_sign_in_shown_during_a_pass_lets_no_newer_run_go_before_an_older_one(
 
     line.after(seconds=1)
     assert line.states(line.queued)[0] == State.RUNNING
+
+
+def test_a_session_that_pauses_during_a_pass_still_tries_before_a_queued_run(
+    line: SignedOut, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for run_id in line.queued:
+        line.runner.cancel(run_id)
+    line.start(OTHER)
+    queued = line.start()
+    last, *others = line.working
+    for run_id in others:
+        line.runner.cancel(run_id)
+    asked: list[str] = []
+    answer = line.node.has_image
+
+    def sign_out_at_the_second_look(image: str) -> bool | None:
+        asked.append(image)
+        if len(asked) == 2:
+            line.sign_out(last)
+            line.service.sign_ins.try_again("codex")
+        return answer(image)
+
+    monkeypatch.setattr(line.node, "has_image", sign_out_at_the_second_look)
+    line.runner.tick()
+
+    assert len(asked) == 2
+    assert line.states([queued]) == [State.QUEUED]
+    line.after(seconds=1)
+    assert line.states([last, queued]) == [State.RUNNING, State.QUEUED]

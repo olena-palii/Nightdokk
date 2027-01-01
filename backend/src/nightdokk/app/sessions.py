@@ -106,7 +106,7 @@ class SessionService:
         self.starts = StartGate()
         limits = host.storage.max_events, host.storage.max_stream_bytes
         self._output = OutputLimits(repositories.events, *limits)
-        self.sign_ins = SignIns(host.storage.sign_in_marks, repositories.sign_ins, providers)
+        self.sign_ins = SignIns(host, repositories.sign_ins, providers)
         self.executor = SessionExecutor(repositories, host)
         self.containers = self.executor.containers
         self._states = self.executor.states

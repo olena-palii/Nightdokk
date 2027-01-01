@@ -1,9 +1,9 @@
 import logging
 from collections.abc import Iterable, Sequence
-from pathlib import Path
 from threading import Lock
 from uuid import UUID
 
+from nightdokk.app.session_host import SessionHost
 from nightdokk.core.models import Session
 from nightdokk.core.ports import ProviderEvent
 from nightdokk.core.queue_holds import QueueHold
@@ -14,9 +14,10 @@ _logger = logging.getLogger(__name__)
 
 class SignIns:
     def __init__(
-        self, marks: Path, sign_ins: SignInRepositoryPort, providers: Iterable[str]
+        self, host: SessionHost, sign_ins: SignInRepositoryPort, providers: Iterable[str]
     ) -> None:
-        self._marks = marks
+        self._host = host
+        self._marks = host.storage.sign_in_marks
         self._sign_ins = sign_ins
         self._providers = tuple(providers)
         self._stored: dict[str, str] = {}
@@ -38,7 +39,7 @@ class SignIns:
             return True
         if session_id is None or not known.may_try:
             return False
-        return self._sign_ins.claim_try(provider, session_id)
+        return self._sign_ins.claim_try(provider, session_id, self._host.clock.now())
 
     def queue_hold(self, provider: str, session_id: UUID | None) -> QueueHold | None:
         if self.may_start(provider, session_id):

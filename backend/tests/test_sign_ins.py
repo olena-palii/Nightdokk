@@ -156,7 +156,7 @@ def test_a_mark_written_while_nightdokk_did_not_run_counts_after_the_start(
     signed_in = agents.known().signed_in_at
     assert agents.known().may_try
 
-    SignIns(agents.folder, agents.sign_ins, ["codex"]).read_marks()
+    SignIns(agents.service.host, agents.sign_ins, ["codex"]).read_marks()
     assert agents.known().signed_in_at == signed_in
 
 
@@ -186,7 +186,7 @@ def test_a_mark_that_cannot_be_read_or_saved_is_tried_again(
 def test_the_api_names_every_provider_and_whether_it_is_signed_in(agents: Agents) -> None:
     app = FastAPI()
     app.include_router(
-        build_sign_ins_router(SignIns(agents.folder, agents.sign_ins, ["codex", "claude"]))
+        build_sign_ins_router(SignIns(agents.service.host, agents.sign_ins, ["codex", "claude"]))
     )
     unknown = {"provider": "claude", "works": None, "may_try": True}
     agents.shows(agents.start(), "signed out")
@@ -212,7 +212,7 @@ def test_try_again_counts_as_a_sign_in_and_the_same_mark_does_not_count_after_it
         assert client.post("/api/sign-ins/other/try-again").status_code == 404
     agents.shows(agents.start(), "signed out")
 
-    SignIns(agents.folder, agents.sign_ins, ["codex"]).read_marks()
+    SignIns(agents.service.host, agents.sign_ins, ["codex"]).read_marks()
 
     assert not agents.known().may_try
 

@@ -1,3 +1,4 @@
+from datetime import datetime
 from uuid import UUID
 
 from nightdokk.adapters.sqlite.database import Database
@@ -69,7 +70,7 @@ class SqliteSignInRepository:
                 {"session": str(session_id), "provider": provider},
             )
 
-    def claim_try(self, provider: str, session_id: UUID) -> bool:
+    def claim_try(self, provider: str, session_id: UUID, now: datetime) -> bool:
         with self._database.write() as conn:
             claimed = conn.execute(
                 """
@@ -80,8 +81,18 @@ class SqliteSignInRepository:
                       WHERE id = try_session_id AND id != :session AND archived_at IS NULL
                         AND state NOT IN ('completed', 'failed', 'cancelled')
                   )
+                  AND (EXISTS (SELECT 1 FROM sessions WHERE id = :session) OR NOT EXISTS (
+                      SELECT 1 FROM sessions
+                      WHERE provider = :provider AND state = 'paused_limit'
+                        AND archived_at IS NULL AND NOT EXISTS (
+                            SELECT 1 FROM session_actions AS a
+                            WHERE a.session_id = sessions.id AND a.state = 'waiting'
+                              AND a.kind IN ('cancel', 'archive')
+                        )
+                        AND julianday(resume_at) <= julianday(:now)
+                  ))
                 """,
-                {"session": str(session_id), "provider": provider},
+                {"session": str(session_id), "provider": provider, "now": now.isoformat()},
             )
             return claimed.rowcount == 1
 

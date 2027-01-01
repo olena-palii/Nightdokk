@@ -1,4 +1,5 @@
 from collections.abc import Iterable
+from datetime import datetime
 from typing import Literal, Protocol
 from uuid import UUID
 
@@ -44,7 +45,7 @@ class SignInRepositoryPort(Protocol):
 
     def note_sign_in(self, provider: str) -> None: ...
 
-    def claim_try(self, provider: str, session_id: UUID) -> bool: ...
+    def claim_try(self, provider: str, session_id: UUID, now: datetime) -> bool: ...
 
 
 def shown_sign_in(events: Iterable[ProviderEvent]) -> bool | None:
