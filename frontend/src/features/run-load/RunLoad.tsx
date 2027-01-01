@@ -14,6 +14,10 @@ export function RunLoad({ run }: { run: Run }) {
     const step = run.steps.find((item) => item.id === stepId);
     return step ? stepPlace(step) : stepId;
   };
+  return <ContainerLoadSection load={load} place={place} />;
+}
+
+export function ContainerLoadSection({ load, place }: { load: Load; place: (stepId: string) => string }) {
   return (
     <section aria-label="Container load" className="space-y-3">
       <div className="flex items-center gap-1">
@@ -36,13 +40,16 @@ function CurrentLoad({ ceiling, current, place }: { ceiling: Load['ceiling']; cu
     <div>
       <dl className="grid grid-cols-2 gap-x-4">
         {loadResources.map((resource) => {
-          const share = loadShare(current[resource], ceiling[resource]);
+          const value = current[resource];
+          const share = value === null ? null : loadShare(value, ceiling[resource]);
           return (
             <div key={resource} className="min-w-0">
               <dt className="text-style-overline">{NAMES[resource]} now</dt>
               <dd className="mt-0.5 text-style-body tabular-nums">
-                {formatLoad(resource, current[resource], ceiling)}
-                <Meter className="mt-1" value={Math.round(share)} label={`${NAMES[resource]} now`} tone={usageTone(share)} />
+                {formatLoad(resource, value, ceiling)}
+                {share !== null && (
+                  <Meter className="mt-1" value={Math.round(share)} label={`${NAMES[resource]} now`} tone={usageTone(share)} />
+                )}
               </dd>
             </div>
           );
@@ -63,8 +70,8 @@ function PeakLoad({ load, place }: { load: Load; place: (stepId: string) => stri
             <dt className="text-style-overline">Peak {resource === 'cpu' ? 'CPU' : 'memory'}</dt>
             <dd className="mt-0.5 text-style-body tabular-nums">
               {formatLoad(resource, value, load.ceiling)}
-              <span className="block text-style-caption break-words">{place(stepId)}</span>
-              {isNearCeiling(value, load.ceiling[resource]) && (
+              {stepId !== null && <span className="block text-style-caption break-words">{place(stepId)}</span>}
+              {value !== null && isNearCeiling(value, load.ceiling[resource]) && (
                 <span className="mt-0.5 flex items-center gap-1 text-style-caption text-attention-text">
                   <TriangleAlert size={14} aria-hidden className="shrink-0" />
                   Near the ceiling

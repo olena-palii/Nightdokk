@@ -4,6 +4,7 @@ import { STATE_LABEL } from '@/domain/orchestratorRuns';
 import type { RunDetail, RunStep } from '@/domain/runDetails';
 import { STEP_STATE, stepTime } from '@/domain/stepTimes';
 import { Fact } from '@/features/agents/Fact';
+import { OpenedRunLoad } from '@/features/run-load/OpenedRunLoad';
 import { lookOf, quotaLook, StepsChart, type ChartStep } from '@/features/run-timeline/StepsChart';
 import { EmptyState, useNow } from '@/ui';
 
@@ -46,6 +47,7 @@ export function OpenedRunEffort({ run, steps }: { run: RunDetail; steps: readonl
         <Fact label="Elapsed">{elapsed}</Fact>
         <Fact label="Tokens">{tokens}</Fact>
       </dl>
+      <OpenedRunLoad steps={steps} />
       {rows.length > 0 ? (
         <StepsChart steps={rows} span={span} total={`${elapsed} · ${tokens} tokens`} />
       ) : (
