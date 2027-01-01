@@ -181,7 +181,7 @@ describe('the limits and the node in the product footer', () => {
   ])('does not call the node online when %s', async (_, happen) => {
     await open();
     happen();
-    await seconds(10);
+    await seconds(12);
 
     expect(footer()).toHaveTextContent('Unknown');
     expect(footer()).not.toHaveTextContent('Online');

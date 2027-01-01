@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, ApiError } from '@/api/client';
+import { api, ApiError, NoAnswerError } from '@/api/client';
 import {
   afterAnswer,
   afterLeaving,
@@ -7,6 +7,7 @@ import {
   afterPressAnswer,
   afterRefusal,
   afterSilence,
+  goesOn,
   isStarting,
   needsReload,
   NOTHING_READ,
@@ -39,6 +40,7 @@ export function useApiInstallation(shown: boolean, version: UpdatesStore['versio
   const [lastRead, setLastRead] = useState<Installation | null>(null);
   const source = useRef<FreshData | null>(null);
   const presses = useRef(0);
+  const watched = shown || isStarting(reading) || goesOn(viewOf(reading));
 
   useEffect(() => {
     if (version.status !== 'ready') return;
@@ -55,14 +57,14 @@ export function useApiInstallation(shown: boolean, version: UpdatesStore['versio
   }, []);
 
   useEffect(() => {
-    if (!shown) return undefined;
+    if (!watched) return undefined;
     const fresh = keepFresh({
       read: api.installation,
       everyMs: POLL_MS,
       onData: show,
       onProblem: (error) => {
         const reason = error instanceof Error ? error.message : String(error);
-        setReading((last) => (error instanceof ApiError ? afterRefusal(last, reason) : afterSilence(last, reason)));
+        setReading((last) => (error instanceof NoAnswerError ? afterSilence(last, reason) : afterRefusal(last, reason)));
       },
     });
     source.current = fresh;
@@ -71,7 +73,7 @@ export function useApiInstallation(shown: boolean, version: UpdatesStore['versio
       source.current = null;
       setReading(afterLeaving);
     };
-  }, [shown, show]);
+  }, [watched, show]);
 
   const startUpdate = useCallback(async () => {
     const press = ++presses.current;

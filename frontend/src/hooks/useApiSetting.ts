@@ -1,24 +1,29 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { NoAnswerError } from '@/api/client';
 import type { SavedSetting } from '@/store/savedSetting';
+import { keepFresh, type FreshData } from './keepFresh';
 
-export function useApiSetting<T>(load: () => Promise<T>) {
+export function useApiSetting<T>(load: (signal: AbortSignal) => Promise<T>) {
   const [setting, setSetting] = useState<SavedSetting<T>>({ status: 'loading' });
+  const reading = useRef<FreshData | null>(null);
 
   useEffect(() => {
-    let left = false;
-    load().then(
-      (value) => {
-        if (!left) setSetting({ status: 'ready', value });
+    const fresh = keepFresh({
+      read: load,
+      everyMs: null,
+      onData: (value) => setSetting({ status: 'ready', value }),
+      onProblem: (error) => {
+        if (error instanceof NoAnswerError) return;
+        setSetting({ status: 'unavailable', reason: error instanceof Error ? error.message : String(error) });
       },
-      (error: unknown) => {
-        if (!left) setSetting({ status: 'unavailable', reason: error instanceof Error ? error.message : String(error) });
-      },
-    );
-    return () => {
-      left = true;
-    };
+    });
+    reading.current = fresh;
+    return fresh.stop;
   }, [load]);
 
-  const changed = useCallback((value: T) => setSetting({ status: 'ready', value }), []);
+  const changed = useCallback((value: T) => {
+    setSetting({ status: 'ready', value });
+    reading.current?.readAgain();
+  }, []);
   return [setting, changed] as const;
 }

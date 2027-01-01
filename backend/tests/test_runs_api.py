@@ -425,9 +425,6 @@ def test_a_run_keeps_its_stage_across_a_restart_and_a_new_commit_resets_it(
     assert (run["state"], run["question"], run["reason"]) == ("running", None, None)
     assert _stage(tmp_path, run_id) == ("checks", "checks")
 
-    _pass_checks_and_review(database, run_id, head)
-    assert _stage(tmp_path, run_id) == ("review", "review")
-
     runs = SqliteOrchestratorRepository(database)
     runs.record_head(UUID(run_id), "f" * 40, handed_over=False)
     assert _stage(tmp_path, run_id) == ("work", "work")
@@ -435,6 +432,10 @@ def test_a_run_keeps_its_stage_across_a_restart_and_a_new_commit_resets_it(
     runs.record_head(UUID(run_id), "f" * 40, handed_over=True)
     runs.record_head(UUID(run_id), "f" * 40, handed_over=False)
     assert _stage(tmp_path, run_id) == ("checks", "checks")
+
+    _pass_checks_and_review(database, run_id, head)
+    with TestClient(_committing_app(tmp_path)) as client:
+        _settled(client, {"Finish": "waiting_input"}, {"Finish": "review"})
 
 
 def test_a_run_whose_step_asks_is_waiting_for_you_with_the_question_to_answer(
@@ -457,7 +458,8 @@ def test_a_run_whose_step_asks_is_waiting_for_you_with_the_question_to_answer(
         f"/api/sessions/{step['id']}/reply", data={"question": question["id"], "text": "yes"}
     )
     assert answered.status_code == 200, answered.text
-    (finished,) = _settled(client, {"Ask": "waiting_input"}, {"Ask": "agent_review"})
+    (finished,) = _settled(client, {"Ask": "waiting_input"}, {"Ask": "review"})
+    assert finished["skipped_stages"] == ["agent_review"]
     assert finished["question"] is None
     assert finished["approval"] == {"session_id": step["id"]}
 

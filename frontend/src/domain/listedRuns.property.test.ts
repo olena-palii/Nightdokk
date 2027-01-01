@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
 import {
+  isReadyForYou,
   listedSignal,
   listedStages,
   listedStatus,
@@ -12,8 +13,10 @@ import {
   shortId,
   shownState,
   tokensOf,
+  workLabel,
 } from './listedRuns';
-import { RUN_STAGES, STATE_LABEL, type ListedRun, type ListedState } from './orchestratorRuns';
+import { READY_LABEL, RUN_STAGES, STATE_LABEL, type ListedRun, type ListedState, type RunStageId } from './orchestratorRuns';
+import type { RunStep } from './runDetails';
 
 const states = Object.keys(STATE_LABEL) as ListedState[];
 const instant = fc
@@ -33,21 +36,22 @@ const listedRun: fc.Arbitrary<ListedRun> = fc.record({
     ),
   ),
   stage: fc.constantFrom(...RUN_STAGES),
-  approval: fc.constant(null),
+  skipped_stages: fc.subarray(['checks', 'agent_review'] as const),
+  approval: maybe(fc.record({ session_id: fc.uuid() })),
   question: maybe(fc.record({ session_id: fc.uuid(), id: fc.nat(), prompt: fc.string({ minLength: 1 }) })),
-  current_step_id: maybe(fc.string({ minLength: 1 })),
   usage: fc.record({ input_tokens: fc.nat(), output_tokens: fc.nat() }),
   created_at: instant,
   started_at: maybe(instant),
   finished_at: maybe(instant),
   updated_at: instant,
 });
+const skips = (run: ListedRun, id: RunStageId) => run.skipped_stages.includes(id);
 const runs = fc.uniqueArray(listedRun, { selector: (run) => run.id });
 
 it('shows every run on exactly one tab', () => {
   fc.assert(
     fc.property(runs, (all) => {
-      const shown = (['requests', 'orchestrators', 'done'] as const).flatMap((tab) => runsOnTab(all, tab));
+      const shown = (['requests', 'ready', 'orchestrators', 'done'] as const).flatMap((tab) => runsOnTab(all, tab));
       expect(shown.map((run) => run.id).sort()).toEqual(all.map((run) => run.id).sort());
     }),
   );
@@ -66,10 +70,12 @@ it('always says something about a run, and shows no stage as passed after the cu
     fc.property(listedRun, (run) => {
       const { lead, text } = listedStatus(run);
       expect(`${lead ?? ''}${text}`).not.toBe('');
-      expect(listedSignal(run).label).toBe(STATE_LABEL[shownState(run)]);
-      expect(listedTab({ state: shownState(run) })).toBe(listedTab(run));
+      expect(listedSignal(run).label).toBe(isReadyForYou(run) ? READY_LABEL : STATE_LABEL[shownState(run)]);
+      expect(listedTab({ ...run, state: shownState(run) })).toBe(listedTab(run));
       const current = RUN_STAGES.indexOf(run.stage);
-      expect(listedStages(run).map(({ state }) => state === 'done')).toEqual(RUN_STAGES.map((_, index) => index < current));
+      const passed = listedStages(run).map(({ state }) => state === 'done');
+      const isOver = run.state === 'completed' && run.stage === 'review';
+      expect(passed).toEqual(RUN_STAGES.map((id, index) => (index < current ? !skips(run, id) : index === current && isOver)));
     }),
   );
 });
@@ -95,11 +101,21 @@ it('names the day of the moment in local time', () => {
   );
 });
 
-it('marks trouble exactly on a run that failed, waits for you or is held up', () => {
+it('marks trouble exactly on a run that failed, asks you or is held up', () => {
   fc.assert(
     fc.property(listedRun, (run) => {
-      const troubled = ['failed', 'waiting_input', 'paused_limit'].includes(shownState(run));
+      const troubled = !isReadyForYou(run) && ['failed', 'waiting_input', 'paused_limit'].includes(shownState(run));
       expect(listedTrouble(run, []) !== null).toBe(troubled);
+    }),
+  );
+});
+
+it('gives every session of a run a name of its own, without the name of its step', () => {
+  fc.assert(
+    fc.property(fc.array(fc.string().map((step_id) => ({ step_id }) as RunStep)), (steps) => {
+      const labels = steps.map((_, index) => workLabel(steps, index));
+      expect(new Set(labels).size).toBe(steps.length);
+      expect(labels.every((label) => /^Work( \d+)?$/.test(label))).toBe(true);
     }),
   );
 });
