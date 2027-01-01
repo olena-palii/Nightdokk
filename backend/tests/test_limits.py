@@ -121,6 +121,44 @@ def test_nothing_is_asked_while_podman_does_not_answer(world: Limits) -> None:
     assert len(asker.asked) == 1
 
 
+def test_podman_is_checked_on_the_thread_of_the_question(world: Limits) -> None:
+    asker = FakeLimitAsker()
+    world.node.available = False
+    world.reader(asker, "claude").tick()
+    world.node.available = True
+    run_jobs(world.service)
+    assert len(asker.asked) == 1
+
+
+def test_a_window_the_provider_no_longer_reports_is_forgotten(world: Limits) -> None:
+    refusal = LimitWindow(
+        provider="claude",
+        account_id="default",
+        window_kind="5h",
+        remaining_pct=0.0,
+        resets_at=NOW + timedelta(hours=2),
+        source="rate_limit_signal",
+        updated_at=NOW,
+    )
+    other = refusal.validated_copy(provider="codex", source="provider_telemetry")
+    used_up = other.validated_copy(provider="claude", window_kind="7d")
+    for window in (refusal, other, used_up):
+        world.stored.upsert_limit(window)
+    world.clock.offset += timedelta(minutes=1)
+
+    class Failing(FakeLimitAsker):
+        def ask_limits(self, request: LimitRequest) -> tuple[LimitReading, ...]:
+            raise RuntimeError("no answer")
+
+    world.reader(Failing(), "claude").tick()
+    run_jobs(world.service)
+    assert world.stored.list_limits() == [refusal, used_up, other]
+
+    world.reader(FakeLimitAsker(), "claude").tick()
+    run_jobs(world.service)
+    assert world.stored.list_limits() == [refusal, other]
+
+
 def test_a_question_that_takes_long_is_not_asked_twice(world: Limits) -> None:
     asker = FakeLimitAsker()
     reader = world.reader(asker, "claude")

@@ -15,7 +15,6 @@ from nightdokk.core.models import (
     ConfigSnapshot,
     DomainEvent,
     DomainEventKind,
-    LimitWindow,
     NetworkBlockedPayload,
     Node,
     OrchestratorRun,
@@ -299,12 +298,6 @@ class RunRepositoryPort(Protocol):
     def list_run_records(self, query: RunQuery) -> RunRecords: ...
 
     def get_run_records(self, run_id: UUID) -> RunRecords: ...
-
-
-class LimitRepositoryPort(Protocol):
-    def upsert_limit(self, window: LimitWindow) -> None: ...
-
-    def list_limits(self) -> list[LimitWindow]: ...
 
 
 class ArtifactRepositoryPort(Protocol):

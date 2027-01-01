@@ -37,6 +37,7 @@ class _Windows(BaseModel):
 
 
 class _Usage(BaseModel):
+    rate_limits_available: bool
     rate_limits: _Windows | None = None
 
 
@@ -64,9 +65,12 @@ def _read_answer(line: str) -> tuple[LimitReading, ...] | None:
         return None
     if reply.request_id != _REQUEST_ID:
         return None
-    if reply.response is None or reply.response.rate_limits is None:
+    usage = reply.response
+    if usage is not None and not usage.rate_limits_available:
         return ()
-    windows = reply.response.rate_limits
+    if usage is None or usage.rate_limits is None:
+        raise RuntimeError(f"Claude could not read its usage limits: {line.strip()}")
+    windows = usage.rate_limits
     return (*_reading("5h", windows.five_hour), *_reading("7d", windows.seven_day))
 
 

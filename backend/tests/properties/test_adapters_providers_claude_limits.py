@@ -1,6 +1,7 @@
 import json
 from datetime import UTC, datetime
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -52,7 +53,20 @@ def test_other_output_is_never_taken_for_an_answer(line: str) -> None:
 def test_an_account_without_these_limits_gives_an_empty_answer() -> None:
     assert QUESTION.read_answer(_answer(None)) == ()
     assert QUESTION.read_answer(_answer({"five_hour": None, "seven_day": {}})) == ()
-    assert QUESTION.read_answer(_answer(None, subtype="error", response=None)) == ()
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        {"subtype": "error", "response": None},
+        {"response": {"rate_limits_available": True, "rate_limits": None}},
+    ],
+)
+def test_limits_that_could_not_be_read_are_a_failure_not_an_empty_answer(
+    reply: dict[str, object],
+) -> None:
+    with pytest.raises(RuntimeError, match="could not read"):
+        QUESTION.read_answer(_answer(None, **reply))
 
 
 def test_an_answer_to_another_request_is_skipped() -> None:
