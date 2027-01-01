@@ -1,5 +1,6 @@
 import re
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
 
@@ -89,13 +90,6 @@ def _while_unfinished(reading: PullRequestReading, waited: timedelta) -> Judgeme
     return Judgement(verdict=Verdict.WAITING, checks=_unfinished(reading))
 
 
-_TIMED = (Verdict.OTHER_HEAD, Verdict.NO_CHECKS, Verdict.SILENT, Verdict.WAITING)
-
-
-def waits_since(before: Judgement | None, since: datetime, now: datetime) -> datetime:
-    return since if before is None or before.verdict in _TIMED else now
-
-
 def judge(reading: PullRequestReading, commit: CommitSha, waited: timedelta) -> Judgement:
     judgement = _judge(reading, commit, waited)
     if reading.head != commit:
@@ -142,3 +136,24 @@ def failed_log(failed: Sequence[tuple[CheckResult, str]]) -> str:
         f"{_failed_part(log, limit) or 'Its log is not available.'}"
         for check, log in failed
     )
+
+
+_LATE = (Verdict.OTHER_HEAD, Verdict.NO_CHECKS, Verdict.SILENT)
+
+
+@dataclass(frozen=True)
+class Wait:
+    commit: CommitSha
+    since: datetime
+    judgement: Judgement | None
+
+
+def judge_wait(
+    reading: PullRequestReading, wait: Wait, now: datetime
+) -> tuple[Judgement, datetime]:
+    judgement = judge(reading, wait.commit, now - wait.since)
+    before = Verdict.WAITING if wait.judgement is None else wait.judgement.verdict
+    is_still_late = before in _LATE and before == judgement.verdict
+    if before == Verdict.WAITING or is_still_late:
+        return judgement, wait.since
+    return judge(reading, wait.commit, timedelta()), now
