@@ -128,7 +128,7 @@ describe('the runs on the Agents page', () => {
     fireEvent.click(submit());
     await act(() => vi.advanceTimersByTimeAsync(0));
     await act(() => vi.advanceTimersByTimeAsync(0));
-    expect(start).toHaveBeenLastCalledWith(task, []);
+    expect(start).toHaveBeenLastCalledWith(task, [], expect.any(String));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(window.location.hash).toBe('#/agents/orchestrators/44444444-dddd/chat');
     expect(screen.getByRole('heading', { level: 2, name: 'Sort the projects' })).toBeInTheDocument();

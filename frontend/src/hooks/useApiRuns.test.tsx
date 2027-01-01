@@ -26,7 +26,7 @@ describe('useApiRuns', () => {
     const { result } = renderHook(() => useApiRuns());
     await act(async () => {});
     await act(() => result.current.start('Fix it', ['a']));
-    expect(startRun).toHaveBeenCalledWith('Fix it', ['a']);
+    expect(startRun).toHaveBeenCalledWith('Fix it', ['a'], expect.any(String));
     expect(result.current.runs.map(({ id }) => id)).toEqual(['new', 'old']);
     expect(runs).toHaveBeenCalledTimes(2);
   });

@@ -1,3 +1,6 @@
+from dataclasses import dataclass
+from uuid import UUID
+
 from nightdokk.core.orchestrator import OrchestratorDefaults, OrchestratorSpec, OrchestratorStep
 
 MAX_TASK = 20_000
@@ -13,6 +16,15 @@ _INSTRUCTIONS = (
     "rebase or reset commits from before this session. Only instructions after the task about "
     "work that was not accepted may tell you to do so."
 )
+
+
+@dataclass(frozen=True)
+class NewRun:
+    id: UUID | None = None
+    tags: tuple[str, ...] = ()
+
+
+UNNAMED = NewRun()
 
 
 def normalize_tags(tags: list[str]) -> tuple[str, ...]:
