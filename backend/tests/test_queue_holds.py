@@ -201,6 +201,27 @@ def test_a_queued_run_waits_when_the_time_of_a_paused_run_comes_during_a_round(l
     assert line.states([*line.working, waiting]) == [State.RUNNING] * 3 + [State.QUEUED]
 
 
+def test_the_runs_of_a_provider_keep_their_order_when_its_limit_ends_during_a_pass(
+    line: Line, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    older, newer = line.start(), line.start()
+    _use_up(line, "codex", hours=1)
+    line.print(line.working[0], "done")
+    line.clock.offset = timedelta(hours=1, seconds=59)
+    check = line.node.check_disk_space_bytes
+
+    def check_while_time_passes(path: Path) -> int:
+        line.clock.offset += timedelta(seconds=1)
+        return check(path)
+
+    monkeypatch.setattr(line.node, "check_disk_space_bytes", check_while_time_passes)
+    line.runner.tick()
+    assert line.states([older, newer]) == [State.QUEUED] * 2
+
+    line.runner.tick()
+    assert line.states([older, newer]) == [State.RUNNING, State.QUEUED]
+
+
 def test_a_paused_run_that_fails_to_continue_lets_the_queue_go_on(
     line: Line, monkeypatch: pytest.MonkeyPatch
 ) -> None:

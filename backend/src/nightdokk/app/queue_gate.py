@@ -1,3 +1,6 @@
+from collections.abc import Callable
+from functools import partial
+
 from nightdokk.app.session_host import SessionHost
 from nightdokk.core.orchestrator import OrchestratorSpec
 from nightdokk.core.ports import LimitRepositoryPort, SessionRepositoryPort
@@ -20,11 +23,14 @@ class QueueGate:
         self._limits = limits
         self._image = image
 
-    def provider_holds(self, provider: str) -> tuple[QueueHold, ...]:
+    def limits_now(self) -> Callable[[str], QueueHold | None]:
         running = self._sessions.list_sessions(state=SessionState.RUNNING)
-        sessions = (*running, *self._sessions.list_resumable_sessions())
-        hold = limit_hold(provider, self._limits.list_limits(), sessions, self._clock.now())
-        return () if hold is None else (hold,)
+        return partial(
+            limit_hold,
+            windows=self._limits.list_limits(),
+            sessions=(*running, *self._sessions.list_resumable_sessions()),
+            now=self._clock.now(),
+        )
 
     def computer_holds(self) -> tuple[QueueHold, ...]:
         holds: list[QueueHold] = []
@@ -43,12 +49,14 @@ class QueueRound:
     def __init__(self, gate: QueueGate) -> None:
         self.holds: list[QueueHold] = []
         self._gate = gate
+        self._limit_of = gate.limits_now()
         self._computer: tuple[QueueHold, ...] | None = None
 
     def is_held(self, spec: OrchestratorSpec) -> bool:
         provider = spec.steps[0].provider or spec.defaults.provider or ""
-        found = self._gate.provider_holds(provider)
-        if self._computer is None or not (found or self._computer):
+        limit = self._limit_of(provider)
+        if self._computer is None or not (limit or self._computer):
             self._computer = self._gate.computer_holds()
-        self.holds.extend((*self._computer, *found))
-        return bool(self._computer or found)
+        found = self._computer if limit is None else (*self._computer, limit)
+        self.holds.extend(found)
+        return bool(found)

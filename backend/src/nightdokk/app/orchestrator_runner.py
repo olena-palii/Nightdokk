@@ -208,6 +208,9 @@ class OrchestratorRunner:
                 self._state(run, OrchestratorRunState.RUNNING, run.current_step_id)
 
     def _start_queued(self) -> None:
+        if not self._runs.list_queued_runs():
+            self.queue_holds = ()
+            return
         round_ = QueueRound(self._gate)
         try:
             self._launch_queued(round_)
