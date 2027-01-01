@@ -104,7 +104,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }),
-  themeSettings: () => request<Get<'/api/settings/theme'>>('/api/settings/theme'),
+  themeSettings: (signal?: AbortSignal) => request<Get<'/api/settings/theme'>>('/api/settings/theme', { signal }),
   changeThemeSettings: (body: ThemeSettings) =>
     request<Put<'/api/settings/theme'>>('/api/settings/theme', {
       method: 'PUT',

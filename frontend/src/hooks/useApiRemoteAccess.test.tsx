@@ -49,14 +49,15 @@ describe('useApiRemoteAccess', () => {
     expect(result.current.enabled).toBe(true);
   });
 
-  it('is unavailable when Nightdokk does not answer for eight seconds, and ready again after an answer', async () => {
+  it('is unavailable when Nightdokk does not answer for eight seconds and then not when asked, and ready again after an answer', async () => {
+    vi.spyOn(api, 'health').mockImplementation(noAnswer);
     vi.spyOn(api, 'remoteAccess').mockImplementationOnce(noAnswer).mockImplementationOnce(noAnswer).mockResolvedValue(ON);
     const { result } = renderHook(() => useApiRemoteAccess());
-    await act(() => vi.advanceTimersByTimeAsync(7_999));
+    await act(() => vi.advanceTimersByTimeAsync(9_999));
     expect(result.current.status).toBe('loading');
     await act(() => vi.advanceTimersByTimeAsync(1));
     expect(result.current.status).toBe('unavailable');
-    await act(() => vi.advanceTimersByTimeAsync(8_000));
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
     expect(result.current).toMatchObject({ status: 'ready', enabled: true });
   });
 });

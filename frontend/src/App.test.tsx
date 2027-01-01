@@ -275,6 +275,54 @@ describe('the product Settings page', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('says so when only the version is not answered, while Nightdokk itself answers', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    window.location.hash = '#/settings/update';
+    render(<App />);
+    expect(await screen.findByText('Up to date')).toBeInTheDocument();
+    const answering = globalThis.fetch;
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+      url === '/api/updates' ? Promise.reject(new TypeError('Load failed')) : answering(url, init),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(screen.getByText('The version is unavailable: The answer took too long or was cut off')).toBeInTheDocument();
+    expect(screen.queryByText('Up to date')).not.toBeInTheDocument();
+    expect(screen.queryByRole('note', { name: 'Connection' })).not.toBeInTheDocument();
+  });
+
+  it('shows what to do at the computer also when the version was never answered', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    window.location.hash = '#/settings/update';
+    settings['/api/updates/installation'] = { ...notStarted, phase: 'done', start_again: true };
+    const answering = globalThis.fetch;
+    let isDown = false;
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+      isDown || url === '/api/updates' ? Promise.reject(new TypeError('Load failed')) : answering(url, init),
+    );
+    render(<App />);
+    expect(await screen.findByText(/Stop Nightdokk and run npm start/)).toBeInTheDocument();
+    isDown = true;
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(screen.getByRole('note', { name: 'Connection' })).toBeInTheDocument();
+    expect(screen.getByText(/Stop Nightdokk and run npm start/)).toBeInTheDocument();
+  });
+
+  it('reads the default theme again once Nightdokk answers', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    window.location.hash = '#/settings/general';
+    const answering = globalThis.fetch;
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Load failed')));
+    render(<App />);
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(screen.queryByText(/The default theme is unavailable/)).not.toBeInTheDocument();
+    vi.stubGlobal('fetch', answering);
+    const read = vi.fn(answering);
+    vi.stubGlobal('fetch', read);
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    expect(read.mock.calls.map(([url]) => url)).toContain('/api/settings/theme');
+    expect(screen.queryByText(/The default theme is unavailable/)).not.toBeInTheDocument();
+  });
+
   describe('the button that updates Nightdokk', () => {
     const reload = vi.fn();
     const answers = (installation: object) => {
@@ -433,7 +481,7 @@ describe('the product Settings page', () => {
       let accept = () => {};
       vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
         if (init?.method === 'POST') return new Promise((resolve) => (accept = () => void reply(notStarted, 202).then(resolve)));
-        return url.endsWith('/installation') ? Promise.reject(new TypeError('Failed to fetch')) : answering(url, init);
+        return /installation$|health$/.test(url) ? Promise.reject(new TypeError('Failed to fetch')) : answering(url, init);
       });
       await press();
       await act(async () => {
@@ -762,6 +810,17 @@ describe('the product Settings page', () => {
       expect(screen.queryByText(hint)).not.toBeInTheDocument();
       expect(screen.queryByRole('note', { name: 'Connection' })).not.toBeInTheDocument();
       expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('does not call a later silence a restart when the update failed while another page was open', async () => {
+      await answers({ phase: 'preparing', step: 'downloading' });
+      act(() => {
+        window.location.hash = '#/inbox';
+      });
+      await answers({ phase: 'failed', problem: 'The disk is full' });
+      vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Load failed')));
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(screen.getByRole('note', { name: 'Connection' })).toHaveTextContent('Nightdokk is restarting or stopped.');
     });
 
     it('reloads on any page once another version answers after a restart', async () => {
