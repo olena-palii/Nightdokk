@@ -342,7 +342,8 @@ export const pageStates: PageState[] = [
     closesOnResize: true,
   },
   { name: 'Statistics, profiles', route: 'statistics/profiles' },
-  { name: 'Statistics, history', route: 'statistics/history' },
+  { name: 'Project history', route: 'history' },
+  { name: 'Project history, what was wrong', route: 'history', open: press(/^Rollback Show the queue/), modal: true },
   { name: 'Statistics, reviews', route: 'statistics/reviews' },
   { name: 'Statistics, review cost', route: 'statistics/reviews/cost' },
   {

@@ -8,14 +8,7 @@ import { StatisticsView } from './StatisticsView';
 
 function OpenTab({ first }: { first: StatisticsTab }) {
   const [open, setOpen] = useState<{ tab: StatisticsTab; part: ReviewsPart }>({ tab: first, part: 'findings' });
-  return (
-    <StatisticsView
-      tab={open.tab}
-      reviewsPart={open.part}
-      onTabChange={(tab, part = 'findings') => setOpen({ tab, part })}
-      onOpenRun={() => {}}
-    />
-  );
+  return <StatisticsView tab={open.tab} reviewsPart={open.part} onTabChange={(tab, part = 'findings') => setOpen({ tab, part })} />;
 }
 
 function renderStatistics(first: StatisticsTab) {

@@ -8,6 +8,7 @@ const MAP_ENTRIES: Record<string, WorkspacePage> = {
   Home: 'home',
   Projects: 'projects',
   'Project docs': 'docs',
+  'Project history': 'history',
   Agents: 'agents',
   Sessions: 'sessions',
   Managers: 'managers',

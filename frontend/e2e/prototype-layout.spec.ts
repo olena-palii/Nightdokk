@@ -78,7 +78,7 @@ const TOP_LEVEL_ROUTES = [
   '#/library',
   '#/issues/issues',
   '#/issues/tags',
-  '#/statistics/history',
+  '#/history',
   '#/experiments',
   '#/settings',
 ] as const;
@@ -121,7 +121,7 @@ for (const { width, height } of [phone, tabletPortrait, laptop]) {
   }
 }
 
-for (const hash of ['#/sessions/active', '#/boards', '#/statistics/history']) {
+for (const hash of ['#/sessions/active', '#/boards', '#/history']) {
   test(`the open Map is the top element at every point of its box on ${hash}`, async ({ page }) => {
     await page.setViewportSize(laptop);
     await page.goto(`/prototype.html${hash}`);
@@ -149,7 +149,8 @@ for (const hash of ['#/sessions/active', '#/boards', '#/statistics/history']) {
 
 for (const { hash, tabs } of [
   { hash: '#/library', tabs: null },
-  { hash: '#/statistics/history', tabs: 'Statistics sections' },
+  { hash: '#/history', tabs: null },
+  { hash: '#/statistics/profiles', tabs: 'Statistics sections' },
 ]) {
   test(`the page title and its tabs keep their place while ${hash} scrolls`, async ({ page }) => {
     await page.setViewportSize(phone);

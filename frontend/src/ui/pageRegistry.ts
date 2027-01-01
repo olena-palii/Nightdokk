@@ -16,6 +16,7 @@ export const WORKSPACE_PAGES = [
   'notes',
   'designs',
   'docs',
+  'history',
   'settings',
 ] as const;
 
