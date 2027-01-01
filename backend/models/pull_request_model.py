@@ -5,6 +5,7 @@ from enum import StrEnum
 from typing import NamedTuple
 
 ENDED = frozenset({"closed", "merged"})
+GOES_ON = frozenset({"working", "waiting", "shown"})
 
 
 class Protection(StrEnum):
@@ -14,6 +15,14 @@ class Protection(StrEnum):
     NEVER_FORCES = "a push never replaces a commit that the new one does not contain"
     CLOSES_AFTER_CANCEL = "a cancelled run is looked at until its pull request is closed"
     TRIES_AGAIN = "what failed is tried again"
+    KNOWS_THE_COMMIT = "what the checks said counts only for the commit they ran on"
+    KEEPS_READING = "an open pull request is read as long as its run goes on"
+
+
+class Read(NamedTuple):
+    commit: int
+    pull_request: str
+    checks: str
 
 
 class State(NamedTuple):
@@ -32,6 +41,11 @@ class State(NamedTuple):
     opened: int = 0
     stranger: bool = False
     gave_up: bool = False
+    checks: str = "none"
+    passed: frozenset[int] = frozenset()
+    read: Read | None = None
+    verdict: str = "none"
+    checked_again: bool = False
     failures: int = 0
     restarts: int = 0
     owner_acts: int = 1
@@ -54,24 +68,60 @@ class Model:
         yield from self._owner(s)
         yield from self.by_itself(s)
         if s.restarts:
-            restarted = s._replace(step="idle", found="none", restarts=s.restarts - 1)
+            restarted = s._replace(step="idle", found="none", read=None, restarts=s.restarts - 1)
             yield Step("Nightdokk restarts", restarted)
 
     def _run(self, s: State) -> Iterator[Step]:
         if s.run == "working" and s.wanted < 2:
             handed = s._replace(run="waiting", wanted=s.wanted + 1)
+            if self.has(Protection.KNOWS_THE_COMMIT):
+                handed = handed._replace(verdict="none")
             yield Step("the agent hands over a commit", handed)
-        if s.run == "waiting" and s.saved_commit == s.wanted and s.wanted < 2:
-            yield Step("a check fails, and the run goes back", s._replace(run="working"))
+        if s.run in {"waiting", "shown"} and s.verdict == "failed" and s.wanted < 2:
+            yield Step("the checks failed, and the run goes back", s._replace(run="working"))
+        if s.run == "shown" and s.wanted < 2:
+            yield Step("the shown work no longer fits main", s._replace(run="working"))
 
     def by_itself(self, s: State) -> Iterator[Step]:
-        if s.run == "waiting" and s.saved in ENDED:
+        if s.run in GOES_ON and s.saved in ENDED:
             over = "cancelled" if s.saved == "closed" else "completed"
             yield Step("the run follows its pull request", s._replace(run=over))
+        elif s.run == "waiting" and s.saved_commit == s.wanted and s.verdict == "passed":
+            yield Step("the run is shown to you", s._replace(run="shown"))
+        if s.pull_request == "open" and s.checks == "none":
+            passed = s.passed if s.branch_is_foreign else s.passed | {s.branch}
+            yield Step("the checks pass", s._replace(checks="passed", passed=passed))
+            yield Step("a check fails", s._replace(checks="failed"))
         yield from self._publisher(s)
+        yield from self._reader(s)
+
+    def _reader(self, s: State) -> Iterator[Step]:
+        if s.read is not None:
+            yield Step("the reader saves what it read", self._judged(s, s.read))
+            if s.failures:
+                failed = s._replace(read=None, failures=s.failures - 1)
+                yield Step("the reader fails", failed)
+            return
+        is_listed = s.run in GOES_ON and s.saved == "open" and s.saved_commit == s.wanted
+        if not is_listed or (s.run == "shown" and not self.has(Protection.KEEPS_READING)):
+            return
+        checks = "none" if s.branch_is_foreign else s.checks
+        if s.pull_request in ENDED or checks not in {"none", s.verdict}:
+            read = Read(s.wanted, s.pull_request, checks)
+            yield Step("the reader reads the pull request", s._replace(read=read))
+
+    def _judged(self, s: State, read: Read) -> State:
+        done = s._replace(read=None)
+        if s.saved != "open":
+            return done
+        if read.commit != s.wanted and self.has(Protection.KNOWS_THE_COMMIT):
+            return done
+        if read.pull_request in ENDED:
+            return done._replace(saved=read.pull_request)
+        return done._replace(verdict=read.checks)
 
     def _owner(self, s: State) -> Iterator[Step]:
-        if s.run in {"working", "waiting"} and s.wanted:
+        if s.run in GOES_ON and s.wanted:
             yield Step("you cancel the run", s._replace(run="cancelled"))
         if not s.owner_acts:
             return
@@ -80,7 +130,11 @@ class Model:
             yield Step("you close the pull request", done._replace(pull_request="closed"))
             yield Step("you merge the pull request", done._replace(pull_request="merged"))
         if s.branch and not s.branch_is_foreign:
-            yield Step("you push a commit of yours", done._replace(branch_is_foreign=True))
+            pushed = done._replace(branch_is_foreign=True, checks="none")
+            yield Step("you push a commit of yours", pushed)
+        if s.checks == "passed" and not s.checked_again:
+            again = s._replace(checks="failed", checked_again=True)
+            yield Step("the same checks run again and fail", again)
         yield Step("a stranger uses the same branch name", done._replace(stranger=True))
 
     def _has_work(self, s: State) -> bool:
@@ -141,6 +195,8 @@ class Model:
             return
         lost = s.foreign_was_lost or s.branch_is_foreign
         pushed = s._replace(branch=s.wanted, branch_is_foreign=False, foreign_was_lost=lost)
+        if s.branch != s.wanted or s.branch_is_foreign:
+            pushed = pushed._replace(checks="none", checked_again=False)
         yield Step("it pushes the commit", pushed._replace(step=following))
         if s.failures:
             yield Step("it pushes, and the answer is lost", self._failed(pushed))
@@ -163,6 +219,8 @@ def broken_guarantees(s: State) -> Iterator[str]:
         yield "a run opened two pull requests"
     if s.foreign_was_lost:
         yield "a commit of the owner was replaced"
+    if s.run == "shown" and s.wanted not in s.passed:
+        yield "you are shown a commit whose checks never passed"
 
 
 def broken_when_nothing_moves(s: State) -> Iterator[str]:
@@ -171,6 +229,11 @@ def broken_when_nothing_moves(s: State) -> Iterator[str]:
     shown = s.pull_request != "none" and s.branch == s.wanted
     if s.run == "waiting" and not s.stuck and not shown:
         yield "a run waits for ever for its pull request"
+    if s.run in {"waiting", "shown"} and not s.stuck and s.pull_request in ENDED:
+        yield "a run does not notice how its pull request ended"
+    failed_later = s.checks == "failed" and not s.branch_is_foreign
+    if s.run == "shown" and failed_later and s.verdict != "failed":
+        yield "a run stays ready although its checks failed later"
 
 
 class Explored(NamedTuple):
