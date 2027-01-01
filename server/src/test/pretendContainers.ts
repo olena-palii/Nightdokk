@@ -70,6 +70,7 @@ export class PretendContainers {
       this.#isGone = true;
       throw new NodeUnavailableError();
     }
+    if (outcome === 'late') throw new NodeTimeoutError();
     const result = work();
     if (outcome === 'lost') throw new NodeTimeoutError();
     return result;

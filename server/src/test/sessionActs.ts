@@ -45,8 +45,11 @@ const cleanUp: Act = (world) =>
 
 async function stopOthers(world: SessionWorld, session: Session, needed: string | null): Promise<void> {
   if (needed === null) return world.containers.stopAll(session);
-  for (const { id, running } of await world.containers.ofSession(session)) {
-    if (running && id !== needed) await world.containers.stop(session, id);
+  const { containers } = world.podman.executors().of(session.node_id);
+  for (const { id, running, started } of await world.containers.ofSession(session)) {
+    if (id === needed) continue;
+    if (!started) await containers.discard(id);
+    else if (running) await world.containers.stop(session, id);
   }
 }
 
@@ -65,8 +68,13 @@ const ACTS = {
   'next try': (world) => world.stops.carryOut(world.session.id),
   cleanup: cleanUp,
   launch,
+  'another launch': launch,
 } as const satisfies Record<string, Act>;
 export type ActName = keyof typeof ACTS;
+export type Pair = [Situation, ActName, ActName];
+
+export const pairsOf = (before: Situation, names: readonly ActName[]): Pair[] =>
+  names.flatMap((first, index) => names.slice(index + 1).map((second): Pair => [before, first, second]));
 
 const isOver = ({ state, archived_at }: Session): boolean => state === 'cancelled' || archived_at !== null;
 
@@ -95,6 +103,8 @@ class Rules {
     const running = this.#world.podman.running(session.id);
     expect(this.#world.stops.waitingSessions(), 'an action waits for ever').not.toContain(session.id);
     expect(running, 'only the agent of a running session works').toEqual(session.state === 'running' ? [session.container_id] : []);
+    const neverStarted = [...this.#world.podman.all.values()].filter((each) => each.session === session.id && !each.started);
+    expect(neverStarted, 'no container is left that never started').toEqual([]);
     if (this.#wasArchiveAccepted) expect(session.archived_at, 'an accepted archive is carried out').not.toBeNull();
     else if (this.#wasCancelAccepted) expect(session.state, 'an accepted cancel wins').toBe('cancelled');
     else if (this.#wasEndSaved) expect(session.state, 'a saved end is shown').not.toBe(before);
@@ -118,7 +128,12 @@ async function tell(play: Play, world: SessionWorld, names: readonly ActName[], 
   const rules = new Rules(world);
   world.podman.pause = (label, arrives) => play.pause(label, arrives);
   const actions = Object.fromEntries(names.map((name) => [name, suppressed(ACTS[name], world)]));
-  await play.run(actions, { check: () => rules.atEveryStep(), restart: () => world.restart() });
+  const restart = () => {
+    world.restart();
+    rules.atEveryStep();
+    return { 'first try after the restart': suppressed(ACTS['next try'], world) };
+  };
+  await play.run(actions, { check: () => rules.atEveryStep(), restart });
   await settle(world);
   rules.atEveryStep();
   rules.inTheEnd(before);
