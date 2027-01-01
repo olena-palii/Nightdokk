@@ -676,15 +676,15 @@ A story in `server/stories/` is a list of steps: calls of the API, what the pret
 | `{ "at_once": [call, call] }` | Calls that overlap. Their answers are sorted by status, because either may win |
 | `{ "container": 1, "commits": "Subject", "says": ["id", "done"], "exits": 0 }` | The first container that was created commits, prints lines and ends. Checks are containers too. What a line means is in `FakeProvider` |
 | `{ "pass_seconds": 60 }` | Time passes in rounds of 10 seconds. In each, every background job runs once |
-| `{ "hold": "start" }`, `{ "let_go": "start" }` | Requests of this kind are sent, but do nothing until they are let go |
+| `{ "hold": "start" }`, `{ "let_go": "start" }` | Requests of this kind are sent, but do nothing until they are let go. A restart in between is refused |
 | `{ "next": "start", "gets": "no answer" }` | The next request does its work, but its answer is lost. With `"refused"` it does nothing |
 | `{ "podman": "gone" }`, `{ "podman": "back" }` | Podman does not answer |
 | `{ "restart": true }` | The server is killed and starts again. The containers keep running |
 
-After each step, both wait until nothing more can happen without the next one. No step sleeps. Ids, commits and times are replaced by their order of appearance, such as `<id 1>`, and the fields of an answer are sorted by name.
+After each step, both wait until nothing more can happen without the next one. No step sleeps. Ids and commits are replaced by their order of appearance, such as `<id 1>`, and times by the seconds since the story began, such as `<time +70s>`. The fields of an answer are sorted by name.
 
-- **Add a story:** write the file, run `npm run stories`, and read its result line by line: it is what the new server will have to do. Put a mistake into Python and see the story fail. If Python gives a random order, change the story.
-- **Take one off the waiting list:** `waiting.txt` names the stories that the new server cannot play yet, with the pieces of the plan that each needs. Delete the line, and the test plays the story on the server of `newServer.ts`. A story has to leave the list when all its pieces are finished, and it never comes back.
+- **Add a story:** write the file, run `npm run stories`, and read its result line by line: it is what the new server will have to do. Put a mistake into Python and see the story fail. If Python gives a random order, change the story: two runs need time between them, for example.
+- **Take one off the waiting list:** `waiting.txt` names the stories that the new server cannot play yet, with the pieces of the plan that each needs. Delete the line, and the test plays the story on the server of `newServer.ts`. A test fails when all pieces of a waiting story are finished. Only the review sees that a story came back, so never put one back.
 - **Differ on purpose:** a story with `differs` and a reason has a second result in `new-server/`, written by hand. The reason also has to be in `server/moved/wanted.md`.
 
 The Python part is deleted together with the Python server. The stories and their results stay.

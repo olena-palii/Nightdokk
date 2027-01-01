@@ -41,7 +41,7 @@ class Answer:
 
 
 def _body_of(response: httpx.Response) -> Json:
-    kind = response.headers["content-type"].split(";")[0]
+    kind = response.headers.get("content-type", "").split(";")[0]
     if kind == "text/event-stream":
         return events_of(response.text)
     return json.loads(response.text) if kind == "application/json" else response.text

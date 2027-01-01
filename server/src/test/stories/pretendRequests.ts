@@ -25,11 +25,16 @@ export class PretendRequests {
     return sent;
   }
 
+  get isHolding(): boolean {
+    return this.#held.size > 0;
+  }
+
   get isSettled(): boolean {
     return this.#held.size === 0 && this.#troubles.size === 0;
   }
 
   hold(name: RequestName): void {
+    if (this.#held.has(name)) throw new Error(`${name} is held already`);
     this.#held.set(name, Promise.withResolvers());
   }
 

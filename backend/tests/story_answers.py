@@ -3,6 +3,8 @@ import re
 from collections.abc import Callable, Mapping
 from datetime import datetime
 
+from demo.fakes import NOW
+
 type Json = bool | int | float | str | list[Json] | dict[str, Json] | None
 
 _ID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
@@ -14,7 +16,7 @@ _CHANGING = re.compile(f"(?P<id>{_ID})|(?P<time>{_TIME})|(?P<commit>{_COMMIT})")
 class NormalForm:
     def __init__(self, folders: Mapping[str, str]) -> None:
         self._folders = sorted(folders.items(), key=lambda item: -len(item[0]))
-        self._names: dict[str, dict[str, str]] = {"id": {}, "time": {}, "commit": {}}
+        self._names: dict[str, dict[str, str]] = {"id": {}, "commit": {}}
 
     def of(self, value: Json) -> Json:
         match value:
@@ -39,9 +41,16 @@ class NormalForm:
 
     def _name(self, found: re.Match[str]) -> str:
         kind, text = str(found.lastgroup), found.group()
+        if kind == "time":
+            return _time_since_the_begin(text)
         known = self._names[kind]
-        key = str(datetime.fromisoformat(text).timestamp()) if kind == "time" else text
-        return known.setdefault(key, f"<{kind} {len(known) + 1}>")
+        return known.setdefault(text, f"<{kind} {len(known) + 1}>")
+
+
+def _time_since_the_begin(text: str) -> str:
+    passed = round((datetime.fromisoformat(text) - NOW).total_seconds() * 1000)
+    seconds = abs(passed) // 1000 if passed % 1000 == 0 else abs(passed) / 1000
+    return f"<time {'-' if passed < 0 else '+'}{seconds}s>"
 
 
 def events_of(stream: str) -> Json:

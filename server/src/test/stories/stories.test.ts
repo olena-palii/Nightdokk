@@ -10,6 +10,7 @@ import { readResult, readShared, readStory, readWaiting, resultNames, storyNames
 const NAMES = storyNames();
 const WAITING = readWaiting();
 const MOVED = path.join(import.meta.dirname, '../../../moved');
+const PLAN = 'B2 D1 D2 D3 D4 E1 E2 E3 E4 E5 E6 E7 E8 N1 P1 P2 R1 R2 R3 R4 R5 S1 S2 U1 U2 V1 V2'.split(' ');
 const isFinished = (piece: string): boolean => existsSync(path.join(MOVED, `${piece}.txt`));
 
 describe('the stories for both servers', () => {
@@ -36,6 +37,7 @@ describe('the stories for both servers', () => {
   it('wait only for pieces that are not finished', () => {
     expect(NAMES).toEqual(expect.arrayContaining([...WAITING.keys()]));
     for (const [name, pieces] of WAITING) {
+      expect(PLAN, `${name}: a piece that is not in the plan`).toEqual(expect.arrayContaining(pieces));
       expect(
         pieces.filter((piece) => !isFinished(piece)),
         `${name}: all its pieces are finished, so take it off waiting.txt`,

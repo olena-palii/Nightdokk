@@ -101,7 +101,7 @@ class Player {
   }
 
   async #restart(): Promise<void> {
-    if (this.#open > 0) throw new Error('A call still waits for its answer at the restart');
+    if (this.#open > 0 || this.#parts.executor.requests.isHolding) throw new Error('A call or a held request still waits at the restart');
     await this.#server.kill();
     this.#server = await this.#start(this.#parts);
   }

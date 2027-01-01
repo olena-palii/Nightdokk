@@ -1,13 +1,20 @@
+export const BEGIN = '2026-12-11T00:00:00Z';
+
 const CHANGING =
   /(?<id>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})|(?<time>\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d))|(?<commit>(?<![0-9a-zA-Z])[0-9a-f]{40}(?![0-9a-zA-Z]))/g;
 
-type Kind = 'id' | 'time' | 'commit';
+type Kind = 'id' | 'commit';
 
 const byName = ([a]: [string, unknown], [b]: [string, unknown]): number => (a < b ? -1 : 1);
 
+function timeSinceTheBegin(text: string): string {
+  const passed = Date.parse(text) - Date.parse(BEGIN);
+  return `<time ${passed < 0 ? '-' : '+'}${String(Math.abs(passed) / 1000)}s>`;
+}
+
 export class NormalForm {
   readonly #folder: string;
-  readonly #names = { id: new Map<string, string>(), time: new Map<string, string>(), commit: new Map<string, string>() };
+  readonly #names = { id: new Map<string, string>(), commit: new Map<string, string>() };
 
   constructor(folder: string) {
     this.#folder = folder;
@@ -28,7 +35,7 @@ export class NormalForm {
   #text(text: string): string {
     return text.replaceAll(this.#folder, '<folder>').replaceAll(CHANGING, (found, id?: string, time?: string) => {
       if (id !== undefined) return this.#name('id', found);
-      return time === undefined ? this.#name('commit', found) : this.#name('time', String(Date.parse(found)));
+      return time === undefined ? this.#name('commit', found) : timeSinceTheBegin(found);
     });
   }
 

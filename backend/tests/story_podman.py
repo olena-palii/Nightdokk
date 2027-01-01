@@ -1,3 +1,4 @@
+import os
 import subprocess
 from collections.abc import Callable, Iterator
 from contextlib import suppress
@@ -40,6 +41,7 @@ class StoryPodman:
         self.troubles: dict[str, Trouble] = {}
         self._containers: dict[str, _Container] = {}
         self._created = 0
+        self._commits = 0
 
     def request(self, name: str, about: object) -> Trouble | None:
         self.turns.pause("ask")
@@ -186,7 +188,12 @@ class StoryPodman:
         workspace = self._running(container_id).spec.workspace
         identity = ("-c", "user.name=Agent", "-c", "user.email=agent@example.com")
         commit = (GIT, *identity, "commit", "--allow-empty", "-m", subject)
-        subprocess.run(commit, cwd=workspace, check=True, capture_output=True)
+        self._commits += 1
+        date = f"{1_796_947_200 + self._commits} +0000"
+        dates = {"GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
+        subprocess.run(
+            commit, cwd=workspace, check=True, capture_output=True, env=os.environ | dates
+        )
 
     def exits(self, container_id: str, code: int) -> None:
         self._running(container_id)

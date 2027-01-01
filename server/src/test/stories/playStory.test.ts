@@ -70,7 +70,7 @@ it('the answers and requests of each step are written down, a late answer in the
 it('time passes in rounds of ten seconds, and a restart makes a new server', async () => {
   const look = { call: 'GET /api/now' };
   const [, before, , after] = await play({ pass_seconds: 20 }, look, { restart: true }, look);
-  expect(before?.answers).toMatchObject([{ body: { rounds: ['<time 1>', '<time 2>'], starts: 1 } }]);
+  expect(before?.answers).toMatchObject([{ body: { rounds: ['<time +10s>', '<time +20s>'], starts: 1 } }]);
   expect(after?.answers).toMatchObject([{ body: { rounds: [], starts: 2 } }]);
 });
 
@@ -87,7 +87,9 @@ it('live events and answers without JSON are read too', async () => {
 it('a story may not leave something open, and a broken call is an error', async () => {
   await expect(play({ hold: 'start' })).rejects.toThrow('is left at the end');
   await expect(play({ next: 'stop', gets: 'refused' })).rejects.toThrow('is left at the end');
-  await expect(play({ hold: 'start' }, { call: 'POST /api/agents' }, { restart: true })).rejects.toThrow('still waits for its answer');
+  await expect(play({ hold: 'start' }, { call: 'POST /api/agents' }, { restart: true })).rejects.toThrow('still waits at the restart');
+  await expect(play({ hold: 'stop' }, { restart: true })).rejects.toThrow('still waits at the restart');
+  await expect(play({ hold: 'stop' }, { hold: 'stop' })).rejects.toThrow('held already');
   await expect(play({ call: 'GET /api/fail' })).rejects.toThrow('A call got no answer');
   await expect(play({ container: 1, says: ['hello'] })).rejects.toThrow('does not run');
 });

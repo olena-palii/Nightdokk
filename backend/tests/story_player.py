@@ -134,8 +134,8 @@ class _Player:
             case Pass():
                 self._pass(step.pass_seconds)
             case Restart():
-                if self._open:
-                    raise ValueError("A call still waits for its answer at the restart")
+                if self._open or self._world.podman.held:
+                    raise ValueError("A call or a held request still waits at the restart")
                 self._world.restart()
             case _:
                 self._change_podman(step)
@@ -144,6 +144,8 @@ class _Player:
         podman = self._world.podman
         match step:
             case Hold():
+                if step.hold in podman.held:
+                    raise ValueError(f"{step.hold} is held already")
                 podman.held.add(step.hold)
             case LetGo():
                 podman.held.remove(step.let_go)

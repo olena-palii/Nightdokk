@@ -1,13 +1,13 @@
 [
   {
-    "about": "Ids, commits and times are numbered apart, in the order in which they appear",
+    "about": "Ids and commits are numbered apart, in the order in which they appear",
     "values": [
       "nightdokk/0b9c6b6e-5d0a-4a53-9f43-0d3f6b1f7a10",
       { "b": "11111111-2222-4333-8444-555555555555", "a": "0b9c6b6e-5d0a-4a53-9f43-0d3f6b1f7a10" },
       "commit 0123456789abcdef0123456789abcdef01234567.",
       "2026-12-11T00:00:00Z"
     ],
-    "normal": ["nightdokk/<id 1>", { "a": "<id 1>", "b": "<id 2>" }, "commit <commit 1>.", "<time 1>"]
+    "normal": ["nightdokk/<id 1>", { "a": "<id 1>", "b": "<id 2>" }, "commit <commit 1>.", "<time +0s>"]
   },
   {
     "about": "Fields are numbered in the order of their names",
@@ -15,9 +15,15 @@
     "normal": [{ "a": ["<id 1>"], "z": "<id 2>" }]
   },
   {
-    "about": "One moment has one name, however it is written",
-    "values": ["2026-12-11T00:00:10Z", "2026-12-11T01:00:10.000+01:00", "2026-12-11T00:00:10.500Z"],
-    "normal": ["<time 1>", "<time 1>", "<time 2>"]
+    "about": "A time is the seconds since the story began, however it is written",
+    "values": [
+      "2026-12-11T00:00:10Z",
+      "2026-12-11T01:00:10.000+01:00",
+      "2026-12-11T00:00:10.500Z",
+      "2026-12-10T23:59:58.5Z",
+      "2026-12-31T00:00:00Z"
+    ],
+    "normal": ["<time +10s>", "<time +10s>", "<time +10.5s>", "<time -1.5s>", "<time +1728000s>"]
   },
   {
     "about": "Saved JSON is compared by its content",

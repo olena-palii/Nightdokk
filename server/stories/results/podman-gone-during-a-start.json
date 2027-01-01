@@ -27,7 +27,7 @@
  {
   "step": {"call": "GET /api/runs", "save_as": "runs"},
   "answers": [
-   {"body": [{"approval": null, "created_at": "<time 1>", "current_step_id": "implement", "finished_at": "<time 1>", "id": "<id 1>", "kind": "workflow", "node_id": "<id 3>", "project_id": "<id 4>", "pull_request": null, "question": null, "reason": {"error": "Cannot connect to Podman", "kind": "launch_failed", "step_id": "implement"}, "session_ids": ["<id 2>"], "skipped_stages": [], "stage": "work", "started_at": null, "state": "failed", "steps": [{"models": [], "session_id": "<id 2>", "usage": {"cache_read_tokens": 0, "cache_write_tokens": 0, "input_tokens": 0, "output_tokens": 0}}], "tags": [], "title": "Add a button", "updated_at": "<time 1>", "usage": {"cache_read_tokens": 0, "cache_write_tokens": 0, "input_tokens": 0, "output_tokens": 0}}], "call": "GET /api/runs", "status": 200}
+   {"body": [{"approval": null, "created_at": "<time +0s>", "current_step_id": "implement", "finished_at": "<time +0s>", "id": "<id 1>", "kind": "workflow", "node_id": "<id 3>", "project_id": "<id 4>", "pull_request": null, "question": null, "reason": {"error": "Cannot connect to Podman", "kind": "launch_failed", "step_id": "implement"}, "session_ids": ["<id 2>"], "skipped_stages": [], "stage": "work", "started_at": null, "state": "failed", "steps": [{"models": [], "session_id": "<id 2>", "usage": {"cache_read_tokens": 0, "cache_write_tokens": 0, "input_tokens": 0, "output_tokens": 0}}], "tags": [], "title": "Add a button", "updated_at": "<time +0s>", "usage": {"cache_read_tokens": 0, "cache_write_tokens": 0, "input_tokens": 0, "output_tokens": 0}}], "call": "GET /api/runs", "status": 200}
   ],
   "requests": []
  },
@@ -58,14 +58,14 @@
  {
   "step": {"call": "GET /api/runs"},
   "answers": [
-   {"body": [{"approval": null, "created_at": "<time 1>", "current_step_id": "implement", "finished_at": "<time 1>", "id": "<id 1>", "kind": "workflow", "node_id": "<id 3>", "project_id": "<id 4>", "pull_request": null, "question": null, "reason": {"error": "Cannot connect to Podman", "kind": "launch_failed", "step_id": "implement"}, "session_ids": ["<id 2>"], "skipped_stages": [], "stage": "work", "started_at": null, "state": "failed", "steps": [{"models": [], "session_id": "<id 2>", "usage": {"cache_read_tokens": 0, "cache_write_tokens": 0, "input_tokens": 0, "output_tokens": 0}}], "tags": [], "title": "Add a button", "updated_at": "<time 1>", "usage": {"cache_read_tokens": 0, "cache_write_tokens": 0, "input_tokens": 0, "output_tokens": 0}}], "call": "GET /api/runs", "status": 200}
+   {"body": [{"approval": null, "created_at": "<time +0s>", "current_step_id": "implement", "finished_at": "<time +0s>", "id": "<id 1>", "kind": "workflow", "node_id": "<id 3>", "project_id": "<id 4>", "pull_request": null, "question": null, "reason": {"error": "Cannot connect to Podman", "kind": "launch_failed", "step_id": "implement"}, "session_ids": ["<id 2>"], "skipped_stages": [], "stage": "work", "started_at": null, "state": "failed", "steps": [{"models": [], "session_id": "<id 2>", "usage": {"cache_read_tokens": 0, "cache_write_tokens": 0, "input_tokens": 0, "output_tokens": 0}}], "tags": [], "title": "Add a button", "updated_at": "<time +0s>", "usage": {"cache_read_tokens": 0, "cache_write_tokens": 0, "input_tokens": 0, "output_tokens": 0}}], "call": "GET /api/runs", "status": 200}
   ],
   "requests": []
  },
  {
   "step": {"call": "POST /api/runs", "body": {"task": "After that"}, "save_as": "second"},
   "answers": [
-   {"body": {"approval": null, "created_at": "<time 2>", "current_step_id": "implement", "finished_at": null, "id": "<id 5>", "kind": "workflow", "node_id": "<id 3>", "project_id": "<id 4>", "pull_request": null, "question": null, "reason": null, "session_ids": ["<id 6>"], "skipped_stages": [], "stage": "work", "started_at": "<time 2>", "state": "running", "steps": [{"models": [], "session_id": "<id 6>", "usage": {"cache_read_tokens": 0, "cache_write_tokens": 0, "input_tokens": 0, "output_tokens": 0}}], "tags": [], "title": "After that", "updated_at": "<time 2>", "usage": {"cache_read_tokens": 0, "cache_write_tokens": 0, "input_tokens": 0, "output_tokens": 0}}, "call": "POST /api/runs", "status": 201}
+   {"body": {"approval": null, "created_at": "<time +20s>", "current_step_id": "implement", "finished_at": null, "id": "<id 5>", "kind": "workflow", "node_id": "<id 3>", "project_id": "<id 4>", "pull_request": null, "question": null, "reason": null, "session_ids": ["<id 6>"], "skipped_stages": [], "stage": "work", "started_at": "<time +20s>", "state": "running", "steps": [{"models": [], "session_id": "<id 6>", "usage": {"cache_read_tokens": 0, "cache_write_tokens": 0, "input_tokens": 0, "output_tokens": 0}}], "tags": [], "title": "After that", "updated_at": "<time +20s>", "usage": {"cache_read_tokens": 0, "cache_write_tokens": 0, "input_tokens": 0, "output_tokens": 0}}, "call": "POST /api/runs", "status": 201}
   ],
   "requests": [
    {"clone": {"branch": "nightdokk/<id 5>", "workspace": "<id 5>"}},
@@ -81,7 +81,7 @@
  {
   "step": {"call": "GET /api/runs/{second.id}"},
   "answers": [
-   {"body": {"approval": null, "created_at": "<time 2>", "current_step_id": "implement", "finished_at": null, "id": "<id 5>", "kind": "workflow", "node_id": "<id 3>", "project_id": "<id 4>", "pull_request": null, "question": null, "reason": null, "session_ids": ["<id 6>"], "skipped_stages": [], "stage": "work", "started_at": "<time 2>", "state": "running", "steps": [{"models": [], "session_id": "<id 6>", "usage": {"cache_read_tokens": 0, "cache_write_tokens": 0, "input_tokens": 5, "output_tokens": 3}}], "tags": [], "title": "After that", "updated_at": "<time 2>", "usage": {"cache_read_tokens": 0, "cache_write_tokens": 0, "input_tokens": 5, "output_tokens": 3}}, "call": "GET /api/runs/{second.id}", "status": 200}
+   {"body": {"approval": null, "created_at": "<time +20s>", "current_step_id": "implement", "finished_at": null, "id": "<id 5>", "kind": "workflow", "node_id": "<id 3>", "project_id": "<id 4>", "pull_request": null, "question": null, "reason": null, "session_ids": ["<id 6>"], "skipped_stages": [], "stage": "work", "started_at": "<time +20s>", "state": "running", "steps": [{"models": [], "session_id": "<id 6>", "usage": {"cache_read_tokens": 0, "cache_write_tokens": 0, "input_tokens": 5, "output_tokens": 3}}], "tags": [], "title": "After that", "updated_at": "<time +20s>", "usage": {"cache_read_tokens": 0, "cache_write_tokens": 0, "input_tokens": 5, "output_tokens": 3}}, "call": "GET /api/runs/{second.id}", "status": 200}
   ],
   "requests": []
  }

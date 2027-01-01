@@ -1,14 +1,13 @@
 import type { AwakeClockPort, ConnectionPort, ProviderEvent, ProviderPort, Providers } from '../../core/providers.ts';
 import { later, type Time, timeOf } from '../../core/time.ts';
+import { BEGIN } from './answers.ts';
 import { readShared } from './story.ts';
-
-const BEGIN = timeOf(new Date('2026-12-11T00:00:00Z'));
 
 export class PretendClock implements AwakeClockPort {
   #passed = 0;
 
   now(): Time {
-    return later(BEGIN, this.#passed);
+    return later(timeOf(new Date(BEGIN)), this.#passed);
   }
 
   awakeSeconds(): number {
