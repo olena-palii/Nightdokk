@@ -1,21 +1,16 @@
 import argparse
-import asyncio
 import logging
 import os
 import shutil
 import signal
 import sys
-from collections.abc import AsyncGenerator, Callable, Mapping
-from contextlib import asynccontextmanager
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import timedelta
 from functools import partial
 from pathlib import Path
-from threading import Event, Thread
 from uuid import NAMESPACE_URL, uuid5
 
 from fastapi import FastAPI
-from starlette.types import Lifespan
 
 from nightdokk import __version__
 from nightdokk.adapters import env
@@ -24,6 +19,8 @@ from nightdokk.adapters.code_repository import GitCodeRepository
 from nightdokk.adapters.connection import TlsConnection
 from nightdokk.adapters.env import DatabaseFiles
 from nightdokk.adapters.github import GitHubCli
+from nightdokk.adapters.gitleaks import INSTALLER as GITLEAKS_INSTALLER
+from nightdokk.adapters.gitleaks import Gitleaks
 from nightdokk.adapters.host import LocalHost, SleepGuard
 from nightdokk.adapters.lan import LinkSocket, NoHomeNetworkError, home_address, when_stdin_closes
 from nightdokk.adapters.podman import LocalPodmanNode, image_is_old
@@ -69,7 +66,6 @@ from nightdokk.api.sessions import SessionApi, build_sessions_router
 from nightdokk.api.sign_ins import build_sign_ins_router
 from nightdokk.app.background import (
     BackgroundLoop,
-    Beside,
     Jobs,
     KeepAwake,
     KeepChecking,
@@ -122,7 +118,7 @@ from nightdokk.features.resource_usage import feature as resource_usage
 from nightdokk.features.settings import feature as settings
 from nightdokk.features.update_try import feature as update_try
 from nightdokk.features.updates import feature as updates
-from nightdokk.server import DockServer
+from nightdokk.server import STOP_WAIT, DockServer, lifespan_of
 
 _CODE_FOLDER = Path(__file__).resolve().parents[3]
 
@@ -145,43 +141,13 @@ class SessionRuntime:
     container_load: ContainerLoadPort | None = None
     limit_source: LimitSource | None = None
     remotes: pull_requests.Remotes | None = None
+    secrets: Gitleaks | None = None
 
 
 _logger = logging.getLogger(__name__)
 
 
-_STOP_WAIT = timedelta(seconds=60)
 _RESTART_EXIT_CODE = 75
-_FIRST_RECOVERY_SECONDS = 10
-
-
-def _lifespan(
-    database: Database,
-    service: SessionService,
-    jobs: BackgroundLoop,
-    beside: tuple[Beside, ...],
-) -> Lifespan[FastAPI]:
-    @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
-        stopped, tried_to_recover = Event(), Event()
-        thread = Thread(target=jobs.run, args=(stopped, tried_to_recover), daemon=True)
-        thread.start()
-        guards = [Thread(target=loop.run, args=(stopped,), daemon=True) for loop in beside]
-        for guard in guards:
-            guard.start()
-        await asyncio.to_thread(tried_to_recover.wait, _FIRST_RECOVERY_SECONDS)
-        try:
-            yield
-        finally:
-            service.starts.stop(_STOP_WAIT.total_seconds())
-            stopped.set()
-            if not await asyncio.to_thread(service.starts.wait):
-                _logger.warning("Sessions were still being prepared when the stop deadline passed")
-            for guard in guards:
-                await asyncio.to_thread(guard.join)
-            database.close()
-
-    return lifespan
 
 
 def _register_home(projects: ProjectService, home: Path) -> None:
@@ -243,7 +209,9 @@ def _compose(
         image=runtime.image,
     )
     snapshots = SqliteSnapshotRepository(db)
-    branches = BranchFetcher(repositories=repositories, host=host, environment=os.environ)
+    branches = BranchFetcher(
+        repositories=repositories, host=host, environment=os.environ, secrets=runtime.secrets
+    )
     reconciler = StartupReconciler(service, execution)
     home = runtime.home.resolve()
     gate = QueueGate(host, repositories, service.sign_ins, runtime.image)
@@ -309,6 +277,7 @@ def _compose(
     )
     beside = (
         *published,
+        *((runtime.secrets,) if runtime.secrets is not None else ()),
         KeepAwake(sessions, node, runtime.keep_awake),
         KeepChecking(service, connections),
         KeepReadingLimits(LimitReader(repositories, host, runtime.limit_source)),
@@ -316,7 +285,7 @@ def _compose(
     app = create_fastapi_app(
         __version__,
         routers,
-        lifespan=_lifespan(db, service, jobs, beside),
+        lifespan=lifespan_of(db, service, jobs, beside),
     )
     analytics.install(app, db)
     issues.install(app, db, clock)
@@ -333,7 +302,7 @@ def _compose(
             clock,
             home_address,
             lambda folder: build_pages(folder, lambda: service.starts.stopping),
-            lambda: service.starts.stop(_STOP_WAIT.total_seconds()),
+            lambda: service.starts.stop(STOP_WAIT.total_seconds()),
             built_site=built_site_of(runtime.installed),
             newer_pages=lambda: newer_pages_for_devices(runtime.page_version),
         ),
@@ -419,6 +388,7 @@ def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, Se
             remotes=pull_requests.Remotes(
                 GitHubCli(LocalHost().run_until), GitPush(git), GitVcsAdapter(git).remote_url
             ),
+            secrets=Gitleaks(LocalHost().run_until, _CODE_FOLDER / GITLEAKS_INSTALLER),
         ),
     )
 
@@ -484,7 +454,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="nightdokk")
     parser.add_argument("--host", required=True)
     parser.add_argument("--port", type=int, required=True)
-    parser.add_argument("--stop-seconds", type=int, default=int(_STOP_WAIT.total_seconds()))
+    parser.add_argument("--stop-seconds", type=int, default=int(STOP_WAIT.total_seconds()))
     parser.add_argument("--only-known-database", action="store_true")
     parser.set_defaults(logs_requests=env.logs_requests_from_env(os.environ))
     arguments = parser.parse_args()

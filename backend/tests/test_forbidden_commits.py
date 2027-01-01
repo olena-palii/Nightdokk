@@ -1,10 +1,13 @@
 import subprocess
+from collections.abc import Iterable
 from pathlib import Path
 
 from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.core.forbidden import ENV_VAR, MESSAGE_ENV
 from nightdokk.core.models import OrchestratorRunState, RoundsExhaustedReason, Session
+from nightdokk.core.ports import AddedText
+from nightdokk.core.secret_search import FoundSecret
 from support import GIT, Lifecycle
 from test_orchestrator_runner import (
     WORK,
@@ -15,6 +18,17 @@ from test_orchestrator_runner import (
 )
 
 NOTE = "Invented note: say it without Rocketry."
+
+
+class FakeSearch:
+    def __init__(self, *, ready: bool = True) -> None:
+        self.ready = ready
+
+    def is_ready(self) -> bool:
+        return self.ready
+
+    def find(self, texts: Iterable[AddedText]) -> list[FoundSecret]:
+        return [FoundSecret("a-rule", text.where) for text in texts if "hunter2" in text.text]
 
 
 class Setup:
@@ -64,8 +78,10 @@ def _setup(
     lifecycle: Lifecycle,
     stored: tuple[Database, Session],
     environment: dict[str, str],
+    secrets: FakeSearch | None = None,
 ) -> Setup:
     execution = LoggingNode()
+    execution.secrets = secrets
     direct = start_direct_run_in(lifecycle[0], stored, execution, (WORK, environment))
     repo = SqliteProjectRepository(stored[0]).get_project(stored[1].project_id).repo_path
     return Setup(direct, execution, repo)
@@ -143,7 +159,7 @@ def test_a_new_agent_is_not_told_to_rewrite_commits_that_were_accepted_since(
     assert len(setup.direct.runs.step_sessions(setup.direct.run.id)) == 2
     prompt = setup.last_prompt()
     assert f"already has the commits up to {accepted}" in prompt
-    assert "- the commits mentioned something this repository must not mention" in prompt
+    assert "- the commits had a secret or something this repository must not mention" in prompt
     assert "were accepted since then" in prompt
     assert "Rewrite your own commits" not in prompt
     assert "Acme Rocket" not in prompt
@@ -253,3 +269,57 @@ def test_a_failed_agent_whose_commits_are_refused_fails_the_run(
     assert setup.direct.runs.get_run(setup.direct.run.id).state == OrchestratorRunState.FAILED
     assert len(setup.execution.launched) == 1
     assert not setup.branch_exists()
+
+
+def test_a_secret_goes_back_to_the_agent_and_never_reaches_the_project(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_path: Path
+) -> None:
+    environment = _environment(tmp_path, listed=False)
+    setup = _setup(lifecycle, stored_session, environment, FakeSearch())
+    _commit(setup, "a.txt", "one\nhunter2\n", "feat: add it")
+    _commit(setup, "a.txt", "one\n", "fix: take it out")
+    setup.finish_last()
+
+    setup.tick()
+
+    assert not setup.branch_exists()
+    assert "A secret (a-rule) in a.txt:2 (commit" in setup.last_prompt()
+    assert "hunter2" not in setup.last_prompt()
+
+    git(setup.execution.launched[1].workspace, "reset", "--hard", "HEAD~2")
+    _commit(setup, "a.txt", "one\n", "feat: add it")
+    setup.finish_last()
+    setup.tick()
+    assert setup.branch_exists()
+
+
+def test_a_mention_and_a_secret_are_told_together(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_path: Path
+) -> None:
+    setup = _setup(lifecycle, stored_session, _environment(tmp_path), FakeSearch())
+    _commit(setup, "a.txt", "hunter2\n", "feat: Acme Rocket")
+    setup.finish_last()
+
+    setup.tick()
+
+    assert 'Forbidden mention of "Acme Rocket"' in setup.last_prompt()
+    assert "A secret (a-rule) in a.txt:1" in setup.last_prompt()
+
+
+def test_commits_wait_while_the_search_is_not_installed(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_path: Path
+) -> None:
+    search = FakeSearch(ready=False)
+    environment = _environment(tmp_path, listed=False)
+    setup = _setup(lifecycle, stored_session, environment, search)
+    _commit(setup, "a.txt", "fine\n", "feat: add it")
+    setup.finish_last()
+
+    setup.tick()
+    assert not setup.branch_exists()
+    assert setup.direct.first().branch_fetch is None
+    assert setup.direct.runs.get_run(setup.direct.run.id).state == OrchestratorRunState.RUNNING
+
+    search.ready = True
+    setup.tick()
+    assert setup.branch_exists()
