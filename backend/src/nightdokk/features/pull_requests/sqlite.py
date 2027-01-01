@@ -43,7 +43,7 @@ class SqlitePullRequestRepository:
         with self._database.connect() as conn:
             rows = conn.execute(
                 """
-                SELECT q.run_id, q.wanted_commit, r.state, p.repo_path, p.default_branch
+                SELECT q.run_id, q.wanted_commit, q.url, r.state, p.repo_path, p.default_branch
                 FROM run_pull_requests AS q
                 JOIN orchestrator_runs AS r ON r.id = q.run_id
                 JOIN projects AS p ON p.id = r.project_id
@@ -66,6 +66,7 @@ class SqlitePullRequestRepository:
                 folder=Path(row["repo_path"]),
                 base=row["default_branch"],
                 cancelled=row["state"] == "cancelled",
+                url=row["url"],
             )
             for row in rows
         ]
