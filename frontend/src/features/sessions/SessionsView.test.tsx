@@ -78,7 +78,7 @@ describe('SessionsView', () => {
     fireEvent.click(chip('All'));
     for (const id of ['session-57', 'term-91c2', 'session-61']) expect(listed(id)).toBeVisible();
     expect(listed('run-104')).not.toBeInTheDocument();
-    expect(listed('mgr-inbox')).not.toBeInTheDocument();
+    expect(listed('mgr-boards')).not.toBeInTheDocument();
     expect(activeCount()).toBe(internal + external + blind);
   });
 

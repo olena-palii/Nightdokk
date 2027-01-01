@@ -1,5 +1,4 @@
 export const WORKSPACE_PAGES = [
-  'inbox',
   'agents',
   'sessions',
   'stages',

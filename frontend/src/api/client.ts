@@ -3,7 +3,6 @@ import type {
   BackupSettings,
   CreateSessionRequest,
   IssueDecision,
-  NewInboxItem,
   NewIssue,
   RemoteAccessChange,
   SessionState,
@@ -147,14 +146,6 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }),
-  inbox: (signal: AbortSignal) => request<Get<'/api/inbox'>>('/api/inbox', { signal }),
-  captureToInbox: (body: NewInboxItem) =>
-    request<Post<'/api/inbox'>>('/api/inbox', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    }),
-  dismissInboxItem: (id: string) => request<Delete<'/api/inbox/{item_id}'>>(`/api/inbox/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   updates: (signal: AbortSignal) => request<Get<'/api/updates'>>('/api/updates', { signal }),
   checkForUpdates: (signal: AbortSignal) => request<Post<'/api/updates/check'>>('/api/updates/check', { method: 'POST', signal }),
   installation: (signal: AbortSignal) => request<Get<'/api/updates/installation'>>('/api/updates/installation', { signal }),

@@ -29,6 +29,7 @@ class HomeNetwork:
     build_site: Callable[[Path], str | None]
     usual_port: int
     newer_pages: Callable[[], Path | None]
+    built_site: Path | None
 
 
 def _listen_anew(host: str, port: int) -> socket.socket:
@@ -114,8 +115,7 @@ class HomeNetworkSite:
         self, kept: NetworkAddress | None, save: Callable[[NetworkAddress], None]
     ) -> None:
         await self._home_address()
-        self._pages = self._pages or TemporaryDirectory(prefix="nightdokk-site-")
-        await asyncio.to_thread(self._build_missing, self._pages)
+        site = await self._site()
         host = await self._home_address()
         previous = self._listening
         if previous is not None and self.is_open and previous.address.host == host:
@@ -127,7 +127,7 @@ class HomeNetworkSite:
         except BaseException:
             listener.close()
             raise
-        self._listening = self._serve(listener, address, Path(self._pages.name))
+        self._listening = self._serve(listener, address, site)
         await self._stop(previous)
 
     async def _home_address(self) -> str:
@@ -135,6 +135,14 @@ class HomeNetworkSite:
             return await asyncio.to_thread(self._network.address)
         except RuntimeError as exc:
             raise SiteUnavailableError(str(exc)) from exc
+
+    async def _site(self) -> Path:
+        if self._network.built_site is not None:
+            return self._network.built_site
+        self._pages = self._pages or TemporaryDirectory(prefix="nightdokk-site-")
+        folder = Path(self._pages.name)
+        await asyncio.to_thread(self._build_missing, self._pages)
+        return folder
 
     def _build_missing(self, pages: TemporaryDirectory[str]) -> None:
         folder = Path(pages.name)

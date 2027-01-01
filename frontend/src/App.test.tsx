@@ -89,7 +89,6 @@ describe('the product Settings page', () => {
       '/api/updates': currentVersion,
       '/api/updates/installation': notStarted,
       '/api/runs?kind=workflow&limit=500': [],
-      '/api/inbox': [],
     };
     remoteAccess = { enabled: false, available: false, problem: null, unused_link: null, on_this_computer: true, devices: [] };
     window.localStorage.clear();
@@ -1042,7 +1041,7 @@ describe('the product Settings page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
     for (const name of ['Pages', 'Main']) {
       const items = within(screen.getByRole('navigation', { name })).getAllByRole('button');
-      expect(items.map((item) => item.textContent)).toEqual(['Inbox', 'Agents', 'Sessions']);
+      expect(items.map((item) => item.textContent)).toEqual(['Agents', 'Sessions']);
     }
   });
 
@@ -1054,6 +1053,13 @@ describe('the product Settings page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
     expect(toPrototype()).toEqual([screen.getByRole('link', { name: 'Open prototype' })]);
     expect(screen.getByRole('link', { name: 'Open prototype' })).toHaveAttribute('href', '/prototype.html');
+  });
+
+  it('leads an old link to the Inbox to the start page', () => {
+    window.location.hash = '#/inbox';
+    render(<App />);
+    expect(screen.getByRole('heading', { name: 'Agents' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Page not found' })).not.toBeInTheDocument();
   });
 
   it('says an unknown address has no page instead of showing Agents', () => {

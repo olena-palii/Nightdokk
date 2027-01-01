@@ -28,7 +28,7 @@ function ownerIdOf(board: Board | null, managers: readonly Manager[], leads: rea
 export function BoardsManagerBot({ activeBoardId, defaultOpen = false, embedded = false }: BoardsManagerBotProps) {
   const { projects, selectedProjectIds } = useProjectsStore();
   const { visibleBoards } = useBoardLists();
-  const { stories, tasks, addTask } = useBoardsStore();
+  const { stories, tasks, addTask, addStory } = useBoardsStore();
   const { runs } = useRunsStore();
   const { boardChatThreads, unreadBoardChatCounts, markBoardChatRead } = useChatsStore();
 
@@ -56,7 +56,7 @@ export function BoardsManagerBot({ activeBoardId, defaultOpen = false, embedded 
   const threadKey = boardThreadKey(ctx);
   const showsNotes = !ownerId || chosen.id === ownerId;
   const boardNotes = showsNotes ? (boardChatThreads[threadKey] ?? []) : [];
-  const chat = useManagerChat(defaultOpen, (prompt) => boardReply(prompt, ctx, addTask));
+  const chat = useManagerChat(defaultOpen, (prompt) => boardReply(prompt, ctx, { addTask, addStory }));
   const { open } = chat;
   const unreadCount = showsNotes ? (unreadBoardChatCounts[threadKey] ?? 0) : 0;
 
