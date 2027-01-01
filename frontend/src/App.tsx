@@ -29,7 +29,6 @@ import { useApiSessions } from '@/hooks/useApiSessions';
 import { useApiUpdates } from '@/hooks/useApiUpdates';
 import { provideBackups } from '@/store/backups';
 import { provideCapturedInbox } from '@/store/capturedInbox';
-import { ChatDraftProvider } from '@/store/chatDrafts';
 import { StoreProviders } from '@/store/createSlice';
 import { provideDefaultTheme } from '@/store/defaultTheme';
 import { provideInstallation } from '@/store/installation';
@@ -312,30 +311,28 @@ export function App() {
   ];
   return (
     <StoreProviders slices={stores}>
-      <ChatDraftProvider>
-        <AppShell
-          pageKey={pageKindAt(hash)}
-          settings={{ active: page === 'settings', onOpen: open(SETTINGS_HASH) }}
-          summary={
-            <>
-              {counts && <RunSummary {...counts} />}
-              <ConnectedDevicesCount onOpen={() => openSettingsSection('remote-access')} />
-            </>
-          }
-          inbox={<QuickCaptureForm pictures={false} onCapture={inbox.capture} />}
-          groups={navGroups(page, counts, inbox.items?.length)}
-          mapLinks={<MapLink href="/prototype.html">Open prototype</MapLink>}
-          pages={pages.map((open) => {
-            const name = pageAt(open.address);
-            const Page = PAGES[name];
-            return {
-              id: open.page,
-              className: MAIN_CLASSES[name],
-              content: <Page hash={open.address} shown={open.page === place.page} history={history} />,
-            };
-          })}
-        />
-      </ChatDraftProvider>
+      <AppShell
+        pageKey={pageKindAt(hash)}
+        settings={{ active: page === 'settings', onOpen: open(SETTINGS_HASH) }}
+        summary={
+          <>
+            {counts && <RunSummary {...counts} />}
+            <ConnectedDevicesCount onOpen={() => openSettingsSection('remote-access')} />
+          </>
+        }
+        inbox={<QuickCaptureForm pictures={false} onCapture={inbox.capture} />}
+        groups={navGroups(page, counts, inbox.items?.length)}
+        mapLinks={<MapLink href="/prototype.html">Open prototype</MapLink>}
+        pages={pages.map((open) => {
+          const name = pageAt(open.address);
+          const Page = PAGES[name];
+          return {
+            id: open.page,
+            className: MAIN_CLASSES[name],
+            content: <Page hash={open.address} shown={open.page === place.page} history={history} />,
+          };
+        })}
+      />
     </StoreProviders>
   );
 }
