@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 
@@ -8,6 +8,8 @@ const from = (milliseconds: number) => new Date(Date.now() + milliseconds).toISO
 let nodes: unknown[];
 let limits: unknown[];
 let down: string | null;
+let signIns: unknown[];
+let tried: string[];
 
 const node = (status: string, beatAgo = 0) => ({ transport: { kind: 'local' }, status, last_heartbeat_at: from(-beatAgo) });
 const reached = (provider: string, resetsIn: number) => ({
@@ -50,6 +52,8 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2027-01-01T12:00:00Z'));
   nodes = [node('online')];
   limits = [];
+  signIns = [];
+  tried = [];
   down = null;
   browserAhead = 0;
   window.location.hash = '#/agents';
@@ -57,6 +61,12 @@ beforeEach(() => {
     if (url === down) return Promise.reject(new TypeError('Failed to fetch'));
     if (url === '/api/nodes') return reply(nodes);
     if (url === '/api/limits') return reply(limits);
+    if (url === '/api/sign-ins') return reply(signIns);
+    if (url.endsWith('/try-again')) {
+      tried.push(url);
+      signIns = [{ provider: 'claude', works: false, may_try: true }];
+      return reply(signIns[0]);
+    }
     return new Promise<Response>(() => undefined);
   });
 });
@@ -165,6 +175,42 @@ describe('the limits and the node in the product footer', () => {
 
     expect(footer()).toHaveTextContent('Online');
     expect(within(provider('codex')).getByTitle('Resets in 1h 30m')).toBeInTheDocument();
+  });
+
+  it('says that a provider is signed out before its limits, and tells Nightdokk to try again', async () => {
+    limits = [left('5h', 41.2, 90 * MINUTE)];
+    signIns = [
+      { provider: 'claude', works: false, may_try: false },
+      { provider: 'codex', works: null, may_try: true },
+    ];
+    await open();
+    expect(provider('claude')).toHaveTextContent('signed out');
+    expect(meters('claude')).toHaveLength(0);
+    expect(provider('codex')).toHaveTextContent('unknown');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show provider limits' }));
+    expect(screen.getByText('npm run auth:claude')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Try claude again' }));
+    await seconds(1);
+
+    expect(tried).toEqual(['/api/sign-ins/claude/try-again']);
+    expect(screen.getByText(/tries the new sign-in/)).toBeVisible();
+
+    signIns = [{ provider: 'claude', works: true, may_try: true }];
+    await seconds(10);
+    expect(meters('claude')).toHaveLength(1);
+  });
+
+  it('says when it could not be told to try again', async () => {
+    signIns = [{ provider: 'claude', works: false, may_try: false }];
+    await open();
+    down = '/api/sign-ins/claude/try-again';
+    fireEvent.click(screen.getByRole('button', { name: 'Show provider limits' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try claude again' }));
+    await seconds(1);
+
+    expect(screen.getByRole('alert')).toHaveTextContent('could not be told');
+    expect(screen.getByRole('button', { name: 'Try claude again' })).toBeEnabled();
   });
 
   it('shows a stopped Podman at the next look', async () => {

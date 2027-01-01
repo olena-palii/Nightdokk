@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '@/api/client';
 import { formatMinutes } from '@/domain/format';
 import type { NodeHealth, ProviderId, ProviderLimit } from '@/domain/types';
@@ -17,6 +17,9 @@ const readLimits = async (signal: AbortSignal) => {
   return { limits: body, clockAhead: at - Date.now() };
 };
 
+const readSignIns = (signal: AbortSignal) => api.signIns(signal);
+
+type SignIns = Awaited<ReturnType<typeof readSignIns>>;
 type Nodes = Awaited<ReturnType<typeof readNodes>>;
 type Limits = Awaited<ReturnType<typeof readLimits>>['limits'];
 
@@ -47,6 +50,12 @@ function limitOf(provider: ProviderId, limits: Limits, now: number): ProviderLim
   return { provider, windows: windows.length > 0 ? windows : null };
 }
 
+function signInOf(provider: ProviderId, signIns: SignIns): Pick<ProviderLimit, 'signIn'> {
+  const known = signIns.find((signIn) => signIn.provider === provider);
+  if (known?.works !== false) return {};
+  return { signIn: known.may_try ? 'trying' : 'missing' };
+}
+
 const NO_NODES: Nodes = { body: [], at: 0 };
 
 function useBrowserTime() {
@@ -61,10 +70,22 @@ function useBrowserTime() {
 export function useApiProviderStatus() {
   const nodes = useLiveData(readNodes, { everyMs: POLL_MS });
   const limits = useLiveData(readLimits, { everyMs: POLL_MS });
+  const { data: signIns, refresh } = useLiveData(readSignIns, { everyMs: POLL_MS });
+  const onTryAgain = useCallback(
+    async (provider: ProviderId) => {
+      await api.trySignInAgain(provider);
+      await refresh();
+    },
+    [refresh],
+  );
   const node = nodeHealth(nodes.problem === null ? (nodes.data ?? NO_NODES) : NO_NODES);
   const time = useBrowserTime();
   return useMemo(() => {
     const { limits: known, clockAhead } = limits.data ?? { limits: [], clockAhead: 0 };
-    return { node, limits: PROVIDERS.map((provider) => limitOf(provider, known, time + clockAhead)) };
-  }, [node, limits.data, time]);
+    const shown = PROVIDERS.map((provider) => ({
+      ...limitOf(provider, known, time + clockAhead),
+      ...signInOf(provider, signIns ?? []),
+    }));
+    return { node, limits: shown, onTryAgain };
+  }, [node, limits.data, time, signIns, onTryAgain]);
 }

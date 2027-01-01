@@ -130,6 +130,7 @@ function runAuth(provider) {
     markSignIn(backendEnv(process.env, realpathSync.native(process.cwd())).NIGHTDOKK_DB_PATH, provider);
   } catch (error) {
     console.error(`You are signed in, but Nightdokk could not be told: ${error.message}`);
+    console.error('Open the provider limits at the bottom of its page and press Try again.');
   }
 }
 

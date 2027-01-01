@@ -487,14 +487,13 @@ export {
   type FocusMetric,
 } from './experiment';
 
-export type NodeHealth = 'online' | 'offline' | 'unknown';
-
+export type { NodeHealth } from './nodeHealth';
 export interface ProviderLimit {
   provider: ProviderId;
   windows: { kind: '5h' | '7d'; remainingPct: number; resetsIn?: string }[] | null;
   reachedResetsIn?: string;
+  signIn?: 'missing' | 'trying';
 }
-
 export type { AgentTelemetry, SkillInvocation, SkillInvocations } from './runInsights';
 export type AgentSession = SessionRecord<StreamEvent>;
 export type { SessionOfRun } from './sessionTypes';
