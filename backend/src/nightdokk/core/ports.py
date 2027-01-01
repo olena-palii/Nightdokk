@@ -130,6 +130,10 @@ class RetentionRepositoryPort(Protocol):
 
     def set_auto_backup(self, enabled: bool) -> None: ...
 
+    def backup_state(self) -> tuple[bool, str | None]: ...
+
+    def set_backup_failure(self, failure: str | None) -> None: ...
+
 
 @dataclass(frozen=True)
 class FetchedBranch:

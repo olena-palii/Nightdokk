@@ -221,7 +221,8 @@ CREATE INDEX sessions_by_state ON sessions (state);
 CREATE TABLE settings (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     auto_backup INTEGER NOT NULL CHECK (auto_backup IN (0, 1)),
-    default_theme TEXT
+    default_theme TEXT,
+    backup_failure TEXT
 );
 
 CREATE TABLE "token_usage" (

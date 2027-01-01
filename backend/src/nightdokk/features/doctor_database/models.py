@@ -53,6 +53,7 @@ class NewerDatabase:
 class CurrentDatabase:
     auto_backup: bool
     in_use: bool
+    backup_failure: str | None
 
 
 type DatabaseState = (

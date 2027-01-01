@@ -5,6 +5,7 @@ type Schemas = components['schemas'];
 export type SessionState = Schemas['SessionState'];
 export type CreateSessionRequest = Schemas['CreateSessionRequest'];
 export type BackupSettings = Schemas['BackupSettings'];
+export type BackupState = Schemas['BackupState'];
 export type ThemeSettings = Schemas['ThemeSettings'];
 export type RemoteAccessChange = Schemas['RemoteAccessChange'];
 export type NewIssue = Schemas['NewIssue'];

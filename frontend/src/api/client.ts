@@ -87,7 +87,7 @@ async function sessionRuns(signal: AbortSignal): Promise<Get<'/api/runs'>> {
 export const api = {
   tagAnalytics,
   health: () => request<Get<'/api/health'>>('/api/health'),
-  backupSettings: () => request<Get<'/api/settings/backup'>>('/api/settings/backup'),
+  backupSettings: (signal: AbortSignal) => request<Get<'/api/settings/backup'>>('/api/settings/backup', { signal }),
   changeBackupSettings: (body: BackupSettings) =>
     request<Put<'/api/settings/backup'>>('/api/settings/backup', {
       method: 'PUT',
