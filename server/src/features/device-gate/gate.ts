@@ -1,3 +1,5 @@
+import type { IncomingMessage } from 'node:http';
+import process from 'node:process';
 import type { HttpBindings } from '@hono/node-server';
 import { type Context, Hono } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
@@ -39,6 +41,11 @@ function isAddressedHere(c: Context<Env>): boolean {
   if (hosts.length !== 1 || hosts[0] !== host) return false;
   if (origins.length === 0) return READING.has(c.req.method);
   return origins.length === 1 && origins[0] === `http://${host}`;
+}
+
+function cutConnection({ complete, socket }: IncomingMessage): void {
+  if (complete) setImmediate(() => socket.destroy());
+  else socket.destroy();
 }
 
 export interface GateParts {
@@ -95,7 +102,7 @@ export class DeviceGate {
 
   #serve(c: Context<Env>, device: KnownDevice): Response | Promise<Response> {
     const { incoming, outgoing } = c.env;
-    const cut = () => setImmediate(() => incoming.socket.destroy());
+    const cut = () => process.nextTick(() => cutConnection(incoming));
     outgoing.once('close', this.#parts.registry.whenGone(device, cut));
     return this.#parts.site.fetch(c.req.raw, { incoming, outgoing, device: device.id });
   }

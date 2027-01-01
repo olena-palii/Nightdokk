@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { connect as connectTo } from 'node:net';
 import { text } from 'node:stream/consumers';
+import { setImmediate as nextRound } from 'node:timers/promises';
 import { afterEach, expect, it, vi } from 'vitest';
 import { eventOf, pretendApi } from '../../test/api.ts';
 import { type Answer, DAY_MS, MINUTE_MS, newLog, openGate } from '../../test/devices.ts';
@@ -16,6 +17,7 @@ const PAGE = 'the site';
 const aSite = () => ({ fetch: vi.fn<GateParts['site']['fetch']>(() => new Response(PAGE)) });
 const STREAM = `/api/sessions/${ID}/events/stream`;
 const HOUR_MS = 60 * MINUTE_MS;
+const LAST_BYTES = '--cut--\r\n';
 const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH', 'TRACE'];
 
 afterEach(() => vi.useRealTimers());
@@ -236,7 +238,7 @@ it('an open request is cut when the thirty days are over, and not before', async
   expect(await cut).toMatchObject([{ code: 'ECONNRESET' }]);
 });
 
-it('an upload that is still on its way does nothing when its device is removed', async () => {
+async function startUploads() {
   const { app, actions } = pretendApi();
   const answers: Promise<Response>[] = [];
   const secondArrived = Promise.withResolvers<undefined>();
@@ -256,17 +258,34 @@ it('an upload that is still on its way does nothing when its device is removed',
     return asked;
   };
   const whole = upload();
-  whole.end('--cut--\r\n');
+  whole.end(LAST_BYTES);
   await once(whole, 'response');
   expect(actions.reply).toHaveBeenCalledOnce();
   const asked = upload();
   const cut = once(asked, 'error');
   await secondArrived.promise;
+  return { actions, asked, cut, registry, answer: () => answers[1] };
+}
+
+it('an upload that is still on its way does nothing when its device is removed', async () => {
+  const { actions, answer, cut, registry } = await startUploads();
 
   registry.removeAll();
 
   expect(await cut).toMatchObject([{ code: 'ECONNRESET' }]);
-  expect((await answers[1])?.status).toBe(400);
+  expect((await answer())?.status).toBe(400);
+  expect(actions.reply).toHaveBeenCalledOnce();
+});
+
+it('the last bytes of an upload that arrive right after the removal do nothing', async () => {
+  const { actions, answer, asked, cut, registry } = await startUploads();
+  await nextRound();
+
+  asked.end(LAST_BYTES);
+  registry.removeAll();
+
+  await cut;
+  expect((await answer())?.status).toBe(400);
   expect(actions.reply).toHaveBeenCalledOnce();
 });
 
