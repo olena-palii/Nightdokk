@@ -1,5 +1,6 @@
 import os
 import subprocess
+from collections.abc import Iterator
 from pathlib import Path
 from uuid import uuid4
 
@@ -7,6 +8,7 @@ import pytest
 from hypothesis import settings
 
 from demo.fakes import FakeClock, FakeConnections, FakeExecutionNode, FakeProvider
+from leftovers import watched
 from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.usage import SqliteTokenUsageRepository
@@ -23,6 +25,12 @@ for name, (examples, steps) in PROPERTY_PROFILES.items():
         name, max_examples=examples, stateful_step_count=steps, deadline=None, print_blob=True
     )
 settings.load_profile(os.environ.get("PROPERTY_PROFILE", "normal"))
+
+
+@pytest.fixture(scope="session", autouse=True)
+def no_process_left_behind(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
+    with watched(tmp_path_factory.getbasetemp()):
+        yield
 
 
 @pytest.fixture
