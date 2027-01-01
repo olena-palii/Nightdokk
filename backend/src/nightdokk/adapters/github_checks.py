@@ -112,10 +112,6 @@ def _is_expanded_to(name: str, other: str) -> bool:
     return other.startswith((f"{name} (", f"{name} / "))
 
 
-def _is_same_job(name: str, other: str) -> bool:
-    return name == other or _is_expanded_to(name, other) or _is_expanded_to(other, name)
-
-
 class _CheckRun(BaseModel):
     kind: Annotated[Literal["CheckRun"], Field(alias="__typename")]
     name: str
@@ -125,11 +121,17 @@ class _CheckRun(BaseModel):
     suite: Annotated[_SuiteOfRun, Field(alias="checkSuite")]
     steps: _Count | None
 
-    def is_repeated_by(self, later: "_CheckRun") -> bool:
+    def is_repeated_in(self, later: "list[_CheckRun]") -> bool:
         if self.conclusion == "SKIPPED":
             return True
         passed = self._outcome() == CheckOutcome.PASSED
-        return _is_same_job(self.name, later.name) and (passed or later.conclusion != "SKIPPED")
+        same = [each for each in later if each.name == self.name] or [
+            each
+            for each in later
+            if _is_expanded_to(self.name, each.name)
+            or (passed and _is_expanded_to(each.name, self.name))
+        ]
+        return any(passed or each.conclusion != "SKIPPED" for each in same)
 
     def result(self) -> CheckResult:
         return CheckResult(name=self.name, outcome=self._outcome(), url=self.url)
@@ -185,7 +187,7 @@ class _Commit(BaseModel):
         def repeats(later: int, run: int) -> bool:
             again = jobs.get(later, [])
             return runs[later].status != "COMPLETED" or all(
-                any(job.is_repeated_by(each) for each in again) for job in jobs.get(run, [])
+                job.is_repeated_in(again) for job in jobs.get(run, [])
             )
 
         def is_replaced(run: int) -> bool:
