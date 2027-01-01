@@ -350,14 +350,15 @@ def test_a_run_that_is_done_is_not_read(world: World) -> None:
     assert world.github.reads == reads
 
 
-def test_an_answer_that_arrives_after_a_newer_commit_is_dropped(world: World) -> None:
+@pytest.mark.parametrize("fails", [False, True])
+def test_an_answer_that_arrives_after_a_newer_commit_is_dropped(world: World, fails: bool) -> None:
     world.service.add(world.run.id, ONE)
     world.checks(CheckOutcome.PASSED)
 
     def hands_over(call: str) -> bool:
         if call == "read":
             world.service.add(world.run.id, TWO)
-        return False
+        return fails and call == "read"
 
     world.github.fails_before = hands_over
     world.tick()

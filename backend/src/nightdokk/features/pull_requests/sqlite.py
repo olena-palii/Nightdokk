@@ -104,11 +104,14 @@ class SqlitePullRequestRepository:
                 (number, url, state, str(run_id)),
             )
 
-    def save_problem(self, run_id: UUID, problem: RemoteProblem, message: str) -> None:
+    def save_problem(self, run_id: UUID, commit: str, problem: RemoteProblem, message: str) -> None:
         with self._database.write() as conn:
             conn.execute(
-                "UPDATE run_pull_requests SET problem = ?, problem_message = ? WHERE run_id = ?",
-                (problem, message, str(run_id)),
+                """
+                UPDATE run_pull_requests SET problem = ?, problem_message = ?
+                WHERE run_id = ? AND wanted_commit = ? AND (state IS NULL OR state = 'open')
+                """,
+                (problem, message, str(run_id), commit),
             )
 
     def published(self) -> list[Published]:

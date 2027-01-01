@@ -88,11 +88,11 @@ class PullRequests:
         self._watch(is_stopped)
 
     def _show_problem(
-        self, run_id: UUID, exc: RemoteError | VcsError, is_stopped: IsStopped
+        self, tried: Publication | Published, exc: RemoteError | VcsError, is_stopped: IsStopped
     ) -> None:
         problem = exc.problem if isinstance(exc, RemoteError) else RemoteProblem.LOCAL_GIT
         if not is_stopped():
-            self._repository.save_problem(run_id, problem, str(exc))
+            self._repository.save_problem(tried.run_id, tried.commit, problem, str(exc))
 
     def _watch(self, is_stopped: IsStopped) -> None:
         listed = self._repository.published()
@@ -114,7 +114,7 @@ class PullRequests:
             reading = self._remotes.github.read(remote, published.number, is_stopped)
         except (RemoteError, VcsError) as exc:
             self._read_at[published.run_id] = now + _TRY_AGAIN
-            self._show_problem(published.run_id, exc, is_stopped)
+            self._show_problem(published, exc, is_stopped)
         except Exception:
             self._read_at[published.run_id] = now + _TRY_AGAIN
             _logger.exception("The checks of run %s were not read", published.run_id)
@@ -133,7 +133,7 @@ class PullRequests:
         try:
             self._publish(publication, is_stopped)
         except (RemoteError, VcsError) as exc:
-            self._show_problem(publication.run_id, exc, is_stopped)
+            self._show_problem(publication, exc, is_stopped)
         except Exception:
             _logger.exception("The pull request of run %s was not changed", publication.run_id)
 
