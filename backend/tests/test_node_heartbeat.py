@@ -71,7 +71,6 @@ def test_every_check_of_podman_saves_what_it_found(lifecycle: Lifecycle) -> None
             recover=_nothing,
             scheduler=LimitScheduler(service, clock),
             node=NodeWatch(execution, saved.append),
-            refresh_quotas=_nothing,
             keep_database=_nothing,
             fetch_branches=_nothing,
             advance_workflows=_nothing,

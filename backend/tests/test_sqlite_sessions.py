@@ -108,6 +108,33 @@ def test_limit_upsert(stored_session: tuple[Database, Session]) -> None:
     assert repo.list_limits() == [updated]
 
 
+@pytest.mark.parametrize("earlier", [timedelta(), timedelta(milliseconds=400)])
+def test_limits_within_one_second_are_ordered_by_time(
+    stored_session: tuple[Database, Session], earlier: timedelta
+) -> None:
+    repo = SqliteLimitRepository(stored_session[0])
+    answer = LimitWindow(
+        provider="claude",
+        account_id="default",
+        window_kind="5h",
+        remaining_pct=80.0,
+        source="provider_telemetry",
+        updated_at=NOW + earlier,
+    )
+    later = answer.updated_at + timedelta(milliseconds=500)
+    refusal = answer.validated_copy(remaining_pct=0.0, source="rate_limit_signal", updated_at=later)
+    repo.upsert_limit(refusal)
+    repo.replace_telemetry("claude", answer.updated_at, [answer])
+    assert repo.list_limits() == [refusal]
+
+    newer = answer.validated_copy(window_kind="7d", updated_at=later)
+    repo.upsert_limit(newer)
+    repo.replace_telemetry("claude", answer.updated_at, [])
+    assert repo.list_limits() == [refusal, newer]
+    repo.replace_telemetry("claude", later + timedelta(milliseconds=1), [])
+    assert repo.list_limits() == [refusal]
+
+
 def test_token_aggregation_and_artifact_round_trip(
     stored_session: tuple[Database, Session],
 ) -> None:
