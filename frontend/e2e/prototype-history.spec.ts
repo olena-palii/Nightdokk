@@ -1,6 +1,18 @@
 import { expect, test } from '@playwright/test';
 
 for (const width of [320, 375]) {
+  test(`at ${String(width)}px the block Rollback in Update fits the screen`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/prototype.html#/settings/update');
+    await expect(page.getByRole('button', { name: 'Rollback and reload' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Open Project history$/ })).toBeVisible();
+    const sideways = await page.getByRole('main').evaluate((main) => {
+      const area = main.parentElement;
+      return area ? area.scrollWidth - area.clientWidth : -1;
+    });
+    expect(sideways).toBe(0);
+  });
+
   test(`at ${String(width)}px the tokens and the button of Project history stand below the title, in columns`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/prototype.html#/history');
