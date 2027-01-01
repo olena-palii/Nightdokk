@@ -183,22 +183,41 @@ def test_only_the_executor_changes_the_containers_of_a_session() -> None:
     assert _app_files_that_use(_STOPS_OF_A_SESSION) == {"app/session_executor.py"}
 
 
-_STATE_OF_A_CLI = re.compile(r"/home/agent/|nightdokk-\w+-state")
+_STATE_OF_A_CLI = re.compile(r"/home/agent/|nightdokk-[\w{}]+-state|(^|/)\.(claude|codex|gemini)\b")
 
 
-def _state_names(source: str) -> list[int]:
-    return [
+def _text(node: ast.AST) -> str:
+    match node:
+        case ast.Constant(value=str(text)):
+            return text
+        case ast.JoinedStr(values=parts):
+            return "".join(_text(part) for part in parts)
+        case ast.FormattedValue():
+            return "{}"
+        case _:
+            return ""
+
+
+def _state_names(source: str) -> set[int]:
+    return {
         node.lineno
         for node in ast.walk(ast.parse(source))
-        if isinstance(node, ast.Constant)
-        and isinstance(node.value, str)
-        and _STATE_OF_A_CLI.search(node.value)
-    ]
+        if isinstance(node, ast.Constant | ast.JoinedStr) and _STATE_OF_A_CLI.search(_text(node))
+    }
 
 
-@pytest.mark.parametrize("name", ["/home/agent/.claude", "nightdokk-codex-state"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "'/home/agent/.claude'",
+        "'nightdokk-codex-state'",
+        "f'nightdokk-{provider}-state'",
+        "f'/home/agent/{folder}'",
+        "home / '.gemini'",
+    ],
+)
 def test_a_name_of_the_state_of_a_cli_is_noticed(name: str) -> None:
-    assert _state_names(f"import os\n\nmount = {name!r}") == [3]
+    assert _state_names(f"import os\n\nmount = {name}") == {3}
 
 
 def test_only_the_agent_files_know_where_a_cli_keeps_its_state() -> None:
@@ -207,7 +226,7 @@ def test_only_the_agent_files_know_where_a_cli_keeps_its_state() -> None:
         f"{path.relative_to(BACKEND)}:{line}"
         for path in sorted(package.rglob("*.py"))
         if path.parent != package / "adapters" / "agent_files"
-        for line in _state_names(path.read_text(encoding="utf-8"))
+        for line in sorted(_state_names(path.read_text(encoding="utf-8")))
     ]
     assert offenders == [], f"Ask nightdokk.adapters.agent_files: {offenders}"
 

@@ -7,8 +7,8 @@ from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 
 from nightdokk.adapters.git import CloneGit, Git
+from nightdokk.adapters.git_patch import added_lines
 from nightdokk.adapters.manifests import manifest_names
-from nightdokk.core.forbidden import added_lines
 from nightdokk.core.models import WorktreeInfo, WorktreeStatus
 from nightdokk.core.ports import (
     AddedText,
