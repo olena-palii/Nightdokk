@@ -89,9 +89,13 @@ The image has [`containers/claude/managed-settings.json`](./containers/claude/ma
 
 | Setting | Why |
 |---|---|
-| `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` | Nightdokk stops the container when the answer ends, which would cut off a command or a subagent that still runs in the background. The `Monitor` tool and MCP tasks can still run there |
+| `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` | Nightdokk stops the container when the answer ends, which would cut off a command or a subagent that still runs in the background. It does not stop MCP tasks, nor the [tools that outlive the answer](#tools-that-outlive-the-answer) |
 | `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` | Every clone is at `/workspace` on one state volume, so Claude's automatic memory would be shared by all projects |
 | `cleanupPeriodDays: 36500` | Claude Code deletes conversations after 30 days, and has no value for never |
+
+#### Tools that outlive the answer
+
+`Monitor`, `ScheduleWakeup` and `CronCreate` let Claude end its answer and go on later. Nightdokk stops the container at the first result, so the promised work would never happen and the session would still show as completed. Nightdokk turns them off with `--disallowedTools`, in subagents too. With Claude Code 2.1.346, a subagent and a `Workflow` need no such rule, because the result comes only after they have ended.
 
 #### The provider login
 
