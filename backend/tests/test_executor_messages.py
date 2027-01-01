@@ -3,10 +3,10 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any, get_args
+from typing import Annotated, Any, Literal, TypeAliasType, get_args, get_origin
 
 import pytest
-from pydantic import TypeAdapter, ValidationError, create_model
+from pydantic import AfterValidator, Field, TypeAdapter, ValidationError, create_model
 
 from nightdokk.core.pull_requests import RemoteProblem
 from nightdokk.executor import fields, messages
@@ -42,30 +42,62 @@ def test_the_schema_is_the_same_in_every_process() -> None:
     assert first == generated("2")
 
 
+_NAMES = ("Id", "Content", "Commit", "Count", "ExitCode", "Version", "PieceSize")
+_NAMED = tuple(getattr(fields, name) for name in _NAMES)
+
+
 def _rules(named: object) -> list[object]:
     field: tuple[Any, Any] = (named, ...)
     return create_model("Named", value=field).model_fields["value"].metadata
 
 
+def _is_hidden(annotation: Any) -> bool:
+    if isinstance(annotation, TypeAliasType):
+        return _is_hidden(annotation.__value__)
+    inside = get_args(annotation)
+    if get_origin(annotation) is Literal:
+        return not all(isinstance(each, str) for each in inside)
+    if get_origin(annotation) is Annotated:
+        return inside[1:] not in [get_args(named)[1:] for named in _NAMED]
+    return any(_is_hidden(each) for each in inside)
+
+
+def _hidden_rules(model: type[fields.Message]) -> list[str]:
+    known = [[], *(_rules(named) for named in _NAMED)]
+    decorators = model.__pydantic_decorators__
+    validators = (
+        decorators.field_validators,
+        decorators.model_validators,
+        decorators.validators,
+        decorators.root_validators,
+    )
+    hidden = [
+        f"{model.__name__}.{name}"
+        for name, field in model.model_fields.items()
+        if field.metadata not in known or _is_hidden(field.annotation)
+    ]
+    return [*hidden, *(f"{model.__name__}: a validator" for found in validators if found)]
+
+
 def test_each_rule_for_a_value_is_a_named_type_that_zod_knows_too() -> None:
-    names = ("Id", "Content", "Commit", "Count", "ExitCode", "Version", "PieceSize")
-    known = [[], *(_rules(getattr(fields, name)) for name in names)]
     models = [
         each
         for each in vars(messages).values()
         if isinstance(each, type) and issubclass(each, fields.Message)
     ]
     assert messages.FileRequest in models
-    hidden = [
-        f"{model.__name__}.{name}"
-        for model in models
-        for name, field in model.model_fields.items()
-        if field.metadata not in known
-    ]
-    with_validators = [
-        model.__name__
-        for model in models
-        for kind in ("field_validators", "model_validators", "validators", "root_validators")
-        if getattr(model.__pydantic_decorators__, kind)
-    ]
-    assert (hidden, with_validators) == ([], [])
+    assert [hidden for model in models for hidden in _hidden_rules(model)] == []
+
+
+class _Planted(fields.Message):
+    limited: fields.Content = Field(max_length=1)
+    perhaps: Annotated[fields.Content, Field(max_length=1)] | None
+    several: tuple[Annotated[fields.Content, Field(max_length=1)], ...]
+    checked: Annotated[str, AfterValidator(str.strip)] | None
+    numbered: Literal[1, 2]
+    allowed: tuple[fields.Content, ...] | None
+
+
+def test_a_rule_that_zod_would_not_know_is_noticed() -> None:
+    names = ("limited", "perhaps", "several", "checked", "numbered")
+    assert _hidden_rules(_Planted) == [f"_Planted.{name}" for name in names]
