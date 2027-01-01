@@ -71,7 +71,7 @@ class SqlitePullRequestRepository:
                 """
                 UPDATE run_pull_requests
                 SET published_commit = ?, number = ?, url = ?, state = ?,
-                    published_at = ?, judgement_json = NULL, read_at = NULL,
+                    waiting_since = ?, judgement_json = NULL, read_at = NULL,
                     problem = NULL, problem_message = NULL
                 WHERE run_id = ?
                 """,

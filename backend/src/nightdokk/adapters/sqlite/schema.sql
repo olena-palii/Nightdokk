@@ -202,7 +202,7 @@ CREATE TABLE run_pull_requests (
     state TEXT CHECK (state IN ('open', 'closed', 'merged', 'none')),
     problem TEXT,
     problem_message TEXT,
-    published_at TEXT,
+    waiting_since TEXT,
     judgement_json TEXT,
     read_at TEXT,
     recheck TEXT CHECK (recheck IN ('wanted', 'reopening')),

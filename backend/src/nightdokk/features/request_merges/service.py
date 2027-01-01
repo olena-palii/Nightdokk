@@ -59,7 +59,7 @@ class RequestMerges(RepeatedLooks[Approval]):
         if reading.state != PullRequestState.OPEN:
             self._repository.save_ended(approval, reading)
             return
-        waited = self._clock.now() - approval.published_at
+        waited = self._clock.now() - approval.waiting_since
         step = merge_step(reading, approval.commit, waited, without_checks=approval.without_checks)
         if step == MergeStep.LOOK_AGAIN:
             self._repository.drop(approval)

@@ -15,7 +15,7 @@ class Published:
     url: str
     folder: Path
     base: str
-    published_at: datetime
+    waiting_since: datetime
     judgement: Judgement | None
     read_at: datetime | None
     recheck: Literal["wanted", "reopening"] | None

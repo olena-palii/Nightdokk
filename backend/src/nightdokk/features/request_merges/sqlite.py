@@ -14,7 +14,7 @@ class SqliteRequestMergesRepository:
         with self._database.connect() as conn:
             rows = conn.execute(
                 """
-                SELECT a.run_id, a.commit_sha, q.number, q.url, q.published_at, c.unchecked
+                SELECT a.run_id, a.commit_sha, q.number, q.url, q.waiting_since, c.unchecked
                 FROM run_approvals AS a
                 JOIN run_pull_requests AS q ON q.run_id = a.run_id
                 JOIN orchestrator_runs AS r ON r.id = a.run_id
@@ -31,7 +31,7 @@ class SqliteRequestMergesRepository:
                 commit=row["commit_sha"],
                 number=row["number"],
                 url=row["url"],
-                published_at=datetime.fromisoformat(row["published_at"]),
+                waiting_since=datetime.fromisoformat(row["waiting_since"]),
                 without_checks=row["unchecked"] == 1,
             )
             for row in rows

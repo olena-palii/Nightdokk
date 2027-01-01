@@ -70,7 +70,7 @@ def _answer(
         "mergeCommit": None,
         "state": "OPEN",
         "baseRefName": "release/1",
-        "baseRef": {"refUpdateRule": None},
+        "baseRef": {"refUpdateRule": None, "branchProtectionRule": None},
         "headRefOid": HEAD,
         "mergeable": mergeable,
         "commits": {"nodes": [{"commit": commit}]},
@@ -260,6 +260,34 @@ def test_a_run_for_another_reason_does_not_replace_a_failed_one() -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    ("before", "after", "ended", "verdict"),
+    [
+        (_job("FAILURE", run=6), _job("SKIPPED", run=7), True, "failed"),
+        (_job("CANCELLED", run=6), _job("SKIPPED", run=7), True, "broken"),
+        (_job("SKIPPED", run=6), _job("SKIPPED", run=7), True, "passed"),
+        (_job("FAILURE", run=6), _job("SUCCESS", run=7), True, "passed"),
+        (
+            {**_job("CANCELLED", run=6, steps=0), "name": "tests (${{ matrix.part }})"},
+            {**_job("SUCCESS", run=7), "name": "tests (1)"},
+            True,
+            "passed",
+        ),
+        (_job("FAILURE", run=6), {**_job("SUCCESS", run=7), "name": "first"}, False, "waiting"),
+    ],
+)
+def test_a_later_run_counts_instead_when_it_did_the_same_jobs(
+    before: dict[str, object], after: dict[str, object], ended: bool, verdict: str
+) -> None:
+    failed = _suite("COMPLETED", "FAILURE", "CI", (6, 1, "pull_request"))
+    state = ("COMPLETED", "SUCCESS") if ended else ("IN_PROGRESS", None)
+    again = _suite(*state, "CI", (7, 1, "pull_request"))
+
+    found = _read(_answer(before, after, suites=(failed, again)), Completed(0, "[]", ""))
+
+    assert judge(found, HEAD, timedelta()).verdict == verdict
+
+
 def test_a_required_status_is_looked_for_only_on_the_commit_that_decides() -> None:
     wanted = {"required_status_checks": [{"context": "CI"}]}
     rules = Completed(0, json.dumps([{"type": "required_status_checks", "parameters": wanted}]), "")
@@ -331,9 +359,12 @@ def test_a_broken_workflow_does_not_count_as_the_required_check_of_its_name() ->
 def test_the_checks_that_the_project_requires_are_read() -> None:
     assert _read(_answer()).required == {"tests"}
     said = json.loads(_answer().stdout)
-    rule = {"refUpdateRule": {"requiredStatusCheckContexts": ["old"]}}
+    rule = {
+        "refUpdateRule": {"requiredStatusCheckContexts": ["old"]},
+        "branchProtectionRule": {"requiredStatusCheckContexts": ["classic"]},
+    }
     said["data"]["repository"]["pullRequest"] |= {"baseRef": rule}
-    assert _read(Completed(0, json.dumps(said), "")).required == {"old", "tests"}
+    assert _read(Completed(0, json.dumps(said), "")).required == {"classic", "old", "tests"}
 
 
 @pytest.mark.parametrize("state", ["MERGED", "CLOSED"])

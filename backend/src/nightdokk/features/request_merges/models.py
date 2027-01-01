@@ -9,5 +9,5 @@ class Approval:
     commit: str
     number: int
     url: str
-    published_at: datetime
+    waiting_since: datetime
     without_checks: bool

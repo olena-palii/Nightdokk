@@ -1,4 +1,5 @@
 import logging
+from dataclasses import replace
 from datetime import datetime, timedelta
 from pathlib import Path
 from uuid import UUID
@@ -14,6 +15,7 @@ from nightdokk.core.pull_request_checks import (
     Verdict,
     failed_log,
     judge,
+    waits_since,
 )
 from nightdokk.core.pull_requests import (
     IsStopped,
@@ -33,9 +35,9 @@ _READ_AGAIN = timedelta(minutes=5)
 
 def _next_read(published: Published) -> datetime:
     if published.read_at is None or published.judgement is None or published.recheck:
-        return published.published_at
+        return published.waiting_since
     if published.fixes_conflict and published.judgement.conflict:
-        return published.published_at
+        return published.waiting_since
     waits = published.judgement.verdict == Verdict.WAITING
     return published.read_at + (_READ_WAITING if waits else _READ_AGAIN)
 
@@ -83,7 +85,8 @@ class RequestChecks(RepeatedLooks[Published]):
         github, number = self._remotes.github, published.number
         reading = github.read(remote, number, is_stopped)
         now = self._clock.now()
-        judgement = judge(reading, published.commit, now - published.published_at)
+        since = waits_since(published.judgement, published.waiting_since, now)
+        judgement = judge(reading, published.commit, now - since)
         if judgement.verdict == Verdict.BROKEN and not published.was_rerun:
             self._repository.want_recheck(published, Judgement(verdict=Verdict.WAITING))
             return
@@ -94,7 +97,8 @@ class RequestChecks(RepeatedLooks[Published]):
             self._repository.save_base_fetched(published.run_id)
         if judgement.verdict == Verdict.FAILED and judgement != published.judgement:
             self._save_log(published, reading, is_stopped)
-        self._repository.save_judgement(published, judgement, now)
+        judged = replace(published, judgement=judgement, waiting_since=since, read_at=now)
+        self._repository.save_judgement(judged)
 
     def _check_again(self, published: Published, is_stopped: IsStopped) -> None:
         remote, github = repository_of(published.url), self._remotes.github
@@ -102,7 +106,8 @@ class RequestChecks(RepeatedLooks[Published]):
         own_close = published.recheck == "reopening" and reading.state == PullRequestState.CLOSED
         if reading.state != PullRequestState.OPEN and not own_close:
             ended = judge(reading, published.commit, timedelta())
-            self._repository.save_judgement(published, ended, self._clock.now())
+            now = self._clock.now()
+            self._repository.save_judgement(replace(published, judgement=ended, read_at=now))
             return
         if own_close or not github.rerun(remote, published.commit, is_stopped):
             if not own_close:
