@@ -1,5 +1,5 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, posix, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const MAX_LINES = 400;
@@ -14,13 +14,20 @@ const LARGER_FOLDERS = {
   'run-report': 500,
 };
 
+const namesIn = (pattern) => (_path, text) => [...text.matchAll(pattern)].map(([, folder]) => folder);
+
+const relativeFolders = (path, text) =>
+  [...text.matchAll(/\b(?:from|import)\s*\(?\s*["'](\.[^"']+)/g)]
+    .map(([, specifier]) => posix.join(posix.dirname(path), specifier).split('/')[0])
+    .filter((folder) => folder !== '..');
+
 export const SIDES = {
   frontend: {
     root: 'frontend/src/features',
     source: 'frontend/src',
     code: /\.tsx?$/,
     test: /\.test\.tsx?$/,
-    imports: /\b(?:from|import)\s*\(?\s*["']@\/features\/([^/"']+)/g,
+    imports: namesIn(/\b(?:from|import)\s*\(?\s*["']@\/features\/([^/"']+)/g),
     loose: [],
   },
   backend: {
@@ -28,8 +35,17 @@ export const SIDES = {
     source: 'backend/src',
     code: /\.py$/,
     test: /(?:^|\/)test_[^/]*\.py$/,
-    imports: /\b(?:from|import)\s+nightdokk\.features\.(\w+)/g,
+    imports: namesIn(/\b(?:from|import)\s+nightdokk\.features\.(\w+)/g),
     loose: ['__init__.py'],
+  },
+  server: {
+    root: 'server/src/features',
+    source: 'server/src',
+    code: /\.ts$/,
+    test: /\.test\.ts$/,
+    imports: relativeFolders,
+    loose: [],
+    mayBeEmpty: true,
   },
 };
 
@@ -73,7 +89,7 @@ export function checkFeatures(files, { side = SIDES.frontend, maxLines = MAX_LIN
     if (side.test.test(path)) continue;
     lines.set(folder, (lines.get(folder) ?? 0) + text.trimEnd().split('\n').length);
     const used = imports.get(folder) ?? new Set();
-    for (const [, other] of text.matchAll(side.imports)) if (other !== folder) used.add(other);
+    for (const other of side.imports(path, text)) if (other !== folder) used.add(other);
     imports.set(folder, used);
   }
 
@@ -101,6 +117,7 @@ export function checkFileLengths(files, { side = SIDES.frontend, maxLines = MAX_
 
 function readFeatures(side, folder = side.root) {
   const root = fileURLToPath(new URL(`../${folder}`, import.meta.url));
+  if (side.mayBeEmpty && !existsSync(root)) return [];
   const files = readdirSync(root, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && side.code.test(entry.name))
     .map((entry) => join(entry.parentPath, entry.name))
@@ -113,10 +130,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const problems = [
     ...checkFeatures(readFeatures(SIDES.frontend)).map((problem) => `frontend: ${problem}`),
     ...checkFeatures(readFeatures(SIDES.backend), { side: SIDES.backend, larger: {} }).map((problem) => `backend: ${problem}`),
+    ...checkFeatures(readFeatures(SIDES.server), { side: SIDES.server, larger: {} }).map((problem) => `server: ${problem}`),
     ...checkFileLengths(readFeatures(SIDES.frontend, SIDES.frontend.source)).map((problem) => `frontend/src/${problem}`),
     ...checkFileLengths(readFeatures(SIDES.backend, SIDES.backend.source), { side: SIDES.backend }).map(
       (problem) => `backend/src/${problem}`,
     ),
+    ...checkFileLengths(readFeatures(SIDES.server, SIDES.server.source), { side: SIDES.server }).map((problem) => `server/src/${problem}`),
   ];
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) process.exit(1);

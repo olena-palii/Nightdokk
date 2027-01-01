@@ -57,20 +57,31 @@ test('the @/ alias and relative paths resolve to repo files; packages do not', (
   assert.equal(resolveSpecifier('@/ui/Badge', 'frontend/src/features/a/A.tsx', exists), 'frontend/src/ui/Badge.tsx');
   assert.equal(resolveSpecifier('../../domain', 'frontend/src/features/a/A.tsx', exists), 'frontend/src/domain/index.ts');
   assert.equal(resolveSpecifier('./A.css', 'frontend/src/features/a/A.tsx', exists), 'frontend/src/features/a/A.css');
+  assert.equal(
+    resolveSpecifier('../core/id.ts', 'server/src/app/a.ts', (file) => file === 'server/src/core/id.ts'),
+    'server/src/core/id.ts',
+  );
   assert.equal(resolveSpecifier('react', 'frontend/src/features/a/A.tsx', exists), undefined);
 });
 
-test('only the source files of both containers count as code the model must own', () => {
+test('only the source files of the containers count as code the model must own', () => {
   const files = [
     'frontend/src/a.ts',
     'frontend/src/b.d.ts',
     'frontend/e2e/c.ts',
+    'server/src/core/h.ts',
+    'server/vitest.config.ts',
     'backend/src/nightdokk/d.py',
     'backend/src/repo_checks/g.py',
     'backend/tests/e.py',
     'scripts/f.mjs',
   ];
-  assert.deepEqual(codeFilesOf(files), ['frontend/src/a.ts', 'backend/src/nightdokk/d.py', 'backend/src/repo_checks/g.py']);
+  assert.deepEqual(codeFilesOf(files), [
+    'frontend/src/a.ts',
+    'server/src/core/h.ts',
+    'backend/src/nightdokk/d.py',
+    'backend/src/repo_checks/g.py',
+  ]);
 });
 
 test("ESLint rules on our own folders and on the model's libraries are found, other rules are not", () => {
@@ -151,7 +162,7 @@ test('stale outputs are listed, and none when everything matches', () => {
     [],
   );
   const stale = findStale(collected, (file) => (file === VIEWS_FILE || file === FINGERPRINTS_FILE ? undefined : files[file]));
-  assert.equal(stale.length, 3);
+  assert.equal(stale.length, CONTAINERS.length + 1);
   assert.match(stale.join('\n'), /views\.generated\.c4: does not match the model/);
 });
 

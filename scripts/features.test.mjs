@@ -73,3 +73,18 @@ test('a source file over the limit is rejected, and tests do not count', () => {
 test('the generated API schema may be longer than other files', () => {
   assert.deepEqual(checkFileLengths([{ path: 'api/schema.ts', text: '1\n2\n3\n' }], { maxLines: 2 }), []);
 });
+
+test('server folders find each other through relative imports, and other parts of the server are no features', () => {
+  const files = [
+    file('a/service.ts', "import { x } from '../b/x.ts';\nimport { id } from '../../core/id.ts';\nimport { y } from './y.ts';\n"),
+    file('b/x.ts', "export { z } from '../a/deep/z.ts';\n"),
+    file('b/x.test.ts', '1\n2\n3\n4\n'),
+    file('c/deep/z.ts', "const load = () => import('../../a/service.ts');\n"),
+    file('core/models.ts', "import { x } from '../a/service.ts';\n"),
+    file('loose.ts'),
+  ];
+  assert.deepEqual(checkFeatures(files, { ...options, side: SIDES.server }), [
+    'loose.ts: move it into a feature folder',
+    'a, b: these folders depend on each other. Move what they share into its own folder',
+  ]);
+});

@@ -74,3 +74,24 @@ test('the frontend property test must import the module and assert with fast-che
   assert.equal(flagged(t, { ...product(IMPORTED), [file]: property.replace('fc.assert', 'fc.check') }).length, 1);
   assert.equal(flagged(t, { ...product(IMPORTED), [file]: property.replace('./math', './other') }).length, 1);
 });
+
+test('server logic in each pure folder needs a property test, before anything imports it', (t) => {
+  const files = ['core/math.ts', 'providers/claude/new.ts', 'features/stats/models.ts'].map((file) => `server/src/${file}`);
+  assert.deepEqual(flagged(t, Object.fromEntries(files.map((file) => [file, DOUBLE]))), [...files].sort());
+  const property = "import fc from 'fast-check';\nimport { double } from './math.ts';\nfc.assert(fc.property(fc.nat(), double));\n";
+  const module = { 'server/src/core/math.ts': DOUBLE };
+  assert.deepEqual(flagged(t, { ...module, 'server/src/core/math.property.test.ts': property }), []);
+  assert.equal(flagged(t, { ...module, 'server/src/core/math.property.test.ts': property.replace('fc.assert', 'fc.check') }).length, 1);
+});
+
+test('server declarations, error classes and code outside the pure folders need no property test', (t) => {
+  const error = 'export class Missing extends Error {\n  constructor() {\n    super("x");\n  }\n}\n';
+  assert.deepEqual(
+    flagged(t, {
+      'server/src/core/ports.ts': `${error}export interface Port {\n  get(): number;\n}\n`,
+      'server/src/app/service.ts': DOUBLE,
+      'server/src/features/stats/service.ts': DOUBLE,
+    }),
+    [],
+  );
+});

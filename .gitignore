@@ -14,6 +14,7 @@ build/
 frontend/node_modules/
 frontend/dist/
 frontend/coverage/
+server/node_modules/
 docs/architecture/node_modules/
 
 # Runtime / Local Data (never commit SQLite DBs or session artifacts)

@@ -9,17 +9,21 @@ const BACKEND_SOURCE = 'backend/src/nightdokk';
 const BACKEND_TESTS = 'backend/tests/properties';
 const PRODUCT_ENTRIES = ['frontend/src/main.tsx', 'frontend/src/prototype/main.tsx'];
 const DOMAIN = 'frontend/src/domain/';
+const SERVER_SOURCE = 'server/src';
 const DOCS = 'docs/development.md#property-tests';
 
 export const isBackendPureLogic = (file) =>
   /^backend\/src\/nightdokk\/(core\/|adapters\/providers\/|features\/[^/]+\/models\.py$)/.test(file) && file.endsWith('.py');
+
+export const isServerPureLogic = (file) =>
+  /^server\/src\/(core\/|providers\/|features\/[^/]+\/models\.ts$)/.test(file) && /\.ts$/.test(file) && !/\.(test|d)\.ts$/.test(file);
 
 export function backendTestOf(file) {
   const parts = file.slice(`${BACKEND_SOURCE}/`.length, -'.py'.length).split('/');
   return { module: ['nightdokk', ...parts].join('.'), test: `${BACKEND_TESTS}/test_${parts.join('_')}.py` };
 }
 
-export const frontendTestOf = (file) => file.replace(/\.tsx?$/, '.property.test.ts');
+export const typeScriptTestOf = (file) => file.replace(/\.tsx?$/, '.property.test.ts');
 
 function readPython(root, files) {
   if (files.length === 0) return {};
@@ -66,7 +70,7 @@ function findProductModules(ts, root) {
   return [...seen];
 }
 
-const isFunction = (ts, node) => ts.isFunctionLike(node) && node.body !== undefined;
+const isFunction = (ts, node) => ts.isFunctionLike(node) && !ts.isConstructorDeclaration(node) && node.body !== undefined;
 
 const isAssertion = (ts, node) =>
   ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'assert';
@@ -85,14 +89,36 @@ function isPropertyTestOf(ts, file, test, text) {
   );
 }
 
+const readIn = (root) => (file) => (fs.existsSync(path.join(root, file)) ? fs.readFileSync(path.join(root, file), 'utf-8') : '');
+
+function findServerProblems(root) {
+  const source = path.join(root, SERVER_SOURCE);
+  if (!fs.existsSync(source)) return [];
+  const ts = loadTypeScript(ROOT);
+  const read = readIn(root);
+  return fs
+    .readdirSync(source, { recursive: true })
+    .map((file) => `${SERVER_SOURCE}/${file.split(path.sep).join('/')}`)
+    .filter((file) => isServerPureLogic(file) && contains(ts, file, read(file), isFunction))
+    .sort()
+    .flatMap((file) => {
+      const test = typeScriptTestOf(file);
+      if (isPropertyTestOf(ts, file, test, read(test))) return [];
+      return [
+        `${file}: pure logic without a property test. In ${test}, import the module and ` +
+          `state what holds for every input, with fc.assert from fast-check (${DOCS}).`,
+      ];
+    });
+}
+
 function findFrontendProblems(root) {
   const ts = loadTypeScript(ROOT);
-  const read = (file) => (fs.existsSync(path.join(root, file)) ? fs.readFileSync(path.join(root, file), 'utf-8') : '');
+  const read = readIn(root);
   return findProductModules(ts, root)
     .filter((file) => file.startsWith(DOMAIN) && /\.tsx?$/.test(file) && contains(ts, file, read(file), isFunction))
     .sort()
     .flatMap((file) => {
-      const test = frontendTestOf(file);
+      const test = typeScriptTestOf(file);
       if (isPropertyTestOf(ts, file, test, read(test))) return [];
       return [
         `${file}: the product imports this logic, and it has no property test. In ${test}, import the module and ` +
@@ -101,7 +127,7 @@ function findFrontendProblems(root) {
     });
 }
 
-export const findProblems = (root) => [...findBackendProblems(root), ...findFrontendProblems(root)];
+export const findProblems = (root) => [...findBackendProblems(root), ...findFrontendProblems(root), ...findServerProblems(root)];
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const problems = findProblems(ROOT);
