@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import type { ProviderEvent } from '../core/providers.ts';
 import type { LimitWindowKind } from '../core/usage.ts';
 import { ClaudeProvider } from './claude.ts';
-import { recordedLine } from './record.ts';
 
 const CLAUDE = new ClaudeProvider('/opt/bin/claude');
 const FIXTURES = path.join(import.meta.dirname, '../../../backend/tests/fixtures/providers/claude');
@@ -139,13 +138,6 @@ describe('Claude', () => {
         events.filter(({ kind }) => kind === 'warning'),
         name,
       ).toEqual([]);
-    }
-  });
-
-  it('the recorder keeps what the reader decides on in every recorded line', () => {
-    const decisions = (line: string): string[] => parse(line).map((event) => (event.kind === 'warning' ? event.shape : event.kind));
-    for (const line of Object.values(RECORDINGS).flatMap((recording) => recording.split('\n'))) {
-      expect(decisions(recordedLine(line)), line).toEqual(decisions(line));
     }
   });
 

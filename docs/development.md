@@ -590,13 +590,7 @@ backend/src/nightdokk/adapters/git.py | stays
 
 An `__init__`, a field and a member of an enum have no entry, because they go with their class. The script only finds what has no partner. Whether the partner does the same is the question of the skill [`completeness-review`](../.claude/skills/completeness-review/SKILL.md). `npm run check:moved -- --all` also fails while anything is open.
 
-A test of the reader of an agent's output needs lines that the agent really printed. This command turns a saved log of Claude Code into such a recording:
-
-```bash
-node server/src/providers/record.ts < stream.jsonl > recording.jsonl
-```
-
-It keeps the fields of each line, numbers outside tool input and output, tool and model names, and the words the reader decides on. It blanks every other text, and with them paths, ids and sign-ins. A lowercase word in a field such as `type` or `status` stays, so read the recording before you commit it.
+The parsers of agent output are checked against recordings in `scripts/parser-recordings/`: what the Python parser makes of each line of the fixtures and of the lines written by hand in `*.lines.json`. The test `recordings.test.ts` feeds the same lines to the TypeScript parser. After a change to a Python parser or to its lines, write the results again with `npm run recordings`. CI fails when they are out of date. The folder is deleted together with the Python parsers.
 
 ## Test speed
 
