@@ -78,6 +78,11 @@ class _Suite(BaseModel):
     conclusion: str | None
     run: Annotated[_Workflow | None, Field(alias="workflowRun")]
 
+    @property
+    def starts_for(self) -> tuple[object, ...]:
+        branch = None if self.branch is None else self.branch.name
+        return (branch,) if self.run is None else (branch, self.run.event, self.run.workflow.id)
+
 
 class _Suites(BaseModel):
     page: Annotated[_Page, Field(alias="pageInfo")]
@@ -149,22 +154,31 @@ class _Commit(BaseModel):
     rollup: Annotated[_Rollup | None, Field(alias="statusCheckRollup")]
 
     @property
-    def newest_runs(self) -> dict[int, _Suite]:
-        runs = [(each.run.id, each) for each in self.suites.nodes if each.run]
-        runs.sort(key=lambda each: each[0])
-        newest = {
-            (each.run.workflow.id, each.run.event, each.branch and each.branch.name): (run, each)
-            for run, each in runs
-            if each.run
-        }
-        return dict(newest.values())
+    def current_runs(self) -> dict[int, _Suite]:
+        runs = {each.run.id: each for each in self.suites.nodes if each.run}
+        jobs: dict[int | None, set[str]] = {}
+        for each in self._listed:
+            jobs.setdefault(_run_of(each), set()).add(each.result().name)
+
+        def is_replaced(run: int) -> bool:
+            return any(
+                later > run
+                and suite.starts_for == runs[run].starts_for
+                and jobs.get(run, set()) <= jobs.get(later, set())
+                for later, suite in runs.items()
+            )
+
+        return {run: suite for run, suite in runs.items() if not is_replaced(run)}
+
+    @property
+    def _listed(self) -> list[_CheckRun | _Status]:
+        return [] if self.rollup is None else self.rollup.contexts.nodes
 
     @property
     def contexts(self) -> list[_CheckRun | _Status]:
-        listed = [] if self.rollup is None else self.rollup.contexts.nodes
         every = {each.run.id for each in self.suites.nodes if each.run}
-        replaced = every - set(self.newest_runs)
-        return [each for each in listed if _run_of(each) not in replaced]
+        replaced = every - set(self.current_runs)
+        return [each for each in self._listed if _run_of(each) not in replaced]
 
     @property
     def is_all_listed(self) -> bool:
@@ -259,7 +273,7 @@ def _suite_results(commit: _Commit) -> list[CheckResult]:
         CheckResult(
             name=suite.run.workflow.name, outcome=CheckOutcome.BROKEN, may_be_required=False
         )
-        for run, suite in commit.newest_runs.items()
+        for run, suite in commit.current_runs.items()
         if suite.run and suite.conclusion not in (None, *_PASSED) and run not in explained
     ]
 
@@ -282,8 +296,9 @@ def reading(answer: ChecksAnswer, required: frozenset[str]) -> PullRequestReadin
         for context in each.contexts
     ]
     broken = [result for each in checked for result in _suite_results(each)]
-    names = {each.name for each in listed}
-    statuses = [each for one in checked for each in one.contexts if isinstance(each, _Status)]
+    reported = [] if deciding is None else deciding.contexts
+    names = {each.result().name for each in reported}
+    statuses = [each for each in reported if isinstance(each, _Status)]
     wanted = required | found.protected_by
     wanted = (wanted & names) | _as_reported(wanted - names, statuses)
     return PullRequestReading(

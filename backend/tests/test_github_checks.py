@@ -247,6 +247,30 @@ def test_jobs_of_a_replaced_run_no_longer_count() -> None:
     assert check.outcome == "passed"
 
 
+def test_a_run_for_another_reason_does_not_replace_a_failed_one() -> None:
+    opened = _suite("COMPLETED", "FAILURE", "CI", (6, 1, "pull_request"))
+    labeled = _suite("COMPLETED", "SUCCESS", "CI", (7, 1, "pull_request"))
+    other_job = {**_job("SUCCESS", run=7), "name": "labels"}
+
+    found = _read(_answer(_job("FAILURE", run=6), other_job, suites=(opened, labeled))).checks
+
+    assert [(each.name, each.outcome) for each in found] == [
+        ("tests", "failed"),
+        ("labels", "passed"),
+    ]
+
+
+def test_a_required_status_is_looked_for_only_on_the_commit_that_decides() -> None:
+    wanted = {"required_status_checks": [{"context": "CI"}]}
+    rules = Completed(0, json.dumps([{"type": "required_status_checks", "parameters": wanted}]), "")
+    on_head = {**_status("SUCCESS"), "context": "CI"}
+
+    merged = _answer(_status("SUCCESS"), oid="c" * 40)
+    found = _read(_with_test_merge(_answer(on_head), merged), rules)
+
+    assert judge(found, HEAD, timedelta()).verdict == "passed"
+
+
 def test_a_required_status_is_found_in_any_case_but_a_job_is_not() -> None:
     wanted = {"required_status_checks": [{"context": "CI"}, {"context": "Tests"}]}
     rules = Completed(0, json.dumps([{"type": "required_status_checks", "parameters": wanted}]), "")
