@@ -50,6 +50,8 @@ def test_macos_is_not_asked_while_enough_space_is_free(
     ("space", "message"),
     [
         ((2, 4.9), ": 4.9 GB available, 5.0 GB required"),
+        ((2, 4.99), ": 4.9 GB available, 5.0 GB required"),
+        ((0.99, 250), "but only 0.9 GB is free right now, 1.0 GB required"),
         (
             (0.9, 250),
             ": macOS reports 250.0 GB available, but only 0.9 GB is free right now, 1.0 GB",

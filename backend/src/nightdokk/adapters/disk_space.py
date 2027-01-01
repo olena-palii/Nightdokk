@@ -44,7 +44,7 @@ def available_on_macos(path: Path) -> int | None:
 
 
 def _gigabytes(size: int) -> str:
-    return f"{size / 1_000_000_000:.1f} GB"
+    return f"{size // 100_000_000 / 10:.1f} GB"
 
 
 def _ask_core_foundation(path: Path) -> int | None:
