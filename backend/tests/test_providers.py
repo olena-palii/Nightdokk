@@ -116,7 +116,7 @@ def test_resume_commands() -> None:
         "--print",
         "--dangerously-skip-permissions",
         "--disallowedTools",
-        "WebFetch,WebSearch",
+        "WebFetch,WebSearch,Monitor,ScheduleWakeup,CronCreate,Workflow",
         "--output-format",
         "stream-json",
         "--verbose",
@@ -168,12 +168,22 @@ def _contains(command: tuple[str, ...], *parts: str) -> bool:
     return any(command[i : i + len(parts)] == parts for i in range(len(command)))
 
 
+def _disallowed(claude: tuple[str, ...]) -> set[str]:
+    return set(claude[claude.index("--disallowedTools") + 1].split(","))
+
+
+@pytest.mark.parametrize("resume", [None, "abc"])
+def test_claude_gets_no_tool_that_works_on_after_its_answer(resume: str | None) -> None:
+    claude = CLAUDE.build_command("prompt", resume, "autonomous")
+    assert {"Monitor", "ScheduleWakeup", "CronCreate", "Workflow"} <= _disallowed(claude)
+
+
 @pytest.mark.parametrize("resume", [None, "abc"])
 def test_every_provider_gets_its_web_tools_turned_off(resume: str | None) -> None:
     claude = CLAUDE.build_command("prompt", resume, "autonomous")
     codex = CODEX.build_command("prompt", resume, "autonomous")
     agy = ANTIGRAVITY.build_command("prompt", resume, "autonomous")
-    assert _contains(claude, "--disallowedTools", "WebFetch,WebSearch")
+    assert {"WebFetch", "WebSearch"} <= _disallowed(claude)
     assert _contains(codex, "--config", 'web_search="disabled"')
     assert _contains(agy, "--add-dir", "/opt/nightdokk")
 
