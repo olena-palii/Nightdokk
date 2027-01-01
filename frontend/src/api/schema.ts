@@ -828,6 +828,11 @@ export interface components {
       run_id: string;
       step_id: string;
     };
+    OverloadedReason: {
+      kind: 'overloaded';
+      provider: string;
+      resume_at: string;
+    };
     PausedLimitInfo: {
       resume_at: string;
     };
@@ -860,18 +865,20 @@ export interface components {
       works: boolean | null;
     };
     QueueHold: {
-      kind: 'disk_full' | 'disk_unchecked' | 'image_missing' | 'image_unchecked' | 'usage_limit' | 'signed_out';
+      kind: 'disk_full' | 'disk_unchecked' | 'image_missing' | 'image_unchecked' | 'usage_limit' | 'signed_out' | 'overloaded';
       message: string;
       provider: string | null;
       until: string | null;
     };
     Recovery: {
       continued: boolean;
+      conversation_lost: boolean;
       failed_resumes: number;
       limit_reset: string | null;
       lost_connections: number;
       next_limit_try: string | null;
       outside_stops: number;
+      overloads: number;
       problem: components['schemas']['ResumeProblem'] | null;
       retries: number;
     };
@@ -892,7 +899,7 @@ export interface components {
     };
     ResumeProblem: {
       error: string;
-      kind: 'node_unavailable' | 'no_connection' | 'signed_out' | 'retrying';
+      kind: 'node_unavailable' | 'no_connection' | 'signed_out' | 'overloaded' | 'retrying';
     };
     RetriesExhaustedReason: {
       kind: 'retries_exhausted';
@@ -992,6 +999,7 @@ export interface components {
             | components['schemas']['NodeUnavailableReason']
             | components['schemas']['NoConnectionReason']
             | components['schemas']['SignedOutReason']
+            | components['schemas']['OverloadedReason']
             | components['schemas']['RetryingReason']
           )
         | null;
@@ -1117,6 +1125,7 @@ export interface components {
             | components['schemas']['NodeUnavailableReason']
             | components['schemas']['NoConnectionReason']
             | components['schemas']['SignedOutReason']
+            | components['schemas']['OverloadedReason']
             | components['schemas']['RetryingReason']
           )
         | null;

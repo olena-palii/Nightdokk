@@ -417,6 +417,7 @@ class WaitingInputEvent:
 class RateLimitEvent:
     resets_at: datetime | None
     window: LimitWindowKind | None = None
+    overloaded: bool = False
     kind: Literal["rate_limit"] = "rate_limit"
 
 
@@ -439,6 +440,12 @@ class ErrorEvent:
 
 
 @dataclass(frozen=True)
+class ConversationLostEvent:
+    message: str
+    kind: Literal["conversation_lost"] = "conversation_lost"
+
+
+@dataclass(frozen=True)
 class WarningEvent:
     shape: str
     kind: Literal["warning"] = "warning"
@@ -457,6 +464,7 @@ type ProviderEvent = (
     | ReconnectingEvent
     | CompletedEvent
     | ErrorEvent
+    | ConversationLostEvent
     | WarningEvent
 )
 

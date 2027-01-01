@@ -1,6 +1,7 @@
 CREATE TABLE agent_starts (
     session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
-    number INTEGER NOT NULL CHECK (number > 0)
+    number INTEGER NOT NULL CHECK (number > 0),
+    has_worked INTEGER NOT NULL DEFAULT 0 CHECK (has_worked IN (0, 1))
 ) WITHOUT ROWID;
 
 CREATE TABLE artifacts (
@@ -135,7 +136,11 @@ CREATE TABLE provider_sign_ins (
     works INTEGER CHECK (works IN (0, 1)),
     signed_in_at INTEGER NOT NULL DEFAULT 0 CHECK (signed_in_at BETWEEN 0 AND counter),
     seen_mark TEXT,
-    try_session_id TEXT
+    try_session_id TEXT,
+    fewer INTEGER NOT NULL DEFAULT 0 CHECK (fewer >= 0),
+    lowered_at INTEGER NOT NULL DEFAULT 0 CHECK (lowered_at >= 0),
+    worked INTEGER NOT NULL DEFAULT 0 CHECK (worked >= 0),
+    overloaded_at TEXT
 ) WITHOUT ROWID;
 
 CREATE TABLE remote_access (
@@ -180,6 +185,7 @@ CREATE TABLE run_returns (
     report TEXT,
     session_id TEXT NOT NULL REFERENCES sessions(id),
     created_at TEXT NOT NULL,
+    new_agent INTEGER NOT NULL DEFAULT 1 CHECK (new_agent IN (0, 1)),
     PRIMARY KEY (run_id, number)
 );
 

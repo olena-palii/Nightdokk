@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { api } from '@/api/client';
+import { api, NoAnswerError } from '@/api/client';
 import type { NewRunIssue, RunIssueDecision, RunIssuesLoad, RunIssuesStore } from '@/store/runIssues';
 import { useLiveData } from './useLiveData';
 
@@ -18,7 +18,7 @@ function upsert(issues: Issues, issue: Issues[number]): Issues {
 }
 
 function loadOf(issues: Issues | null, problem: unknown): RunIssuesLoad {
-  const error = problem === null ? null : describe(problem);
+  const error = problem === null || problem instanceof NoAnswerError ? null : describe(problem);
   if (issues !== null) return { phase: 'found', issues, refreshError: error };
   return error === null ? { phase: 'loading' } : { phase: 'failed', message: error };
 }

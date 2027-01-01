@@ -54,6 +54,7 @@ from nightdokk.core.models import (
 from nightdokk.core.ports import (
     CompletedEvent,
     ContainerInfo,
+    ConversationLostEvent,
     ErrorEvent,
     ProviderEvent,
     ProviderPort,
@@ -185,7 +186,9 @@ class SessionService:
         self,
         session: Session,
         command: tuple[str, ...],
-        may_start: Callable[[], bool] = lambda: True,
+        *,
+        is_held: bool = False,
+        save_with: Callable[[], None] = lambda: None,
     ) -> Session:
         repository = self._projects.get_project(session.project_id).repo_path
         place = LaunchPlace(
@@ -197,13 +200,13 @@ class SessionService:
         )
 
         def starts() -> bool:
-            if not may_start():
+            if is_held and not self._still_holds(session.provider):
                 return False
-            self.sign_ins.note_start(session)
+            self.sign_ins.note_start(session, is_held=is_held)
             return True
 
         spec = container_spec(session, self._providers[session.provider], command, place)
-        session = self.executor.launch(session, replace(spec, may_start=starts))
+        session = self.executor.launch(session, replace(spec, may_start=starts), save_with)
         if session.state == SessionState.RUNNING and session.container_id is not None:
             self.readers.start(session.id, session.container_id)
         return session
@@ -260,11 +263,17 @@ class SessionService:
             raise ValueError("The session has no expired quota pause")
         with self.starts.starting():
             cut_off = session.recovery.lost_connections > 0
-            return self._resume(
-                session,
-                CONTINUE_A_CUT_OFF_ANSWER if cut_off else CONTINUE,
-                lambda: self._still_holds(session.provider),
-            )
+            prompt = CONTINUE_A_CUT_OFF_ANSWER if cut_off else CONTINUE
+            return self._resume(session, prompt, is_held=True)
+
+    def continue_work(
+        self, session: Session, prompt: str, save_with: Callable[[], None]
+    ) -> Session:
+        with self.starts.starting():
+            for root in (self._storage.workspaces, self._storage.artifacts):
+                self._execution.check_disk_space_bytes(root)
+            fresh = session.validated_copy(branch_fetch=None, recovery=Recovery())
+            return self._launch(fresh, self._resume_command(fresh, prompt), save_with=save_with)
 
     def _still_holds(self, provider: str) -> bool:
         connections = self.host.connections
@@ -289,15 +298,15 @@ class SessionService:
     def note_problem(self, expected: Session, found: ResumeProblem) -> None:
         self.executor.note_problem(expected, found)
 
-    def _resume(
-        self, session: Session, prompt: str, may_start: Callable[[], bool] = lambda: True
-    ) -> Session:
+    def _resume(self, session: Session, prompt: str, *, is_held: bool = False) -> Session:
+        return self._launch(session, self._resume_command(session, prompt), is_held=is_held)
+
+    def _resume_command(self, session: Session, prompt: str) -> tuple[str, ...]:
         if session.provider_session_id is None:
             raise ValueError("The provider has not reported a resumable session ID")
-        command = self._providers[session.provider].build_command(
+        return self._providers[session.provider].build_command(
             prompt, session.provider_session_id, session.mode
         )
-        return self._launch(session, command, may_start)
 
     def _stop_or_wait(self, session: Session, event: StopEvent) -> Session:
         if event.stop == StopKind.SIGN_IN and session.provider_session_id is not None:
@@ -335,7 +344,7 @@ class SessionService:
                 return self._states.hold(session, outcome)
             case CompletedEvent():
                 return self._states.save_ending(session, Ending(state=SessionState.COMPLETED))
-            case ErrorEvent(message=message):
+            case ErrorEvent(message=message) | ConversationLostEvent(message=message):
                 return self._states.save_failure(session, message)
             case WarningEvent() | ToolResultEvent() | ReconnectingEvent():
                 pass
@@ -415,7 +424,10 @@ class SessionService:
 
     def _record_line(self, reader: LogReader, session: Session, line: OutputLine) -> Session:
         warnings = new_warnings(line.events, self._events, reader.session_id)
-        events = [event for event in line.events if not isinstance(event, WarningEvent)]
+        found = [event for event in line.events if not isinstance(event, WarningEvent)]
+        events = recovery.with_known_limits(
+            self._limits, session.provider, found, self._clock.now()
+        )
         position = reader.saved.save(line.raw, session)
         proven = line.is_surely_from_the_agent()
         offset = line.index + 1 if proven else session.stream_line_offset

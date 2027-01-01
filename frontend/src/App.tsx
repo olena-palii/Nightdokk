@@ -5,6 +5,7 @@ import { listedTab, shownState } from '@/domain/listedRuns';
 import { waitingItems } from '@/domain/waitingItems';
 import { AiLimitsBar } from '@/features/ai-limits/AiLimitsBar';
 import { AppShell } from '@/features/app-shell/AppShell';
+import { ConnectionNotice } from '@/features/connection-note/ConnectionNotice';
 import { MapLink } from '@/features/app-shell/MapLink';
 import { NotificationsGroup } from '@/features/browser-notice/NotificationsGroup';
 import { useWaitingNotice } from '@/features/browser-notice/useWaitingNotice';
@@ -20,6 +21,7 @@ import { SettingsPage } from '@/features/settings/SettingsPage';
 import { UpdatePanel } from '@/features/updates/UpdatePanel';
 import { useApiAskingSessions } from '@/hooks/useApiAskingSessions';
 import { useApiBackups } from '@/hooks/useApiBackups';
+import { useApiConnection } from '@/hooks/useApiConnection';
 import { useApiDefaultTheme } from '@/hooks/useApiDefaultTheme';
 import { useApiInstallation } from '@/hooks/useApiInstallation';
 import { useApiProviderStatus } from '@/hooks/useApiProviderStatus';
@@ -32,6 +34,7 @@ import { useApiSessionLog } from '@/hooks/useApiSessionLog';
 import { useApiSessions } from '@/hooks/useApiSessions';
 import { useApiUpdates } from '@/hooks/useApiUpdates';
 import { provideBackups } from '@/store/backups';
+import { provideConnection } from '@/store/connection';
 import { StoreProviders } from '@/store/createSlice';
 import { provideDefaultTheme } from '@/store/defaultTheme';
 import { provideInstallation } from '@/store/installation';
@@ -312,6 +315,7 @@ export function App() {
   const { pages, place } = history;
   const hash = place.address;
   const page = pageAt(hash);
+  const connection = useApiConnection();
   const runs = useApiRuns();
   const providerStatus = useApiProviderStatus();
   const counts = countRuns(runs);
@@ -322,6 +326,7 @@ export function App() {
   const updates = useApiUpdates();
   const installation = useApiInstallation(showsUpdate(hash), updates.version);
   const stores = [
+    provideConnection(connection),
     provideOrchestratorRuns(runs),
     provideRemoteAccess(remoteAccess),
     provideDefaultTheme(defaultTheme),
@@ -339,6 +344,7 @@ export function App() {
             <ConnectedDevicesCount onOpen={() => openSettingsSection('remote-access')} />
           </>
         }
+        notice={<ConnectionNotice />}
         tools={
           <div className="limits">
             <AiLimitsBar {...providerStatus} missing="unknown" />

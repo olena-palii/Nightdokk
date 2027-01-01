@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import NamedTuple
 
-PLACES = 2
+WORKING_STARTS = 2
 BY_YOU = ("you sign in", "you press Try again")
 
 
@@ -24,6 +24,16 @@ class Protection(StrEnum):
     EVERY_SIGN_OUT_WAITS = "every session that meets a sign-out waits for a sign-in"
     WAITING_MAY_TRY = "a waiting session can be the try"
     ONE_MOMENT = "all that allows a try is read and the try is saved at one moment"
+    PAUSE = "after an overload no held work starts for a while"
+    FEWER_STARTS = "after an overload fewer agents start at once"
+    ONCE_A_BURST = "agents that started before the last overload do not lower the number again"
+    STAYS_KNOWN = "that stays so after every place is back"
+    ASKED_AGAIN = "a paused session asks again right before its agent starts"
+    NEVER_ZERO = "at least one agent may start"
+    MORE_AGAIN = "starts that work raise the number again"
+    PACE_STORED = "what an overload changed is stored"
+    PACE_FIRST = "a try is given out only when the overload lets it start"
+    PROOF_MAKES_ROOM = "an agent that has shown that it works makes room for the next start"
 
 
 class Agent(NamedTuple):
@@ -32,6 +42,14 @@ class Agent(NamedTuple):
     is_held: bool = False
     is_try: bool = False
     shown: str = ""
+    is_proven: bool = False
+
+
+class Pace(NamedTuple):
+    fewer: int = 0
+    lowered_at: int = 0
+    worked: int = 0
+    is_pausing: bool = False
 
 
 class Known(NamedTuple):
@@ -70,6 +88,10 @@ class State(NamedTuple):
     held_mark: str = ""
     resting: int = 0
     has_looked: bool = False
+    places: int = 2
+    overloads: int = 0
+    pace: Pace = Pace()
+    true_pace: Pace = Pace()
 
 
 class Step(NamedTuple):
@@ -84,7 +106,8 @@ def _sorted(agents: tuple[Agent, ...]) -> tuple[Agent, ...]:
 def _renumbered(s: State) -> State:
     late = () if s.unsaved is None else (s.unsaved[0],)
     known = (s.stored.start, s.stored.sign_in, s.truth.start, s.truth.sign_in)
-    used = {0, *known, *late, *(agent.start for agent in s.agents)}
+    paces = (s.pace.lowered_at, s.true_pace.lowered_at)
+    used = {0, *known, *late, *paces, *(agent.start for agent in s.agents)}
     place = {number: index for index, number in enumerate(sorted(used))}
 
     def moved(known: Known) -> Known:
@@ -96,7 +119,17 @@ def _renumbered(s: State) -> State:
         stored=moved(s.stored),
         truth=moved(s.truth),
         unsaved=None if s.unsaved is None else (place[s.unsaved[0]], s.unsaved[1]),
+        pace=s.pace._replace(lowered_at=place[s.pace.lowered_at]),
+        true_pace=s.true_pace._replace(lowered_at=place[s.true_pace.lowered_at]),
     )
+
+
+def _unproven(s: State) -> int:
+    return sum(not agent.is_proven for agent in s.agents)
+
+
+def _has_room(s: State, pace: Pace, starting: int) -> bool:
+    return not pace.fewer or starting < s.places - pace.fewer
 
 
 @dataclass(frozen=True)
@@ -118,13 +151,15 @@ class Model:
 
     def _held_work(self, s: State) -> Iterator[Step]:
         if s.starting:
-            yield Step("the agent of the held work starts", self._started(s))
-            yield Step("the start fails, and its work with it", self._failed_start(s))
+            yield from self._about_to_start(s)
             return
         if s.unsaved_try:
             yield Step("the try is saved late", s._replace(unsaved_try=False, is_trying=True))
             return
-        if len(s.agents) >= PLACES:
+        if len(s.agents) >= s.places:
+            return
+        if not self._overload_allows(s):
+            yield from self._held_back(s)
             return
         if s.has_looked:
             looked = s._replace(has_looked=False)
@@ -137,6 +172,21 @@ class Model:
         if self._may_start(s):
             yield from self._first_work(s)
 
+    def _about_to_start(self, s: State) -> Iterator[Step]:
+        asks_again = s.starting == "waiting" and self.has(Protection.ASKED_AGAIN)
+        if asks_again and not self._overload_allows(s):
+            yield Step("the paused session is refused and waits again", self._refused(s))
+            return
+        yield Step("the agent of the held work starts", self._started(s))
+        yield Step("the start fails, and its work with it", self._failed_start(s))
+
+    def _held_back(self, s: State) -> Iterator[Step]:
+        if not s.true_pace.is_pausing and _has_room(s, s.true_pace, _unproven(s)):
+            needless = s._replace(problem="work waits although the overload lets it start")
+            yield Step("the work has to wait", needless)
+        if not self.has(Protection.PACE_FIRST) and not s.stored.works and self._may_start(s):
+            yield Step("a try is given out, and then has to wait", s._replace(is_trying=True))
+
     def _first_work(self, s: State) -> Iterator[Step]:
         if s.waiting:
             if s.stored.works or self.has(Protection.WAITING_MAY_TRY):
@@ -145,6 +195,12 @@ class Model:
             yield Step("a queued run may start", self._decided(s, "queue"))
         elif s.queue:
             yield Step("the queue reads what allows a start", s._replace(has_looked=True))
+
+    def _overload_allows(self, s: State) -> bool:
+        if s.pace.is_pausing:
+            return False
+        counted = _unproven(s) if self.has(Protection.PROOF_MAKES_ROOM) else len(s.agents)
+        return _has_room(s, s.pace, counted)
 
     def _may_start(self, s: State) -> bool:
         if s.stored.works:
@@ -162,6 +218,10 @@ class Model:
             problem = "two tries ran at once"
         elif not s.truth.works and work == "queue" and s.waiting:
             problem = "a queued run tried before a waiting session"
+        elif s.true_pace.is_pausing:
+            problem = "held work started right after an overload"
+        elif not _has_room(s, s.true_pace, _unproven(s)):
+            problem = "too many agents started at once after an overload"
         s = s._replace(starting=work, problem=problem, paused_try=False)
         s = s._replace(starts_as_try=not s.truth.works)
         is_try = not s.stored.works and self.has(Protection.TRY_SAVED_FIRST)
@@ -178,7 +238,12 @@ class Model:
     def _try_over(self, s: State) -> State:
         return s._replace(is_trying=False) if self.has(Protection.TRY_ENDS) else s
 
+    def _refused(self, s: State) -> State:
+        return s._replace(starting="", starts_as_try=False, paused_try=s.is_trying)
+
     def _started(self, s: State) -> State:
+        if s.starting == "waiting" and s.true_pace.is_pausing:
+            s = s._replace(problem="an agent started although an overload came before it")
         late = not s.stored.works and not self.has(Protection.TRY_SAVED_FIRST)
         started = self._with_agent(s, is_held=True, is_try=s.starts_as_try)
         return self._without_work(started)._replace(unsaved_try=late)
@@ -190,7 +255,7 @@ class Model:
         return s._replace(starts=s.starts + 1, agents=_sorted((*s.agents, agent)))
 
     def _single(self, s: State) -> Iterator[Step]:
-        if s.singles and len(s.agents) + bool(s.starting) < PLACES:
+        if s.singles and len(s.agents) + bool(s.starting) < s.places:
             started = self._with_agent(s, is_held=False)
             started = started._replace(singles=s.singles - 1, sessions=s.sessions + 1)
             yield Step("an agent that is not held starts", started)
@@ -215,6 +280,40 @@ class Model:
                     paused_try=agent.is_try or s.paused_try,
                 )
                 yield Step("an agent pauses and shows nothing", paused)
+            if s.overloads:
+                yield Step("an agent meets an overload", self._overloaded(rest, agent))
+
+    def _overloaded(self, rest: State, agent: Agent) -> State:
+        s = rest._replace(
+            resting=rest.resting + 1,
+            overloads=rest.overloads - 1,
+            paused_try=agent.is_try or rest.paused_try,
+        )
+        true_pace = self._lowered(s, s.true_pace, agent, as_designed=True)
+        return s._replace(pace=self._lowered(s, s.pace, agent), true_pace=true_pace)
+
+    def _lowered(self, s: State, pace: Pace, agent: Agent, *, as_designed: bool = False) -> Pace:
+        def has(protection: Protection) -> bool:
+            return as_designed or self.has(protection)
+
+        pace = pace._replace(is_pausing=has(Protection.PAUSE))
+        is_known = agent.start <= pace.lowered_at
+        if not pace.fewer and not has(Protection.STAYS_KNOWN):
+            is_known = False
+        if is_known and has(Protection.ONCE_A_BURST):
+            return pace
+        most = s.places - 1 if has(Protection.NEVER_ZERO) else s.places
+        fewer = min(pace.fewer + 1, most) if has(Protection.FEWER_STARTS) else 0
+        return pace._replace(fewer=fewer, lowered_at=s.starts, worked=0)
+
+    def _raised(self, pace: Pace, agent: Agent, *, as_designed: bool = False) -> Pace:
+        if not pace.fewer or agent.is_proven or agent.start <= pace.lowered_at:
+            return pace
+        if not as_designed and not self.has(Protection.MORE_AGAIN):
+            return pace
+        if pace.worked + 1 < WORKING_STARTS:
+            return pace._replace(worked=pace.worked + 1)
+        return pace._replace(fewer=pace.fewer - 1, worked=0)
 
     def _cancelled_try(self, s: State) -> Iterator[Step]:
         if s.paused_try:
@@ -231,6 +330,12 @@ class Model:
         if s.resting:
             due = s._replace(resting=s.resting - 1, waiting=s.waiting + 1)
             yield Step("time passes, and a paused session may continue", due)
+        if s.pace.is_pausing or s.true_pace.is_pausing:
+            over = s._replace(
+                pace=s.pace._replace(is_pausing=False),
+                true_pace=s.true_pace._replace(is_pausing=False),
+            )
+            yield Step("the pause after an overload is over", over)
 
     def _second_reader(self, s: State) -> Iterator[Step]:
         if self.has(Protection.MARKS_IN_ORDER):
@@ -249,8 +354,12 @@ class Model:
         if agent.start >= s.truth.start:
             s = s._replace(truth=s.truth._replace(start=agent.start, works=works))
         if works:
-            again = agent._replace(shown="", is_try=False)
-            s = s._replace(agents=_sorted((*s.agents, again)))
+            again = agent._replace(shown="", is_try=False, is_proven=True)
+            s = s._replace(
+                agents=_sorted((*s.agents, again)),
+                pace=self._raised(s.pace, agent),
+                true_pace=self._raised(s.true_pace, agent, as_designed=True),
+            )
         elif agent.is_held or self.has(Protection.EVERY_SIGN_OUT_WAITS):
             s = s._replace(waiting=s.waiting + 1)
         if agent.is_try:
@@ -317,6 +426,8 @@ class Model:
             stopped = stopped._replace(paused_try=s.is_trying)
         if not self.has(Protection.STORED):
             stopped = stopped._replace(stored=Known(), is_trying=False, paused_try=False)
+        if not self.has(Protection.PACE_STORED):
+            stopped = stopped._replace(pace=Pace())
         yield Step("Nightdokk restarts", stopped)
         if s.mark and not self.has(Protection.MARK_STAYS):
             yield Step("Nightdokk restarts after it took the mark", stopped._replace(mark=False))
@@ -329,13 +440,17 @@ def _sessions(s: State) -> int:
 def broken_guarantees(s: State) -> Iterator[str]:
     if s.problem:
         yield s.problem
-    if len(s.agents) + bool(s.starting) > PLACES:
+    if len(s.agents) + bool(s.starting) > s.places:
         yield "more agents run than there are places"
     if _sessions(s) != s.sessions:
         yield "a session is lost"
     settled = not (s.starting or s.unsaved)
     if settled and (s.stored.start, s.stored.works) != (s.truth.start, s.truth.works):
         yield "what is stored is not what the newest agent showed"
+    if s.pace.fewer > s.true_pace.fewer:
+        yield "fewer agents may start than the overload asks for"
+    if s.pace.fewer >= s.places:
+        yield "no agent may start any more"
 
 
 class Explored(NamedTuple):

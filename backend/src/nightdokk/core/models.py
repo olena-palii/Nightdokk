@@ -257,7 +257,7 @@ class StopKind(StrEnum):
 
 
 class ResumeProblem(DomainModel):
-    kind: Literal["node_unavailable", "no_connection", "signed_out", "retrying"]
+    kind: Literal["node_unavailable", "no_connection", "signed_out", "overloaded", "retrying"]
     error: str
 
 
@@ -266,9 +266,11 @@ class Recovery(DomainModel):
     continued: bool = False
     limit_reset: AwareDatetime | None = None
     next_limit_try: AwareDatetime | None = None
+    overloads: int = Field(default=0, ge=0)
     failed_resumes: int = Field(default=0, ge=0)
     outside_stops: int = Field(default=0, ge=0)
     lost_connections: int = Field(default=0, ge=0)
+    conversation_lost: bool = False
     problem: ResumeProblem | None = None
 
 
@@ -326,7 +328,7 @@ class Session(DomainModel):
     def validated_copy(self, **changes: object) -> Self:
         state = changes.get("state", self.state)
         if isinstance(state, SessionState) and state != self.state:
-            transition(self.state, state)
+            transition(self.state, state, of_run=self.orchestrator is not None)
         return super().validated_copy(**changes)
 
     @model_validator(mode="after")

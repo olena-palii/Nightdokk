@@ -9,13 +9,12 @@ from nightdokk.app.session_executor import NO_CONNECTION
 from nightdokk.app.sessions import SessionService
 from nightdokk.app.stopping import StoppingError
 from nightdokk.app.stops import is_stalled
-from nightdokk.core.models import ResumeProblem, Session, StopKind
+from nightdokk.core.models import Session, StopKind
 from nightdokk.core.ports import ClockPort
 from nightdokk.core.state_machine import SessionState
 
 _logger = logging.getLogger(__name__)
 _TICK_GAP = timedelta(minutes=1)
-_SIGNED_OUT = ResumeProblem(kind="signed_out", error="The provider is signed out")
 
 
 @contextmanager
@@ -66,10 +65,11 @@ class LimitScheduler:
     def _resume_with_connection(self, session: Session, node_down: bool) -> None:
         problem = session.recovery.problem
         if self._connections.holds(session.provider):
-            if self._sessions.sign_ins.may_start(session.provider, session.id):
+            hold = self._sessions.sign_ins.resume_hold(session)
+            if hold is None:
                 self._resume(session)
-            elif problem is None or problem.kind != "signed_out":
-                self._sessions.note_problem(session, _SIGNED_OUT)
+            elif problem is None or problem.kind != hold.kind:
+                self._sessions.note_problem(session, hold)
             return
         reasons = {"no_connection", "node_unavailable"} if node_down else {"no_connection"}
         known = problem is not None and problem.kind in reasons

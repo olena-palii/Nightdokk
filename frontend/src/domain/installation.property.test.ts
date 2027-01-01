@@ -9,7 +9,6 @@ import {
   afterSilence,
   canStart,
   isStarting,
-  isSilentForLong,
   needsReload,
   NOTHING_READ,
   viewOf,
@@ -36,24 +35,22 @@ const idle = installation.filter(({ phase }) => !UNDER_WAY.includes(phase));
 const read = (last: Installation) => afterAnswer(NOTHING_READ, last);
 const isNewRun = (before: Installation, { phase, run }: Installation) => UNDER_WAY.includes(phase) || (run !== null && run !== before.run);
 
-it('calls silence a restart only during an update, counted from its beginning', () => {
+it('calls silence a restart only during an update, and never a problem of the update', () => {
   fc.assert(
-    fc.property(installation, fc.array(fc.nat(), { minLength: 1 }), (last, times) => {
-      const silent = times.reduce((reading, now) => afterSilence(reading, 'no answer', now), read(last));
-      expect(viewOf(silent)).toEqual(
-        UNDER_WAY.includes(last.phase) ? { status: 'restarting', since: times[0] } : { status: 'unavailable', reason: 'no answer' },
-      );
+    fc.property(installation, (last) => {
+      const silent = afterSilence(read(last), 'no answer');
+      expect(viewOf(silent)).toEqual({ status: UNDER_WAY.includes(last.phase) ? 'restarting' : 'loading' });
     }),
   );
 });
 
-it('counts a silence again after the page was left, and still knows about the update', () => {
+it('forgets a silence after the page was left, and still knows about the update', () => {
   fc.assert(
     fc.property(installation, (last) => {
-      const back = afterLeaving(afterSilence(read(last), 'no answer', 1));
+      const back = afterLeaving(afterSilence(read(last), 'no answer'));
       expect(viewOf(back)).toEqual(UNDER_WAY.includes(last.phase) ? { status: 'ready', value: last } : { status: 'loading' });
       expect(canStart(viewOf(back))).toBe(false);
-      expect(viewOf(afterSilence(back, 'no answer', 900_000))).toEqual(viewOf(afterSilence(read(last), 'no answer', 900_000)));
+      expect(viewOf(afterSilence(back, 'no answer'))).toEqual(viewOf(afterSilence(read(last), 'no answer')));
     }),
   );
 });
@@ -61,7 +58,7 @@ it('counts a silence again after the page was left, and still knows about the up
 it('shows the reason of a refusal, and the state again after the next answer', () => {
   fc.assert(
     fc.property(installation, installation, (last, next) => {
-      const refused = afterRefusal(afterSilence(read(last), 'no answer', 1), 'no node');
+      const refused = afterRefusal(afterSilence(read(last), 'no answer'), 'no node');
       expect(viewOf(refused)).toEqual({ status: 'unavailable', reason: 'no node' });
       expect(viewOf(afterAnswer(refused, next))).toEqual({ status: 'ready', value: next });
     }),
@@ -73,7 +70,7 @@ it('starts nothing while an update is under way, blocked or unknown', () => {
   fc.assert(
     fc.property(installation, (last) => {
       expect(canStart(viewOf(read(last)))).toBe(last.blocked === null && !UNDER_WAY.includes(last.phase));
-      expect(canStart(viewOf(afterSilence(read(last), 'no answer', 1)))).toBe(false);
+      expect(canStart(viewOf(afterSilence(read(last), 'no answer')))).toBe(false);
     }),
   );
 });
@@ -99,8 +96,8 @@ it('counts a silence right after an accepted press as a restart, also after the 
   fc.assert(
     fc.property(idle, fc.boolean(), (before, leaves) => {
       const accepted = afterPressAnswer(afterPress(read(before)), null);
-      const silent = afterSilence(afterSilence(leaves ? afterLeaving(accepted) : accepted, 'no answer', 1), 'no answer', 2);
-      expect(viewOf(silent)).toEqual({ status: 'restarting', since: 1 });
+      const silent = afterSilence(afterSilence(leaves ? afterLeaving(accepted) : accepted, 'no answer'), 'no answer');
+      expect(viewOf(silent)).toEqual({ status: 'restarting' });
       expect(viewOf(afterAnswer(silent, before))).toEqual({ status: 'ready', value: before });
     }),
   );
@@ -139,9 +136,4 @@ it('reloads for another version once, and never during an update', () => {
       expect(needsReload(answer.running_commit, answer)).toBe(false);
     }),
   );
-});
-
-it('calls a silence long after five minutes', () => {
-  expect(isSilentForLong(1_000, 300_999)).toBe(false);
-  expect(isSilentForLong(1_000, 301_000)).toBe(true);
 });
