@@ -42,6 +42,23 @@ it('offers all boards when tabs overflow and selects a board from the list', () 
   expect(screen.getByRole('tablist', { name: 'Boards' }).scrollLeft).toBe(150);
 });
 
+it('leaves the board strip where you scrolled it when the page is drawn again', () => {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return this.getAttribute('role') === 'tab' ? new DOMRect(250, 0, 100, 30) : new DOMRect(0, 0, 200, 30);
+  });
+  const view = () => (
+    <PrototypeStoreProvider>
+      <BoardsView boardId="brd-2" onSelectBoard={() => {}} onOpenRun={() => {}} />
+    </PrototypeStoreProvider>
+  );
+  const { rerender } = render(view());
+  const tablist = screen.getByRole('tablist', { name: 'Boards' });
+  expect(tablist.scrollLeft).toBeGreaterThan(0);
+  tablist.scrollLeft = 20;
+  rerender(view());
+  expect(tablist.scrollLeft).toBe(20);
+});
+
 it('scrolls the board strip with arrow controls', () => {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
     return this.getAttribute('role') === 'tablist' ? 200 : 0;

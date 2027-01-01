@@ -5,7 +5,8 @@ import { ActionMenu, Button, CountBadge, Input, Select, cx, focusRing, type Acti
 import { BoardEmoji } from '@/features/board-manager/BoardEmoji';
 import { useBoardName } from '@/features/board-lists/useBoardName';
 import { formatBoardNotificationTitle, type BoardNotificationCounts } from './boardNotifications';
-import { navigateTabs, usePinnedBoards, useSelectedTabInView, useTabOverflow } from './useBoardTabs';
+import { useSelectedTabInView } from '@/features/board-strip/useSelectedTabInView';
+import { navigateTabs, usePinnedBoards, useTabOverflow } from './useBoardTabs';
 
 function BoardTab({
   board,
