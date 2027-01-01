@@ -43,7 +43,8 @@ export function timeline(entries: readonly HistoryEntry[], rollbacks: readonly R
       const rolledBack = undoing.get(rollback.id) ?? null;
       const { id, date, time } = rollback;
       const title = rollbackTitle(rollback, rollbacks, entries);
-      return { kind: 'rollback', id, date, time, rollback, title, rolledBack, offered: rolledBack === null };
+      const offered = rolledBack === null && moment(rollback) >= since;
+      return { kind: 'rollback', id, date, time, rollback, title, rolledBack, offered };
     }),
     ...entries.map((entry): HistoryRow => {
       const rolledBack = undoing.get(entry.id) ?? null;
@@ -76,4 +77,10 @@ export function rolledBackNote({ date, time }: Rollback): string {
 
 export function attribution({ by, reason }: Rollback): string {
   return reason === '' ? `Rolled back by ${by}` : `Rolled back by ${by}: “${reason}”`;
+}
+
+export function latestAttribution({ by, date, reason }: Rollback): string {
+  const day = date === TODAY ? 'today' : formatDay(date).split(' ').slice(1, -1).join(' ');
+  const told = by === 'you' ? `“${reason}”` : reason;
+  return `Rolled back by ${by}, ${day}. ${reason === '' ? 'No reason given' : told}`;
 }

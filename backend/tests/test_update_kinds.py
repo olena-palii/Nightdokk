@@ -23,6 +23,7 @@ EXAMPLES = {
     "package.json": "code",
     "containers/Containerfile": "image",
     "containers/agy/hooks.json": "image",
+    "server/src/database/migrations/001_start.sql": "code",
 }
 NEVER_RUN = [
     "README.md",
@@ -63,7 +64,11 @@ def test_a_file_that_no_rule_knows_is_code() -> None:
 
 
 def test_every_sql_file_that_changes_the_database_is_a_migration() -> None:
-    scripts = [path for path in _tracked() if path.endswith(".sql") and "schema.sql" not in path]
+    scripts = [
+        path
+        for path in _tracked()
+        if path.startswith("backend/") and path.endswith(".sql") and "schema.sql" not in path
+    ]
     assert len(scripts) > 10
     assert {kinds_of([path], _START_SCRIPTS, starts_again=False) for path in scripts} == {
         ("migration",)

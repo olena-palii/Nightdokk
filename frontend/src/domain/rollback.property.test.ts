@@ -20,22 +20,30 @@ const entries: fc.Arbitrary<HistoryEntry[]> = fc.array(fc.record({ date, time, p
   })),
 );
 
-function rolledBackInTurn(given: readonly HistoryEntry[], picks: readonly number[]): Rollback[] {
+function rolledBackInTurn(given: readonly HistoryEntry[], picks: readonly number[], older: number): Rollback[] {
   const open = given.map(({ id, projectId: project }) => ({ id, project }));
   const made: Rollback[] = [];
   for (const pick of picks) {
     const [target] = open.splice(pick % Math.max(open.length, 1), 1);
     if (!target) break;
     const id = `r-${String(made.length)}`;
-    made.push({ id, projectId: target.project, date: '2026-12-13', time: '23:59', target: target.id, by: 'you', reason: '' });
+    made.push({
+      id,
+      projectId: target.project,
+      date: made.length < older ? '2026-12-12' : '2026-12-13',
+      time: '23:59',
+      target: target.id,
+      by: 'you',
+      reason: '',
+    });
     open.push({ id, project: target.project });
   }
   return made;
 }
 
 const history = fc
-  .tuple(entries, fc.array(fc.nat(20), { maxLength: 8 }))
-  .map(([given, picks]) => ({ given, rollbacks: rolledBackInTurn(given, picks) }));
+  .tuple(entries, fc.array(fc.nat(20), { maxLength: 8 }), fc.nat(8))
+  .map(([given, picks, older]) => ({ given, rollbacks: rolledBackInTurn(given, picks, older) }));
 
 describe('timeline with rollbacks', () => {
   it('shows every change and rollback once, and offers no button to what was rolled back', () => {
@@ -47,8 +55,8 @@ describe('timeline with rollbacks', () => {
         for (const row of rows) {
           expect(row.rolledBack !== null).toBe(targets.has(row.id));
           const may =
-            row.kind === 'rollback' ||
-            (row.entry.kind === 'merged' && row.entry.projectId === 'nightdokk' && `${row.date} ${row.time}` >= SINCE);
+            `${row.date} ${row.time}` >= SINCE &&
+            (row.kind === 'rollback' || (row.entry.kind === 'merged' && row.entry.projectId === 'nightdokk'));
           expect(row.offered).toBe(may && !targets.has(row.id));
         }
       }),
