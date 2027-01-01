@@ -27,7 +27,7 @@ const PAGES = [
   '#/blind-tests',
   '#/blind-tests/new',
   '#/blind-tests/bt-1',
-  '#/knowledge',
+  '#/notes',
   '#/settings',
 ] as const;
 
