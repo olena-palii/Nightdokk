@@ -11,6 +11,7 @@ import {
 import { createPortal } from 'react-dom';
 import { cx, focusRing } from './cx';
 import { followPointer } from './followPointer';
+import { KEY_STEP, MIN_WIDTH, WidthGrip, clampWidth, dragWidth, keyedWidth, readStored, writeStored } from './widthResize';
 import { useMediaQuery } from './useMediaQuery';
 import { layoutHeight } from './keyboardRoom';
 import { visibleArea } from './visibleArea';
@@ -22,39 +23,26 @@ interface Size {
 
 const STORAGE_KEY = 'nightdokk:manager-window';
 const DEFAULT_SIZE: Size = { width: 576, height: 600 };
-const MIN_SIZE: Size = { width: 320, height: 320 };
+const MIN_SIZE: Size = { width: MIN_WIDTH, height: 320 };
 const EDGE_PX = 8;
 const GAP_PX = 8;
-const KEY_STEP = 32;
 const PHONE = '(max-width: 699px)';
 const SHORT = '(max-height: 499px)';
 const ROOMY_PX = 400;
 
 function stored(): Size | null {
-  try {
-    const raw: unknown = JSON.parse(window.sessionStorage.getItem(STORAGE_KEY) ?? 'null');
-    if (
-      typeof raw === 'object' &&
-      raw !== null &&
-      'width' in raw &&
-      'height' in raw &&
-      typeof raw.width === 'number' &&
-      typeof raw.height === 'number'
-    ) {
-      return { width: raw.width, height: raw.height };
-    }
-  } catch {
-    return null;
+  const raw = readStored(STORAGE_KEY);
+  if (
+    typeof raw === 'object' &&
+    raw !== null &&
+    'width' in raw &&
+    'height' in raw &&
+    typeof raw.width === 'number' &&
+    typeof raw.height === 'number'
+  ) {
+    return { width: raw.width, height: raw.height };
   }
   return null;
-}
-
-function remember(size: Size): void {
-  try {
-    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(size));
-  } catch {
-    return;
-  }
 }
 
 const shownPage = () => document.querySelector('.workspace-page:last-child');
@@ -97,7 +85,7 @@ function limits(anchor: DOMRect | undefined, touch: boolean, lastRight = EDGE_PX
 }
 
 const clamp = (size: Size, max: Size): Size => ({
-  width: Math.round(Math.min(Math.max(size.width, MIN_SIZE.width), max.width)),
+  width: clampWidth(size.width, max.width),
   height: Math.round(Math.min(Math.max(size.height, MIN_SIZE.height), max.height)),
 });
 
@@ -121,31 +109,6 @@ function useAnchorBox(anchor: RefObject<HTMLElement | null>, touch: boolean) {
     return () => window.cancelAnimationFrame(frame);
   }, [anchor, touch]);
   return box;
-}
-
-function WidthGrip({
-  label,
-  onPointerDown,
-  onKeyDown,
-}: {
-  label: string;
-  onPointerDown: (event: PointerEvent<HTMLElement>) => void;
-  onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={`Resize width of ${label}`}
-      title="Drag left or right; arrow keys work too"
-      onPointerDown={onPointerDown}
-      onKeyDown={onKeyDown}
-      className={cx(
-        'absolute top-1/2 -left-1.5 z-10 grid h-24 w-4 -translate-y-1/2 cursor-ew-resize touch-none place-items-center text-text-muted hover:text-accent-text',
-        focusRing,
-      )}>
-      <span className="h-12 w-1 bg-current" />
-    </button>
-  );
 }
 
 export interface ManagerWindowProps {
@@ -190,11 +153,11 @@ export function ManagerWindow({ anchor, label, full, docked = false, onResize, c
     const clamped = clamp(next, box.max);
     const preference = phone ? { ...clamped, width: size.width } : clamped;
     setSize(preference);
-    if (!docked) remember(preference);
+    if (!docked) writeStored(STORAGE_KEY, preference);
     onResize();
   };
 
-  const onPointerDown = (event: PointerEvent<HTMLElement>, axis?: 'width' | 'height') => {
+  const onPointerDown = (event: PointerEvent<HTMLElement>, axis?: 'height') => {
     dragged.current = false;
     const start = { x: event.clientX, y: event.clientY, ...shown };
     const move = (moved: globalThis.PointerEvent) => {
@@ -203,22 +166,23 @@ export function ManagerWindow({ anchor, label, full, docked = false, onResize, c
       dragged.current = true;
       update({
         width: axis === 'height' ? base.width : start.width + start.x - moved.clientX,
-        height: axis === 'width' ? base.height : start.height + dy,
+        height: start.height + dy,
       });
     };
     followPointer(event, move);
   };
+  const onWidthPointerDown = (event: PointerEvent<HTMLElement>) =>
+    dragWidth(event, shown.width, (width) => update({ width, height: base.height }));
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    const steps: Record<string, [number, number]> = {
-      ArrowLeft: [KEY_STEP, 0],
-      ArrowRight: [-KEY_STEP, 0],
-      ArrowUp: [0, KEY_STEP],
-      ArrowDown: [0, -KEY_STEP],
-    };
-    const step = steps[event.key];
+    const width = keyedWidth(event, shown.width);
+    if (width !== null) {
+      update({ width: phone ? size.width : width, height: shown.height });
+      return;
+    }
+    const step = event.key === 'ArrowUp' ? KEY_STEP : event.key === 'ArrowDown' ? -KEY_STEP : 0;
     if (!step) return;
     event.preventDefault();
-    update({ width: phone ? size.width : shown.width + step[0], height: shown.height + step[1] });
+    update({ width: phone ? size.width : shown.width, height: shown.height + step });
   };
 
   useDockedRoom(docked, box.content.right - (box.chatRight - shown.width) + DOCKED_GAP_PX);
@@ -242,7 +206,7 @@ export function ManagerWindow({ anchor, label, full, docked = false, onResize, c
         )}>
         <span className="h-1 w-12 bg-current" />
       </button>
-      {!phone && <WidthGrip label={label} onPointerDown={(event) => onPointerDown(event, 'width')} onKeyDown={onKeyDown} />}
+      {!phone && <WidthGrip label={label} onPointerDown={onWidthPointerDown} onKeyDown={onKeyDown} />}
       {!phone && (
         <button
           type="button"

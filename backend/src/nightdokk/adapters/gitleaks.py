@@ -1,6 +1,8 @@
 import logging
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
+from dataclasses import dataclass
 from hashlib import sha256
+from itertools import groupby
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
@@ -15,18 +17,84 @@ from nightdokk.core.secret_search import FoundSecret
 
 class _Leak(BaseModel):
     rule: Annotated[str, Field(alias="RuleID")]
-    line: Annotated[int, Field(alias="StartLine", ge=1)]
+    line: Annotated[int, Field(alias="StartLine", ge=0)]
+    file: Annotated[str, Field(alias="File")]
+
+    @property
+    def piece(self) -> int:
+        return int(Path(self.file).parent.name)
 
 
 _LEAKS = TypeAdapter(list[_Leak])
 _TRY_AGAIN_SECONDS = 60
-_HIDES_FILE_SIGNATURES = " " * 65536
+_HIDES_FILE_SIGNATURES = b" " * 36_000
+_PIECE = 48_000
+_OVERLAP = 12_000
 _MUST_BE_FOUND = f"ghp_{sha256(b'nightdokk').hexdigest()[:36]}"
+_DEFAULT_RULES = "[extend]\nuseDefault = true\n"
+_HIDDEN = "a file with a secret in its name"
 INSTALLER = Path("scripts/security/gitleaks.mjs")
 
 _logger = logging.getLogger(__name__)
 
 type _Run = Callable[[Callable[[], bool], tuple[str, ...]], Completed]
+
+
+@dataclass(frozen=True)
+class _Piece:
+    lines: list[AddedText]
+    skipped_lines: int
+    content: bytes
+    file_name: str | None
+
+    def text_at(self, line: int) -> AddedText:
+        index = self.skipped_lines + max(line - 2, 0)
+        return self.lines[min(index, len(self.lines) - 1)]
+
+    @property
+    def proof_line(self) -> int | None:
+        return None if self.file_name else self.content.count(b"\n") + 3
+
+    def write(self, folder: Path) -> None:
+        folder.mkdir(parents=True)
+        parts = [_HIDES_FILE_SIGNATURES, self.content]
+        if self.proof_line:
+            parts.append(_MUST_BE_FOUND.encode())
+        (folder / (self.file_name or "text")).write_bytes(b"\n".join(parts))
+
+
+def _pieces(texts: list[AddedText], file_name: str | None = None) -> Iterator[_Piece]:
+    lines = [added for added in texts for _ in added.text.split("\n")]
+    content = "\n".join(added.text for added in texts).encode(errors="replace")
+    for start in range(0, max(len(content) - _OVERLAP, 1), _PIECE - _OVERLAP):
+        skipped = content.count(b"\n", 0, start)
+        yield _Piece(lines, skipped, content[start : start + _PIECE], file_name)
+
+
+def _file_name(path: str) -> str:
+    name = path.rsplit("/", 1)[-1].encode(errors="replace")[-200:].decode(errors="ignore")
+    return "_" if name in {"", ".", ".."} else name
+
+
+def _all_pieces(texts: list[AddedText]) -> list[_Piece]:
+    found = list(_pieces(texts))
+    for path, of_file in groupby(texts, key=lambda added: added.path):
+        if path is not None:
+            found.extend(_pieces(list(of_file), _file_name(path)))
+    return found
+
+
+def _secrets(found: list[tuple[_Leak, _Piece]]) -> list[FoundSecret]:
+    places = [(leak.rule, piece.text_at(leak.line), piece.file_name) for leak, piece in found]
+    secret_names = {
+        text.path for _, text, file_name in places if file_name is None and text.text == text.path
+    }
+
+    def shown(text: AddedText) -> str:
+        hides = text.path is not None and text.path in secret_names
+        return text.where.replace(text.path or "", _HIDDEN) if hides else text.where
+
+    return list(dict.fromkeys(FoundSecret(rule, shown(text)) for rule, text, _ in places))
 
 
 class Gitleaks:
@@ -38,50 +106,48 @@ class Gitleaks:
     def run(self, stopped: Event) -> None:
         reported = False
         while not stopped.is_set():
-            done = self._start(stopped.is_set, ("node", str(self._installer), "install"))
-            if done.exit_code == 0:
-                self._program = Path(done.stdout.strip())
-                return
-            if not reported and not stopped.is_set():
-                _logger.warning("gitleaks could not be installed: %s", done.stderr.strip())
-            reported = True
+            if not self.is_ready():
+                done = self._start(stopped.is_set, ("node", str(self._installer), "install"))
+                if done.exit_code == 0:
+                    self._program = Path(done.stdout.strip())
+                elif not reported and not stopped.is_set():
+                    _logger.warning("gitleaks could not be installed: %s", done.stderr.strip())
+                reported = done.exit_code != 0
             stopped.wait(_TRY_AGAIN_SECONDS)
 
     def is_ready(self) -> bool:
         return self._program is not None and self._program.is_file()
 
     def find(self, texts: Iterable[AddedText]) -> list[FoundSecret]:
-        lines = [_HIDES_FILE_SIGNATURES]
-        places = [""]
-        for added in texts:
-            of_text = added.text.split("\n")
-            lines.extend(of_text)
-            places.extend([added.where] * len(of_text))
-        lines.append(_MUST_BE_FOUND)
+        pieces = _all_pieces(list(texts))
         with TemporaryDirectory(prefix="nightdokk-secrets-") as directory:
-            text, report = Path(directory) / "text", Path(directory) / "report.json"
-            text.write_text("\n".join(lines), encoding="utf-8", errors="replace", newline="\n")
-            leaks = self._search(text, report)
-        if len(lines) not in {leak.line for leak in leaks}:
-            raise RuntimeError("The search for secrets skipped the texts")
-        return [
-            FoundSecret(leak.rule, places[leak.line - 1])
-            for leak in leaks
-            if leak.line < len(lines)
-        ]
+            for number, piece in enumerate(pieces):
+                piece.write(Path(directory) / "texts" / str(number))
+            leaks = self._search(Path(directory))
+        places = {(leak.piece, leak.line) for leak in leaks}
+        for number, piece in enumerate(pieces):
+            if piece.proof_line and (number, piece.proof_line) not in places:
+                raise RuntimeError("The search for secrets skipped the texts")
+        leaks.sort(key=lambda leak: (leak.piece, leak.line))
+        found = [(leak, pieces[leak.piece]) for leak in leaks]
+        return _secrets([(leak, piece) for leak, piece in found if leak.line != piece.proof_line])
 
-    def _search(self, text: Path, report: Path) -> list[_Leak]:
+    def _search(self, directory: Path) -> list[_Leak]:
+        rules, report = directory / "rules.toml", directory / "report.json"
+        rules.write_text(_DEFAULT_RULES, encoding="utf-8")
         done = self._start(
             lambda: False,
             (
                 str(self._program),
                 "dir",
-                str(text),
+                str(directory / "texts"),
                 "--no-banner",
                 "--redact",
                 "--ignore-gitleaks-allow",
                 "--gitleaks-ignore-path",
-                str(text.parent),
+                str(directory),
+                "--config",
+                str(rules),
                 "--exit-code",
                 "0",
                 "--report-format",

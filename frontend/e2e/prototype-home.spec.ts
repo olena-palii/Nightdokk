@@ -117,3 +117,51 @@ for (const screen of [tabletPortrait, phone]) {
     expect(await scroll.evaluate((element) => element.scrollTop)).toBe(before);
   });
 }
+
+for (const screen of [monitor, laptop, tabletLandscape]) {
+  test(`the panel on the right gets wider and narrower as the chat does at ${String(screen.width)}px`, async ({ page }) => {
+    await page.setViewportSize(screen);
+    await page.goto('/prototype.html#/home/design/design-34');
+    const pane = page.getByRole('region', { name: 'A container sees only the folders it needs' });
+    const grip = page.getByRole('button', { name: 'Resize width of the design' });
+    const width = async () => {
+      await painted(page);
+      return (await pane.boundingBox())?.width ?? 0;
+    };
+    const half = await width();
+    await grip.press('ArrowLeft');
+    expect(await width()).toBeCloseTo(half + 32, 0);
+
+    const from = await grip.boundingBox();
+    if (!from) throw new Error('The grip is shown');
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + from.width / 2 - 60, from.y + from.height / 2);
+    await page.mouse.up();
+    const dragged = await width();
+    expect(dragged).toBeCloseTo(half + 92, 0);
+    const list = await lists(page).boundingBox();
+    const opened = await pane.boundingBox();
+    expect(list && opened && list.x + list.width <= opened.x).toBe(true);
+    await page.reload();
+    expect(await width()).toBeCloseTo(dragged, 0);
+
+    for (let step = 0; step < 60; step += 1) await grip.press('ArrowLeft');
+    const area = await page.getByRole('region', { name: 'Home', exact: true }).boundingBox();
+    expect(await width()).toBeCloseTo(area?.width ?? 0, 0);
+    await page.setViewportSize({ width: 1024, height: screen.height });
+    const narrower = await page.getByRole('region', { name: 'Home', exact: true }).boundingBox();
+    expect(await width()).toBeCloseTo(narrower?.width ?? 0, 0);
+    for (let step = 0; step < 60; step += 1) await grip.press('ArrowRight');
+    expect(await width()).toBeCloseTo(320, 0);
+  });
+}
+
+for (const screen of [tabletPortrait, phone]) {
+  test(`nothing can be dragged on the panel at ${String(screen.width)}px`, async ({ page }) => {
+    await page.setViewportSize(screen);
+    await page.goto('/prototype.html#/home/design/design-34');
+    await expect(page.getByRole('link', { name: 'Open page' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Resize width of/ })).toHaveCount(0);
+  });
+}

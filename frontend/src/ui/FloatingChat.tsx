@@ -1,7 +1,7 @@
 import { AgentIcon } from './AgentIcon';
 import { Portrait } from './Portrait';
 import { Download, Maximize2, Minimize2, Send, X } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Badge, CountBadge, type StatusTone } from './Badge';
 import { Button } from './Button';
@@ -55,6 +55,7 @@ export interface FloatingChatProps {
   onOpenChange?: (open: boolean) => void;
   embedded?: boolean;
   docked?: boolean;
+  launcher?: boolean;
   onSend: (prompt: string, files: File[]) => void;
 }
 
@@ -81,6 +82,7 @@ function useManagerState({
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen ?? false);
   const launcher = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
+  const opener = useRef<HTMLElement | null>(null);
   const isOpen = open ?? uncontrolledOpen;
   const setOpen = (next: boolean) => {
     if (open === undefined) setUncontrolledOpen(next);
@@ -88,7 +90,8 @@ function useManagerState({
   };
   useOverlay(isOpen && !embedded, () => setOpen(false));
   useEffect(() => {
-    if (wasOpen.current && !isOpen && document.activeElement === document.body) launcher.current?.focus();
+    if (isOpen && !wasOpen.current) opener.current = document.activeElement as HTMLElement | null;
+    if (wasOpen.current && !isOpen && document.activeElement === document.body) (launcher.current ?? opener.current)?.focus();
     wasOpen.current = isOpen;
   }, [isOpen]);
   return { isOpen, setOpen, launcher };
@@ -106,6 +109,11 @@ function Placed({ embedded, chat, opener }: { embedded: boolean; chat: ReactNode
   );
 }
 
+function useDockAnchor(): RefObject<HTMLElement | null> {
+  const launcher = useManagerDock()?.launcher ?? null;
+  return useMemo(() => ({ current: launcher }), [launcher]);
+}
+
 function useOwnDraft(): FloatingChatDraft {
   const [own, setOwn] = useState<{ draft: string; files: File[] }>({ draft: '', files: [] });
   return { ...own, update: (patch) => setOwn((current) => ({ ...current, ...patch })) };
@@ -117,6 +125,7 @@ export function FloatingChat({
   onOpenChange,
   embedded = false,
   docked = false,
+  launcher: withLauncher = true,
   onSend,
   kept,
   ...view
@@ -124,6 +133,7 @@ export function FloatingChat({
   const own = useOwnDraft();
   const { draft, files, update } = kept ?? own;
   const { isOpen, setOpen, launcher } = useManagerState({ open, defaultOpen, onOpenChange, embedded });
+  const dock = useDockAnchor();
 
   const send = (text: string, attached: File[]) => {
     const trimmed = text.trim();
@@ -143,7 +153,7 @@ export function FloatingChat({
             view={view}
             embedded={embedded}
             docked={docked}
-            anchor={launcher}
+            anchor={withLauncher ? launcher : dock}
             draft={draft}
             files={files}
             onDraftChange={(next) => update({ draft: next })}
@@ -154,7 +164,7 @@ export function FloatingChat({
         ) : null
       }
       opener={
-        embedded && isOpen ? null : (
+        !withLauncher || (embedded && isOpen) ? null : (
           <ChatLauncher
             ref={launcher}
             emoji={view.emoji}
@@ -169,7 +179,7 @@ export function FloatingChat({
   );
 }
 
-type ChatView = Omit<FloatingChatProps, 'open' | 'defaultOpen' | 'onOpenChange' | 'embedded' | 'docked' | 'onSend' | 'kept'>;
+type ChatView = Omit<FloatingChatProps, 'open' | 'defaultOpen' | 'onOpenChange' | 'embedded' | 'docked' | 'launcher' | 'onSend' | 'kept'>;
 
 function ChatDialog({
   view,

@@ -67,7 +67,20 @@ const waitingRun: Run = {
 
 const mergedRun: Run = { ...waitingRun, pr: waitingRun.pr && { ...waitingRun.pr, state: 'merged', review: 'approved' } };
 
+const runOf = (id: string, state: 'running' | 'queued' | 'failed'): Run => ({ ...waitingRun, id, status: { state }, pr: null });
+const taskOf = (title: string, runId: string) => ticket(title, 'doing', { work: { kind: 'agent', runId } });
+
 describe('the lists of Home', () => {
+  it('puts failed runs last in Working, after running and queued ones, each with the icon of its state', () => {
+    const tickets = [taskOf('Failed', 'f'), taskOf('Queued', 'q'), taskOf('Running', 'r')];
+    const { working } = lists(tickets, new Set(), [runOf('f', 'failed'), runOf('q', 'queued'), runOf('r', 'running')]);
+    expect(working.flatMap(({ tasks }) => tasks.map(({ title, standing, signal }) => [title, standing, signal.label]))).toEqual([
+      ['Running', 'running', 'Working'],
+      ['Queued', 'queued', 'Queued'],
+      ['Failed', 'failed', 'Failed'],
+    ]);
+  });
+
   it('asks you to approve only finished work that has a report', () => {
     const own = ticket('Own', 'doing', { work: { kind: 'human', column: 'review' } });
     const { needsYou, working } = lists([agentTask, own], new Set(), [waitingRun]);

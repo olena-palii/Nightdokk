@@ -58,7 +58,7 @@ def lost_remark(last: Session, returns: Sequence[RunReturn]) -> ReturnReason | N
 
 def in_one_line(returned: RunReturn) -> str:
     if returned.source == "forbidden_mention":
-        return "the commits mentioned something this repository must not mention"
+        return "the commits had a secret or something this repository must not mention"
     named = "" if returned.commit_sha is None else f" of commit {returned.commit_sha}"
     return f"the automatic checks{named} failed"
 

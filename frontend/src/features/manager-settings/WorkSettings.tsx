@@ -42,7 +42,7 @@ export function WorkSettings({ manager }: { manager: Manager }) {
       <Part title={RUN_ASKS}>
         <RunAsksField value={settings.whenRunAsks} onChange={change} />
       </Part>
-      <ApproverPart manager={manager} />
+      {manager.lead ? null : <ApproverPart manager={manager} />}
     </>
   );
 }
