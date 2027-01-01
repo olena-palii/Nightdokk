@@ -118,7 +118,7 @@ def test_a_run_waits_for_approval_after_its_work_and_checks(
         assert client.get(f"/api/runs/{run_id}").json()["state"] == "completed"
 
 
-def test_only_a_failed_run_can_be_cancelled_and_it_still_says_why_it_failed(
+def test_a_failed_run_that_you_cancel_still_says_why_it_failed(
     tmp_path: Path, repo: Path, execution: FakeExecutionNode
 ) -> None:
     execution.lines = ["x" * 5000]
@@ -137,18 +137,16 @@ def test_only_a_failed_run_can_be_cancelled_and_it_still_says_why_it_failed(
         assert client.post(f"/api/runs/{uuid4()}/cancel").status_code == 404
 
 
-def test_a_working_run_refuses_a_cancel_for_now(
-    client: TestClient, execution: FakeExecutionNode
-) -> None:
+def test_a_working_run_can_be_cancelled(client: TestClient, execution: FakeExecutionNode) -> None:
     execution.running = True
     execution.lines = ["id\n"]
     run_id = client.post("/api/runs", json={"task": "Do it"}).json()["id"]
 
-    refused = client.post(f"/api/runs/{run_id}/cancel")
+    cancelled = client.post(f"/api/runs/{run_id}/cancel")
 
-    assert refused.status_code == 409
-    assert refused.json()["detail"] == "Only a failed run can be cancelled, and this one is running"
-    assert client.get(f"/api/runs/{run_id}").json()["state"] == "running"
+    assert cancelled.status_code == 200, cancelled.text
+    assert cancelled.json()["state"] == "cancelled"
+    assert client.get(f"/api/runs/{run_id}").json()["state"] == "cancelled"
 
 
 def test_an_empty_task_is_refused(client: TestClient, execution: FakeExecutionNode) -> None:

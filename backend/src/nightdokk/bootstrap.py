@@ -24,9 +24,11 @@ from nightdokk.adapters import env
 from nightdokk.adapters.clock import SystemClock
 from nightdokk.adapters.code_repository import GitCodeRepository
 from nightdokk.adapters.connection import TlsConnection
+from nightdokk.adapters.env import DatabaseFiles
 from nightdokk.adapters.host import LocalHost, SleepGuard
 from nightdokk.adapters.lan import LinkSocket, NoHomeNetworkError, home_address, when_stdin_closes
 from nightdokk.adapters.podman import LocalPodmanNode, image_is_old
+from nightdokk.adapters.podman_stats import PodmanContainerLoad
 from nightdokk.adapters.providers.antigravity import AntigravityProvider
 from nightdokk.adapters.providers.claude import ClaudeProvider
 from nightdokk.adapters.providers.codex import CodexProvider
@@ -65,11 +67,12 @@ from nightdokk.api.sessions import SessionApi, build_sessions_router
 from nightdokk.app.background import BackgroundLoop, Jobs, KeepAwake, KeepChecking
 from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.catalog import CatalogService
+from nightdokk.app.check_logs import read_check_log
 from nightdokk.app.connections import ConnectionWatch
 from nightdokk.app.health import HealthService
 from nightdokk.app.limits import LimitScheduler, QuotaRefresher
 from nightdokk.app.node_gate import NodeGate
-from nightdokk.app.node_watch import NodeWatch
+from nightdokk.app.node_watch import Heartbeat, NodeWatch
 from nightdokk.app.orchestrator_requests import WorkflowRequests
 from nightdokk.app.orchestrator_runner import (
     OrchestratorRepositories,
@@ -87,6 +90,7 @@ from nightdokk.app.session_repositories import SessionRepositories
 from nightdokk.app.session_requests import RequestRepositories, SessionRequests
 from nightdokk.app.sessions import SessionService
 from nightdokk.core.connection import AwakeClockPort, ConnectionPort
+from nightdokk.core.container_load import ContainerLoadPort
 from nightdokk.core.flags import FeatureFlags
 from nightdokk.core.ports import (
     DuplicateProjectNameError,
@@ -97,11 +101,13 @@ from nightdokk.core.ports import (
 from nightdokk.core.run_capacity import MAX_WORKING_RUNS
 from nightdokk.features.analytics import feature as analytics
 from nightdokk.features.doctor import feature as doctor
+from nightdokk.features.inbox import feature as inbox
 from nightdokk.features.installation import feature as installation
 from nightdokk.features.issues import feature as issues
 from nightdokk.features.local_checks import feature as local_checks
 from nightdokk.features.prototype_link import feature as prototype_link
 from nightdokk.features.remote_access import feature as remote_access
+from nightdokk.features.resource_usage import feature as resource_usage
 from nightdokk.features.settings import feature as settings
 from nightdokk.features.update_try import feature as update_try
 from nightdokk.features.updates import feature as updates
@@ -123,18 +129,7 @@ class SessionRuntime:
     image_is_old: Callable[[], bool] = lambda: False
     page_version: PageVersionReader | None = None
     keep_awake: Callable[[bool], None] = lambda _: None
-
-
-@dataclass(frozen=True)
-class DatabaseFiles:
-    path: Path
-    backup_directory: Path | None = None
-
-    @property
-    def backups(self) -> Path:
-        if self.backup_directory is not None:
-            return self.backup_directory
-        return self.path.parent / "backups"
+    container_load: ContainerLoadPort | None = None
 
 
 _logger = logging.getLogger(__name__)
@@ -228,7 +223,6 @@ def _compose(
     snapshots = SqliteSnapshotRepository(db)
     branches = BranchFetcher(repositories=repositories, host=host, environment=os.environ)
     reconciler = StartupReconciler(service, execution)
-    cleanup = reconciler.cleanup
     home = runtime.home.resolve()
     runner = OrchestratorRunner(
         repositories=OrchestratorRepositories(
@@ -241,7 +235,7 @@ def _compose(
         placement=Placement(node_id, MAX_WORKING_RUNS),
         hooks=StepHooks(
             branches.fetch_once,
-            local_checks.log_reader(host.storage.artifacts),
+            partial(read_check_log, host.storage.artifacts),
             local_checks.run_is_checked(db, home),
         ),
     )
@@ -251,7 +245,7 @@ def _compose(
         host=host,
         policy=RetentionPolicy(backups=database.backups),
     )
-    node = NodeWatch(execution)
+    node = NodeWatch(execution, Heartbeat(nodes, node_id, runtime.execution, clock))
     checks = local_checks.build(
         db,
         local_checks.CheckWiring(host, service.starts, runtime.image, node_id, home),
@@ -267,8 +261,8 @@ def _compose(
             fetch_branches=branches.tick,
             advance_workflows=runner.tick,
             run_checks=checks.tick,
-            remove_containers=cleanup.remove_finished,
-            stop_containers=cleanup.stop_unneeded,
+            remove_containers=reconciler.cleanup.remove_finished,
+            stop_containers=reconciler.cleanup.stop_unneeded,
             carry_out_actions=service.waiting_actions.carry_out_waiting,
         ),
     )
@@ -289,11 +283,27 @@ def _compose(
         build_limits_router(catalog),
         build_nodes_router(catalog),
     ]
-    awake = KeepAwake(sessions, node, runtime.keep_awake)
-    lifespan = _lifespan(db, service, jobs, (awake, KeepChecking(service, connections)))
-    app = create_fastapi_app(__version__, routers, lifespan=lifespan)
+    app = create_fastapi_app(
+        __version__,
+        routers,
+        lifespan=_lifespan(
+            db,
+            service,
+            jobs,
+            (
+                KeepAwake(sessions, node, runtime.keep_awake),
+                KeepChecking(service, connections),
+            ),
+        ),
+    )
     analytics.install(app, db)
     issues.install(app, db, clock)
+    inbox.install(app, db, clock)
+
+    def working() -> bool:
+        return sessions.has_working_session() and not node.down
+
+    resource_usage.install(app, db, runtime.container_load, working)
     settings.install(app, db, retention)
     remote_access.install(
         app,
@@ -331,15 +341,9 @@ def build_app(
     return app
 
 
-def _database_files_from_env() -> DatabaseFiles:
-    path = Path(env.required("NIGHTDOKK_DB_PATH")).resolve()
-    backups = os.environ.get("NIGHTDOKK_BACKUP_DIR")
-    return DatabaseFiles(path, Path(backups).resolve() if backups else None)
-
-
 def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, SessionService]:
     home = env.load_project_folder_from_env(_CODE_FOLDER)
-    database = _database_files_from_env()
+    database = env.database_files_from_env()
     git_binary = shutil.which("git")
     if git_binary is None:
         raise RuntimeError("git binary not found on PATH")
@@ -353,6 +357,9 @@ def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, Se
     if only_known_database:
         refuse_unknown_migrations(database_path)
 
+    instance_id = uuid5(NAMESPACE_URL, database_path.as_uri())
+    limits = env.load_podman_limits_from_env(os.environ)
+
     return _compose(
         flags=env.load_feature_flags_from_env(),
         database=database,
@@ -360,8 +367,8 @@ def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, Se
         runtime=SessionRuntime(
             execution=LocalPodmanNode(
                 podman,
-                uuid5(NAMESPACE_URL, database_path.as_uri()),
-                limits=env.load_podman_limits_from_env(os.environ),
+                instance_id,
+                limits=limits,
             ),
             providers={
                 "claude": ClaudeProvider("claude"),
@@ -385,6 +392,7 @@ def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, Se
             image_is_old=partial(image_is_old, podman, image, doctor.image_label(_CODE_FOLDER)),
             page_version=UpdateState.reader(os.environ, _CODE_FOLDER, home),
             keep_awake=SleepGuard(sys.platform).hold,
+            container_load=PodmanContainerLoad(podman, instance_id, limits),
         ),
     )
 
@@ -433,7 +441,7 @@ def _doctor(options: list[str]) -> int:
     parser.add_argument("--json", action="store_true")
     arguments = parser.parse_args(options)
     env.load_project_folder_from_env(_CODE_FOLDER)
-    database = _database_files_from_env()
+    database = env.database_files_from_env()
     setup = doctor.DoctorSetup(
         database=database.path,
         backups=database.backups,
@@ -470,7 +478,7 @@ def main() -> None:
     if sys.argv[1:2] == ["prototype-link"]:
         sys.exit(_prototype_link(sys.argv[2:]))
     if sys.argv[1:] == ["update-try"]:
-        copy = _database_files_from_env()
+        copy = env.database_files_from_env()
         trial = update_try.Trial(copy.path, lambda: _migrated(copy).close(), build_app_from_env)
         sys.exit(update_try.run(trial, when_stdin_closes))
     if sys.argv[1:2] == ["update-kinds"]:

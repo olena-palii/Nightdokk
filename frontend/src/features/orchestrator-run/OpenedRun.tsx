@@ -12,6 +12,7 @@ import { useSending } from '@/features/sending/useSending';
 import { useOrchestratorRunsStore } from '@/store/orchestratorRuns';
 import { useRunDetailsStore, type RunDetailsLoad } from '@/store/runDetails';
 import { Button, EmptyState, Panel, type TabItem } from '@/ui';
+import { CancelOpenedRun } from './CancelOpenedRun';
 import { OpenedRunEffort } from './OpenedRunEffort';
 import { OpenedRunHead } from './OpenedRunHead';
 import { RunQuestion } from './RunQuestion';
@@ -86,7 +87,7 @@ function TabContent({ run, steps, active, watch }: TabContentProps) {
   const { readAgain } = useOrchestratorRunsStore();
   const { question } = run;
   if (active === 'effort') return <OpenedRunEffort run={run} steps={steps} />;
-  if (active === 'overview' || !question) return <WorkFacts tags={run.tags} branch={branchOf(run)} />;
+  if (active === 'overview' || !question) return <WorkFacts tags={run.tags} branch={branchOf(run)} sessionId={steps.at(-1)?.id ?? null} />;
   const onAnswer = async ({ session_id, id }: OpenQuestion, text: string) => {
     try {
       await watch(questionPlace({ session_id, id }), 'The answer was not sent', () => answer(session_id, id, text));
@@ -104,10 +105,16 @@ function FoundRun({ load: { run, steps }, tab, onTabChange, level, actions }: Om
   const active = tabs.find(({ id }) => id === tab)?.id ?? 'overview';
   const refusals = useRefusal(run.id);
   const approval = useApproval(run, run.approval, refusals);
+  const headActions = (
+    <>
+      <CancelOpenedRun key={run.id} run={run} />
+      {actions}
+    </>
+  );
   return (
     <RunPanelFrame
       runId={run.id}
-      head={<OpenedRunHead run={run} steps={steps} level={level} actions={actions} />}
+      head={<OpenedRunHead run={run} steps={steps} level={level} actions={headActions} />}
       tabs={tabs}
       active={active}
       onTabChange={onTabChange}

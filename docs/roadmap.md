@@ -99,17 +99,17 @@ The order of work. A phase is finished when its features are built; the next one
 
 | Phase | What it gives you | Features | Milestone |
 |---|---|---|---|
-| 1. Runs and gates | The Orchestrators tab with its runs, starting a run with a task in your words, and a run that goes through Work, Checks, Agent review, and Review by rules in code, on a fixed route and without a coordinator yet. Issues, the comments of Agent review on the pull request, limits (rounds, budget, tokens, and their settings), and how much of the machine a container uses come with it | `app-shell`, `runs-list`, `run-details`, `start-run`, `stage-loops`, `pr-create`, `pr-status`, `issues`, `independent-review`, `review-comments`, `round-limit`, `turn-recovery`, `resource-usage`, `run-budget`, `limit-settings`, `run-cancel`, `provider-config-lock` | mvp |
+| 1. Runs and gates | The Orchestrators tab with its runs, starting a run with a task in your words, and a run that goes through Work, Checks, Agent review, and Review by rules in code, on a fixed route and without a coordinator yet. Issues, the comments of Agent review on the pull request, limits (rounds, budget, tokens, and their settings), and how much of the machine a container uses come with it | `app-shell`, `runs-list`, `run-details`, `start-run`, `stage-loops`, `pr-create`, `pr-status`, `issues`, `independent-review`, `review-comments`, `round-limit`, `turn-recovery`, `run-budget`, `limit-settings`, `provider-config-lock` | mvp |
 | 2. The coordinator | Every run gets its coordinator: it makes the task clear, keeps the plan, chooses the route, and decides what happens to each issue, with every decision on record. Orchestrator profiles and the rules and skills of each agent come with it | `coordinator`, `run-plan`, `workflow-choice`, `issue-triage`, `run-decisions`, `agent-rules`, `orchestrator-profiles` | mvp |
 | 3. Results | How a run returns its work: the pull request's problems sent back to Work, the coordinator's report, your feedback, and the merge | `pr-problems`, `run-report`, `request-changes`, `merge-run` | mvp |
 | 4. Run details | More tabs and information per run: activity, writing to the coordinator, proof per stage, the diff, files, the full report page, the ready list, taking a run over, numbers per step, the state of Agent review on GitHub, and what a finished run teaches | `run-activity`, `run-message`, `stage-proof`, `run-diff`, `agent-artifacts`, `run-files`, `report-page`, `ready-list`, `run-takeover`, `step-stats`, `review-status`, `run-retro` | next |
 | 5. Requests and pause | Every run that needs you in one list, and pausing runs | `requests-list`, `saved-endings`, `saved-starts`, `run-pause` | next |
-| 6. Inbox | Write down a thought from any page, find it, change its project, and turn it into an issue. Turning it into a task comes with the boards, and into a note with knowledge | `inbox`, `inbox-images`, `inbox-project`, `inbox-to-issue` | next |
+| 6. Inbox | Add pictures to a captured thought, change its project, and turn it into an issue. Turning it into a task comes with the boards, and into a note with knowledge | `inbox-images`, `inbox-project`, `inbox-to-issue` | next |
 | 7. Boards | Boards with stories and tasks, their keys, priorities, and links to runs, starting an agent on a task and planning it in its run, and the inbox turned into tasks. The boards manager, which prepares tasks with you, the inbox manager, and last the agents manager come with it. A manager you let approves finished work | `boards`, `many-boards`, `item-keys`, `task-priority`, `task-dependencies`, `roadmap-import`, `task-run-link`, `delegate-task`, `task-planning`, `plan-in-run`, `board-badges`, `inbox-to-task`, `manager-boards`, `manager-approval`, `manager-inbox`, `manager-agents` | next |
 | 8. Sessions | The Worktrees tab, renamed Sessions: the sessions of managers, of the agents of runs, and those started outside Nightdokk | `session-mirror` | next |
 | 9. Knowledge | One new Obsidian vault, its notes in Nightdokk, each project's own docs beside them, the inbox turned into notes, and the knowledge manager | `vault-design`, `vault-notes`, `project-docs`, `note-editing`, `note-runs`, `inbox-to-note`, `manager-knowledge` | later |
 
-After the inbox come the boards, then the Sessions tab, then knowledge. Inbox can turn an item into an issue from the start; `inbox-to-task` waits for the boards and `inbox-to-note` for knowledge. Running several review steps or work agents at once (`review-queue`, `parallel-work-agents`) and a limit on the size of a change (`change-size`) belong to no phase: they wait until `resource-usage` has shown what the machine can carry. Statistics and experiments come last, once runs have collected data. Features of no phase, such as the checks under Quality and the provider signals, keep their milestone and can be taken whenever their needs are met.
+After the inbox come the boards, then the Sessions tab, then knowledge. Inbox can turn an item into an issue from the start; `inbox-to-task` waits for the boards and `inbox-to-note` for knowledge. Running several review steps or work agents at once (`review-queue`, `parallel-work-agents`) and a limit on the size of a change (`change-size`) belong to no phase: they wait until the container load of runs has shown what the machine can carry. Statistics and experiments come last, once runs have collected data. Features of no phase, such as the checks under Quality and the provider signals, keep their milestone and can be taken whenever their needs are met.
 
 ### Waves
 
@@ -118,14 +118,14 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 <!-- generated:waves -->
 | Milestone | Wave | Can start | Same code, so one after another |
 |---|---|---|---|
-| mvp | 1 | `stage-loops`, `pr-create`, `agent-rules`, `resource-usage`, `run-budget`, `provider-config-lock`, `run-cancel`, `turn-recovery` | **sessions:** `agent-rules`, `run-budget`, `run-cancel`, `turn-recovery`<br>**sandbox:** `resource-usage`, `provider-config-lock`<br>**providers:** `provider-config-lock`, `turn-recovery` |
+| mvp | 1 | `stage-loops`, `pr-create`, `agent-rules`, `run-budget`, `provider-config-lock`, `turn-recovery` | **sessions:** `agent-rules`, `run-budget`, `turn-recovery`<br>**providers:** `provider-config-lock`, `turn-recovery` |
 | mvp | 2 | `coordinator`, `pr-status`, `round-limit` | **runner:** `coordinator`, `round-limit` |
 | mvp | 3 | `run-plan`, `independent-review`, `workflow-choice`, `limit-settings`, `run-decisions` | **runner:** `run-plan`, `independent-review`, `workflow-choice`, `limit-settings`<br>**runs-ui:** `run-plan`, `run-decisions` |
 | mvp | 4 | `issue-triage`, `review-comments`, `orchestrator-profiles` | **runner:** `issue-triage`, `review-comments`, `orchestrator-profiles` |
 | mvp | 5 | `run-report`, `pr-problems` | – |
 | mvp | 6 | `merge-run`, `request-changes` | **report-ui:** `merge-run`, `request-changes` |
-| next | 1 | `boards`, `run-activity`, `agent-artifacts`, `saved-endings`, `inbox`, `run-diff`, `stage-proof`, `library`, `projects-page`, `speech-to-text`, `requests-list`, `load-test`, `limits-header`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `review-queue`, `codex-signals`, `antigravity-signals`, `provider-quota`, `provider-sign-in`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue`, `migration-rollback` | **runs-ui:** `run-activity`, `stage-proof`, `stage-columns`<br>**sessions:** `run-activity`, `agent-artifacts`, `saved-endings`, `load-test`, `run-retry`, `session-caches`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `provider-quota`, `provider-sign-in`, `context-size`<br>**shell:** `inbox`, `limits-header`, `project-filter`, `provider-sign-in`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types` |
-| next | 2 | `task-run-link`, `saved-starts`, `run-files`, `library-versions`, `item-keys`, `task-dependencies`, `inbox-images`, `task-priority`, `task-details`, `inbox-to-task`, `project-history`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `inbox-to-issue`, `inbox-project`, `issue-task-link` | **boards-ui:** `task-run-link`, `item-keys`, `task-dependencies`, `task-priority`, `task-details`, `many-boards`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
+| next | 1 | `boards`, `run-activity`, `agent-artifacts`, `saved-endings`, `run-diff`, `stage-proof`, `library`, `projects-page`, `speech-to-text`, `requests-list`, `inbox-images`, `load-test`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `review-queue`, `codex-signals`, `antigravity-signals`, `provider-quota`, `provider-sign-in`, `inbox-to-issue`, `inbox-project`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue`, `migration-rollback` | **runs-ui:** `run-activity`, `stage-proof`, `stage-columns`<br>**sessions:** `run-activity`, `agent-artifacts`, `saved-endings`, `load-test`, `run-retry`, `session-caches`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `provider-quota`, `provider-sign-in`, `context-size`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types`<br>**shell:** `inbox-images`, `project-filter`, `provider-sign-in` |
+| next | 2 | `task-run-link`, `saved-starts`, `run-files`, `library-versions`, `item-keys`, `task-dependencies`, `task-priority`, `task-details`, `inbox-to-task`, `project-history`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `issue-task-link` | **boards-ui:** `task-run-link`, `item-keys`, `task-dependencies`, `task-priority`, `task-details`, `many-boards`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
 | next | 3 | `delegate-task`, `report-page`, `run-message`, `run-pause`, `ticket-parts`, `board-timeline`, `roadmap-import`, `board-badges`, `issue-keys`, `agent-evals` | **boards-ui:** `delegate-task`, `ticket-parts`, `board-timeline`, `board-badges`<br>**sessions:** `run-message`, `run-pause` |
 | next | 4 | `task-planning`, `chat-inputs`, `ready-list`, `run-takeover`, `multi-answer` | – |
 | next | 5 | `manager-boards`, `dictation`, `plan-in-run` | – |
@@ -146,11 +146,7 @@ flowchart LR
   subgraph s0["Foundations"]
     provider-config-lock["provider-config-lock"]
   end
-  subgraph s1["Runs"]
-    run-cancel["run-cancel"]
-    resource-usage["resource-usage"]
-  end
-  subgraph s2["Stages"]
+  subgraph s1["Stages"]
     stage-loops["stage-loops"]
     round-limit["round-limit"]
     independent-review["independent-review"]
@@ -162,12 +158,12 @@ flowchart LR
     issue-triage["issue-triage"]
     run-decisions["run-decisions"]
   end
-  subgraph s3["Limits and pause"]
+  subgraph s2["Limits and pause"]
     turn-recovery["turn-recovery"]
     run-budget["run-budget"]
     limit-settings["limit-settings"]
   end
-  subgraph s4["Pull request and report"]
+  subgraph s3["Pull request and report"]
     pr-create["pr-create"]
     pr-status["pr-status"]
     run-report["run-report"]
@@ -175,7 +171,7 @@ flowchart LR
     request-changes["request-changes"]
     pr-problems["pr-problems"]
   end
-  subgraph s5["Agents and skills"]
+  subgraph s4["Agents and skills"]
     agent-rules["agent-rules"]
   end
   stage-loops --> round-limit
@@ -283,7 +279,6 @@ flowchart LR
 |---|---|---|---|---|
 | `project-filter` | One filter in the header applies to every page | next | – | `shell` |
 | `projects-page` | Add and edit projects, with an icon and colours | next | – | – |
-| `limits-header` | Provider limits and node health in the header. The local node's heartbeat is updated, so a stopped Podman shows | next | – | `shell` |
 | `chat-inputs` | Every chat input grows with what you write, up to ten lines, then scrolls, in every browser; Enter sends and Shift+Enter starts a new line | next | `run-message` | `shell` |
 | `speech-to-text` | The Control Plane turns recorded speech into text on your computer with Whisper (`large-v3-turbo` through `faster-whisper`, on macOS, Linux, and Windows). It expects the language chosen for the managers first, still detects Ukrainian, English, or both, and a hint with the project's words keeps technical terms right. While you speak it recognises the last few seconds every second or two for a preview; when you stop, it recognises the whole recording once more for the final text. If the preview is too heavy for your laptop, a smaller model makes the preview and the large one the final text. The model downloads on first use and is unloaded after a few idle minutes; nothing is installed in containers or sent to a cloud | next | – | `api` |
 | `dictation` | Dictate in every chat with an agent or a manager. While you speak, the recognised words appear in grey a second or two behind you, and turn into normal text when you stop. Typing or Enter stops recording and keeps the text, and what you type goes after it; Esc throws away the recording and its grey text; the next dictation goes where the cursor is. Nothing is sent until you send it | next | `speech-to-text`, `run-message`, `chat-inputs` | `shell` |
@@ -297,7 +292,6 @@ flowchart LR
   run-message(["run-message"]):::outside
   project-filter["project-filter"]
   projects-page["projects-page"]
-  limits-header["limits-header"]
   chat-inputs["chat-inputs"]
   speech-to-text["speech-to-text"]
   dictation["dictation"]
@@ -322,7 +316,6 @@ flowchart LR
 |---|---|---|---|---|
 | `run-activity` | Live activity in the chat: each tool call with its state (running, done, failed), what it printed, commands shown as a terminal; how long the agent thought; its own task list; replies as Markdown with copyable, coloured code. Tool calls keep the provider's call id, so a result always finds its call, and a call that loads a skill keeps the skill's name, which outlives the 90 days events are kept | next | – | `runs-ui`, `sessions`, `providers` |
 | `run-message` | Write to a run's coordinator at any time: it answers, and passes what you wrote on to the current work agent after its turn, or interrupts it if you say so. Files can be dropped, pasted or picked, up to 10 of 20 MB each and 50 MB in total, which raises today's limit of 25 MB in total, and a message that fails to send stays in the box | next | `run-activity`, `coordinator`, `saved-starts` | `sessions` |
-| `run-cancel` | Cancel a run from its details or the list, also one that works, waits in the queue or is in Review; its container stops and its commits are still fetched. Cancelling a failed run is built in the backend (`POST /api/runs/{id}/cancel`) | mvp | – | `runs-ui`, `sessions` |
 | `run-retry` | Run a failed run or step again, such as after a provider error or a crashed container, on the same branch | next | `stage-loops` | `sessions` |
 | `run-takeover` | Take a run over, add commits by hand, and give it back to Checks | next | `run-pause`, `independent-review` | `sessions`, `git` |
 | `session-caches` | Agents start with the project's toolchain and shared package caches (npm, uv, cargo), so a run does not download everything again | next | – | `sessions` |
@@ -332,7 +325,6 @@ flowchart LR
 | `multi-answer` | An agent's question can accept several answers, shown as checkboxes | next | `run-message` | `runs-ui`, `providers` |
 | `tool-approvals` | A session Nightdokk started can wait for your permission before a tool call: the chat shows the exact command with Allow and Deny, and a denial can carry a reason | next | `run-activity` | `runs-ui`, `sessions`, `providers` |
 | `session-mirror` | The Sessions page also shows the Claude Code sessions started outside Nightdokk, such as in Claude Desktop, read-only, with their activity and a note when one waits for a permission there. Managers can read these sessions, but Nightdokk refuses any action on them: a message, a reply, a pause, or a cancel | next | `run-activity` | `runs-ui`, `providers` |
-| `resource-usage` | A run shows how much CPU and memory its working container uses now, and afterwards the peak, with the stage and the agent that caused it | mvp | – | `sandbox` |
 | `run-timeline` | The main events of a run in order | next | – | – |
 | `worktree-cleanup` | Archived runs leave nothing behind: their worktrees and branches are listed and removed on your OK, and one with work that is not merged or pushed, with uncommitted or untracked files, or with another worktree inside it is kept and listed with the reason | next | – | `git` |
 
@@ -347,7 +339,6 @@ flowchart LR
   agent-artifacts(["agent-artifacts"]):::outside
   run-activity["run-activity"]
   run-message["run-message"]
-  run-cancel["run-cancel"]
   run-retry["run-retry"]
   run-takeover["run-takeover"]
   session-caches["session-caches"]
@@ -357,7 +348,6 @@ flowchart LR
   multi-answer["multi-answer"]
   tool-approvals["tool-approvals"]
   session-mirror["session-mirror"]
-  resource-usage["resource-usage"]
   run-timeline["run-timeline"]
   worktree-cleanup["worktree-cleanup"]
   run-activity --> run-message
@@ -371,7 +361,6 @@ flowchart LR
   run-message --> multi-answer
   run-activity --> tool-approvals
   run-activity --> session-mirror
-  class run-cancel,resource-usage mvp
   classDef outside stroke-dasharray: 4 4
   classDef mvp stroke-width:3px
   classDef later color:#888
@@ -409,8 +398,8 @@ Agents only return a result: a review step its findings, the coordinator its dec
 | `run-decisions` | A Decisions tab in the run lists what the coordinator decided, in order, each with its reason and a link to what it is about: the route, a change of the plan, an issue, a question to you, or a note it wants to keep | mvp | `coordinator` | `runs-ui` |
 | `step-stats` | Time, tokens, loops, and issues per work agent and review step and per version of it, with the share of a review step's issues that were useful, the cost of one useful issue, and the reviews that found nothing | next | `orchestrator-profiles`, `issue-triage` | – |
 | `review-status` | The pull request shows `Agent review` among its checks on GitHub: yellow until the review of the last commit is finished, green when it passed, and red only when it could not finish, such as when a review step crashed or ran out of its time or tokens | next | `review-comments` | `git` |
-| `review-queue` | Several review steps run at once, up to a number you set | next | `independent-review`, `resource-usage` | `runner` |
-| `parallel-work-agents` | The coordinator runs several work agents at once, each on its own copy of the clone, up to a hard limit of the profile. Nightdokk joins their commits on the run's branch, and a conflict goes back to the coordinator | later | `coordinator`, `resource-usage` | `runner`, `git` |
+| `review-queue` | Several review steps run at once, up to a number you set | next | `independent-review` | `runner` |
+| `parallel-work-agents` | The coordinator runs several work agents at once, each on its own copy of the clone, up to a hard limit of the profile. Nightdokk joins their commits on the run's branch, and a conflict goes back to the coordinator | later | `coordinator` | `runner`, `git` |
 | `change-size` | A check counts the changes that matter, leaving out renames, formatting, generated files, and one pattern replaced in many places, and a change that is too large does not pass Checks. How to count the last kind is still to be found | later | `pr-status` | `git` |
 
 <!-- generated:diagram -->
@@ -418,7 +407,6 @@ Agents only return a result: a review step its findings, the coordinator its dec
 flowchart LR
   pr-status(["pr-status"]):::outside
   agent-rules(["agent-rules"]):::outside
-  resource-usage(["resource-usage"]):::outside
   stage-columns["stage-columns"]
   stage-loops["stage-loops"]
   round-limit["round-limit"]
@@ -454,9 +442,7 @@ flowchart LR
   issue-triage --> step-stats
   review-comments --> review-status
   independent-review --> review-queue
-  resource-usage --> review-queue
   coordinator --> parallel-work-agents
-  resource-usage --> parallel-work-agents
   pr-status --> change-size
   class stage-loops,round-limit,independent-review,review-comments,workflow-choice,orchestrator-profiles,coordinator,run-plan,issue-triage,run-decisions mvp
   class parallel-work-agents,change-size later
@@ -576,14 +562,13 @@ Both lists are derived from run state and have no tables of their own.
 | `requests-list` | Every run that needs you, pending tool approvals among them, with a counter and a reply from the list | next | – | – |
 | `request-page` | Answer a question on a full page with the run's context | later | `requests-list`, `report-page` | `report-ui` |
 | `ready-list` | Every run whose pull request can be merged | next | `pr-status`, `report-page` | – |
-| `sounds` | One sound for a new request, a ready run, or a low limit | later | `requests-list`, `ready-list`, `limits-header` | `shell` |
+| `sounds` | One sound for a new request, a ready run, or a low limit | later | `requests-list`, `ready-list` | `shell` |
 
 <!-- generated:diagram -->
 ```mermaid
 flowchart LR
   report-page(["report-page"]):::outside
   pr-status(["pr-status"]):::outside
-  limits-header(["limits-header"]):::outside
   requests-list["requests-list"]
   request-page["request-page"]
   ready-list["ready-list"]
@@ -594,7 +579,6 @@ flowchart LR
   report-page --> ready-list
   requests-list --> sounds
   ready-list --> sounds
-  limits-header --> sounds
   class request-page,sounds later
   classDef outside stroke-dasharray: 4 4
   classDef mvp stroke-width:3px
@@ -673,12 +657,11 @@ A converted item leaves the Inbox and links to what it became.
 
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
-| `inbox` | Write down a thought from any page and find it in the Inbox | next | – | `shell` |
-| `inbox-to-task` | Turn an item into a task | next | `inbox`, `boards` | – |
-| `inbox-to-note` | Turn an item into a new note in `Discoveries` or `Knowledge`; it comes with knowledge | later | `inbox`, `vault-notes` | – |
-| `inbox-to-issue` | Turn an item into an issue | next | `inbox` | – |
-| `inbox-images` | Paste, drop or pick pictures into the capture box; the item shows them and passes them on to the note, task or issue | next | `inbox` | `shell` |
-| `inbox-project` | Change an item's project from its card, after a hurried capture | next | `inbox` | – |
+| `inbox-to-task` | Turn an item into a task | next | `boards` | – |
+| `inbox-to-note` | Turn an item into a new note in `Discoveries` or `Knowledge`; it comes with knowledge | later | `vault-notes` | – |
+| `inbox-to-issue` | Turn an item into an issue | next | – | – |
+| `inbox-images` | Paste, drop or pick pictures into the capture box; the item shows them and passes them on to the note, task or issue | next | – | `shell` |
+| `inbox-project` | Change an item's project from its card, after a hurried capture | next | – | – |
 | `inbox-image-text` | Text in a captured picture is read on your computer, so the item can be found and titled | later | `inbox-images` | – |
 | `share-to-inbox` | Save to the Inbox from the browser or phone share menu, without opening Nightdokk | later | `inbox-images`, `remote-access` | `shell` |
 
@@ -688,7 +671,6 @@ flowchart LR
   boards(["boards"]):::outside
   vault-notes(["vault-notes"]):::outside
   remote-access(["remote-access"]):::outside
-  inbox["inbox"]
   inbox-to-task["inbox-to-task"]
   inbox-to-note["inbox-to-note"]
   inbox-to-issue["inbox-to-issue"]
@@ -696,13 +678,8 @@ flowchart LR
   inbox-project["inbox-project"]
   inbox-image-text["inbox-image-text"]
   share-to-inbox["share-to-inbox"]
-  inbox --> inbox-to-task
   boards --> inbox-to-task
-  inbox --> inbox-to-note
   vault-notes --> inbox-to-note
-  inbox --> inbox-to-issue
-  inbox --> inbox-images
-  inbox --> inbox-project
   inbox-images --> inbox-image-text
   inbox-images --> share-to-inbox
   remote-access --> share-to-inbox
@@ -1061,7 +1038,6 @@ Only the features that come up first. Add the others when their turn comes.
 | `review-comments` | Only Nightdokk writes to GitHub, and a review step has no token. The findings of a round are published together, after its last step. Every finding becomes a thread that can be resolved, also when its place is not in the diff: the thread is then at the related line of the change, or on a changed file when there is no such line, and its text links to the real place. Nightdokk adds a hidden mark to every comment, with the ids of the issue and the run, the round, and the step, and to every reply also the result and the commit. By the mark it tells its own comments from yours, which come from the same account, and trusts it only if it wrote that comment. An issue that waits for your decision keeps its thread open. The open threads of Agent review do not fail Checks and do not count as a second loop. The summary appears only when the review passed, and a later review of the same pull request updates it. While GitHub cannot be reached, the issues are decided and fixed as usual, and the comments are sent later, none of them twice. If Nightdokk stops after GitHub took a comment and before the database saved it, the next start finds the comment by its account and by the mark of a comment that was still to be sent, and saves it instead of sending it again. Only then does a mark count without a saved comment |
 | `review-status` | The status belongs to one commit, so a new commit starts yellow. Nightdokk sets it from its own records and never reads it: a green status set by someone else opens nothing. Checks do not wait for it. The GitHub token check of `pr-create` includes the permission to write statuses |
 | `step-stats` | Every number comes from Nightdokk's database, never from the text of comments. Whether an issue was fixed and whether it was useful are two numbers. Verdicts returned for a wrong form are counted per step and model |
-| `resource-usage` | The numbers come from Podman, per container, and a container that has exited keeps its peak |
 | `pr-create` | A secret scan (gitleaks) of exactly the commits about to be pushed stops the push on a finding. Running it again finds the existing pull request and replaces its comments in place. A run with no change ends as done with "no change needed" and opens none |
 | `pr-status` | Checks are read only for the pushed commit, and "no CI configured" and a check that never reports are shown as such, never as passed. No agent review starts before the three conditions hold for that commit, and no command of the coordinator skips them. A pull request is read in full at least every 5 minutes, also when GitHub's quick check reports no change, because that check can miss a commit status or a resolved thread. While GitHub is still working out whether there is a conflict, the answer is unknown: it opens no gate and sends nothing back to Work. While GitHub cannot be reached, the last answer is shown with its time and opens no gate. If the branch has a commit that Nightdokk did not push and you have not taken the run over, the run stops and asks you whether to take it in, and Nightdokk never force-pushes over it |
 | `pr-problems` | A failed check is classed as the branch's, transient, or external: the first goes back to Work, the second is rerun once, and the third asks you. A conflict and the comments found together make one loop, and at the round limit the run stops and asks you. When comments, a failed check, or your changes send a ready run back to Work, its conflict is resolved in the same loop. Fix conflict is not an approval: the resolved commit goes through Checks and Agent review again, and the run comes back to you with a summary of what changed since your review. The agent asks you when both sides changed the same behavior and the task does not say which one to keep. Only comments by people who can write to the repository, and by review bots the project names, start work, and Nightdokk's own comments never do; on a public repository anyone can comment, and a comment reaches an agent as data. Checks that cannot start because the GitHub Actions minutes ran out are external: Nightdokk asks you whether to wait or to continue this run without CI, and the coordinator cannot answer for you |
@@ -1158,7 +1134,7 @@ Open-source projects that solve a part of the same problem, compared with this p
 - **9. Default time limit** (`run-budget`): how long a run may work before it asks. Recommended: 2 hours of working time; waiting for you or for a provider limit does not count.
 - **10. Where the dictionary comes from** (`vault-design`): the content of the 72 terms of the "AI Dictionary" vault originally comes from a source that is not recorded. Find it before the vault is ever published.
 - **11. Coordinator commands** (`coordinator`): how an agent in a container sends its commands to the Control Plane and reaches nothing else. Recommended: a token for each session, valid only for its own run, and a list of commands kept in the Control Plane. The way out of the container is still to be tried, because its network reaches only the proxy.
-- **12. Review steps at once** (`review-queue`): how many containers your machine carries. Measure with `resource-usage` first.
+- **12. Review steps at once** (`review-queue`): how many containers your machine carries. Measure with the container load of a run first.
 - **13. Checks without GitHub** (`pr-status`): a repository without GitHub has no pull request and no CI to wait for. Recommended: say so in the run and ask you whether to continue without Checks, as when the GitHub Actions minutes ran out.
 - **14. Login broker** (`login-broker`): which providers let a broker outside the container hold the login. Omnigent does it for a Claude subscription, only when Claude runs through its SDK and without refreshing the token, and has no broker for a ChatGPT subscription or Antigravity. Recommended: try all three first, and build it for Claude alone if the others do not allow it.
 - **17. A new run while Podman does not answer:** today it is refused, although runs can wait in a line. Recommended: put it in the line.
@@ -1166,4 +1142,4 @@ Open-source projects that solve a part of the same problem, compared with this p
 - **19. When silence is a failure:** 20 minutes without output count as a failure. Should such a session pause instead, and after how long? A failed session can go on with your next message (`saved-endings`), and `run-retry` covers a new try of a failed run or step.
 - **20. Uncommitted changes in a run:** they are deleted with the clone, 7 days after the run is completed or cancelled if its commits were fetched, and nothing warns you. For a session you talk to directly, the question before you archive it does. Recommended: at least a warning.
 - **21. Daily backups:** off until you turn them on. Recommended: on from the start.
-- **23. Runs at once:** 3, without a recorded reason. Measure with `resource-usage` first, as for decision 12.
+- **23. Runs at once:** 3, without a recorded reason. Measure with the container load of a run first, as for decision 12.

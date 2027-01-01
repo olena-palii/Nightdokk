@@ -302,6 +302,22 @@ def test_an_archive_closes_a_session(api: tuple[TestClient, FakeExecutionNode, s
     assert client.post(f"/api/sessions/{uuid4()}/archive").status_code == 404
 
 
+def test_the_folder_of_the_files_is_known_while_it_exists(
+    api: tuple[TestClient, FakeExecutionNode, str],
+) -> None:
+    client, execution, project_id = api
+    execution.lines = ["id\n", "wait\n"]
+    session_id = _start(client, project_id)
+    _wait_for(client, session_id, "waiting_input")
+    address = f"/api/sessions/{session_id}/files"
+    workspace = execution.launched[0].workspace
+    assert client.get(address).json() == {"path": str(workspace)}
+
+    workspace.rename(workspace.with_name("moved"))
+    assert client.get(address).json() == {"path": None}
+    assert client.get(f"/api/sessions/{uuid4()}/files").status_code == 404
+
+
 def _preview(client: TestClient, session_id: str) -> tuple[bool, bool | None]:
     response = client.get(f"/api/sessions/{session_id}/archive")
     assert response.status_code == 200
