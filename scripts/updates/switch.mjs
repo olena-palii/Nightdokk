@@ -202,6 +202,7 @@ export class VersionSwitch {
   #choose(state) {
     const { update } = state;
     this.#before = this.#shownFolder(state);
+    if (canBeKept(this.#before)) this.#code = this.#before;
     let folder = this.#before;
     if (this.#follow && update?.phase === 'trying') {
       this.#open = update;

@@ -311,6 +311,27 @@ test('the loaded scripts are the way back from a version that has no keeper', as
   assert.equal(versions.takeover.back, loaded);
 });
 
+test('the way back is the newest folder with the loaded scripts, because a cleanup keeps that one', async (context) => {
+  const { project, installed, store, start } = world(context, { files: { [KEEPER]: 'keeper' } });
+  const loaded = `${installed}-loaded`;
+  write(loaded, { 'scripts/run.mjs': 'one', [KEEPER]: 'keeper' });
+  const { next, accept, versions } = start({ code: loaded, kept: keptBy() });
+  const switchTo = async (name, files) => {
+    const folder = `${installed}-${name}`;
+    write(folder, { 'scripts/run.mjs': 'one', 'frontend/dist/index.html': name, ...files });
+    store.change((state) => ({ ...state, update: { id: name, project, phase: 'ready', to: { commit: 'c'.repeat(40), folder } } }));
+    const chosen = await next();
+    if (chosen) accept(chosen);
+    return chosen;
+  };
+  accept(loaded);
+  accept(await next());
+  assert.equal(await switchTo('without-keeper', {}), `${installed}-without-keeper`);
+  assert.equal(store.read().previous.folder, installed);
+  assert.equal(await switchTo('broken', { 'scripts/run.mjs': 'two', [KEEPER]: 'keeper' }), null);
+  assert.equal(versions.takeover.back, installed);
+});
+
 test('scripts that take over have the pages of the version before, if an update had built them', async (context) => {
   const { installed, store, start } = world(context, { phase: 'trying', files: { [KEEPER]: 'keeper' } });
   const before = `${installed}-before`;

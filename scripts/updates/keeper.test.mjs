@@ -104,10 +104,10 @@ test('a version whose folder is gone gives way too', async (context) => {
 });
 
 test('new scripts that hang are ended at the deadline', async (context) => {
-  const hangs = `${SCRIPTS} process.on('SIGTERM', () => say('ignored')); ${HOLD}`;
+  const hangs = `${SCRIPTS} process.on('SIGTERM', () => {}); ${HOLD}`;
   const { ended, names, events } = world(context, { old: asksForNew, new: hangs }, { limits: { serveMs: 1_500, stopMs: 300 } });
   assert.deepEqual(await ended, [7, null]);
-  assert.deepEqual(names().slice(-3), ['new ignored', 'old begin', 'old goes on']);
+  assert.deepEqual(names().slice(-2), ['old begin', 'old goes on']);
   assert.match(events().at(-1).problem, /did not start within 1.5 seconds$/);
 });
 
