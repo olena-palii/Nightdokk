@@ -48,7 +48,7 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **"Recovered" and "down" belong to a node.** One computer that does not answer must not hold up the others.
 - **The recovery judges only sessions whose node has answered.** The others would fail as missing.
 - **No call hands over a path of the executor.** It names a session, a check or a project, and a name inside the folder. Four calls keep a path, because the owner chose or sees it: `setFolder`, `lookAt`, the list of worktrees with the `worktree` of `clone`, and the folder that `look` shows.
-- **`source_ref` of the first session of a run** without a chosen source is the path of the owner's folder, as in Python, because the project has it. If it starts from the copy of a project, or a later session takes over a workspace, it is the name of the branch. A chosen source stays what was chosen. Python writes the path of the folder. No page shows it, and nothing reads it after the start.
+- **`source_ref` of the first session of a run** without a chosen source is the path of the owner's folder, as in Python, because the project has it. If it starts from the copy of a project, or a later session takes over a workspace, it is the name of the branch, where Python writes the path of the folder. A chosen source stays what was chosen. No page shows it, and nothing reads it after the start.
 
 ## Overlapping work
 
