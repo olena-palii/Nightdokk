@@ -74,7 +74,7 @@ it.each([
   expect(await post('/api/sessions', WANTED)).toEqual({ status, body: { detail: error.message } });
 });
 
-it('any other error of a new session is no mistake of the request', async () => {
+it('only mistakes in a session request are client errors', async () => {
   const { app, actions, log } = pretendApi();
   actions.create.mockRejectedValue(new InvalidValueError('the provider has a bug'));
 
