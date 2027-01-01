@@ -257,7 +257,7 @@ class OrchestratorRunner:
             project_id=run.project_id,
             snapshot_id=run.snapshot_id,
             orchestrator=OrchestratorLink(run_id=run.id, step_id=step_id),
-            title=f"{run.name}: {step_id}",
+            title=run.name,
             provider=profile.provider,
             agent=profile.agent,
             mode=profile.mode,

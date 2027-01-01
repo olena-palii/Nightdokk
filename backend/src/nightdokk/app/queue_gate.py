@@ -4,7 +4,8 @@ from pathlib import Path
 
 from nightdokk.app.session_host import SessionHost
 from nightdokk.core.models import DiskFullError
-from nightdokk.core.ports import LimitRepositoryPort, SessionRepositoryPort
+from nightdokk.core.ports import SessionRepositoryPort
+from nightdokk.core.provider_limits import LimitRepositoryPort
 from nightdokk.core.queue_holds import QueueHold, limit_hold
 
 

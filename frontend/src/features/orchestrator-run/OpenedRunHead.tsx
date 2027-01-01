@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
-import { listedStages, listedStatus, listedTrouble, shortId, shownState } from '@/domain/listedRuns';
-import { STATE_LABEL } from '@/domain/orchestratorRuns';
+import { isReadyForYou, listedSignal, listedStages, listedStatus, listedTrouble, shortId, skippedNotes } from '@/domain/listedRuns';
 import type { RunDetail, RunStep } from '@/domain/runDetails';
 import { HeadFrame } from '@/features/run-head/HeadFrame';
 
@@ -12,8 +11,8 @@ export interface OpenedRunHeadProps {
 }
 
 export function OpenedRunHead({ run, steps, level, actions }: OpenedRunHeadProps) {
-  const state = STATE_LABEL[shownState(run)];
-  const { text } = listedStatus(run);
+  const state = listedSignal(run).label;
+  const text = isReadyForYou(run) ? skippedNotes(run) : listedStatus(run).text;
   return (
     <HeadFrame
       title={run.title}
@@ -26,7 +25,7 @@ export function OpenedRunHead({ run, steps, level, actions }: OpenedRunHeadProps
       }
       progress={{ text: state, stages: { items: listedStages(run) } }}
       trouble={listedTrouble(run, steps)}
-      now={text === state ? null : text}
+      now={text === state || text === '' ? null : text}
     />
   );
 }

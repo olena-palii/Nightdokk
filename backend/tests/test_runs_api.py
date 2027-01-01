@@ -457,7 +457,8 @@ def test_a_run_whose_step_asks_is_waiting_for_you_with_the_question_to_answer(
         f"/api/sessions/{step['id']}/reply", data={"question": question["id"], "text": "yes"}
     )
     assert answered.status_code == 200, answered.text
-    (finished,) = _settled(client, {"Ask": "waiting_input"}, {"Ask": "agent_review"})
+    (finished,) = _settled(client, {"Ask": "waiting_input"}, {"Ask": "review"})
+    assert finished["skipped_stages"] == ["agent_review"]
     assert finished["question"] is None
     assert finished["approval"] == {"session_id": step["id"]}
 

@@ -14,7 +14,7 @@ export interface ListedSession {
   question: OpenQuestion | null;
   tags: readonly string[];
   usage: ListedRun['usage'] | null;
-  step: { runId: string; name: string } | null;
+  step: { runId: string } | null;
   started_at: string | null;
   finished_at: string | null;
   updated_at: string;

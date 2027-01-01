@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { finishDay, listedSignal, listedStages, listedStatus, listedTrouble, runsOnTab, secondsSoFar } from './listedRuns';
+import { finishDay, listedSignal, listedStages, listedStatus, listedTab, listedTrouble, runsOnTab, secondsSoFar } from './listedRuns';
 import type { ListedReason, ListedRun } from './orchestratorRuns';
 import type { RunStep } from './runDetails';
 
@@ -8,10 +8,10 @@ const base: ListedRun = {
   title: 'Fix the login',
   state: 'running',
   stage: 'work',
+  skipped_stages: [],
   reason: null,
   approval: null,
   question: null,
-  current_step_id: 'implement',
   usage: { input_tokens: 10, output_tokens: 5 },
   created_at: '2026-12-01T08:00:00Z',
   started_at: '2026-12-01T08:00:00Z',
@@ -22,27 +22,27 @@ const run = (fields: Partial<ListedRun>): ListedRun => ({ ...base, ...fields });
 const failed = (reason: ListedReason) => listedStatus(run({ state: 'failed', reason })).text;
 
 describe('the status of a listed run', () => {
-  it('shows the question of a run that asks, and says when a step waits for the approval', () => {
+  it('shows the question of a run that asks, and says when the work is ready for you', () => {
     const question = { session_id: 's', id: 2, prompt: 'Which file?' };
     expect(listedStatus(run({ state: 'waiting_input', question }))).toEqual({ lead: 'Answer', text: 'Which file?' });
     expect(listedStatus(run({ state: 'waiting_input', approval: { session_id: 's' } }))).toEqual({
       lead: 'Decide',
-      text: 'Step implement waits for your approval',
+      text: 'Ready for your review',
     });
   });
 
   it('says why a run failed', () => {
-    expect(failed({ kind: 'step_failed', step_id: 'plan' })).toBe('Step plan failed');
-    expect(failed({ kind: 'retries_exhausted', step_id: 'plan' })).toBe('Step plan failed after its retries');
+    expect(failed({ kind: 'step_failed', step_id: 'plan' })).toBe('The work failed');
+    expect(failed({ kind: 'retries_exhausted', step_id: 'plan' })).toBe('The work failed after its retries');
     expect(failed({ kind: 'rounds_exhausted', step_id: 'plan', rounds: 3, cause: 'checks' })).toBe(
-      'Step plan still failed its checks after 3 rounds',
+      'The work still failed its checks after 3 rounds',
     );
     expect(failed({ kind: 'rounds_exhausted', step_id: 'plan', rounds: 2, cause: 'forbidden_mention' })).toBe(
-      'Step plan still had a forbidden mention in its commits after 2 rounds',
+      'The work still had a forbidden mention in its commits after 2 rounds',
     );
-    expect(failed({ kind: 'launch_failed', step_id: 'plan', error: 'disk full' })).toBe('Step plan could not start: disk full');
+    expect(failed({ kind: 'launch_failed', step_id: 'plan', error: 'disk full' })).toBe('The work could not start: disk full');
     expect(failed({ kind: 'branch_fetch_failed', step_id: 'plan', error: 'no clone' })).toBe(
-      'Step plan finished, but its commits could not be fetched: no clone',
+      'The work finished, but its commits could not be fetched: no clone',
     );
     expect(failed({ kind: 'profile_unreadable', error: 'bad file' })).toBe('The stored profile of the run could not be read: bad file');
   });
@@ -74,18 +74,18 @@ describe('the trouble of an opened run', () => {
     const steps = [step('1', 'plan', 'first'), step('2', 'plan', 'no space left'), step('3', 'review', 'other')];
     expect(listedTrouble(run({ state: 'failed', reason }), steps)).toEqual({
       tone: 'danger',
-      text: 'Step plan failed after its retries: no space left',
+      text: 'The work failed after its retries: no space left',
     });
-    expect(listedTrouble(run({ state: 'failed', reason }), [step('1', 'plan', null)])?.text).toBe('Step plan failed after its retries');
+    expect(listedTrouble(run({ state: 'failed', reason }), [step('1', 'plan', null)])?.text).toBe('The work failed after its retries');
   });
 
   it.each([
-    [{ kind: 'launch_failed', step_id: 'plan', error: 'disk full' }, 'Step plan could not start: disk full'],
+    [{ kind: 'launch_failed', step_id: 'plan', error: 'disk full' }, 'The work could not start: disk full'],
     [
       { kind: 'branch_fetch_failed', step_id: 'plan', error: 'cannot fast-forward' },
-      'Step plan finished, but its commits could not be fetched: cannot fast-forward',
+      'The work finished, but its commits could not be fetched: cannot fast-forward',
     ],
-    [{ kind: 'rounds_exhausted', step_id: 'plan', rounds: 5, cause: 'checks' }, 'Step plan still failed its checks after 5 rounds'],
+    [{ kind: 'rounds_exhausted', step_id: 'plan', rounds: 5, cause: 'checks' }, 'The work still failed its checks after 5 rounds'],
   ] as const)('adds no error of an earlier attempt to %o', (reason, text) => {
     expect(listedTrouble(run({ state: 'failed', reason }), [step('1', 'plan', 'container lost')])?.text).toBe(text);
   });
@@ -120,9 +120,37 @@ describe('the list of a tab', () => {
   });
 });
 
-it('does not show a stage as passed when the run ended without it', () => {
-  const stages = listedStages(run({ stage: 'agent_review', state: 'completed' })).map(({ state }) => state);
-  expect(stages).toEqual(['done', 'done', 'not_started', 'not_started']);
+describe('the stages of a run that is ready for you', () => {
+  const ready = run({
+    state: 'waiting_input',
+    approval: { session_id: 's' },
+    stage: 'review',
+    skipped_stages: ['agent_review'],
+  });
+
+  it('shows that nobody reviewed the change, and that it is your turn', () => {
+    const stages = listedStages(ready).map(({ state, note }) => [state, note]);
+    expect(stages).toEqual([
+      ['done', undefined],
+      ['done', undefined],
+      ['skipped', 'No agent review yet'],
+      ['review_ready', undefined],
+    ]);
+  });
+
+  it('keeps them after you approve', () => {
+    const states = listedStages({ ...ready, state: 'completed', approval: null }).map(({ state }) => state);
+    expect(states).toEqual(['done', 'done', 'skipped', 'done']);
+  });
+
+  it('stands on a tab of its own, and a question does not', () => {
+    const question = { session_id: 's', id: 2, prompt: 'Which file?' };
+    expect(listedTab(ready)).toBe('ready');
+    expect(listedTab(run({ state: 'waiting_input', question }))).toBe('requests');
+    expect(listedSignal(ready)).toEqual({ state: 'review_ready', label: 'Ready for your review' });
+    expect(listedSignal(run({ state: 'waiting_input', question }))).toEqual({ state: 'needs_you', label: 'Needs you' });
+    expect(runsOnTab([ready], 'ready', 'ready for your').map(({ id }) => id)).toEqual([ready.id]);
+  });
 });
 
 it('counts the time from the start to the end, or to now while the run works', () => {

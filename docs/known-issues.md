@@ -17,10 +17,14 @@ Last checked against the code: 2026-12-22.
 | Problem | Where | Roadmap |
 |---|---|---|
 | Only Claude can ask a question or report a usage limit. A limit in Codex or Antigravity fails the run. | `adapters/providers/` | `codex-signals`, `antigravity-signals` |
-| When Antigravity loses its connection without noticing, it stays silent. Its session waits for the connection only after 20 minutes without output, because Antigravity gives no earlier sign. If the break lasted under 10 seconds, Nightdokk may not see it, and the session then stops as `stalled`. | `app/limits.py`, `app/connections.py` | – |
+| When Antigravity loses its connection without noticing, it stays silent. Its session waits for the connection only after 20 minutes without output, because Antigravity gives no earlier sign. If the break lasted under 10 seconds, or up to about 25 on a very busy computer, Nightdokk may not see it, and the session then stops as `stalled`. | `app/limits.py`, `app/connections.py` | – |
+| A paused session can continue without the full minute of stable connection, when such a short break falls between two checks, or when the computer sleeps right before the agent starts. If the agent then loses its connection, the session waits again. | `app/connections.py` | – |
+| A session that starts right before the next check of a provider that had no session can be taken for one whose connection broke. If it is then silent for 20 minutes, it continues instead of stopping as `stalled`. | `app/connections.py`, `app/limits.py` | – |
+| A cancel or an archive in the instant before an agent starts does not prevent the start. The agent is stopped right after it. | `app/session_executor.py` | – |
 | Nothing can pause a session, although the `paused_user` state exists. | `app/sessions.py` | `run-pause` |
 | Each workflow step, retries included, starts an agent without memory of earlier attempts. | `app/orchestrator_runner.py` | `stage-loops` |
-| The 5h/7d limits appear only after a limit is hit, because no provider reports its quota. | `fetch_quota` in `adapters/providers/` | `provider-quota` |
+| The 5h/7d limits of Codex and Antigravity are not read, and a limit they hit is not shown either. | `limit_question` in `adapters/providers/` | `provider-quota` |
+| Claude's weekly limits of single models are not shown. An agent that hits one waits, but the footer then shows a 5-hour limit that is reached, until the next question. | `adapters/providers/claude_limits.py`, `app/recovery.py` | `provider-quota` |
 | Nothing deletes old Claude conversations any more, also those of archived sessions, so the state volume of Claude keeps growing. No check looks at this volume by itself: `npm run doctor` only reports less than 5 GB free on the whole disk where Podman keeps it, and the 5 GB check before a session starts is for your disk, not the Podman machine's. | `containers/claude/managed-settings.json` | – |
 | Token totals are missing while a turn is running, and no price is stored. | `adapters/providers/` | `run-budget` |
 | `pr_url` is never set. | `core/models.py` | `pr-create` |
@@ -41,7 +45,7 @@ Last checked against the code: 2026-12-22.
 | The Agents page says `Waits for a free place` also for a run that a shared problem holds in the queue. The real reason is only in `GET /api/queue`. | `frontend/src/domain/listedRuns.ts` | – |
 | A provider that is signed out fails all its queued runs one after the other, because Nightdokk can only see it when an agent fails. | `app/queue_gate.py` | – |
 | A usage limit that was lifted early holds the queue until its first reset time. | `core/queue_holds.py` | – |
-| The same request to start a run, sent twice, starts two runs, for example when the connection breaks before the answer and you press Start again. `POST /api/runs` takes no id from the sender by which it could recognise the repeat. | `api/runs.py`, `app/run_starts.py` | – |
+| A start that is sent twice, for example because the connection broke before the answer, can still create two runs in two cases: `POST /api/orchestrators`, which takes no key, and a `POST /api/runs` without its optional `key`. The product always sends the key, so there a second press on Start finds the first run. | `api/orchestrators.py`, `app/run_starts.py` | – |
 
 ## Backend
 
@@ -50,6 +54,7 @@ Last checked against the code: 2026-12-22.
 | Logging is minimal. Orphaned containers are stopped without a log entry, and an event over 8 KB is replaced by a marker. | `app/reconciler.py`, `adapters/sqlite/sessions.py` | `observability` |
 | An agent that creates a folder named `stream.jsonl.gz` or `stream.jsonl.gz.tmp` in `/artifacts` makes the compression of its log fail. The log stays uncompressed until retention deletes it. | `archive_stream` in `app/stream_files.py` | `agent-artifacts` |
 | Every second, the check for stalled sessions and the start of missing log readers look up the running sessions with a query that reads the whole session history, so both get slower as it grows. `list_running_sessions` uses the index. | `app/limits.py`, `app/log_readers.py` | – |
+| If a backup succeeds while the database is locked, the old failure stays saved. `npm run doctor`, and after a restart also the Settings page, shows it until the next backup. The copy itself is good. | `set_backup_failure` in `adapters/sqlite/retention.py` | – |
 | The network proxy listens on every interface, so other containers on Podman's `podman` network can use it with that session's allowlist. Binding to the session network alone needs its address before the proxy starts. | `adapters/egress_proxy.py` | – |
 | A refused-hosts summary is lost if the proxy is killed instead of stopped, for example by memory; the session then changes state without a `network_blocked` event. | `adapters/podman.py` | – |
 | Debian packages in the session image are not pinned, so two builds can hold different versions of Git, Python, or Mesa. | `containers/Containerfile` | – |
@@ -70,6 +75,7 @@ Last checked against the code: 2026-12-22.
 | The change diagram falls back to system colours when a theme token has no value, so a missing token goes unnoticed. | `features/change-insights/ChangeDiagramCard.tsx` | – |
 | The chat input measures its text in JavaScript to grow. CSS `field-sizing: content` replaces it once Safari and Firefox support it. | `ui/AutoGrowTextArea.tsx` | – |
 | `domain/` imports nothing, so it repeats values of `ui/`, `styles/` and the API; a typecheck test keeps the copies in step. | `domain/boundaries.test.ts` | – |
+| If switching on backups fails, the page cannot read the setting right after that, and you then switch backups on in another tab, the first tab keeps the old error until you use its switch or open Settings again. | `features/settings/GeneralSettings.tsx` | – |
 | The Agents page asks for the newest 500 workflow runs only (`GET /api/runs?kind=workflow&limit=500`), so an older run that waits for you is missing once more than 500 newer ones exist. | `frontend/src/api/client.ts` | – |
 
 ## Tests and checks

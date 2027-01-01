@@ -1,5 +1,6 @@
-import { finishDay, listedSignal, listedStages, listedStatus, localDay, shortId, type ListedTab } from '@/domain/listedRuns';
+import { finishDay, listedSignal, listedStages, listedStatus, localDay, shortId } from '@/domain/listedRuns';
 import type { ListedRun } from '@/domain/orchestratorRuns';
+import type { AgentTab } from '@/domain/route';
 import { RowTitle } from '@/features/row-list/RowTitle';
 import { StateIcon } from '@/features/row-parts/StateIcon';
 import { StagesCell, StatusText } from '@/features/run-list/rowCells';
@@ -9,7 +10,7 @@ import { useNow } from '@/ui';
 
 export interface OrchestratorRunListProps {
   runs: readonly ListedRun[];
-  tab: ListedTab;
+  tab: AgentTab;
   selectedId: string | undefined;
   onSelect: (id: string) => void;
 }
