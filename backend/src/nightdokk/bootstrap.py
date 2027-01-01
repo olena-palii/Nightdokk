@@ -32,6 +32,7 @@ from nightdokk.adapters.providers.antigravity import AntigravityProvider
 from nightdokk.adapters.providers.claude import ClaudeProvider
 from nightdokk.adapters.providers.codex import CodexProvider
 from nightdokk.adapters.push import GitPush
+from nightdokk.adapters.session_files import LocalSessionFiles
 from nightdokk.adapters.sqlite.catalog import (
     SqliteNodeRepository,
     SqliteProjectRepository,
@@ -214,7 +215,13 @@ def _compose(
     execution = NodeGate(runtime.execution)
     connections = ConnectionWatch(runtime.connection, runtime.providers, clock, in_thread)
     host = SessionHost(
-        execution, GitVcsAdapter(git_binary), clock, runtime.storage, in_thread, connections
+        execution=execution,
+        vcs=GitVcsAdapter(git_binary),
+        files=LocalSessionFiles(runtime.storage.workspaces, runtime.storage.artifacts),
+        clock=clock,
+        storage=runtime.storage,
+        spawn=in_thread,
+        connections=connections,
     )
     limits = SqliteLimitRepository(db)
     sessions = SqliteSessionRepository(db)

@@ -171,12 +171,6 @@ model {
             file 'backend/src/nightdokk/app/queue_gate.py'
           }
         }
-        stepArtifacts = module 'Step artifacts' {
-          description 'Copies the files a step handed over into the next step\'s folder, without following links'
-          metadata {
-            file 'backend/src/nightdokk/app/step_artifacts.py'
-          }
-        }
         runProfiles = module 'Run profiles' {
           description 'Reads the stored profile of a workflow run'
           metadata {
@@ -528,6 +522,9 @@ model {
         git = module 'GitVcsAdapter' {
           description 'Runs the git CLI'
         }
+        session_files = module 'LocalSessionFiles' {
+          description 'Creates, opens, copies and deletes the files of a session and of a local check, without following links'
+        }
         providers = module 'Providers' {
           description 'Builds each agent CLI command and reads its output: Claude, Codex, Antigravity'
         }
@@ -698,8 +695,8 @@ model {
     technology 'HTTP/JSON, server-sent events'
   }
   control.adapters.sqlite -[uses]-> db 'reads and writes'
-  control.services.sessions -[uses]-> files 'writes output, reads artifacts'
-  control.services.retention -[uses]-> files 'removes old folders'
+  control.services.sessions -[uses]-> files 'writes output'
+  control.adapters.session_files -[uses]-> files 'creates, opens, copies and deletes'
   control.adapters.git -[uses]-> repos 'lists worktrees, clones from, fetches session branches into'
   control.adapters.git -[uses]-> files 'creates a clone per session'
   control.adapters.podman -[uses]-> sandbox 'starts, stops, reads output' {
@@ -768,6 +765,7 @@ model {
   control.adapters.sqlite -[implements]-> control.core.ports 'implements'
   control.adapters.podman -[implements]-> control.core.ports 'implements'
   control.adapters.git -[implements]-> control.core.ports 'implements'
+  control.adapters.session_files -[implements]-> control.core.ports 'implements'
   control.adapters.providers -[implements]-> control.core.ports 'implements'
 
   // Import rules. A rule says which part may import which; an import between two layers that

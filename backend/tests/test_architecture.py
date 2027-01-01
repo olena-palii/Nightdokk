@@ -259,10 +259,7 @@ _STILL_ON_THE_DISK = {
     "app/check_logs.py",
     "app/log_archive.py",
     "app/retention.py",
-    "app/session_requests.py",
-    "app/sessions.py",
     "app/sign_ins.py",
-    "app/step_artifacts.py",
     "app/stream_files.py",
     "core/forbidden.py",
 }
@@ -306,7 +303,7 @@ def test_the_decisions_leave_the_disk_to_the_executor() -> None:
     package = BACKEND / "src" / "nightdokk"
     found = {
         path.relative_to(package).as_posix()
-        for folder in ("app", "core")
+        for folder in ("app", "core", "features/local_checks")
         for path in (package / folder).rglob("*.py")
         if _touches_the_disk(path.read_text(encoding="utf-8"))
     }
