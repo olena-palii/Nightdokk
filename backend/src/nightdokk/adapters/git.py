@@ -1,14 +1,14 @@
 import os
 import shutil
-import signal
 import subprocess
 from collections.abc import Callable, Generator, Mapping, Sequence
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory, TemporaryFile
 from time import monotonic
 from typing import NamedTuple
 
+from nightdokk.adapters.host import kill_group
 from nightdokk.core.ports import VcsError
 
 _NEVER_PROMPT = {"GIT_TERMINAL_PROMPT": "0"}
@@ -89,12 +89,6 @@ def _run(command: list[str], cwd: Path, environment: Mapping[str, str], args: Se
     if result.returncode != 0:
         raise VcsError(f"{shown} failed: {result.stderr.decode(errors='replace').strip()}")
     return result.stdout.decode(errors="replace")
-
-
-def _kill_group(process: subprocess.Popen[bytes]) -> None:
-    with suppress(ProcessLookupError, PermissionError):
-        os.killpg(process.pid, signal.SIGKILL)
-    process.wait()
 
 
 def _wait_for(process: subprocess.Popen[bytes], shown: str, is_stopped: Callable[[], bool]) -> int:
@@ -298,7 +292,7 @@ class OwnCheckoutGit:
             try:
                 exit_code = _wait_for(process, shown, is_stopped)
             except BaseException:
-                _kill_group(process)
+                kill_group(process)
                 raise
             if exit_code != 0:
                 errors.seek(0)

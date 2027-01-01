@@ -663,6 +663,10 @@
     min-width: 0;
     width: auto;
   }
+  .mast-inbox [role='alert'] {
+    inset-inline: 0 auto;
+    width: min(16rem, calc(100vw - 8rem));
+  }
   .port-map {
     top: 100%;
   }

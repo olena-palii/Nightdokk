@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
+import { StartFailed } from '@/domain/startFailed';
 import { TaskField } from '@/features/new-run/TaskField';
 import { useSending } from '@/features/sending/useSending';
+import { useUnsentText } from '@/features/unsent-text/useUnsentText';
 import { useOrchestratorRunsStore } from '@/store/orchestratorRuns';
 import { Button, Dialog, DialogActions } from '@/ui';
 
@@ -23,7 +25,7 @@ function useOpening(open: boolean) {
 
 function useStart(open: boolean, onStarted: (runId: string) => void) {
   const { start } = useOrchestratorRunsStore();
-  const [task, setTask] = useState('');
+  const { text: task, write, forget, takeKey, dropKey } = useUnsentText('new-run');
   const { sending, problem, send } = useSending('new run');
   const opening = useOpening(open);
   const ready = task.trim() !== '' && !sending;
@@ -31,15 +33,19 @@ function useStart(open: boolean, onStarted: (runId: string) => void) {
     if (!ready) return;
     const startedIn = opening.current;
     void send(async () => {
-      const runId = await start(task, []);
-      setTask((latest) => (latest === task ? '' : latest));
+      const key = takeKey();
+      const runId = await start(task, [], key).catch((error: unknown) => {
+        if (error instanceof StartFailed) dropKey(key);
+        throw error;
+      });
+      forget(task);
       if (opening.current === startedIn) onStarted(runId);
     });
   };
-  return { task, setTask, problem, ready, submit };
+  return { task, write, problem, ready, submit };
 }
 
-function StartRunForm({ task, setTask, problem, ready, submit, onClose }: ReturnType<typeof useStart> & { onClose: () => void }) {
+function StartRunForm({ task, write, problem, ready, submit, onClose }: ReturnType<typeof useStart> & { onClose: () => void }) {
   return (
     <form
       className="@container space-y-4"
@@ -50,7 +56,7 @@ function StartRunForm({ task, setTask, problem, ready, submit, onClose }: Return
       <TaskField
         placeholder="Describe the task."
         value={task}
-        onChange={setTask}
+        onChange={write}
         onSubmit={submit}
         problem={problem && `The run was not started: ${problem}`}
       />

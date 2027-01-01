@@ -203,6 +203,21 @@ describe('the archive of a session', () => {
     expect(sentences()[1]).toMatch(/could not check for changes that are not committed/);
   });
 
+  it('lets you keep the session while the changes are checked, but not while the archive is sent', async () => {
+    const keep = () => screen.getByRole('button', { name: 'Keep session' });
+    let checked: (warnings: Awaited<ReturnType<typeof api.previewArchive>>) => void = () => undefined;
+    vi.spyOn(api, 'previewArchive').mockReturnValue(new Promise((done) => (checked = done)));
+    vi.spyOn(api, 'archive').mockReturnValue(new Promise(() => undefined));
+    await open(`#/sessions/active/${working.id}/chat`);
+    await press('Archive');
+    expect(keep()).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Archive session' })).toBeDisabled();
+    checked({ stops_agent: false, uncommitted_changes: false });
+    await settle(0);
+    await press('Archive session');
+    expect(keep()).toBeDisabled();
+  });
+
   it('keeps the dialog open and says why when archiving fails', async () => {
     vi.spyOn(api, 'previewArchive').mockResolvedValue({ stops_agent: false, uncommitted_changes: true });
     vi.spyOn(api, 'archive').mockRejectedValue(new Error('offline'));
@@ -210,7 +225,7 @@ describe('the archive of a session', () => {
     await press('Archive');
     expect(sentences()[1]).toBe('Changes that are not committed will be deleted.');
     await press('Archive session');
-    expect(screen.getByRole('alert')).toHaveTextContent('The session was not archived: offline');
+    expect(screen.getByRole('alert')).toHaveTextContent('Nightdokk did not confirm the archive: offline');
   });
 
   it('says that Podman does not respond, which only the list of runs knows', async () => {

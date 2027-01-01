@@ -31,6 +31,38 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/inbox': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['list_inbox_api_inbox_get'];
+    put?: never;
+    post: operations['capture_to_inbox_api_inbox_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/inbox/{item_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete: operations['dismiss_inbox_item_api_inbox__item_id__delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/issues/{issue_id}/decision': {
     parameters: {
       query?: never;
@@ -105,22 +137,6 @@ export interface paths {
     get: operations['get_run_api_orchestrators__run_id__get'];
     put?: never;
     post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/orchestrators/{run_id}/approve': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations['approve_api_orchestrators__run_id__approve_post'];
     delete?: never;
     options?: never;
     head?: never;
@@ -287,6 +303,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/runs/{run_id}/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['approve_run_api_runs__run_id__approve_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/runs/{run_id}/cancel': {
     parameters: {
       query?: never;
@@ -313,6 +345,22 @@ export interface paths {
     get: operations['list_issues_api_runs__run_id__issues_get'];
     put?: never;
     post: operations['add_issue_api_runs__run_id__issues_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/runs/{run_id}/resources': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['run_resources_api_runs__run_id__resources_get'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -423,6 +471,22 @@ export interface paths {
       cookie?: never;
     };
     get: operations['stream_api_sessions__session_id__events_stream_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sessions/{session_id}/files': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['files_api_sessions__session_id__files_get'];
     put?: never;
     post?: never;
     delete?: never;
@@ -566,7 +630,7 @@ export interface components {
     AcknowledgeStop: {
       number: number;
     };
-    ApproveStep: {
+    ApproveRun: {
       session_id: string;
     };
     ArchivePreview: {
@@ -584,6 +648,10 @@ export interface components {
     };
     BackupSettings: {
       auto_backup: boolean;
+    };
+    BackupState: {
+      auto_backup: boolean;
+      failure: string | null;
     };
     BlockedHost: {
       count: number;
@@ -623,6 +691,14 @@ export interface components {
       last_seen_at: string;
       name: string;
       this_device: boolean;
+    };
+    ContainerCeiling: {
+      cpus: number;
+      memory_bytes: number;
+    };
+    ContainerLoad: {
+      cpu: number | null;
+      memory_bytes: number | null;
     };
     CreateOrchestratorRun: {
       project_id: string;
@@ -687,6 +763,11 @@ export interface components {
       };
       status: string;
       version: string;
+    };
+    InboxItem: {
+      created_at: string;
+      id: string;
+      text: string;
     };
     InputRequestedPayload: {
       prompt: string;
@@ -754,6 +835,9 @@ export interface components {
     NetworkBlockedPayload: {
       hosts: components['schemas']['BlockedHost'][];
       more_hosts: number;
+    };
+    NewInboxItem: {
+      text: string;
     };
     NewIssue: {
       details?: string;
@@ -836,7 +920,7 @@ export interface components {
       badge_icon: string | null;
     };
     QueueHold: {
-      kind: 'disk_full' | 'image_missing' | 'usage_limit';
+      kind: 'disk_full' | 'disk_unchecked' | 'image_missing' | 'image_unchecked' | 'usage_limit';
       message: string;
       provider: string | null;
       until: string | null;
@@ -886,6 +970,10 @@ export interface components {
     RunQueue: {
       holds: components['schemas']['QueueHold'][];
     };
+    RunResources: {
+      ceiling: components['schemas']['ContainerCeiling'] | null;
+      sessions: components['schemas']['SessionLoad'][];
+    };
     RunStage: 'work' | 'checks' | 'agent_review' | 'review';
     Session: {
       agent: string;
@@ -934,6 +1022,14 @@ export interface components {
       error: string | null;
       kind: 'session_failed';
     };
+    SessionFiles: {
+      path: string | null;
+    };
+    SessionLoad: {
+      current: components['schemas']['ContainerLoad'] | null;
+      peak: components['schemas']['ContainerLoad'];
+      session_id: string;
+    };
     SessionRun: {
       agent: string;
       archived_at: string | null;
@@ -975,6 +1071,7 @@ export interface components {
       totals: components['schemas']['TokenCounts'];
     };
     StartRun: {
+      key?: string | null;
       tags?: string[];
       task: string;
     };
@@ -1146,6 +1243,85 @@ export interface operations {
       };
     };
   };
+  list_inbox_api_inbox_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InboxItem'][];
+        };
+      };
+    };
+  };
+  capture_to_inbox_api_inbox_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['NewInboxItem'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InboxItem'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  dismiss_inbox_item_api_inbox__item_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        item_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InboxItem'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   set_decision_api_issues__issue_id__decision_put: {
     parameters: {
       query?: never;
@@ -1258,39 +1434,6 @@ export interface operations {
       cookie?: never;
     };
     requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OrchestratorRun'];
-        };
-      };
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  approve_api_orchestrators__run_id__approve_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        run_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['ApproveStep'];
-      };
-    };
     responses: {
       200: {
         headers: {
@@ -1578,6 +1721,7 @@ export interface operations {
         before?: string | null;
         kind?: ('session' | 'workflow') | null;
         limit?: number;
+        asking?: boolean;
       };
       header?: never;
       path?: never;
@@ -1644,6 +1788,39 @@ export interface operations {
       cookie?: never;
     };
     requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SessionRun'] | components['schemas']['WorkflowRun'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  approve_run_api_runs__run_id__approve_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ApproveRun'];
+      };
+    };
     responses: {
       200: {
         headers: {
@@ -1742,6 +1919,35 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['Issue'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  run_resources_api_runs__run_id__resources_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RunResources'];
         };
       };
       422: {
@@ -2020,6 +2226,35 @@ export interface operations {
       };
     };
   };
+  files_api_sessions__session_id__files_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        session_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SessionFiles'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   reply_api_sessions__session_id__reply_post: {
     parameters: {
       query?: never;
@@ -2129,7 +2364,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['BackupSettings'];
+          'application/json': components['schemas']['BackupState'];
         };
       };
     };
@@ -2152,7 +2387,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['BackupSettings'];
+          'application/json': components['schemas']['BackupState'];
         };
       };
       422: {

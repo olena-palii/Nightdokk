@@ -25,6 +25,7 @@ from nightdokk.core.models import (
     WorktreeInfo,
     WorktreeStatus,
 )
+from nightdokk.core.run_query import RunQuery
 from nightdokk.core.run_stages import RunFacts
 from nightdokk.core.state_machine import SessionState
 
@@ -77,6 +78,8 @@ class UpdateCommandError(RuntimeError):
 class NodeRepositoryPort(Protocol):
     def list_nodes(self) -> list[Node]: ...
 
+    def save_heartbeat(self, node_id: UUID, online: bool, at: datetime) -> None: ...
+
 
 class ProjectRepositoryPort(Protocol):
     def create_project(self, project: Project) -> None: ...
@@ -126,6 +129,10 @@ class RetentionRepositoryPort(Protocol):
     def auto_backup(self) -> bool: ...
 
     def set_auto_backup(self, enabled: bool) -> None: ...
+
+    def backup_state(self) -> tuple[bool, str | None]: ...
+
+    def set_backup_failure(self, failure: str | None) -> None: ...
 
 
 @dataclass(frozen=True)
@@ -228,6 +235,8 @@ class SessionRepositoryPort(Protocol):
 
     def list_resumable_sessions(self) -> list[Session]: ...
 
+    def list_running_sessions(self) -> list[Session]: ...
+
     def list_unfetched_sessions(self) -> list[Session]: ...
 
     def has_working_session(self) -> bool: ...
@@ -282,14 +291,6 @@ class RunRecords:
     tags: Mapping[UUID, tuple[str, ...]]
     facts: Mapping[UUID, RunFacts]
     questions: Mapping[UUID, str]
-
-
-@dataclass(frozen=True)
-class RunQuery:
-    limit: int
-    project_id: UUID | None = None
-    before: UUID | None = None
-    kind: Literal["session", "workflow"] | None = None
 
 
 class RunRepositoryPort(Protocol):
@@ -388,7 +389,7 @@ class ExecutionNodePort(Protocol):
 
     def is_available(self) -> bool: ...
 
-    def has_image(self, image: str) -> bool: ...
+    def has_image(self, image: str) -> bool | None: ...
 
     def stream_logs(self, container_id: str) -> Iterator[str]: ...
 

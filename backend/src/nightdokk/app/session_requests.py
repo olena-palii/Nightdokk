@@ -46,6 +46,10 @@ class ArchivePreview(DomainModel):
     uncommitted_changes: bool | None
 
 
+class SessionFiles(DomainModel):
+    path: str | None
+
+
 class ArtifactUnavailableError(LookupError):
     pass
 
@@ -157,6 +161,10 @@ class SessionRequests:
             stops_agent=session.state in WORKING_STATES,
             uncommitted_changes=self._has_uncommitted_changes(session),
         )
+
+    def files(self, session_id: UUID) -> SessionFiles:
+        workspace = self._service.host.storage.workspace(self._service.get_session(session_id))
+        return SessionFiles(path=str(workspace) if workspace.is_dir() else None)
 
     def _has_uncommitted_changes(self, session: Session) -> bool | None:
         host = self._service.host

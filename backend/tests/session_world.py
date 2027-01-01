@@ -79,8 +79,8 @@ class TurnPodman:
             return False
         return not self._turns.fails("ask podman")
 
-    def has_image(self, image: str) -> bool:
-        return not self._is_gone()
+    def has_image(self, image: str) -> bool | None:
+        return None if self._is_gone() else True
 
     def start_container(self, spec: ContainerSpec) -> str:
         self._call("create")

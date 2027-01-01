@@ -55,6 +55,10 @@ def _backups_check(folder: Path, state: DatabaseState, today: date) -> Check:
         return Problem(
             name="backups", status="warn", message="not checked", fix="fix the database first"
         )
+    if state.backup_failure is not None:
+        fix = "check the log; if the database is damaged, restore an earlier copy"
+        message = f"the last backup failed: {state.backup_failure}"
+        return Problem(name="backups", status="fail", message=message, fix=fix)
     if not state.auto_backup:
         return Passed(name="backups", message="daily backups are turned off")
     try:

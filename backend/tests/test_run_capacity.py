@@ -20,6 +20,7 @@ from nightdokk.core.models import (
 from nightdokk.core.orchestrator import OrchestratorSpec, parse_orchestrator_data
 from nightdokk.core.ports import ContainerSpec
 from nightdokk.core.run_capacity import MAX_WORKING_RUNS
+from nightdokk.core.run_query import RunQuery
 from nightdokk.core.runs import build_runs
 from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
 from support import Lifecycle
@@ -360,17 +361,17 @@ def test_every_unfinished_run_says_that_podman_is_down_until_it_answers(
         SqliteTokenUsageRepository(database),
         watch,
     )
-    before = service.list_runs(50, kind="workflow")
+    before = service.list_runs(RunQuery(50, kind="workflow"))
 
     execution.available = False
     watch.check()
 
-    for run in service.list_runs(50, kind="workflow"):
+    for run in service.list_runs(RunQuery(50, kind="workflow")):
         finished = run.state in TERMINAL_STATES
         assert (run.reason == NodeUnavailableReason()) is not finished
     execution.available = True
     watch.check()
-    assert service.list_runs(50, kind="workflow") == before
+    assert service.list_runs(RunQuery(50, kind="workflow")) == before
 
 
 def test_a_run_says_that_its_step_is_being_cancelled_until_it_is(

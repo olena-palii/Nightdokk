@@ -4,7 +4,8 @@ export interface ArchiveDialogProps {
   open: boolean;
   warnings: readonly string[];
   problem?: string | null;
-  busy?: boolean;
+  ready?: boolean;
+  sending?: boolean;
   onArchive: () => void;
   onClose: () => void;
 }
@@ -14,7 +15,7 @@ export const ARCHIVE_WARNINGS = {
   uncommittedChanges: 'Changes that are not committed will be deleted.',
 };
 
-export function ArchiveDialog({ open, warnings, problem, busy = false, onArchive, onClose }: ArchiveDialogProps) {
+export function ArchiveDialog({ open, warnings, problem, ready = true, sending = false, onArchive, onClose }: ArchiveDialogProps) {
   return (
     <Dialog
       open={open}
@@ -22,10 +23,10 @@ export function ArchiveDialog({ open, warnings, problem, busy = false, onArchive
       onClose={onClose}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="ghost" disabled={sending} onClick={onClose}>
             Keep session
           </Button>
-          <Button variant="secondary" disabled={busy} onClick={onArchive}>
+          <Button variant="secondary" disabled={sending || !ready} onClick={onArchive}>
             Archive session
           </Button>
         </>

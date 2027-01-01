@@ -40,7 +40,7 @@ from nightdokk.core.ports import (
     ProjectRepositoryPort,
     SnapshotRepositoryPort,
 )
-from nightdokk.core.queue_holds import QueueHold, one_of_each
+from nightdokk.core.queue_holds import QueueHold
 from nightdokk.core.run_capacity import free_places
 from nightdokk.core.run_stages import (
     MAX_WORK_ROUNDS,
@@ -50,6 +50,7 @@ from nightdokk.core.run_stages import (
     transition_run,
     work_outcome,
 )
+from nightdokk.core.run_start import UNNAMED, NewRun
 from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
 
 _logger = logging.getLogger(__name__)
@@ -122,7 +123,7 @@ class OrchestratorRunner:
         spec: OrchestratorSpec,
         project_id: UUID,
         source_ref: str | None,
-        tags: tuple[str, ...] = (),
+        new: NewRun = UNNAMED,
     ) -> OrchestratorRun:
         self._projects.get_project(project_id)
         require_node(self._execution)
@@ -140,7 +141,7 @@ class OrchestratorRunner:
             )
         )
         run = OrchestratorRun(
-            id=uuid4(),
+            id=new.id or uuid4(),
             project_id=project_id,
             node_id=node.id,
             snapshot_id=snapshot.id,
@@ -153,21 +154,15 @@ class OrchestratorRunner:
         )
         with self._lock, self._sessions.starts.starting():
             line_is_empty = not self._runs.list_queued_runs()
-            self._runs.create_run(run, tags)
-            may_start = self._free_places() > 0 and not self._is_held(spec)
-            if not (may_start and line_is_empty) or self._has_paused_run():
+            self._runs.create_run(run, new.tags)
+            may_start = line_is_empty and self._free_places() > 0 and not self._has_paused_run()
+            if not may_start or QueueRound(self._gate).is_held(spec):
                 return run
             try:
                 return self._launch(run, spec, self._first_start(run, spec))
             except _START_ERRORS as exc:
                 self._fail_unstarted(run, exc)
                 raise
-
-    def _is_held(self, spec: OrchestratorSpec) -> bool:
-        round_ = QueueRound(self._gate)
-        is_held = round_.is_held(spec)
-        self.queue_holds = one_of_each((*self.queue_holds, *round_.holds))
-        return is_held
 
     def _has_paused_run(self) -> bool:
         states = (run.state for run in self._runs.list_running_runs())
@@ -208,31 +203,34 @@ class OrchestratorRunner:
                 self._state(run, OrchestratorRunState.RUNNING, run.current_step_id)
 
     def _start_queued(self) -> None:
-        if not self._runs.list_queued_runs():
+        queued = self._runs.list_queued_runs()
+        free = self._free_places() if queued else 0
+        if free <= 0 or not self._execution.is_available():
             self.queue_holds = ()
             return
         round_ = QueueRound(self._gate)
         try:
-            self._launch_queued(round_)
+            self._launch_queued(round_, queued, free)
         finally:
-            self.queue_holds = one_of_each(round_.holds)
+            self.queue_holds = tuple(dict.fromkeys(round_.holds))
 
-    def _launch_queued(self, round_: QueueRound) -> None:
-        queued, free = self._runs.list_queued_runs(), self._free_places()
+    def _launch_queued(self, round_: QueueRound, queued: list[OrchestratorRun], free: int) -> None:
         for run in queued:
-            if free <= 0 or not self._execution.is_available():
-                break
             try:
                 spec = read_profile(self._snapshots, run.snapshot_id)
                 if round_.is_held(spec):
                     continue
+                if not self._execution.is_available():
+                    round_.holds.clear()
+                    break
                 self._launch(run, spec, self._first_start(run, spec))
             except _START_ERRORS as exc:
                 self._fail_unstarted(run, exc)
                 continue
             free -= 1
-        if free <= 0:
-            round_.holds.clear()
+            if free <= 0:
+                round_.holds.clear()
+                break
 
     def _launch_first(self, run: OrchestratorRun) -> OrchestratorRun:
         spec = read_profile(self._snapshots, run.snapshot_id)
@@ -340,8 +338,8 @@ class OrchestratorRunner:
             run = self._runs.get_run(run_id)
             if run.state == OrchestratorRunState.CANCELLED:
                 return run
-            if run.state != OrchestratorRunState.FAILED:
-                raise ValueError(f"Only a failed run can be cancelled, and this one is {run.state}")
+            if run.state == OrchestratorRunState.COMPLETED:
+                raise ValueError("The run is completed, so it cannot be cancelled")
             return self._state(run, OrchestratorRunState.CANCELLED, None, run.failure)
 
     def _move_on(self, run: OrchestratorRun, *, approved: bool = False) -> OrchestratorRun:

@@ -9,9 +9,10 @@ from yaml import safe_load
 
 from demo.fakes import NOW, FakeClock, FakeExecutionNode
 from nightdokk.adapters.sqlite.database import Database
+from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.adapters.sqlite.usage import SqliteLimitRepository
 from nightdokk.app.limits import LimitScheduler
-from nightdokk.core.models import LimitWindow, OrchestratorRunState, Session
+from nightdokk.core.models import DiskFullError, LimitWindow, OrchestratorRunState, Session
 from nightdokk.core.orchestrator import OrchestratorSpec, parse_orchestrator_data
 from support import Lifecycle
 from test_orchestrator_runner import (
@@ -157,31 +158,24 @@ def test_a_new_run_waits_too_when_the_queue_is_empty(line: Line) -> None:
     assert len(line.node.launched) == 3
 
 
-def test_a_held_run_shows_its_reason_before_the_next_round(line: Line) -> None:
-    line.node.disk_full = True
+def test_only_a_pass_over_the_queue_changes_the_shown_reasons(line: Line) -> None:
     for run_id in line.working:
         line.print(run_id, "done")
     line.runner.tick()
-    _use_up(line, "claude")
+    line.node.disk_full = True
 
-    line.start()
+    waiting = [line.start()]
+    assert line.states(waiting) == [State.QUEUED]
+    assert line.holds() == []
+    line.runner.tick()
     assert line.holds() == [("disk_full", None, None)]
 
-    line.start(parsed(OTHER))
-    reset = NOW + timedelta(hours=1, minutes=1)
-    assert line.holds() == [("disk_full", None, None), ("usage_limit", "claude", reset)]
-
-
-def test_a_later_reset_replaces_the_shown_one(line: Line) -> None:
-    line.print(line.working[0], "done")
+    line.node.disk_full = False
+    waiting.append(line.start())
+    assert line.holds() == [("disk_full", None, None)]
     line.runner.tick()
-    _use_up(line, "codex", hours=1)
-    line.start()
-    _use_up(line, "codex", hours=2)
-
-    line.start()
-
-    assert line.holds() == [("usage_limit", "codex", NOW + timedelta(hours=2, minutes=1))]
+    assert line.holds() == []
+    assert line.states(waiting) == [State.RUNNING] * 2
 
 
 def test_a_queued_run_waits_when_the_time_of_a_paused_run_comes_during_a_round(line: Line) -> None:
@@ -290,6 +284,150 @@ def test_every_reason_that_applies_is_shown_once(line: Line) -> None:
         ("usage_limit", "codex", reset),
         ("usage_limit", "claude", reset),
     ]
+
+
+@pytest.mark.parametrize("problem", ["disk_full", "image_missing", "usage_limit"])
+def test_a_held_queue_asks_the_computer_as_often_for_many_runs_as_for_one(
+    line: Line, monkeypatch: pytest.MonkeyPatch, problem: str
+) -> None:
+    asked: list[str] = []
+
+    def count(name: str) -> None:
+        answer = getattr(line.node, name)
+
+        def ask(*args: object) -> object:
+            asked.append(name)
+            return answer(*args)
+
+        monkeypatch.setattr(line.node, name, ask)
+
+    def questions_of_a_pass() -> list[str]:
+        asked.clear()
+        line.runner.tick()
+        return sorted(asked)
+
+    line.start()
+    line.print(line.working[0], "done")
+    if problem == "usage_limit":
+        _use_up(line, "codex")
+    else:
+        setattr(line.node, problem, True)
+    line.runner.tick()
+    for name in ("is_available", "has_image", "check_disk_space_bytes"):
+        count(name)
+
+    for_one = questions_of_a_pass()
+    waiting = [line.start() for _ in range(5)]
+
+    assert set(for_one) == {"is_available", "has_image", "check_disk_space_bytes"}
+    assert questions_of_a_pass() == for_one
+    assert line.states(waiting) == [State.QUEUED] * 5
+
+
+def test_a_run_stays_queued_when_podman_stops_answering_right_before_its_start(
+    line: Line, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    held, next_up = line.start(parsed(OTHER)), line.start()
+    _use_up(line, "claude")
+    line.print(line.working[0], "done")
+    has_image = line.node.has_image
+
+    def answer_for_the_last_time(image: str) -> bool:
+        line.node.available = False
+        return has_image(image)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(line.node, "has_image", answer_for_the_last_time)
+        line.runner.tick()
+
+    assert line.states([held, next_up]) == [State.QUEUED] * 2
+    assert line.holds() == []
+
+    line.node.available = True
+    line.runner.tick()
+    assert line.states([held, next_up]) == [State.QUEUED, State.RUNNING]
+
+
+@pytest.mark.parametrize(
+    ("name", "kind"),
+    [("check_disk_space_bytes", "disk_unchecked"), ("has_image", "image_unchecked")],
+)
+def test_a_check_that_fails_holds_the_queue_without_naming_a_wrong_reason(
+    line: Line, monkeypatch: pytest.MonkeyPatch, name: str, kind: str
+) -> None:
+    def fail(_: object) -> None:
+        if name == "check_disk_space_bytes":
+            raise PermissionError("not allowed")
+
+    for run_id in line.working:
+        line.print(run_id, "done")
+    line.runner.tick()
+    with monkeypatch.context() as broken:
+        broken.setattr(line.node, name, fail)
+        waiting = [line.start(), line.start()]
+        line.runner.tick()
+
+        assert line.states(waiting) == [State.QUEUED] * 2
+        assert line.holds() == [(kind, None, None)]
+
+    line.runner.tick()
+    assert line.states(waiting) == [State.RUNNING] * 2
+    assert line.holds() == []
+
+
+@pytest.mark.parametrize(
+    ("workspaces_then_artifacts", "expected"),
+    [
+        ((PermissionError, DiskFullError), [("disk_unchecked", 0), ("disk_full", 1)]),
+        ((DiskFullError, PermissionError), [("disk_full", 0), ("disk_unchecked", 1)]),
+        ((DiskFullError, DiskFullError), [("disk_full", 0)]),
+    ],
+)
+def test_the_disk_problems_of_both_folders_are_shown_together(
+    line: Line,
+    monkeypatch: pytest.MonkeyPatch,
+    workspaces_then_artifacts: tuple[type[OSError], type[OSError]],
+    expected: list[tuple[str, int]],
+) -> None:
+    storage = line.service.host.storage
+    folders = (storage.workspaces, storage.artifacts)
+
+    def fail(path: Path) -> None:
+        raise workspaces_then_artifacts[folders.index(path)](f"problem at {path}")
+
+    line.start()
+    line.print(line.working[0], "done")
+    monkeypatch.setattr(line.node, "check_disk_space_bytes", fail)
+    line.runner.tick()
+
+    shown = [(hold.kind, hold.message.split(" at ")[-1]) for hold in line.runner.queue_holds]
+    assert shown == [(kind, str(folders[index])) for kind, index in expected]
+
+
+def test_limits_are_read_only_when_a_queued_run_could_start(
+    line: Line, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reads: list[None] = []
+    read = SqliteSessionRepository.list_running_sessions
+
+    def count(repository: SqliteSessionRepository) -> list[Session]:
+        reads.append(None)
+        return read(repository)
+
+    monkeypatch.setattr(SqliteSessionRepository, "list_running_sessions", count)
+    waiting = line.start()
+    line.runner.tick()
+    assert reads == []
+
+    line.print(line.working[0], "done")
+    line.node.available = False
+    line.runner.tick()
+    assert reads == []
+
+    line.node.available = True
+    line.runner.tick()
+    assert line.states([waiting]) == [State.RUNNING]
+    assert len(reads) == 1
 
 
 def test_no_problem_is_shown_once_the_last_place_is_taken(line: Line) -> None:

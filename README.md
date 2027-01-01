@@ -117,18 +117,18 @@ Look at what that step made, then approve it with the same `session_id`:
 
 ```sh
 SESSION_ID="session-id-from-approval"
-curl -fsS -X POST "http://127.0.0.1:8000/api/orchestrators/$RUN_ID/approve" \
+curl -fsS -X POST "http://127.0.0.1:8000/api/runs/$RUN_ID/approve" \
   -H 'Content-Type: application/json' -d "{\"session_id\":\"$SESSION_ID\"}"
 ```
 
 An approval counts only for that step. If the run waits for something else, the answer is `409`.
 
-Set `NIGHTDOKK_FF_YAML_ORCHESTRATOR=0` on the backend to disable the orchestrator API.
+Set `NIGHTDOKK_FF_YAML_ORCHESTRATOR=0` on the backend to refuse YAML pipelines. Runs started from a task, approvals and cancels go on working.
 
 ## Storage & Backups
 
 - By default, Nightdokk keeps session and usage records for analytics, prunes detailed events after 90 days, removes the clones of sessions 7 days after they were archived once their commits are fetched, and removes unpinned artifacts 30 days after the session was archived.
-- Turn on daily backups on the Settings page to get automatic SQLite online backups (7 daily + 4 weekly) in `backups/` next to the database (override with `NIGHTDOKK_BACKUP_DIR`).
+- Daily SQLite online backups (7 daily + 4 weekly), each checked before it counts, go to `backups/` next to the database (override with `NIGHTDOKK_BACKUP_DIR`). They are on for a new installation; an older one keeps its setting. The Settings page switches them.
 - Before an update changes the database schema, Nightdokk copies the database to the same folder. To go back to the old version, see [restoring the database](docs/development.md#restoring-the-database-after-an-update).
 
 ## Development & Architecture

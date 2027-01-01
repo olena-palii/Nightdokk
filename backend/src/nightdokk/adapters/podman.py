@@ -15,9 +15,10 @@ from nightdokk.adapters.podman_commands import (
     ANSWER_SECONDS,
     COMMAND_SECONDS,
     PodmanCommands,
+    image_exists,
     run_within,
 )
-from nightdokk.core.models import BlockedHost, NetworkBlockedPayload
+from nightdokk.core.models import BlockedHost, DiskFullError, NetworkBlockedPayload
 from nightdokk.core.ports import ContainerInfo, ContainerSpec, EmptyFolder, NodeTimeoutError
 
 SESSION_LABEL = "nightdokk.session_id"
@@ -86,15 +87,10 @@ _ONLY_BUILT_HERE = "localhost/"
 
 def image_is_old(podman: Path, image: str, label: str) -> bool:
     labels = '{{range $name, $value := .Labels}}{{$name}}={{$value}}{{"\\n"}}{{end}}'
+    found = image_exists(str(podman), image)
+    if not found:
+        return found is False
     try:
-        found = subprocess.run(
-            (podman, "image", "exists", image),
-            check=False,
-            capture_output=True,
-            timeout=ANSWER_SECONDS,
-        ).returncode
-        if found != 0:
-            return found == 1
         inspect = (str(podman), "image", "inspect", "--format", labels, image)
         return label not in run_within(ANSWER_SECONDS, inspect).splitlines()
     except (OSError, RuntimeError, subprocess.TimeoutExpired):
@@ -431,10 +427,10 @@ class LocalPodmanNode:
     def is_available(self) -> bool:
         return self._commands.answers((self._binary, "ps", "--quiet", "--last", "1"))
 
-    def has_image(self, image: str) -> bool:
+    def has_image(self, image: str) -> bool | None:
         if not image.startswith(_ONLY_BUILT_HERE):
             return True
-        return self._commands.answers((self._binary, "image", "exists", image))
+        return image_exists(self._binary, image)
 
     def _listed(self) -> list[_Listed]:
         label = f"label={self._instance_label}"
@@ -482,7 +478,7 @@ class LocalPodmanNode:
     def check_disk_space_bytes(self, path: Path) -> int:
         free_bytes = shutil.disk_usage(path).free
         if free_bytes < self._limits.min_free_bytes:
-            raise OSError(
+            raise DiskFullError(
                 f"Insufficient disk space at {path}: {free_bytes} bytes available, "
                 f"{self._limits.min_free_bytes} required"
             )

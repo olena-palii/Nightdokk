@@ -10,7 +10,7 @@ RESET_MARGIN = timedelta(minutes=1)
 
 
 class QueueHold(DomainModel):
-    kind: Literal["disk_full", "image_missing", "usage_limit"]
+    kind: Literal["disk_full", "disk_unchecked", "image_missing", "image_unchecked", "usage_limit"]
     provider: str | None = None
     message: str
     until: AwareDatetime | None = None
@@ -18,10 +18,6 @@ class QueueHold(DomainModel):
 
 class RunQueue(DomainModel):
     holds: tuple[QueueHold, ...]
-
-
-def one_of_each(holds: Iterable[QueueHold]) -> tuple[QueueHold, ...]:
-    return tuple({(hold.kind, hold.provider): hold for hold in holds}.values())
 
 
 def _waits_to_continue(session: Session, now: datetime) -> bool:

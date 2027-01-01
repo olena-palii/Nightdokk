@@ -1,6 +1,7 @@
 import subprocess
 from collections.abc import Iterator
 from pathlib import Path
+from threading import Event, Thread
 from uuid import uuid4
 
 import pytest
@@ -16,11 +17,9 @@ from test_orchestrator_runner import approve_shown_step, wait_for
 IDENTITY = [GIT, "-c", "user.name=Test", "-c", "user.email=t@example.com"]
 
 
-def _build(
-    tmp_path: Path, repo: Path, execution: FakeExecutionNode, *, yaml_orchestrator: bool = False
-) -> TestClient:
+def _build(tmp_path: Path, repo: Path, execution: FakeExecutionNode) -> TestClient:
     app = build_app(
-        flags=FeatureFlags(yaml_orchestrator=yaml_orchestrator),
+        flags=FeatureFlags(yaml_orchestrator=False),
         database=DatabaseFiles(tmp_path / "dock.db"),
         git_binary=Path(GIT),
         runtime=SessionRuntime(
@@ -106,7 +105,7 @@ def test_a_run_waits_for_approval_after_its_work_and_checks(
     tmp_path: Path, repo: Path, execution: FakeExecutionNode
 ) -> None:
     execution.check_exit_code = 0
-    with _build(tmp_path, repo, execution, yaml_orchestrator=True) as client:
+    with _build(tmp_path, repo, execution) as client:
         run_id = client.post("/api/runs", json={"task": "Do it"}).json()["id"]
         wait_for(client, run_id, "waiting_input")
         assert len(execution.checks) == 1
@@ -117,11 +116,11 @@ def test_a_run_waits_for_approval_after_its_work_and_checks(
         assert client.get(f"/api/runs/{run_id}").json()["state"] == "completed"
 
 
-def test_only_a_failed_run_can_be_cancelled_and_it_still_says_why_it_failed(
+def test_a_failed_run_that_you_cancel_still_says_why_it_failed(
     tmp_path: Path, repo: Path, execution: FakeExecutionNode
 ) -> None:
     execution.lines = ["x" * 5000]
-    with _build(tmp_path, repo, execution, yaml_orchestrator=True) as client:
+    with _build(tmp_path, repo, execution) as client:
         run_id = client.post("/api/runs", json={"task": "Do it"}).json()["id"]
         wait_for(client, run_id, "failed")
         reason = client.get(f"/api/runs/{run_id}").json()["reason"]
@@ -136,18 +135,16 @@ def test_only_a_failed_run_can_be_cancelled_and_it_still_says_why_it_failed(
         assert client.post(f"/api/runs/{uuid4()}/cancel").status_code == 404
 
 
-def test_a_working_run_refuses_a_cancel_for_now(
-    client: TestClient, execution: FakeExecutionNode
-) -> None:
+def test_a_working_run_can_be_cancelled(client: TestClient, execution: FakeExecutionNode) -> None:
     execution.running = True
     execution.lines = ["id\n"]
     run_id = client.post("/api/runs", json={"task": "Do it"}).json()["id"]
 
-    refused = client.post(f"/api/runs/{run_id}/cancel")
+    cancelled = client.post(f"/api/runs/{run_id}/cancel")
 
-    assert refused.status_code == 409
-    assert refused.json()["detail"] == "Only a failed run can be cancelled, and this one is running"
-    assert client.get(f"/api/runs/{run_id}").json()["state"] == "running"
+    assert cancelled.status_code == 200, cancelled.text
+    assert cancelled.json()["state"] == "cancelled"
+    assert client.get(f"/api/runs/{run_id}").json()["state"] == "cancelled"
 
 
 def test_an_empty_task_is_refused(client: TestClient, execution: FakeExecutionNode) -> None:
@@ -234,3 +231,58 @@ def test_a_run_is_refused_and_not_stored_while_podman_does_not_answer(
     assert response.status_code == 503
     assert response.json() == {"detail": "Podman is not responding"}
     assert client.get("/api/runs").json() == []
+
+
+def test_a_start_sent_again_with_its_key_is_answered_with_the_same_run(
+    client: TestClient, execution: FakeExecutionNode
+) -> None:
+    body = {"task": "Fix the login", "key": uuid4().hex}
+    first = client.post("/api/runs", json=body).json()
+    execution.available = False
+
+    again = client.post("/api/runs", json=body)
+
+    assert again.status_code == 201
+    assert again.json()["id"] == first["id"]
+    assert [run["id"] for run in client.get("/api/runs?kind=workflow").json()] == [first["id"]]
+
+
+def test_two_keys_start_two_runs_of_one_task(client: TestClient) -> None:
+    first, second = (
+        client.post("/api/runs", json={"task": "Fix the login", "key": uuid4().hex}).json()
+        for _ in range(2)
+    )
+
+    assert first["id"] != second["id"]
+
+
+def test_the_same_key_sent_while_the_run_is_starting_makes_one_run(
+    client: TestClient, execution: FakeExecutionNode, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reached, release = Event(), Event()
+    answers = execution.is_available
+
+    def held() -> bool:
+        reached.set()
+        release.wait(timeout=10)
+        return answers()
+
+    monkeypatch.setattr(execution, "is_available", held)
+    body = {"task": "Fix the login", "key": uuid4().hex}
+    replies: list[tuple[int, str]] = []
+
+    def send() -> None:
+        reply = client.post("/api/runs", json=body)
+        replies.append((reply.status_code, str(reply.json().get("id"))))
+
+    sends = [Thread(target=send) for _ in "ab"]
+    sends[0].start()
+    assert reached.wait(timeout=10)
+    sends[1].start()
+    sends[1].join(timeout=0.5)
+    release.set()
+    for thread in sends:
+        thread.join(timeout=30)
+
+    assert [status for status, _ in replies] == [201, 201]
+    assert replies[0] == replies[1]

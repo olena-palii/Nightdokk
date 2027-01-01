@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Lock
 
 from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.session_host import SessionHost
@@ -62,6 +63,7 @@ class RetentionService:
         self._artifacts = host.storage.artifacts
         self._backups = policy.backups
         self._artifact_ttl = policy.artifact_ttl
+        self._switch = Lock()
 
     def run(self) -> None:
         now = self._clock.now().astimezone(UTC)
@@ -72,13 +74,18 @@ class RetentionService:
         for session in self._repository.expired_sessions(max(workspace_cutoff, artifact_cutoff)):
             self._prune(session, workspace_cutoff, artifact_cutoff)
 
-        if self._repository.auto_backup():
-            self._back_up(now)
+        with self._switch:
+            if self._repository.auto_backup():
+                self._back_up(now)
 
-    def auto_backup(self) -> bool:
-        return self._repository.auto_backup()
+    def backup_state(self) -> tuple[bool, str | None]:
+        return self._repository.backup_state()
 
     def set_auto_backup(self, enabled: bool) -> None:
+        with self._switch:
+            self._change(enabled)
+
+    def _change(self, enabled: bool) -> None:
         if enabled:
             turning_on = not self._repository.auto_backup()
             self._back_up(self._clock.now().astimezone(UTC), refresh_daily=turning_on)
@@ -92,7 +99,13 @@ class RetentionService:
             self._rotate(daily, _DAILY, 7, refresh=refresh_daily)
             self._rotate(weekly, _WEEKLY, 4)
         except OSError as exc:
-            raise BackupFailedError(f"The backup folder could not be written: {exc}") from exc
+            failure = f"The backup folder could not be written: {exc}"
+            self._repository.set_backup_failure(failure)
+            raise BackupFailedError(failure) from exc
+        except BackupFailedError as exc:
+            self._repository.set_backup_failure(str(exc))
+            raise
+        self._repository.set_backup_failure(None)
 
     def _prune(
         self, session: Session, workspace_cutoff: datetime, artifact_cutoff: datetime

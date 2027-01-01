@@ -38,6 +38,15 @@ CREATE TABLE events (
 
 CREATE INDEX events_by_session ON events (session_id);
 
+CREATE TABLE inbox_items (
+    id TEXT PRIMARY KEY,
+    text TEXT NOT NULL CHECK (text <> ''),
+    created_at TEXT NOT NULL,
+    dismissed_at TEXT
+);
+
+CREATE INDEX inbox_items_shown ON inbox_items (created_at) WHERE dismissed_at IS NULL;
+
 CREATE TABLE issue_tags (
     issue_id TEXT NOT NULL REFERENCES issues(id),
     tag TEXT NOT NULL,
@@ -162,6 +171,12 @@ CREATE TABLE "session_actions" (
 
 CREATE UNIQUE INDEX one_waiting_action_per_session ON session_actions (session_id) WHERE state = 'waiting';
 
+CREATE TABLE session_resource_usage (
+    session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+    cpu_peak REAL,
+    memory_peak_bytes INTEGER NOT NULL
+);
+
 CREATE TABLE sessions (
     id TEXT PRIMARY KEY,
     node_id TEXT NOT NULL REFERENCES nodes(id),
@@ -201,10 +216,13 @@ CREATE TABLE sessions (
 
 CREATE INDEX sessions_by_run ON sessions (orchestrator_run_id);
 
+CREATE INDEX sessions_by_state ON sessions (state);
+
 CREATE TABLE settings (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     auto_backup INTEGER NOT NULL CHECK (auto_backup IN (0, 1)),
-    default_theme TEXT
+    default_theme TEXT,
+    backup_failure TEXT
 );
 
 CREATE TABLE "token_usage" (

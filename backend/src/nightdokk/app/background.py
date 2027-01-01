@@ -94,6 +94,7 @@ class BackgroundLoop:
             _guarded(self._jobs.node.check, "Podman check failed")
             self._recovered = self._recovers()
         _guarded(self._jobs.node.check, "Podman check failed")
+        _guarded(self._jobs.node.save_heartbeat, "The node's heartbeat could not be saved")
         self._next_node_check = self._clock.now() + _NODE_CHECK
 
     def _recovers(self) -> bool:

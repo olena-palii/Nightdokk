@@ -49,7 +49,7 @@ class NodeGate:
     def is_available(self) -> bool:
         return self._is_open and self._node.is_available()
 
-    def has_image(self, image: str) -> bool:
+    def has_image(self, image: str) -> bool | None:
         return self._reached.has_image(image)
 
     def start_container(self, spec: ContainerSpec) -> str:

@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { formatAgo, formatMoment } from '@/domain/format';
+import { formatAgo } from '@/domain/format';
 import { inboxTitle } from '@/domain/inbox';
 import type { InboxItem } from '@/domain/types';
 import { ImageThumbnails } from '@/features/image-thumbnails/ImageThumbnails';
 import { InboxConvertActions } from '@/features/inbox-convert/InboxConvertActions';
+import { Postcard } from './Postcard';
 
-import { Button, Panel, Select } from '@/ui';
+import { Button, Select } from '@/ui';
 import { useProjectsStore } from '@/store/projects';
 import { projectColor } from '@/styles/theme';
 import { useInboxStore } from '@/store/inbox';
@@ -27,42 +28,33 @@ function ProjectPicker({ item }: { item: InboxItem }) {
   );
 }
 
-function PostAddress({ item }: { item: InboxItem }) {
+export function InboxCard({ item, onDismiss }: { item: InboxItem; onDismiss: (id: string) => void }) {
   const { projects } = useProjectsStore();
   const project = projects.find(({ id }) => id === item.projectId);
   const [captured] = useState(() => new Date(Date.now() - item.createdMinAgo * 60_000));
   return (
-    <div className="post-address">
-      <strong style={project && { color: `color-mix(in oklab, ${projectColor(project.paletteId)} 62%, var(--color-heading))` }}>
-        To {project?.name ?? 'myself'}
-      </strong>
-      <time dateTime={captured.toISOString()}>{formatMoment(captured)}</time>
-    </div>
-  );
-}
-
-export function InboxCard({ item, onDismiss }: { item: InboxItem; onDismiss: (id: string) => void }) {
-  return (
-    <Panel padding="sm" className="postcard">
-      <PostAddress item={item} />
-      <div className="min-w-0 space-y-2">
-        {item.text ? (
-          <p className="text-style-heading break-words">{item.text}</p>
-        ) : (
-          <p className="text-style-label text-text-secondary break-words">{inboxTitle(item)}</p>
-        )}
-        <ImageThumbnails images={item.images ?? []} />
-        <div className="flex flex-wrap items-center gap-2 text-style-caption">
-          <ProjectPicker item={item} />
-          <span>{formatAgo(item.createdMinAgo)}</span>
-        </div>
+    <Postcard
+      to={project?.name ?? 'myself'}
+      toColor={project && `color-mix(in oklab, ${projectColor(project.paletteId)} 62%, var(--color-heading))`}
+      captured={captured}
+      actions={
+        <>
+          <InboxConvertActions item={item} />
+          <Button variant="ghost" size="sm" onClick={() => onDismiss(item.id)}>
+            Dismiss
+          </Button>
+        </>
+      }>
+      {item.text ? (
+        <p className="text-style-heading break-words">{item.text}</p>
+      ) : (
+        <p className="text-style-label text-text-secondary break-words">{inboxTitle(item)}</p>
+      )}
+      <ImageThumbnails images={item.images ?? []} />
+      <div className="flex flex-wrap items-center gap-2 text-style-caption">
+        <ProjectPicker item={item} />
+        <span>{formatAgo(item.createdMinAgo)}</span>
       </div>
-      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-3">
-        <InboxConvertActions item={item} />
-        <Button variant="ghost" size="sm" onClick={() => onDismiss(item.id)}>
-          Dismiss
-        </Button>
-      </div>
-    </Panel>
+    </Postcard>
   );
 }

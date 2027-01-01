@@ -93,7 +93,7 @@ export function Markdown({ children, keepLines = false, renderLink, splitText, m
     <div className="[overflow-wrap:anywhere]">
       <ReactMarkdown
         remarkPlugins={[
-          remarkGfm,
+          [remarkGfm, { singleTilde: false }],
           markedLines(marked),
           ...(keepLines ? [lineBreaks] : []),
           ...(splitText ? [linkedPieces(splitText)] : []),

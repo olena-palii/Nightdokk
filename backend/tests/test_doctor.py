@@ -95,6 +95,7 @@ class _Setup:
         self.database = root / "data" / "nightdokk.db"
         self.backups = root / "data" / "backups"
         Database(self.database).migrate()
+        SqliteRetentionRepository(Database(self.database)).set_auto_backup(False)
         self.machine = _Machine(self.repository)
         self.platform = "darwin"
 
@@ -205,6 +206,27 @@ def test_space_that_cannot_be_read_warns(
     _, checks = setup.doctor(capsys)
 
     assert checks["container disk space"]["status"] == "warn"
+
+
+def test_a_failed_backup_is_shown(setup: _Setup, capsys: pytest.CaptureFixture[str]) -> None:
+    setup.turn_backups_on()
+    setup.daily_backup("2026-12-21")
+    SqliteRetentionRepository(Database(setup.database)).set_backup_failure("quick_check said no")
+
+    code, checks = setup.doctor(capsys)
+
+    assert (code, checks["backups"]["status"]) == (1, "fail")
+    assert checks["backups"]["message"] == "the last backup failed: quick_check said no"
+
+
+def test_a_failed_switch_on_is_shown_while_backups_are_off(
+    setup: _Setup, capsys: pytest.CaptureFixture[str]
+) -> None:
+    SqliteRetentionRepository(Database(setup.database)).set_backup_failure("no room")
+
+    _, checks = setup.doctor(capsys)
+
+    assert checks["backups"]["message"] == "the last backup failed: no room"
 
 
 def test_a_missing_image_fails(setup: _Setup, capsys: pytest.CaptureFixture[str]) -> None:

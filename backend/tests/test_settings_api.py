@@ -32,17 +32,29 @@ def _app(root: Path) -> FastAPI:
     )
 
 
-def test_auto_backup_is_off_until_turned_on_and_stays_after_a_restart(tmp_path: Path) -> None:
+def test_auto_backup_is_on_from_the_start_and_off_stays_after_a_restart(tmp_path: Path) -> None:
     client = TestClient(_app(tmp_path))
-    assert client.get("/api/settings/backup").json() == {"auto_backup": False}
+    assert client.get("/api/settings/backup").json() == {"auto_backup": True, "failure": None}
+
+    response = client.put("/api/settings/backup", json={"auto_backup": False})
+
+    assert response.json() == {"auto_backup": False, "failure": None}
+    restarted = TestClient(_app(tmp_path))
+    assert restarted.get("/api/settings/backup").json() == {"auto_backup": False, "failure": None}
+
+
+def test_turning_backups_on_makes_copies_at_once(tmp_path: Path) -> None:
+    client = TestClient(_app(tmp_path))
+    client.put("/api/settings/backup", json={"auto_backup": False})
     assert not (tmp_path / "backups").exists()
 
     response = client.put("/api/settings/backup", json={"auto_backup": True})
 
-    assert response.json() == {"auto_backup": True}
+    assert response.json() == {"auto_backup": True, "failure": None}
     assert len(list((tmp_path / "backups").glob("daily-*.db"))) == 1
     assert len(list((tmp_path / "backups").glob("weekly-*.db"))) == 1
-    assert TestClient(_app(tmp_path)).get("/api/settings/backup").json() == {"auto_backup": True}
+    restarted = TestClient(_app(tmp_path))
+    assert restarted.get("/api/settings/backup").json() == {"auto_backup": True, "failure": None}
 
 
 def test_auto_backup_can_be_turned_off_without_removing_copies(tmp_path: Path) -> None:
@@ -51,7 +63,7 @@ def test_auto_backup_can_be_turned_off_without_removing_copies(tmp_path: Path) -
 
     client.put("/api/settings/backup", json={"auto_backup": False})
 
-    assert client.get("/api/settings/backup").json() == {"auto_backup": False}
+    assert client.get("/api/settings/backup").json() == {"auto_backup": False, "failure": None}
     assert len(list((tmp_path / "backups").glob("daily-*.db"))) == 1
 
 
@@ -65,13 +77,16 @@ def test_a_backup_setting_that_is_not_a_boolean_is_rejected(tmp_path: Path) -> N
 
 def test_auto_backup_stays_off_when_the_first_copy_cannot_be_made(tmp_path: Path) -> None:
     client = TestClient(_app(tmp_path))
+    client.put("/api/settings/backup", json={"auto_backup": False})
     (tmp_path / "backups").write_text("not a folder")
 
     response = client.put("/api/settings/backup", json={"auto_backup": True})
 
     assert response.status_code == 503
     assert "backup folder" in response.json()["detail"]
-    assert client.get("/api/settings/backup").json() == {"auto_backup": False}
+    saved = client.get("/api/settings/backup").json()
+    assert saved["auto_backup"] is False
+    assert "backup folder" in saved["failure"]
 
 
 def test_turning_backups_on_again_the_same_day_copies_what_changed_meanwhile(
@@ -107,7 +122,7 @@ def test_no_default_theme_until_one_is_saved_and_it_stays_after_a_restart(tmp_pa
     assert response.json() == {"default_theme": "signal"}
     restarted = TestClient(_app(tmp_path))
     assert restarted.get("/api/settings/theme").json() == {"default_theme": "signal"}
-    assert restarted.get("/api/settings/backup").json() == {"auto_backup": False}
+    assert restarted.get("/api/settings/backup").json() == {"auto_backup": True, "failure": None}
 
 
 @pytest.mark.parametrize("name", ["", "Shift log", "a" * 65, 3])
