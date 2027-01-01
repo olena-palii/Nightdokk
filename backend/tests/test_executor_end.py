@@ -4,10 +4,12 @@ import select
 import subprocess
 import sys
 from pathlib import Path
+from threading import Event, Thread
 from uuid import uuid4
 
 import pytest
 
+from nightdokk.executor.running_work import RunningWork
 from support import GIT
 
 _NODE, _PROJECT, _SESSION = (str(uuid4()) for _ in range(3))
@@ -131,3 +133,25 @@ def test_an_executor_ends_a_git_that_does_not_finish(tmp_path: Path, slow_git: S
     executor.wait_for_everything_it_started()
     assert executor.process.returncode == 0
     assert not _workspace(tmp_path).exists()
+
+
+def test_work_is_still_waited_for_when_other_work_could_not_begin(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    work, go, done = RunningWork(), Event(), Event()
+
+    def job() -> None:
+        go.wait()
+        done.set()
+
+    work.begin(job)
+    with monkeypatch.context() as patch, pytest.raises(RuntimeError, match="no more threads"):
+
+        def refuse(_thread: Thread) -> None:
+            raise RuntimeError("no more threads")
+
+        patch.setattr(Thread, "start", refuse)
+        work.begin(job)
+    go.set()
+    work.end(60)
+    assert done.is_set()

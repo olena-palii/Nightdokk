@@ -13,7 +13,7 @@ from nightdokk.executor.file_answers import file_handlers
 from nightdokk.executor.folders import DataFolder, ProjectFolders
 from nightdokk.executor.git_answers import GitAnswers
 from nightdokk.executor.messages import ECHO, Echo, LineCount
-from nightdokk.executor.running_work import RunningWork
+from nightdokk.executor.running_work import RunningWork, lead_own_group
 
 
 def _echo(params: Echo, call: Call) -> LineCount:
@@ -61,6 +61,7 @@ def main() -> None:
     for number in (signal.SIGINT, signal.SIGHUP, signal.SIGTERM):
         signal.signal(number, _until_stdin_closes)
     requests, answers = _take_over_streams()
+    lead_own_group()
     work = RunningWork()
     channel = Channel(answers, handlers, work.begin)
     with data.held(), open(requests, "rb") as lines:

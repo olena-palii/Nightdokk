@@ -8,10 +8,13 @@ _TERMINATE_TRIES = 50
 _TERMINATE_SECONDS = 0.2
 
 
+def lead_own_group() -> None:
+    if os.getpgrp() != os.getpid():
+        os.setpgrp()
+
+
 class RunningWork:
     def __init__(self) -> None:
-        if os.getpgrp() != os.getpid():
-            os.setpgrp()
         self._threads: set[Thread] = set()
 
     def begin(self, job: Callable[[], None]) -> None:
@@ -23,7 +26,11 @@ class RunningWork:
 
         thread = Thread(target=run, daemon=True)
         self._threads.add(thread)
-        thread.start()
+        try:
+            thread.start()
+        except RuntimeError:
+            self._threads.discard(thread)
+            raise
 
     def _ends_within(self, seconds: float) -> bool:
         deadline = monotonic() + seconds
