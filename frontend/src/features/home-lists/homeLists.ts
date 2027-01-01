@@ -3,11 +3,12 @@ import type { Manager } from '@/domain/managers';
 import type { HomeDetail } from '@/domain/route';
 import { taskRun } from '@/domain/tasks';
 import type { TicketBook } from '@/domain/ticketBook';
+import { ticketSignal, type TicketSignal } from '@/domain/ticketSignal';
 import { isTask, isWontDo } from '@/domain/tickets';
-import type { Board, BoardTask, Run, Ticket } from '@/domain/types';
+import type { Board, BoardColumn, BoardTask, Run, Ticket } from '@/domain/types';
 import { doneLongAgo } from '@/features/board-layouts/olderDone';
 
-export type HomeTarget = HomeDetail | { kind: 'task'; taskId: string } | { kind: 'design'; designId: string };
+export type HomeTarget = HomeDetail | { kind: 'task'; taskId: string };
 
 export interface NeedsYouItem {
   id: string;
@@ -17,10 +18,16 @@ export interface NeedsYouItem {
   target: HomeTarget;
 }
 
+export const STANDINGS = ['running', 'queued', 'failed'] as const;
+
+export type Standing = (typeof STANDINGS)[number];
+
 export interface HomeTask {
   id: string;
   title: string;
   target: HomeTarget;
+  signal: TicketSignal;
+  standing: Standing;
 }
 
 export interface ManagerTasks {
@@ -58,23 +65,41 @@ const doneMark = ({ id, history = [] }: BoardTask) => `${id}:${String(history.fi
 
 type Item = Omit<Placed, 'board'>;
 
-const item = (list: Placed['list'], { id, title }: BoardTask, target: HomeTarget): Item => ({ list, task: { id, title, target } });
+function standingOf(run: Run | null | undefined): Standing {
+  const state = run?.status.state;
+  return state === 'queued' || state === 'failed' ? state : 'running';
+}
+
+interface Place {
+  list: Placed['list'];
+  column: BoardColumn;
+  target: HomeTarget;
+}
+
+function item({ id, title }: BoardTask, run: Run | null | undefined, { list, column, target }: Place): Item {
+  return { list, task: { id, title, target, signal: ticketSignal(column, run ?? null), standing: standingOf(run) } };
+}
 
 const reportOf = (run: Run): HomeTarget => ({ kind: 'report', runId: run.id });
 
 function finished(task: BoardTask, run: Run | null | undefined, seenDone: ReadonlySet<string>): Item | null {
   const mark = doneMark(task);
   if (!run || isWontDo(task) || doneLongAgo(task) || seenDone.has(mark)) return null;
-  return item('done', { ...task, id: mark }, reportOf(run));
+  return item({ ...task, id: mark }, run, { list: 'done', column: 'done', target: reportOf(run) });
 }
 
 function placeOf(task: BoardTask, run: Run | null | undefined, { book, seenDone }: HomeSources): Item | null {
   const column = book.columnOf(task);
   if (run?.archived) return null;
   if (column === 'done') return finished(task, run, seenDone);
-  if (run?.status.state === 'completed' && isReadyForYou(run)) return item('needsYou', task, reportOf(run));
-  return column === 'doing' || column === 'review' ? item('working', task, { kind: 'task', taskId: task.id }) : null;
+  if (run?.status.state === 'completed' && isReadyForYou(run)) {
+    return item(task, run, { list: 'needsYou', column, target: reportOf(run) });
+  }
+  return isUnderway(column, run) ? item(task, run, { list: 'working', column, target: { kind: 'task', taskId: task.id } }) : null;
 }
+
+const isUnderway = (column: BoardColumn, run: Run | null | undefined) =>
+  column === 'doing' || column === 'review' || run?.status.state === 'failed';
 
 const isBoardTask = (ticket: Ticket): ticket is BoardTask => isTask(ticket);
 
@@ -98,6 +123,8 @@ function byManager(placed: readonly Placed[], sources: HomeSources): ManagerTask
     group.tasks.push(task);
     groups.set(manager.id, group);
   }
+  for (const group of groups.values())
+    group.tasks.sort((one, other) => STANDINGS.indexOf(one.standing) - STANDINGS.indexOf(other.standing));
   return [...groups.values()].sort((one, other) => Number(one.manager.lead ?? false) - Number(other.manager.lead ?? false));
 }
 
@@ -122,8 +149,10 @@ export function homeLists(sources: HomeSources): HomeLists {
   const boards = sources.boards.filter((board) => board.projectId === sources.lead.projectId && !board.archived);
   const placed = boards.flatMap((board) => placedTasks(board, sources));
   const inList = (list: Placed['list']) => placed.filter((item) => item.list === list);
-  const results: NeedsYouItem[] = inList('needsYou').map(({ task, board }) => ({
-    ...task,
+  const results: NeedsYouItem[] = inList('needsYou').map(({ task: { id, title, target }, board }) => ({
+    id,
+    title,
+    target,
     kind: 'result',
     manager: managerOfBoard(board, sources),
   }));

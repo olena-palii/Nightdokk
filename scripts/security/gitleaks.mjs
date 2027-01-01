@@ -42,7 +42,7 @@ export async function install({ directory, url, sha256 }) {
     const archive = path.join(staging, 'gitleaks.tar.gz');
     fs.writeFileSync(archive, bytes);
     execFileSync('tar', ['-xzf', archive, '-C', staging, 'gitleaks']);
-    fs.mkdirSync(directory);
+    fs.mkdirSync(directory, { recursive: true });
     fs.renameSync(path.join(staging, 'gitleaks'), binary);
   } finally {
     fs.rmSync(staging, { recursive: true, force: true });

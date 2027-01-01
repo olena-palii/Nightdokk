@@ -381,7 +381,7 @@ describe('PrototypeApp', () => {
     render(<PrototypeApp />);
 
     const boardsNav = screen.getByRole('button', { name: 'Boards' });
-    expect(boardsNav).toHaveTextContent('11');
+    expect(boardsNav).toHaveTextContent('12');
     fireEvent.click(boardsNav);
 
     expect(screen.getByRole('tab', { name: 'Prototype Refactor' })).toHaveTextContent('2');
@@ -392,7 +392,7 @@ describe('PrototypeApp', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Open Nightdokk lead' }));
     expect(screen.getByRole('tab', { name: 'Release v0.2' })).not.toHaveTextContent('1');
-    expect(screen.getByRole('button', { name: 'Boards' })).toHaveTextContent('10');
+    expect(screen.getByRole('button', { name: 'Boards' })).toHaveTextContent('11');
 
     fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Prevention' }));
@@ -444,7 +444,7 @@ describe('PrototypeApp', () => {
     expect(screen.getByText('Related Runs (17)')).toBeInTheDocument();
 
     fireEvent.click(within(headerFilter).getByRole('button', { name: 'All projects' }));
-    expect(screen.getByText('Related Runs (42)')).toBeInTheDocument();
+    expect(screen.getByText('Related Runs (44)')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: /Issues/ }));
     expect(screen.getByText('Affected Issues (6)')).toBeInTheDocument();
   });

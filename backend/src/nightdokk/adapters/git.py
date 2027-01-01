@@ -51,7 +51,8 @@ _CHOOSES_REPOSITORY = {
 }
 
 _NETWORK_SECONDS = 60.0
-_FETCH_SECONDS = 900.0
+_LONG_SECONDS = 900.0
+_LONG = {"fetch", "push", "checkout"}
 _STOP_CHECK_SECONDS = 0.2
 
 _CLONE_ENVIRONMENT = _NEVER_PROMPT | {
@@ -305,7 +306,7 @@ class Git:
         environment = os.environ | _NEVER_ASK | _ON_GITHUB
         settings = [argument for setting in _ON_GITHUB_SETTINGS for argument in ("-c", setting)]
         command = [str(self._git), *settings, *args]
-        seconds = _FETCH_SECONDS if args[0] == "fetch" else _NETWORK_SECONDS
+        seconds = _LONG_SECONDS if args[0] in _LONG else _NETWORK_SECONDS
         return _run_over_network(_Program(command, folder, environment, seconds), args, is_stopped)
 
     def check_out_agent_commit(self, clone: Path, commit: str) -> None:

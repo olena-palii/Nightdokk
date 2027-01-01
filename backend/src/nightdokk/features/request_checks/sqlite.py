@@ -68,7 +68,7 @@ class SqliteRequestChecksRepository:
                     recheck = NULL,
                     conflict_fix = CASE WHEN ? THEN conflict_fix END,
                     problem = NULL, problem_message = NULL
-                WHERE run_id = ? AND state = 'open'
+                WHERE run_id = ? AND state = 'open' AND recheck IS ?
                   AND (wanted_commit = ? OR recheck = 'reopening')
                 """,
                 (
@@ -78,6 +78,7 @@ class SqliteRequestChecksRepository:
                     judgement.verdict if ended else "open",
                     judgement.conflict or judgement.verdict == Verdict.WAITING,
                     str(judged.run_id),
+                    judged.recheck,
                     judged.commit,
                 ),
             )

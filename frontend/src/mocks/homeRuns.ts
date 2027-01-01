@@ -1,5 +1,6 @@
 import type { OpenQuestion } from '@/domain/managers';
 import { TODAY } from '@/domain/today';
+import { createRun } from './createRun';
 import type { AcceptanceCriterion, BoardTask, ReportBlock, Run, RunReviewReport, StatusChange } from '@/domain/types';
 
 const met = (text: string, evidence: string): AcceptanceCriterion => ({ text, met: true, evidence });
@@ -92,3 +93,40 @@ export const LEAD_QUESTIONS: Readonly<Record<string, readonly OpenQuestion[]>> =
     },
   ],
 };
+
+const queued = (id: string, title: string, branch: string): Run =>
+  createRun({
+    id,
+    projectId: 'nightdokk',
+    title,
+    model: 'claude-sonnet',
+    effort: 'medium',
+    status: { state: 'queued' },
+    stage: 'implement',
+    skippedStages: ['reproduce'],
+    now: 'Waiting for a free agent',
+    branch,
+    updatedMinAgo: 5,
+  });
+
+export const QUEUED_RUNS: readonly Run[] = [
+  queued('run-124', 'Warn when the disk is almost full', 'feat/disk-warning'),
+  queued('run-125', 'Show the version in Settings', 'feat/version-in-settings'),
+];
+
+const small = (key: string, title: string, runId: string): BoardTask => ({
+  id: `tsk-${key.slice(3)}`,
+  key,
+  boardId: 'brd-small-nd',
+  parentId: null,
+  title,
+  priority: null,
+  waitsFor: [],
+  work: { kind: 'agent', runId },
+});
+
+export const WAITING_TASKS: readonly BoardTask[] = [
+  small('ND-78', 'Warn when the disk is almost full', 'run-124'),
+  small('ND-79', 'Show the version in Settings', 'run-125'),
+  small('ND-80', 'Remove the unused import in the worker module', 'run-093'),
+];

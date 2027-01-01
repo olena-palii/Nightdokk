@@ -10,6 +10,7 @@ WAITS = "a run waits for ever for its pull request"
 UNCHECKED = "you are shown a commit whose checks never passed"
 UNNOTICED = "a run does not notice how its pull request ended"
 CANCELLED = "a run is cancelled although nobody closed its pull request"
+NOTHING = "a press of Check again does nothing"
 BROKEN_WITHOUT = {
     Protection.LOOKS_FIRST: TWO,
     Protection.SEES_CLOSED: TWO,
@@ -18,6 +19,7 @@ BROKEN_WITHOUT = {
     Protection.CLOSES_AFTER_CANCEL: OPEN,
     Protection.TRIES_AGAIN: WAITS,
     Protection.KNOWS_THE_COMMIT: UNCHECKED,
+    Protection.KEEPS_A_PRESS: NOTHING,
     Protection.KEEPS_READING: UNNOTICED,
     Protection.MARKS_ITS_CLOSE: CANCELLED,
 }

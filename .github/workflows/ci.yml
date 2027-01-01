@@ -215,6 +215,10 @@ jobs:
       - name: Test hygiene
         run: npm run check:test-hygiene
 
+      # What the Python server has and the TypeScript server has no partner for yet.
+      - name: List of what moves to TypeScript
+        run: npm run check:moved
+
       - name: Comments in root scripts
         run: npm run check:comments
 
@@ -265,6 +269,9 @@ jobs:
       - name: Install locked dependencies
         working-directory: backend
         run: uv sync --locked
+
+      - name: Install gitleaks, which some tests run
+        run: node scripts/security/gitleaks.mjs install
 
       - name: Ruff, Pyright, import-linter, Pytest
         run: npm run check:backend

@@ -27,6 +27,7 @@ class FakeGitHub:
             state=PullRequestState.OPEN, head="a" * 40, has_conflict=None
         )
     )
+    origin: str | None = "https://github.com/someone/project.git"
     reads: int = 0
     reruns: int = 0
     can_rerun: bool = True

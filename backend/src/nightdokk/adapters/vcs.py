@@ -117,7 +117,7 @@ def _added_names(git: GitRun, sha: str) -> list[AddedText]:
         count = 2 if status[0] in "RC" else 1
         if status[0] in "ACR":
             name = tokens[index + count]
-            found.append(AddedText(f"the name of {name} (commit {sha[:8]})", name))
+            found.append(AddedText(f"the name of {name} (commit {sha[:8]})", name, name))
         index += count + 1
     return found
 
@@ -125,7 +125,7 @@ def _added_names(git: GitRun, sha: str) -> list[AddedText]:
 def _added_text(git: GitRun, sha: str) -> list[AddedText]:
     patch = git([*_show(git, sha), "-p", "-U0", "--text", "--diff-filter=ACMRT", sha])
     return [
-        AddedText(f"{path}:{number} (commit {sha[:8]})", text)
+        AddedText(f"{path}:{number} (commit {sha[:8]})", text, path)
         for path, number, text in added_lines(patch)
     ]
 
