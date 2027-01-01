@@ -246,3 +246,26 @@ def test_only_the_last_row_of_codex_is_taken_as_its_total(
         )
     )
     assert _recorded(database, session) == 100 + 150 + 50
+
+
+def test_claude_keeps_its_last_report_when_retention_removed_the_start_of_the_run(
+    stored_session: tuple[Database, Session],
+) -> None:
+    database, session = stored_session
+    (migration,) = [
+        path for path in migration_files(migration_directories()) if "usage_totals" in path.name
+    ]
+    with database.write() as conn:
+        conn.execute("DROP TABLE usage_totals")
+        conn.executemany(
+            "INSERT INTO token_usage (session_id, provider, model, input_tokens, recorded_at) "
+            "VALUES (?, 'claude', ?, 100, ?)",
+            [
+                (str(session.id), "opus", "2026-12-01T00:00:00+00:00"),
+                (str(session.id), "haiku", "2026-12-01T00:00:00.005000+00:00"),
+            ],
+        )
+    with database.connect() as conn:
+        conn.executescript(migration.read_text(encoding="utf-8"))
+        saved = conn.execute("SELECT total_of FROM usage_totals ORDER BY 1").fetchall()
+    assert [row[0] for row in saved] == ["before update: haiku", "before update: opus"]

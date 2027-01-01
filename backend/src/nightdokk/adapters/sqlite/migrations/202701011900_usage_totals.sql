@@ -32,7 +32,7 @@ report AS (
                      AND json_extract(started.payload_json, '$.state') = 'running'
                      AND julianday(started.created_at) <= latest.recorded
                ),
-               latest.recorded
+               latest.recorded - 1.0 / 86400
            ) AS since
     FROM latest
 )
