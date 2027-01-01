@@ -50,15 +50,16 @@ In the tables, ✓: allowed and used; T: only types are allowed, and used; ○: 
 | 4 | core/ `#shared` | `backend/src/nightdokk/core` | Models, state machine and ports; imports none of the other layers, and all of them may import it |
 | 5 | adapters/ | `backend/src/nightdokk/adapters` | Connections to the outside world |
 | 5.1 | ↳ SQLite repositories | `backend/src/nightdokk/adapters/sqlite` | The database, its migrations and the engine's repositories; feature storage builds on it |
-| 6 | repo_checks/ | `backend/src/repo_checks` | Checks CI runs on this repository: project configs and pull request labels. The Control Plane never imports it |
-| 7 | features/*/models.py, ports.py | `backend/src/nightdokk/features/*/models.py`<br>`backend/src/nightdokk/features/*/ports.py` | The feature's data types and the interfaces its storage implements |
-| 8 | features/*/service.py | `backend/src/nightdokk/features/*/service.py` | The feature's use cases |
-| 9 | features/*/sqlite.py | `backend/src/nightdokk/features/*/sqlite.py` | The feature's SQLite storage |
-| 10 | features/*/api.py | `backend/src/nightdokk/features/*/api.py` | The feature's HTTP endpoints |
-| 11 | features/*/feature.py | `backend/src/nightdokk/features/*/feature.py`<br>`backend/src/nightdokk/features/*/__init__.py`<br>`backend/src/nightdokk/features/__init__.py` | Creates the feature's parts and connects them; only bootstrap imports it |
-| 12 | *fastapi* | package `fastapi`<br>package `starlette` | The web framework, with Starlette under it: only the HTTP parts and bootstrap use it |
-| 13 | *sqlite3* | package `sqlite3` | The database driver: only the SQLite adapters use it |
-| 14 | *subprocess* | package `subprocess` | Runs other programs (podman, git, gh): only the adapters for them use it |
+| 6 | executor/ | `backend/src/nightdokk/executor` | A process for the TypeScript server: describes their messages and answers them. The Control Plane never starts it |
+| 7 | repo_checks/ | `backend/src/repo_checks` | Checks CI runs on this repository: project configs and pull request labels. The Control Plane never imports it |
+| 8 | features/*/models.py, ports.py | `backend/src/nightdokk/features/*/models.py`<br>`backend/src/nightdokk/features/*/ports.py` | The feature's data types and the interfaces its storage implements |
+| 9 | features/*/service.py | `backend/src/nightdokk/features/*/service.py` | The feature's use cases |
+| 10 | features/*/sqlite.py | `backend/src/nightdokk/features/*/sqlite.py` | The feature's SQLite storage |
+| 11 | features/*/api.py | `backend/src/nightdokk/features/*/api.py` | The feature's HTTP endpoints |
+| 12 | features/*/feature.py | `backend/src/nightdokk/features/*/feature.py`<br>`backend/src/nightdokk/features/*/__init__.py`<br>`backend/src/nightdokk/features/__init__.py` | Creates the feature's parts and connects them; only bootstrap imports it |
+| 13 | *fastapi* | package `fastapi`<br>package `starlette` | The web framework, with Starlette under it: only the HTTP parts and bootstrap use it |
+| 14 | *sqlite3* | package `sqlite3` | The database driver: only the SQLite adapters use it |
+| 15 | *subprocess* | package `subprocess` | Runs other programs (podman, git, gh): only the adapters for them use it |
 
 ### Server
 

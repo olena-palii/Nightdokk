@@ -308,3 +308,26 @@ def test_the_decisions_leave_the_disk_to_the_executor() -> None:
         if _touches_the_disk(path.read_text(encoding="utf-8"))
     }
     assert found == _STILL_ON_THE_DISK, "Ask a port in nightdokk.core.ports"
+
+
+def _modules(source: str) -> set[str]:
+    nodes = list(ast.walk(ast.parse(source)))
+    plain = {alias.name for node in nodes if isinstance(node, ast.Import) for alias in node.names}
+    return plain | {node.module or "." for node in nodes if isinstance(node, ast.ImportFrom)}
+
+
+def test_the_messages_to_the_executor_use_no_other_code_of_nightdokk() -> None:
+    folder = BACKEND / "src" / "nightdokk" / "executor"
+    used = {
+        file: {
+            module
+            for module in _modules((folder / file).read_text(encoding="utf-8"))
+            if module.startswith((".", "nightdokk"))
+        }
+        for file in ("fields.py", "messages.py", "schema.py")
+    }
+    assert used == {
+        "fields.py": set(),
+        "messages.py": {"nightdokk.executor.fields"},
+        "schema.py": {"nightdokk.executor.fields", "nightdokk.executor.messages"},
+    }

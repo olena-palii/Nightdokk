@@ -350,7 +350,7 @@ describe('managers', () => {
     expect(send()).toHaveTextContent('Send 2 answers');
     fireEvent.click(send());
     expect(within(details()).getAllByRole('heading')).toHaveLength(1);
-    expect(details()).toHaveTextContent('Which bank should the next statement come from?');
+    expect(details()).toHaveTextContent('How should the export round converted amounts?');
     fireEvent.click(screen.getByRole('tab', { name: 'Log' }));
     expect(details()).toHaveTextContent('B) New ones, and the last three months');
     expect(details()).toHaveTextContent('Show the bank');

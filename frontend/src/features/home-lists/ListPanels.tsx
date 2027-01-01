@@ -3,7 +3,8 @@ import { useId, useState, type ReactNode } from 'react';
 import { StateIcon } from '@/features/row-parts/StateIcon';
 import { useHomeStore } from '@/store/home';
 import { Button, EmptyState, Panel, Portrait, cx, focusRing } from '@/ui';
-import { STANDINGS, type HomeTarget, type ManagerTasks, type NeedsYouItem } from './homeLists';
+import { STANDINGS } from '@/features/home-standing/standing';
+import { type HomeTarget, type ManagerTasks, type NeedsYouItem } from './homeLists';
 
 export const NEEDS_YOU_TITLE = 'needs-you';
 

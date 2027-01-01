@@ -165,3 +165,19 @@ for (const screen of [tabletPortrait, phone]) {
     await expect(page.getByRole('button', { name: /^Resize width of/ })).toHaveCount(0);
   });
 }
+
+for (const screen of [laptop, tabletPortrait]) {
+  test(`the opened panel has an outline for the keyboard only at ${String(screen.width)}px`, async ({ page }) => {
+    await page.setViewportSize(screen);
+    await page.addInitScript(() => window.addEventListener('mousedown', (event) => event.preventDefault(), true));
+    await page.goto('/prototype.html#/home');
+    const opened = page.locator('section[aria-labelledby] > [tabindex="-1"]');
+    await seeResult(page).click();
+    await expect(opened).toBeFocused();
+    await expect(opened).toHaveCSS('outline-style', 'none');
+    await page.goBack();
+    await seeResult(page).press('Enter');
+    await expect(opened).toBeFocused();
+    await expect(opened).toHaveCSS('outline-style', 'solid');
+  });
+}

@@ -1,8 +1,19 @@
 import { X } from 'lucide-react';
-import { useContext, useEffect, useId, useRef, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
+import {
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  type RefObject,
+  type FocusEvent,
+} from 'react';
 import type { PrototypeRoute } from '@/domain/route';
 import { RecordLink } from '@/features/linked-text/RecordLink';
-import { BackRow, Button, PageHeadContext, Panel, WidthGrip, cx, focusRing, useOverlay } from '@/ui';
+import { BackRow, Button, PageHeadContext, Panel, WidthGrip, cx, focusRing, isKeyboardUser, useOverlay } from '@/ui';
 
 export interface PaneSize {
   element: RefObject<HTMLElement | null>;
@@ -61,10 +72,20 @@ function PaneHead({ headingId, title, note, link, beside, onClose }: PaneHeadPro
   );
 }
 
+function useQuietFocus() {
+  const [quiet, setQuiet] = useState(() => !isKeyboardUser());
+  const onBlur = ({ currentTarget }: FocusEvent) => {
+    const leftTheWindowOnly = document.activeElement === currentTarget;
+    if (!leftTheWindowOnly) setQuiet(false);
+  };
+  return { 'data-quiet': quiet ? '' : undefined, onBlur };
+}
+
 export function HomePane({ title, note, kind, link, size, footer, onClose, children }: HomePaneProps) {
   const headingId = useId();
   const scroller = useRef<HTMLDivElement>(null);
   const beside = size !== undefined;
+  const quietFocus = useQuietFocus();
   useOverlay(true, onClose);
   useEffect(() => {
     scroller.current?.focus({ preventScroll: true });
@@ -86,7 +107,15 @@ export function HomePane({ title, note, kind, link, size, footer, onClose, child
       ) : (
         <NarrowBackRow onClose={onClose} />
       )}
-      <div ref={scroller} tabIndex={-1} className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain', !beside && 'px-3', focusRing)}>
+      <div
+        ref={scroller}
+        tabIndex={-1}
+        {...quietFocus}
+        className={cx(
+          'min-h-0 flex-1 overflow-y-auto overscroll-contain data-quiet:focus-visible:outline-none',
+          !beside && 'px-3',
+          focusRing,
+        )}>
         <Panel className={cx('flex flex-col', beside ? 'min-h-full' : 'mb-3')}>
           <PaneHead headingId={headingId} title={title} note={note} link={link} beside={beside} onClose={onClose} />
           <div className="flex-1 p-4">{children}</div>

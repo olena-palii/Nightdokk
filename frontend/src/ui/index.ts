@@ -105,3 +105,4 @@ export {
 } from './stageStates';
 export { WidthGrip } from './widthResize';
 export { usePanelWidth } from './usePanelWidth';
+export { isKeyboardUser } from './lastInput';

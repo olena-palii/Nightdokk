@@ -7,6 +7,7 @@ import { ticketSignal, type TicketSignal } from '@/domain/ticketSignal';
 import { isTask, isWontDo } from '@/domain/tickets';
 import type { Board, BoardColumn, BoardTask, Run, Ticket } from '@/domain/types';
 import { doneLongAgo } from '@/features/board-layouts/olderDone';
+import { STANDINGS, isChecked, standingOf, type Standing } from '@/features/home-standing/standing';
 
 export type HomeTarget = HomeDetail | { kind: 'task'; taskId: string };
 
@@ -18,16 +19,12 @@ export interface NeedsYouItem {
   target: HomeTarget;
 }
 
-export const STANDINGS = ['running', 'queued', 'failed'] as const;
-
-export type Standing = (typeof STANDINGS)[number];
-
 export interface HomeTask {
   id: string;
   title: string;
   target: HomeTarget;
   signal: TicketSignal;
-  standing: Standing;
+  standing?: Standing;
 }
 
 export interface ManagerTasks {
@@ -65,10 +62,7 @@ const doneMark = ({ id, history = [] }: BoardTask) => `${id}:${String(history.fi
 
 type Item = Omit<Placed, 'board'>;
 
-function standingOf(run: Run | null | undefined): Standing {
-  const state = run?.status.state;
-  return state === 'queued' || state === 'failed' ? state : 'running';
-}
+const CHECKED: TicketSignal = { state: 'working', label: 'Working' };
 
 interface Place {
   list: Placed['list'];
@@ -76,8 +70,10 @@ interface Place {
   target: HomeTarget;
 }
 
-function item({ id, title }: BoardTask, run: Run | null | undefined, { list, column, target }: Place): Item {
-  return { list, task: { id, title, target, signal: ticketSignal(column, run ?? null), standing: standingOf(run) } };
+function item({ id, title }: BoardTask, run: Run, { list, column, target }: Place): Item {
+  const working = list === 'working';
+  const signal = working && isChecked(run) ? CHECKED : ticketSignal(column, run);
+  return { list, task: { id, title, target, signal, ...(working ? { standing: standingOf(run) } : {}) } };
 }
 
 const reportOf = (run: Run): HomeTarget => ({ kind: 'report', runId: run.id });
@@ -92,14 +88,12 @@ function placeOf(task: BoardTask, run: Run | null | undefined, { book, seenDone 
   const column = book.columnOf(task);
   if (run?.archived) return null;
   if (column === 'done') return finished(task, run, seenDone);
-  if (run?.status.state === 'completed' && isReadyForYou(run)) {
+  if (!run) return null;
+  if (run.status.state === 'completed' && isReadyForYou(run)) {
     return item(task, run, { list: 'needsYou', column, target: reportOf(run) });
   }
-  return isUnderway(column, run) ? item(task, run, { list: 'working', column, target: { kind: 'task', taskId: task.id } }) : null;
+  return standingOf(run) ? item(task, run, { list: 'working', column, target: { kind: 'task', taskId: task.id } }) : null;
 }
-
-const isUnderway = (column: BoardColumn, run: Run | null | undefined) =>
-  column === 'doing' || column === 'review' || run?.status.state === 'failed';
 
 const isBoardTask = (ticket: Ticket): ticket is BoardTask => isTask(ticket);
 
@@ -114,6 +108,8 @@ function placedTasks(board: Board, sources: HomeSources): Placed[] {
     });
 }
 
+const rank = ({ standing }: HomeTask) => (standing ? STANDINGS.indexOf(standing) : 0);
+
 function byManager(placed: readonly Placed[], sources: HomeSources): ManagerTasks[] {
   const groups = new Map<string, { manager: Manager; small: boolean; tasks: HomeTask[] }>();
   for (const { task, board } of placed) {
@@ -123,8 +119,7 @@ function byManager(placed: readonly Placed[], sources: HomeSources): ManagerTask
     group.tasks.push(task);
     groups.set(manager.id, group);
   }
-  for (const group of groups.values())
-    group.tasks.sort((one, other) => STANDINGS.indexOf(one.standing) - STANDINGS.indexOf(other.standing));
+  for (const group of groups.values()) group.tasks.sort((one, other) => rank(one) - rank(other));
   return [...groups.values()].sort((one, other) => Number(one.manager.lead ?? false) - Number(other.manager.lead ?? false));
 }
 
