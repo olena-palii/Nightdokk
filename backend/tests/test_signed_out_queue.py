@@ -268,3 +268,27 @@ def test_the_queue_starts_no_lost_first_step_while_the_provider_is_signed_out(
     line.print(tried, "done")
     line.after(seconds=1)
     assert len(line.direct.runs.step_sessions(lost.id)) == 1
+
+
+def test_the_sign_out_is_shown_next_to_a_problem_of_the_computer(line: SignedOut) -> None:
+    line.sign_out(*line.working)
+    line.node.disk_full = True
+    line.after(seconds=1)
+    assert line.holds() == [("disk_full", None, None), ("signed_out", "codex", None)]
+
+    line.node.disk_full = False
+    line.after(seconds=1)
+    assert line.holds() == [("signed_out", "codex", None)]
+
+
+def test_the_sign_out_is_shown_while_paused_runs_wait_to_continue_after_a_usage_limit(
+    line: SignedOut,
+) -> None:
+    for run_id in line.working:
+        line.print(run_id, "id", "quota")
+    line.after(hours=2)
+    line.sign_out(*line.working_now())
+    line.after(hours=2)
+
+    assert ("signed_out", "codex", None) in line.holds()
+    assert line.working_now() == []
