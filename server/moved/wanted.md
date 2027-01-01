@@ -49,6 +49,7 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A container has no `node_id`.** An executor belongs to one node and lists only the containers of that node. One whose label names another node is left out, so its session counts as missing, as today. The cleanup of Python would also stop that container. Here it keeps running, so the executor writes it into its log. With one node this cannot happen.
 - **Times of the processor** are in microseconds instead of nanoseconds, because nanoseconds since the start can pass 2^53.
 - **A failed look at the free space** holds the queue as `disk_unchecked`, whatever the reason was. Python holds it only for an `OSError`, and the message does not say which kind it was.
+- **A failed question about the session image** holds the queue as `image_unchecked`, also when the executor is gone. Python does this when Podman does not answer, and has no executor that can be gone. Without this the run would fail.
 - **`create` and `start` are two calls.** A function that decides in between, such as `may_start`, cannot be sent to another process.
 - **The lines of a log come after an offset.** The executor keeps no position, so a new connection can go on.
 - **The saved log is written before the transaction**, not inside it, because a flush blocks Node for too long.
@@ -79,3 +80,4 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **Taking the same lock twice fails at once.** Python has an `RLock` for the branches and for the runs, and `fetch_once` takes the first one twice through `fetch`. In TypeScript the inner function does not take the lock.
 - **A session turn inside a log turn fails at once**, and so do two turns of one kind, because they could wait for each other for ever.
 - **Spawned work that fails is logged.** In Python the thread ends, and the error is only printed.
+- **Right before a queued run starts, the queue looks again** whether the run still waits, has no session and a place is free. Python counts the free places once for each pass. A session can go on in between, such as after a reply, and Python then starts one run more than the limit.
