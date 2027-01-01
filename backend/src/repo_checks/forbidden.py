@@ -4,10 +4,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+from nightdokk.adapters.git_patch import added_lines
 from nightdokk.core.forbidden import (
     Finding,
     ForbiddenPhrases,
-    added_lines,
     findings_in_text,
     load_message,
     render,
