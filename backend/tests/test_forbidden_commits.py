@@ -24,7 +24,10 @@ class Setup:
         self.repo = repo
 
     def finish_last(self) -> None:
-        self.execution.lines = ["done"]
+        self.say("done")
+
+    def say(self, *lines: str) -> None:
+        self.execution.lines = list(lines)
         self.direct.service.consume_logs(self.direct.runs.step_sessions(self.direct.run.id)[-1].id)
 
     def tick(self) -> None:
@@ -94,6 +97,57 @@ def test_a_mention_in_a_commit_message_fetches_nothing_and_sends_the_step_back(
     assert f"{NOTE}\n</forbidden-mentions>" in prompt
     assert "rewrite your own commits" in prompt.lower()
     assert setup.execution.launched[1].workspace == setup.execution.launched[0].workspace
+
+
+def test_a_new_agent_hears_of_a_mention_that_came_after_the_failed_checks(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_path: Path
+) -> None:
+    setup = _setup(lifecycle, stored_session, _environment(tmp_path))
+    setup.execution.log = "FAILED test_a"
+    _commit(setup, "a.txt", "broken\n", "feat: add it")
+    handed_over = git(setup.execution.launched[0].workspace, "rev-parse", "HEAD")
+    setup.say("id", "done")
+    setup.tick()
+    with stored_session[0].write() as conn:
+        conn.execute("UPDATE run_commits SET checks_passed = 0")
+    setup.tick()
+    _commit(setup, "a.txt", "fine\n", "fix: do it like acme-rocket")
+
+    setup.say("forgotten")
+    setup.tick()
+
+    assert len(setup.direct.runs.step_sessions(setup.direct.run.id)) == 2
+    prompt = setup.last_prompt()
+    assert "FAILED test_a" in prompt
+    assert 'Forbidden mention of "Acme Rocket" in the message of commit' in prompt
+    assert f"already has the commits up to {handed_over}" in prompt
+    assert "do not amend, rebase or reset that commit or an earlier one" in prompt
+    assert "the commits that are already there" not in prompt
+    assert len(setup.direct.runs.list_returns(setup.direct.run.id)) == 1
+
+
+def test_a_new_agent_is_not_told_to_rewrite_commits_that_were_accepted_since(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_path: Path
+) -> None:
+    setup = _setup(lifecycle, stored_session, _environment(tmp_path))
+    _commit(setup, "a.txt", "fine\n", "feat: add it, like acme-rocket")
+    setup.say("id", "done")
+    setup.tick()
+    workspace = setup.execution.launched[1].workspace
+    git(workspace, "commit", "--amend", "-m", "feat: add it")
+    accepted = git(workspace, "rev-parse", "HEAD")
+
+    setup.say("forgotten")
+    setup.tick()
+
+    assert len(setup.direct.runs.step_sessions(setup.direct.run.id)) == 2
+    prompt = setup.last_prompt()
+    assert f"already has the commits up to {accepted}" in prompt
+    assert "- the commits mentioned something this repository must not mention" in prompt
+    assert "were accepted since then" in prompt
+    assert "Rewrite your own commits" not in prompt
+    assert "Acme Rocket" not in prompt
+    assert len(setup.direct.runs.list_returns(setup.direct.run.id)) == 1
 
 
 def test_the_rewritten_history_is_fetched_and_the_run_goes_on(

@@ -54,6 +54,7 @@ from nightdokk.core.models import (
 from nightdokk.core.ports import (
     CompletedEvent,
     ContainerInfo,
+    ConversationLostEvent,
     ErrorEvent,
     ProviderEvent,
     ProviderPort,
@@ -187,6 +188,7 @@ class SessionService:
         command: tuple[str, ...],
         *,
         is_held: bool = False,
+        save_with: Callable[[], None] = lambda: None,
     ) -> Session:
         repository = self._projects.get_project(session.project_id).repo_path
         place = LaunchPlace(
@@ -204,7 +206,7 @@ class SessionService:
             return True
 
         spec = container_spec(session, self._providers[session.provider], command, place)
-        session = self.executor.launch(session, replace(spec, may_start=starts))
+        session = self.executor.launch(session, replace(spec, may_start=starts), save_with)
         if session.state == SessionState.RUNNING and session.container_id is not None:
             self.readers.start(session.id, session.container_id)
         return session
@@ -264,6 +266,15 @@ class SessionService:
             prompt = CONTINUE_A_CUT_OFF_ANSWER if cut_off else CONTINUE
             return self._resume(session, prompt, is_held=True)
 
+    def continue_work(
+        self, session: Session, prompt: str, save_with: Callable[[], None]
+    ) -> Session:
+        with self.starts.starting():
+            for root in (self._storage.workspaces, self._storage.artifacts):
+                self._execution.check_disk_space_bytes(root)
+            fresh = session.validated_copy(branch_fetch=None, recovery=Recovery())
+            return self._launch(fresh, self._resume_command(fresh, prompt), save_with=save_with)
+
     def _still_holds(self, provider: str) -> bool:
         connections = self.host.connections
         return connections.check_now(provider) and connections.holds(provider)
@@ -288,12 +299,14 @@ class SessionService:
         self.executor.note_problem(expected, found)
 
     def _resume(self, session: Session, prompt: str, *, is_held: bool = False) -> Session:
+        return self._launch(session, self._resume_command(session, prompt), is_held=is_held)
+
+    def _resume_command(self, session: Session, prompt: str) -> tuple[str, ...]:
         if session.provider_session_id is None:
             raise ValueError("The provider has not reported a resumable session ID")
-        command = self._providers[session.provider].build_command(
+        return self._providers[session.provider].build_command(
             prompt, session.provider_session_id, session.mode
         )
-        return self._launch(session, command, is_held=is_held)
 
     def _stop_or_wait(self, session: Session, event: StopEvent) -> Session:
         if event.stop == StopKind.SIGN_IN and session.provider_session_id is not None:
@@ -331,7 +344,7 @@ class SessionService:
                 return self._states.hold(session, outcome)
             case CompletedEvent():
                 return self._states.save_ending(session, Ending(state=SessionState.COMPLETED))
-            case ErrorEvent(message=message):
+            case ErrorEvent(message=message) | ConversationLostEvent(message=message):
                 return self._states.save_failure(session, message)
             case WarningEvent() | ToolResultEvent() | ReconnectingEvent():
                 pass

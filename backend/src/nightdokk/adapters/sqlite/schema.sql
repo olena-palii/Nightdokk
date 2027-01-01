@@ -185,6 +185,7 @@ CREATE TABLE run_returns (
     report TEXT,
     session_id TEXT NOT NULL REFERENCES sessions(id),
     created_at TEXT NOT NULL,
+    new_agent INTEGER NOT NULL DEFAULT 1 CHECK (new_agent IN (0, 1)),
     PRIMARY KEY (run_id, number)
 );
 

@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '@/api/client';
 import { parseSessionEvent } from '@/api/events';
-import type { SessionEvent, SessionState } from '@/api/types';
-
-const FINAL_STATES: readonly SessionState[] = ['completed', 'failed', 'cancelled'];
+import type { SessionEvent } from '@/api/types';
 
 export interface RejectedEvent {
   problem: string;
@@ -29,10 +27,6 @@ function withEvents(stream: Stream, arrived: readonly SessionEvent[]): Stream {
 
 function withRejected(stream: Stream, rejected: RejectedEvent): Stream {
   return stream.rejected.some(({ data }) => data === rejected.data) ? stream : { ...stream, rejected: [...stream.rejected, rejected] };
-}
-
-function endsStream(event: SessionEvent): boolean {
-  return event.kind === 'state_changed' && 'state' in event.payload && FINAL_STATES.includes(event.payload.state);
 }
 
 export function useEventStream(sessionId: string | null, shown = true) {
@@ -69,16 +63,17 @@ export function useEventStream(sessionId: string | null, shown = true) {
       }
       arrived.push(event);
       timer ??= setTimeout(showArrived, SHOW_EVERY_MS);
-      if (endsStream(event)) {
-        clearTimeout(silence);
-        source.close();
-      }
+    };
+    const end = () => {
+      clearTimeout(silence);
+      source.close();
     };
     const connect = () => {
       source = api.eventStream(sessionId);
       source.addEventListener('open', expectSign);
       source.addEventListener('alive', expectSign);
       source.addEventListener('message', receive);
+      source.addEventListener('over', end);
       expectSign();
     };
     connect();

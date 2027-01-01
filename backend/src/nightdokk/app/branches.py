@@ -28,6 +28,7 @@ from nightdokk.core.ports import (
     ContainerNotStoppedError,
     NodeUnavailableError,
 )
+from nightdokk.core.state_machine import TERMINAL_STATES
 
 _logger = logging.getLogger(__name__)
 
@@ -65,6 +66,9 @@ class BranchFetcher:
     def fetch_once(self, session_id: UUID) -> BranchFetch | None:
         with self._lock:
             session = self._sessions.get_session(session_id)
+            is_over = session.state in TERMINAL_STATES or session.archived_at is not None
+            if not is_over:
+                return None
             return session.branch_fetch or self.fetch(session)
 
     def fetch(self, session: Session) -> BranchFetch | None:

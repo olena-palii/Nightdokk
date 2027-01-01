@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { api, ApiError } from '@/api/client';
+import { api, ApiError, NoAnswerError } from '@/api/client';
 import type { RunDetail } from '@/domain/runDetails';
 import type { RunDetailsLoad, RunDetailsStore } from '@/store/runDetails';
 import { sessionReason } from './sessionReason';
@@ -51,7 +51,8 @@ const isFinished = (loaded: Loaded) =>
 
 function loadOf(data: Loaded | null, problem: unknown): RunDetailsLoad {
   if (data?.phase === 'found') return { ...data, offline: problem !== null };
-  if (problem !== null) return { phase: 'failed', message: problem instanceof Error ? problem.message : 'The run could not be loaded.' };
+  if (problem !== null && !(problem instanceof NoAnswerError))
+    return { phase: 'failed', message: problem instanceof Error ? problem.message : 'The run could not be loaded.' };
   return data ?? { phase: 'loading' };
 }
 
