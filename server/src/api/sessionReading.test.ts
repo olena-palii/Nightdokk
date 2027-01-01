@@ -185,6 +185,28 @@ it('a download ends when the page leaves', async () => {
   await expect(reading.closed.promise).resolves.toBe('closed');
 });
 
+it.each(['piece', 'end'])('a page that leaves while the next %s is read is no failure', async (next) => {
+  const { app, files, log } = storedApi(storedSession().database);
+  const [asked, ready] = [Promise.withResolvers<undefined>(), Promise.withResolvers<undefined>()];
+  async function* slow(): AsyncGenerator<Uint8Array> {
+    yield* piecesOf('first');
+    asked.resolve(undefined);
+    await ready.promise;
+    if (next === 'piece') yield* piecesOf('second');
+  }
+  files.openArtifact.mockResolvedValue({ artifact, content: slow() });
+  const reader = ((await app.request(CONTENT)).body as ReadableStream<Uint8Array>).getReader();
+  await reader.read();
+  const waiting = reader.read();
+  await asked.promise;
+
+  const left = reader.cancel();
+  ready.resolve(undefined);
+  await Promise.all([left, waiting]);
+
+  expect(log.error).not.toHaveBeenCalled();
+});
+
 it('a page that only asks for the headers leaves nothing open', async () => {
   const { app, files } = storedApi(storedSession().database);
   const { reading, opened } = endlessArtifact();
@@ -200,14 +222,15 @@ it.each([
   [new NoSuchArtifactError('gone'), 404, 'Artifact content unavailable'],
   [new ExecutorFailedError('no permission'), 404, 'Artifact content unavailable'],
   [new NodeUnavailableError(), 503, 'Podman is not responding'],
-])('content whose first piece cannot be read: %s', async (error, status, detail) => {
+])('content that cannot be opened or read: %s', async (error, status, detail) => {
   const { ask, files } = storedApi(storedSession().database);
   async function* content(): AsyncGenerator<Uint8Array> {
     await Promise.reject(error);
     yield new Uint8Array();
   }
-  files.openArtifact.mockResolvedValue({ artifact, content: content() });
+  files.openArtifact.mockResolvedValueOnce({ artifact, content: content() }).mockRejectedValueOnce(error);
 
+  expect(await ask(CONTENT)).toEqual({ status, body: { detail } });
   expect(await ask(CONTENT)).toEqual({ status, body: { detail } });
 });
 
@@ -242,12 +265,13 @@ it('a download that breaks off at once does not look complete either', async () 
   files.openArtifact.mockResolvedValue({ artifact, content: broken() });
   const printed = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
-  const response = await askOn(await serve(app), CONTENT);
-  const whole = await once(response.resume(), 'end').then(
-    () => response.statusCode === 200,
-    () => false,
-  );
+  const port = await serve(app);
+  const isWhole = async () => {
+    const response = await askOn(port, CONTENT);
+    await once(response.resume(), 'end');
+    return response.statusCode === 200;
+  };
 
-  expect(whole).toBe(false);
+  expect(await isWhole().catch(() => false)).toBe(false);
   printed.mockRestore();
 });

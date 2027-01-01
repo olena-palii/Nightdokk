@@ -1,6 +1,6 @@
 import { createRoute, type OpenAPIHono, z } from '@hono/zod-openapi';
 import type { SessionActions } from '../app/sessions.ts';
-import { NodeUnavailableError, NotFoundError } from '../core/errors.ts';
+import { ExecutorFailedError, NodeUnavailableError, NoSuchArtifactError, NotFoundError } from '../core/errors.ts';
 import { Id } from '../core/ids.ts';
 import type { Log } from '../core/log.ts';
 import type { ArtifactRepositoryPort, SessionRepositoryPort } from '../core/repositories.ts';
@@ -118,8 +118,13 @@ export function sessionReadingRoutes(parts: SessionReadingParts): OpenAPIHono {
   routes.openapi(artifactContent, async (c) => {
     const { session_id, artifact_id } = c.req.valid('param');
     return foundOnNode(async () => {
-      const { artifact, content } = await folder.openArtifact(session_id, artifact_id);
-      return download(c, artifact.mime_type, content, log);
+      try {
+        const { artifact, content } = await folder.openArtifact(session_id, artifact_id);
+        return await download(c, artifact.mime_type, content, log);
+      } catch (error) {
+        if (!(error instanceof NoSuchArtifactError || error instanceof ExecutorFailedError)) throw error;
+        throw new NotFoundError('Artifact content unavailable', { cause: error });
+      }
     });
   });
 
