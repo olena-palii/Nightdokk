@@ -40,7 +40,6 @@ def stage(facts: RunFacts) -> RunStage:
     return RunStage.REVIEW
 
 
-MAX_WORK_ROUNDS = 5
 CHECK_LOG_CHARS = 12_000
 
 

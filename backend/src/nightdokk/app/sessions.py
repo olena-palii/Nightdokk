@@ -163,6 +163,8 @@ class SessionService:
                 self._execution.check_disk_space_bytes(root)
             with self._sessions.stream_transaction():
                 self._sessions.create_session(session, tags)
+                if isinstance(source, SharedWorkspace):
+                    source.save_taking_over(session)
                 session = self._states.move(session, SessionState.PROVISIONING)
             try:
                 self._session_directory(session.id).mkdir()

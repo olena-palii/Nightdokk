@@ -120,7 +120,7 @@ def test_a_run_that_stays_red_fails_after_the_round_cap_with_its_reason(
 ) -> None:
     direct, execution, database = looping
     broken = _first_commit(execution, "broken")
-    for _ in range(5):
+    for _ in range(7):
         _finish_last(direct, execution)
         direct.runner.tick()
         _verdict(database, broken, passed=False)
@@ -132,10 +132,10 @@ def test_a_run_that_stays_red_fails_after_the_round_cap_with_its_reason(
     assert json.loads(run.failure.model_dump_json()) == {
         "kind": "rounds_exhausted",
         "step_id": "implement",
-        "rounds": 5,
+        "rounds": 7,
         "cause": "checks",
     }
-    assert len(execution.launched) == 5
+    assert len(execution.launched) == 7
 
 
 def test_a_missing_log_still_sends_the_run_back_to_work(

@@ -10,15 +10,14 @@ from nightdokk.core.models import (
     BranchFetchFailed,
     BranchFetchRefused,
     OrchestratorRunState,
+    RoundsExhaustedReason,
 )
 from nightdokk.core.next_move import (
     AskForApproval,
     Cancel,
-    ChecksFailed,
     Complete,
     Fail,
     Follow,
-    MentionRefused,
     Move,
     MoveFacts,
     StartWork,
@@ -26,7 +25,8 @@ from nightdokk.core.next_move import (
     WorkFacts,
     next_move,
 )
-from nightdokk.core.run_stages import MAX_WORK_ROUNDS, RunFacts, transition_run
+from nightdokk.core.run_returns import MAX_RETURNS, ChecksFailed, MentionRefused
+from nightdokk.core.run_stages import RunFacts, transition_run
 from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
 
 HEAD = "a" * 40
@@ -43,7 +43,7 @@ ENDED = MoveFacts(
     run_state=Run.RUNNING,
     step_id="implement",
     work=WorkFacts(SessionState.COMPLETED, fetch=DONE),
-    rounds=1,
+    returns=0,
     commits=GREEN,
     is_checked=True,
     needs_approval=True,
@@ -60,7 +60,7 @@ FACTS = st.builds(
     run_state=st.sampled_from([Run.RUNNING, Run.PAUSED_LIMIT, Run.WAITING_INPUT]),
     step_id=st.just("implement"),
     work=st.none() | WORK,
-    rounds=st.integers(min_value=0, max_value=MAX_WORK_ROUNDS + 1),
+    returns=st.integers(min_value=0, max_value=MAX_RETURNS + 1),
     commits=st.sampled_from([RunFacts(head=None), UNHANDED, UNCHECKED, GREEN, RED]),
     is_checked=st.booleans(),
     needs_approval=st.booleans(),
@@ -116,7 +116,7 @@ def test_work_starts_again_only_for_a_reason_and_within_the_limit(facts: MoveFac
         assert move.reason is None
         return
     assert facts.work.state == SessionState.COMPLETED
-    assert facts.rounds < MAX_WORK_ROUNDS
+    assert facts.returns < MAX_RETURNS
     assert facts.profile_error is None
     if isinstance(move.reason, ChecksFailed):
         assert (facts.is_checked, facts.commits) == (True, RED)
@@ -136,7 +136,7 @@ def test_only_finished_work_that_is_not_red_is_shown_or_completed(facts: MoveFac
 
 
 def test_a_run_without_work_starts_it() -> None:
-    assert next_move(replace(ENDED, work=None, rounds=0)) == StartWork()
+    assert next_move(replace(ENDED, work=None, returns=0)) == StartWork()
 
 
 def test_a_run_follows_the_pause_of_its_agent() -> None:
@@ -163,7 +163,7 @@ def test_green_work_is_shown_and_completed_once_you_approve() -> None:
 
 
 def test_each_reason_to_return_to_work_is_named() -> None:
-    red = replace(ENDED, commits=RED, rounds=MAX_WORK_ROUNDS - 1)
+    red = replace(ENDED, commits=RED, returns=MAX_RETURNS - 1)
     refused = replace(red, work=WorkFacts(SessionState.COMPLETED, fetch=REFUSED))
     assert next_move(red) == StartWork(ChecksFailed(HEAD))
     assert next_move(refused) == StartWork(MentionRefused("a name"))
@@ -175,13 +175,15 @@ def test_each_reason_to_fail_is_named() -> None:
         assert isinstance(move, Fail)
         return move.reason.kind
 
-    red = replace(ENDED, commits=RED, rounds=MAX_WORK_ROUNDS)
+    red = replace(ENDED, commits=RED, returns=MAX_RETURNS)
     failed = WorkFacts(SessionState.FAILED, fetch=REFUSED)
     assert kind(replace(ENDED, work=failed)) == "step_failed"
     assert kind(replace(ENDED, work=replace(failed, fetch=BROKEN))) == "branch_fetch_failed"
     assert kind(replace(ENDED, profile_error="damaged")) == "profile_unreadable"
-    assert kind(replace(red, rounds=1, profile_error="damaged")) == "profile_unreadable"
+    assert kind(replace(red, returns=1, profile_error="damaged")) == "profile_unreadable"
     assert kind(red) == "rounds_exhausted"
+    exhausted = RoundsExhaustedReason(step_id="implement", rounds=7, cause="checks")
+    assert next_move(red) == Fail(exhausted)
 
 
 def test_a_cancelled_agent_cancels_its_run() -> None:

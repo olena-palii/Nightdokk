@@ -102,6 +102,7 @@ ignore_names = [
     "build_app_from_env",
     "last_heartbeat_at",
     "capabilities",
+    "commit_sha",
     "accent_color",
     "background_style",
     "badge_icon",

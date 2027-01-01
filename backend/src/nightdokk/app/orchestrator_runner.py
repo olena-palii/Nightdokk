@@ -29,12 +29,10 @@ from nightdokk.core.models import (
 from nightdokk.core.next_move import (
     AskForApproval,
     Cancel,
-    ChecksFailed,
     Complete,
     Fail,
     Follow,
     MoveFacts,
-    ReturnReason,
     SettledMove,
     StartWork,
     Wait,
@@ -42,13 +40,14 @@ from nightdokk.core.next_move import (
     next_move,
 )
 from nightdokk.core.ports import (
-    OrchestratorRepositoryPort,
     ProjectRepositoryPort,
     SnapshotRepositoryPort,
 )
 from nightdokk.core.queue_holds import QueueHold
 from nightdokk.core.run_capacity import free_places
+from nightdokk.core.run_ports import OrchestratorRepositoryPort
 from nightdokk.core.run_profile import WORK_STEP, RunProfile
+from nightdokk.core.run_returns import ChecksFailed, ReturnReason, run_return
 from nightdokk.core.run_stages import (
     refused_prompt,
     rework_prompt,
@@ -317,16 +316,15 @@ class OrchestratorRunner:
             return run
         if move.reason is None:
             return self._start_lost_work(run)
-        return self._start_again(run, move.reason, attempts[-1])
+        return self._start_again(run, move.reason, facts.returns, attempts[-1])
 
     def _facts(self, run: OrchestratorRun, attempts: list[Session]) -> MoveFacts:
         step_id = run.current_step_id or WORK_STEP
         if not attempts:
             return MoveFacts(run.state, step_id, None)
         last = attempts[-1]
-        link = OrchestratorLink(run_id=run.id, step_id=step_id)
-        rounds = sum(attempt.orchestrator == link for attempt in attempts)
-        facts = MoveFacts(run.state, step_id, WorkFacts(last.state), rounds)
+        returns = self._runs.count_returns(run.id)
+        facts = MoveFacts(run.state, step_id, WorkFacts(last.state), returns)
         if last.state not in TERMINAL_STATES:
             return facts
         if last.branch_fetch is None and self._may_still_run(last.id):
@@ -383,7 +381,7 @@ class OrchestratorRunner:
             return self._runs.get_run(run.id)
 
     def _start_again(
-        self, run: OrchestratorRun, reason: ReturnReason, previous: Session
+        self, run: OrchestratorRun, reason: ReturnReason, returns: int, previous: Session
     ) -> OrchestratorRun:
         profile = read_profile(self._snapshots, run)
         if isinstance(reason, ChecksFailed):
@@ -393,5 +391,9 @@ class OrchestratorRunner:
             prompt = refused_prompt(profile.prompt, reason.report)
         workspace = self._sessions.host.storage.workspace(previous)
         stage = partial(copy_artifacts, self._sessions.artifact_directory(previous.id))
-        start = _WorkStart(prompt, str(workspace), SharedWorkspace(stage))
+
+        def save_return(session: Session) -> None:
+            self._runs.add_return(run_return(reason, returns + 1, session))
+
+        start = _WorkStart(prompt, str(workspace), SharedWorkspace(stage, save_return))
         return self._launch(run, profile, start)
