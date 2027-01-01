@@ -61,8 +61,8 @@ export class SessionWorld {
 
   actions(): string[] {
     return this.database
-      .all(sql`SELECT kind, state FROM session_actions WHERE session_id = ${this.session.id} ORDER BY id`)
-      .map(({ kind, state }) => `${String(kind)} ${String(state)}`);
+      .all(sql`SELECT kind, state, container_id FROM session_actions WHERE session_id = ${this.session.id} ORDER BY id`)
+      .map((action) => [action['kind'], action['state'], action['container_id']].filter((part) => part !== null).join(' '));
   }
 
   eventKinds(): string[] {

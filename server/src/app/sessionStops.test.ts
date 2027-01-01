@@ -1,5 +1,11 @@
 import { expect, it } from 'vitest';
-import { ContainerNotStoppedError, InvalidTransitionError, NodeUnavailableError, SessionIsClosingError } from '../core/errors.ts';
+import {
+  ContainerNotStoppedError,
+  InvalidTransitionError,
+  NodeTimeoutError,
+  NodeUnavailableError,
+  SessionIsClosingError,
+} from '../core/errors.ts';
 import type { Ending } from '../core/endings.ts';
 import { changeSession, type Session } from '../core/session.ts';
 import { sql } from '../database/sql.ts';
@@ -10,8 +16,8 @@ import { stoppedBy, whileRunning } from './stops.ts';
 const BLOCKED = { hosts: [{ host: 'example.com', count: 1 }], more_hosts: 0 };
 const always = (): boolean => true;
 
-const refuse = (world: SessionWorld, label: string, outcome: Outcome = 'refused'): void => {
-  world.podman.pause = (called) => Promise.resolve(called === label ? outcome : 'works');
+const refuse = (world: SessionWorld, label: string): void => {
+  world.podman.pause = (called) => Promise.resolve(called === label ? 'refused' : 'works');
 };
 const answer = (world: SessionWorld): void => {
   world.podman.pause = () => Promise.resolve('works');
@@ -28,6 +34,8 @@ function stopsWhen(world: SessionWorld, label: string): { reached: Promise<unkno
   return { reached: reached.promise, goOn: (outcome) => gate.resolve(outcome) };
 }
 
+const stopCalls = (world: SessionWorld): number => world.podman.calls.filter((call) => call === 'stop c1').length;
+
 const stall = (world: SessionWorld): Promise<Session> => world.stops.end(world.session.id, stoppedBy('stalled'), whileRunning(always));
 
 it.each([
@@ -42,7 +50,7 @@ it.each([
     return Promise.resolve('refused');
   };
   const cancelled = world.cancel();
-  if (state === 'running') await expect(cancelled).rejects.toThrow(ContainerNotStoppedError);
+  if (state === 'running') await expect(cancelled).rejects.toThrow('The container did not stop: stop c1 failed');
   else await cancelled;
   expect(world.stored().state).toBe(state);
 });
@@ -58,8 +66,10 @@ it('a cancel says so when podman does not answer', async () => {
 
 it('a cancel whose stops time out can be sent again', async () => {
   const world = aWorld('running');
-  refuse(world, 'stop c1', 'gone');
+  world.podman.pause = (label) => (label === 'stop c1' ? Promise.reject(new NodeTimeoutError()) : Promise.resolve('works'));
   await expect(world.cancel()).rejects.toThrow(NodeUnavailableError);
+  expect(stopCalls(world)).toBe(2);
+  expect(world.podman.running(world.session.id)).toEqual(['c1']);
   answer(world);
   expect((await world.cancel()).state).toBe('cancelled');
   expect(world.podman.running(world.session.id)).toEqual([]);
@@ -76,21 +86,29 @@ it('a repeated cancel releases the network that could not be released before', a
   expect(world.eventKinds()).toContain('network_blocked');
 });
 
-it.each(['works', 'gone'] as const)('a cancel sent while the session is being stopped still wins: its stop %s', async (outcome) => {
-  const world = aWorld('running');
-  const { reached, goOn } = stopsWhen(world, 'stop c1');
-  const stalled = stall(world);
-  await reached;
-  const cancelled = world.cancel();
-  answer(world);
-  goOn(outcome);
-  await stalled;
-  expect((await cancelled).state).toBe('cancelled');
-  expect(world.stored()).toMatchObject({ state: 'cancelled', stop: null });
-  expect(world.podman.running(world.session.id)).toEqual([]);
-  const retried = world.log.error.mock.calls.filter(([message]) => String(message).includes('is tried again'));
-  expect(retried).toHaveLength(outcome === 'works' ? 0 : 1);
-});
+it.each(['works', 'gone', 'refused'] as const)(
+  'a cancel sent while the session is being stopped still wins: its stop %s',
+  async (outcome) => {
+    const world = aWorld('running');
+    const { reached, goOn } = stopsWhen(world, 'stop c1');
+    const stalled = stall(world);
+    await reached;
+    const cancelled = world.cancel();
+    let refusals = outcome === 'refused' ? 1 : 0;
+    world.podman.pause = (label) => {
+      if (label !== 'stop c1' || refusals === 0) return Promise.resolve('works');
+      refusals -= 1;
+      return Promise.resolve('refused');
+    };
+    goOn(outcome);
+    await stalled;
+    expect((await cancelled).state).toBe('cancelled');
+    expect(world.stored()).toMatchObject({ state: 'cancelled', stop: null });
+    expect(world.podman.running(world.session.id)).toEqual([]);
+    const retried = world.log.error.mock.calls.filter(([message]) => String(message).includes('is tried again'));
+    expect(retried).toHaveLength(outcome === 'works' ? 0 : 1);
+  },
+);
 
 it('a cancel whose work another cancel has just done succeeds', async () => {
   const world = aWorld('running');
@@ -100,7 +118,7 @@ it('a cancel whose work another cancel has just done succeeds', async () => {
   const second = world.cancel();
   goOn('works');
   expect([(await first).state, (await second).state]).toEqual(['cancelled', 'cancelled']);
-  expect(world.podman.calls.filter((call) => call === 'stop c1')).toHaveLength(1);
+  expect(stopCalls(world)).toBe(1);
   expect(() => world.stops.acceptCancel(world.session.id)).toThrow(InvalidTransitionError);
 });
 
@@ -109,6 +127,7 @@ it('a cancel already sent wins over a clean exit', async () => {
   expect(world.stops.acceptCancel(world.session.id)).toMatchObject({ isNew: true, session: { state: 'running', cancelling: true } });
   expect((await world.report('completed')).state).toBe('running');
   expect((await world.stops.carryOut(world.session.id)).state).toBe('cancelled');
+  expect(stopCalls(world)).toBe(1);
   expect(world.actions()).toEqual(['cancel carried_out']);
 });
 
@@ -120,7 +139,7 @@ it('a finished turn that waits for a cleanup is saved before a stall check', asy
   cleaned.resolve(undefined);
   await Promise.all([cleanup, ...both]);
   expect(world.stored()).toMatchObject({ state: 'completed', stop: null });
-  expect(world.actions()).toEqual(['end carried_out']);
+  expect(world.actions()).toEqual(['end carried_out c1']);
 });
 
 it('a time limit stop ends the running session', async () => {
@@ -146,13 +165,15 @@ it.each(ENDS)('an end is kept over a restart and shown when its container has st
   const world = aWorld('running');
   refuse(world, 'stop c1');
   expect(await world.report(state)).toMatchObject({ state: 'running', ending: true });
-  expect(world.actions()).toEqual([`${kind} waiting`]);
+  expect(world.actions()).toEqual([`${kind} waiting c1`]);
   expect(world.log.error.mock.calls.at(-1)?.[0]).toBe(`The end of session ${world.session.id} is tried again`);
   world.restart();
   answer(world);
+  world.podman.calls.length = 0;
   expect(world.stops.waitingSessions()).toEqual([world.session.id]);
   expect(await world.stops.carryOut(world.session.id)).toMatchObject({ state, ending: false });
-  expect(world.actions()).toEqual([`${kind} carried_out`]);
+  expect(world.actions()).toEqual([`${kind} carried_out c1`]);
+  expect(stopCalls(world)).toBe(1);
   expect(world.podman.running(world.session.id)).toEqual([]);
 });
 
@@ -188,7 +209,7 @@ it('a cancel replaces an end that waits', async () => {
   await world.report('waiting_input');
   answer(world);
   expect(await world.cancel()).toMatchObject({ state: 'cancelled', question_id: null });
-  expect(world.actions()).toEqual(['end replaced', 'cancel carried_out']);
+  expect(world.actions()).toEqual(['end replaced c1', 'cancel carried_out']);
 });
 
 it('a stalled stop keeps its reason over a restart', async () => {

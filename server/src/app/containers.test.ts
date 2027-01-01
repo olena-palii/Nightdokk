@@ -58,6 +58,7 @@ it.each(REFUSALS)('a stop that Podman answers with %j is asked at most twice', a
   const stop = world.containers.stop(world.session, 'c1');
   if (error === null) await stop;
   else await expect(stop).rejects.toThrow(error);
+  if (error === ContainerNotStoppedError) await expect(stop).rejects.toThrow('The container did not stop: stop c1 failed');
   expect(world.podman.calls.filter((call) => call === 'stop c1')).toHaveLength(asked);
 });
 

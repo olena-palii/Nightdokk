@@ -37,7 +37,7 @@ backend/src/nightdokk/app/session_executor.py | 44776057705e | parts moved to se
   SessionExecutor.accept_archive | moved to server/src/app/sessionStops.ts SessionStops.acceptArchive
   SessionExecutor.accept_archives | moved to server/src/app/sessionStops.ts SessionStops.acceptArchives
   SessionExecutor._save_archive | replaced by SessionStops.#saveArchive in server/src/app/sessionStops.ts
-  SessionExecutor._wake_for_closing | replaced by SessionStops.#accept in server/src/app/sessionStops.ts
+  SessionExecutor._wake_for_closing | replaced by SessionStops.#accept in server/src/app/sessionStops.ts, which needs no second look, because nothing can run between the save and the mark
   SessionExecutor.carry_out | moved to server/src/app/sessionStops.ts SessionStops.carryOut
   SessionExecutor._carry_out_ending | replaced by SessionStops.#carryOutEnding in server/src/app/sessionStops.ts
   SessionExecutor._try_to_carry_out_ending | replaced by SessionStops.#saveAndCarryOut in server/src/app/sessionStops.ts

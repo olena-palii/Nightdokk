@@ -117,3 +117,41 @@ it('a stop lets every report pass that waits, also one that comes while it waits
   expect(order).toEqual(['report', 'late report', 'stop']);
   void elsewhere;
 });
+
+function reportThatWorksOnAfterACancel(turns: SessionTurns, ended = (): void => undefined): { free: () => void; over: Promise<unknown> } {
+  const gate = Promise.withResolvers<undefined>();
+  turns.askToCancel(A);
+  const over = turns.turnOfAReport(A, () => gate.promise.then(ended));
+  turns.cancelIsOver(A);
+  return { free: () => gate.resolve(undefined), over };
+}
+
+it('a stop sleeps until a report without a turn has ended', async () => {
+  const turns = new SessionTurns();
+  const order: string[] = [];
+  const report = reportThatWorksOnAfterACancel(turns, () => void order.push('report'));
+  const stop = turns.turnOfAStop(A, () => order.push('stop'));
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(order).toEqual([]);
+  expect(await turns.turnIfFree(A, (isFree) => isFree)).toBe(true);
+  report.free();
+  await stop;
+  expect(order).toEqual(['report', 'stop']);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('a stop that sleeps until a report has ended still gives up for a cancel and after a minute', async () => {
+  const turns = new SessionTurns();
+  const report = reportThatWorksOnAfterACancel(turns);
+  const cancelled = turns.turnOfAStop(A, (isFree) => isFree);
+  await vi.advanceTimersByTimeAsync(1);
+  turns.askToCancel(A);
+  expect(await cancelled).toBe(false);
+  turns.cancelIsOver(A);
+  const late = expect(turns.turnOfAStop(A, (isFree) => isFree)).rejects.toThrow(NodeUnavailableError);
+  await vi.advanceTimersByTimeAsync(MINUTE);
+  await late;
+  report.free();
+  await report.over;
+  expect(await turns.turnOfAStop(A, (isFree) => isFree)).toBe(true);
+});

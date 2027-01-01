@@ -25,6 +25,20 @@ it('the wait ends at the deadline of the first stop request', async () => {
   expect(await gate.allStartsEnded()).toBe(true);
 });
 
+it('a wait whose deadline has passed says at once that a start still runs', async () => {
+  const gate = new ServerStartGate();
+  const start = Promise.withResolvers<undefined>();
+  const started = gate.starting(() => start.promise);
+  gate.stop(0);
+  await vi.advanceTimersByTimeAsync(5000);
+  const waiting = gate.allStartsEnded();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(vi.getTimerCount()).toBe(0);
+  expect(await waiting).toBe(false);
+  start.resolve(undefined);
+  await started;
+});
+
 it('a start already inside the gate may finish its session', async () => {
   const gate = new ServerStartGate();
   const inner = await gate.starting(() => {

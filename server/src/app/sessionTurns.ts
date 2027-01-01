@@ -11,12 +11,17 @@ interface Wanted {
   readonly sessionId: string;
   readonly turn: Turn;
   readonly outlasts: Outlasts;
-  readonly mustLetPass?: () => boolean;
+  readonly letsReportsPass?: boolean;
 }
 
 interface Waiter {
   readonly sessionId: string;
   readonly giveUp: AbortController;
+}
+
+interface Report {
+  readonly sessionId: string;
+  readonly over: Promise<undefined>;
 }
 
 class CancelAskedError extends Error {
@@ -27,7 +32,7 @@ export class SessionTurns {
   readonly #locks = new Locks('session');
   readonly #holders = new Map<string, Turn>();
   readonly #cancels = new Set<string>();
-  readonly #reports = new Set<{ readonly sessionId: string }>();
+  readonly #reports = new Set<Report>();
   readonly #waiters = new Set<Waiter>();
 
   async turnIfFree<T>(sessionId: string, work: Work<T>): Promise<T> {
@@ -41,25 +46,29 @@ export class SessionTurns {
   }
 
   async turnOfAReport<T>(sessionId: string, work: Work<T>): Promise<T> {
-    const report = { sessionId };
+    const { promise: over, resolve } = Promise.withResolvers<undefined>();
+    const report = { sessionId, over };
     this.#reports.add(report);
+    const end = (): void => {
+      this.#reports.delete(report);
+      resolve(undefined);
+    };
     const reported = async (isFree: boolean): Promise<T> => {
       try {
         return await work(isFree);
       } finally {
-        this.#reports.delete(report);
+        end();
       }
     };
     try {
       return await this.turn(sessionId, { turn: 'end', outlasts: 'anything' }, reported);
     } finally {
-      this.#reports.delete(report);
+      end();
     }
   }
 
   turnOfAStop<T>(sessionId: string, work: Work<T>): Promise<T> {
-    const mustLetPass = (): boolean => [...this.#reports].some((report) => report.sessionId === sessionId);
-    return this.#turnUnlessCancelled({ sessionId, turn: 'end', outlasts: 'an_end', mustLetPass }, work);
+    return this.#turnUnlessCancelled({ sessionId, turn: 'end', outlasts: 'an_end', letsReportsPass: true }, work);
   }
 
   askToCancel(sessionId: string): void {
@@ -80,9 +89,13 @@ export class SessionTurns {
   async #turnUnlessCancelled<T>(wanted: Wanted, work: Work<T>): Promise<T> {
     if (this.#cancels.has(wanted.sessionId)) return work(false);
     const giveUp = new AbortController();
+    const gaveUp = new Promise<never>((_, reject) => {
+      giveUp.signal.addEventListener('abort', () => reject(giveUp.signal.reason as Error), { once: true });
+    });
+    gaveUp.catch(() => undefined);
     const stopWaiting = this.#startWaiting(wanted, giveUp);
     const enter = async (): Promise<{ readonly result: T } | null> => {
-      if (wanted.mustLetPass?.()) return null;
+      if (wanted.letsReportsPass && this.#openReports(wanted.sessionId).length > 0) return null;
       stopWaiting();
       return { result: await this.#holding(wanted.sessionId, wanted.turn, () => work(true)) };
     };
@@ -90,6 +103,7 @@ export class SessionTurns {
       for (;;) {
         const done = await this.#locks.hold(wanted.sessionId, enter, { signal: giveUp.signal });
         if (done !== null) return done.result;
+        await Promise.race([gaveUp, Promise.all(this.#openReports(wanted.sessionId))]);
       }
     } catch (error) {
       if (!(error instanceof CancelAskedError)) throw error;
@@ -97,6 +111,10 @@ export class SessionTurns {
       stopWaiting();
     }
     return work(false);
+  }
+
+  #openReports(sessionId: string): Promise<undefined>[] {
+    return [...this.#reports].filter((report) => report.sessionId === sessionId).map(({ over }) => over);
   }
 
   #startWaiting({ sessionId, outlasts }: Wanted, giveUp: AbortController): () => void {
