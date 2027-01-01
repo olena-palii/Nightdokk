@@ -73,7 +73,7 @@ _UPSERT_LIMIT = """
     ON CONFLICT(provider, account_id, window_kind) DO UPDATE SET
         remaining_pct = excluded.remaining_pct, resets_at = excluded.resets_at,
         source = excluded.source, updated_at = excluded.updated_at
-    WHERE excluded.updated_at > limit_windows.updated_at
+    WHERE rtrim(excluded.updated_at, 'Z') > rtrim(limit_windows.updated_at, 'Z')
        OR (excluded.updated_at = limit_windows.updated_at AND (
            excluded.source = 'rate_limit_signal'
            OR limit_windows.source != 'rate_limit_signal'
@@ -96,7 +96,8 @@ class SqliteLimitRepository:
             conn.execute(
                 """
                 DELETE FROM limit_windows
-                WHERE provider = ? AND source = 'provider_telemetry' AND updated_at < ?
+                WHERE provider = ? AND source = 'provider_telemetry'
+                    AND rtrim(updated_at, 'Z') < rtrim(?, 'Z')
                 """,
                 (provider, _MOMENT.dump_python(asked_at, mode="json")),
             )
