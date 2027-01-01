@@ -52,18 +52,17 @@ def test_a_step_with_an_unknown_provider_fails_the_run_with_the_error(
     )
 
 
-def test_a_full_disk_fails_the_run_and_stores_no_step(
+def test_a_full_disk_leaves_a_new_run_in_the_queue_and_stores_no_step(
     lifecycle: Lifecycle, stored_session: tuple[Database, Session]
 ) -> None:
     execution = FakeExecutionNode()
     execution.disk_full = True
 
-    with pytest.raises(OSError, match="disk full"):
-        start_direct_run(lifecycle[0], stored_session, execution, RETRY_PIPELINE)
+    start_direct_run(lifecycle[0], stored_session, execution, RETRY_PIPELINE)
 
     run = _workflow(stored_session[0])
+    assert (run.state, run.reason) == (SessionState.QUEUED, None)
     assert run.session_ids == ()
-    assert run.reason == LaunchFailedReason(step_id="fix_loop", error="disk full")
 
 
 def test_a_container_that_does_not_start_fails_both_the_step_and_the_run(

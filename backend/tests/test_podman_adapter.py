@@ -27,6 +27,7 @@ from nightdokk.adapters.podman_commands import (
     PodmanCommands,
     answers_within,
     follow_within,
+    image_exists,
     run_within,
 )
 from nightdokk.core.connection import StartRefusedError
@@ -262,6 +263,35 @@ def test_podman_is_available_only_while_it_answers_in_time(
     commands = PodmanCommands(answers=partial(answers_within, seconds))
     node = LocalPodmanNode(podman, INSTANCE, limits=NO_DISK_GUARD, commands=commands)
     assert node.is_available() is available
+
+
+@pytest.mark.parametrize(
+    ("image", "found"),
+    [
+        ("localhost/built:dev", True),
+        ("localhost/gone:dev", False),
+        ("localhost/unreadable:dev", None),
+    ],
+)
+def test_an_image_is_missing_only_when_podman_says_so_and_cannot_download_it(
+    tmp_path: Path, image: str, found: bool | None
+) -> None:
+    podman = tmp_path / "podman"
+    podman.write_text(
+        '#!/bin/sh\n[ "$1 $2" = "image exists" ] || exit 125\n'
+        "case $3 in */built:dev) exit 0;; */gone:dev) exit 1;; *) exit 125;; esac\n"
+    )
+    podman.chmod(0o755)
+    node = LocalPodmanNode(podman, INSTANCE, limits=NO_DISK_GUARD)
+    assert node.has_image(image) is found
+    assert node.has_image("quay.io/not/here:yet")
+
+
+def test_an_image_check_that_hangs_says_nothing_about_the_image(tmp_path: Path) -> None:
+    podman = tmp_path / "podman"
+    podman.write_text("#!/bin/sh\nexec sleep 60\n")
+    podman.chmod(0o755)
+    assert image_exists(str(podman), "localhost/built:dev", 0.2) is None
 
 
 def test_a_stop_that_hangs_times_out(tmp_path: Path) -> None:
@@ -848,3 +878,18 @@ def test_neither_the_allowlist_nor_the_image_names_a_secret() -> None:
     }
     assert {"CLAUDE_CONFIG_DIR", "DISABLE_AUTOUPDATER"} <= image_names
     assert not [n for n in CONTAINER_ENVIRONMENT | image_names if SECRET_NAME.search(n)]
+
+
+def test_the_image_locks_claude_settings_where_claude_reads_them_first() -> None:
+    text = CONTAINERFILE.read_text(encoding="utf-8")
+    target = "/etc/claude-code/managed-settings.json"
+    copies = [line.split() for line in text.splitlines() if line.endswith(f" {target}")]
+    assert [copy[:-2] for copy in copies] == [["COPY", "--chmod=0644"]]
+    settings = json.loads((CONTAINERFILE.parent / copies[0][-2]).read_text(encoding="utf-8"))
+    assert settings == {
+        "cleanupPeriodDays": 36500,
+        "env": {
+            "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+            "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
+        },
+    }

@@ -2,7 +2,7 @@ from fastapi import APIRouter
 
 from nightdokk.api.errors import http_errors
 from nightdokk.core.ports import BackupFailedError
-from nightdokk.features.settings.models import BackupSettings, ThemeSettings
+from nightdokk.features.settings.models import BackupSettings, BackupState, ThemeSettings
 from nightdokk.features.settings.service import SettingsService
 
 
@@ -10,11 +10,11 @@ def build_settings_router(service: SettingsService) -> APIRouter:
     router = APIRouter(prefix="/api/settings", tags=["settings"])
 
     @router.get("/backup")
-    def backup_settings() -> BackupSettings:
+    def backup_settings() -> BackupState:
         return service.backup()
 
     @router.put("/backup")
-    def change_backup_settings(settings: BackupSettings) -> BackupSettings:
+    def change_backup_settings(settings: BackupSettings) -> BackupState:
         with http_errors((BackupFailedError, 503)):
             return service.change_backup(settings)
 

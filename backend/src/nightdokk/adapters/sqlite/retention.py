@@ -1,6 +1,9 @@
+import logging
 import sqlite3
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
+from threading import Lock
 from uuid import UUID
 
 from nightdokk.adapters.sqlite.database import Database
@@ -10,10 +13,14 @@ from nightdokk.core.models import (
 )
 from nightdokk.core.ports import BackupFailedError
 
+_logger = logging.getLogger(__name__)
+
 
 class SqliteRetentionRepository:
     def __init__(self, database: Database) -> None:
         self._database = database
+        self._unsaved: tuple[str | None] | None = None
+        self._state = Lock()
 
     def prune_events_before(self, cutoff: datetime) -> None:
         with self._database.write() as conn:
@@ -55,8 +62,14 @@ class SqliteRetentionRepository:
     def backup_to(self, dest_path: Path) -> None:
         try:
             self._database.backup_to(dest_path)
+            with closing(sqlite3.connect(dest_path)) as copy:
+                with copy:
+                    copy.execute("UPDATE settings SET backup_failure = NULL")
+                found = str(copy.execute("PRAGMA quick_check(1)").fetchone()[0])
         except sqlite3.Error as exc:
             raise BackupFailedError(f"The database could not be copied: {exc}") from exc
+        if found != "ok":
+            raise BackupFailedError(f"The copy did not pass SQLite's quick_check: {found}")
 
     def auto_backup(self) -> bool:
         with self._database.connect() as conn:
@@ -64,5 +77,30 @@ class SqliteRetentionRepository:
         return bool(row["auto_backup"])
 
     def set_auto_backup(self, enabled: bool) -> None:
-        with self._database.write() as conn:
-            conn.execute("UPDATE settings SET auto_backup = ? WHERE id = 1", (int(enabled),))
+        with self._state:
+            with self._database.write() as conn:
+                conn.execute(
+                    "UPDATE settings SET auto_backup = ?, backup_failure = NULL WHERE id = 1",
+                    (int(enabled),),
+                )
+            self._unsaved = None
+
+    def backup_state(self) -> tuple[bool, str | None]:
+        with self._state:
+            with self._database.connect() as conn:
+                row = conn.execute(
+                    "SELECT auto_backup, backup_failure FROM settings WHERE id = 1"
+                ).fetchone()
+            failure = row["backup_failure"] if self._unsaved is None else self._unsaved[0]
+        return bool(row["auto_backup"]), failure
+
+    def set_backup_failure(self, failure: str | None) -> None:
+        with self._state:
+            try:
+                with self._database.write() as conn:
+                    conn.execute("UPDATE settings SET backup_failure = ? WHERE id = 1", (failure,))
+            except sqlite3.Error:
+                self._unsaved = (failure,)
+                _logger.exception("The result of the backup could not be saved")
+            else:
+                self._unsaved = None

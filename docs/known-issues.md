@@ -21,6 +21,7 @@ Last checked against the code: 2026-12-22.
 | Nothing can pause a session, although the `paused_user` state exists. | `app/sessions.py` | `run-pause` |
 | Each workflow step, retries included, starts an agent without memory of earlier attempts. | `app/orchestrator_runner.py` | `stage-loops` |
 | The 5h/7d limits appear only after a limit is hit, because no provider reports its quota. | `fetch_quota` in `adapters/providers/` | `provider-quota` |
+| Nothing deletes old Claude conversations any more, also those of archived sessions, so the state volume of Claude keeps growing. No check looks at this volume by itself: `npm run doctor` only reports less than 5 GB free on the whole disk where Podman keeps it, and the 5 GB check before a session starts is for your disk, not the Podman machine's. | `containers/claude/managed-settings.json` | – |
 | Token totals are missing while a turn is running, and no price is stored. | `adapters/providers/` | `run-budget` |
 | `pr_url` is never set. | `core/models.py` | `pr-create` |
 | The Claude parser has no recording of a successful run, only of ones that a hook stopped, that lost the connection or that were signed out; the successful sample is written from the documented message shapes. | `backend/tests/fixtures/providers/claude/` | – |
@@ -37,6 +38,9 @@ Last checked against the code: 2026-12-22.
 | Check logs under `artifacts/checks/` are never removed. | `features/local_checks/service.py` | – |
 | A check set that keeps ending without a verdict, such as code in the commit that kills the check shell, runs again every 10 minutes with no limit, and its run stays `running` until you cancel it, and the hourly container cleanup can remove a check container before its exit code is read, which also costs a rerun. | `features/local_checks/service.py`, `app/containers.py` | – |
 | A run that returns from `waiting_input` (approval or an answer) or `paused_limit` continues at once, so the number of working runs can be above `MAX_WORKING_RUNS` until others finish; the limit holds back only new starts. The limit counts runs, not what a run's container uses. | `app/orchestrator_runner.py`, `core/run_capacity.py` | `limit-settings`, `resource-usage` |
+| The Agents page says `Waits for a free place` also for a run that a shared problem holds in the queue. The real reason is only in `GET /api/queue`. | `frontend/src/domain/listedRuns.ts` | – |
+| A provider that is signed out fails all its queued runs one after the other, because Nightdokk can only see it when an agent fails. | `app/queue_gate.py` | – |
+| A usage limit that was lifted early holds the queue until its first reset time. | `core/queue_holds.py` | – |
 | The same request to start a run, sent twice, starts two runs, for example when the connection breaks before the answer and you press Start again. `POST /api/runs` takes no id from the sender by which it could recognise the repeat. | `api/runs.py`, `app/run_starts.py` | – |
 
 ## Backend
@@ -45,6 +49,7 @@ Last checked against the code: 2026-12-22.
 |---|---|---|
 | Logging is minimal. Orphaned containers are stopped without a log entry, and an event over 8 KB is replaced by a marker. | `app/reconciler.py`, `adapters/sqlite/sessions.py` | `observability` |
 | An agent that creates a folder named `stream.jsonl.gz` or `stream.jsonl.gz.tmp` in `/artifacts` makes the compression of its log fail. The log stays uncompressed until retention deletes it. | `archive_stream` in `app/stream_files.py` | `agent-artifacts` |
+| Every second, the check for stalled sessions and the start of missing log readers look up the running sessions with a query that reads the whole session history, so both get slower as it grows. `list_running_sessions` uses the index. | `app/limits.py`, `app/log_readers.py` | – |
 | The network proxy listens on every interface, so other containers on Podman's `podman` network can use it with that session's allowlist. Binding to the session network alone needs its address before the proxy starts. | `adapters/egress_proxy.py` | – |
 | A refused-hosts summary is lost if the proxy is killed instead of stopped, for example by memory; the session then changes state without a `network_blocked` event. | `adapters/podman.py` | – |
 | Debian packages in the session image are not pinned, so two builds can hold different versions of Git, Python, or Mesa. | `containers/Containerfile` | – |

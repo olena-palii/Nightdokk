@@ -1,4 +1,4 @@
-import { useId, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useId, useSyncExternalStore, type ReactNode } from 'react';
 import { Button, Switch } from '@/ui';
 import { AppearancePicker } from '@/features/appearance/AppearancePicker';
 import { DesignPicker } from '@/features/appearance/DesignPicker';
@@ -9,9 +9,11 @@ import { useBackupsStore } from '@/store/backups';
 import { useDefaultThemeStore } from '@/store/defaultTheme';
 
 function BackupsGroup() {
-  const { autoBackup, setAutoBackup } = useBackupsStore();
-  const { saving, save, problem } = useSaving();
+  const { autoBackup, failure, setAutoBackup, watch } = useBackupsStore();
+  const { saving, save, forget, refusal, problem } = useSaving();
   const hintId = useId();
+  useEffect(watch, [watch]);
+  if (refusal !== null && refusal === failure) forget();
 
   return (
     <SettingsGroup title="Backups">
@@ -30,6 +32,7 @@ function BackupsGroup() {
         />
       </SettingRow>
       {autoBackup.status === 'unavailable' ? <Problem>Backup settings are unavailable: {autoBackup.reason}</Problem> : null}
+      {failure ? <Problem>The last backup failed: {failure}</Problem> : null}
       {problem}
     </SettingsGroup>
   );

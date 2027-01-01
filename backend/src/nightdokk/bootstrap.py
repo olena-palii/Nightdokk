@@ -36,6 +36,7 @@ from nightdokk.adapters.sqlite.catalog import (
     SqliteNodeRepository,
     SqliteProjectRepository,
     SqliteSnapshotRepository,
+    register_local_node,
 )
 from nightdokk.adapters.sqlite.database import Database, lock_database
 from nightdokk.adapters.sqlite.known_database import (
@@ -61,6 +62,7 @@ from nightdokk.api.limits import build_limits_router
 from nightdokk.api.nodes import build_nodes_router
 from nightdokk.api.orchestrators import OrchestratorApi, build_orchestrators_router
 from nightdokk.api.projects import build_projects_router
+from nightdokk.api.queue import build_queue_router
 from nightdokk.api.routes import build_api_router, create_fastapi_app
 from nightdokk.api.runs import build_runs_router
 from nightdokk.api.sessions import SessionApi, build_sessions_router
@@ -81,6 +83,7 @@ from nightdokk.app.orchestrator_runner import (
     StepHooks,
 )
 from nightdokk.app.projects import InvalidProjectPathError, ProjectService
+from nightdokk.app.queue_gate import QueueGate
 from nightdokk.app.reconciler import StartupReconciler
 from nightdokk.app.retention import RetentionPolicy, RetentionService
 from nightdokk.app.run_starts import RunStarter
@@ -194,14 +197,15 @@ def _compose(
     db = _migrated(database)
     clock = runtime.clock
     nodes = SqliteNodeRepository(db)
-    node_id = nodes.register_local(clock.now())
+    node_id = register_local_node(db, clock.now())
     for directory in (runtime.storage.workspaces, runtime.storage.artifacts):
         directory.mkdir(parents=True, exist_ok=True)
     projects = SqliteProjectRepository(db)
     execution = NodeGate(runtime.execution)
     connections = ConnectionWatch(runtime.connection, runtime.providers, clock, in_thread)
-    vcs = GitVcsAdapter(git_binary)
-    host = SessionHost(execution, vcs, clock, runtime.storage, in_thread, connections)
+    host = SessionHost(
+        execution, GitVcsAdapter(git_binary), clock, runtime.storage, in_thread, connections
+    )
     limits = SqliteLimitRepository(db)
     sessions = SqliteSessionRepository(db)
     usage = SqliteTokenUsageRepository(db)
@@ -232,7 +236,11 @@ def _compose(
             nodes=nodes,
         ),
         sessions=service,
-        placement=Placement(node_id, MAX_WORKING_RUNS),
+        placement=Placement(
+            node_id,
+            MAX_WORKING_RUNS,
+            QueueGate(host, sessions, limits, runtime.image),
+        ),
         hooks=StepHooks(
             branches.fetch_once,
             partial(read_check_log, host.storage.artifacts),
@@ -280,21 +288,15 @@ def _compose(
         build_orchestrators_router(OrchestratorApi(workflows, flags)),
         build_sessions_router(SessionApi(service, requests, runs)),
         build_runs_router(runs, starter, workflows),
+        build_queue_router(lambda: () if node.down else runner.queue_holds),
         build_limits_router(catalog),
         build_nodes_router(catalog),
     ]
+    beside = (KeepAwake(sessions, node, runtime.keep_awake), KeepChecking(service, connections))
     app = create_fastapi_app(
         __version__,
         routers,
-        lifespan=_lifespan(
-            db,
-            service,
-            jobs,
-            (
-                KeepAwake(sessions, node, runtime.keep_awake),
-                KeepChecking(service, connections),
-            ),
-        ),
+        lifespan=_lifespan(db, service, jobs, beside),
     )
     analytics.install(app, db)
     issues.install(app, db, clock)
@@ -365,11 +367,7 @@ def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, Se
         database=database,
         git_binary=Path(git_binary),
         runtime=SessionRuntime(
-            execution=LocalPodmanNode(
-                podman,
-                instance_id,
-                limits=limits,
-            ),
+            execution=LocalPodmanNode(podman, instance_id, limits=limits),
             providers={
                 "claude": ClaudeProvider("claude"),
                 "codex": CodexProvider("codex"),

@@ -19,7 +19,7 @@ const issue = { title: 'Slow test', details: '', priority: 'P1', tags: ['ci'], p
 const decision = { kind: 'fix_now', reason: 'Quick', useful: true } as const;
 
 test.each([
-  ['POST', '/api/runs', { task: 'Fix it', tags: ['ci'] }, () => api.startRun('Fix it', ['ci'])],
+  ['POST', '/api/runs', { task: 'Fix it', tags: ['ci'], key: 'k1' }, () => api.startRun('Fix it', ['ci'], 'k1')],
   ['POST', '/api/orchestrators/run/approve', { session_id: 'step' }, () => api.approve('run', 'step')],
   ['POST', '/api/runs/run/issues', issue, () => api.addIssue('run', { ...issue, tags: [...issue.tags] })],
   ['PUT', '/api/issues/issue/decision', decision, () => api.decideIssue('issue', decision)],

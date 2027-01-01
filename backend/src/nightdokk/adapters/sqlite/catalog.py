@@ -45,6 +45,20 @@ def _row_to_snapshot(row: sqlite3.Row) -> ConfigSnapshot:
     )
 
 
+def register_local_node(database: Database, now: datetime) -> UUID:
+    node_id = uuid5(NAMESPACE_URL, "nightdokk:local-execution-node")
+    with database.write() as conn:
+        conn.execute(
+            """
+            INSERT INTO nodes (id, name, transport, capabilities_json, status, created_at)
+            VALUES (?, 'local', 'local', '["cpu","xvfb"]', 'online', ?)
+            ON CONFLICT(id) DO NOTHING
+            """,
+            (str(node_id), now.isoformat()),
+        )
+    return node_id
+
+
 class SqliteNodeRepository:
     def __init__(self, database: Database) -> None:
         self._database = database
@@ -76,19 +90,6 @@ class SqliteNodeRepository:
             record["capabilities"] = json.loads(record.pop("capabilities_json"))
             nodes.append(Node.model_validate_json(json.dumps(record)))
         return nodes
-
-    def register_local(self, now: datetime) -> UUID:
-        node_id = uuid5(NAMESPACE_URL, "nightdokk:local-execution-node")
-        with self._database.write() as conn:
-            conn.execute(
-                """
-                INSERT INTO nodes (id, name, transport, capabilities_json, status, created_at)
-                VALUES (?, 'local', 'local', '["cpu","xvfb"]', 'online', ?)
-                ON CONFLICT(id) DO NOTHING
-                """,
-                (str(node_id), now.isoformat()),
-            )
-        return node_id
 
 
 class SqliteProjectRepository:
