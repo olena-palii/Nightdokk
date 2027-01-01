@@ -266,6 +266,9 @@ jobs:
         working-directory: backend
         run: uv sync --locked
 
+      - name: Install gitleaks, which some tests run
+        run: node scripts/security/gitleaks.mjs install
+
       - name: Ruff, Pyright, import-linter, Pytest
         run: npm run check:backend
 

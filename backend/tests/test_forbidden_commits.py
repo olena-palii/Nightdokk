@@ -159,7 +159,7 @@ def test_a_new_agent_is_not_told_to_rewrite_commits_that_were_accepted_since(
     assert len(setup.direct.runs.step_sessions(setup.direct.run.id)) == 2
     prompt = setup.last_prompt()
     assert f"already has the commits up to {accepted}" in prompt
-    assert "- the commits mentioned something this repository must not mention" in prompt
+    assert "- the commits had a secret or something this repository must not mention" in prompt
     assert "were accepted since then" in prompt
     assert "Rewrite your own commits" not in prompt
     assert "Acme Rocket" not in prompt
