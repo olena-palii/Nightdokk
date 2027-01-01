@@ -73,5 +73,6 @@ export function scan(binary, mode, cwd) {
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const binary = await installPinned();
-  process.exitCode = scan(binary, process.argv[2], ROOT) ? 0 : 1;
+  if (process.argv[2] === 'install') console.log(binary);
+  else process.exitCode = scan(binary, process.argv[2], ROOT) ? 0 : 1;
 }

@@ -24,6 +24,8 @@ from nightdokk.adapters.code_repository import GitCodeRepository
 from nightdokk.adapters.connection import TlsConnection
 from nightdokk.adapters.env import DatabaseFiles
 from nightdokk.adapters.github import GitHubCli
+from nightdokk.adapters.gitleaks import INSTALLER as GITLEAKS_INSTALLER
+from nightdokk.adapters.gitleaks import Gitleaks
 from nightdokk.adapters.host import LocalHost, SleepGuard
 from nightdokk.adapters.lan import LinkSocket, NoHomeNetworkError, home_address, when_stdin_closes
 from nightdokk.adapters.podman import LocalPodmanNode, image_is_old
@@ -144,6 +146,7 @@ class SessionRuntime:
     container_load: ContainerLoadPort | None = None
     limit_source: LimitSource | None = None
     remotes: pull_requests.Remotes | None = None
+    secrets: Gitleaks | None = None
 
 
 _logger = logging.getLogger(__name__)
@@ -236,7 +239,9 @@ def _compose(
         image=runtime.image,
     )
     snapshots = SqliteSnapshotRepository(db)
-    branches = BranchFetcher(repositories=repositories, host=host, environment=os.environ)
+    branches = BranchFetcher(
+        repositories=repositories, host=host, environment=os.environ, secrets=runtime.secrets
+    )
     reconciler = StartupReconciler(service, execution)
     home = runtime.home.resolve()
     gate = QueueGate(host, repositories, service.sign_ins, runtime.image)
@@ -301,6 +306,7 @@ def _compose(
     )
     beside = (
         *published,
+        *((runtime.secrets,) if runtime.secrets is not None else ()),
         KeepAwake(sessions, node, runtime.keep_awake),
         KeepChecking(service, connections),
         KeepReadingLimits(LimitReader(repositories, host, runtime.limit_source)),
@@ -410,6 +416,7 @@ def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, Se
             remotes=pull_requests.Remotes(
                 GitHubCli(LocalHost().run_until), GitPush(git), GitVcsAdapter(git).remote_url
             ),
+            secrets=Gitleaks(LocalHost().run_until, _CODE_FOLDER / GITLEAKS_INSTALLER),
         ),
     )
 
