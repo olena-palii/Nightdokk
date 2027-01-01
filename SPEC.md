@@ -89,11 +89,15 @@ The image has [`containers/claude/managed-settings.json`](./containers/claude/ma
 
 | Setting | Why |
 |---|---|
-| `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` | Nightdokk stops the container when the answer ends, which would cut off a command or a subagent that still runs in the background. The `Monitor` tool and MCP tasks can still run there |
+| `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` | Nightdokk stops the container when the answer ends, which would cut off a command or a subagent that still runs in the background. It does not stop MCP tasks, nor the [tools that outlive the answer](#tools-that-outlive-the-answer) |
 | `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` | Every clone is at `/workspace` on one state volume, so Claude's automatic memory would be shared by all projects |
 | `cleanupPeriodDays: 36500` | Claude Code deletes conversations after 30 days, and has no value for never |
 
-The image also sets the environment variable `CLAUDE_CODE_STARTUP_FAILURE_RESULTS=1`. With it, Claude Code prints the reason of a start that fails for a cause it knows, such as an unusable temporary folder, as a result line, and the session shows it. Without it the reason goes only to the error output, and the session fails with "Container exit code: 1". The managed settings are too late for it, because Claude Code checks its work folder before it reads them. A start that fails for an unknown cause still shows only the exit code.
+The image also sets the environment variable `CLAUDE_CODE_STARTUP_FAILURE_RESULTS=1`. With it, Claude Code prints the reason of a start that fails for a cause it knows, such as an unusable temporary folder, as a result line, and the session shows it. Without it the reason goes only to the error output, and the session fails with "Container exit code: 1". In the managed settings it would come too late for a missing work folder, which Claude Code checks before it reads them. A start that fails for an unknown cause still shows only the exit code.
+
+#### Tools that outlive the answer
+
+`Monitor`, `ScheduleWakeup` and `CronCreate` let Claude end its answer and go on later. Nightdokk stops the container at the first result, so the promised work would never happen and the session would still show as completed. `Workflow` runs in the background too: Claude Code 2.1.346 holds the result back for it, but after 10 minutes it stops the workflow and reports success. Nightdokk turns all four off with `--disallowedTools`, in subagents too. Subagents stay, because Claude waits for them.
 
 #### The provider login
 
