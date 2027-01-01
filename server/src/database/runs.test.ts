@@ -79,6 +79,10 @@ it('only runs with a question you can still answer are listed as asking', () => 
   for (const number of [4, 5, 6]) ask(stored, number, 'Which one?');
   stored.sessions.updateSession({ ...stored.sessions.getSession(idOf(5)), archived_at: NOW });
   expect(listed(stored, { asking: true })).toEqual([idOf(4), idOf(2)]);
+  const records = new SqliteRunRepository(stored.database);
+  const questions = (asking: boolean) => [...records.listRunRecords({ ...EVERYTHING, asking }).questions.keys()].sort();
+  expect(questions(true)).toEqual([idOf(4), idOf(6)]);
+  expect(questions(false)).toEqual([idOf(4), idOf(5), idOf(6)]);
   expect(listed(stored, { asking: true, kind: 'session' })).toEqual([idOf(4)]);
 });
 
