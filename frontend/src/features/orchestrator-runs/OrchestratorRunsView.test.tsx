@@ -175,6 +175,7 @@ describe('the runs on the Agents page', () => {
         fail = () => reject(new Error('offline'));
       }),
     );
+    vi.spyOn(api, 'run').mockRejectedValue(new Error('offline'));
     await open([finished]);
     fireEvent.click(screen.getByRole('button', { name: 'Create new' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Task' }), { target: { value: 'Sort the projects' } });
