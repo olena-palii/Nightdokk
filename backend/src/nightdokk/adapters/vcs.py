@@ -77,13 +77,12 @@ def _off_branch_report(
 ) -> str:
     tips = _branch_tips(clone)
     branch, tip = branch_ref.removeprefix("refs/heads/"), tips.get(branch_ref)
-    clone.run("fsck", [*dict.fromkeys(tips.values()), *([handed_over] if handed_over else [])])
+    known = [*tips.values(), *([handed_over] if handed_over else [])]
+    clone.run("rev-list", ["--objects", "--quiet", *known])
     lines: list[str] = []
     if tip is None:
         lines.append(f"- The branch {branch} does not exist any more.")
-    if handed_over and (
-        tip is None or clone.run("log", ["-1", "--format=%H", handed_over, "--not", tip])
-    ):
+    if handed_over and (tip is None or clone.run("rev-list", ["-1", handed_over, "--not", tip])):
         lines.append(f"- Commit {handed_over} was handed over before and is not on {branch}.")
     lines.extend(f"- Commit {sha} ({ref}) is not on {branch}." for ref, sha in outside.items())
     return "\n".join(lines)

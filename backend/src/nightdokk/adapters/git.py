@@ -62,8 +62,8 @@ _CONTENT_FLAGS = ("--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty")
 
 _CLONE_COMMANDS: Mapping[str, tuple[str, ...]] = {
     "diff": _CONTENT_FLAGS,
-    "fsck": ("--connectivity-only", "--no-dangling", "--no-progress"),
     "log": _CONTENT_FLAGS,
+    "rev-list": (),
     "show-ref": (),
     "status": ("--ignore-submodules=dirty",),
 }
