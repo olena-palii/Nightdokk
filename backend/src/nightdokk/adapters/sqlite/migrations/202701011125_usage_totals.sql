@@ -21,15 +21,29 @@ WITH saved AS (
 ),
 latest AS (
     SELECT session_id, MAX(id) AS id, MAX(recorded) AS recorded FROM saved GROUP BY 1
+),
+report AS (
+    SELECT latest.session_id, latest.id,
+           COALESCE(
+               (
+                   SELECT MAX(julianday(started.created_at)) FROM events AS started
+                   WHERE started.session_id = latest.session_id
+                     AND started.kind = 'state_changed'
+                     AND json_extract(started.payload_json, '$.state') = 'running'
+                     AND julianday(started.created_at) <= latest.recorded
+               ),
+               latest.recorded
+           ) AS since
+    FROM latest
 )
 SELECT saved.session_id, COALESCE(s.provider_session_id, ''), saved.total_of,
        SUM(saved.input_tokens), SUM(saved.output_tokens),
        SUM(saved.cache_read_tokens), SUM(saved.cache_write_tokens)
 FROM saved
-JOIN latest USING (session_id)
+JOIN report USING (session_id)
 JOIN sessions AS s ON s.id = saved.session_id
 WHERE CASE saved.total_of
-          WHEN '' THEN saved.id = latest.id
-          ELSE saved.recorded > latest.recorded - 1.0 / 86400
+          WHEN '' THEN saved.id = report.id
+          ELSE saved.recorded >= report.since
       END
 GROUP BY 1, 2, 3;

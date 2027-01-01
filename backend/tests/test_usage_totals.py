@@ -139,10 +139,17 @@ def test_a_conversation_saved_before_the_update_goes_on_from_its_latest_report(
             [
                 (str(session.id), "haiku", 500, "2026-12-01T00:00:00+00:00"),
                 (str(session.id), "opus", 1000, "2026-12-01T00:00:00+00:00"),
+                (str(session.id), "opus", 40, "2026-12-01T23:59:59.800000+00:00"),
                 (str(session.id), "opus", 250, "2026-12-02T00:00:00.100000+00:00"),
                 (str(session.id), "opus", 100, "2026-12-02T00:00:00.200000+00:00"),
                 (str(session.id), "opus", 0, "2026-12-03T00:00:00+00:00"),
             ],
+        )
+    with database.write() as conn:
+        conn.execute(
+            "INSERT INTO events (session_id, kind, payload_json, created_at) "
+            "VALUES (?, 'state_changed', '{\"state\":\"running\"}', '2026-12-02T00:00:00+00:00')",
+            (str(session.id),),
         )
     with database.connect() as conn:
         conn.executescript(migration.read_text(encoding="utf-8"))
@@ -170,7 +177,9 @@ def test_a_conversation_saved_before_the_update_goes_on_from_its_latest_report(
             ("c1", "haiku"),
         )
     )
-    assert _recorded(database, session) == 500 + 70 + 1000 + 250 + 100 + (300 + 180) - (250 + 100)
+    assert _recorded(database, session) == 500 + 70 + 1000 + 40 + 250 + 100 + (300 + 180) - (
+        250 + 100
+    )
 
 
 def test_a_reply_that_clears_the_conversation_ends_the_session(
