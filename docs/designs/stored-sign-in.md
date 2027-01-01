@@ -46,7 +46,7 @@ If you sign in another way, or the mark cannot be written, **Try again** does th
 
 ### Guarantees
 
-1. After a known sign-out, no queued run and no waiting session of the provider starts before a sign-in or **Try again**.
+1. After a known sign-out, no queued run and no waiting session of the provider starts before a sign-in or **Try again**. The one exception is a mark that could not be read in time, see [What can fail](#what-can-fail).
 2. Only one of them tries at a time, until an agent has shown that the sign-in works.
 3. What an agent showed stays known, whatever happens to its session, its run or Nightdokk. The newest agent decides. A session with a conversation that meets a sign-out waits and does not fail.
 4. After a sign-in that Nightdokk was told of, the work goes on without you, also after a restart in between.
@@ -77,9 +77,9 @@ Work that was already starting when the sign-out was saved is not held. So up to
 | Failure | What happens |
 | --- | --- |
 | The mark cannot be written | The command says that the sign-in worked and that you have to press **Try again** |
-| The mark cannot be read | It is read again a second later, and the log says so once |
+| The mark cannot be read | It is read again a second later, and the log says so once. Agents still start meanwhile, because their work does not need the mark. If one of them shows a sign-out before the mark can be read, the old sign-in counts as newer and allows one try for nothing. That try is signed out too, and everything waits again |
 | The database refuses the line | The line, the wait of the session and the row are one write, so none is saved. The line is read again |
-| The database refuses the sign-in | `seen_mark` is not saved either, so the same mark counts again a second later |
+| The database refuses the sign-in | `seen_mark` is not saved either, so the same mark counts again a second later. An agent that is about to start does not start before its provider's sign-in is saved |
 | The database refuses the try | The work does not start and waits for the next round |
 | Nightdokk stops between the try and the start of its agent | A waiting session is still the try and starts next time. A queued run has no session yet, so the next one may try |
 | The try fails for another reason | It fails alone, and the next one tries |
@@ -88,11 +88,11 @@ Nothing is created that somebody has to clean up. Nothing waits for an outside c
 
 ## Model
 
-`backend/models/sign_in_model.py` tries every order of these steps: one queued run, one waiting session, one agent that is not held, one sign-out, one sign-in that Nightdokk is not told of, one pause of an agent and one restart, with two places. That is 69,313 states. It also starts from an earlier sign-in whose mark is not read yet, which adds 13,169. Every guarantee holds. When one of its twelve protections is switched off, it finds a broken guarantee each time.
+`backend/models/sign_in_model.py` tries every order of these steps: one queued run, one waiting session, one agent that is not held, one sign-out, one sign-in that Nightdokk is not told of, one pause of an agent and one restart, with two places. That is 47,751 states. It also starts from an earlier sign-in whose mark is not read yet, which adds 13,169. Every guarantee holds. When one of its twelve protections is switched off, it finds a broken guarantee each time.
 
-It changed the design: a try has to end when another agent proves the sign-in, or it would block a later one. The review of this design added two steps to the model: every session that meets a sign-out waits, and a mark that is read late.
+It changed the design: a try has to end when another agent proves the sign-in, or it would block a later one. The review of this design added to the model that every session that meets a sign-out waits, that a mark is read late, and that no session gets lost and no more agents run than there are places.
 
-It leaves out: other providers, because each has its own row; a refused write, because it changes nothing and is done again; and more than one restart.
+It leaves out: other providers, because each has its own row; a refused write, because it changes nothing and is done again; a mark that cannot be read; and more than one restart.
 
 ## Order of the pull requests
 

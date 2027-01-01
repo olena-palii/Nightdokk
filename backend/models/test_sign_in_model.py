@@ -23,7 +23,7 @@ BROKEN_WITHOUT = {
     Protection.MARK_STAYS: FOR_YOU,
     Protection.SIGN_IN_HAS_A_PLACE: FOR_YOU,
     Protection.MARK_READ_FIRST: NO_SIGN_IN,
-    Protection.EVERY_SIGN_OUT_WAITS: "a session that met a sign-out does not wait",
+    Protection.EVERY_SIGN_OUT_WAITS: "a session is lost",
     Protection.WAITING_MAY_TRY: FOR_EVER,
 }
 

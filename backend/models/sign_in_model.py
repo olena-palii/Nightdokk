@@ -63,6 +63,7 @@ class State(NamedTuple):
     crashes: int = 0
     lost_marks: int = 0
     pauses: int = 0
+    sessions: int = 0
 
 
 class Step(NamedTuple):
@@ -153,7 +154,7 @@ class Model:
         return s._replace(starting="", starts_as_try=False, waiting=s.waiting - 1)
 
     def _failed_start(self, s: State) -> State:
-        return self._try_over(self._without_work(s))
+        return self._try_over(self._without_work(s))._replace(sessions=s.sessions - 1)
 
     def _try_over(self, s: State) -> State:
         return s._replace(is_trying=False) if self.has(Protection.TRY_ENDS) else s
@@ -170,8 +171,9 @@ class Model:
         return s._replace(starts=s.starts + 1, agents=_sorted((*s.agents, agent)))
 
     def _single(self, s: State) -> Iterator[Step]:
-        if s.singles and len(s.agents) < PLACES:
-            started = self._with_agent(s, is_held=False)._replace(singles=s.singles - 1)
+        if s.singles and len(s.agents) + bool(s.starting) < PLACES:
+            started = self._with_agent(s, is_held=False)
+            started = started._replace(singles=s.singles - 1, sessions=s.sessions + 1)
             yield Step("an agent that is not held starts", started)
 
     def _agents(self, s: State) -> Iterator[Step]:
@@ -184,9 +186,9 @@ class Model:
                 yield Step("an agent shows that it works", self._shows(rest, agent, "works"))
             if not agent.is_known or not s.signed_in:
                 yield Step("an agent shows a sign-out", self._shows(rest, agent, "signed out"))
-            yield Step(
-                "an agent ends and shows nothing", self._try_over(rest) if agent.is_try else rest
-            )
+            ended = self._try_over(rest) if agent.is_try else rest
+            ended = ended._replace(sessions=s.sessions - 1)
+            yield Step("an agent ends and shows nothing", ended)
             if s.pauses:
                 paused = rest._replace(
                     waiting=s.waiting + 1,
@@ -207,8 +209,6 @@ class Model:
             s = s._replace(agents=_sorted((*s.agents, again)))
         elif agent.is_held or self.has(Protection.EVERY_SIGN_OUT_WAITS):
             s = s._replace(waiting=s.waiting + 1)
-        else:
-            s = s._replace(problem="a session that met a sign-out does not wait")
         if agent.is_try:
             s = self._try_over(s)
         if works and s.truth.works:
@@ -279,6 +279,10 @@ class Model:
 def broken_guarantees(s: State) -> Iterator[str]:
     if s.problem:
         yield s.problem
+    if len(s.agents) + bool(s.starting) > PLACES:
+        yield "more agents run than there are places"
+    if s.queue + s.waiting + len(s.agents) != s.sessions:
+        yield "a session is lost"
     settled = not (s.starting or s.unsaved)
     if settled and (s.stored.start, s.stored.works) != (s.truth.start, s.truth.works):
         yield "what is stored is not what the newest agent showed"
@@ -295,6 +299,7 @@ class _Edge(NamedTuple):
 
 
 def explore(model: Model, start: State) -> Explored:
+    start = start._replace(sessions=start.queue + start.waiting + len(start.agents))
     before: dict[State, list[_Edge]] = {start: []}
     broken: dict[str, State] = {}
     waiting = deque([start])
