@@ -3,6 +3,7 @@ import type {
   BackupSettings,
   CreateSessionRequest,
   IssueDecision,
+  NewInboxItem,
   NewIssue,
   RemoteAccessChange,
   SessionState,
@@ -106,6 +107,8 @@ export const api = {
     request<Delete<'/api/remote-access/devices/current'>>('/api/remote-access/devices/current', { method: 'DELETE' }),
   runs: (signal: AbortSignal) => request<Get<'/api/runs'>>('/api/runs?kind=workflow&limit=500', { signal }),
   sessionRuns,
+  askingSessionRuns: (signal: AbortSignal) =>
+    request<Get<'/api/runs'>>(`/api/runs?kind=session&asking=true&limit=${String(RUNS_ON_A_PAGE)}`, { signal }),
   allSessions: (signal: AbortSignal) => request<Get<'/api/sessions'>>('/api/sessions', { signal }),
   run: (id: string, signal: AbortSignal) => request<Get<'/api/runs/{run_id}'>>(`/api/runs/${encodeURIComponent(id)}`, { signal }),
   startRun: (task: string, tags: readonly string[]) =>
@@ -120,6 +123,10 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ session_id: sessionId }),
     }),
+  cancelRun: (runId: string) =>
+    request<Post<'/api/runs/{run_id}/cancel'>>(`/api/runs/${encodeURIComponent(runId)}/cancel`, { method: 'POST' }),
+  runResources: (runId: string, signal: AbortSignal) =>
+    request<Get<'/api/runs/{run_id}/resources'>>(`/api/runs/${encodeURIComponent(runId)}/resources`, { signal }),
   runIssues: (runId: string, signal: AbortSignal) => request<Get<'/api/runs/{run_id}/issues'>>(runIssuesPath(runId), { signal }),
   addIssue: (runId: string, body: NewIssue) =>
     request<Post<'/api/runs/{run_id}/issues'>>(runIssuesPath(runId), {
@@ -133,6 +140,14 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }),
+  inbox: (signal: AbortSignal) => request<Get<'/api/inbox'>>('/api/inbox', { signal }),
+  captureToInbox: (body: NewInboxItem) =>
+    request<Post<'/api/inbox'>>('/api/inbox', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  dismissInboxItem: (id: string) => request<Delete<'/api/inbox/{item_id}'>>(`/api/inbox/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   updates: (signal: AbortSignal) => request<Get<'/api/updates'>>('/api/updates', { signal }),
   checkForUpdates: (signal: AbortSignal) => request<Post<'/api/updates/check'>>('/api/updates/check', { method: 'POST', signal }),
   installation: (signal: AbortSignal) => request<Get<'/api/updates/installation'>>('/api/updates/installation', { signal }),
@@ -161,6 +176,8 @@ export const api = {
     return request<Post<'/api/sessions/{session_id}/reply'>>(`${sessionPath(id)}/reply`, { method: 'POST', body });
   },
   cancel: (id: string) => request<Post<'/api/sessions/{session_id}/cancel'>>(`${sessionPath(id)}/cancel`, { method: 'POST' }),
+  sessionFiles: (id: string, signal: AbortSignal) =>
+    request<Get<'/api/sessions/{session_id}/files'>>(`${sessionPath(id)}/files`, { signal }),
   previewArchive: (id: string) => request<Get<'/api/sessions/{session_id}/archive'>>(`${sessionPath(id)}/archive`),
   archive: (id: string) => request<Post<'/api/sessions/{session_id}/archive'>>(`${sessionPath(id)}/archive`, { method: 'POST' }),
   artifacts: (id: string) => request<Get<'/api/sessions/{session_id}/artifacts'>>(`${sessionPath(id)}/artifacts`),

@@ -10,7 +10,8 @@ from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.orchestrators import FACTS, head_facts, row_to_run
 from nightdokk.adapters.sqlite.sessions import SESSION_COLUMNS, row_to_session
 from nightdokk.core.models import InputRequestedPayload, TruncatedPayload
-from nightdokk.core.ports import RunQuery, RunRecords, TokenCounts
+from nightdokk.core.ports import RunRecords, TokenCounts
+from nightdokk.core.run_query import RunQuery
 from nightdokk.core.run_stages import RunFacts
 
 _HEADS = """
@@ -24,6 +25,10 @@ _HEADS = """
     SELECT id FROM heads
     WHERE (:project_id IS NULL OR project_id = :project_id)
       AND (:kind IS NULL OR kind = :kind)
+      AND (NOT :asking OR id IN (
+          SELECT COALESCE(orchestrator_run_id, id) FROM sessions
+          WHERE question_id IS NOT NULL AND archived_at IS NULL
+      ))
       AND (:before IS NULL OR EXISTS (
           SELECT 1 FROM cursor
           WHERE heads.created_at < cursor.created_at
@@ -138,6 +143,7 @@ class SqliteRunRepository:
         parameters = {
             "project_id": None if query.project_id is None else str(query.project_id),
             "kind": query.kind,
+            "asking": query.asking,
             "before": None if query.before is None else str(query.before),
             "limit": query.limit,
         }

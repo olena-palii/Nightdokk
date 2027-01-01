@@ -114,7 +114,8 @@ export const HELD_UP: Partial<Record<ListedReason['kind'], string>> = {
 };
 
 export function listedStatus(run: ListedRun): ListedStatus {
-  const heldUp = run.reason && listedTab(run) !== 'done' ? HELD_UP[run.reason.kind] : undefined;
+  const stands = listedTab(run) !== 'done' || run.reason?.kind === 'cancelling';
+  const heldUp = run.reason && stands ? HELD_UP[run.reason.kind] : undefined;
   return heldUp === undefined ? STATUS_OF[run.state](run) : { lead: null, text: heldUp };
 }
 

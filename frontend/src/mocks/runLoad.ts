@@ -1,7 +1,7 @@
-import { summarizeLoad, type ContainerLoad, type RunLoad, type StepLoad } from '@/domain/runLoad';
+import { summarizeLoad, type ContainerCeiling, type RunLoad, type StepLoad } from '@/domain/runLoad';
 import type { Run, RunStep } from '@/domain/types';
 
-export const CONTAINER_CEILING: ContainerLoad = { cpu: 2, memoryGb: 4 };
+export const CONTAINER_CEILING: ContainerCeiling = { cpu: 2, memoryGb: 4 };
 
 function fraction(seed: string): number {
   let hash = 2166136261;
