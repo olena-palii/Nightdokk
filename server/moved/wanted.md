@@ -7,8 +7,8 @@ The TypeScript server differs from the Python one in these points, and a review 
 - **`1000.0` as a token count** is accepted, Python refuses it. No agent prints it, and JavaScript cannot tell it from `1000`.
 - **Half of a surrogate pair** in JSON is accepted, for Python it is not JSON. `JSON.parse` takes it, and no agent prints it.
 - **A byte order mark before a line** of an agent gives a warning with the real shape of the line instead of `non_json`, because `trim()` removes the mark.
-- **The character `\x1c`** at the end of a line stays, because `trim()` does not remove it.
-- **The value of a `NIGHTDOKK_FF_` flag** is cut with `trim()` too. It keeps `\x1c` to `\x1f` and `\x85`, which Python removes, and removes a byte order mark, which Python keeps. Nobody writes these characters into a flag.
+- **Blank characters:** `trim()` and `\s` keep `\x1c` to `\x1f` and `\x85`, which Python takes as blank, and take a byte order mark as blank, which Python does not. This holds wherever a text is trimmed or split at blanks. `\x1c` to `\x1e` do not end a line in the title of a run. Nobody writes these characters. The check for forbidden phrases is not covered: it has to find all that Python finds.
+- **`"version": true` in a stored run profile** is refused. Python reads it as version 1. Nothing writes it.
 - **`NaN` in JSON** is refused, because it is not JSON.
 - **Whole numbers over 2^53** are refused as a count, because JavaScript would round them.
 - **`\d` in a regular expression** means only 0 to 9, not the digits of other scripts.
