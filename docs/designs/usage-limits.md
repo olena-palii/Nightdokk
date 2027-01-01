@@ -1,0 +1,106 @@
+# Using up the limit of Claude and Codex
+
+Status: approved by the owner on 1 January 2027. Built for Claude.
+
+## Goal
+
+Agents use the 5-hour and the weekly limit up to the end. Nothing stops or waits while some of the limit is left.
+
+## Why
+
+A rule such as "stop at 10%" would leave a part of the limit unused. Claude and Codex also refuse work for a moment when too much starts at once, although the limit is not used up.
+
+**Decision:** approved
+
+## Words
+
+- **Limit:** how much you may use Claude or Codex in 5 hours and in a week.
+- **Reset:** the moment when a limit is full again.
+- **Run:** the work of agents on one task.
+
+## Design
+
+### When runs wait
+
+| What happens | What the system does |
+| --- | --- |
+| Some of the limit is left | Runs start and work as usual, also at 99% |
+| The limit is used up | Runs wait and go on by themselves after the reset |
+| Claude or Codex is overloaded | Fewer runs start at once. After some starts that work, more again |
+
+Claude and Codex are counted separately. When one is used up, runs with the other go on.
+
+**Decision:** approved
+
+## Risks
+
+| What may happen | What we do about it |
+| --- | --- |
+| The limit ends in the middle of several runs | Each keeps its files and its conversation, and goes on after the reset |
+| The numbers are missing or old | Runs start as usual. The refusal of Claude or Codex itself says that the limit is used up |
+
+**Decision:** approved
+
+## Limitations
+
+- What you use yourself in Claude or Codex counts too, because the limit is shared.
+- Agents do not switch to another AI when a limit ends.
+
+**Decision:** approved
+
+
+## How it is built
+
+The queue and the paused sessions already ask one function whether an agent may start: `answer_start` in `adapters/sqlite/sign_ins.py`. It reads everything in one database transaction. An overload is one more fact that it reads, kept in the provider's row next to [the stored sign-in](stored-sign-in.md).
+
+### A used-up limit
+
+This worked before. The session waits until one minute after the reset and then continues its conversation, and queued runs of the provider wait too.
+
+### An overload
+
+Claude reports an overload as a 429 without a reset or as a 529. Before, a 429 held all work of Claude for an hour, and a 529 failed the run at the fourth time.
+
+- **The session waits** 2 minutes, then 5, then 15 minutes after each refusal in a row. It never fails because of an overload. When an agent makes progress, the count starts again.
+- **For 2 minutes** no queued run and no paused session of the provider starts.
+- **After that fewer start at once.** An agent counts as starting until it has made a tool call, asked a question or finished its answer. Usually up to 3 may start at once. After an overload it is 2, after the next one 1, and never 0. An agent that works does not count any more, so long work never holds up the others.
+- **Agents that had started before the last overload** do not lower the number again, because they met the same one.
+- **Two starts that work** raise the number by one, up to the usual one.
+- **Nightdokk asks for the limits at once.** If a limit turns out to be used up, the session waits for its reset instead.
+
+The start of a single session, your answer, and the next round of a run are never held, as with a sign-out.
+
+### Guarantees
+
+1. No held work starts in the 2 minutes after an overload.
+2. No held work starts while as many agents are starting as the overload leaves room for.
+3. At least one agent may start when the 2 minutes are over, so nothing waits for ever.
+4. What an overload changed is still known after a restart.
+5. Other providers are not affected.
+
+### Who changes it
+
+| Action | Where | Step in the model |
+| --- | --- | --- |
+| The log reader saves a line with an overload | `note_output` in `app/sign_ins.py` | an agent meets an overload |
+| The log reader saves a line of an agent that works | `note_output` in `app/sign_ins.py` | the line and what it shows are saved |
+| A paused session continues | `_resume_with_connection` in `app/limits.py` | a waiting session may start |
+| The queue starts a run | `QueueRound.is_held` in `app/queue_gate.py` | a queued run may start |
+| A new run is created | `start` in `app/orchestrator_runner.py` | none: it always goes through the queue while the number is lowered |
+| A single session, a later round or an answer starts an agent | `launch` in `app/session_executor.py` | an agent that is not held starts |
+| An agent ends, pauses or is cancelled | `app/session_executor.py` | an agent ends, or pauses, and shows nothing |
+| Nightdokk stops and starts again | `bootstrap.py` | Nightdokk restarts |
+
+An overload and the pause of its session are one write, and so are a line of work and what it raises. If the database refuses one, nothing of it is saved and the line is read again.
+
+### Model
+
+`backend/models/sign_in_model.py` holds these steps too, because it is the same decision. One search starts with three places, three running agents, two queued runs, three overloads and a restart (107,844 states). Another one mixes two overloads with a sign-out. Every guarantee holds, and each of the eight new protections breaks one when it is switched off. One of them is the order of the two questions: a try after a sign-in may be given out only when the overload lets it start, or it blocks all others.
+
+The model leaves out the length of the pauses, because only their order matters.
+
+### Limits
+
+- Only Claude's overload is recognised.
+- A limit that is given back before its reset still holds the work until the first reset time.
+- An agent that starts and then thinks for minutes without a tool call counts as starting during that time.

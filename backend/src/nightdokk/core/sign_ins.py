@@ -39,6 +39,7 @@ class StartAnswer(StrEnum):
     MAY_START = "may_start"
     NEEDS_SIGN_IN = "needs_sign_in"
     AFTER_THE_TRY = "after_the_try"
+    AFTER_AN_OVERLOAD = "after_an_overload"
 
 
 class SignInRepositoryPort(Protocol):
@@ -47,6 +48,10 @@ class SignInRepositoryPort(Protocol):
     def note_start(self, session_id: UUID, provider: str) -> None: ...
 
     def note_shown(self, session_id: UUID, provider: str, works: bool) -> None: ...
+
+    def note_overload(self, session_id: UUID, provider: str, now: datetime) -> None: ...
+
+    def note_work(self, session_id: UUID, provider: str) -> None: ...
 
     def note_mark(self, provider: str, mark: str) -> None: ...
 
@@ -62,6 +67,8 @@ def shown_sign_in(events: Iterable[ProviderEvent]) -> bool | None:
         match event:
             case StopEvent(stop=StopKind.SIGN_IN):
                 return False
+            case RateLimitEvent(overloaded=True):
+                pass
             case ToolCallEvent() | WaitingInputEvent() | CompletedEvent() | RateLimitEvent():
                 return True
             case _:

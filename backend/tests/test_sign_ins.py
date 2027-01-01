@@ -254,7 +254,7 @@ def test_agents_that_already_run_during_the_update_keep_their_order(
     migrations = sorted(
         path
         for folder in migration_directories()
-        for name in ("*_provider_sign_ins.sql", "*_sign_in_tries.sql")
+        for name in ("*_provider_sign_ins.sql", "*_sign_in_tries.sql", "*_start_pace.sql")
         for path in folder.glob(name)
     )
     with database.connect() as conn:

@@ -89,11 +89,13 @@ Nothing is created that somebody has to clean up. Nothing waits for an outside c
 
 ## Model
 
-`backend/models/sign_in_model.py` tries every order of these steps: one queued run, one waiting session, one agent that is not held, one sign-out, one sign-in that Nightdokk is not told of, one pause of an agent and one restart, with two places. A paused session becomes due only after some time, so sessions can pause and become due between any two steps. That is 59,752 states. It also starts from an earlier sign-in whose mark is not read yet (14,269 states), and from the same after another sign-out (41,551 states). Every guarantee holds. When one of its fifteen protections is switched off, it finds a broken guarantee each time. Without the one moment, a queued run tries before a paused session, both when a session pauses in between and when only time passes.
+`backend/models/sign_in_model.py` tries every order of these steps: one queued run, one waiting session, one agent that is not held, one sign-out, one sign-in that Nightdokk is not told of, one pause of an agent and one restart, with two places. A paused session becomes due only after some time, so sessions can pause and become due between any two steps. That is 59,752 states. It also starts from an earlier sign-in whose mark is not read yet (14,269 states), and from the same after another sign-out (41,551 states). Every guarantee holds. When one of its fifteen protections of the sign-in is switched off, it finds a broken guarantee each time. Without the one moment, a queued run tries before a paused session, both when a session pauses in between and when only time passes.
 
 It changed the design: a try has to end when another agent proves the sign-in, or it would block a later one. The review of this design added to the model that every session that meets a sign-out waits, that a mark is read late or by two readers, that a paused try is cancelled, and that no session gets lost and no more agents run than there are places.
 
 It leaves out: other providers, because each has its own row; a refused write, because it changes nothing and is done again; a mark that cannot be read, and a sign-in between reading the mark and numbering the agent, which are the two accepted exceptions; and more than one restart.
+
+The model also covers [fewer starts after an overload](usage-limits.md#how-it-is-built), which is the same decision.
 
 ## Order of the pull requests
 
