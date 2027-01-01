@@ -24,6 +24,7 @@ from nightdokk.core.models import (
     UsageLimitReason,
 )
 from nightdokk.core.ports import RunRecords, TokenCounts
+from nightdokk.core.run_requests import RunPullRequest, request_question
 from nightdokk.core.run_stages import RunStage, skipped_stages, stage
 from nightdokk.core.sign_ins import SignedOutReason
 from nightdokk.core.state_machine import TERMINAL_STATES, WORKING_STATES, SessionState
@@ -91,6 +92,7 @@ class WorkflowRun(RunBase):
     reason: WorkflowReason | None
     current_step_id: str | None
     approval: OpenApproval | None
+    pull_request: RunPullRequest | None
     stage: RunStage
     skipped_stages: tuple[RunStage, ...]
     steps: tuple[StepEffort, ...]
@@ -204,6 +206,14 @@ def _workflow_reason(run: OrchestratorRun, steps: Sequence[Session]) -> Workflow
     return run.failure
 
 
+def _request(run: OrchestratorRun, records: RunRecords) -> RunPullRequest | None:
+    request = records.pull_requests.get(run.id)
+    if request is None:
+        return None
+    question = request_question(request, records.facts[run.id], run.state)
+    return request.validated_copy(question=question)
+
+
 def _workflow_run(
     run: OrchestratorRun,
     steps: Sequence[Session],
@@ -212,10 +222,12 @@ def _workflow_run(
     state = SessionState(run.state.value)
     asking = steps[-1] if steps and steps[-1].question_id is not None else None
     asking = None if state in TERMINAL_STATES else asking
-    state = SessionState.WAITING_INPUT if asking else state
-    approval = open_approval(run, steps)
-    finished = approval is not None or run.state == OrchestratorRunState.COMPLETED
     facts = records.facts[run.id]
+    request = _request(run, records)
+    asks = asking is not None or (request is not None and request.question is not None)
+    state = SessionState.WAITING_INPUT if asks else state
+    ready = open_approval(run, steps)
+    finished = ready is not None or run.state == OrchestratorRunState.COMPLETED
     started = [step.started_at for step in steps if step.started_at is not None]
     return WorkflowRun(
         id=run.id,
@@ -233,7 +245,8 @@ def _workflow_run(
         finished_at=run.updated_at if state in TERMINAL_STATES else None,
         updated_at=run.updated_at,
         current_step_id=run.current_step_id,
-        approval=approval,
+        approval=ready if request is None else None,
+        pull_request=request,
         stage=stage(facts, finished=finished),
         skipped_stages=skipped_stages(facts, finished=finished),
         steps=tuple(

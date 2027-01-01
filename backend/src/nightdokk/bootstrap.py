@@ -306,6 +306,7 @@ def _compose(
         build_limits_router(catalog),
         build_sign_ins_router(service.sign_ins),
         build_nodes_router(catalog),
+        request_checks.router(db),
     ]
     beside = (
         *copies.beside,

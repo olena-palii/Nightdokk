@@ -48,6 +48,7 @@ facts = st.builds(
     head=st.none() | commits,
     handed_over=st.frozensets(commits),
     checks_passed=st.dictionaries(commits, st.booleans()),
+    unchecked=st.frozensets(commits),
     reviewed=st.frozensets(commits),
     issues=st.lists(issues, max_size=4).map(tuple),
 )
@@ -58,12 +59,18 @@ def _only_head_facts(facts: RunFacts) -> RunFacts:
     return facts.validated_copy(
         handed_over=frozenset(c for c in facts.handed_over if c == head),
         checks_passed={c: v for c, v in facts.checks_passed.items() if c == head},
+        unchecked=frozenset(c for c in facts.unchecked if c == head),
         reviewed=frozenset(c for c in facts.reviewed if c == head),
     )
 
 
 def _green(facts: RunFacts) -> bool:
     return facts.head is not None and facts.checks_passed.get(facts.head) is True
+
+
+def _may_pass(facts: RunFacts) -> bool:
+    continued = facts.head in facts.unchecked and facts.head not in facts.checks_passed
+    return _green(facts) or continued
 
 
 @pytest.fixture(scope="module", params=[False, True], ids=["agent review missing", "built"])
@@ -88,7 +95,7 @@ def test_finished_work_goes_to_you_only_when_every_gate_holds_for_its_commit(
     built: bool, facts: RunFacts
 ) -> None:
     gates = (
-        _green(facts)
+        _may_pass(facts)
         and (facts.head in facts.reviewed or not built)
         and all(issue.decided for issue in facts.issues)
     )
@@ -127,9 +134,9 @@ def test_a_gate_is_skipped_exactly_when_the_run_is_past_it_without_passing(
 
 
 @given(facts)
-def test_agent_review_starts_only_after_green_checks(facts: RunFacts) -> None:
+def test_agent_review_starts_only_after_green_checks_or_your_word(facts: RunFacts) -> None:
     if stage(facts) == RunStage.AGENT_REVIEW:
-        assert _green(facts)
+        assert _may_pass(facts)
 
 
 @given(facts)
@@ -148,6 +155,7 @@ def test_without_a_verdict_for_the_current_commit_the_run_stays_in_checks(
         head=head,
         handed_over=facts.handed_over | {head},
         checks_passed={c: v for c, v in facts.checks_passed.items() if c != head},
+        unchecked=facts.unchecked - {head},
     )
     assert stage(pending) == RunStage.CHECKS
 
@@ -203,7 +211,8 @@ def test_work_waits_exactly_while_the_checks_of_the_handed_over_commit_have_no_v
     facts: RunFacts,
 ) -> None:
     head = facts.head
-    waiting = head is not None and head in facts.handed_over and head not in facts.checks_passed
+    answered = facts.unchecked | set(facts.checks_passed)
+    waiting = head is not None and head in facts.handed_over and head not in answered
     assert (work_outcome(facts) == WorkOutcome.WAIT_FOR_CHECKS) == waiting
     if work_outcome(facts) == WorkOutcome.BACK_TO_WORK:
         assert stage(facts) == RunStage.WORK

@@ -23,6 +23,7 @@ class RunFacts(DomainModel):
     head: CommitSha | None
     handed_over: frozenset[CommitSha] = frozenset()
     checks_passed: dict[CommitSha, bool] = Field(default_factory=dict)
+    unchecked: frozenset[CommitSha] = frozenset()
     reviewed: frozenset[CommitSha] = frozenset()
     issues: tuple[IssueFact, ...] = ()
 
@@ -40,9 +41,9 @@ def stage(facts: RunFacts, *, finished: bool = False) -> RunStage:
     if head is None or head not in facts.handed_over:
         return RunStage.REVIEW if finished else RunStage.WORK
     verdict = facts.checks_passed.get(head)
-    if verdict is None:
+    if verdict is None and head not in facts.unchecked:
         return RunStage.CHECKS
-    if not verdict:
+    if verdict is False:
         return RunStage.WORK
     if _held_by_agent_review(facts):
         return RunStage.AGENT_REVIEW
@@ -56,7 +57,7 @@ def skipped_stages(facts: RunFacts, *, finished: bool = False) -> tuple[RunStage
         return ()
     handed_over = facts.head in facts.handed_over
     passed = {
-        RunStage.CHECKS: handed_over,
+        RunStage.CHECKS: handed_over and facts.head in facts.checks_passed,
         RunStage.AGENT_REVIEW: handed_over and facts.head in facts.reviewed,
     }
     return tuple(gate for gate, held in passed.items() if not held)

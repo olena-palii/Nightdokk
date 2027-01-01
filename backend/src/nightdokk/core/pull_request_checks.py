@@ -59,6 +59,8 @@ class Verdict(StrEnum):
 class Judgement(DomainModel):
     verdict: Verdict
     checks: tuple[str, ...] = Field(default=())
+    passed: int = Field(default=0, ge=0)
+    total: int = Field(default=0, ge=0)
 
 
 _ENDED = {
@@ -86,6 +88,15 @@ def _while_unfinished(reading: PullRequestReading, waited: timedelta) -> Judgeme
 
 
 def judge(reading: PullRequestReading, commit: CommitSha, waited: timedelta) -> Judgement:
+    judgement = _judge(reading, commit, waited)
+    if reading.head != commit:
+        return judgement
+    passed = _named(reading, CheckOutcome.PASSED)
+    names = {check.name for check in reading.checks} | reading.required
+    return judgement.validated_copy(passed=len(passed), total=len(names))
+
+
+def _judge(reading: PullRequestReading, commit: CommitSha, waited: timedelta) -> Judgement:
     if reading.state in _ENDED:
         return Judgement(verdict=_ENDED[reading.state])
     if reading.head != commit:

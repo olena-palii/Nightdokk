@@ -150,6 +150,7 @@ CREATE TABLE run_commits (
     handed_over INTEGER NOT NULL DEFAULT 0 CHECK (handed_over IN (0, 1)),
     checks_passed INTEGER CHECK (checks_passed IN (0, 1)),
     reviewed INTEGER NOT NULL DEFAULT 0 CHECK (reviewed IN (0, 1)),
+    unchecked INTEGER NOT NULL DEFAULT 0 CHECK (unchecked IN (0, 1)),
     PRIMARY KEY (run_id, commit_sha)
 );
 
@@ -176,6 +177,8 @@ CREATE TABLE run_pull_requests (
     published_at TEXT,
     judgement_json TEXT,
     read_at TEXT,
+    recheck TEXT CHECK (recheck IN ('wanted', 'reopening')),
+    rerun_commit TEXT,
     CHECK ((number IS NULL) = (url IS NULL)),
     CHECK ((problem IS NULL) = (problem_message IS NULL))
 );

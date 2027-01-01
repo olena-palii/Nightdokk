@@ -458,6 +458,14 @@ So a stop, a lost answer or an error between two steps opens no second pull requ
 
 The times count from the moment the commit got to GitHub and go on after a restart. A read that fails keeps the last answer and is tried again after a minute. An answer belongs to one commit: a newer commit starts without one.
 
+**When the checks give no answer.** Checks that broke, such as a lost runner, start again once by themselves. After that, or when GitHub started no checks or some gave no answer, the run asks you: `GET /api/runs/{id}` shows `waiting_input` and `pull_request.question`, while the stored run is still `running`. `core/run_requests.py` decides when. Each answer names the commit that you saw, and gets a `409` when the run has moved on:
+
+- **Continue without checks** (`POST /api/runs/{id}/checks/skip`) marks this commit as `unchecked` in `run_commits`. The run comes to your review and lists the stage as skipped. A check that fails later still sends it back, and the next commit needs its own checks.
+- **Check again** (`POST /api/runs/{id}/checks/again`) starts the failed workflows again. If there are none, Nightdokk closes the pull request and opens it again, which starts them. It first saves `reopening` in `run_pull_requests.recheck`. While that is set, only the thread of `request_checks` touches the pull request, so neither a stop nor a cancel in the middle takes this close for yours.
+- **Stop the run** cancels it.
+
+It also asks about a missing sign-in or right and about a commit of someone else on its branch. After the sign-in it goes on by itself.
+
 <a id="the-copy-of-a-project"></a>**The copy of a project.** When the `origin` of a project is on GitHub, its runs never read or change your folder, except for that address. `features/run_copies/` keeps a clone in `projects/<project id>` next to the database. For a run that waits to start it asks GitHub first whether your sign-in may write, then fetches the main branch. The run stays in the queue with the hold `github` and the reason until that worked, and a try that failed is repeated after a minute. A row in `run_copies` says that a run started from the copy. Its commits are fetched into the copy, not into your repository, and pushed from there. A run that started before this, or in a project that is not on GitHub, ends as before and gets no pull request, because it may hold commits of yours that you did not push.
 
 ## 7. Providers and limits

@@ -6,6 +6,7 @@ import type { RunDetail, RunStep } from '@/domain/runDetails';
 import { questionPlace } from '@/features/answer-chat/questionPlace';
 import type { Decision } from '@/features/quick-decision/RunDecision';
 import { WorkFacts } from '@/features/run-facts/WorkFacts';
+import { RunPullRequestFact } from '@/features/run-pull-request/RunPullRequestFact';
 import { RunPanelFrame } from '@/features/run-panel/RunPanelFrame';
 import { useRefusal, type RefusalWatch } from '@/features/sending/useRefusal';
 import { useSending } from '@/features/sending/useSending';
@@ -16,6 +17,7 @@ import { CancelOpenedRun } from './CancelOpenedRun';
 import { OpenedRunEffort } from './OpenedRunEffort';
 import { OpenedRunHead } from './OpenedRunHead';
 import { RunQuestion } from './RunQuestion';
+import { useRequestDecision } from './useRequestDecision';
 
 type OpenedTab = Extract<DetailTab, 'chat' | 'overview' | 'effort'>;
 
@@ -87,7 +89,12 @@ function TabContent({ run, steps, active, watch }: TabContentProps) {
   const { readAgain } = useOrchestratorRunsStore();
   const { question } = run;
   if (active === 'effort') return <OpenedRunEffort run={run} steps={steps} />;
-  if (active === 'overview' || !question) return <WorkFacts tags={run.tags} branch={branchOf(run)} sessionId={steps.at(-1)?.id ?? null} />;
+  if (active === 'overview' || !question)
+    return (
+      <WorkFacts tags={run.tags} branch={branchOf(run)} sessionId={steps.at(-1)?.id ?? null}>
+        {run.pull_request && <RunPullRequestFact pullRequest={run.pull_request} />}
+      </WorkFacts>
+    );
   const onAnswer = async ({ session_id, id }: OpenQuestion, text: string) => {
     try {
       await watch(questionPlace({ session_id, id }), 'The answer was not sent', () => answer(session_id, id, text));
@@ -105,6 +112,7 @@ function FoundRun({ load: { run, steps }, tab, onTabChange, level, actions }: Om
   const active = tabs.find(({ id }) => id === tab)?.id ?? 'overview';
   const refusals = useRefusal(run.id);
   const approval = useApproval(run, run.approval, refusals);
+  const request = useRequestDecision(run, refusals);
   const headActions = (
     <>
       <CancelOpenedRun key={run.id} run={run} />
@@ -119,7 +127,7 @@ function FoundRun({ load: { run, steps }, tab, onTabChange, level, actions }: Om
       active={active}
       onTabChange={onTabChange}
       fills={active === 'chat'}
-      decision={approval ?? questionDecision(run, refusals, active, () => onTabChange('chat'))}>
+      decision={approval ?? request ?? questionDecision(run, refusals, active, () => onTabChange('chat'))}>
       <TabContent run={run} steps={steps} active={active} watch={refusals.watch} />
     </RunPanelFrame>
   );

@@ -38,6 +38,18 @@ const listedRun: fc.Arbitrary<ListedRun> = fc.record({
   stage: fc.constantFrom(...RUN_STAGES),
   skipped_stages: fc.subarray(['checks', 'agent_review'] as const),
   approval: maybe(fc.record({ session_id: fc.uuid() })),
+  pull_request: maybe(
+    fc.record({
+      commit: fc.constant('a'.repeat(40)),
+      number: maybe(fc.nat()),
+      url: fc.constant(null),
+      state: fc.constantFrom(null, 'open' as const),
+      judgement: maybe(fc.record({ verdict: fc.constantFrom('waiting', 'passed', 'broken') })),
+      problem: fc.constantFrom(null, 'unreachable'),
+      message: fc.constant(null),
+      question: fc.constantFrom(null, 'broken' as const, 'signed_out' as const),
+    }),
+  ),
   question: maybe(fc.record({ session_id: fc.uuid(), id: fc.nat(), prompt: fc.string({ minLength: 1 }) })),
   usage: fc.record({ input_tokens: fc.nat(), output_tokens: fc.nat() }),
   created_at: instant,

@@ -12,6 +12,7 @@ from nightdokk.adapters.sqlite.sessions import SESSION_COLUMNS, row_to_session
 from nightdokk.core.models import InputRequestedPayload, TruncatedPayload
 from nightdokk.core.ports import RunRecords, TokenCounts
 from nightdokk.core.run_query import RunQuery
+from nightdokk.core.run_requests import RunPullRequest
 from nightdokk.core.run_stages import RunFacts
 
 _HEADS = """
@@ -44,6 +45,13 @@ _STEPS = f"""
        OR orchestrator_run_id IN (SELECT value FROM json_each(:ids))
     ORDER BY rowid
 """  # noqa: S608
+
+_PULL_REQUESTS = """
+    SELECT c.run_id, q.wanted_commit AS "commit", q.number, q.url, NULLIF(q.state, 'none') AS state,
+        q.judgement_json AS judgement, q.read_at, q.problem, q.problem_message AS message
+    FROM run_copies AS c LEFT JOIN run_pull_requests AS q ON q.run_id = c.run_id
+    WHERE c.run_id IN (SELECT value FROM json_each(:ids))
+"""
 
 _USAGE = """
     SELECT session_id, SUM(input_tokens), SUM(output_tokens),
@@ -78,6 +86,16 @@ def _facts(conn: sqlite3.Connection, workflows: list[str]) -> dict[UUID, RunFact
         for row in conn.execute(FACTS, {"ids": json.dumps(workflows)})
     }
     return {UUID(run_id): found.get(run_id, RunFacts(head=None)) for run_id in workflows}
+
+
+def _pull_requests(conn: sqlite3.Connection, ids: str) -> dict[UUID, RunPullRequest]:
+    found: dict[UUID, RunPullRequest] = {}
+    for row in conn.execute(_PULL_REQUESTS, {"ids": ids}):
+        values = dict(row)
+        run_id, judged = UUID(str(values.pop("run_id"))), values["judgement"]
+        values["judgement"] = None if judged is None else json.loads(str(judged))
+        found[run_id] = RunPullRequest.model_validate_json(json.dumps(values))
+    return found
 
 
 @contextmanager
@@ -126,6 +144,7 @@ def _records(conn: sqlite3.Connection, ids: list[str]) -> RunRecords:
         workflows=runs,
         facts=_facts(conn, [str(run.id) for run in runs]),
         questions=_questions(conn, [str(s.id) for s in sessions]),
+        pull_requests=_pull_requests(conn, listed),
         models={session_id: tuple(names) for session_id, names in models.items()},
         tags={run_id: tuple(names) for run_id, names in tags.items()},
         usage={

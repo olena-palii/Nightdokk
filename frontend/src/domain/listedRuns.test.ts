@@ -11,6 +11,7 @@ const base: ListedRun = {
   skipped_stages: [],
   reason: null,
   approval: null,
+  pull_request: null,
   question: null,
   usage: { input_tokens: 10, output_tokens: 5 },
   created_at: '2026-12-01T08:00:00Z',

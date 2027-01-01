@@ -130,6 +130,12 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ session_id: sessionId }),
     }),
+  answerChecks: (runId: string, commit: string, choice: 'skip' | 'again') =>
+    request<Post<'/api/runs/{run_id}/checks/skip'>>(`/api/runs/${encodeURIComponent(runId)}/checks/${choice}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ commit }),
+    }),
   cancelRun: (runId: string) =>
     request<Post<'/api/runs/{run_id}/cancel'>>(`/api/runs/${encodeURIComponent(runId)}/cancel`, { method: 'POST' }),
   runResources: (runId: string, signal: AbortSignal) =>

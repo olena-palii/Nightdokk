@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import Literal
 from uuid import UUID
 
 from nightdokk.core.pull_request_checks import Judgement
@@ -16,3 +17,5 @@ class Published:
     published_at: datetime
     judgement: Judgement | None
     read_at: datetime | None
+    recheck: Literal["wanted", "reopening"] | None
+    was_rerun: bool

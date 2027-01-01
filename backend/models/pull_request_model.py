@@ -16,6 +16,7 @@ class Protection(StrEnum):
     CLOSES_AFTER_CANCEL = "a cancelled run is looked at until its pull request is closed"
     TRIES_AGAIN = "what failed is tried again"
     KNOWS_THE_COMMIT = "what the checks said counts only for the commit they ran on"
+    MARKS_ITS_CLOSE = "a close that only starts the checks again is marked before it is made"
     KEEPS_READING = "an open pull request is read as long as its run goes on"
 
 
@@ -46,6 +47,9 @@ class State(NamedTuple):
     read: Read | None = None
     verdict: str = "none"
     checked_again: bool = False
+    recheck: str = "none"
+    may_ask: bool = True
+    closed_by_owner: bool = False
     failures: int = 0
     restarts: int = 0
     owner_acts: int = 1
@@ -69,11 +73,14 @@ class Model:
         yield from self.by_itself(s)
         if s.restarts:
             restarted = s._replace(step="idle", found="none", read=None, restarts=s.restarts - 1)
+            if s.recheck in {"closed", "opened"}:
+                restarted = restarted._replace(recheck="closing")
             yield Step("Nightdokk restarts", restarted)
 
     def _run(self, s: State) -> Iterator[Step]:
         if s.run == "working" and s.wanted < 2:
-            handed = s._replace(run="waiting", wanted=s.wanted + 1)
+            recheck = "none" if s.recheck == "wanted" else s.recheck
+            handed = s._replace(run="waiting", wanted=s.wanted + 1, recheck=recheck)
             if self.has(Protection.KNOWS_THE_COMMIT):
                 handed = handed._replace(verdict="none")
             yield Step("the agent hands over a commit", handed)
@@ -92,6 +99,9 @@ class Model:
             passed = s.passed if s.branch_is_foreign else s.passed | {s.branch}
             yield Step("the checks pass", s._replace(checks="passed", passed=passed))
             yield Step("a check fails", s._replace(checks="failed"))
+            if s.may_ask and s.run == "waiting" and s.saved_commit == s.wanted:
+                again = s._replace(recheck="wanted", may_ask=False)
+                yield Step("no check comes, and you press Check again", again)
         yield from self._publisher(s)
         yield from self._reader(s)
 
@@ -102,6 +112,10 @@ class Model:
                 failed = s._replace(read=None, failures=s.failures - 1)
                 yield Step("the reader fails", failed)
             return
+        is_marked = s.recheck in {"closing", "closed", "opened"}
+        if is_marked or (s.recheck == "wanted" and s.run in GOES_ON and s.saved == "open"):
+            yield from self._starts_again(s)
+            return
         is_listed = s.run in GOES_ON and s.saved == "open" and s.saved_commit == s.wanted
         if not is_listed or (s.run == "shown" and not self.has(Protection.KEEPS_READING)):
             return
@@ -110,8 +124,28 @@ class Model:
             read = Read(s.wanted, s.pull_request, checks)
             yield Step("the reader reads the pull request", s._replace(read=read))
 
+    def _starts_again(self, s: State) -> Iterator[Step]:
+        if s.pull_request == "merged" or (s.recheck == "wanted" and s.pull_request == "closed"):
+            ended = s._replace(saved=s.pull_request, recheck="none")
+            yield Step("the reader sees how it ended", ended)
+        elif s.recheck == "wanted":
+            if self.has(Protection.MARKS_ITS_CLOSE):
+                yield Step("it marks its own close", s._replace(recheck="closing"))
+            else:
+                closed = s._replace(pull_request="closed", recheck="closing")
+                yield Step("it closes the pull request without a mark", closed)
+                yield Step("it stops after the close", closed._replace(recheck="none"))
+        elif s.recheck == "closing" and s.pull_request == "open":
+            closed = s._replace(pull_request="closed", recheck="closed")
+            yield Step("it closes the pull request to start the checks", closed)
+        elif s.pull_request == "closed":
+            opened = s._replace(pull_request="open", recheck="opened", checks="none")
+            yield Step("it opens the pull request again", opened)
+        else:
+            yield Step("it saves that the checks start again", s._replace(recheck="none"))
+
     def _judged(self, s: State, read: Read) -> State:
-        done = s._replace(read=None)
+        done = s._replace(read=None, recheck="none")
         if s.saved != "open":
             return done
         if read.commit != s.wanted and self.has(Protection.KNOWS_THE_COMMIT):
@@ -127,7 +161,8 @@ class Model:
             return
         done = s._replace(owner_acts=0)
         if s.pull_request == "open":
-            yield Step("you close the pull request", done._replace(pull_request="closed"))
+            closed = done._replace(pull_request="closed", closed_by_owner=True)
+            yield Step("you close the pull request", closed)
             yield Step("you merge the pull request", done._replace(pull_request="merged"))
         if s.branch and not s.branch_is_foreign:
             pushed = done._replace(branch_is_foreign=True, checks="none")
@@ -138,7 +173,7 @@ class Model:
         yield Step("a stranger uses the same branch name", done._replace(stranger=True))
 
     def _has_work(self, s: State) -> bool:
-        if s.gave_up or s.settled or s.saved in ENDED:
+        if s.gave_up or s.settled or s.saved in ENDED or s.recheck not in {"none", "wanted"}:
             return False
         if s.run == "cancelled":
             return self.has(Protection.CLOSES_AFTER_CANCEL)
@@ -219,6 +254,8 @@ def broken_guarantees(s: State) -> Iterator[str]:
         yield "a run opened two pull requests"
     if s.foreign_was_lost:
         yield "a commit of the owner was replaced"
+    if s.run in GOES_ON and s.saved == "closed" and not s.closed_by_owner:
+        yield "a run is cancelled although nobody closed its pull request"
     if s.run == "shown" and s.wanted not in s.passed:
         yield "you are shown a commit whose checks never passed"
 

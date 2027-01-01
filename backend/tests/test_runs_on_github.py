@@ -5,16 +5,24 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 from fake_github import FakeGitHub
 from nightdokk.adapters.project_copies import GitProjectCopies
 from nightdokk.adapters.push import GitPush
-from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository
+from nightdokk.adapters.sqlite.catalog import SqliteNodeRepository, SqliteProjectRepository
 from nightdokk.adapters.sqlite.database import Database
+from nightdokk.adapters.sqlite.runs import SqliteRunRepository
+from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
+from nightdokk.adapters.sqlite.usage import SqliteTokenUsageRepository
 from nightdokk.app.check_logs import read_check_log
+from nightdokk.app.node_watch import Heartbeat, NodeWatch
+from nightdokk.app.runs import RunService
 from nightdokk.core.models import OrchestratorRun, OrchestratorRunState, Session
 from nightdokk.core.pull_request_checks import CheckOutcome, CheckResult, PullRequestState
 from nightdokk.core.pull_requests import BranchPush, IsStopped, ProjectCopy, RemoteProblem, Remotes
+from nightdokk.core.runs import WorkflowRun
 from nightdokk.features.pull_requests.feature import build
 from nightdokk.features.request_checks import feature as request_checks
 from nightdokk.features.request_checks.service import RequestChecks
@@ -62,6 +70,8 @@ class World:
     bare: Path
     owners: Path
     move_clock: Callable[[timedelta], None]
+    client: TestClient
+    records: RunService
 
     def tick(self) -> None:
         for each in (*self.node.copies.beside, *self.node.on_github.beside, *self.request_checks):
@@ -92,6 +102,24 @@ class World:
             head=self.pushed(), has_conflict=False, checks=(check,)
         )
 
+    def shown(self) -> WorkflowRun:
+        run = self.records.get_run(self.run().id)
+        assert isinstance(run, WorkflowRun)
+        return run
+
+    def question(self) -> str | None:
+        request = self.shown().pull_request
+        return None if request is None else request.question
+
+    def finish_work(self) -> None:
+        self.settle()
+        self.work("feat: one")
+        self.settle()
+
+    def press(self, choice: str, commit: str | None = None) -> int:
+        path = f"/api/runs/{self.run().id}/checks/{choice}"
+        return self.client.post(path, json={"commit": commit or self.pushed()}).status_code
+
     def pushed(self) -> str:
         return git(self.bare, "rev-parse", f"refs/heads/nightdokk/{self.run().id}")
 
@@ -118,12 +146,20 @@ def world(lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_pa
     node.on_github = build(database, remotes, clock)
     direct = start_direct_run(base, stored_session, node, WORK)
     node.run = direct.run
+    app = FastAPI()
+    app.include_router(request_checks.router(database))
+    runs = RunService(
+        SqliteRunRepository(database),
+        SqliteSessionRepository(database),
+        SqliteTokenUsageRepository(database),
+        NodeWatch(node, Heartbeat(SqliteNodeRepository(database), session.node_id, node, clock)),
+    )
 
     def move_clock(time: timedelta) -> None:
         clock.offset += time
 
     reading = request_checks.build(database, remotes, node.artifacts, clock)
-    return World(direct, node, github, reading, bare, owners, move_clock)
+    return World(direct, node, github, reading, bare, owners, move_clock, TestClient(app), runs)
 
 
 def test_a_run_waits_for_github_goes_back_and_ends_with_its_merge(world: World) -> None:
@@ -213,3 +249,114 @@ def test_a_run_waits_in_the_queue_with_the_reason_until_github_answers(world: Wo
     world.github.fails_before = lambda _: False
     world.later(minutes=1)
     assert world.run().state == State.RUNNING
+
+
+def test_broken_checks_start_again_once_and_then_the_run_asks(world: World) -> None:
+    world.finish_work()
+    world.checks(CheckOutcome.BROKEN)
+    world.later(seconds=30)
+    assert (world.github.reruns, world.question()) == (1, None)
+
+    world.later(seconds=30)
+    assert (world.github.reruns, world.question()) == (1, "broken")
+    shown = world.shown()
+    assert (shown.state, shown.stage, shown.approval) == ("waiting_input", "checks", None)
+    assert world.run().state == State.RUNNING
+
+    assert world.press("again") == 200
+    world.checks(CheckOutcome.PASSED)
+    world.settle()
+    assert (world.github.reruns, world.question()) == (2, None)
+    world.later(seconds=30)
+    shown = world.shown()
+    assert (shown.state, shown.stage) == ("waiting_input", "review")
+    assert "checks" not in shown.skipped_stages
+    assert shown.pull_request is not None
+    assert shown.pull_request.judgement is not None
+    assert (shown.pull_request.judgement.passed, shown.pull_request.judgement.total) == (1, 1)
+
+
+def test_continuing_without_checks_counts_for_this_commit_and_never_looks_passed(
+    world: World,
+) -> None:
+    world.finish_work()
+    world.github.reading = world.github.reading.validated_copy(head=world.pushed())
+    world.later(minutes=16)
+    assert world.question() == "no_checks"
+
+    assert world.press("skip", "b" * 40) == 409
+    assert world.question() == "no_checks"
+    assert world.press("skip") == 200
+    world.settle()
+    shown = world.shown()
+    assert (shown.state, shown.stage, world.question()) == ("waiting_input", "review", None)
+    assert "checks" in shown.skipped_stages
+
+    world.checks(CheckOutcome.FAILED)
+    world.later(minutes=5)
+    assert world.run().state == State.RUNNING
+    world.work("fix: two")
+    world.settle()
+    world.github.reading = world.github.reading.validated_copy(head=world.pushed(), checks=())
+    world.later(minutes=16)
+    assert world.question() == "no_checks"
+
+
+@pytest.mark.parametrize("stops_at", ["", "close", "reopen"])
+@pytest.mark.parametrize("lost", ["", "close", "reopen"])
+def test_checks_that_never_came_start_with_a_close_that_does_not_cancel_the_run(
+    world: World, stops_at: str, lost: str
+) -> None:
+    world.finish_work()
+    world.github.can_rerun = False
+    world.github.reading = world.github.reading.validated_copy(head=world.pushed())
+    world.later(minutes=16)
+    world.github.fails_before = lambda call: call == stops_at
+    world.github.loses_answer = lambda call: call == lost
+    assert world.press("again") == 200
+    world.settle()
+    world.github.fails_before = lambda _: False
+    world.github.loses_answer = lambda _: False
+    world.later(minutes=1)
+
+    states = [each.state for made in world.github.requests.values() for each in made]
+    assert states == [PullRequestState.OPEN]
+    assert world.run().state == State.RUNNING
+    assert world.question() is None
+
+
+def test_a_missing_sign_in_asks_and_the_run_goes_on_after_it(world: World) -> None:
+    world.finish_work()
+    world.github.problem = RemoteProblem.SIGNED_OUT
+    world.github.fails_before = lambda call: call == "read"
+    world.later(seconds=30)
+    assert world.question() == "signed_out"
+    assert world.press("skip") == 409
+
+    world.github.fails_before = lambda _: False
+    world.checks(CheckOutcome.PASSED)
+    world.later(minutes=1)
+    assert world.question() is None
+    assert world.run().state == State.WAITING_INPUT
+
+
+@pytest.mark.parametrize("call", ["read", "close", "reopen"])
+def test_a_cancel_while_the_checks_start_again_still_closes_the_pull_request(
+    world: World, call: str
+) -> None:
+    world.finish_work()
+    world.github.can_rerun = False
+    world.github.reading = world.github.reading.validated_copy(head=world.pushed())
+    world.later(minutes=16)
+    assert world.press("again") == 200
+
+    def cancels(reached: str) -> bool:
+        if reached == call and world.run().state != State.CANCELLED:
+            world.direct.runner.cancel(world.run().id)
+        return False
+
+    world.github.fails_before = cancels
+    world.settle()
+
+    states = [each.state for made in world.github.requests.values() for each in made]
+    assert (world.run().state, states) == (State.CANCELLED, [PullRequestState.CLOSED])

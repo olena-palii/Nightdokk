@@ -91,6 +91,17 @@ class _Changed(BaseModel):
     merged_at: str | None = None
 
 
+class _ActionRun(BaseModel):
+    id: int
+    conclusion: str | None
+
+
+class _ActionRuns(BaseModel):
+    runs: Annotated[list[_ActionRun], Field(alias="workflow_runs")]
+
+
+_RERUN = {"failure", "cancelled", "timed_out", "startup_failure"}
+_RUNS = TypeAdapter(_ActionRuns)
 _JOB = re.compile(r"/job/(\d+)")
 _ANSWER = TypeAdapter(_Answer)
 _CHANGED = TypeAdapter(_Changed)
@@ -169,9 +180,33 @@ class GitHubCli:
     def close(
         self, repository: GitHubRepository, number: int, is_stopped: IsStopped
     ) -> PullRequest:
+        return self._set_state(repository, number, "closed", is_stopped)
+
+    def reopen(
+        self, repository: GitHubRepository, number: int, is_stopped: IsStopped
+    ) -> PullRequest:
+        return self._set_state(repository, number, "open", is_stopped)
+
+    def _set_state(
+        self, repository: GitHubRepository, number: int, state: str, is_stopped: IsStopped
+    ) -> PullRequest:
         path = f"repos/{repository.owner}/{repository.name}/pulls/{number}"
-        said = self._api(is_stopped, "--method", "PATCH", path, "-f", "state=closed")
+        said = self._api(is_stopped, "--method", "PATCH", path, "-f", f"state={state}")
         return _pull_request(_read(_CHANGED, said))
+
+    def rerun(self, repository: GitHubRepository, commit: str, is_stopped: IsStopped) -> bool:
+        path = f"repos/{repository.owner}/{repository.name}/actions/runs"
+        said = self._api(is_stopped, f"{path}?head_sha={commit}&per_page=100")
+        ended = [run for run in _read(_RUNS, said).runs if run.conclusion in _RERUN]
+        for run in ended:
+            how = "rerun" if run.conclusion == "startup_failure" else "rerun-failed-jobs"
+            try:
+                self._api(is_stopped, "--method", "POST", f"{path}/{run.id}/{how}")
+            except RemoteError as exc:
+                if exc.problem != RemoteProblem.REFUSED:
+                    raise
+                return False
+        return bool(ended)
 
     def log(self, repository: GitHubRepository, url: str, is_stopped: IsStopped) -> str:
         job = _JOB.search(url)

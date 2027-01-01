@@ -23,7 +23,8 @@ class SqlitePullRequestRepository:
                 """
                 INSERT INTO run_pull_requests (run_id, wanted_commit) VALUES (?, ?)
                 ON CONFLICT (run_id) DO UPDATE
-                SET wanted_commit = excluded.wanted_commit, problem = NULL, problem_message = NULL
+                SET wanted_commit = excluded.wanted_commit, problem = NULL, problem_message = NULL,
+                    recheck = CASE WHEN recheck = 'reopening' THEN recheck END
                 WHERE wanted_commit <> excluded.wanted_commit
                 """,
                 (str(run_id), commit),
@@ -38,6 +39,7 @@ class SqlitePullRequestRepository:
                 JOIN orchestrator_runs AS r ON r.id = q.run_id
                 JOIN projects AS p ON p.id = r.project_id
                 WHERE (q.state IS NULL OR q.state = 'open')
+                  AND q.recheck IS NOT 'reopening'
                   AND (
                     r.state = 'cancelled'
                     OR (

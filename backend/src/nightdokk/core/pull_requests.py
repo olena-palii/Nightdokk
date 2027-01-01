@@ -76,6 +76,12 @@ class GitHubPort(Protocol):
         self, repository: GitHubRepository, number: int, is_stopped: IsStopped
     ) -> PullRequest: ...
 
+    def reopen(
+        self, repository: GitHubRepository, number: int, is_stopped: IsStopped
+    ) -> PullRequest: ...
+
+    def rerun(self, repository: GitHubRepository, commit: str, is_stopped: IsStopped) -> bool: ...
+
 
 @dataclass(frozen=True)
 class BranchPush:

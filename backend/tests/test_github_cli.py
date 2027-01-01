@@ -136,3 +136,37 @@ def test_every_form_of_an_address_on_github_is_read(remote: str) -> None:
 )
 def test_an_address_elsewhere_is_not_on_github(remote: str | None) -> None:
     assert github_repository(remote) is None
+
+
+def _runs(*conclusions: str | None) -> Completed:
+    listed = [{"id": 5 + index, "conclusion": each} for index, each in enumerate(conclusions)]
+    return Completed(0, json.dumps({"workflow_runs": listed}), "")
+
+
+def test_only_the_runs_that_did_not_pass_start_again() -> None:
+    done = Completed(0, "", "")
+    gh = Gh(_runs("success", "failure", None, "startup_failure"), done, done)
+
+    assert GitHubCli(gh).rerun(REPOSITORY, "a" * 40, lambda: False)
+
+    assert [command[-1] for command in gh.commands] == [
+        f"repos/someone/project/actions/runs?head_sha={'a' * 40}&per_page=100",
+        "repos/someone/project/actions/runs/6/rerun-failed-jobs",
+        "repos/someone/project/actions/runs/8/rerun",
+    ]
+
+
+def test_runs_that_cannot_start_again_are_told() -> None:
+    refused = Completed(1, "", "gh: This workflow run cannot be retried (HTTP 422)")
+
+    assert not GitHubCli(Gh(_runs())).rerun(REPOSITORY, "a" * 40, lambda: False)
+    assert not GitHubCli(Gh(_runs("failure"), refused)).rerun(REPOSITORY, "a" * 40, lambda: False)
+
+
+def test_a_closed_pull_request_is_opened_again() -> None:
+    gh = Gh(Completed(0, json.dumps(CHANGED), ""))
+
+    opened = GitHubCli(gh).reopen(REPOSITORY, 12, lambda: False)
+
+    assert opened.state == PullRequestState.OPEN
+    assert gh.commands[0][-3:] == ("repos/someone/project/pulls/12", "-f", "state=open")

@@ -34,8 +34,23 @@ export interface OpenApproval {
   session_id: string;
 }
 
+export type RequestQuestion =
+  'broken' | 'no_checks' | 'silent' | 'other_head' | 'signed_out' | 'no_right' | 'refused' | 'branch_moved' | 'no_github' | 'elsewhere';
+
+export interface RunPullRequest {
+  commit: string | null;
+  number: number | null;
+  url: string | null;
+  state: 'open' | 'closed' | 'merged' | null;
+  judgement: { verdict: string; checks?: readonly string[]; passed?: number; total?: number } | null;
+  problem: string | null;
+  message: string | null;
+  question: RequestQuestion | null;
+}
+
 export interface ListedRun {
   approval: OpenApproval | null;
+  pull_request: RunPullRequest | null;
   question: OpenQuestion | null;
   stage: RunStageId;
   skipped_stages: readonly RunStageId[];

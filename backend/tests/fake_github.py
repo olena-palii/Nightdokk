@@ -25,6 +25,8 @@ class FakeGitHub:
         )
     )
     reads: int = 0
+    reruns: int = 0
+    can_rerun: bool = True
     logs: dict[str, str] = field(default_factory=dict[str, str])
 
     def _reach(self, call: str) -> None:
@@ -77,6 +79,19 @@ class FakeGitHub:
         closed = self.end(number, PullRequestState.CLOSED)
         self._answer("close")
         return closed
+
+    def reopen(
+        self, repository: GitHubRepository, number: int, is_stopped: IsStopped
+    ) -> PullRequest:
+        self._reach("reopen")
+        opened = self.end(number, PullRequestState.OPEN)
+        self._answer("reopen")
+        return opened
+
+    def rerun(self, repository: GitHubRepository, commit: str, is_stopped: IsStopped) -> bool:
+        self._reach("rerun")
+        self.reruns += 1
+        return self.can_rerun
 
     def end(self, number: int, state: PullRequestState) -> PullRequest:
         for made in self.requests.values():

@@ -317,3 +317,70 @@ describe('an opened run', () => {
     expect(screen.getAllByRole('note', { name: 'Connection' }).at(-1)).toHaveTextContent('This is the last state it sent.');
   });
 });
+
+describe('a run with a pull request', () => {
+  const commit = 'c'.repeat(40);
+  const pullRequest = {
+    commit,
+    number: 281,
+    url: 'https://github.com/someone/project/pull/281',
+    state: 'open',
+    judgement: { verdict: 'waiting', checks: ['a', 'b', 'c'], passed: 5, total: 8 },
+    problem: null,
+    message: null,
+    question: null,
+  };
+  const waits = { stage: 'checks', approval: null, pull_request: pullRequest };
+  const asks = {
+    ...waits,
+    state: 'waiting_input',
+    pull_request: { ...pullRequest, judgement: { verdict: 'no_checks' }, question: 'no_checks' },
+  };
+  const decision = () => screen.getByRole('region', { name: 'Decision' });
+
+  it('links it, and shows how many checks passed while it waits', async () => {
+    runs = [run('dddddddd-4', 'Show the backup time', waits)];
+    await open('#/agents/orchestrators/dddddddd-4/overview');
+    expect(screen.getByRole('link', { name: 'Pull request #281 on GitHub' })).toHaveAttribute('href', pullRequest.url);
+    expect(screen.getByText('Waiting for the checks on GitHub: 5 of 8 passed')).toBeVisible();
+    expect(screen.getByText('5 passed')).toBeVisible();
+    expect(screen.getByText('3 pending')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Check again' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['Continue without checks', 'skip'],
+    ['Check again', 'again'],
+  ])('sends "%s" for the commit that the page shows', async (name, choice) => {
+    const answer = vi.spyOn(api, 'answerChecks').mockImplementation(() => {
+      change('dddddddd-4', { ...waits, state: 'running' });
+      return Promise.resolve({ commit });
+    });
+    runs = [run('dddddddd-4', 'Show the backup time', asks)];
+    await open('#/agents/requests/dddddddd-4/overview');
+    expect(decision()).toHaveTextContent('GitHub started no checks. Continue without them?');
+    expect(screen.getByRole('button', { name: 'Stop the run' })).toBeEnabled();
+    await press(name);
+    expect(answer).toHaveBeenCalledExactlyOnceWith('dddddddd-4', commit, choice);
+    expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+  });
+
+  it('is ready for you without an Approve, and can check again only what was not checked', async () => {
+    const ready = { ...waits, state: 'waiting_input', stage: 'review', skipped_stages: ['checks', 'agent_review'] };
+    runs = [run('dddddddd-4', 'Show the backup time', ready), run('eeeeeeee-5', 'Green', { ...ready, skipped_stages: ['agent_review'] })];
+    await open('#/agents/ready/dddddddd-4/overview');
+    expect(decision()).toHaveTextContent('Pull request #281 waits for your review. Merge it on GitHub');
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    await press('Green');
+    expect(screen.queryByRole('button', { name: 'Check again' })).not.toBeInTheDocument();
+  });
+
+  it('says why an answer was refused', async () => {
+    vi.spyOn(api, 'answerChecks').mockRejectedValue(new Error('The run moved on'));
+    runs = [run('dddddddd-4', 'Show the backup time', asks)];
+    await open('#/agents/requests/dddddddd-4/overview');
+    await press('Check again');
+    expect(decision()).toHaveTextContent('The answer was not sent: The run moved on');
+  });
+});
