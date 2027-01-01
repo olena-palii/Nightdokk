@@ -94,6 +94,8 @@ test('a function, a method or a test without a partner fails the check', (t) => 
     [NEW_LOCK, 'waitForTurn', 'wait', 'wait_for_turn'],
     [NEW_LOCK, '#release', '#free', 'Lock._release'],
     [NEW_TEST, 'it ends', 'it stops', 'test_it_ends'],
+    [NEW_TEST, "'it ends', () => {}", "'it ends'", 'test_it_ends'],
+    [NEW_TEST, "'it ends', ", "'it ends', { skip: true }, ", 'test_it_ends'],
     [NEW_TEST, "test('it ends'", "test.skip('it ends'", 'test_it_ends'],
   ];
   for (const [file, from, to, name] of cases) {
@@ -111,6 +113,23 @@ test('a method may become a function, but not when two classes have a method of 
   const second = { ...asFunction, [LOCK]: `${asFunction[LOCK]}class Turns:\n    def take_if_free(self) -> None: ...\n` };
   second[NEW_LOCK] += 'export class Turns {}\n';
   assert.deepEqual(list(t, second, LINES).open, ['Lock.take_if_free', 'Turns.take_if_free']);
+});
+
+test('a constant and a function with the same spelling need a partner each', (t) => {
+  const source = 'backend/src/nightdokk/core/hosts.py';
+  const target = 'server/src/core/hosts.ts';
+  const python = 'ALL_HOSTS = 1\ndef all_hosts() -> None: ...\nclass Claude:\n    ai_host = 1\n';
+  const open = (typescript) =>
+    list(t, { [source]: python, [target]: `class Claude { aiHost = 1 }\n${typescript}\n` }, [`HASH(${source}) | moved to ${target}`]).open;
+  assert.deepEqual(open('const ALL_HOSTS = 1;\nfunction allHosts() {}'), []);
+  assert.deepEqual(open('function allHosts() {}'), ['ALL_HOSTS']);
+  assert.deepEqual(open('const allHosts = 1;'), ['ALL_HOSTS', 'all_hosts']);
+  assert.deepEqual(
+    open('const ALL_HOSTS = 1;\nconst allHosts = () => {};\n').concat(
+      list(t, { [source]: python, [target]: 'class Claude {}' }, [`HASH(${source}) | moved to ${target}`]).open,
+    ),
+    ['ALL_HOSTS', 'all_hosts', 'Claude.ai_host'],
+  );
 });
 
 test('a target that does not exist fails the check', (t) => {
@@ -189,21 +208,24 @@ test('routes, settings and background jobs need a partner', (t) => {
     'const limit = process.env.NIGHTDOKK_LIMIT;',
     'run({ keepDatabase: retention.run }, [new KeepAwake()]);',
   ];
-  const line = [`HASH(${source}) | moved to ${target}`];
+  const line = [`HASH(${source}) | moved to ${target}`, '  job KeepAwake', '  job keep_database'];
   const open = (lines) => list(t, { [source]: python, [target]: `${names}${lines.join('\n')}\n}\n` }, line).open;
   assert.deepEqual(open(rest), []);
+  const withoutLines = list(t, { [source]: python, [target]: `${names}${rest.join('\n')}\n}\n` }, line.slice(0, 1));
+  assert.deepEqual(withoutLines.open, ['job KeepAwake', 'job keep_database']);
   assert.deepEqual(open([]), ['POST /api/runs/{run_id}/cancel', 'GET /api/runs', 'NIGHTDOKK_LIMIT', 'job KeepAwake', 'job keep_database']);
 });
 
 test('tables, columns, checks, indexes and the rows of a new database need a partner', (t) => {
-  const table = 'CREATE TABLE settings (id INTEGER PRIMARY KEY CHECK (id IN (1)), backup INTEGER);\n';
+  const table = 'CREATE TABLE settings (id INTEGER PRIMARY KEY CHECK (id IN (1)), backup INTEGER UNIQUE);\n';
   const index = 'CREATE INDEX by_backup ON settings (backup);\n';
   const row = 'INSERT INTO settings VALUES (1, 1);\n';
   const python = { [SCHEMA]: table + index, 'backend/src/nightdokk/features/settings/migrations/1_settings.sql': table + index + row };
   const open = (start) => list(t, { ...python, [START]: start }, [`HASH(${SCHEMA}) | moved to ${START}`]).open;
   assert.deepEqual(open(table + index + row), []);
-  assert.deepEqual(open(table.replace(' CHECK (id IN (1))', '').replace('backup', 'copies')), [
+  assert.deepEqual(open(table.replace(' CHECK (id IN (1))', '').replace(' UNIQUE', '').replace('backup', 'copies')), [
     'settings.backup',
+    'settings UNIQUE (backup)',
     'settings CHECK (id IN (1))',
     'settings index by_backup',
     'settings starts with {"id": 1, "backup": 1}',

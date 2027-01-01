@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROUTE_METHODS = ("get", "post", "put", "delete", "patch")
 SETTING = re.compile(r"NIGHTDOKK_[A-Z_]+")
-NOT_LISTED = ("__init__", "__all__", "_logger")
+NOT_LISTED = ("__init__", "__all__", "_logger", "model_config")
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 CHECK = re.compile(r"\bCHECK\s*\(", re.IGNORECASE)
 
@@ -49,15 +49,25 @@ def own_statements(nodes: Iterable[ast.AST]) -> Iterator[ast.stmt]:
             yield from own_statements(ast.iter_child_nodes(node))
 
 
-def definitions(body: list[ast.stmt], owner: str = "") -> Iterator[Entry]:
+def is_constant(node: ast.stmt, owner: ast.ClassDef | None) -> bool:
+    if owner is None:
+        return True
+    return isinstance(node, ast.Assign) and not any(
+        "Enum" in last_name(base) for base in owner.bases
+    )
+
+
+def definitions(body: list[ast.stmt], inside: ast.ClassDef | None = None) -> Iterator[Entry]:
+    owner = f"{inside.name}." if inside else ""
     for node in own_statements(body):
         if isinstance(node, FUNCTIONS) and node.name not in NOT_LISTED:
             yield "function", f"{owner}{node.name}"
         elif isinstance(node, ast.ClassDef):
             yield "class", f"{owner}{node.name}"
-            yield from definitions(node.body, f"{owner}{node.name}.")
-        elif not owner:
-            yield from (("constant", name) for name in assigned(node) if name not in NOT_LISTED)
+            yield from definitions(node.body, node)
+        elif is_constant(node, inside):
+            names = [name for name in assigned(node) if name not in NOT_LISTED]
+            yield from (("constant", f"{owner}{name}") for name in names)
 
 
 def tests(tree: ast.Module) -> Iterator[Entry]:
@@ -144,6 +154,11 @@ def read_tables(connection: sqlite3.Connection) -> Iterator[Entry]:
         yield "database", table
         for column in connection.execute("SELECT name FROM pragma_table_info(?)", (table,)):
             yield "database", f"{table}.{column[0]}"
+        unique = "SELECT name, origin FROM pragma_index_list(?) WHERE origin != 'c'"
+        for index, origin in connection.execute(unique, (table,)).fetchall():
+            columns = connection.execute("SELECT name FROM pragma_index_info(?)", (index,))
+            word = "PRIMARY KEY" if origin == "pk" else "UNIQUE"
+            yield "database", f"{table} {word} ({', '.join(name for (name,) in columns)})"
         for check in CHECK.finditer(sql):
             condition = sql[check.end() - 1 : closing_bracket(sql, check.end() - 1)]
             yield "database", f"{table} CHECK {' '.join(condition.split())}"

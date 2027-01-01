@@ -490,7 +490,7 @@ Today's violations are in [`scripts/test-hygiene/allowed.txt`](../scripts/test-h
 
 ## The move to TypeScript
 
-The backend moves from Python to `server/`. `npm run moved` reads the Python code each time and finds its functions, methods, classes, constants, tests, routes, background jobs, `NIGHTDOKK_*` settings and the database: tables, columns, `CHECK`, indexes and the rows that a new database starts with. Each of them is open until a file in `server/moved/` says where it went. The script, the folder and this section are deleted together with the Python server.
+The backend moves from Python to `server/`. `npm run moved` reads the Python code each time and finds its functions, methods, classes, constants of files and classes, tests, routes, background jobs, `NIGHTDOKK_*` settings and the database: tables, columns, `CHECK`, `UNIQUE`, primary keys, indexes and the rows that a new database starts with. Each of them is open until a file in `server/moved/` says where it went. The script, the folder and this section are deleted together with the Python server.
 
 | Command | Shows |
 |---|---|
@@ -514,11 +514,12 @@ backend/src/nightdokk/adapters/git.py | stays
 - **Same name.** A name needs no line of its own when a named file has it in TypeScript spelling: `turn_if_free` is `turnIfFree`, `_MAX_WAIT` is `MAX_WAIT` or `maxWait`. A method is looked for in the class, type or function with the name of its class. It may also be a function of the file if no other class in the Python file has a method of that name.
 - **Tests.** A test counts when a test with the same words exists: `test_it_ends` is `it('it ends')`. A skipped test does not count.
 - **Routes.** Write the whole path where the route is declared, such as `/api/runs/{run_id}`.
+- **Jobs.** Each background job needs its own indented line, such as `job recover`, because names like `node` appear in many places.
 - **Exceptions.** Each has an indented line. "Left out" for a class covers its methods, "replaced by" and "moved to" do not. The whole Python file can be left out too, with a reason.
 - **Parts.** "Parts moved to" counts only the names below it. The others stay open for another pull request.
 - **Hash.** It belongs to the Python file that was carried over. When that file changes, the check fails until the change is carried over and the hash is renewed.
 
-An `__init__` has no entry, because it goes with its class. The script only finds what has no partner. Whether the partner does the same is the question of the skill [`completeness-review`](../.claude/skills/completeness-review/SKILL.md). `npm run check:moved -- --all` also fails while anything is open.
+An `__init__`, a field and a member of an enum have no entry, because they go with their class. The script only finds what has no partner. Whether the partner does the same is the question of the skill [`completeness-review`](../.claude/skills/completeness-review/SKILL.md). `npm run check:moved -- --all` also fails while anything is open.
 
 ## Test speed
 

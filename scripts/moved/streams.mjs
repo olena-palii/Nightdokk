@@ -1,7 +1,7 @@
 const SOURCE = 'backend/src/nightdokk/';
 const TESTS = 'backend/tests/';
 
-const RUN_MODULES = 'orchestrator_runner|queue_gate|run_starts|runs|run_profiles|check_logs';
+const RUN_MODULES = 'orchestrator_runner|queue_gate|run_starts|runs|run_profiles|check_logs|run_remarks|repeated_looks';
 const PODMAN_AND_GIT = 'podman\\w*|git|github|vcs|push|egress_proxy|host|disk_space|code_repository|remote_errors';
 
 const PLAN = [
@@ -23,17 +23,17 @@ const PLAN = [
   [
     'D',
     `adapters/(${PODMAN_AND_GIT})`,
-    'test_podman_.*|test_safe_git|test_vcs_.*|test_git_push|test_session_files|test_saved_log|test_abandoned_networks|test_agy_web_tools|test_disk_space|test_egress_(proxy|sandbox)|test_github_cli|test_process_groups|test_stream_archive|json_lines|leftovers|test_leftovers',
+    'test_podman_.*|test_safe_git|test_vcs_.*|test_git_push|test_session_files|test_abandoned_networks|test_agy_web_tools|test_disk_space|test_egress_(proxy|sandbox)|test_github_.*|test_project_copies|test_process_groups|test_stream_archive|json_lines|leftovers|test_leftovers',
   ],
   [
     'R',
-    `app/(${RUN_MODULES})|features/pull_requests/.*`,
-    'test_orchestrator_runner|test_queue_holds|test_run_capacity|test_signed_out_queue|test_stage_loops|test_pull_requests|test_approvals|test_cancel_run|test_continued_work|test_run_launch|test_run_returns|test_unreadable_profiles|test_workflow_step_orders|fake_github',
+    `app/(${RUN_MODULES})|features/(pull_requests|request_\\w+|run_copies)/.*`,
+    'test_orchestrator_runner|test_queue_holds|test_run_capacity|test_signed_out_queue|test_stage_loops|test_pull_requests|test_approvals|test_continued_work|test_run_launch|test_run_returns|test_unreadable_profiles|test_workflow_step_orders|test_comments|fake_github',
   ],
   [
     'E',
     'app/.*',
-    'test_cancel.*|test_session_.*|test_turn_recovery|test_saved_endings|test_log_reader.*|test_leftover_logs|test_reconciler|test_container.*|test_limit.*|test_lost_connection|test_retention|test_branches|test_connections|test_forbidden_commits|test_keep_awake|test_node_heartbeat|test_overloads|test_sign_ins|test_stall_orders|test_start_without_podman|test_unsaved_failed_starts|session_world|turns',
+    'test_cancel.*|test_session_.*|test_turn_recovery|test_saved_(endings|log)|test_log_reader.*|test_leftover_logs|test_reconciler|test_container.*|test_limit.*|test_lost_connection|test_retention|test_branches|test_connections|test_forbidden_commits|test_keep_awake|test_node_heartbeat|test_overloads|test_sign_ins|test_stall_orders|test_start_without_podman|test_unsaved_failed_starts|session_world|turns',
   ],
   [
     'S',

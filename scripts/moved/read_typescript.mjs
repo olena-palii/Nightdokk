@@ -30,6 +30,9 @@ function calleeNames(ts, node) {
 
 const nameOf = (node) => (node.name?.text ?? '').replace(/^[#_]+/, '');
 
+const isFunctionName = (ts, node) =>
+  (!ts.isVariableDeclaration(node) && !ts.isPropertyDeclaration(node)) || (!!node.initializer && ts.isFunctionLike(node.initializer));
+
 const isFunctionValue = (ts, node) =>
   (ts.isPropertyAssignment(node) || ts.isVariableDeclaration(node)) && !!node.initializer && ts.isFunctionLike(node.initializer);
 
@@ -51,13 +54,16 @@ function membersOf(ts, node) {
   return collect(ts, node, isNamedFunction, true);
 }
 
-function readNames(ts, source) {
+function readDeclarations(ts, source) {
   const declared = source.statements.flatMap((statement) =>
     ts.isVariableStatement(statement) ? [...statement.declarationList.declarations] : [statement],
   );
   return declared
     .filter((node) => nameOf(node) !== '')
-    .flatMap((node) => [nameOf(node), ...membersOf(ts, node).map((member) => `${nameOf(node)}.${nameOf(member)}`)]);
+    .flatMap((node) => [
+      { name: nameOf(node), node },
+      ...membersOf(ts, node).map((member) => ({ name: `${nameOf(node)}.${nameOf(member)}`, node: member })),
+    ]);
 }
 
 function readRoute(ts, node) {
@@ -71,18 +77,34 @@ function readRoute(ts, node) {
   return METHODS.has(method) && path?.startsWith('/') ? [routeOf(method, path)] : [];
 }
 
+function isRun(ts, { arguments: passed = [] }) {
+  const options = passed.filter(ts.isObjectLiteralExpression).flatMap(({ properties }) => [...properties]);
+  return passed.length > 1 && !options.some(({ name }) => NOT_RUN.has(name?.text));
+}
+
 export function readTypeScript(ts, file, text) {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
-  const facts = { names: new Set(readNames(ts, source)), tests: new Set(), routes: new Set(), texts: new Set(), wired: new Set() };
+  const declared = readDeclarations(ts, source);
+  const functions = declared.filter(({ node }) => isFunctionName(ts, node));
+  const namesOf = (found) => new Set(found.map(({ name }) => name));
+  const facts = {
+    names: namesOf(declared),
+    functions: namesOf(functions),
+    tests: new Set(),
+    routes: new Set(),
+    texts: new Set(),
+    wired: new Set(),
+  };
   const visit = (node) => {
     readRoute(ts, node).forEach((route) => facts.routes.add(route));
-    if (ts.isStringLiteralLike(node) || ts.isIdentifier(node)) facts.texts.add(node.text);
+    if (ts.isStringLiteralLike(node) || ts.isIdentifier(node) || ts.isTemplateHead(node)) facts.texts.add(node.text);
     if (ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) facts.wired.add(node.name.text);
+    if (ts.isSpreadElement(node) && ts.isIdentifier(node.expression)) facts.wired.add(node.expression.text);
     if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
       const callee = calleeNames(ts, node);
       if ((TESTS.has(callee[0]) || callee[0] === 'describe') && callee.some((name) => NOT_RUN.has(name))) return;
       if (callee.length > 0) facts.wired.add(callee.at(-1));
-      const title = TESTS.has(callee[0]) ? titleOf(ts, node.arguments?.[0]) : undefined;
+      const title = TESTS.has(callee[0]) && isRun(ts, node) ? titleOf(ts, node.arguments?.[0]) : undefined;
       if (title) facts.tests.add(wordsOf(title));
     }
     ts.forEachChild(node, visit);

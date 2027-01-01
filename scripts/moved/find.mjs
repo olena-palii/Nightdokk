@@ -44,17 +44,17 @@ export function spellings(name) {
 
 const ownerOf = (name) => /^(\w+)[. ]/.exec(name)?.[1];
 
+const bareName = (name) =>
+  name
+    .split('.')
+    .map((part) => spellings(part)[0])
+    .join('.');
+
 function pythonFacts(entries) {
   const named = (kinds) => entries.filter(({ kind }) => kinds.includes(kind)).map(({ name }) => name);
   return {
-    names: new Set(
-      named(['function', 'class', 'constant']).map((name) =>
-        name
-          .split('.')
-          .map((part) => spellings(part)[0])
-          .join('.'),
-      ),
-    ),
+    names: new Set(named(['function', 'class', 'constant']).map(bareName)),
+    functions: new Set(named(['function']).map(bareName)),
     tests: new Set(named(['test']).map(testWords)),
     routes: new Set(named(['route']).map(routeKey)),
     texts: new Set(named(['setting'])),
@@ -67,12 +67,16 @@ const testWords = (name) => wordsOf(name.replace(/^(test_|Test)/, '').replace(/_
 
 const routeKey = (name) => routeOf(...name.split(' '));
 
-function hasName(facts, name, owner) {
-  const [member, ...outer] = name.split('.').reverse();
+function hasName(names, name, spelled, owner) {
+  const outer = name.split('.').slice(0, -1);
   const owners = owner ? [owner] : outer.flatMap(spellings);
-  return spellings(member).some((spelled) =>
-    owners.length > 0 ? owners.some((each) => facts.names.has(`${each}.${spelled}`)) : facts.names.has(spelled),
-  );
+  return spelled.some((each) => (owners.length > 0 ? owners.some((known) => names.has(`${known}.${each}`)) : names.has(each)));
+}
+
+function hasSameName(facts, { kind, name, hasTwin }, owner) {
+  const spelled = spellings(name.split('.').at(-1));
+  if (!hasTwin) return hasName(facts.names, name, spelled, owner);
+  return kind === 'function' ? hasName(facts.functions, name, spelled, owner) : hasName(facts.names, name, spelled.slice(0, 1), owner);
 }
 
 const PARTNER = {
@@ -84,18 +88,20 @@ const PARTNER = {
   file: () => true,
 };
 
-const hasPartner = (facts, kind, name, owner) => (PARTNER[kind] ?? hasName)(facts, name, owner);
+const hasPartner = (facts, entry, owner) =>
+  PARTNER[entry.kind] ? PARTNER[entry.kind](facts, entry.name) : hasSameName(facts, entry, owner);
 
 function isSettled(block, entry, factsOf, isOnlyOne) {
   const own = block.names.get(entry.name)?.outcome;
   const owner = block.names.get(ownerOf(entry.name))?.outcome;
   if (block.outcome.kind === 'stays' || own?.kind === 'replaced') return true;
   if ([block.outcome, own, owner].some((outcome) => outcome?.kind === 'left out')) return true;
-  if (own?.kind === 'moved') return hasPartner(factsOf(own.targets[0]), entry.kind, own.name);
-  if (owner?.kind === 'moved' && hasPartner(factsOf(owner.targets[0]), entry.kind, entry.name, owner.name)) return true;
+  if (own?.kind === 'moved') return hasPartner(factsOf(own.targets[0]), { kind: entry.kind, name: own.name });
+  if (owner?.kind === 'moved' && hasPartner(factsOf(owner.targets[0]), entry, owner.name)) return true;
+  if (entry.kind === 'job' && !own) return false;
   return block.outcome.targets.some((target) => {
     const facts = factsOf(target);
-    return hasPartner(facts, entry.kind, entry.name) || (isOnlyOne(entry) && hasName(facts, entry.name.split('.').at(-1)));
+    return hasPartner(facts, entry) || (isOnlyOne(entry) && hasSameName(facts, { ...entry, name: entry.name.split('.').at(-1) }));
   });
 }
 
@@ -153,13 +159,20 @@ export function findMoved(root) {
 
   const entries = Object.entries(python).flatMap(([file, found]) => {
     const lastNames = found.map(({ name }) => name.split('.').at(-1));
+    const camel = (name) =>
+      name
+        .split('.')
+        .map((part) => spellings(part).at(-1))
+        .join('.');
+    const hasTwin = ({ name }) => found.some((other) => other.name !== name && camel(other.name) === camel(name));
     const isOnlyOne = ({ kind, name }) => kind === 'function' && lastNames.filter((each) => each === name.split('.').at(-1)).length === 1;
     const claims = sound.filter((block) => block.source === file);
-    return found.map((entry) => {
+    return found.map((each) => {
+      const entry = { ...each, hasTwin: hasTwin(each) };
       const claimed = claims.filter((block) => isClaimed(block, entry));
       const isOpen = !claimed.some((block) => isSettled(block, entry, factsOf, isOnlyOne));
       if (isOpen && claimed.length > 0) problems.push(`${claimed[0].at}: ${entry.name} of ${file} has no partner`);
-      return { file, ...entry, isOpen };
+      return { file, ...each, isOpen };
     });
   });
   return { entries, problems };
