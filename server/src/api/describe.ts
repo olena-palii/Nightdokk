@@ -62,6 +62,11 @@ const WHOLE_NUMBER = /^\s*[+-]?\d+\s*$/;
 export const numberFromText = <S extends z.ZodType>(schema: S) =>
   z.preprocess((value) => (typeof value === 'string' && WHOLE_NUMBER.test(value) ? Number(value) : value), schema);
 
+const ID_WITHOUT_DASHES = /^([0-9a-f]{8})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{12})$/i;
+
+export const idWithOrWithoutDashes = <S extends z.ZodType>(schema: S) =>
+  z.preprocess((value) => (typeof value === 'string' ? value.replace(ID_WITHOUT_DASHES, '$1-$2-$3-$4-$5') : value), schema);
+
 const YES_OR_NO = new Map([
   ...['1', 't', 'true', 'y', 'yes', 'on'].map((text) => [text, true] as const),
   ...['0', 'f', 'false', 'n', 'no', 'off'].map((text) => [text, false] as const),
