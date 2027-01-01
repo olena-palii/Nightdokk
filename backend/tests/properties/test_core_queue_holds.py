@@ -5,7 +5,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from nightdokk.core.models import LimitWindow, PausedLimitInfo, Recovery, Session
-from nightdokk.core.queue_holds import QueueHold, limit_hold, one_of_each
+from nightdokk.core.queue_holds import limit_hold
 from nightdokk.core.state_machine import SessionState
 
 NOW = datetime(2026, 12, 11, tzinfo=UTC)
@@ -87,26 +87,3 @@ def test_sessions_and_windows_of_another_provider_never_matter(
     own_sessions = [session for session in sessions if session.provider == "claude"]
     expected = limit_hold("claude", own_windows, own_sessions, NOW)
     assert limit_hold("claude", windows, sessions, NOW) == expected
-
-
-@given(
-    st.lists(
-        st.builds(
-            QueueHold,
-            kind=st.sampled_from(["disk_full", "image_missing", "usage_limit"]),
-            provider=st.none() | st.sampled_from(["claude", "codex"]),
-            message=st.text(),
-            until=st.none() | moments,
-        )
-    )
-)
-def test_each_problem_of_a_provider_is_kept_once_with_its_newest_details(
-    holds: list[QueueHold],
-) -> None:
-    kept = one_of_each(holds)
-    keys = [(hold.kind, hold.provider) for hold in kept]
-    assert len(set(keys)) == len(keys)
-    assert set(keys) == {(hold.kind, hold.provider) for hold in holds}
-    for hold in kept:
-        same = [one for one in holds if (one.kind, one.provider) == (hold.kind, hold.provider)]
-        assert hold == same[-1]

@@ -157,31 +157,24 @@ def test_a_new_run_waits_too_when_the_queue_is_empty(line: Line) -> None:
     assert len(line.node.launched) == 3
 
 
-def test_a_held_run_shows_its_reason_before_the_next_round(line: Line) -> None:
-    line.node.disk_full = True
+def test_only_a_pass_over_the_queue_changes_the_shown_reasons(line: Line) -> None:
     for run_id in line.working:
         line.print(run_id, "done")
     line.runner.tick()
-    _use_up(line, "claude")
+    line.node.disk_full = True
 
-    line.start()
+    waiting = [line.start()]
+    assert line.states(waiting) == [State.QUEUED]
+    assert line.holds() == []
+    line.runner.tick()
     assert line.holds() == [("disk_full", None, None)]
 
-    line.start(parsed(OTHER))
-    reset = NOW + timedelta(hours=1, minutes=1)
-    assert line.holds() == [("disk_full", None, None), ("usage_limit", "claude", reset)]
-
-
-def test_a_later_reset_replaces_the_shown_one(line: Line) -> None:
-    line.print(line.working[0], "done")
+    line.node.disk_full = False
+    waiting.append(line.start())
+    assert line.holds() == [("disk_full", None, None)]
     line.runner.tick()
-    _use_up(line, "codex", hours=1)
-    line.start()
-    _use_up(line, "codex", hours=2)
-
-    line.start()
-
-    assert line.holds() == [("usage_limit", "codex", NOW + timedelta(hours=2, minutes=1))]
+    assert line.holds() == []
+    assert line.states(waiting) == [State.RUNNING] * 2
 
 
 def test_a_queued_run_waits_when_the_time_of_a_paused_run_comes_during_a_round(line: Line) -> None:

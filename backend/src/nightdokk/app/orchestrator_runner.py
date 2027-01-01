@@ -40,7 +40,7 @@ from nightdokk.core.ports import (
     ProjectRepositoryPort,
     SnapshotRepositoryPort,
 )
-from nightdokk.core.queue_holds import QueueHold, one_of_each
+from nightdokk.core.queue_holds import QueueHold
 from nightdokk.core.run_capacity import free_places
 from nightdokk.core.run_stages import (
     MAX_WORK_ROUNDS,
@@ -154,20 +154,14 @@ class OrchestratorRunner:
         with self._lock, self._sessions.starts.starting():
             line_is_empty = not self._runs.list_queued_runs()
             self._runs.create_run(run, tags)
-            may_start = self._free_places() > 0 and not self._is_held(spec)
-            if not (may_start and line_is_empty) or self._has_paused_run():
+            may_start = line_is_empty and self._free_places() > 0 and not self._has_paused_run()
+            if not may_start or QueueRound(self._gate).is_held(spec):
                 return run
             try:
                 return self._launch(run, spec, self._first_start(run, spec))
             except _START_ERRORS as exc:
                 self._fail_unstarted(run, exc)
                 raise
-
-    def _is_held(self, spec: OrchestratorSpec) -> bool:
-        round_ = QueueRound(self._gate)
-        is_held = round_.is_held(spec)
-        self.queue_holds = one_of_each((*self.queue_holds, *round_.holds))
-        return is_held
 
     def _has_paused_run(self) -> bool:
         states = (run.state for run in self._runs.list_running_runs())
@@ -215,7 +209,7 @@ class OrchestratorRunner:
         try:
             self._launch_queued(round_)
         finally:
-            self.queue_holds = one_of_each(round_.holds)
+            self.queue_holds = tuple(dict.fromkeys(round_.holds))
 
     def _launch_queued(self, round_: QueueRound) -> None:
         queued, free = self._runs.list_queued_runs(), self._free_places()

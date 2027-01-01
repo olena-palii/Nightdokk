@@ -20,10 +20,6 @@ class RunQueue(DomainModel):
     holds: tuple[QueueHold, ...]
 
 
-def one_of_each(holds: Iterable[QueueHold]) -> tuple[QueueHold, ...]:
-    return tuple({(hold.kind, hold.provider): hold for hold in holds}.values())
-
-
 def _waits_to_continue(session: Session, now: datetime) -> bool:
     paused = session.paused_limit
     is_limited = session.recovery.limit_reset is not None
