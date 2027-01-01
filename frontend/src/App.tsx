@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { sessionAddress, sessionAt, sessionDetailTab } from '@/domain/sessionAddress';
 import { agentsRoute, formatRoute, INBOX_ROUTE, parseRoute, sessionsRoute, type AgentTab, type PrototypeRoute } from '@/domain/route';
 import { listedTab, shownState } from '@/domain/listedRuns';
@@ -28,6 +28,7 @@ import { useApiRemoteAccess } from '@/hooks/useApiRemoteAccess';
 import { useApiRunDetails } from '@/hooks/useApiRunDetails';
 import { useApiRunResources } from '@/hooks/useApiRunResources';
 import { useApiRuns } from '@/hooks/useApiRuns';
+import { useApiSessionFiles } from '@/hooks/useApiSessionFiles';
 import { useApiSessionLog } from '@/hooks/useApiSessionLog';
 import { useApiSessions } from '@/hooks/useApiSessions';
 import { useApiUpdates } from '@/hooks/useApiUpdates';
@@ -40,6 +41,7 @@ import { provideOrchestratorRuns, type OrchestratorRunsStore } from '@/store/orc
 import { provideRemoteAccess } from '@/store/remoteAccess';
 import { provideRunDetails } from '@/store/runDetails';
 import { provideRunResources } from '@/store/runResources';
+import { provideSessionFiles } from '@/store/sessionFiles';
 import { provideSessionLog } from '@/store/sessionLog';
 import { provideSessions } from '@/store/sessions';
 import { provideUpdates } from '@/store/updates';
@@ -218,6 +220,10 @@ function showsUpdate(hash: string) {
   return route.page === 'settings' && route.section === 'update';
 }
 
+function WithSessionFiles({ shown, children }: { shown: boolean; children: ReactNode }) {
+  return provideSessionFiles(useApiSessionFiles(shown))(children);
+}
+
 const PAGES = {
   settings: ProductSettings,
   agents: ProductAgents,
@@ -348,7 +354,11 @@ export function App() {
           return {
             id: open.page,
             className: MAIN_CLASSES[name],
-            content: <Page hash={open.address} shown={open.page === place.page} history={history} />,
+            content: (
+              <WithSessionFiles shown={open.page === place.page}>
+                <Page hash={open.address} shown={open.page === place.page} history={history} />
+              </WithSessionFiles>
+            ),
           };
         })}
       />
