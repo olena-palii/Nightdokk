@@ -1,7 +1,7 @@
 import json
 from typing import Literal
 
-from pydantic import AwareDatetime, BaseModel, Field, ValidationError
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError
 
 from nightdokk.core.models import LimitWindowKind
 from nightdokk.core.provider_limits import LimitQuestion, LimitReading
@@ -26,28 +26,32 @@ _OPTIONS = (
 )
 
 
-class _Window(BaseModel):
+class _Strict(BaseModel):
+    model_config = ConfigDict(strict=True)
+
+
+class _Window(_Strict):
     utilization: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     resets_at: AwareDatetime | None = None
 
 
-class _Windows(BaseModel):
+class _Windows(_Strict):
     five_hour: _Window | None = None
     seven_day: _Window | None = None
 
 
-class _Usage(BaseModel):
+class _Usage(_Strict):
     rate_limits_available: bool
     rate_limits: _Windows | None = None
 
 
-class _Reply(BaseModel):
+class _Reply(_Strict):
     subtype: str
     request_id: str
     response: _Usage | None = None
 
 
-class _Answer(BaseModel):
+class _Answer(_Strict):
     type: Literal["control_response"]
     response: _Reply
 

@@ -58,13 +58,17 @@ def test_the_reply_to_the_greeting_and_notices_are_skipped() -> None:
     assert QUESTION.read_answer(json.dumps({"id": ASKED["id"]})) is None
 
 
-def test_windows_without_a_length_are_told_apart_by_their_place() -> None:
-    windows = {"primary": _window(10, None), "secondary": _window(20, None)}
-    assert QUESTION.read_answer(_answer({**windows, "planType": "plus"})) == (
-        LimitReading("5h", 90, RESET),
-        LimitReading("7d", 80, RESET),
-    )
-    assert QUESTION.read_answer(_answer({**windows, "planType": "free"})) == ()
+def test_a_window_without_a_length_is_not_guessed() -> None:
+    windows = {"primary": _window(10, None), "secondary": _window(20, 10080)}
+    assert QUESTION.read_answer(_answer(windows)) == (LimitReading("7d", 80, RESET),)
+
+
+@pytest.mark.parametrize(
+    "change", [{"usedPercent": "10"}, {"usedPercent": True}, {"usedPercent": -1}, {"resetsAt": "x"}]
+)
+def test_a_window_that_looks_different_is_no_answer(change: dict[str, object]) -> None:
+    window = {"usedPercent": 10, "windowDurationMins": 300, "resetsAt": 1_784_000_000, **change}
+    assert QUESTION.read_answer(_answer({"primary": window})) is None
 
 
 def test_a_window_of_another_length_is_left_out() -> None:

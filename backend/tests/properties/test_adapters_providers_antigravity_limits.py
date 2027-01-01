@@ -22,18 +22,13 @@ json_values = st.recursive(
 )
 
 
-def _bucket(
-    window: str | None, left: float | None, reset: datetime = RESET, name: str = "gemini-pool"
-) -> dict[str, object]:
-    return {
-        "id": name,
-        "window": window,
-        "remaining_fraction": left,
-        "reset_time": reset.isoformat(),
-    }
+def _bucket(window: object, left: object, reset: datetime = RESET, **other: object) -> object:
+    name = f"gemini-{window}"
+    times = {"remaining_fraction": left, "reset_time": reset.isoformat()}
+    return {"id": name, "name": "Limit Remaining", "window": window, **times, **other}
 
 
-def _answer(*buckets: dict[str, object], status: str = "SUCCESS") -> str:
+def _answer(*buckets: object, status: str = "SUCCESS") -> str:
     groups = [{"name": "Models", "buckets": [bucket]} for bucket in buckets]
     return json.dumps({"status": status, "command": {"name": "usage", "data": {"groups": groups}}})
 
@@ -54,11 +49,27 @@ def test_other_output_is_never_taken_for_an_answer(line: str) -> None:
     assert QUESTION.read_answer(line) is None
 
 
-def test_only_the_models_that_agents_use_count() -> None:
-    other = _bucket("5h", 0.1, name="3p-pool")
-    assert QUESTION.read_answer(_answer(other, _bucket("5h", 0.5))) == (
-        LimitReading("5h", 50, RESET),
+def test_only_the_common_limits_of_the_default_model_count() -> None:
+    line = _answer(
+        _bucket("5h", 0.5),
+        _bucket("weekly", 0.25, id="gemini-argon-wtu-weekly"),
+        _bucket("5h", 0.1, id="3p-5h"),
+        {"id": "future", "window": {}, "remaining_fraction": "unknown"},
+        _bucket("weekly", 0.1, disabled=True),
     )
+    assert QUESTION.read_answer(line) == (LimitReading("5h", 50, RESET),)
+
+
+@pytest.mark.parametrize(
+    "bucket",
+    [
+        *(_bucket("5h", left) for left in (None, "0.5", True, 1.01, -0.1)),
+        _bucket("weekly", 0.5, id="gemini-5h"),
+        _bucket("5h", 0.5, reset_time="tomorrow"),
+    ],
+)
+def test_a_limit_that_looks_different_is_no_answer(bucket: object) -> None:
+    assert QUESTION.read_answer(_answer(bucket)) is None
 
 
 def test_a_window_that_has_not_started_has_no_reset() -> None:
@@ -69,7 +80,7 @@ def test_a_window_that_has_not_started_has_no_reset() -> None:
 def test_an_account_without_these_limits_gives_an_empty_answer() -> None:
     signed_out = "Error: Please sign in to view account usage. Launch the CLI without arguments."
     assert QUESTION.read_answer(signed_out) == ()
-    assert QUESTION.read_answer(_answer(_bucket(None, 1), _bucket("5h", None))) == ()
+    assert QUESTION.read_answer(_answer({"id": "gemini-a", "remaining_fraction": 1})) == ()
 
 
 def _without_buckets(description: str | None) -> str:
