@@ -204,14 +204,13 @@ def test_a_usage_limit_waits_for_the_connection_too(lifecycle: Lifecycle) -> Non
     assert execution.launched[-1].command[-1] == "Continue the previous task."
 
 
-@pytest.mark.parametrize("line", ["broken", "signed out"])
 def test_a_refusal_right_after_a_break_fails_and_is_never_tried_again(
-    lifecycle: Lifecycle, line: str
+    lifecycle: Lifecycle,
 ) -> None:
     service, session, execution, clock, _ = lifecycle
     service.start(session, "hello")
     _connections(service).broke_at = NOW + timedelta(days=1)
-    assert _read(lifecycle, "id", "reconnecting", line).state is SessionState.FAILED
+    assert _read(lifecycle, "id", "reconnecting", "broken").state is SessionState.FAILED
     for _ in range(3):
         clock.offset += timedelta(hours=1)
         LimitScheduler(service, clock).tick()

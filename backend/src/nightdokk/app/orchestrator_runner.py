@@ -1,7 +1,7 @@
 import hashlib
 import logging
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import partial
 from threading import RLock
 from uuid import UUID, uuid4
@@ -100,6 +100,7 @@ class _WorkStart:
     source_ref: str
     source: CloneSource | SharedWorkspace | None
     needs_graphics: bool = False
+    session_id: UUID = field(default_factory=uuid4)
 
 
 def _lost_remark(last: Session, returns: Sequence[RunReturn]) -> ReturnReason | None:
@@ -227,12 +228,13 @@ class OrchestratorRunner:
         for run in queued:
             try:
                 profile = read_profile(self._snapshots, run)
-                if round_.is_held(profile.provider):
+                start = self._first_start(run, profile)
+                if round_.is_held(profile.provider, start.session_id):
                     continue
                 if not self._execution.is_available():
                     round_.holds.clear()
                     break
-                self._launch(run, profile, self._first_start(run, profile))
+                self._launch(run, profile, start)
             except _START_ERRORS as exc:
                 self._fail_unstarted(run, exc)
                 continue
@@ -268,10 +270,9 @@ class OrchestratorRunner:
         self, run: OrchestratorRun, profile: RunProfile, start: _WorkStart
     ) -> OrchestratorRun:
         step_id = run.current_step_id or WORK_STEP
-        identifier = uuid4()
         now = self._clock.now()
         session = Session(
-            id=identifier,
+            id=start.session_id,
             node_id=run.node_id,
             project_id=run.project_id,
             snapshot_id=run.snapshot_id,
@@ -408,6 +409,8 @@ class OrchestratorRunner:
     def _start_lost_work(self, run: OrchestratorRun) -> OrchestratorRun:
         try:
             profile = read_profile(self._snapshots, run)
+            if not self._sessions.sign_ins.may_start(profile.provider, None):
+                return self._state(run, OrchestratorRunState.QUEUED, run.current_step_id)
             return self._launch(run, profile, self._first_start(run, profile))
         except _START_ERRORS as exc:
             self._fail_unstarted(run, exc)

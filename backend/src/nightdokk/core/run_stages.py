@@ -135,6 +135,7 @@ ALLOWED_RUN_TRANSITIONS: dict[OrchestratorRunState, frozenset[OrchestratorRunSta
     ),
     OrchestratorRunState.RUNNING: frozenset(
         {
+            OrchestratorRunState.QUEUED,
             OrchestratorRunState.RUNNING,
             OrchestratorRunState.WAITING_INPUT,
             OrchestratorRunState.PAUSED_LIMIT,

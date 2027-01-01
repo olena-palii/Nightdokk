@@ -10,7 +10,14 @@ RESET_MARGIN = timedelta(minutes=1)
 
 
 class QueueHold(DomainModel):
-    kind: Literal["disk_full", "disk_unchecked", "image_missing", "image_unchecked", "usage_limit"]
+    kind: Literal[
+        "disk_full",
+        "disk_unchecked",
+        "image_missing",
+        "image_unchecked",
+        "usage_limit",
+        "signed_out",
+    ]
     provider: str | None = None
     message: str
     until: AwareDatetime | None = None

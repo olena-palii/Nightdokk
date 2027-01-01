@@ -23,6 +23,7 @@ class Protection(StrEnum):
     CANCELLED_TRY_ENDS = "the next work may try when a paused try is cancelled"
     EVERY_SIGN_OUT_WAITS = "every session that meets a sign-out waits for a sign-in"
     WAITING_MAY_TRY = "a waiting session can be the try"
+    ONE_MOMENT = "all that allows a try is read and the try is saved at one moment"
 
 
 class Agent(NamedTuple):
@@ -67,6 +68,8 @@ class State(NamedTuple):
     pauses: int = 0
     sessions: int = 0
     held_mark: str = ""
+    resting: int = 0
+    has_looked: bool = False
 
 
 class Step(NamedTuple):
@@ -108,6 +111,7 @@ class Model:
         yield from self._single(s)
         yield from self._agents(s)
         yield from self._cancelled_try(s)
+        yield from self._time(s)
         yield from self._sign_ins(s)
         yield from self._second_reader(s)
         yield from self._crash(s)
@@ -122,17 +126,25 @@ class Model:
             return
         if len(s.agents) >= PLACES:
             return
+        if s.has_looked:
+            looked = s._replace(has_looked=False)
+            yield Step("a queued run starts on what was read", self._decided(looked, "queue"))
+            return
         if s.paused_try:
-            if self._may_start(s._replace(is_trying=False)):
+            if not s.resting and self._may_start(s._replace(is_trying=False)):
                 yield Step("the paused try may go on", self._decided(s, "waiting"))
             return
-        if not self._may_start(s):
-            return
+        if self._may_start(s):
+            yield from self._first_work(s)
+
+    def _first_work(self, s: State) -> Iterator[Step]:
         if s.waiting:
             if s.stored.works or self.has(Protection.WAITING_MAY_TRY):
                 yield Step("a waiting session may start", self._decided(s, "waiting"))
-        elif s.queue:
+        elif s.queue and self.has(Protection.ONE_MOMENT):
             yield Step("a queued run may start", self._decided(s, "queue"))
+        elif s.queue:
+            yield Step("the queue reads what allows a start", s._replace(has_looked=True))
 
     def _may_start(self, s: State) -> bool:
         if s.stored.works:
@@ -148,6 +160,8 @@ class Model:
             problem = "held work started without a sign-in"
         elif not s.truth.works and others:
             problem = "two tries ran at once"
+        elif not s.truth.works and work == "queue" and s.waiting:
+            problem = "a queued run tried before a waiting session"
         s = s._replace(starting=work, problem=problem, paused_try=False)
         s = s._replace(starts_as_try=not s.truth.works)
         is_try = not s.stored.works and self.has(Protection.TRY_SAVED_FIRST)
@@ -196,7 +210,7 @@ class Model:
             yield Step("an agent ends and shows nothing", ended)
             if s.pauses:
                 paused = rest._replace(
-                    waiting=s.waiting + 1,
+                    resting=s.resting + 1,
                     pauses=s.pauses - 1,
                     paused_try=agent.is_try or s.paused_try,
                 )
@@ -204,10 +218,19 @@ class Model:
 
     def _cancelled_try(self, s: State) -> Iterator[Step]:
         if s.paused_try:
-            gone = s._replace(paused_try=False, waiting=s.waiting - 1, sessions=s.sessions - 1)
+            gone = s._replace(paused_try=False, sessions=s.sessions - 1)
+            if s.resting:
+                gone = gone._replace(resting=s.resting - 1)
+            else:
+                gone = gone._replace(waiting=s.waiting - 1)
             if self.has(Protection.CANCELLED_TRY_ENDS):
                 gone = self._try_over(gone)
             yield Step("the paused try is cancelled", gone)
+
+    def _time(self, s: State) -> Iterator[Step]:
+        if s.resting:
+            due = s._replace(resting=s.resting - 1, waiting=s.waiting + 1)
+            yield Step("time passes, and a paused session may continue", due)
 
     def _second_reader(self, s: State) -> Iterator[Step]:
         if self.has(Protection.MARKS_IN_ORDER):
@@ -287,7 +310,7 @@ class Model:
         if not s.crashes:
             return
         stopped = s._replace(crashes=s.crashes - 1, starting="", unsaved=None, unsaved_try=False)
-        stopped = stopped._replace(starts_as_try=False, held_mark="")
+        stopped = stopped._replace(starts_as_try=False, held_mark="", has_looked=False)
         if s.starting == "queue":
             stopped = self._try_over(stopped)
         elif s.starting == "waiting":
@@ -299,12 +322,16 @@ class Model:
             yield Step("Nightdokk restarts after it took the mark", stopped._replace(mark=False))
 
 
+def _sessions(s: State) -> int:
+    return s.queue + s.waiting + s.resting + len(s.agents)
+
+
 def broken_guarantees(s: State) -> Iterator[str]:
     if s.problem:
         yield s.problem
     if len(s.agents) + bool(s.starting) > PLACES:
         yield "more agents run than there are places"
-    if s.queue + s.waiting + len(s.agents) != s.sessions:
+    if _sessions(s) != s.sessions:
         yield "a session is lost"
     settled = not (s.starting or s.unsaved)
     if settled and (s.stored.start, s.stored.works) != (s.truth.start, s.truth.works):
@@ -322,7 +349,7 @@ class _Edge(NamedTuple):
 
 
 def explore(model: Model, start: State) -> Explored:
-    start = start._replace(sessions=start.queue + start.waiting + len(start.agents))
+    start = start._replace(sessions=_sessions(start))
     before: dict[State, list[_Edge]] = {start: []}
     broken: dict[str, State] = {}
     waiting = deque([start])
@@ -358,7 +385,7 @@ def _stuck(before: dict[State, list[_Edge]]) -> Iterator[tuple[str, State]]:
 
 
 def _can_finish(before: dict[State, list[_Edge]], *, with_you: bool) -> set[State]:
-    waiting = [state for state in before if not (state.queue or state.waiting)]
+    waiting = [state for state in before if not (state.queue or state.waiting or state.resting)]
     reached = set(waiting)
     while waiting:
         for edge in before[waiting.pop()]:

@@ -257,7 +257,7 @@ class StopKind(StrEnum):
 
 
 class ResumeProblem(DomainModel):
-    kind: Literal["node_unavailable", "no_connection", "retrying"]
+    kind: Literal["node_unavailable", "no_connection", "signed_out", "retrying"]
     error: str
 
 

@@ -25,9 +25,12 @@ from nightdokk.core.models import (
 )
 from nightdokk.core.ports import RunRecords, TokenCounts
 from nightdokk.core.run_stages import RunStage, skipped_stages, stage
+from nightdokk.core.sign_ins import SignedOutReason
 from nightdokk.core.state_machine import TERMINAL_STATES, WORKING_STATES, SessionState
 
-PauseReason = UsageLimitReason | NodeUnavailableReason | NoConnectionReason | RetryingReason
+PauseReason = (
+    UsageLimitReason | NodeUnavailableReason | NoConnectionReason | SignedOutReason | RetryingReason
+)
 SessionReason = Annotated[
     SessionFailedReason | CancellingReason | PauseReason, Field(discriminator="kind")
 ]
@@ -135,6 +138,8 @@ def _pause_reason(session: Session) -> PauseReason | None:
         return UsageLimitReason(resume_at=resume_at)
     if problem.kind == "node_unavailable":
         return NodeUnavailableReason()
+    if problem.kind == "signed_out":
+        return SignedOutReason(provider=session.provider)
     return RetryingReason(resume_at=resume_at, error=problem.error)
 
 
