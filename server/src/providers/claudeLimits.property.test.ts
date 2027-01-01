@@ -1,11 +1,16 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { ExpectedError } from '../core/errors.ts';
 import { claudeLimitQuestion } from './claudeLimits.ts';
 
 const QUESTION = claudeLimitQuestion('claude');
 const ASKED = JSON.parse(QUESTION.input_lines.join('')) as { request_id: string; request: unknown };
 
-const moment = fc.date({ min: new Date('2020-01-01'), max: new Date('2100-01-01'), noInvalidDate: true });
+const date = fc.date({ min: new Date('2020-01-01'), max: new Date('2100-01-01'), noInvalidDate: true });
+const moment = fc.tuple(date, fc.nat(999)).map(([read, microseconds]) => ({
+  printed: `${read.toISOString().slice(0, -1)}${String(microseconds).padStart(3, '0')}+00:00`,
+  read: read.toISOString(),
+}));
 const answer = (rateLimits: unknown, reply: object = {}): string => {
   const response = { rate_limits_available: rateLimits !== null, rate_limits: rateLimits };
   const fields = { subtype: 'success', request_id: ASKED.request_id, response };
@@ -18,13 +23,13 @@ describe("Claude's limits", () => {
     fc.assert(
       fc.property(used, moment, fc.integer({ min: 0, max: 100 }), fc.option(moment), (fiveHours, resets, week, later) => {
         const line = answer({
-          five_hour: { utilization: fiveHours, resets_at: resets.toISOString() },
-          seven_day: { utilization: week, resets_at: later?.toISOString() ?? null },
+          five_hour: { utilization: fiveHours, resets_at: resets.printed },
+          seven_day: { utilization: week, resets_at: later?.printed ?? null },
           seven_day_opus: null,
         });
         expect(QUESTION.readAnswer(line)).toEqual([
-          { window_kind: '5h', remaining_pct: Math.max(0, 100 - fiveHours), resets_at: resets.toISOString() },
-          { window_kind: '7d', remaining_pct: 100 - week, resets_at: later?.toISOString() ?? null },
+          { window_kind: '5h', remaining_pct: Math.max(0, 100 - fiveHours), resets_at: resets.read },
+          { window_kind: '7d', remaining_pct: 100 - week, resets_at: later?.read ?? null },
         ]);
       }),
     );
@@ -47,6 +52,7 @@ describe("Claude's limits", () => {
     'limits that could not be read are a failure, not an empty answer: %o',
     (reply) => {
       expect(() => QUESTION.readAnswer(answer(null, reply))).toThrow('Claude could not read its usage limits: {');
+      expect(() => QUESTION.readAnswer(answer(null, reply))).toThrow(ExpectedError);
     },
   );
 
@@ -76,7 +82,7 @@ describe("Claude's limits", () => {
     '2027-01-01T12:00Z',
     '2027-01-01T13:00:00+0100',
     '2027-01-01T12:00:00,000000+00:00',
-  ])('reads a reset time in every form that Python takes: %s', (resetsAt) => {
+  ])('reads a reset time in the other ISO forms that Python takes: %s', (resetsAt) => {
     const line = answer({ five_hour: { utilization: 10, resets_at: resetsAt } });
     expect(QUESTION.readAnswer(line)).toEqual([{ window_kind: '5h', remaining_pct: 90, resets_at: '2027-01-01T12:00:00.000Z' }]);
   });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ExpectedError } from '../core/errors.ts';
 import type { LimitQuestion, LimitReading } from '../core/providers.ts';
 import { Time } from '../core/time.ts';
 import type { LimitWindowKind } from '../core/usage.ts';
@@ -63,7 +64,7 @@ function readAnswer(line: string): readonly LimitReading[] | null {
   const usage = reply.response;
   if (usage?.rate_limits_available === false) return [];
   const windows = usage?.rate_limits;
-  if (!windows) throw new Error(`Claude could not read its usage limits: ${line.trim()}`);
+  if (!windows) throw new ExpectedError(`Claude could not read its usage limits: ${line.trim()}`);
   return [...reading('5h', windows.five_hour), ...reading('7d', windows.seven_day)];
 }
 

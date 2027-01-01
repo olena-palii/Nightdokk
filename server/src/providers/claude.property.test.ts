@@ -96,6 +96,7 @@ const shapedObjects = fc.record(
   },
   { requiredKeys: ['type'] },
 );
+const wholeNumber = fc.oneof(fc.integer(), fc.maxSafeInteger(), fc.double({ noNaN: true, noDefaultInfinity: true }).map(Math.trunc));
 const anyText = fc.string({ unit: 'binary' });
 const limit = (resetsAt: number): unknown => ({
   type: 'rate_limit_event',
@@ -151,7 +152,7 @@ describe('Claude', () => {
 
   it('a broken field is reported on a quiet line', () => {
     fc.assert(
-      fc.property(fc.constantFrom(...QUIET_LINES), fc.constantFrom(...FIELDS), fc.integer(), (line, field, value) => {
+      fc.property(fc.constantFrom(...QUIET_LINES), fc.constantFrom(...FIELDS), wholeNumber, (line, field, value) => {
         expect(reported(parse({ ...line, [field]: value }))).toBe(true);
       }),
     );
@@ -240,12 +241,16 @@ describe('Claude', () => {
   it('negative token counts are reported, not counted', () => {
     const ones = Object.fromEntries(USAGE_FIELDS.map((field) => [field, 1]));
     fc.assert(
-      fc.property(fc.constantFrom(...USAGE_FIELDS), fc.integer({ max: -1 }), (field, value) => {
-        const modelUsage = { m: { ...ones, [field]: value } };
-        const events = parse({ type: 'result', subtype: 'success', is_error: false, modelUsage });
-        expect(reported(events)).toBe(true);
-        expect(events).toHaveLength(1);
-      }),
+      fc.property(
+        fc.constantFrom(...USAGE_FIELDS),
+        wholeNumber.filter((number) => number < 0),
+        (field, value) => {
+          const modelUsage = { m: { ...ones, [field]: value } };
+          const events = parse({ type: 'result', subtype: 'success', is_error: false, modelUsage });
+          expect(reported(events)).toBe(true);
+          expect(events).toHaveLength(1);
+        },
+      ),
     );
   });
 
@@ -261,12 +266,12 @@ describe('Claude', () => {
 
   it('any reset time gives a limit or a report', () => {
     fc.assert(
-      fc.property(fc.oneof(fc.integer(), fc.maxSafeInteger()), (resetsAt) => {
+      fc.property(wholeNumber, (resetsAt) => {
         const events = parse(limit(resetsAt));
         expect(events).toHaveLength(1);
         const [event] = events;
         if (event?.kind !== 'rate_limit') expect(reported(events)).toBe(true);
-        else expect(Date.parse(event.resets_at ?? '') / 1000).toBe(resetsAt);
+        else expect(Date.parse(event.resets_at ?? '') / 1000).toBe(resetsAt + 0);
       }),
     );
   });
