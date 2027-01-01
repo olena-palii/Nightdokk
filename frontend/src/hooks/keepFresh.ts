@@ -72,6 +72,7 @@ export function keepFresh<T>({
   let nextTimer: ReturnType<typeof setTimeout> | undefined;
   let overdue = false;
   let isRecovering = false;
+  let recoveryWaits = false;
   let stopped = false;
   let waiting: (() => void)[] = [];
   const { showProblem, settle } = explained(onProblem);
@@ -88,6 +89,7 @@ export function keepFresh<T>({
     current?.abort();
     current = null;
     overdue = false;
+    recoveryWaits = false;
   };
 
   const ask = (recovering = false) => {
@@ -96,13 +98,14 @@ export function keepFresh<T>({
     const request = new AbortController();
     current = request;
     overdue = false;
+    recoveryWaits = false;
     const finish = (show: () => void) => {
       if (current !== request) return;
       clearTimeout(answerTimer);
       current = null;
       show();
       tellWaiting();
-      if (overdue) ask();
+      if (overdue || recoveryWaits) ask(recoveryWaits);
     };
     if (everyMs !== null) {
       nextTimer = setTimeout(() => {
@@ -131,7 +134,7 @@ export function keepFresh<T>({
 
   const recover = () => {
     if (current !== null && isRecovering) {
-      overdue = true;
+      recoveryWaits = true;
       return;
     }
     drop();

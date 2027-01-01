@@ -288,3 +288,19 @@ it('a setting that cannot be read after it was saved is read again until it can,
   await act(() => vi.advanceTimersByTimeAsync(30_000));
   expect(load).not.toHaveBeenCalled();
 });
+
+it('a recovery that waits behind a slow one is read also when a setting has its answer', async () => {
+  vi.spyOn(api, 'health').mockImplementation(healthy);
+  const load = vi.fn(() => Promise.resolve('first'));
+  const { result } = renderHook(() => useApiSetting(load));
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  load.mockImplementationOnce(() => new Promise((resolve) => setTimeout(() => resolve('first'), 6_000))).mockResolvedValue('changed');
+  readAllAgain();
+  await act(() => vi.advanceTimersByTimeAsync(4_000));
+  readAllAgain();
+  await act(() => vi.advanceTimersByTimeAsync(2_000));
+  expect(result.current[0]).toEqual({ status: 'ready', value: 'changed' });
+  load.mockClear();
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+  expect(load).not.toHaveBeenCalled();
+});
