@@ -3,6 +3,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, Protocol
 
+from nightdokk.core.models import ResumeProblem
+
 
 @dataclass(frozen=True)
 class ConnectionLostEvent:
@@ -17,7 +19,9 @@ class ReconnectingEvent:
 
 
 class StartRefusedError(Exception):
-    pass
+    def __init__(self, problem: ResumeProblem | None = None) -> None:
+        super().__init__("The agent may not start now")
+        self.problem = problem
 
 
 class AwakeClockPort(Protocol):

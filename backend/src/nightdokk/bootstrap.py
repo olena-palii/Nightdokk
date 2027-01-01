@@ -18,13 +18,11 @@ from fastapi import FastAPI
 from starlette.types import Lifespan
 
 from nightdokk import __version__
-from nightdokk.adapters import env
+from nightdokk.adapters import env, gitleaks
 from nightdokk.adapters.clock import SystemClock
 from nightdokk.adapters.code_repository import GitCodeRepository
 from nightdokk.adapters.connection import TlsConnection
 from nightdokk.adapters.env import DatabaseFiles
-from nightdokk.adapters.gitleaks import INSTALLER as GITLEAKS_INSTALLER
-from nightdokk.adapters.gitleaks import Gitleaks
 from nightdokk.adapters.host import LocalHost, SleepGuard
 from nightdokk.adapters.lan import LinkSocket, NoHomeNetworkError, home_address, when_stdin_closes
 from nightdokk.adapters.on_github import on_github
@@ -54,11 +52,11 @@ from nightdokk.adapters.sqlite.sessions import (
     SqliteSessionRepository,
 )
 from nightdokk.adapters.sqlite.sign_ins import SqliteSignInRepository
-from nightdokk.adapters.sqlite.update_state import UpdateState
+from nightdokk.adapters.sqlite.update_state import UpdateState, installed_version
 from nightdokk.adapters.sqlite.usage import SqliteLimitRepository, SqliteTokenUsageRepository
 from nightdokk.adapters.update_command import NodeUpdateCommand
 from nightdokk.adapters.vcs import GitVcsAdapter
-from nightdokk.adapters.web_build import build_pages, newer_pages_for_devices
+from nightdokk.adapters.web_build import build_pages, built_site_of, newer_pages_for_devices
 from nightdokk.api.limits import build_limits_router
 from nightdokk.api.nodes import build_nodes_router
 from nightdokk.api.projects import build_projects_router
@@ -113,7 +111,6 @@ from nightdokk.core.pull_requests import Remotes
 from nightdokk.core.run_capacity import MAX_WORKING_RUNS
 from nightdokk.features.analytics import feature as analytics
 from nightdokk.features.doctor import feature as doctor
-from nightdokk.features.inbox import feature as inbox
 from nightdokk.features.installation import feature as installation
 from nightdokk.features.issues import feature as issues
 from nightdokk.features.local_checks import feature as local_checks
@@ -144,11 +141,12 @@ class SessionRuntime:
     update_command: installation.UpdateCommand | None = None
     image_is_old: Callable[[], bool] = lambda: False
     page_version: PageVersionReader | None = None
+    installed: Path | None = None
     keep_awake: Callable[[bool], None] = lambda _: None
     container_load: ContainerLoadPort | None = None
     limit_source: LimitSource | None = None
     remotes: Remotes | None = None
-    secrets: Gitleaks | None = None
+    secrets: gitleaks.Gitleaks | None = None
 
 
 _logger = logging.getLogger(__name__)
@@ -324,7 +322,6 @@ def _compose(
     )
     analytics.install(app, db)
     issues.install(app, db, clock)
-    inbox.install(app, db, clock)
 
     def working() -> bool:
         return sessions.has_working_session() and not node.down
@@ -339,6 +336,7 @@ def _compose(
             home_address,
             lambda folder: build_pages(folder, lambda: service.starts.stopping),
             lambda: service.starts.stop(_STOP_WAIT.total_seconds()),
+            built_site=built_site_of(runtime.installed),
             newer_pages=lambda: newer_pages_for_devices(runtime.page_version),
         ),
     )
@@ -417,10 +415,11 @@ def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, Se
             else None,
             image_is_old=partial(image_is_old, podman, image, doctor.image_label(_CODE_FOLDER)),
             page_version=UpdateState.reader(os.environ, _CODE_FOLDER, home),
+            installed=installed_version(os.environ, _CODE_FOLDER),
             keep_awake=SleepGuard(sys.platform).hold,
             container_load=PodmanContainerLoad(podman, instance_id, limits),
             remotes=on_github(git, database_path.parent / "projects"),
-            secrets=Gitleaks(LocalHost().run_until, _CODE_FOLDER / GITLEAKS_INSTALLER),
+            secrets=gitleaks.Gitleaks(LocalHost().run_until, _CODE_FOLDER / gitleaks.INSTALLER),
         ),
     )
 

@@ -23,6 +23,11 @@ class _State(BaseModel):
     page: _Page | None = None
 
 
+def installed_version(environment: Mapping[str, str], code: Path) -> Path | None:
+    file = environment.get("NIGHTDOKK_UPDATE_STATE")
+    return code if file is not None and Path(file).parent == code.parent else None
+
+
 class UpdateState:
     def __init__(self, file: Path, code: Path) -> None:
         self._address = f"{file.as_uri()}?mode=ro"

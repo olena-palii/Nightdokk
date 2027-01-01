@@ -1,4 +1,4 @@
-from collections import deque
+from collections import defaultdict, deque
 from collections.abc import Iterator
 from dataclasses import dataclass
 from enum import StrEnum
@@ -11,7 +11,9 @@ ENDED = frozenset({"completed", "failed"})
 
 class Protection(StrEnum):
     COUNTS_TOGETHER = "the return is saved together with the session that works again"
-    STOPS_OTHERS = "a container that nobody saved is stopped before the next one starts"
+    WAITS_FOR_OTHERS = "a round starts only when no container of its session works"
+    WAITS_AFTER_A_FAILED_SAVE = "the run does not fail while its new container still works"
+    TRIES_AGAIN = "a container that did not stop is stopped later"
     FORGETS_THE_RESULT = "the old result is removed when the session works again"
     LOOKS_AGAIN = "the fetch looks again whether the session is still over"
     REPLACES_ONCE = "a new agent starts only for the session that took the last return"
@@ -63,18 +65,29 @@ class Model:
         yield from self._results(s)
         if s.tick == "idle" and s.run == "running":
             yield from self._decides(s)
-            over = s._replace(run="cancelled", works=False, strays=0)
-            yield Step("you cancel the run, and its containers stop", over, comes_by_itself=False)
+            leftover = s._replace(run="cancelled", works=False, strays=s.works + s.strays)
+            yield Step("you cancel the run", leftover, comes_by_itself=False)
+        if s.tick == "idle" and s.strays and self.has(Protection.TRIES_AGAIN):
+            yield Step("the cleanup stops the leftover", s._replace(strays=0))
         yield from self._starts_a_round(s)
         yield from self._saves_the_round(s)
         yield from self._replaces(s)
         if s.restarts:
-            strays = 0 if self.has(Protection.STOPS_OTHERS) else s.strays
-            calm = s._replace(tick="idle", fetcher="idle", strays=strays, restarts=s.restarts - 1)
-            lost = s.session == "provisioning"
-            session = "failed" if lost else s.session
-            restarted = calm._replace(session=session)
-            yield Step("Nightdokk restarts", restarted, comes_by_itself=False)
+            yield from self._restarts(s)
+
+    def _restarts(self, s: State) -> Iterator[Step]:
+        calm = s._replace(tick="idle", fetcher="idle", restarts=s.restarts - 1)
+        lost = s.session == "provisioning"
+        if lost and s.strays:
+            found = calm._replace(session="running", works=True, strays=s.strays - 1)
+            yield Step("a restart finds the new agent at work", found, comes_by_itself=False)
+            return
+        if lost:
+            calm = calm._replace(session="failed")
+        yield Step("Nightdokk restarts", calm._replace(strays=0), comes_by_itself=False)
+        if s.strays:
+            label = "Nightdokk restarts, and a leftover container does not stop"
+            yield Step(label, calm, comes_by_itself=False)
 
     def _agent(self, s: State) -> Iterator[Step]:
         if not s.works:
@@ -140,12 +153,13 @@ class Model:
             )
             yield Step("the new session is saved with the return", taken)
         elif s.tick == "start":
-            strays = 0 if self.has(Protection.STOPS_OTHERS) else s.strays
-            started = s._replace(strays=strays + 1, tick="save")
-            yield Step("a container starts", started)
+            if s.strays and self.has(Protection.WAITS_FOR_OTHERS):
+                yield Step("the round waits for the leftover", s._replace(tick="idle"))
+                return
+            yield Step("a container starts", s._replace(strays=s.strays + 1, tick="save"))
             if s.start_failures:
                 fewer = s.start_failures - 1
-                waits = s._replace(strays=strays, tick="idle", start_failures=fewer)
+                waits = s._replace(tick="idle", start_failures=fewer)
                 yield Step("Podman does not answer", waits)
 
     def _saves_the_round(self, s: State) -> Iterator[Step]:
@@ -168,6 +182,10 @@ class Model:
             fewer = s.save_failures - 1
             failed = s._replace(strays=s.strays - 1, tick="idle", save_failures=fewer)
             yield Step("it is not saved, and its container stops", failed)
+            left = failed._replace(strays=s.strays)
+            yield Step("it is not saved, and its container does not stop", left)
+            if not self.has(Protection.WAITS_AFTER_A_FAILED_SAVE):
+                yield Step("that fails the run", left._replace(run="failed"))
 
     def _replaces(self, s: State) -> Iterator[Step]:
         if s.tick == "replace":
@@ -207,13 +225,24 @@ def broken_guarantees(s: State) -> Iterator[str]:
         yield "a fetch of the last round stopped the agent of this one"
     if s.new_agents_of_this_return > 1:
         yield "one return starts two new agents"
-    if s.run in OVER and (s.works or s.strays):
+    still_works = s.strays and s.run != "cancelled"
+    if s.run in OVER and (s.works or still_works):
         yield "an agent works for a run that is over"
 
 
-def broken_at_the_end(s: State) -> Iterator[str]:
-    if s.run not in OVER:
-        yield "a run waits for ever"
+def never_ends(s: State) -> str:
+    if s.run in OVER:
+        return "a leftover container works for ever"
+    return "a run waits for ever"
+
+
+def _can_end(ends: set[State], comes_from: dict[State, set[State]]) -> set[State]:
+    found, waiting = set(ends), deque(ends)
+    while waiting:
+        for before in comes_from[waiting.popleft()] - found:
+            found.add(before)
+            waiting.append(before)
+    return found
 
 
 class Explored(NamedTuple):
@@ -223,17 +252,20 @@ class Explored(NamedTuple):
 
 def explore(model: Model, start: State) -> Explored:
     seen, waiting, broken = {start}, deque([start]), set[str]()
+    ends, comes_from = set[State](), defaultdict[State, set[State]](set)
     while waiting:
         state = waiting.popleft()
         found = set(broken_guarantees(state))
         broken |= found
+        if found or (state.run in OVER and not state.strays):
+            ends.add(state)
         if found:
             continue
-        steps = list(model.steps(state))
-        if not any(step.comes_by_itself for step in steps):
-            broken.update(broken_at_the_end(state))
-        for state in (step.state for step in steps):
-            if state not in seen:
-                seen.add(state)
-                waiting.append(state)
+        for step in model.steps(state):
+            if step.comes_by_itself:
+                comes_from[step.state].add(state)
+            if step.state not in seen:
+                seen.add(step.state)
+                waiting.append(step.state)
+    broken |= {never_ends(state) for state in seen - _can_end(ends, comes_from)}
     return Explored(len(seen), broken)
