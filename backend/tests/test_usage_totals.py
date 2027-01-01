@@ -13,6 +13,7 @@ from nightdokk.adapters.sqlite.usage import SqliteTokenUsageRepository
 from nightdokk.app.stream_files import OutputLimits
 from nightdokk.core.models import Session
 from nightdokk.core.ports import ProviderEvent, TokenCounts, UsageRecord
+from nightdokk.core.state_machine import SessionState
 from support import Lifecycle, after_a_restart, open_question
 
 
@@ -172,37 +173,33 @@ def test_a_conversation_saved_before_the_update_goes_on_from_its_latest_report(
     assert _recorded(database, session) == 500 + 70 + 1000 + 250 + 100 + (300 + 180) - (250 + 100)
 
 
-def test_figures_saved_before_a_cleared_conversation_are_not_carried_into_the_new_one(
+def test_a_reply_that_clears_the_conversation_ends_the_session(
+    lifecycle: Lifecycle,
     stored_session: tuple[Database, Session],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    database, session = stored_session
-    (migration,) = [
-        path for path in migration_files(migration_directories()) if "usage_totals" in path.name
+    claude = ClaudeProvider("claude")
+
+    def read(_: FakeProvider, line: str) -> tuple[ProviderEvent, ...]:
+        return claude.parse_stream_line(line)
+
+    def never_full(*_: object, **__: object) -> bool:
+        return False
+
+    monkeypatch.setattr(FakeProvider, "parse_stream_line", read)
+    monkeypatch.setattr(OutputLimits, "is_full", never_full)
+    service, session, execution, _, _ = lifecycle
+    execution.lines = _claude(100, stop_reason="refusal")
+    service.start(session, "hello")
+    service.consume_logs(session.id)
+
+    execution.lines = [
+        '{"type":"conversation_reset","new_conversation_id":"c2"}\n',
+        '{"type":"system","subtype":"init","session_id":"c2"}\n',
+        '{"type":"result","subtype":"success","is_error":false,"num_turns":0,"result":""}\n',
     ]
-    with database.write() as conn:
-        conn.execute("DROP TABLE usage_totals")
-        conn.execute("UPDATE sessions SET provider_session_id = 'c2'")
-        conn.execute(
-            "INSERT INTO token_usage (session_id, provider, model, input_tokens, recorded_at) "
-            "VALUES (?, 'claude', 'opus', 1000, '2026-12-01T00:00:00+00:00')",
-            (str(session.id),),
-        )
-        conn.execute(
-            "INSERT INTO events (session_id, kind, payload_json, created_at) "
-            "VALUES (?, 'user_reply', ?, '2026-12-02T00:00:00+00:00')",
-            (str(session.id), '{"text":"/clear","files":[]}'),
-        )
-    with database.connect() as conn:
-        conn.executescript(migration.read_text(encoding="utf-8"))
-    SqliteTokenUsageRepository(database).record_usage(
-        UsageRecord(
-            session.id,
-            "claude",
-            "default",
-            "opus",
-            TokenCounts(100, 0),
-            session.created_at,
-            ("c2", "opus"),
-        )
-    )
-    assert _recorded(database, session) == 1000 + 100
+    service.reply(session.id, open_question(service, session.id), "/clear")
+    service.consume_logs(session.id)
+
+    assert service.get_session(session.id).state is SessionState.FAILED
+    assert _recorded(stored_session[0], session) == 100
