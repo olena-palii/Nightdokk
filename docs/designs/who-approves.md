@@ -125,7 +125,7 @@ What is already merged stays merged.
 
 - The setting does not cover designs, plans and permissions. They have their own rules.
 - A run still asks you when it reaches its limit of rounds, time or cost.
-- You cannot take an approval back. Undoing merged work is a new task.
+- You cannot take an approval back. Undoing merged work is a new task, or a [rollback](project-history.md) of a change of Nightdokk.
 - You cannot choose a position for one task, only for the whole manager.
 - Nothing marks which approved runs you have already looked at.
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useInstallationStore, useIsUpdating } from '@/store/installation';
 import { useUpdatesStore } from '@/store/updates';
 import { Button } from '@/ui';
@@ -44,7 +44,7 @@ function VersionProblems({ problem, checkProblem }: { problem: string | null; ch
   );
 }
 
-export function UpdatePanel() {
+export function UpdatePanel({ note }: { note?: ReactNode }) {
   const { checking, problem: checkProblem, check } = useCheck();
   const { version, problem } = useShownVersion();
   const { lastRead } = useInstallationStore();
@@ -56,6 +56,7 @@ export function UpdatePanel() {
       {version === null && lastRead === null ? null : <VersionPanel shortCommit={version?.short_commit ?? null} />}
       <InstallPanel
         version={version}
+        note={note}
         versionProblem={
           <>
             {loading}

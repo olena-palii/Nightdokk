@@ -20,6 +20,7 @@ import {
 } from './pages/Features';
 import { NotificationSoundsGalleryPage } from './pages/NotificationSounds';
 import { ProjectHistoryGalleryPage } from './pages/ProjectHistory';
+import { RollbackGalleryPage } from './pages/Rollback';
 import { NewProjectGalleryPage } from './pages/NewProject';
 import { ObsidianNotesGalleryPage } from './pages/ObsidianNotes';
 import { StressGalleryPage } from './pages/Stress';
@@ -81,6 +82,7 @@ export const galleryGroups: GalleryGroup[] = [
       { id: 'features/project-history', label: 'Project History', component: ProjectHistoryGalleryPage },
       { id: 'features/obsidian-notes', label: 'Obsidian Notes', component: ObsidianNotesGalleryPage },
       { id: 'features/stress', label: 'Stress & High-Cardinality', component: StressGalleryPage },
+      { id: 'features/rollback', label: 'Rollback of an update', component: RollbackGalleryPage },
       { id: 'features/settings', label: 'Settings', component: SettingsGalleryPage, hasOwnHeader: true },
     ],
   },
