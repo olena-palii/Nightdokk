@@ -847,6 +847,15 @@ describe('the product Settings page', () => {
       expect(read.mock.calls.length).toBeLessThanOrEqual(6);
     });
 
+    it('keeps the reason of a failed update on the page while Nightdokk does not answer', async () => {
+      await answers({ phase: 'failed', problem: 'The disk is full', blocked: 'Free some space first' });
+      vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Load failed')));
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      expect(screen.getByText(/The last update failed: The disk is full/)).toBeInTheDocument();
+      expect(screen.getByText('Free some space first')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Update and reload' })).toBeDisabled();
+    });
+
     it('reloads on any page once another version answers after a restart', async () => {
       act(() => {
         window.location.hash = '#/inbox';

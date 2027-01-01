@@ -1,9 +1,11 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiError, NoAnswerError } from '@/api/client';
-import { keepFresh } from './keepFresh';
-import { announceAnswer, onConnection } from './silence';
+import { keepFresh, readAllAgain } from './keepFresh';
+import { announceAnswer, announceSilence, onConnection } from './silence';
+import { useApiBackups } from './useApiBackups';
 import { useApiConnection } from './useApiConnection';
+import { useApiSetting } from './useApiSetting';
 
 const never = (signal: AbortSignal) =>
   new Promise<never>((_resolve, reject) => {
@@ -135,6 +137,22 @@ describe('the connection', () => {
     fresh.stop();
   });
 
+  it('reads everything again also when the answer follows the silence at once', async () => {
+    vi.spyOn(api, 'health').mockResolvedValue(healthy);
+    renderHook(() => useApiConnection());
+    const read = vi.fn(() => Promise.resolve('data'));
+    const fresh = keepFresh({ read, everyMs: null, onData: () => undefined, onProblem: () => undefined });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    read.mockClear();
+    await act(async () => {
+      announceSilence();
+      announceAnswer();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(read).toHaveBeenCalledOnce();
+    fresh.stop();
+  });
+
   it('asks again after 2 seconds while it is lost, also when a question hangs', async () => {
     const health = vi.spyOn(api, 'health').mockRejectedValue(new NoAnswerError());
     const { result } = renderHook(() => useApiConnection());
@@ -158,4 +176,39 @@ it('a newer refusal is not replaced by the explanation of an older request', asy
   await vi.advanceTimersByTimeAsync(11_000);
   expect(problems).toEqual([SILENT, 'It is busy']);
   fresh.stop();
+});
+
+it('the last backup settings are shown again when a problem of their own turns out to be a silence', async () => {
+  const health = vi.spyOn(api, 'health').mockResolvedValue(healthy);
+  const read = vi.spyOn(api, 'backupSettings').mockResolvedValue({ auto_backup: true, failure: null });
+  const { result } = renderHook(() => useApiBackups());
+  act(() => {
+    result.current.watch();
+  });
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  read.mockRejectedValue(new NoAnswerError());
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+  expect(result.current.autoBackup).toEqual({ status: 'unavailable', reason: late });
+  health.mockRejectedValue(new NoAnswerError());
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+  expect(result.current.autoBackup).toEqual({ status: 'ready', value: true });
+});
+
+it('the last setting is shown again when a problem of its own turns out to be a silence', async () => {
+  const health = vi.spyOn(api, 'health').mockResolvedValue(healthy);
+  const load = vi.fn(() => Promise.resolve('first'));
+  const { result } = renderHook(() => useApiSetting(load));
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  load.mockRejectedValue(new NoAnswerError());
+  await act(async () => {
+    readAllAgain();
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(result.current[0]).toEqual({ status: 'unavailable', reason: late });
+  health.mockRejectedValue(new NoAnswerError());
+  await act(async () => {
+    readAllAgain();
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(result.current[0]).toEqual({ status: 'ready', value: 'first' });
 });

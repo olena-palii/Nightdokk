@@ -58,10 +58,11 @@ function UpdateButton() {
 }
 
 function InstallationProblem() {
-  const { installation, starting } = useInstallationStore();
+  const { installation, lastRead, starting } = useInstallationStore();
   if (installation.status === 'unavailable') return <Problem>The state of the update is unavailable: {installation.reason}</Problem>;
-  if (installation.status !== 'ready' || starting) return null;
-  const { phase, problem, blocked } = installation.value;
+  const known = installation.status === 'ready' ? installation.value : lastRead;
+  if (known === null || installation.status === 'restarting' || starting) return null;
+  const { phase, problem, blocked } = known;
   const reason = problem ?? 'The reason is unknown.';
   return (
     <>
