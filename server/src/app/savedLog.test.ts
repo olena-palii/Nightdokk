@@ -22,6 +22,7 @@ class Story {
   readonly log = { info: vi.fn(), warning: vi.fn(), error: vi.fn() };
   saved: ReadTo = { container_id: 'first', stream_line_offset: 0 };
   confirmed = 0;
+  keepsBoth = false;
 
   readonly parts: readonly (() => Promise<void>)[] = [
     () => this.read([...FIRST.slice(0, 2), ERROR]),
@@ -82,6 +83,8 @@ class Story {
     await new LogArchive(host, { folder: path.dirname(this.folder), maxStreamBytes: 1000 }, this.log).compress(ID);
     const error = this.log.error.mock.calls.pop()?.[1] as NodeJS.ErrnoException | undefined;
     if (error !== undefined && error.code !== 'EEXIST') throw error;
+    this.keepsBoth = error !== undefined;
+    expect(existsSync(path.join(this.folder, 'stream.jsonl'))).toBe(this.keepsBoth);
     this.disk.step('the archive is over');
   }
 
@@ -125,6 +128,29 @@ it.each(TROUBLES)('no line is lost, cut or written twice when %s at any step', {
     await story.run(lost).catch((error: unknown) => {
       throw new Error(`${trouble} at step ${String(index)}, ${name}`, { cause: error });
     });
+  }
+});
+
+it.each(LOSSES)('an archive that stops twice at the same step is finished later, when the server lost %s', async (lost) => {
+  const calm = new Story();
+  await calm.read(FIRST);
+  const before = calm.disk.steps.length;
+  await calm.archive();
+  const steps = calm.disk.steps.slice(before);
+  expect(steps).toContain('before the write to stream.jsonl.gz.tmp');
+  for (const [index, name] of steps.entries()) {
+    const story = new Story();
+    await story.read(FIRST);
+    for (let stops = 0; stops < 2; stops += 1) {
+      story.disk.breakAtNext(name, 'the server stops');
+      await story.archive().catch(() => undefined);
+      if (story.disk.isStopped) story.disk.startAgain(lost);
+    }
+    story.disk.breakAt(Infinity, 'the server stops');
+    await story.archive();
+    story.check();
+    const isNamed = steps.indexOf('link to stream.jsonl.gz') < index;
+    expect(isNamed || !story.keepsBoth, name).toBe(true);
   }
 });
 

@@ -118,12 +118,25 @@ it('a log that grows past the limit while it is read is kept whole', async () =>
   expect(readFileSync(stream, 'utf-8')).toBe(LOG + 'more lines\n'.repeat(growths));
 });
 
-it('a new log does not replace the archive', async () => {
+it('a marker that cannot be read does not keep the log from its archive', async () => {
+  const { logs, log, stream } = newArchive();
+  const marker = path.join(path.dirname(stream), 'stream.pending');
+  writeFileSync(marker, '');
+  await logs.compress(ID);
+  expectArchived(stream);
+  expect(existsSync(marker)).toBe(false);
+  expect(log.error).not.toHaveBeenCalled();
+});
+
+it.each(['stream.jsonl.gz', 'STREAM.JSONL.GZ'])('a new log does not replace the archive', async (name) => {
   const { logs, log, stream } = newArchive();
   const before = gzipSync('already here');
-  writeFileSync(`${stream}.gz`, before);
+  const archive = path.join(path.dirname(stream), name);
+  writeFileSync(archive, before);
+  const isSameFile = existsSync(`${stream}.gz`);
   await logs.compress(ID);
-  expect(readFileSync(`${stream}.gz`).equals(before)).toBe(true);
+  expect(readFileSync(archive).equals(before)).toBe(true);
+  if (!isSameFile) return;
   expect(readFileSync(stream, 'utf-8')).toBe(LOG);
   expect(existsSync(`${stream}.gz.tmp`)).toBe(false);
   expect(log.error.mock.calls).toEqual([[FAILURE, expect.objectContaining({ code: 'EEXIST' })]]);

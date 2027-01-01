@@ -5,7 +5,7 @@ import { createGzip } from 'node:zlib';
 import { ExpectedError } from '../core/errors.ts';
 import { Id } from '../core/ids.ts';
 import type { Log } from '../core/log.ts';
-import { read } from '../core/model.ts';
+import { InvalidDataError, read } from '../core/model.ts';
 import { guarded } from './background.ts';
 import {
   flush,
@@ -39,10 +39,14 @@ const compressTo = (temporary: string, stream: string, maxBytes: number): Promis
   withFile(stream, O_RDONLY, async (source) => {
     if (!(await source.stat()).isFile()) throw new ExpectedError(`Not a regular file: ${stream}`);
     await withFile(temporary, O_WRONLY | O_CREAT | O_EXCL, async (output) => {
-      await pipeline(chunksOf(source, stream, maxBytes), createGzip(), (compressed) => output.writeFile(compressed));
+      await pipeline(chunksOf(source, stream, maxBytes), createGzip({ level: 9 }), (compressed) => output.writeFile(compressed));
       await output.sync();
     });
   });
+
+function unlessDamaged(error: unknown): void {
+  if (!(error instanceof InvalidDataError)) throw error;
+}
 
 async function archiveStream({ folder, stream }: LogFiles, maxBytes: number): Promise<void> {
   if ((await sizeOf(stream)) === null) return;
@@ -82,7 +86,7 @@ export class LogArchive {
   async compress(sessionId: string): Promise<void> {
     const archive = async (): Promise<void> => {
       const files = logFilesIn(this.folderOf(sessionId));
-      await removeHalfLine(files);
+      await removeHalfLine(files).catch(unlessDamaged);
       await removeIfThere(files.marker);
       await archiveStream(files, this.#storage.maxStreamBytes);
     };

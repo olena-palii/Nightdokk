@@ -27,6 +27,7 @@ export class StoppingDisk {
   #entries = new Map<string, Entry>();
   #flushedNames = new Map<string, Entry>();
   #countdown = Infinity;
+  #awaited: string | null = null;
   #trouble: Trouble = 'the server stops';
   #isStopped = false;
 
@@ -47,6 +48,11 @@ export class StoppingDisk {
     return this.#isStopped;
   }
 
+  breakAtNext(name: string, trouble: Trouble): void {
+    this.breakAt(Infinity, trouble);
+    this.#awaited = name;
+  }
+
   step(name: string): void {
     if (this.breaks(name)) throw this.#error();
   }
@@ -54,6 +60,10 @@ export class StoppingDisk {
   breaks(name: string): boolean {
     if (this.#isStopped) throw new StoppedError();
     this.steps.push(name);
+    if (name === this.#awaited) {
+      this.#awaited = null;
+      this.#countdown = 0;
+    }
     this.#countdown -= 1;
     if (this.#countdown !== -1) return false;
     this.#isStopped = this.#trouble === 'the server stops';

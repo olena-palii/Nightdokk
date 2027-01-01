@@ -77,5 +77,6 @@ it('every saved line is kept once and counted as written', { timeout: 300_000 },
       expect(all.filter((line) => !whole.has(line))).toEqual([]);
       expect(all.filter((line) => line.startsWith('event') || line.startsWith('text'))).toEqual(LOG.map(withoutEnd));
     }),
+    { numRuns: 5 * (fc.readConfigureGlobal().numRuns ?? 100) },
   );
 });
