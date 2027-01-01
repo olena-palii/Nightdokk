@@ -33,6 +33,14 @@ const listedRun: fc.Arbitrary<ListedRun> = fc.record({
       fc.record({ kind: fc.constantFrom('node_unavailable' as const, 'no_connection' as const, 'cancelling' as const) }),
       fc.record({ kind: fc.constant('session_failed' as const), error: maybe(fc.string()) }),
       fc.record({ kind: fc.constant('step_failed' as const), step_id: fc.string({ minLength: 1 }) }),
+      fc.record({
+        kind: fc.constant('held' as const),
+        hold: fc.record({
+          kind: fc.constantFrom('disk_full' as const, 'usage_limit' as const),
+          message: fc.string({ minLength: 1 }),
+          until: maybe(instant),
+        }),
+      }),
     ),
   ),
   stage: fc.constantFrom(...RUN_STAGES),
@@ -116,7 +124,8 @@ it('names the day of the moment in local time', () => {
 it('marks trouble exactly on a run that failed, asks you or is held up', () => {
   fc.assert(
     fc.property(listedRun, (run) => {
-      const troubled = !isReadyForYou(run) && ['failed', 'waiting_input', 'paused_limit'].includes(shownState(run));
+      const held = run.state === 'queued' && run.reason?.kind === 'held';
+      const troubled = held || (!isReadyForYou(run) && ['failed', 'waiting_input', 'paused_limit'].includes(shownState(run)));
       expect(listedTrouble(run, []) !== null).toBe(troubled);
     }),
   );

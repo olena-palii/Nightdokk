@@ -14,7 +14,7 @@ from nightdokk.core.ports import (
     ToolResultEvent,
     WarningEvent,
 )
-from nightdokk.core.provider_limits import LimitRepositoryPort
+from nightdokk.core.provider_limits import LimitRepositoryPort, is_used_up
 
 MAX_RETRIES = 3
 RETRY_DELAY = timedelta(seconds=10)
@@ -100,7 +100,7 @@ def _used_up_until(limits: LimitRepositoryPort, provider: str, now: datetime) ->
         window.resets_at
         for window in limits.list_limits()
         if window.provider == provider
-        and window.remaining_pct == 0.0
+        and is_used_up(window, now)
         and window.resets_at is not None
         and window.resets_at > now
     ]

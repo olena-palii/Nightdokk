@@ -10,7 +10,6 @@ from nightdokk.core.ports import (
     ContainerSpec,
     ConversationLostEvent,
     ErrorEvent,
-    LockedPath,
     ProviderEvent,
     RateLimitEvent,
     RetryEvent,
@@ -132,6 +131,9 @@ class FakeExecutionNode:
     def _require_podman(self) -> None:
         if not self.available:
             raise RuntimeError("Cannot connect to Podman")
+
+    def workspace_problem(self, provider: str, workspace: Path) -> str | None:
+        return None
 
     def start_container(self, spec: ContainerSpec) -> str:
         self._require_podman()
@@ -266,10 +268,4 @@ class FakeProvider:
                 return ()
 
     def limit_question(self) -> LimitQuestion | None:
-        return None
-
-    def locked_paths(self) -> tuple[LockedPath, ...]:
-        return ()
-
-    def workspace_problem(self, workspace: Path) -> str | None:
         return None

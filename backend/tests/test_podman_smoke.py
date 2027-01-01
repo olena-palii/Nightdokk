@@ -2,7 +2,7 @@ import os
 import shutil
 import subprocess
 from collections.abc import Generator
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -13,7 +13,7 @@ from nightdokk.adapters.providers.antigravity import AntigravityProvider
 from nightdokk.adapters.providers.claude import ClaudeProvider
 from nightdokk.adapters.providers.codex import CodexProvider
 from nightdokk.core.egress import EgressPolicy
-from nightdokk.core.ports import ContainerSpec, NodeTimeoutError, ReadOnlyFile
+from nightdokk.core.ports import ContainerSpec, NodeTimeoutError
 from nightdokk.core.provider_limits import LimitRequest
 
 IMAGE = os.environ.get("NIGHTDOKK_SMOKE_IMAGE", "")
@@ -83,9 +83,21 @@ def test_each_container_of_a_run_reads_and_writes_the_folders_of_the_run(
     workspace, artifacts = tmp_path / "run" / "workspace", tmp_path / "artifacts"
     workspace.mkdir(parents=True)
     artifacts.mkdir()
-    locked = PurePosixPath("/home/agent/.gemini/config/hooks.json")
-    script = f"echo step >> steps; cp steps /artifacts/seen; cat steps {locked}"
-    node = LocalPodmanNode(Path(PODMAN), uuid4(), limits=PodmanLimits(min_free_bytes=0))
+    script = (
+        "echo step >> steps; cp steps /artifacts/seen; "
+        "cat steps /home/agent/.gemini/config/hooks.json"
+    )
+    volume = f"nightdokk-smoke-{uuid4()}"
+
+    def throwaway(arguments: tuple[str, ...]) -> str:
+        return _podman(*(part.replace("nightdokk-antigravity-state", volume) for part in arguments))
+
+    node = LocalPodmanNode(
+        Path(PODMAN),
+        uuid4(),
+        limits=PodmanLimits(min_free_bytes=0),
+        commands=PodmanCommands(throwaway),
+    )
     spec = ContainerSpec(
         uuid4(),
         uuid4(),
@@ -93,20 +105,20 @@ def test_each_container_of_a_run_reads_and_writes_the_folders_of_the_run(
         workspace,
         artifacts,
         ("/bin/sh", "-ec", script),
-        None,
+        "antigravity",
         egress=EgressPolicy(frozenset()),
-        locked=(ReadOnlyFile(locked, "locked"),),
     )
     containers: list[str] = []
     try:
         for steps in (["step"], ["step", "step"]):
             containers.append(node.start_container(spec))
             _podman(PODMAN, "wait", containers[-1])
-            assert _podman(PODMAN, "logs", containers[-1]).splitlines() == [*steps, "locked"]
+            assert _podman(PODMAN, "logs", containers[-1]).splitlines() == [*steps, "{}"]
             assert (artifacts / "seen").read_text(encoding="utf-8").splitlines() == steps
     finally:
         for container in containers:
             node.remove_container(container)
+        _podman(PODMAN, "volume", "rm", "--force", volume)
 
 
 def test_a_container_that_never_started_is_recognised_and_cannot_start_later(

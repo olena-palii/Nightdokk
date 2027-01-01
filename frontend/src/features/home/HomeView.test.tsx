@@ -1,17 +1,38 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PrototypeApp } from '@/prototype/PrototypeShell';
 
 const list = (name: RegExp) => within(screen.getByRole('region', { name }));
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
-const chooseLead = (name: string) => {
+const returnBy = async (action: () => void) => {
+  const moved = new Promise<void>((resolve) => {
+    const arrived = () => {
+      if (window.location.hash !== '#/home') return;
+      window.removeEventListener('popstate', arrived);
+      resolve();
+    };
+    window.addEventListener('popstate', arrived);
+  });
+  action();
+  await act(async () => {
+    await moved;
+  });
+};
+const go = (hash: string) => {
+  window.location.hash = hash;
+  fireEvent(window, new HashChangeEvent('hashchange'));
+};
+const leadOption = (name: string) => {
   const launcher = screen.getByRole('button', { name: /^Open .* lead$/ });
   if (launcher.getAttribute('aria-expanded') === 'false') fireEvent.click(launcher);
-  fireEvent.click(screen.getByRole('combobox', { name: 'Manager to talk to' }));
+  const list = screen.getByRole('combobox', { name: 'Manager to talk to' });
+  list.focus();
+  fireEvent.click(list);
   const option = screen.getAllByRole('option').find(({ textContent }) => textContent.startsWith(`${name} lead`));
   if (!option) throw new Error(`No lead of ${name}`);
-  fireEvent.click(option);
+  return option;
 };
+const chooseLead = (name: string) => fireEvent.click(leadOption(name));
 
 describe('Home', () => {
   beforeEach(() => {
@@ -20,28 +41,103 @@ describe('Home', () => {
     window.location.hash = '#/home';
   });
 
-  it('shows what the boards of the first project need, do and have done', () => {
+  it('lists what needs you, what is done and what works, in this order', () => {
     render(<PrototypeApp />);
-    expect(list(/^Needs you/).getByRole('button', { name: 'Review: Issues: same button as other pages' })).toBeVisible();
-    expect(list(/^Working/).getByRole('button', { name: 'Count tokens once' })).toBeVisible();
-    expect(list(/^Done/).getByText('Right number for free disk space')).toBeVisible();
-    expect(screen.queryByText('Keep the chosen theme after a restart')).not.toBeInTheDocument();
-    expect(screen.queryByText('Reject mixed-currency CSV rows')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 2 }).map(({ textContent }) => textContent)).toEqual([
+      'Needs you · 4',
+      'Done · 15 new',
+      expect.stringMatching(/^Working · /),
+    ]);
+    expect(
+      list(/^Needs you/)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual([
+      'Read: A container sees only the folders it needs',
+      'Answer: 5 questions of Run reliability',
+      'Answer: May the agent change the hover colors everywhere? of Nightdokk lead',
+      'See result: Move the run filters into one menu',
+    ]);
   });
 
-  it('takes finished work off Home with Got it and leaves it on its board', () => {
+  it('opens one row for each manager to show its tasks', () => {
     render(<PrototypeApp />);
-    press('Got it: Right number for free disk space');
-    expect(list(/^Done/).queryByText('Right number for free disk space')).not.toBeInTheDocument();
-    window.location.hash = '#/boards/brd-small-nd';
-    fireEvent(window, new HashChangeEvent('hashchange'));
-    expect(screen.getByRole('group', { name: 'Right number for free disk space' })).toBeVisible();
+    expect(screen.queryByText('Split the run store into slices')).not.toBeInTheDocument();
+    expect(list(/^Done/).getByRole('button', { name: 'Run reliability, 12 tasks' })).toBeVisible();
+    press('Nightdokk lead, 3 small tasks');
+    expect(list(/^Done/).getByRole('button', { name: 'Split the run store into slices' })).toBeVisible();
+  });
+
+  it('takes one finished task, or all of a manager, off Home with Got it', () => {
+    render(<PrototypeApp />);
+    press('Nightdokk lead, 3 small tasks');
+    press('Got it: Split the run store into slices');
+    expect(screen.queryByText('Split the run store into slices')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Done · 14 new' })).toBeVisible();
+    press('Got it: all of Run reliability');
+    expect(screen.getByRole('heading', { name: 'Done · 2 new' })).toBeVisible();
+    go('#/boards/brd-small-nd');
+    expect(screen.getByRole('group', { name: 'Split the run store into slices' })).toBeVisible();
+  });
+
+  it('opens the report of finished work, and drops its row once you approve it', async () => {
+    render(<PrototypeApp />);
+    press('See result: Move the run filters into one menu');
+    const pane = within(screen.getByRole('region', { name: 'Move the run filters into one menu' }));
+    expect(pane.getByRole('article', { name: 'Agent report' })).toBeVisible();
+    expect(pane.getByRole('button', { name: 'Request changes' })).toBeDisabled();
+    await returnBy(() => fireEvent.click(pane.getByRole('button', { name: 'Approve & merge' })));
+    expect(screen.queryByRole('article', { name: 'Agent report' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Needs you · 3' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Done · 16 new' })).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Answer: May the agent change the hover colors everywhere? of Nightdokk lead' }),
+    ).toHaveFocus();
+  });
+
+  it('keeps a change request you typed when you close the report and open it again', async () => {
+    render(<PrototypeApp />);
+    press('See result: Move the run filters into one menu');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Review comment' }), { target: { value: 'Add the dialogs' } });
+    await returnBy(() => press('Close'));
+    expect(screen.queryByRole('textbox', { name: 'Review comment' })).not.toBeInTheDocument();
+    press('See result: Move the run filters into one menu');
+    expect(screen.getByRole('textbox', { name: 'Review comment' })).toHaveValue('Add the dialogs');
+  });
+
+  it('sends the answer to the question of the project lead and drops the row', async () => {
+    render(<PrototypeApp />);
+    press('Answer: May the agent change the hover colors everywhere? of Nightdokk lead');
+    press(/Only on secondary buttons/);
+    await returnBy(() => press('Send 1 answer'));
+    expect(screen.getByRole('heading', { name: 'Needs you · 3' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /hover colors everywhere/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'See result: Move the run filters into one menu' })).toHaveFocus();
+  });
+
+  it('keeps the other questions open after you send one of five', () => {
+    render(<PrototypeApp />);
+    press('Answer: 5 questions of Run reliability');
+    press(/After 30 days/);
+    press('Send 1 answer');
+    expect(screen.getByRole('region', { name: /Run reliability · 4 questions/ })).toBeVisible();
+  });
+
+  it('opens the report of a finished task, and Escape returns to its row', async () => {
+    render(<PrototypeApp />);
+    press('Nightdokk lead, 3 small tasks');
+    press('Write the how-to for adding a project');
+    expect(screen.getByRole('region', { name: 'Write the how-to for adding a project' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Approve & merge' })).not.toBeInTheDocument();
+    await returnBy(() => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' }));
+    expect(screen.queryByRole('region', { name: 'Write the how-to for adding a project' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Write the how-to for adding a project' })).toHaveFocus();
   });
 
   it('lists the project of the lead you choose, and offers only leads', () => {
     render(<PrototypeApp />);
     chooseLead('GrandCapital');
-    expect(screen.queryByText('Count tokens once')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'See result: Move the run filters into one menu' })).not.toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'GrandCapital lead' })).toBeVisible();
     fireEvent.click(screen.getByRole('combobox', { name: 'Manager to talk to' }));
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
@@ -58,8 +154,38 @@ describe('Home', () => {
     expect(screen.getByRole('button', { name: 'Open Statement import · Manager' })).toBeVisible();
   });
 
-  it('opens a task from its row', () => {
+  it('keeps the chat open when another lead chosen over a report closes it', async () => {
     render(<PrototypeApp />);
+    press('See result: Move the run filters into one menu');
+    const option = leadOption('GrandCapital');
+    await returnBy(() => fireEvent.click(option));
+    expect(screen.queryByRole('article', { name: 'Agent report' })).not.toBeInTheDocument();
+    const dialog = screen.getByRole('dialog', { name: 'GrandCapital lead' });
+    expect(dialog).toBeVisible();
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+  });
+
+  it('closes the report of a finished task when you choose another lead', async () => {
+    render(<PrototypeApp />);
+    press('Nightdokk lead, 3 small tasks');
+    press('Write the how-to for adding a project');
+    const option = leadOption('GrandCapital');
+    await returnBy(() => fireEvent.click(option));
+    expect(screen.queryByRole('region', { name: 'Write the how-to for adding a project' })).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'GrandCapital lead' })).toContainElement(document.activeElement as HTMLElement);
+  });
+
+  it('keeps the open report in Back history when you open a task from beside it', () => {
+    window.location.hash = '#/home/report/run-075';
+    render(<PrototypeApp />);
+    press('Nightdokk lead, 4 tasks');
+    press('Count tokens once');
+    expect(screen.getByRole('button', { name: '← Back to Home' })).toBeVisible();
+  });
+
+  it('opens the task of work that still goes on', () => {
+    render(<PrototypeApp />);
+    press('Nightdokk lead, 4 tasks');
     press('Count tokens once');
     expect(window.location.hash).toMatch(/^#\/task\/tsk-small-3/);
     expect(screen.getByRole('heading', { name: /Count tokens once/ })).toBeVisible();

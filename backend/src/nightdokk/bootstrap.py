@@ -88,7 +88,7 @@ from nightdokk.app.orchestrator_runner import (
     Placement,
     StepHooks,
 )
-from nightdokk.app.projects import InvalidProjectPathError, ProjectService
+from nightdokk.app.projects import ProjectService
 from nightdokk.app.queue_gate import QueueGate
 from nightdokk.app.reconciler import StartupReconciler
 from nightdokk.app.retention import RetentionPolicy, RetentionService
@@ -102,7 +102,6 @@ from nightdokk.core.connection import AwakeClockPort, ConnectionPort
 from nightdokk.core.container_load import ContainerLoadPort
 from nightdokk.core.flags import FeatureFlags
 from nightdokk.core.ports import (
-    DuplicateProjectNameError,
     ExecutionNodePort,
     PageVersionReader,
     ProviderPort,
@@ -185,13 +184,6 @@ def _lifespan(
             database.close()
 
     return lifespan
-
-
-def _register_home(projects: ProjectService, home: Path) -> None:
-    try:
-        projects.ensure_project("Nightdokk", home)
-    except (InvalidProjectPathError, DuplicateProjectNameError, OSError):
-        _logger.exception("Nightdokk could not register its own repository as a project")
 
 
 def _migrated(database: DatabaseFiles) -> Database:
@@ -290,8 +282,9 @@ def _compose(
         ),
     )
     project_service = ProjectService(projects=projects, vcs=host.vcs, clock=clock)
-    _register_home(project_service, home)
+    project_service.register_home(home)
     runs = RunService(SqliteRunRepository(db), sessions, usage, node)
+    runs.held_runs = lambda: runner.held_runs
     requests = SessionRequests(
         service, RequestRepositories(projects, snapshots), node_id, execution
     )

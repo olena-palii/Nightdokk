@@ -13,7 +13,7 @@ from nightdokk.adapters.podman import LocalPodmanNode, PodmanLimits
 from nightdokk.adapters.podman_commands import PodmanCommands
 from nightdokk.adapters.providers.antigravity import AntigravityProvider
 from nightdokk.core.egress import EgressPolicy
-from nightdokk.core.ports import ContainerSpec, LockedPath
+from nightdokk.core.ports import ContainerSpec
 
 IMAGE = os.environ.get("NIGHTDOKK_SMOKE_IMAGE", "")
 LIVE = os.environ.get("NIGHTDOKK_LIVE_PROVIDERS") == "1"
@@ -94,7 +94,7 @@ def tampered_state() -> Iterator[str]:
         _podman("volume", "rm", "--force", volume)
 
 
-def search_web_states(state: str, workspace: Path, locked: tuple[LockedPath, ...]) -> list[str]:
+def search_web_states(state: str, workspace: Path) -> list[str]:
     assert PODMAN is not None and GIT is not None
     subprocess.run([GIT, "init", "-q", str(workspace)], check=True)
 
@@ -117,7 +117,6 @@ def search_web_states(state: str, workspace: Path, locked: tuple[LockedPath, ...
         provider.build_command(PROMPT, None, "autonomous"),
         "antigravity",
         egress=EgressPolicy(provider.api_hosts),
-        locked=locked,
     )
     container = node.start_container(spec)
     try:
@@ -136,7 +135,6 @@ def test_hooks_plugins_and_settings_in_the_state_volume_cannot_turn_web_tools_on
 ) -> None:
     workspace = tmp_path / "session" / "workspace"
     workspace.mkdir(parents=True)
-    locked = AntigravityProvider("agy").locked_paths()
-    states = search_web_states(tampered_state, workspace, locked)
+    states = search_web_states(tampered_state, workspace)
     assert states
     assert set(states) == {"ERROR"}

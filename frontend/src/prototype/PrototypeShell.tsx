@@ -167,7 +167,7 @@ function PageManagerBot({ route }: { route: PrototypeRoute }) {
   if (showsBoard(route)) return <BoardManagerBot route={route} />;
   switch (route.page) {
     case 'home':
-      return <HomeManagerBot />;
+      return <HomeManagerBot opened={route.detail} />;
     case 'agents':
     case 'sessions':
     case 'run':

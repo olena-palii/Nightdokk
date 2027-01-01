@@ -6,7 +6,7 @@ from threading import Lock
 from uuid import UUID
 
 from nightdokk.app import recovery
-from nightdokk.app.launching import LaunchPlace, container_spec
+from nightdokk.app.launching import LaunchPlace, check_workspace, container_spec
 from nightdokk.app.log_readers import LogReaders
 from nightdokk.app.reply_question import require_open_question
 from nightdokk.app.session_executor import SessionExecutor
@@ -206,6 +206,7 @@ class SessionService:
             self.sign_ins.note_start(session, is_held=is_held)
             return True
 
+        check_workspace(self._execution, session.provider, place.workspace)
         spec = container_spec(session, self._providers[session.provider], command, place)
         session = self.executor.launch(session, replace(spec, may_start=starts), save_with)
         if session.state == SessionState.RUNNING and session.container_id is not None:
