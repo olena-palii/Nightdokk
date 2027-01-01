@@ -2,7 +2,16 @@ import { homedir } from 'node:os';
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
 import { InvalidValueError } from './errors.ts';
-import { findingsInText, ForbiddenPhrases, listPath, messageFrom, messagePath, parsePhrases, render } from './forbidden.ts';
+import {
+  distinctFindings,
+  findingsInText,
+  ForbiddenPhrases,
+  listPath,
+  messageFrom,
+  messagePath,
+  parsePhrases,
+  render,
+} from './forbidden.ts';
 
 const letters = fc.string({ unit: fc.constantFrom(...Array.from('abcdefghijklmnopqrstuvwxyzäöü0123456789')), minLength: 1, maxLength: 8 });
 const wordLists = fc.array(letters, { minLength: 1, maxLength: 3 });
@@ -108,7 +117,8 @@ it('letters that differ only in their case are the same as in Python', () => {
 
 it('a missing list forbids nothing and a damaged one is an error', () => {
   expect(ForbiddenPhrases.from(null).rules).toEqual([]);
-  expect(() => ForbiddenPhrases.from(new Uint8Array([0x5a, 0xff]))).toThrow(TypeError);
+  expect(() => ForbiddenPhrases.from(new Uint8Array([0x5a, 0xff]))).toThrow(InvalidValueError);
+  expect(() => messageFrom(new Uint8Array([0xff]))).toThrow('is not valid UTF-8');
 });
 
 it('the list and the message are in the config folder of the home', () => {
@@ -142,5 +152,6 @@ it('a report names each finding once and ends with the message', () => {
     { phrase: 'Acme', where: 'a:1' },
     { phrase: 'Zed', where: 'a:1' },
   ];
+  expect(distinctFindings(found)).toEqual(found.slice(0, 2));
   expect(render(found, 'Rewrite it.')).toBe('Forbidden mention of "Zed" in a:1\nForbidden mention of "Acme" in a:1\n\nRewrite it.');
 });

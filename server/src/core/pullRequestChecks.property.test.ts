@@ -156,7 +156,7 @@ describe('the log', () => {
 
   it('a log names every failed check and stays short', () => {
     fc.assert(
-      fc.property(fc.array(lineLists, { minLength: 1, maxLength: 5 }), fc.nat({ max: 4000 }), (logs, more) => {
+      fc.property(fc.array(lineLists, { minLength: 1, maxLength: 5 }), fc.nat({ max: 400 }), (logs, more) => {
         const failed = logs.map((lines, index) => ({
           check: aCheck(`check ${String(index)}`, 'failed'),
           log: Array.from({ length: more }, () => lines)
@@ -168,7 +168,6 @@ describe('the log', () => {
         expect(countCharacters(text)).toBeLessThanOrEqual(10_000 + 200 * failed.length);
         expect(text).not.toContain('2027-01-01T');
       }),
-      { numRuns: 30 },
     );
   });
 

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
 import { NOW } from '../test/samples.ts';
@@ -28,8 +30,11 @@ const conversationLists: fc.Arbitrary<Conversation[]> = fc
     })),
   );
 
+const WRITER = readFileSync(path.join(import.meta.dirname, '../../../backend/src/nightdokk/core/request_comments.py'), 'utf8');
+const [, markStart = '', markEnd = ''] = /f"(<!-- [^{"]*)\{new\.comment\}([^"]*)"/.exec(WRITER) ?? [];
+
 const markedFor = (comment: string, text: string): string =>
-  `${text}\n\n_An agent of Nightdokk wrote this._\n\n<!-- nightdokk-answers:${comment} -->`;
+  `${text}\n\n_An agent of Nightdokk wrote this._\n\n${markStart}${comment}${markEnd}`;
 
 const ownAnswer = (comment: string, body: string): Said => ({
   id: `A${comment}`,
@@ -44,9 +49,12 @@ const ownAnswer = (comment: string, body: string): Said => ({
 const inThread = (thread: string, one: Said): Conversation => ({ url: 'url', said: [one], thread, resolved: false, place: null });
 
 function withAnswer(conversations: readonly Conversation[], comment: string, text: string): Conversation[] {
-  const own = ownAnswer(comment, markedFor(comment, text));
   const isTarget = (each: Conversation): boolean => each.said.some(({ id }) => id === comment);
-  if (conversations.find(isTarget)?.thread === null) return [...conversations, { ...inThread('', own), thread: null }];
+  if (conversations.find(isTarget)?.thread === null) {
+    const about = ownAnswer(comment, markedFor(comment, `About [this comment](url):\n\n${text}`));
+    return [...conversations, { ...inThread('', about), thread: null }];
+  }
+  const own = ownAnswer(comment, markedFor(comment, text));
   return conversations.map((each) => (isTarget(each) ? { ...each, said: [...each.said, own] } : each));
 }
 

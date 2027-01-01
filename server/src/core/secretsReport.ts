@@ -1,3 +1,4 @@
+import { distinctBy } from './distinct.ts';
 import type { FoundSecret } from './executor.ts';
 
 const ADVICE =
@@ -6,6 +7,6 @@ const ADVICE =
   'real. A comment that tells the search to skip a line does not count here.';
 
 export function secretsReport(found: Iterable<FoundSecret>, limit: number): string {
-  const lines = new Set([...found].map(({ rule, where }) => `A secret (${rule}) in ${where}`));
-  return [...[...lines].slice(0, limit), '', ADVICE].join('\n');
+  const shown = distinctBy(found, ({ rule, where }) => [rule, where]).slice(0, limit);
+  return [...shown.map(({ rule, where }) => `A secret (${rule}) in ${where}`), '', ADVICE].join('\n');
 }

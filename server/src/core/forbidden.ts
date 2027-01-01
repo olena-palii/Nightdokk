@@ -1,4 +1,5 @@
 import { homedir } from 'node:os';
+import { distinctBy } from './distinct.ts';
 import { InvalidValueError } from './errors.ts';
 import { isBlank, linesOf, strip } from './lines.ts';
 
@@ -38,8 +39,13 @@ export const listPath = (env: Environment): string => filePath(env[LIST_VARIABLE
 
 export const messagePath = (env: Environment): string => filePath(env[MESSAGE_VARIABLE] || DEFAULT_MESSAGE);
 
-const decode = (content: Uint8Array): string =>
-  new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(content).replace(/\r\n?/g, '\n');
+function decode(content: Uint8Array): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(content).replace(/\r\n?/g, '\n');
+  } catch (error) {
+    throw new InvalidValueError('The list or message of forbidden phrases is not valid UTF-8', { cause: error });
+  }
+}
 
 export const messageFrom = (content: Uint8Array | null): string => (content === null ? '' : strip(decode(content))) || FALLBACK_MESSAGE;
 
@@ -118,9 +124,11 @@ export class ForbiddenPhrases {
   }
 }
 
+export const distinctFindings = (findings: Iterable<Finding>): Finding[] => distinctBy(findings, ({ phrase, where }) => [phrase, where]);
+
 export function render(findings: Iterable<Finding>, message: string): string {
-  const lines = [...findings].map(({ phrase, where }) => `Forbidden mention of "${phrase}" in ${where}`);
-  return [...new Set(lines), '', message].join('\n');
+  const lines = distinctFindings(findings).map(({ phrase, where }) => `Forbidden mention of "${phrase}" in ${where}`);
+  return [...lines, '', message].join('\n');
 }
 
 export function findingsInText(phrases: ForbiddenPhrases, label: string, text: string): Finding[] {

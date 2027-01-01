@@ -68,9 +68,9 @@ backend/tests/properties/test_core_forbidden.py | 472300b518ee | moved to server
 backend/tests/properties/test_core_pull_request_checks.py | bbc0db53340e | moved to server/src/core/pullRequestChecks.property.test.ts
 backend/tests/properties/test_core_pull_requests.py | fc7180e2c906 | moved to server/src/core/requestTexts.property.test.ts
 backend/tests/properties/test_core_request_comments.py | 002a9482ebc6 | moved to server/src/core/requestComments.property.test.ts
-  test_an_answer_marks_only_its_own_comment_and_calls_nobody | replaced by "an answer marks only its own comment and only for this account" in server/src/core/requestComments.property.test.ts, and the rest of the Python test stays with answer_text
+  test_an_answer_marks_only_its_own_comment_and_calls_nobody | replaced by "an answer marks only its own comment and only for this account" in server/src/core/requestComments.property.test.ts, and what it says about the written text stays with answer_text in Python
 backend/tests/properties/test_core_request_merges.py | 69c84fa8c6e0 | moved to server/src/core/requestMerges.property.test.ts
 backend/tests/properties/test_core_secret_search.py | 5a921208e10a | moved to server/src/core/secretsReport.property.test.ts
 backend/tests/test_forbidden_phrases.py | 7b34c4a2ac77 | parts moved to server/src/core/forbidden.property.test.ts
-  test_the_default_list_is_in_the_config_folder_of_the_home | replaced by "the list and the message are in the config folder of the home" in server/src/core/forbidden.property.test.ts
+  test_the_default_list_is_in_the_config_folder_of_the_home | replaced by "the list and the message are in the config folder of the home" and "a missing list forbids nothing and a damaged one is an error" in server/src/core/forbidden.property.test.ts
   test_the_default_message_file_is_next_to_the_list | replaced by "the list and the message are in the config folder of the home" in server/src/core/forbidden.property.test.ts
