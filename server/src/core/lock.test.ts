@@ -70,3 +70,16 @@ it('who has given up does not take the lock, and who holds it is not disturbed',
   }, leaving);
   expect(await work).toBe('done');
 });
+
+it('a key stays taken while somebody who waited for it works', async () => {
+  const locks = new Locks('session');
+  const gate = Promise.withResolvers<undefined>();
+  const first = locks.hold('a', nothing);
+  const second = locks.hold('a', () => gate.promise);
+  await first;
+  expect(locks.isHeld('a')).toBe(true);
+  expect(locks.holdIfFree('a', nothing)).toBeNull();
+  gate.resolve(undefined);
+  await second;
+  expect(locks.isHeld('a')).toBe(false);
+});

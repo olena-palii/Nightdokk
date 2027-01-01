@@ -7,5 +7,5 @@
   "project": ["src/**/*.ts"],
   "ignoreExportsUsedInFile": true,
   // Installed for the first endpoint. Remove them from here with the first import.
-  "ignoreDependencies": ["hono", "@hono/node-server"]
+  "ignoreDependencies": ["@hono/node-server"]
 }
