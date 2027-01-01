@@ -127,6 +127,8 @@ def _after_work(facts: MoveFacts, work: WorkFacts) -> Move:
     if work.lost_remark is not None and facts.profile_error is None:
         return StartNewAgent(work.lost_remark, is_return=False)
     if work.state != SessionState.COMPLETED:
+        if facts.profile_error is not None:
+            return Fail(ProfileUnreadableReason(error=facts.profile_error))
         return Fail(StepFailedReason(step_id=facts.step_id))
     if isinstance(work.fetch, BranchFetchRefused):
         return _send_back(facts, work, MentionRefused(work.fetch.report))
