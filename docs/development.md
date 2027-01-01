@@ -103,7 +103,9 @@ The endpoints are in `server/src/api/` and in `feature.ts` of each feature. Copy
 
 - **Describe** it with `createRoute` and `operation({ name, method, path })`. `name` is the name of the Python function, because the pages' types contain it. Take the input with `c.req.valid`. Add `INVALID_INPUT` to the responses when there is input.
 - **Name** each schema that Python names, with `named('Session', schema)`. [`sessionSchemas.ts`](../server/src/api/sessionSchemas.ts) does this for the types of `core/`. A schema that differs between a request and an answer needs two names, as in Python.
-- **Body:** always use `jsonBody`, which makes it required. Without that, a request without a `Content-Type` skips the check. A number in a query or a form is a text, so wrap its schema in `numberFromText`.
+- **Body:** always use `jsonBody`, which makes it required. Without that, a request without a `Content-Type` skips the check.
+- **Query and form values** arrive as text. Wrap the schema of a number in `numberFromText`. For a yes or no, put `z.preprocess` before `z.boolean()`, not `z.stringbool()`, which is described as a text.
+- **A value that may be null** in a query, or as the whole answer, is `orNull(schema)`. `.nullable()` there gives a wrong description. Inside a named schema both work.
 - **Errors:** `httpErrors([[NotFoundError, 404]], () => ...)` gives an error its status, and the first line that fits counts. The pages read `{"detail": ...}`. Any other error is logged and answers 500.
 - **Live stream:** look at the session before its events, or the last event can get lost. End when `stream.aborted` or the server stops. Each event has an id, and the browser sends the last one as `Last-Event-ID` after a lost connection.
 - **Upload:** never give the form's schema to the route, because Hono would then read the whole form into memory. Refer to it with `reference`, and read the form with `withForm`. It writes the files to a temporary folder, stops writing at the limit, and deletes the folder when your function ends.

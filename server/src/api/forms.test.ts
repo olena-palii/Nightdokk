@@ -53,7 +53,7 @@ it('a reply arrives with its text and files, over a real connection', async () =
   const files = [new File(['one'], 'ünï/😀.txt', { type: 'text/plain' }), new File([''], 'empty')];
 
   const response = await fetch(`http://127.0.0.1:${String(server.port)}${REPLY}`, { method: 'POST', body: form(ANSWER, files) });
-  await server.close();
+  await server.close(5_000);
 
   expect(response.status).toBe(200);
   expect(actions.reply).toHaveBeenCalledOnce();

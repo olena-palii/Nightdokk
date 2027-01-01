@@ -34,6 +34,12 @@ it('every answer names the start of the server, also an error', async () => {
   expect(answers.map(({ headers }) => headers.get('x-nightdokk-start'))).toEqual(Array(4).fill('this start'));
 });
 
+it('HEAD on a path of GET answers without a body', async () => {
+  const response = await pretendApi().app.request('/api/health', { method: 'HEAD' });
+
+  expect([response.status, await response.text()]).toEqual([200, '']);
+});
+
 it('an unknown path answers as the pages expect', async () => {
   expect(await (await pretendApi().app.request('/nowhere')).json()).toEqual({ detail: 'Not Found' });
 });
@@ -106,6 +112,7 @@ it.each([
 it.each([
   ['JSON that is not UTF-8', post(new Uint8Array([0x7b, 0x22, 0xff, 0x22, 0x3a, 0x31, 0x7d])), 400],
   ['broken JSON', post('{"number":'), 400],
+  ['JSON without a type', { method: 'POST', body: new TextEncoder().encode('{"number":1}') }, 415],
   ['JSON sent as text, as a page of another site could', post('{"number":1}', 'text/plain'), 415],
 ])('%s is refused', async (_case, init, status) => {
   const { app, actions } = pretendApi();
@@ -115,6 +122,23 @@ it.each([
   expect(response.status).toBe(status);
   expect(await response.json()).toEqual({ detail: expect.any(String) as string });
   expect(actions.acknowledgeStop).not.toHaveBeenCalled();
+});
+
+it('a page that leaves while it sends JSON is no mistake of the server', async () => {
+  const { app, actions, log } = pretendApi();
+  const cutOff = new ReadableStream({
+    pull: (controller) => controller.error(new Error('aborted')),
+  });
+  const request = new Request(`http://localhost${ACKNOWLEDGE}`, {
+    method: 'POST',
+    body: cutOff,
+    headers: { 'Content-Type': 'application/json' },
+    duplex: 'half',
+  });
+
+  expect((await app.request(request)).status).toBe(400);
+  expect(actions.acknowledgeStop).not.toHaveBeenCalled();
+  expect(log.error).not.toHaveBeenCalled();
 });
 
 it('an id in capital letters finds the same session', async () => {

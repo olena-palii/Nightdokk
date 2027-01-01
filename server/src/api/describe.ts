@@ -55,6 +55,8 @@ export const INVALID_INPUT = {
   422: { description: 'Validation Error', content: { 'application/json': { schema: reference(HTTPValidationError) } } },
 } as const;
 
+export const orNull = <S extends z.ZodType>(schema: S) => z.union([schema, z.null()]);
+
 const WHOLE_NUMBER = /^\s*[+-]?\d+\s*$/;
 
 export const numberFromText = <S extends z.ZodType>(schema: S) =>

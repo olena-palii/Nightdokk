@@ -11,7 +11,7 @@ const open: Listening[] = [];
 
 afterEach(async () => {
   vi.useRealTimers();
-  await Promise.all(open.splice(0).map((server) => server.close()));
+  await Promise.all(open.splice(0).map((server) => server.close(5_000)));
 });
 
 async function serve(app: ReturnType<typeof pretendApi>['app']): Promise<string> {
@@ -91,7 +91,7 @@ it('the server stops looking for events when the page leaves', async () => {
   world.events = [eventOf(1)];
 
   await readUntil(await fetch(url), (text) => text.includes('id: 1'));
-  await Promise.all(open.splice(0).map((server) => server.close()));
+  await Promise.all(open.splice(0).map((server) => server.close(5_000)));
   await vi.advanceTimersByTimeAsync(250);
   const looks = world.looks;
   await vi.advanceTimersByTimeAsync(5_000);
