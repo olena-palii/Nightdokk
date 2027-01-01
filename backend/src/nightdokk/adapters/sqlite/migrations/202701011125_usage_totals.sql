@@ -10,10 +10,23 @@ CREATE TABLE usage_totals (
 );
 
 INSERT INTO usage_totals
-SELECT t.session_id, COALESCE(s.provider_session_id, ''),
-       CASE t.provider WHEN 'claude' THEN 'before update: ' || COALESCE(t.model, '') ELSE '' END,
-       MAX(t.input_tokens), MAX(t.output_tokens),
-       MAX(t.cache_read_tokens), MAX(t.cache_write_tokens)
-FROM token_usage AS t
-JOIN sessions AS s ON s.id = t.session_id
+WITH saved AS (
+    SELECT session_id,
+           CASE provider WHEN 'claude' THEN 'before update: ' || COALESCE(model, '') ELSE '' END
+               AS total_of,
+           input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
+           julianday(recorded_at) AS recorded
+    FROM token_usage
+    WHERE input_tokens + output_tokens + cache_read_tokens + cache_write_tokens > 0
+),
+latest AS (
+    SELECT session_id, total_of, MAX(recorded) AS recorded FROM saved GROUP BY 1, 2
+)
+SELECT saved.session_id, COALESCE(s.provider_session_id, ''), saved.total_of,
+       MAX(saved.input_tokens), MAX(saved.output_tokens),
+       MAX(saved.cache_read_tokens), MAX(saved.cache_write_tokens)
+FROM saved
+JOIN latest USING (session_id, total_of)
+JOIN sessions AS s ON s.id = saved.session_id
+WHERE saved.recorded > latest.recorded - 1.0 / 86400
 GROUP BY 1, 2, 3;

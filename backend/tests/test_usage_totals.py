@@ -122,7 +122,7 @@ def test_every_provider_reports_the_total_of_its_conversation(
     assert _recorded(database, session) == 300
 
 
-def test_a_conversation_saved_before_the_update_goes_on_from_its_highest_total(
+def test_a_conversation_saved_before_the_update_goes_on_from_its_latest_report(
     stored_session: tuple[Database, Session],
 ) -> None:
     database, session = stored_session
@@ -134,8 +134,13 @@ def test_a_conversation_saved_before_the_update_goes_on_from_its_highest_total(
         conn.execute("UPDATE sessions SET provider_session_id = 'c1'")
         conn.executemany(
             "INSERT INTO token_usage (session_id, provider, model, input_tokens, recorded_at) "
-            "VALUES (?, 'claude', 'opus', ?, '2026-12-01T00:00:00+00:00')",
-            [(str(session.id), total) for total in (100, 250)],
+            "VALUES (?, 'claude', 'opus', ?, ?)",
+            [
+                (str(session.id), 1000, "2026-12-01T00:00:00+00:00"),
+                (str(session.id), 250, "2026-12-02T00:00:00.100000+00:00"),
+                (str(session.id), 100, "2026-12-02T00:00:00.200000+00:00"),
+                (str(session.id), 0, "2026-12-03T00:00:00+00:00"),
+            ],
         )
     with database.connect() as conn:
         conn.executescript(migration.read_text(encoding="utf-8"))
@@ -152,4 +157,4 @@ def test_a_conversation_saved_before_the_update_goes_on_from_its_highest_total(
                 ("c1", "opus[1m]"),
             )
         )
-    assert _recorded(database, session) == 100 + 250 + 200
+    assert _recorded(database, session) == 1000 + 250 + 100 + 200
