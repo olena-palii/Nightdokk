@@ -1067,6 +1067,7 @@ export interface components {
       totals: components['schemas']['TokenCounts'];
     };
     StartRun: {
+      key?: string | null;
       tags?: string[];
       task: string;
     };
