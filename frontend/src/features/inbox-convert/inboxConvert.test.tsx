@@ -74,7 +74,7 @@ const click = (name: string) => {
 describe('Inbox conversion', () => {
   it.each([
     { target: 'task', phrase: 'a task', list: 'Tasks', place: 'Prototype Refactor', open: 'Open board' },
-    { target: 'note', phrase: 'a note', list: 'Notes', place: 'Projects/Nightdokk', open: 'Open note' },
+    { target: 'note', phrase: 'a note', list: 'Notes', place: 'Notes', open: 'Open note' },
     { target: 'issue', phrase: 'an issue', list: 'Issues', place: 'Nightdokk', open: 'Open issues' },
     { target: 'idea', phrase: 'a design idea', list: 'Designs', place: 'Nightdokk', open: 'Open idea' },
   ])('turns an item into $phrase, says where it landed, and opens it', ({ target, phrase, list, place, open }) => {

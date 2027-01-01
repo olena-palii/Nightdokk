@@ -7,8 +7,8 @@ export interface ManagerRole {
   never: readonly string[];
 }
 
-export const KNOWLEDGE_MANAGER_ROLE: ManagerRole = {
-  name: 'On the Knowledge page',
+export const NOTES_MANAGER_ROLE: ManagerRole = {
+  name: 'On the Notes page',
   purpose: 'Keeps your Obsidian vault connected: notes linked to each other, to Dictionary terms, and to your work.',
   context: 'The open note with its properties, the sections of the vault, and the tags you already use.',
   does: ['Summarizes a Discovery into key points', 'Finds related notes and Dictionary terms', 'Suggests tags you already use'],

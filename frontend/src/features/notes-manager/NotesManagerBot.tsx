@@ -1,24 +1,22 @@
 import { isShownNote, noteDate } from '@/domain/vault';
 import { FloatingChat } from '@/ui';
 import { useManagerChat } from '@/features/manager-chat/useManagerChat';
-import { knowledgeReply } from './knowledgeReplies';
-import { KNOWLEDGE_MANAGER_ROLE } from './role';
+import { notesReply } from './notesReplies';
+import { NOTES_MANAGER_ROLE } from './role';
 import { useNotesStore } from '@/store/notes';
-import { useProjectsStore } from '@/store/projects';
 
-export interface KnowledgeManagerBotProps {
+export interface NotesManagerBotProps {
   activeNoteId: string | null;
   defaultOpen?: boolean;
   embedded?: boolean;
 }
 
-export function KnowledgeManagerBot({ activeNoteId, defaultOpen = false, embedded = false }: KnowledgeManagerBotProps) {
+export function NotesManagerBot({ activeNoteId, defaultOpen = false, embedded = false }: NotesManagerBotProps) {
   const { notes } = useNotesStore();
-  const { isProjectVisible } = useProjectsStore();
-  const shown = notes.filter((note) => isShownNote(note.path) && isProjectVisible(note.projectId));
+  const shown = notes.filter((note) => isShownNote(note.path));
   const latest = [...shown].sort((a, b) => (noteDate(b.properties) ?? '').localeCompare(noteDate(a.properties) ?? ''))[0];
   const note = shown.find((item) => item.id === activeNoteId) ?? latest ?? null;
-  const chat = useManagerChat(defaultOpen, (prompt) => knowledgeReply(prompt, { note, notes: shown }));
+  const chat = useManagerChat(defaultOpen, (prompt) => notesReply(prompt, { note, notes: shown }));
 
   return (
     <FloatingChat
@@ -33,7 +31,7 @@ export function KnowledgeManagerBot({ activeNoteId, defaultOpen = false, embedde
       ]}
       welcome={
         <>
-          {KNOWLEDGE_MANAGER_ROLE.purpose} I suggest; you confirm before I write anything. Type{' '}
+          {NOTES_MANAGER_ROLE.purpose} I suggest; you confirm before I write anything. Type{' '}
           <span className="text-style-code">dictionary: term</span> for a new Dictionary entry.
         </>
       }

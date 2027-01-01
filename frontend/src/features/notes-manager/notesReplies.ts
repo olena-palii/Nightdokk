@@ -1,18 +1,18 @@
-import type { KnowledgeNote } from '@/domain/types';
+import type { Note } from '@/domain/types';
 import { noteTags, sectionOf } from '@/domain/vault';
 import { firstReply, mentions, readPrompt, type ReplyRule } from '@/features/manager-chat/replyRules';
-import { KNOWLEDGE_MANAGER_ROLE, describeRole } from './role';
+import { NOTES_MANAGER_ROLE, describeRole } from './role';
 
-export interface KnowledgeContext {
-  note: KnowledgeNote | null;
-  notes: readonly KnowledgeNote[];
+export interface NotesContext {
+  note: Note | null;
+  notes: readonly Note[];
 }
 
-const link = (note: KnowledgeNote) => `[[${note.title}]]`;
+const link = (note: Note) => `[[${note.title}]]`;
 const plain = (text: string) => text.toLowerCase().replace(/-/g, ' ');
-const words = (note: KnowledgeNote) => plain(`${note.title}\n${note.body}`);
+const words = (note: Note) => plain(`${note.title}\n${note.body}`);
 
-export function keyPoints(note: Pick<KnowledgeNote, 'body'>): string[] {
+export function keyPoints(note: Pick<Note, 'body'>): string[] {
   const items = note.body
     .split('\n')
     .map((line) => line.trim())
@@ -26,7 +26,7 @@ export function keyPoints(note: Pick<KnowledgeNote, 'body'>): string[] {
     .slice(0, 3);
 }
 
-function related(note: KnowledgeNote, notes: readonly KnowledgeNote[]): KnowledgeNote[] {
+function related(note: Note, notes: readonly Note[]): Note[] {
   const tags = new Set(noteTags(note.properties));
   const text = words(note);
   return notes.filter(
@@ -37,15 +37,15 @@ function related(note: KnowledgeNote, notes: readonly KnowledgeNote[]): Knowledg
   );
 }
 
-function knownTags(note: KnowledgeNote, notes: readonly KnowledgeNote[]): string[] {
+function knownTags(note: Note, notes: readonly Note[]): string[] {
   const own = new Set(noteTags(note.properties));
   const text = words(note);
   const all = new Set(notes.flatMap((other) => noteTags(other.properties)));
   return [...all].filter((tag) => !own.has(tag) && text.includes(plain(tag)));
 }
 
-const RULES: readonly ReplyRule<KnowledgeContext>[] = [
-  (prompt) => (mentions(prompt, 'what can you do', 'role', 'help') ? describeRole(KNOWLEDGE_MANAGER_ROLE) : null),
+const RULES: readonly ReplyRule<NotesContext>[] = [
+  (prompt) => (mentions(prompt, 'what can you do', 'role', 'help') ? describeRole(NOTES_MANAGER_ROLE) : null),
   (prompt, { note }) => {
     if (!note || !mentions(prompt, 'summar', 'key point')) return null;
     const points = keyPoints(note);
@@ -75,7 +75,7 @@ const RULES: readonly ReplyRule<KnowledgeContext>[] = [
   },
 ];
 
-export function knowledgeReply(prompt: string, context: KnowledgeContext): string {
+export function notesReply(prompt: string, context: NotesContext): string {
   return firstReply(readPrompt(prompt), context, RULES, ({ note }) =>
     note
       ? `Ask me to summarize **${note.title}**, suggest links or tags, or type \`dictionary: term\` for a new entry.`

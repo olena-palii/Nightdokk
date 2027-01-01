@@ -11,7 +11,7 @@ import { BoardsView } from '@/features/boards/BoardsView';
 import { TaskCard } from '@/features/task-card/TaskCard';
 import { FullPageReviewView } from '@/features/full-page-review/FullPageReviewView';
 import { IssuesView } from '@/features/issues/IssuesView';
-import { KnowledgeView } from '@/features/knowledge/KnowledgeView';
+import { NotesView } from '@/features/notes/NotesView';
 import { NewRunForm } from '@/features/new-run/NewRunForm';
 import { ProjectFilterBar } from '@/features/project-filter/ProjectFilterBar';
 import { QuickCaptureForm } from '@/features/quick-capture/QuickCaptureForm';
@@ -294,11 +294,11 @@ export function BoardsGalleryPage() {
   );
 }
 
-export function KnowledgeGalleryPage() {
+export function NotesGalleryPage() {
   const [noteId, setNoteId] = useState<string | null>(null);
   return (
     <PrototypeStoreProvider>
-      <KnowledgeView noteId={noteId} onSelectNote={setNoteId} onOpenRun={() => {}} />
+      <NotesView noteId={noteId} onSelectNote={setNoteId} onOpenRun={() => {}} />
     </PrototypeStoreProvider>
   );
 }
