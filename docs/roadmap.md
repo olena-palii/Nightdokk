@@ -880,10 +880,11 @@ Update Nightdokk while agents keep working. Their containers already survive a r
 
 **How the database stays.** No migration is undone, so nothing you saved is lost. The version before opens the migrated database and does not look at what is new. For that, `version-rollback` needs these rules:
 
-- Each migration records whether the version before can open the database, and the check at start obeys it. Today an installed version ends if the database has any migration that it does not know.
-- Something old is removed only after the version that is installed now has stopped using it. Until then the new version works with it still there, and keeps filling an old column.
-- A new value in an old column counts as a change: the version that reads it is installed one update before anything writes it. A new required column needs a default.
-- CI starts the previous version on a migrated database with new data, and saves with it, for every migration that a pull request adds.
+- One update brings many changes, so "the version before" is the version installed now, which can be many pull requests old.
+- Each migration records the oldest version that can still open the database. The update compares it with the installed version and warns before it installs, or turns **Rollback** off, when the installed one is older. The check at start obeys the same record; today an installed version ends if the database has any migration that it does not know.
+- The update removes something old only if the installed version has already stopped using it. Until then the new version works with it still there, and keeps filling an old column. So a removal is a migration of its own.
+- A new value in an old column counts as a change: the update lets the new version write it only if the installed version can read it. A new required column needs a default.
+- CI starts the oldest recorded version on a migrated database with new data, and saves with it, for every migration that a pull request adds.
 - The agent image of the version before is kept and switched back with it.
 
 **What `version-rollback` leaves of `migration-rollback`.** The button covers a version that starts but works badly. A new version that does not start goes back in the same way, with no one at the computer. Once the new version has answered, nothing goes back by itself.
