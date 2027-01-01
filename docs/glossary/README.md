@@ -55,7 +55,6 @@ One name for each concept, used in the interface, the code and the documents. A 
 | **Task** | One piece of work for you or an agent. |
 | **Key** | The short name of a board, story, task or issue, such as `GC-123`. |
 | **Priority** | How urgent a task or an issue is, from P0, the highest, to P4. |
-| **Inbox item** | Something written down quickly and not sorted yet. |
 
 ## Learning from the work
 

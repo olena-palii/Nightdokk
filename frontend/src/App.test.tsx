@@ -89,7 +89,6 @@ describe('the product Settings page', () => {
       '/api/updates': currentVersion,
       '/api/updates/installation': notStarted,
       '/api/runs?kind=workflow&limit=500': [],
-      '/api/inbox': [],
     };
     remoteAccess = { enabled: false, available: false, problem: null, unused_link: null, on_this_computer: true, devices: [] };
     window.localStorage.clear();
@@ -814,7 +813,7 @@ describe('the product Settings page', () => {
     it('does not call a later silence a restart when the update failed while another page was open', async () => {
       await answers({ phase: 'preparing', step: 'downloading' });
       act(() => {
-        window.location.hash = '#/inbox';
+        window.location.hash = '#/sessions';
       });
       await answers({ phase: 'failed', problem: 'The disk is full' });
       vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Load failed')));
@@ -824,7 +823,7 @@ describe('the product Settings page', () => {
 
     it('waits on another page until the switch has ended before it reloads', async () => {
       act(() => {
-        window.location.hash = '#/inbox';
+        window.location.hash = '#/sessions';
       });
       settings['/api/updates'] = { ...currentVersion, commit: 'c41e7a95d20b' };
       await answers({ phase: 'switching', running_commit: 'c41e7a95d20b' });
@@ -837,7 +836,7 @@ describe('the product Settings page', () => {
     it('asks every 2 seconds on another page also while the state of the update is refused', async () => {
       await answers({ phase: 'preparing', step: 'downloading' });
       act(() => {
-        window.location.hash = '#/inbox';
+        window.location.hash = '#/sessions';
       });
       const answering = globalThis.fetch;
       const read = vi.fn(() => reply({ detail: 'It is busy' }, 503));
@@ -858,7 +857,7 @@ describe('the product Settings page', () => {
 
     it('reloads on any page once another version answers after a restart', async () => {
       act(() => {
-        window.location.hash = '#/inbox';
+        window.location.hash = '#/sessions';
       });
       const answering = globalThis.fetch;
       vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Load failed')));
@@ -892,7 +891,6 @@ describe('the product Settings page', () => {
   });
 
   it.each([
-    ['#/inbox', 'Loading the inbox…'],
     ['#/sessions', 'Loading…'],
     ['#/sessions/active/one/chat', 'Loading…'],
     ['#/agents/requests', 'Loading…'],
@@ -1206,7 +1204,7 @@ describe('the product Settings page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
     for (const name of ['Pages', 'Main']) {
       const items = within(screen.getByRole('navigation', { name })).getAllByRole('button');
-      expect(items.map((item) => item.textContent)).toEqual(['Inbox', 'Agents', 'Sessions']);
+      expect(items.map((item) => item.textContent)).toEqual(['Agents', 'Sessions']);
     }
   });
 
@@ -1218,6 +1216,13 @@ describe('the product Settings page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
     expect(toPrototype()).toEqual([screen.getByRole('link', { name: 'Open prototype' })]);
     expect(screen.getByRole('link', { name: 'Open prototype' })).toHaveAttribute('href', '/prototype.html');
+  });
+
+  it('leads an old link to the Inbox to the start page', () => {
+    window.location.hash = '#/inbox';
+    render(<App />);
+    expect(screen.getByRole('heading', { name: 'Agents' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Page not found' })).not.toBeInTheDocument();
   });
 
   it('says an unknown address has no page instead of showing Agents', () => {

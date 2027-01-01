@@ -10,6 +10,12 @@ describe('PrototypeApp', () => {
     window.location.hash = '';
   });
 
+  it('leads an old link to the Inbox to the start page', () => {
+    window.location.hash = '#/inbox';
+    render(<PrototypeApp />);
+    expect(window.location.hash).toMatch(/^#\/agents\//);
+  });
+
   it('opens a board plan at once on the Plan tab and returns to the board', async () => {
     window.location.hash = '#/boards/brd-1';
     render(<PrototypeApp />);
@@ -384,7 +390,7 @@ describe('PrototypeApp', () => {
     expect(screen.getByRole('tab', { name: 'Statement Importer' })).toHaveTextContent('4');
     fireEvent.click(releaseTab);
 
-    fireEvent.click(screen.getByRole('button', { name: /Open Run reliability · Manager/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open Nightdokk lead' }));
     expect(screen.getByRole('tab', { name: 'Release v0.2' })).not.toHaveTextContent('1');
     expect(screen.getByRole('button', { name: 'Boards' })).toHaveTextContent('9');
 

@@ -1,15 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import {
-  acceptProof,
-  addIdea,
-  approveDesign,
-  moveDesign,
-  withdrawIdea,
-  writeDesign,
-  type Design,
-  type DesignBook,
-  type NewIdea,
-} from '@/domain/designs';
+import { acceptProof, addIdea, approveDesign, moveDesign, writeDesign, type Design, type DesignBook, type NewIdea } from '@/domain/designs';
 import { storyRefusal, withStartedWork } from '@/domain/designStories';
 import { updateById } from '@/domain/lists';
 import { NOW, TODAY } from '@/domain/today';
@@ -44,8 +34,6 @@ export function useMockDesigns({ boards, tickets }: Pick<BoardsStore, 'boards' |
     [book],
   );
 
-  const removeIdea = useCallback((id: string) => setBook((previous) => withdrawIdea(previous, id)), []);
-
   const chooseDesign = useCallback(
     (storyId: string, id: string) => {
       const design = book.designs.find((item) => item.id === id);
@@ -77,5 +65,5 @@ export function useMockDesigns({ boards, tickets }: Pick<BoardsStore, 'boards' |
     () => ({ designs: book.designs, createIdea, chooseDesign, ...actions }),
     [book.designs, createIdea, chooseDesign, actions],
   );
-  return { store, removeIdea };
+  return { store };
 }

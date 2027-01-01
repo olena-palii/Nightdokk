@@ -426,7 +426,7 @@ model {
           description 'The doctor\'s database and backup checks, and the shape of every check'
         }
         inbox = module 'inbox/' {
-          description 'Keeps the thoughts you wrote down for later, until you dismiss them'
+          description 'Holds the table of the removed Inbox, so the thoughts you saved there are kept'
         }
         issues = module 'issues/' {
           description 'Keeps a run\'s issues in one list, whoever logged them, with a decision from a fixed list'
@@ -439,6 +439,9 @@ model {
         }
         prototype_link = module 'prototype_link/' {
           description 'Serves the built prototype, and nothing else, to devices of the home network'
+        }
+        pull_requests = module 'pull_requests/' {
+          description 'Pushes a run\'s branch to GitHub, opens its one pull request, and closes it after a cancel'
         }
         remote_access = module 'remote_access/' {
           description 'Opens the product to devices of the home network, makes one-time links and removes devices'
@@ -675,13 +678,13 @@ model {
   control.features.installation -[uses]-> control.features.updates 'reads the running version from'
   control.features.installation -[uses]-> control.features.remote_access 'refuses other sites through'
   control.features.installation -[uses]-> control.core.ports 'starts an update through'
-  control.features.inbox -[uses]-> control.adapters.sqlite 'stores captured thoughts through'
-  control.features.inbox -[uses]-> control.core.ports 'reads the time through'
   control.features.issues -[uses]-> control.adapters.sqlite 'stores issues and reads runs through'
   control.features.issues -[uses]-> control.core.ports 'uses'
   control.features.local_checks -[uses]-> control.services.sessions 'starts check containers through the session host of'
   control.features.local_checks -[uses]-> control.adapters.sqlite 'reads handed-over commits and writes verdicts through'
   control.features.local_checks -[uses]-> control.core.ports 'uses'
+  control.features.pull_requests -[uses]-> control.adapters.sqlite 'stores the pull request of a run through'
+  control.features.pull_requests -[uses]-> control.core.ports 'reads the time through'
   control.adapters.sqlite -[implements]-> control.core.ports 'implements'
   control.adapters.podman -[implements]-> control.core.ports 'implements'
   control.adapters.git -[implements]-> control.core.ports 'implements'

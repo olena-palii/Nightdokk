@@ -901,6 +901,26 @@ def test_locked_paths_are_written_beside_the_workspace_and_mounted_read_only(
     assert sources[1].is_dir() and not any(sources[1].iterdir())
 
 
+@pytest.mark.parametrize(
+    ("provider", "volume", "folder"),
+    [
+        ("claude", "nightdokk-claude-state", "/home/agent/.claude"),
+        ("codex", "nightdokk-codex-state", "/home/agent/.codex"),
+        ("antigravity", "nightdokk-antigravity-state", "/home/agent/.gemini"),
+    ],
+)
+def test_a_container_gets_only_the_login_of_its_provider(
+    tmp_path: Path, provider: str, volume: str, folder: str
+) -> None:
+    fake = FakePodman()
+    fake.responses["create"] = "container\n"
+
+    _node(fake).start_container(replace(_spec(tmp_path), provider=provider))
+
+    logins = [part for part in fake.calls[-2] if part.startswith("type=volume,")]
+    assert logins == [f"type=volume,src={volume},dst={folder}"]
+
+
 def test_a_container_without_a_provider_gets_no_provider_login(tmp_path: Path) -> None:
     fake = FakePodman()
     fake.responses["create"] = "container\n"

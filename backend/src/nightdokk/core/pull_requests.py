@@ -1,0 +1,119 @@
+import re
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from enum import StrEnum
+from pathlib import Path
+from typing import Protocol
+
+type IsStopped = Callable[[], bool]
+
+_GITHUB_REMOTE = re.compile(
+    r"^(?:https://(?:[^@/]+@)?github\.com/|git@github\.com:|ssh://git@github\.com/)"
+    r"([A-Za-z0-9-]+)/([A-Za-z0-9._-]+?)(?:\.git)?/?$"
+)
+
+
+class RemoteProblem(StrEnum):
+    UNREACHABLE = "unreachable"
+    SIGNED_OUT = "signed_out"
+    NO_RIGHT = "no_right"
+    REFUSED = "refused"
+    BRANCH_MOVED = "branch_moved"
+    NO_GITHUB = "no_github"
+    LOCAL_GIT = "local_git"
+    ELSEWHERE = "elsewhere"
+
+
+class RemoteError(RuntimeError):
+    def __init__(self, problem: RemoteProblem, message: str) -> None:
+        super().__init__(message)
+        self.problem = problem
+
+
+class PullRequestState(StrEnum):
+    OPEN = "open"
+    CLOSED = "closed"
+    MERGED = "merged"
+
+
+@dataclass(frozen=True)
+class GitHubRepository:
+    owner: str
+    name: str
+
+    @property
+    def url(self) -> str:
+        return f"https://github.com/{self.owner}/{self.name}.git"
+
+
+@dataclass(frozen=True)
+class PullRequest:
+    number: int
+    url: str
+    state: PullRequestState
+
+
+@dataclass(frozen=True)
+class NewPullRequest:
+    branch: str
+    base: str
+    title: str
+    body: str
+
+
+class GitHubPort(Protocol):
+    def find(
+        self, repository: GitHubRepository, branch: str, is_stopped: IsStopped
+    ) -> PullRequest | None: ...
+
+    def open(
+        self, repository: GitHubRepository, new: NewPullRequest, is_stopped: IsStopped
+    ) -> PullRequest: ...
+
+    def close(
+        self, repository: GitHubRepository, number: int, is_stopped: IsStopped
+    ) -> PullRequest: ...
+
+
+@dataclass(frozen=True)
+class BranchPush:
+    folder: Path
+    url: str
+    branch: str
+    commit: str
+
+
+class PushPort(Protocol):
+    def push(self, push: BranchPush, is_stopped: IsStopped) -> bool: ...
+
+    def new_subjects(self, folder: Path, commit: str) -> list[str]: ...
+
+
+def github_repository(remote: str | None) -> GitHubRepository | None:
+    found = _GITHUB_REMOTE.match(remote or "")
+    return GitHubRepository(found.group(1), found.group(2)) if found else None
+
+
+_CONVENTIONAL = re.compile(
+    r"^(feat|fix|perf|refactor|docs|test|build|ci|chore|revert)(\([a-z0-9-]+\))?!?: \S"
+)
+_TITLE_CHARS = 100
+_SHOWN_SUBJECTS = 7
+_SUBJECT_CHARS = 120
+
+
+def _cut(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def title_from(subjects: Sequence[str]) -> str:
+    fitting = next((subject for subject in subjects if _CONVENTIONAL.match(subject)), None)
+    first = subjects[0] if subjects else "update the project"
+    return _cut(fitting or f"chore: {first}", _TITLE_CHARS)
+
+
+def body_from(subjects: Sequence[str]) -> str:
+    shown = [f"- {_cut(subject, _SUBJECT_CHARS)}" for subject in subjects[:_SHOWN_SUBJECTS]]
+    hidden = len(subjects) - len(shown)
+    more = [f"- and {hidden} more commits"] if hidden > 0 else []
+    return "\n".join(["An agent of Nightdokk made this change.", "", *shown, *more])

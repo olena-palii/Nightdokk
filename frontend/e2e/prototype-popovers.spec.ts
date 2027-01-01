@@ -20,7 +20,7 @@ const AT_LEAST: Record<string, number> = {
 };
 
 async function mapPages(page: Page): Promise<string[]> {
-  await page.goto('/prototype.html#/inbox');
+  await page.goto('/prototype.html#/projects');
   await page.getByRole('button', { name: 'Workspace map' }).click();
   const labels = await page.getByRole('navigation', { name: 'Main' }).locator('section button').allTextContents();
   await page.keyboard.press('Escape');
