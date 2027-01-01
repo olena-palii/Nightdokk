@@ -1,0 +1,119 @@
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { execPath } from 'node:process';
+import { DatabaseSync } from 'node:sqlite';
+import { expect, it, onTestFinished } from 'vitest';
+import { temporaryFolder } from '../test/storedSession.ts';
+import { isLocked } from './database.ts';
+import { openDatabase } from './openDatabase.ts';
+import { sql } from './sql.ts';
+
+const SLOW = 60_000;
+const newFile = () => path.join(temporaryFolder(), 'server', 'nightdokk.db');
+
+function startOwner(file: string, ...moment: string[]) {
+  const owner = spawn(execPath, [path.join(import.meta.dirname, '../test/databaseOwner.ts'), file, ...moment]);
+  onTestFinished(() => void owner.kill('SIGKILL'));
+  return owner;
+}
+
+it('a second server on the same file is refused until the first one closes', () => {
+  const file = newFile();
+  expect(isLocked(file)).toBe(false);
+  const first = openDatabase(file);
+  expect(() => openDatabase(file)).toThrow(`Another Nightdokk is already using ${file}`);
+  expect(isLocked(file)).toBe(true);
+  first.close();
+  expect(isLocked(file)).toBe(false);
+  openDatabase(file).close();
+});
+
+it('a killed server frees the lock at once', { timeout: SLOW }, async () => {
+  const file = newFile();
+  const owner = startOwner(file);
+  await once(owner.stdout, 'data');
+  expect(isLocked(file)).toBe(true);
+  expect(() => openDatabase(file)).toThrow('Another Nightdokk is already using');
+  owner.kill('SIGKILL');
+  await once(owner, 'exit');
+  expect(isLocked(file)).toBe(false);
+  openDatabase(file).close();
+});
+
+it('a crash in the middle of a write leaves nothing behind', { timeout: SLOW }, async () => {
+  const file = newFile();
+  const [, signal] = (await once(startOwner(file, 'in the middle of a write'), 'exit')) as [number | null, string | null];
+  expect(signal).toBe('SIGKILL');
+  const { database, close } = openDatabase(file);
+  expect(database.get(sql`SELECT default_theme FROM settings`)).toEqual({ default_theme: null });
+  expect(database.get(sql`PRAGMA integrity_check`)).toEqual({ integrity_check: 'ok' });
+  close();
+});
+
+const PYTHON_SCHEMA = path.join(import.meta.dirname, '../../../backend/src/nightdokk/adapters/sqlite/schema.sql');
+
+function writeOldDatabase(file: string) {
+  mkdirSync(path.dirname(file), { recursive: true });
+  const old = new DatabaseSync(file);
+  old.exec('PRAGMA journal_mode = WAL');
+  old.exec(readFileSync(PYTHON_SCHEMA, 'utf-8'));
+  old.exec("INSERT INTO schema_migrations VALUES ('001_initial.sql', '2026-12-11')");
+  return old;
+}
+
+const contentOf = (folder: string) => readdirSync(folder).map((name) => [name, readFileSync(path.join(folder, name)).toString('base64')]);
+
+it('refuses the database of the Python server and changes nothing', () => {
+  const folder = temporaryFolder();
+  const file = path.join(folder, 'nightdokk.db');
+  writeOldDatabase(file).close();
+  const before = contentOf(folder);
+  expect(() => openDatabase(file)).toThrow(`${file} is not a database of this server, so it stays as it is`);
+  expect(contentOf(folder)).toEqual(before);
+});
+
+it('refuses the database of a Python server that still runs', () => {
+  const file = path.join(temporaryFolder(), 'nightdokk.db');
+  const old = writeOldDatabase(file);
+  onTestFinished(() => old.close());
+  const before = readFileSync(`${file}-wal`);
+  expect(before.length).toBeGreaterThan(0);
+  expect(() => openDatabase(file)).toThrow('is not a database of this server');
+  expect(readFileSync(`${file}-wal`).equals(before)).toBe(true);
+});
+
+it.each([
+  ['a table of another program', (file: string) => new DatabaseSync(file).exec('CREATE TABLE state (id INTEGER)')],
+  ['no database at all', (file: string) => writeFileSync(file, 'A letter to a friend, long enough to be more than a header. '.repeat(20))],
+])('refuses a file with %s and changes nothing', (_, write) => {
+  const folder = temporaryFolder();
+  const file = path.join(folder, 'other.db');
+  write(file);
+  const before = contentOf(folder);
+  expect(() => openDatabase(file)).toThrow(/is not a database/);
+  expect(contentOf(folder)).toEqual(before);
+});
+
+it('starts beside the old file, which stays as it is', () => {
+  const data = temporaryFolder();
+  const old = path.join(data, 'nightdokk.db');
+  writeOldDatabase(old).close();
+  const before = readFileSync(old);
+  const { database, close } = openDatabase(path.join(data, 'server', 'nightdokk.db'));
+  database.run(sql`UPDATE settings SET default_theme = 'new'`);
+  close();
+  expect(readFileSync(old).equals(before)).toBe(true);
+  expect(readdirSync(data).sort()).toEqual(['nightdokk.db', 'server']);
+});
+
+it('a start that fails frees the lock', () => {
+  const file = newFile();
+  openDatabase(file).close();
+  const newer = new DatabaseSync(file);
+  newer.exec("INSERT INTO schema_migrations VALUES ('002_later.sql', '2027-01-02', '002_later.sql')");
+  newer.close();
+  expect(() => openDatabase(file)).toThrow('does not know 002_later.sql');
+  expect(isLocked(file)).toBe(false);
+});

@@ -1,0 +1,163 @@
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { backup, DatabaseSync, type SQLOutputValue, type StatementSync } from 'node:sqlite';
+import { pathToFileURL } from 'node:url';
+import type { SynchronousWork, TransactionPort } from '../core/repositories.ts';
+import type { Sql } from './sql.ts';
+
+const BUSY = 5;
+const CONSTRAINT = 19;
+const BUSY_TIMEOUT_MS = 5000;
+const ALL_PAGES = 2 ** 31 - 1;
+
+export type Row = Readonly<Record<string, SQLOutputValue>>;
+
+export const isDatabaseError = (error: unknown): error is Error & { readonly errcode: number } =>
+  error instanceof Error && 'code' in error && error.code === 'ERR_SQLITE_ERROR';
+
+const hasResult = (error: unknown, result: number): boolean => isDatabaseError(error) && (error.errcode & 0xff) === result;
+
+export const isConstraintError = (error: unknown): boolean => hasResult(error, CONSTRAINT);
+
+const isThenable = (value: unknown): boolean =>
+  typeof value === 'object' && value !== null && 'then' in value && typeof value.then === 'function';
+
+function resultOf<T>(work: SynchronousWork<T>): T {
+  const result = work();
+  if (isThenable(result)) throw new Error('The work of a transaction must not return a promise');
+  return result;
+}
+
+function openConnection(file: string): DatabaseSync {
+  const connection = new DatabaseSync(file, { timeout: BUSY_TIMEOUT_MS });
+  try {
+    connection.exec('PRAGMA auto_vacuum = INCREMENTAL');
+    const mode = connection.prepare('PRAGMA journal_mode = WAL').get()?.journal_mode;
+    if (mode !== 'wal') throw new Error(`Expected SQLite WAL mode, got '${String(mode)}'`);
+    connection.exec('PRAGMA synchronous = FULL; PRAGMA fullfsync = ON; PRAGMA foreign_keys = ON');
+  } catch (error) {
+    connection.close();
+    throw error;
+  }
+  return connection;
+}
+
+export class Database implements TransactionPort {
+  readonly #file: string;
+  readonly #connection: DatabaseSync;
+  readonly #statements = new Map<string, StatementSync>();
+
+  constructor(file: string) {
+    mkdirSync(path.dirname(file), { recursive: true });
+    this.#file = file;
+    this.#connection = openConnection(file);
+  }
+
+  transaction<T>(work: SynchronousWork<T>): T {
+    if (this.#connection.isTransaction) return resultOf(work);
+    this.#connection.exec('BEGIN IMMEDIATE');
+    try {
+      const result = resultOf(work);
+      this.#connection.exec('COMMIT');
+      return result;
+    } catch (error) {
+      this.#rollBack();
+      throw error;
+    }
+  }
+
+  all(query: Sql): Row[] {
+    return this.#prepared(query).all(...query.values);
+  }
+
+  get(query: Sql): Row | undefined {
+    return this.#prepared(query).get(...query.values);
+  }
+
+  run(query: Sql): number {
+    return Number(this.#prepared(query).run(...query.values).changes);
+  }
+
+  runScript(script: string): void {
+    this.#connection.exec(script);
+  }
+
+  compact(): void {
+    this.#connection.exec('PRAGMA incremental_vacuum');
+    const checkpoint = this.#connection.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get();
+    if (checkpoint?.busy !== 0) throw new Error('SQLite WAL checkpoint was blocked by another connection');
+  }
+
+  async backupTo(file: string): Promise<void> {
+    mkdirSync(path.dirname(file), { recursive: true });
+    const source = new DatabaseSync(this.#file, { readOnly: true, timeout: BUSY_TIMEOUT_MS });
+    try {
+      await backup(source, file, { rate: ALL_PAGES });
+    } finally {
+      source.close();
+    }
+  }
+
+  close(): void {
+    this.#connection.close();
+  }
+
+  #rollBack(): void {
+    if (this.#connection.isTransaction) this.#connection.exec('ROLLBACK');
+  }
+
+  #prepared({ text }: Sql): StatementSync {
+    const known = this.#statements.get(text);
+    if (known !== undefined) return known;
+    const statement = this.#connection.prepare(text);
+    this.#statements.set(text, statement);
+    return statement;
+  }
+}
+
+export function readWithoutTrace(file: string, query: Sql): Row[] {
+  const location = pathToFileURL(file);
+  if (!existsSync(`${file}-wal`)) location.searchParams.set('immutable', '1');
+  const connection = new DatabaseSync(location, { readOnly: true, timeout: BUSY_TIMEOUT_MS });
+  try {
+    return connection.prepare(query.text).all(...query.values);
+  } finally {
+    connection.close();
+  }
+}
+
+export const lockFile = (database: string): string => `${database}.lock`;
+
+export interface DatabaseLock {
+  release(): void;
+}
+
+export function lockDatabase(database: string): DatabaseLock {
+  const file = lockFile(database);
+  mkdirSync(path.dirname(file), { recursive: true });
+  if (!existsSync(file)) writeFileSync(file, '', { mode: 0o600 });
+  const lock = new DatabaseSync(file, { timeout: 0 });
+  try {
+    lock.exec('BEGIN EXCLUSIVE');
+  } catch (error) {
+    lock.close();
+    if (hasResult(error, BUSY)) throw new Error(`Another Nightdokk is already using ${database}`, { cause: error });
+    throw error;
+  }
+  return { release: () => lock.close() };
+}
+
+export function isLocked(database: string): boolean {
+  const file = lockFile(database);
+  if (!existsSync(file)) return false;
+  const lock = new DatabaseSync(file, { readOnly: true, timeout: 0 });
+  try {
+    lock.exec('BEGIN; SELECT name FROM sqlite_master');
+    return false;
+  } catch (error) {
+    if (hasResult(error, BUSY)) return true;
+    throw error;
+  } finally {
+    lock.close();
+  }
+}

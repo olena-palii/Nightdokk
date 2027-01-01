@@ -1,0 +1,59 @@
+backend/src/nightdokk/adapters/sqlite/schema.sql | 2f60f4fdb110 | moved to server/src/database/migrations/001_start.sql
+  schema_migrations | replaced by the table that migrate creates in server/src/database/migrations.ts
+  schema_migrations.name | replaced by the table that migrate creates in server/src/database/migrations.ts
+  schema_migrations.applied_at | replaced by the table that migrate creates in server/src/database/migrations.ts
+  schema_migrations PRIMARY KEY (name) | replaced by the table that migrate creates in server/src/database/migrations.ts
+  inbox_items | left out, because its feature is gone and no code reads it
+  inbox_items.id | left out, because its feature is gone and no code reads it
+  inbox_items.text | left out, because its feature is gone and no code reads it
+  inbox_items.created_at | left out, because its feature is gone and no code reads it
+  inbox_items.dismissed_at | left out, because its feature is gone and no code reads it
+  inbox_items PRIMARY KEY (id) | left out, because its feature is gone and no code reads it
+  inbox_items CHECK (text <> '') | left out, because its feature is gone and no code reads it
+  inbox_items index inbox_items_shown | left out, because its feature is gone and no code reads it
+  sessions.pr_url | left out, because nothing writes it. run_pull_requests holds the address
+backend/src/nightdokk/adapters/sqlite/schema.py | ea970a96d06d | left out, because the starting schema is one file, so nothing has to be put together from migrations
+backend/src/nightdokk/adapters/sqlite/known_database.py | 9d6b75fa6cde | moved to server/src/database/migrations.ts
+  UnknownMigrationsError | replaced by NewerDatabaseError in server/src/database/migrations.ts
+  refuse_unknown_migrations | replaced by migrate in server/src/database/migrations.ts
+backend/src/nightdokk/adapters/sqlite/database.py | 0ba884fc7671 | moved to server/src/database/database.ts, server/src/database/migrations.ts
+  _MIGRATION_NAME_RE | replaced by a test in server/src/database/migrations.test.ts
+  _ENGINE_MIGRATIONS | replaced by MIGRATIONS_FOLDER in server/src/database/migrations.ts
+  _FEATURES_DIR | left out, because all migrations are in one folder
+  _UPDATE_COPY_RE | left out, because the copy before a migration comes with the first later migration
+  _UPDATE_COPIES_KEPT | left out, because the copy before a migration comes with the first later migration
+  _IDLE_CONNECTIONS | left out, because there is one thread and one connection
+  migration_directories | left out, because all migrations are in one folder
+  migration_files | replaced by MIGRATIONS in server/src/database/migrations.ts
+  apply_migrations | replaced by migrate in server/src/database/migrations.ts
+  applied_migrations | replaced by migrate in server/src/database/migrations.ts
+  _update_copy_name | left out, because the copy before a migration comes with the first later migration
+  _prune_update_copies | left out, because the copy before a migration comes with the first later migration
+  Database.connect | replaced by all and get of Database in server/src/database/database.ts
+  Database._take | left out, because there is one thread and one connection
+  Database._give_back | left out, because there is one thread and one connection
+  Database._open | replaced by openConnection in server/src/database/database.ts
+  Database.write | replaced by transaction of Database in server/src/database/database.ts
+  Database.copy_before_update | left out, because the copy before a migration comes with the first later migration
+  Database.migrate | replaced by migrate in server/src/database/migrations.ts
+backend/src/nightdokk/adapters/sqlite/sessions.py | f6a0486ecf35 | moved to server/src/database/sessions.ts, server/src/database/actions.ts, server/src/database/events.ts, server/src/database/artifacts.ts
+  _ONE_SESSION | replaced by getSession in server/src/database/sessions.ts
+  SqliteSessionRepository.stream_transaction | replaced by transaction in server/src/database/sessions.ts
+backend/tests/test_sqlite_database.py | 352c5b7ff0bd | moved to server/src/database/database.test.ts, server/src/database/migrations.test.ts
+  test_the_next_query_reuses_an_idle_connection | left out, because there is one connection
+  test_uncommitted_changes_do_not_reach_the_next_query | replaced by the tests of a failed transaction in server/src/database/database.test.ts
+  test_a_query_that_ends_after_closing_closes_its_connection | left out, because there is one connection and no query outlasts its call
+  test_a_released_migration_keeps_its_name | replaced by the test that names 001_start.sql in server/src/database/migrations.test.ts
+  test_feature_migration_applies_to_an_existing_database | replaced by a later migration applies to an existing database in server/src/database/migrations.test.ts
+  test_rejects_migration_names_that_do_not_sort_by_date | replaced by the test of numbers without a gap in server/src/database/migrations.test.ts
+  test_rejects_a_migration_name_used_in_two_folders | replaced by the test of numbers without a gap in server/src/database/migrations.test.ts
+  test_session_tags_move_to_the_run_that_owns_the_session | left out, because it moves old data
+backend/tests/test_sqlite_sessions.py | d17a44dd9666 | parts moved to server/src/database/sessions.test.ts, server/src/database/events.test.ts
+  test_session_round_trip_and_tag_filter
+  test_illegal_session_update_is_rejected_and_never_stored
+  test_a_copy_of_a_session_cannot_skip_its_lifecycle
+  test_event_limit_counts_utf8_bytes
+  test_two_steps_of_one_run_can_share_a_tag
+backend/tests/test_schema.py | 0054c3a648d4 | left out, because the starting schema is one file, so there is no second copy to compare
+backend/tests/test_known_database.py | d6d86b6efc6f | left out, because it starts Python versions with old migrations. migrations.test.ts checks the refusal
+backend/tests/test_migration_backup.py | ac26989988a0 | left out, because the copy before a migration comes with the first later migration
