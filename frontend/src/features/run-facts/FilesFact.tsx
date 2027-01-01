@@ -4,33 +4,24 @@ import { Fact } from '@/features/agents/Fact';
 import { messageOf } from '@/features/sending/useSending';
 import { useSessionFilesStore } from '@/store/sessionFiles';
 
-export interface FilesOf {
-  sessionId: string;
-  changedAt: string | null;
-}
-
 interface Answer {
   of: string;
   path: string | null;
   problem: string | null;
 }
 
-export function FilesFact({ sessionId, changedAt }: FilesOf) {
-  const { readPath } = useSessionFilesStore();
+export function FilesFact({ sessionId }: { sessionId: string }) {
+  const { watchPath } = useSessionFilesStore();
   const [answer, setAnswer] = useState<Answer | null>(null);
-  useEffect(() => {
-    let current = true;
-    const show = (path: string | null, problem: string | null) => {
-      if (current) setAnswer({ of: sessionId, path, problem });
-    };
-    readPath(sessionId).then(
-      (path) => show(path, null),
-      (error: unknown) => show(null, messageOf(error)),
-    );
-    return () => {
-      current = false;
-    };
-  }, [readPath, sessionId, changedAt]);
+  useEffect(
+    () =>
+      watchPath(
+        sessionId,
+        (path) => setAnswer({ of: sessionId, path, problem: null }),
+        (problem) => setAnswer((last) => ({ of: sessionId, path: last?.of === sessionId ? last.path : null, problem: messageOf(problem) })),
+      ),
+    [watchPath, sessionId],
+  );
 
   const { path, problem } = answer?.of === sessionId ? answer : { path: null, problem: null };
   const missing = problem === null ? 'None now' : `The path could not be read: ${problem}`;

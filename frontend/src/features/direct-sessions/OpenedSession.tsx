@@ -103,7 +103,7 @@ export function OpenedSession({ sessionId, tab, onTabChange, level, actions }: O
       {tab === 'chat' ? (
         <SessionChat session={session} />
       ) : (
-        <WorkFacts tags={session.tags} branch={session.branch} files={{ sessionId: session.id, changedAt: session.updated_at }} />
+        <WorkFacts tags={session.tags} branch={session.branch} sessionId={session.id} />
       )}
     </RunPanelFrame>
   );

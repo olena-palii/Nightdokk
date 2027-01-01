@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { sessionAddress, sessionAt, sessionDetailTab } from '@/domain/sessionAddress';
 import { agentsRoute, formatRoute, INBOX_ROUTE, parseRoute, sessionsRoute, type AgentTab, type PrototypeRoute } from '@/domain/route';
 import { listedTab, shownState } from '@/domain/listedRuns';
@@ -16,7 +16,6 @@ import { RemoteAccessPanel } from '@/features/remote-access/RemoteAccessPanel';
 import { GeneralSettings } from '@/features/settings/GeneralSettings';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { UpdatePanel } from '@/features/updates/UpdatePanel';
-import { API_SESSION_FILES } from '@/hooks/apiSessionFiles';
 import { useApiBackups } from '@/hooks/useApiBackups';
 import { useApiDefaultTheme } from '@/hooks/useApiDefaultTheme';
 import { useApiInbox } from '@/hooks/useApiInbox';
@@ -25,6 +24,7 @@ import { useApiRemoteAccess } from '@/hooks/useApiRemoteAccess';
 import { useApiRunDetails } from '@/hooks/useApiRunDetails';
 import { useApiRunResources } from '@/hooks/useApiRunResources';
 import { useApiRuns } from '@/hooks/useApiRuns';
+import { useApiSessionFiles } from '@/hooks/useApiSessionFiles';
 import { useApiSessionLog } from '@/hooks/useApiSessionLog';
 import { useApiSessions } from '@/hooks/useApiSessions';
 import { useApiUpdates } from '@/hooks/useApiUpdates';
@@ -208,6 +208,10 @@ function showsUpdate(hash: string) {
   return route.page === 'settings' && route.section === 'update';
 }
 
+function WithSessionFiles({ shown, children }: { shown: boolean; children: ReactNode }) {
+  return provideSessionFiles(useApiSessionFiles(shown))(children);
+}
+
 const PAGES = {
   settings: ProductSettings,
   agents: ProductAgents,
@@ -310,7 +314,6 @@ export function App() {
     provideCapturedInbox(inbox),
     provideUpdates(updates),
     provideInstallation(installation),
-    provideSessionFiles(API_SESSION_FILES),
   ];
   return (
     <StoreProviders slices={stores}>
@@ -332,7 +335,11 @@ export function App() {
           return {
             id: open.page,
             className: MAIN_CLASSES[name],
-            content: <Page hash={open.address} shown={open.page === place.page} history={history} />,
+            content: (
+              <WithSessionFiles shown={open.page === place.page}>
+                <Page hash={open.address} shown={open.page === place.page} history={history} />
+              </WithSessionFiles>
+            ),
           };
         })}
       />

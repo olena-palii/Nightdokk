@@ -86,10 +86,8 @@ function TabContent({ run, steps, active, watch }: TabContentProps) {
   const { answer } = useRunDetailsStore();
   const { readAgain } = useOrchestratorRunsStore();
   const { question } = run;
-  const last = steps.at(-1);
   if (active === 'effort') return <OpenedRunEffort run={run} steps={steps} />;
-  if (active === 'overview' || !question)
-    return <WorkFacts tags={run.tags} branch={branchOf(run)} files={last ? { sessionId: last.id, changedAt: run.updated_at } : null} />;
+  if (active === 'overview' || !question) return <WorkFacts tags={run.tags} branch={branchOf(run)} sessionId={steps.at(-1)?.id ?? null} />;
   const onAnswer = async ({ session_id, id }: OpenQuestion, text: string) => {
     try {
       await watch(questionPlace({ session_id, id }), 'The answer was not sent', () => answer(session_id, id, text));
