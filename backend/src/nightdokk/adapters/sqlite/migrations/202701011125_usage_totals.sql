@@ -11,7 +11,7 @@ CREATE TABLE usage_totals (
 
 INSERT INTO usage_totals
 SELECT t.session_id, COALESCE(s.provider_session_id, ''),
-       CASE t.provider WHEN 'claude' THEN COALESCE(t.model, '') ELSE '' END,
+       CASE t.provider WHEN 'claude' THEN 'before update: ' || COALESCE(t.model, '') ELSE '' END,
        MAX(t.input_tokens), MAX(t.output_tokens),
        MAX(t.cache_read_tokens), MAX(t.cache_write_tokens)
 FROM token_usage AS t

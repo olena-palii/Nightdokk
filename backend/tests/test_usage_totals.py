@@ -140,15 +140,16 @@ def test_a_conversation_saved_before_the_update_goes_on_from_its_highest_total(
     with database.connect() as conn:
         conn.executescript(migration.read_text(encoding="utf-8"))
     usage = SqliteTokenUsageRepository(database)
-    usage.record_usage(
-        UsageRecord(
-            session.id,
-            "claude",
-            "default",
-            "opus",
-            TokenCounts(400, 0),
-            session.created_at,
-            ("c1", "opus"),
+    for total in (400, 450):
+        usage.record_usage(
+            UsageRecord(
+                session.id,
+                "claude",
+                "default",
+                "opus",
+                TokenCounts(total, 0),
+                session.created_at,
+                ("c1", "opus[1m]"),
+            )
         )
-    )
-    assert _recorded(database, session) == 100 + 250 + 150
+    assert _recorded(database, session) == 100 + 250 + 200

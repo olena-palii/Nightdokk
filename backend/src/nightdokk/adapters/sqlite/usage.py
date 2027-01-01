@@ -14,8 +14,7 @@ from nightdokk.core.ports import (
 )
 
 
-def _add_to_total(conn: sqlite3.Connection, record: UsageRecord) -> TokenCounts:
-    key = (str(record.session_id), *record.total_key)
+def _known_total(conn: sqlite3.Connection, key: tuple[str, ...]) -> tuple[int, ...] | None:
     row = conn.execute(
         """
         SELECT input_tokens, output_tokens, cache_read_tokens, cache_write_tokens
@@ -23,7 +22,16 @@ def _add_to_total(conn: sqlite3.Connection, record: UsageRecord) -> TokenCounts:
         """,
         key,
     ).fetchone()
-    known = (0, 0, 0, 0) if row is None else tuple(row)
+    return None if row is None else tuple(row)
+
+
+def _add_to_total(conn: sqlite3.Connection, record: UsageRecord) -> TokenCounts:
+    key = (str(record.session_id), *record.total_key)
+    known = _known_total(conn, key)
+    if known is None and record.total_key[1]:
+        before = f"before update: {record.model or ''}"
+        known = _known_total(conn, (*key[:2], before))
+    known = known or (0, 0, 0, 0)
     total = tuple(map(max, known, astuple(record.counts)))
     conn.execute(
         """
