@@ -24,7 +24,7 @@ One calm browser workspace for everything that happens around CLI agents:
 | **Agents & Skills** | Which instructions do agents follow, and which version works better? |
 | **Settings** | Themes, sounds, vault, nodes. |
 
-**State today.** The prototype covers every area with mocked data. The product UI has the prototype's layout and Shift log design, and a Settings page; features move to it from the prototype one at a time. The backend knows sessions, orchestrator runs, usage, tags, and artifacts; it does not know stages, coordinators, plans, pull requests, boards, issues, experiments, or notes. Its orchestrator is a YAML graph of steps, which the features under [Stages](#stages) replace.
+**State today.** The prototype covers every area with mocked data. The product UI has the prototype's layout and Shift log design, and a Settings page; features move to it from the prototype one at a time. The backend knows sessions, orchestrator runs, usage, tags, and artifacts; it does not know stages, coordinators, plans, pull requests, boards, issues, experiments, or notes. A workflow run does one task, runs the checks and waits for your approval; the features under [Stages](#stages) add the rest of its way.
 
 ## 2. Rules of the concepts
 
@@ -369,7 +369,7 @@ flowchart LR
 
 ### Stages
 
-A run that Agent review sends back twice shows three rounds with reasons, and all its commits are on one branch. These features replace the YAML graph of steps: a run's route is no longer written by hand, and `stage-loops` removes the graph, `/api/orchestrators`, and its `yaml_orchestrator` flag. A run started from a task waits for your approval, and `POST /api/runs/{id}/approve` is the only way to give it, so `stage-loops` keeps it.
+A run that Agent review sends back twice shows three rounds with reasons, and all its commits are on one branch. A run's route is not written by hand: it follows from the facts of the run. The run waits for your approval, and `POST /api/runs/{id}/approve` is the only way to give it.
 
 Build `stage-loops` on one function in `core/` that decides a run's next move: wait, start Work, ask you, finish, or fail. Today `app/orchestrator_runner.py` makes these decisions between its calls to Podman, Git, and the database. The runner first collects the facts: it checks that the step's container has stopped, fetches the branch, records the commit, and reads the verdict of the checks. The function then decides from those facts alone and calls nothing outside `core/`. The runner carries the decision out. A decision to start Work again names its reason, such as failed checks on a commit, and the runner reads the log and writes the prompt after that. The limit on how many runs work at once stays in `core/run_capacity.py`, because it depends on all runs and not on one.
 
