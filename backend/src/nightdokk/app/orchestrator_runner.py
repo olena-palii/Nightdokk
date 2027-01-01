@@ -60,6 +60,7 @@ from nightdokk.core.run_returns import (
     run_return,
 )
 from nightdokk.core.run_stages import (
+    MENTION_IS_GONE,
     checks_remark,
     mention_remark,
     new_agent_prompt,
@@ -449,9 +450,12 @@ class OrchestratorRunner:
     ) -> OrchestratorRun:
         profile = read_profile(self._snapshots, run)
         returns = self._runs.list_returns(run.id)
-        earlier = [in_one_line(each) for each in (returns if move.is_return else returns[:-1])]
+        past = returns if move.is_return or move.is_settled else returns[:-1]
+        earlier = [in_one_line(each) for each in past]
         reasons = [move.reason] + ([move.refused_since] if move.refused_since else [])
         remarks = [self._remark(run, reason) for reason in reasons]
+        if move.is_settled:
+            remarks = [MENTION_IS_GONE]
         known = self._runs.run_facts(run.id).head
         prompt = new_agent_prompt(profile.prompt, known, earlier, remarks)
         workspace = self._sessions.host.storage.workspace(previous)

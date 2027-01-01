@@ -107,6 +107,12 @@ def mention_remark(report: str) -> str:
     )
 
 
+MENTION_IS_GONE = (
+    "The commits that were refused for it were accepted since then, so do not rewrite them. The "
+    "agent stopped before it said that the task is done: finish what is missing."
+)
+
+
 def _may_rewrite(known: CommitSha | None) -> str:
     if known is None:
         return "Nightdokk has none of its commits yet, so you may rewrite them if a remark asks."
@@ -126,8 +132,9 @@ def new_agent_prompt(
         "Another agent already worked on this task, and its conversation is not available. You "
         "take over its work: its commits are on the current branch, and it may have left files "
         "it did not commit. Read `git log`, `git diff` and `git status` before you change "
-        f"anything. {_may_rewrite(known)} What follows was written to that agent, so read its "
-        "commits as your own.\n\n"
+        "anything: it may already have solved a part of what follows. "
+        f"{_may_rewrite(known)} What follows was written to that agent, so read its commits as "
+        "your own.\n\n"
         f"{history}{'\n\n'.join(remarks)}"
     )
 
