@@ -21,7 +21,6 @@ from nightdokk.core.flags import FeatureFlags
 from nightdokk.core.ports import ContainerSpec
 from nightdokk.core.state_machine import SessionState
 from support import GIT, Lifecycle, open_question
-from test_orchestrator_runner import PIPELINE
 
 _SAFETY = 10
 
@@ -84,7 +83,7 @@ def app(tmp_path: Path, node: PreparingNode) -> FastAPI:
             storage=SessionStorage(tmp_path / "sessions", tmp_path / "artifacts", 100, 4096),
             image="test-image",
             clock=FakeClock(),
-            home=Path("/nonexistent-home"),
+            home=repo,
         ),
     )
 
@@ -140,19 +139,14 @@ async def test_restart_waits_for_a_session_being_prepared(
     assert len(node.launched) == 1
 
 
-async def test_orchestrators_and_replies_are_refused_after_the_stop(
+async def test_runs_and_replies_are_refused_after_the_stop(
     app: FastAPI, client: AsyncClient, node: PreparingNode, tmp_path: Path
 ) -> None:
     node.release.set()
     async with app.router.lifespan_context(app):
-        project = await client.post(
-            "/api/projects", json={"name": "Test", "repo_path": str(tmp_path / "repo")}
-        )
-        _, session = await _create(client, project.json()["id"])
-    project_id = project.json()["id"]
-    created = await client.post(
-        "/api/orchestrators", json={"project_id": project_id, "yaml": PIPELINE}
-    )
+        (project,) = (await client.get("/api/projects")).json()
+        _, session = await _create(client, project["id"])
+    created = await client.post("/api/runs", json={"task": "Do it"})
     approved = await client.post(f"/api/runs/{uuid4()}/approve", json={"session_id": str(uuid4())})
     replied = await client.post(
         f"/api/sessions/{session['id']}/reply",

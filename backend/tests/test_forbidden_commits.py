@@ -7,13 +7,12 @@ from nightdokk.core.forbidden import ENV_VAR, MESSAGE_ENV
 from nightdokk.core.models import OrchestratorRunState, RoundsExhaustedReason, Session
 from support import GIT, Lifecycle
 from test_orchestrator_runner import (
-    RETRY_PIPELINE,
+    WORK,
     DirectRun,
     LoggingNode,
     git,
     start_direct_run_in,
 )
-from test_stage_loops import ONE_STEP
 
 NOTE = "Invented note: say it without Rocketry."
 
@@ -62,10 +61,9 @@ def _setup(
     lifecycle: Lifecycle,
     stored: tuple[Database, Session],
     environment: dict[str, str],
-    pipeline: str = ONE_STEP,
 ) -> Setup:
     execution = LoggingNode()
-    direct = start_direct_run_in(lifecycle[0], stored, execution, (pipeline, environment))
+    direct = start_direct_run_in(lifecycle[0], stored, execution, (WORK, environment))
     repo = SqliteProjectRepository(stored[0]).get_project(stored[1].project_id).repo_path
     return Setup(direct, execution, repo)
 
@@ -188,17 +186,16 @@ def test_the_prompt_never_holds_more_than_the_matched_phrase(
     assert "Other Secret" not in setup.last_prompt()
 
 
-def test_a_failed_step_follows_its_own_retry_rule_before_a_refused_fetch_sends_it_back(
+def test_a_failed_agent_whose_commits_are_refused_fails_the_run(
     lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_path: Path
 ) -> None:
-    setup = _setup(lifecycle, stored_session, _environment(tmp_path), RETRY_PIPELINE)
+    setup = _setup(lifecycle, stored_session, _environment(tmp_path))
     _commit(setup, "a.txt", "fine\n", "feat: Acme Rocket")
     setup.execution.lines = ["failure"]
-    setup.direct.service.consume_logs(setup.direct.runs.step_sessions(setup.direct.run.id)[-1].id)
+    setup.direct.service.consume_logs(setup.direct.first().id)
 
     setup.tick()
 
-    assert len(setup.execution.launched) == 2
-    assert setup.last_prompt() == "Fix the failure."
-    assert "<forbidden-mentions>" not in setup.last_prompt()
+    assert setup.direct.runs.get_run(setup.direct.run.id).state == OrchestratorRunState.FAILED
+    assert len(setup.execution.launched) == 1
     assert not setup.branch_exists()

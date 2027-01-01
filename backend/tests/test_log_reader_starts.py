@@ -23,7 +23,7 @@ from support import (
     session_repositories,
     younger,
 )
-from test_orchestrator_runner import TWO_STEP_PIPELINE, LoggingNode, start_direct_run
+from test_orchestrator_runner import LoggingNode, start_direct_run
 
 
 def _run_reader(lifecycle: Lifecycle, lines: list[str]) -> SessionState:
@@ -293,10 +293,9 @@ def test_a_workflow_step_whose_reader_finishes_at_once_moves_the_run_on(
 
     base.host = replace(base.host, spawn=read_at_once)
 
-    direct = start_direct_run(base, stored_session, execution, TWO_STEP_PIPELINE)
+    direct = start_direct_run(base, stored_session, execution)
 
     assert direct.first().state is SessionState.COMPLETED
     assert direct.run.state == OrchestratorRunState.RUNNING
-    direct.runner.tick()
     direct.runner.tick()
     assert direct.runner.get_run(direct.run.id).state == OrchestratorRunState.COMPLETED

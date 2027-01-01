@@ -91,7 +91,6 @@ model {
   nightdokk.control.services.requests -[importsModule]-> nightdokk.control.services.nodeGate 'NodeGate'
   nightdokk.control.services.requests -[importsModule]-> nightdokk.control.services.nodeWatch 'require_node'
   nightdokk.control.services.requests -[importsModule]-> nightdokk.control.services.workspaces 'UnknownSourceRefError'
-  nightdokk.control.services.workflows -[importsModule]-> nightdokk.control.services.runner 'OrchestratorRunner'
   nightdokk.control.services.runStarts -[importsModule]-> nightdokk.control.services.runner 'OrchestratorRunner'
 }
 views {

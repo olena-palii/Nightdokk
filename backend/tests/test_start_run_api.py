@@ -19,7 +19,7 @@ IDENTITY = [GIT, "-c", "user.name=Test", "-c", "user.email=t@example.com"]
 
 def _build(tmp_path: Path, repo: Path, execution: FakeExecutionNode) -> TestClient:
     app = build_app(
-        flags=FeatureFlags(yaml_orchestrator=False),
+        flags=FeatureFlags(),
         database=DatabaseFiles(tmp_path / "dock.db"),
         git_binary=Path(GIT),
         runtime=SessionRuntime(
