@@ -17,7 +17,10 @@ Last checked against the code: 2026-12-22.
 | Problem | Where | Roadmap |
 |---|---|---|
 | Only Claude can ask a question or report a usage limit. A limit in Codex or Antigravity fails the run. | `adapters/providers/` | `codex-signals`, `antigravity-signals` |
-| When Antigravity loses its connection without noticing, it stays silent. Its session waits for the connection only after 20 minutes without output, because Antigravity gives no earlier sign. If the break lasted under 10 seconds, Nightdokk may not see it, and the session then stops as `stalled`. | `app/limits.py`, `app/connections.py` | – |
+| When Antigravity loses its connection without noticing, it stays silent. Its session waits for the connection only after 20 minutes without output, because Antigravity gives no earlier sign. If the break lasted under 10 seconds, or up to about 25 on a very busy computer, Nightdokk may not see it, and the session then stops as `stalled`. | `app/limits.py`, `app/connections.py` | – |
+| A paused session can continue without the full minute of stable connection, when such a short break falls between two checks, or when the computer sleeps right before the agent starts. If the agent then loses its connection, the session waits again. | `app/connections.py` | – |
+| A session that starts right before the next check of a provider that had no session can be taken for one whose connection broke. If it is then silent for 20 minutes, it continues instead of stopping as `stalled`. | `app/connections.py`, `app/limits.py` | – |
+| A cancel or an archive in the instant before an agent starts does not prevent the start. The agent is stopped right after it. | `app/session_executor.py` | – |
 | Nothing can pause a session, although the `paused_user` state exists. | `app/sessions.py` | `run-pause` |
 | Each workflow step, retries included, starts an agent without memory of earlier attempts. | `app/orchestrator_runner.py` | `stage-loops` |
 | The 5h/7d limits appear only after a limit is hit, because no provider reports its quota. | `fetch_quota` in `adapters/providers/` | `provider-quota` |
