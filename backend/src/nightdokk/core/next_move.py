@@ -6,15 +6,20 @@ from nightdokk.core.models import (
     BranchFetchFailed,
     BranchFetchFailedReason,
     BranchFetchRefused,
-    CommitSha,
     OrchestratorRunState,
     ProfileUnreadableReason,
-    RoundsCause,
     RoundsExhaustedReason,
     StepFailedReason,
     WorkflowFailure,
 )
-from nightdokk.core.run_stages import MAX_WORK_ROUNDS, RunFacts, WorkOutcome, work_outcome
+from nightdokk.core.run_returns import (
+    MAX_RETURNS,
+    ChecksFailed,
+    MentionRefused,
+    ReturnReason,
+    source_of,
+)
+from nightdokk.core.run_stages import RunFacts, WorkOutcome, work_outcome
 from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
 
 NO_COMMITS = RunFacts(head=None)
@@ -32,25 +37,12 @@ class MoveFacts:
     run_state: OrchestratorRunState
     step_id: str
     work: WorkFacts | None
-    rounds: int = 0
+    returns: int = 0
     commits: RunFacts = NO_COMMITS
     is_checked: bool = False
     needs_approval: bool = False
     approved: bool = False
     profile_error: str | None = None
-
-
-@dataclass(frozen=True)
-class ChecksFailed:
-    commit: CommitSha
-
-
-@dataclass(frozen=True)
-class MentionRefused:
-    report: str
-
-
-type ReturnReason = ChecksFailed | MentionRefused
 
 
 @dataclass(frozen=True)
@@ -124,7 +116,7 @@ def _after_work(facts: MoveFacts, work: WorkFacts) -> Move:
             return Fail(ProfileUnreadableReason(error=facts.profile_error))
         return Fail(StepFailedReason(step_id=facts.step_id))
     if isinstance(work.fetch, BranchFetchRefused):
-        return _send_back(facts, MentionRefused(work.fetch.report), "forbidden_mention")
+        return _send_back(facts, MentionRefused(work.fetch.report))
     return _after_hand_over(facts)
 
 
@@ -135,15 +127,16 @@ def _after_hand_over(facts: MoveFacts) -> Move:
     if outcome == WorkOutcome.WAIT_FOR_CHECKS:
         return Wait()
     if outcome == WorkOutcome.BACK_TO_WORK and facts.commits.head is not None:
-        return _send_back(facts, ChecksFailed(facts.commits.head), "checks")
+        return _send_back(facts, ChecksFailed(facts.commits.head))
     if facts.needs_approval and not facts.approved:
         return AskForApproval()
     return Complete()
 
 
-def _send_back(facts: MoveFacts, reason: ReturnReason, cause: RoundsCause) -> Move:
-    if facts.rounds >= MAX_WORK_ROUNDS:
-        return Fail(RoundsExhaustedReason(step_id=facts.step_id, rounds=facts.rounds, cause=cause))
+def _send_back(facts: MoveFacts, reason: ReturnReason) -> Move:
+    if facts.returns >= MAX_RETURNS:
+        rounds, cause = facts.returns + 1, source_of(reason)
+        return Fail(RoundsExhaustedReason(step_id=facts.step_id, rounds=rounds, cause=cause))
     if facts.profile_error is not None:
         return Fail(ProfileUnreadableReason(error=facts.profile_error))
     return StartWork(reason)

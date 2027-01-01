@@ -10,14 +10,15 @@ import { Portrait, Select } from '@/ui';
 const NEW = 'new-manager';
 
 export function ManagerPicker() {
-  const { managers, chosen, chooseManager, changeEmoji } = useManagersStore();
+  const { managers, leads, chosen, chooseManager, changeEmoji } = useManagersStore();
   const { projects } = useProjectsStore();
   const [creating, setCreating] = useState(false);
-  const noteOf = ({ profile, projectId }: Manager) => {
+  const noteOf = ({ lead, profile, projectId }: Manager) => {
+    if (lead) return 'Project lead';
     const project = projects.find(({ id }) => id === projectId);
     return `${profile} · ${project?.name ?? 'All projects'}`;
   };
-  const listed = managers.filter((item) => !item.archivedOn);
+  const listed = [...leads, ...managers.filter((item) => !item.archivedOn)];
   return (
     <>
       <EmojiPicker
