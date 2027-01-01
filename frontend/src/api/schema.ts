@@ -933,6 +933,7 @@ export interface components {
       failed_resumes: number;
       limit_reset: string | null;
       lost_connections: number;
+      next_limit_try: string | null;
       outside_stops: number;
       problem: components['schemas']['ResumeProblem'] | null;
       retries: number;
