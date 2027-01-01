@@ -117,8 +117,10 @@ export function sessionReadingRoutes(parts: SessionReadingParts): OpenAPIHono {
 
   routes.openapi(artifactContent, async (c) => {
     const { session_id, artifact_id } = c.req.valid('param');
-    const { artifact, content } = await foundOnNode(() => folder.openArtifact(session_id, artifact_id));
-    return download(c, artifact.mime_type, content, log);
+    return foundOnNode(async () => {
+      const { artifact, content } = await folder.openArtifact(session_id, artifact_id);
+      return download(c, artifact.mime_type, content, log);
+    });
   });
 
   return routes;

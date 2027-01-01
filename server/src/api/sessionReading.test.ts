@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import { get, type IncomingMessage } from 'node:http';
 import { afterEach, expect, it, vi } from 'vitest';
-import { NodeUnavailableError, NotFoundError } from '../core/errors.ts';
+import { ExecutorFailedError, NodeUnavailableError, NoSuchArtifactError, NotFoundError } from '../core/errors.ts';
 import { create } from '../core/model.ts';
 import { Artifact } from '../core/artifact.ts';
 import type { Session } from '../core/session.ts';
@@ -185,8 +185,56 @@ it('a download ends when the page leaves', async () => {
   await expect(reading.closed.promise).resolves.toBe('closed');
 });
 
+it('a page that only asks for the headers leaves nothing open', async () => {
+  const { app, files } = storedApi(storedSession().database);
+  const { reading, opened } = endlessArtifact();
+  files.openArtifact.mockResolvedValue(opened);
+
+  const response = await app.request(CONTENT, { method: 'HEAD' });
+
+  expect([response.status, response.headers.get('content-disposition')]).toEqual([200, 'attachment']);
+  await expect(reading.closed.promise).resolves.toBe('closed');
+});
+
+it.each([
+  [new NoSuchArtifactError('gone'), 404, 'Artifact content unavailable'],
+  [new ExecutorFailedError('no permission'), 404, 'Artifact content unavailable'],
+  [new NodeUnavailableError(), 503, 'Podman is not responding'],
+])('content whose first piece cannot be read: %s', async (error, status, detail) => {
+  const { ask, files } = storedApi(storedSession().database);
+  async function* content(): AsyncGenerator<Uint8Array> {
+    await Promise.reject(error);
+    yield new Uint8Array();
+  }
+  files.openArtifact.mockResolvedValue({ artifact, content: content() });
+
+  expect(await ask(CONTENT)).toEqual({ status, body: { detail } });
+});
+
 it('a download that breaks off does not look complete', async () => {
   const { app, files, log } = storedApi(storedSession().database);
+  const arrived = Promise.withResolvers<undefined>();
+  async function* broken(): AsyncGenerator<Uint8Array> {
+    yield* piecesOf('half');
+    await arrived.promise;
+    throw new NodeUnavailableError();
+  }
+  files.openArtifact.mockResolvedValue({ artifact, content: broken() });
+  const printed = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+  const response = await askOn(await serve(app), CONTENT);
+  const ended = once(response, 'end');
+  const [half] = (await once(response, 'data')) as [Buffer];
+  arrived.resolve(undefined);
+
+  await expect(ended).rejects.toMatchObject({ code: 'ECONNRESET' });
+  expect([response.statusCode, half.toString()]).toEqual([200, 'half']);
+  expect(log.error).toHaveBeenCalledOnce();
+  printed.mockRestore();
+});
+
+it('a download that breaks off at once does not look complete either', async () => {
+  const { app, files } = storedApi(storedSession().database);
   async function* broken(): AsyncGenerator<Uint8Array> {
     yield* piecesOf('half');
     throw new NodeUnavailableError();
@@ -195,8 +243,11 @@ it('a download that breaks off does not look complete', async () => {
   const printed = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
   const response = await askOn(await serve(app), CONTENT);
+  const whole = await once(response.resume(), 'end').then(
+    () => response.statusCode === 200,
+    () => false,
+  );
 
-  await expect(once(response.resume(), 'end')).rejects.toMatchObject({ code: 'ECONNRESET' });
-  expect(log.error).toHaveBeenCalledOnce();
+  expect(whole).toBe(false);
   printed.mockRestore();
 });
