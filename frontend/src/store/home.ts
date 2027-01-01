@@ -8,8 +8,8 @@ export interface PickedLead {
 export interface HomeStore {
   pickedLead: PickedLead | null;
   pickLead: (lead: PickedLead) => void;
-  seenTicketIds: ReadonlySet<string>;
-  takeOffHome: (ticketId: string) => void;
+  seenDone: ReadonlySet<string>;
+  takeOffHome: (mark: string) => void;
 }
 
 export const [useHomeStore, provideHome] = createSlice<HomeStore>('home');

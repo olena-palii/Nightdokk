@@ -61,7 +61,8 @@ describe('Home', () => {
   it('opens a task from its row', () => {
     render(<PrototypeApp />);
     press('Count tokens once');
-    expect(window.location.hash).toMatch(/^#\/boards\/brd-small-nd\/tsk-small-3/);
+    expect(window.location.hash).toMatch(/^#\/task\/tsk-small-3/);
+    expect(screen.getByRole('heading', { name: /Count tokens once/ })).toBeVisible();
   });
 
   it('calls the manager of Notes by a name that fits the page', () => {

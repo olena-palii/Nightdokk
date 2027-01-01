@@ -30,11 +30,11 @@ function useDesignsToApprove(projectId: string | null): HomeItem[] {
 
 export function useHomeLists(projectId: string | null): HomeLists {
   const toApprove = useDesignsToApprove(projectId);
-  const { seenTicketIds } = useHomeStore();
+  const { seenDone } = useHomeStore();
   const { boards, tickets } = useBoardsStore();
   const { runs } = useRunsStore();
   const { managers } = useManagersStore();
   const book = useTicketBook();
-  const lists = homeLists(projectId, { boards, tickets, runs, managers, book, seenTicketIds });
+  const lists = homeLists(projectId, { boards, tickets, runs, managers, book, seenDone });
   return { ...lists, needsYou: [...toApprove, ...lists.needsYou] };
 }

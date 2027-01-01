@@ -352,7 +352,7 @@ const PAGES: { [P in Page]: (props: PageProps<P>) => ReactNode } = {
 function homeRoute(target: HomeTarget): PrototypeRoute {
   switch (target.kind) {
     case 'task':
-      return { page: 'boards', boardId: target.boardId, taskId: target.taskId };
+      return { page: 'task', taskId: target.taskId };
     case 'run':
       return { page: 'run', runId: target.runId, tab: target.tab };
     case 'design':

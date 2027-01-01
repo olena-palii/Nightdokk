@@ -8,7 +8,7 @@ import type { Board, BoardTask, Run, Ticket } from '@/domain/types';
 import { doneLongAgo } from '@/features/board-layouts/olderDone';
 
 export type HomeTarget =
-  | { kind: 'task'; boardId: string; taskId: string }
+  | { kind: 'task'; taskId: string }
   | { kind: 'run'; runId: string; tab: 'chat' | 'report' }
   | { kind: 'design'; designId: string }
   | { kind: 'questions'; managerId: string };
@@ -34,7 +34,7 @@ export interface HomeSources {
   runs: readonly Run[];
   managers: readonly Manager[];
   book: TicketBook;
-  seenTicketIds: ReadonlySet<string>;
+  seenDone: ReadonlySet<string>;
 }
 
 interface TaskOnHome {
@@ -65,10 +65,12 @@ function ownTask(column: string, open: HomeTarget): TaskOnHome | null {
   return column === 'doing' ? { list: 'working', phrase: 'in progress' } : null;
 }
 
-function placeOf(task: BoardTask, { book, runs, seenTicketIds }: HomeSources, open: HomeTarget): TaskOnHome | null {
+const doneMark = ({ id, history = [] }: BoardTask) => `${id}:${String(history.filter(({ to }) => to === 'done').length)}`;
+
+function placeOf(task: BoardTask, { book, runs, seenDone }: HomeSources, open: HomeTarget): TaskOnHome | null {
   const column = book.columnOf(task);
   if (column === 'done') {
-    const old = isWontDo(task) || doneLongAgo(task) || seenTicketIds.has(task.id);
+    const old = isWontDo(task) || doneLongAgo(task) || seenDone.has(doneMark(task));
     return old ? null : { list: 'done' };
   }
   const run = taskRun(task, new Map(runs.map((item) => [item.id, item])));
@@ -83,12 +85,22 @@ function taskItems(board: Board, sources: HomeSources): (HomeItem & { list: keyo
     .filter(isBoardTask)
     .filter((task) => task.boardId === board.id && sources.book.partsOf(task).length === 0)
     .flatMap((task) => {
-      const open: HomeTarget = { kind: 'task', boardId: board.id, taskId: task.id };
+      const open: HomeTarget = { kind: 'task', taskId: task.id };
       const place = placeOf(task, sources, open);
       if (!place) return [];
       const where = [board.name, place.phrase].filter(Boolean).join(' · ');
       const note = manager ? undefined : where;
-      return [{ id: task.id, title: task.title, manager, note, open, list: place.list, action: place.action }];
+      const id = place.list === 'done' ? doneMark(task) : task.id;
+      return [{ id, title: task.title, manager, note, open, list: place.list, action: place.action }];
+    });
+}
+
+function parentsToReview(board: Board, { tickets, book }: HomeSources): HomeItem[] {
+  return tickets
+    .filter((ticket) => ticket.boardId === board.id && book.partsOf(ticket).length > 0 && book.columnOf(ticket) === 'review')
+    .map((ticket) => {
+      const open: HomeTarget = { kind: 'task', taskId: ticket.id };
+      return { id: ticket.id, title: ticket.title, note: `${board.name} · ${READY}`, open, action: { label: 'Review', target: open } };
     });
 }
 
@@ -108,5 +120,10 @@ export function homeLists(projectId: string | null, sources: HomeSources): HomeL
   const boards = sources.boards.filter((board) => board.projectId === projectId && !board.archived);
   const items = boards.flatMap((board) => taskItems(board, sources));
   const inList = (list: keyof HomeLists) => items.filter((item) => item.list === list);
-  return { needsYou: [...questionItems(boards, sources), ...inList('needsYou')], working: inList('working'), done: inList('done') };
+  const parents = boards.flatMap((board) => parentsToReview(board, sources));
+  return {
+    needsYou: [...questionItems(boards, sources), ...parents, ...inList('needsYou')],
+    working: inList('working'),
+    done: inList('done'),
+  };
 }
