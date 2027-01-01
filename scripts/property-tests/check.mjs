@@ -70,11 +70,22 @@ function findProductModules(ts, root) {
   return [...seen];
 }
 
+const CONSTANTS = ['NullKeyword', 'TrueKeyword', 'FalseKeyword'];
+
+const partsOf = (ts, node) => {
+  if (ts.isPropertyAccessExpression(node) || ts.isPropertyAssignment(node)) return [node.initializer ?? node.expression];
+  if (ts.isTemplateExpression(node)) return node.templateSpans.map((span) => span.expression);
+  if (ts.isArrayLiteralExpression(node)) return node.elements;
+  if (ts.isObjectLiteralExpression(node)) return node.properties;
+  return ts.isPrefixUnaryExpression(node) && ts.isNumericLiteral(node.operand) ? [] : undefined;
+};
+
 const isPlain = (ts, node) =>
   ts.isIdentifier(node) ||
   ts.isLiteralExpression(node) ||
-  (ts.isPropertyAccessExpression(node) && isPlain(ts, node.expression)) ||
-  (ts.isTemplateExpression(node) && node.templateSpans.every((span) => isPlain(ts, span.expression)));
+  ts.isShorthandPropertyAssignment(node) ||
+  CONSTANTS.some((name) => node.kind === ts.SyntaxKind[name]) ||
+  !!partsOf(ts, node)?.every((part) => isPlain(ts, part));
 
 const isThisMember = (ts, node) => ts.isPropertyAccessExpression(node) && node.expression.kind === ts.SyntaxKind.ThisKeyword;
 
