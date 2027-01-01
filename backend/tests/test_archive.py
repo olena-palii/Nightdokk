@@ -21,12 +21,11 @@ from support import (
     session_like,
 )
 from test_orchestrator_runner import (
-    TWO_STEP_PIPELINE,
+    GATED,
     DirectRun,
     LoggingNode,
     start_direct_run,
 )
-from test_workflow_step_orders import GATED_PIPELINE
 
 ENDED_AS = {
     "wait": SessionState.WAITING_INPUT,
@@ -181,22 +180,24 @@ def test_the_steps_of_a_run_are_archived_only_when_the_run_is_done(
     lifecycle: Lifecycle, stored_session: tuple[Database, Session]
 ) -> None:
     execution = LoggingNode()
-    execution.checked, execution.lines = False, ["done"]
-    direct = start_direct_run(lifecycle[0], stored_session, execution, GATED_PIPELINE)
-    for step in range(1, 3):
-        run_jobs(direct.service)
-        direct.runner.tick()
-        assert direct.runs.get_run(direct.run.id).state is OrchestratorRunState.WAITING_INPUT
-        assert _archived_steps(direct) == [False] * step
-        direct.runner.approve(direct.run.id, direct.runs.step_sessions(direct.run.id)[-1].id)
-    run_jobs(direct.service)
+    direct = start_direct_run(lifecycle[0], stored_session, execution, GATED)
+    direct.finish_with_failed_checks(execution, stored_session[0])
     direct.runner.tick()
+    assert _archived_steps(direct) == [False] * 2
+    execution.checked = False
+    last = direct.runs.step_sessions(direct.run.id)[-1].id
+    direct.service.consume_logs(last)
+    direct.runner.tick()
+    assert direct.runs.get_run(direct.run.id).state is OrchestratorRunState.WAITING_INPUT
+    assert _archived_steps(direct) == [False] * 2
+
+    direct.runner.approve(direct.run.id, last)
 
     assert direct.runs.get_run(direct.run.id).state is OrchestratorRunState.COMPLETED
-    assert _archived_steps(direct) == [True] * 3
+    assert _archived_steps(direct) == [True] * 2
     run_jobs(direct.service)
     ended = direct.runs.step_sessions(direct.run.id)
-    assert [step.state for step in ended] == [SessionState.COMPLETED] * 3
+    assert [step.state for step in ended] == [SessionState.COMPLETED] * 2
     assert all(step.archived_at for step in ended)
 
 
@@ -206,7 +207,7 @@ def test_a_cancelled_run_archives_its_steps_and_a_failed_one_does_not(
 ) -> None:
     execution = LoggingNode()
     execution.checked = False
-    direct = start_direct_run(lifecycle[0], stored_session, execution, TWO_STEP_PIPELINE)
+    direct = start_direct_run(lifecycle[0], stored_session, execution)
     (step,) = direct.runs.step_sessions(direct.run.id)
     if state is OrchestratorRunState.CANCELLED:
         cancel_now(direct.service, step.id)
@@ -227,7 +228,7 @@ def test_a_run_does_not_end_while_the_archive_of_a_step_cannot_be_saved(
 ) -> None:
     execution = LoggingNode()
     execution.checked = False
-    direct = start_direct_run(lifecycle[0], stored_session, execution, TWO_STEP_PIPELINE)
+    direct = start_direct_run(lifecycle[0], stored_session, execution)
     (step,) = direct.runs.step_sessions(direct.run.id)
     cancel_now(direct.service, step.id)
 
@@ -248,7 +249,7 @@ def test_a_run_does_not_end_while_the_archive_of_a_step_cannot_be_saved(
 def test_only_the_run_archives_the_session_of_a_step(
     lifecycle: Lifecycle, stored_session: tuple[Database, Session]
 ) -> None:
-    direct = start_direct_run(lifecycle[0], stored_session, LoggingNode(), TWO_STEP_PIPELINE)
+    direct = start_direct_run(lifecycle[0], stored_session, LoggingNode())
     (step,) = direct.runs.step_sessions(direct.run.id)
 
     with pytest.raises(ValueError, match="archives its own sessions"):
@@ -303,3 +304,38 @@ def test_the_upgrade_archives_ended_sessions_but_none_of_a_run_that_is_not_over(
     archived = {run for run, one in ended.items() if sessions.get_session(one).archived_at}
     assert archived == {None, OrchestratorRunState.COMPLETED, OrchestratorRunState.CANCELLED}
     assert sessions.get_session(ended[None]).archived_at == ended_at
+
+
+def test_the_update_takes_the_name_of_the_step_out_of_the_titles_of_sessions(
+    stored_session: tuple[Database, Session],
+) -> None:
+    database, alone = stored_session
+    sessions, runs = SqliteSessionRepository(database), SqliteOrchestratorRepository(database)
+    run = OrchestratorRun(
+        id=uuid4(),
+        project_id=alone.project_id,
+        node_id=alone.node_id,
+        snapshot_id=alone.snapshot_id,
+        name="Fix it: now",
+        current_step_id="implement",
+        state=OrchestratorRunState.WAITING_INPUT,
+        created_at=NOW,
+        updated_at=NOW,
+    )
+    runs.create_run(run)
+    link = OrchestratorLink(run_id=run.id, step_id="implement")
+    worked = session_like(
+        alone,
+        id=uuid4(),
+        orchestrator=link,
+        title="Fix it: now: implement",
+        branch_name=f"nightdokk/{run.id}",
+    )
+    sessions.create_session(worked)
+    with database.write() as conn:
+        conn.execute("DELETE FROM schema_migrations WHERE name LIKE '%titles_without_steps%'")
+
+    database.migrate()
+
+    assert sessions.get_session(worked.id).title == "Fix it: now"
+    assert sessions.get_session(alone.id).title == alone.title

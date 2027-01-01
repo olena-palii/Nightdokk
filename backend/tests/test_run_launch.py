@@ -17,7 +17,7 @@ from nightdokk.core.run_query import RunQuery
 from nightdokk.core.runs import WorkflowRun
 from nightdokk.core.state_machine import SessionState
 from support import Lifecycle, create_session
-from test_orchestrator_runner import RETRY_PIPELINE, TWO_STEP_PIPELINE, start_direct_run
+from test_orchestrator_runner import WORK, start_direct_run
 
 
 class BrokenStartNode(FakeExecutionNode):
@@ -39,16 +39,16 @@ def _workflow(db: Database) -> WorkflowRun:
 def test_a_step_with_an_unknown_provider_fails_the_run_with_the_error(
     lifecycle: Lifecycle, stored_session: tuple[Database, Session]
 ) -> None:
-    pipeline = RETRY_PIPELINE.replace("provider: codex", "provider: claude")
+    profile = WORK.validated_copy(provider="claude")
 
     with pytest.raises(UnknownProviderError):
-        start_direct_run(lifecycle[0], stored_session, FakeExecutionNode(), pipeline)
+        start_direct_run(lifecycle[0], stored_session, FakeExecutionNode(), profile)
 
     run = _workflow(stored_session[0])
     assert run.state == SessionState.FAILED
     assert run.session_ids == ()
     assert run.reason == LaunchFailedReason(
-        step_id="fix_loop", error="No provider is configured as 'claude'"
+        step_id="implement", error="No provider is configured as 'claude'"
     )
 
 
@@ -58,7 +58,7 @@ def test_a_full_disk_leaves_a_new_run_in_the_queue_and_stores_no_step(
     execution = FakeExecutionNode()
     execution.disk_full = True
 
-    start_direct_run(lifecycle[0], stored_session, execution, RETRY_PIPELINE)
+    start_direct_run(lifecycle[0], stored_session, execution)
 
     run = _workflow(stored_session[0])
     assert (run.state, run.reason) == (SessionState.QUEUED, None)
@@ -69,23 +69,23 @@ def test_a_container_that_does_not_start_fails_both_the_step_and_the_run(
     lifecycle: Lifecycle, stored_session: tuple[Database, Session]
 ) -> None:
     with pytest.raises(RuntimeError, match="podman refused"):
-        start_direct_run(lifecycle[0], stored_session, BrokenStartNode(), RETRY_PIPELINE)
+        start_direct_run(lifecycle[0], stored_session, BrokenStartNode())
 
     run = _workflow(stored_session[0])
     (step_id,) = run.session_ids
     step = SqliteSessionRepository(stored_session[0]).get_session(step_id)
     assert (step.state, step.error_message) == (SessionState.FAILED, "podman refused the container")
     assert run.reason == LaunchFailedReason(
-        step_id="fix_loop", error="podman refused the container"
+        step_id="implement", error="podman refused the container"
     )
 
 
-def test_a_later_step_that_cannot_launch_fails_the_run_at_that_step(
+def test_work_that_comes_back_and_cannot_launch_fails_the_run(
     lifecycle: Lifecycle, stored_session: tuple[Database, Session]
 ) -> None:
     execution = FakeExecutionNode()
-    direct = start_direct_run(lifecycle[0], stored_session, execution, TWO_STEP_PIPELINE)
-    direct.finish_first(execution)
+    direct = start_direct_run(lifecycle[0], stored_session, execution)
+    direct.finish_with_failed_checks(execution, stored_session[0])
     execution.disk_full = True
 
     direct.runner.tick()
@@ -93,7 +93,7 @@ def test_a_later_step_that_cannot_launch_fails_the_run_at_that_step(
     run = _workflow(stored_session[0])
     assert run.state == SessionState.FAILED
     assert len(run.session_ids) == 1
-    assert run.reason == LaunchFailedReason(step_id="verify", error="disk full")
+    assert run.reason == LaunchFailedReason(step_id="implement", error="disk full")
 
 
 def test_a_run_that_failed_before_failures_were_stored_has_no_reason(tmp_path: Path) -> None:

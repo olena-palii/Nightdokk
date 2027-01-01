@@ -61,7 +61,7 @@ function StartRunForm({ task, write, problem, ready, submit, onClose }: ReturnTy
         problem={problem && `The run was not started: ${problem}`}
       />
       <p className="text-style-caption text-text-muted">
-        The run works on the Nightdokk repository in its own container, and waits for your approval when its work is done.
+        The run works on the Nightdokk repository in its own container, and waits for your review when its work is done.
       </p>
       <DialogActions>
         <Button variant="ghost" onClick={onClose}>

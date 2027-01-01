@@ -19,6 +19,7 @@ export interface StageTrackItem {
   shortLabel: string;
   state: StageBoxState;
   problem?: { label: string; tone: 'danger' | 'attention' };
+  note?: string;
   attempt: number;
   returns?: number;
 }
@@ -28,7 +29,7 @@ export function stageTone(item: StageTrackItem) {
 }
 
 export function stageDescription(item: StageTrackItem): string {
-  return `${item.label}: ${item.problem?.label ?? STAGE_BOX_LABELS[item.state]}`;
+  return item.note ?? `${item.label}: ${item.problem?.label ?? STAGE_BOX_LABELS[item.state]}`;
 }
 
 export function describeStage(item: StageTrackItem): string {

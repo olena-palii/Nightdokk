@@ -160,7 +160,7 @@ model {
           }
         }
         runner = module 'OrchestratorRunner' {
-          description 'Runs multi-step YAML workflows, one session per step'
+          description 'Moves each workflow run on: work, checks, back to work, approval'
           metadata {
             file 'backend/src/nightdokk/app/orchestrator_runner.py'
           }
@@ -393,14 +393,8 @@ model {
             file 'backend/src/nightdokk/app/session_requests.py'
           }
         }
-        workflows = module 'WorkflowRequests' {
-          description 'Starts a workflow run from its YAML, and approves the finished step that a request names'
-          metadata {
-            file 'backend/src/nightdokk/app/orchestrator_requests.py'
-          }
-        }
         runStarts = module 'RunStarter' {
-          description 'Starts a workflow run from a task in the user words, with a built-in workflow'
+          description 'Starts a workflow run from a task in the user words, with the built-in profile'
           metadata {
             file 'backend/src/nightdokk/app/run_starts.py'
           }
@@ -539,9 +533,6 @@ model {
         }
         providers = module 'Providers' {
           description 'Builds each agent CLI command and reads its output: Claude, Codex, Antigravity'
-        }
-        yaml = module 'YAML loader' {
-          description 'Reads workflow definitions'
         }
         host = module 'LocalHost' {
           description 'Runs the commands the doctor asks for and tries its ports'
@@ -695,7 +686,6 @@ model {
   control.adapters.podman -[implements]-> control.core.ports 'implements'
   control.adapters.git -[implements]-> control.core.ports 'implements'
   control.adapters.providers -[implements]-> control.core.ports 'implements'
-  control.adapters.yaml -[uses]-> control.core.models 'validates with'
 
   // Import rules. A rule says which part may import which; an import between two layers that
   // no rule allows is forbidden. `importsTypes` allows type-only imports. Imports inside one

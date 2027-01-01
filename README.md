@@ -1,6 +1,6 @@
 # Nightdokk
 
-Nightdokk is a local web dashboard for running Claude Code, Codex, and Antigravity in isolated rootless containers. Its API runs live sessions, takes replies with files, runs YAML pipelines, and compares tagged sessions by duration, token usage, and completion rate; the web UI is being built in the prototype first.
+Nightdokk is a local web dashboard for running Claude Code, Codex, and Antigravity in isolated rootless containers. Its API runs live sessions, takes replies with files, runs tasks with checks and your approval, and compares tagged sessions by duration, token usage, and completion rate; the web UI is being built in the prototype first.
 
 ## Prerequisites
 
@@ -66,54 +66,32 @@ curl -fsS http://127.0.0.1:8000/api/projects \
   -d '{"name":"My project","repo_path":"/absolute/path/to/repo","default_branch":"main"}'
 ```
 
-Save the returned `id` if you plan to launch sessions or YAML pipelines via the API.
+Save the returned `id` if you plan to launch sessions via the API.
 
 ## Using Nightdokk
 
 The web page at **[http://localhost:5173](http://localhost:5173)** is empty for now: features move into it from the prototype one at a time, and its button opens the prototype, which shows the planned UI on mock data. Until then, sessions are started and answered through the API ([http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)).
 
 - **Artifacts:** Files written by the agent under `/artifacts` are saved on the host in `artifacts/<session-id>/` next to the database.
-- **Review changes:** Each session runs on an isolated Git clone under `sessions/<id>/workspace` next to the database, where `<id>` is the session, or the run for the steps of a workflow. When it completes, fails, is cancelled, or is archived, its commits are fetched into your repository as branch `nightdokk/<id>`; your checked-out branch and working tree are not touched. If the agent made no commits, no branch is created. Uncommitted changes stay only in the clone, which is deleted 7 days after the session was archived; a clone whose commits could not be fetched is kept. A run archives its sessions when it is completed or cancelled. You archive a session of your own with `POST /api/sessions/{id}/archive`, and until then its files are kept.
+- **Review changes:** Each session runs on an isolated Git clone under `sessions/<id>/workspace` next to the database, where `<id>` is the session, or the run for the sessions of a run. When it completes, fails, is cancelled, or is archived, its commits are fetched into your repository as branch `nightdokk/<id>`; your checked-out branch and working tree are not touched. If the agent made no commits, no branch is created. Uncommitted changes stay only in the clone, which is deleted 7 days after the session was archived; a clone whose commits could not be fetched is kept. A run archives its sessions when it is completed or cancelled. You archive a session of your own with `POST /api/sessions/{id}/archive`, and until then its files are kept.
 
-## YAML Pipelines
+## Runs
 
-Save a pipeline definition (for example `pipeline.yaml`):
-
-```yaml
-version: 1
-name: plan-and-implement
-defaults:
-  provider: codex
-  mode: autonomous
-steps:
-  - id: plan
-    agent: planner
-    prompt: "Write a plan for improving the repository README to /artifacts/PLAN.md."
-    human_gate: true
-    on_success: implement
-  - id: implement
-    agent: coder
-    prompt: "Read /artifacts/PLAN.md, implement the approved plan, and commit your changes."
-    on_success: done
-```
-
-Start the run (replace `PROJECT_ID` with your project's UUID from `GET /api/projects`):
+A run does one task in the Nightdokk repository, checks the result and waits for your approval. Start one with the task in your own words:
 
 ```sh
-PROJECT_ID="your-project-uuid"
-python3 -c 'import json, pathlib, sys; print(json.dumps({"project_id": sys.argv[1], "yaml": pathlib.Path(sys.argv[2]).read_text()}))' \
-  "$PROJECT_ID" pipeline.yaml | curl -fsS http://127.0.0.1:8000/api/orchestrators \
-  -H 'Content-Type: application/json' --data-binary @-
+curl -fsS http://127.0.0.1:8000/api/runs \
+  -H 'Content-Type: application/json' -d '{"task":"Describe the backup folder in the README."}'
 ```
 
-Check the run. Once `plan` waits for your approval, its `state` is `waiting_input` and its `approval` holds the `session_id` of the finished step:
+Check it. Once it waits for your approval, its `state` is `waiting_input` and its `approval` holds the `session_id` of the finished work:
 
 ```sh
 RUN_ID="your-run-uuid"
 curl -fsS "http://127.0.0.1:8000/api/runs/$RUN_ID"
 ```
 
-Look at what that step made, then approve it with the same `session_id`:
+Look at the commits on the branch `nightdokk/<run-id>`, then approve them with the same `session_id`:
 
 ```sh
 SESSION_ID="session-id-from-approval"
@@ -121,9 +99,7 @@ curl -fsS -X POST "http://127.0.0.1:8000/api/runs/$RUN_ID/approve" \
   -H 'Content-Type: application/json' -d "{\"session_id\":\"$SESSION_ID\"}"
 ```
 
-An approval counts only for that step. If the run waits for something else, the answer is `409`.
-
-Set `NIGHTDOKK_FF_YAML_ORCHESTRATOR=0` on the backend to refuse YAML pipelines. Runs started from a task, approvals and cancels go on working.
+An approval counts only for that session. If the run waits for something else, the answer is `409`.
 
 ## Storage & Backups
 
@@ -140,4 +116,4 @@ Set `NIGHTDOKK_FF_YAML_ORCHESTRATOR=0` on the backend to refuse YAML pipelines. 
 
 ## License
 
-Nightdokk is licensed under the [Apache License 2.0](LICENSE).
+Nightdokk is licensed under the [MIT License](LICENSE).

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from nightdokk.api.errors import UNAVAILABLE, http_errors
-from nightdokk.app.orchestrator_requests import WorkflowRequests
+from nightdokk.app.orchestrator_runner import OrchestratorRunner
 from nightdokk.app.run_starts import RunStarter
 from nightdokk.app.runs import RunService
 from nightdokk.core.run_query import RunQuery
@@ -39,7 +39,7 @@ class ApproveRun(BaseModel):
 
 
 def build_runs_router(
-    service: RunService, starter: RunStarter, workflows: WorkflowRequests
+    service: RunService, starter: RunStarter, runner: OrchestratorRunner
 ) -> APIRouter:
     router = APIRouter(prefix="/api/runs", tags=["runs"])
 
@@ -61,7 +61,7 @@ def build_runs_router(
     @router.post("/{run_id}/approve")
     def approve_run(run_id: UUID, body: ApproveRun) -> Run:
         with http_errors((LookupError, 404), (ValueError, 409), (UNAVAILABLE, 503)):
-            workflows.approve(run_id, body.session_id)
+            runner.approve(run_id, body.session_id)
             return service.get_run(run_id)
 
     @router.post("/{run_id}/cancel")
@@ -69,7 +69,7 @@ def build_runs_router(
         with http_errors((LookupError, 404), (ValueError, 409)):
             if isinstance(service.get_run(run_id), SessionRun):
                 raise ValueError("Cancel a single session with POST /api/sessions/{id}/cancel")
-            workflows.cancel(run_id)
+            runner.cancel(run_id)
             return service.get_run(run_id)
 
     return router
