@@ -24,6 +24,8 @@ it.each([
   ['any', 'export const read = (value: any): string => String(value);\n', '@typescript-eslint/no-explicit-any'],
   ['an import without .ts', "export { one } from './one.js';\n", 'no-restricted-imports'],
   ['a lazy import without .ts', "export const load = (): Promise<unknown> => import('./one.js');\n", 'no-restricted-syntax'],
+  ['a lazy import with its path in backticks', 'export const load = (): Promise<unknown> => import(`./one.ts`);\n', 'no-restricted-syntax'],
+  ['a lazy import of a variable', 'export const load = (path: string): Promise<unknown> => import(path);\n', 'no-restricted-syntax'],
   ['a decorator', 'const log = (): void => undefined;\n\n@log\nexport class Run {}\n', 'no-restricted-syntax'],
   ['five parameters', `export const sum = (${parameters}): number => a + b + c + d + e;\n`, 'max-params'],
   ['eleven ways through a function', `export const pick = (value: number): number => {\n${branches}\n  return 0;\n};\n`, 'complexity'],

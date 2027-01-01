@@ -16,6 +16,10 @@ const nodeRules = [
     selector: 'ImportExpression > Literal.source[value=/^[.]/]:not([value=/[.]ts$/])',
     message: withTypeScriptEnding.message,
   },
+  {
+    selector: 'ImportExpression[source.type!="Literal"]',
+    message: 'Write the path of an import in plain quotes: the checks of imports and features read only those.',
+  },
   { selector: 'Decorator', message: 'Node runs the .ts files directly and knows no decorators.' },
 ];
 

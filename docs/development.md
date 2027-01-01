@@ -58,7 +58,7 @@ Internal commands for running the mock UI server, individual services, linters, 
 `server/` will take over from the Python backend. Until then nothing starts it: `npm start` and an installed version do not use it. It needs Node.js 24.12 or newer, which runs its `.ts` files directly, so there is no build.
 
 - **Code** is in `server/src/`, one folder for each part: `core`, `app`, `database`, `executor`, `providers`, `api`, `features` and `start`. The [architecture model](./architecture/README.md) says which may import which. A folder appears with its first file.
-- **Imports** are relative and name the file, such as `../core/clock.ts`. There is no `@/`. Every code file ends in `.ts`, and what Node cannot run directly, such as enums and decorators, fails.
+- **Imports** are relative and name the file, such as `../core/clock.ts`. There is no `@/`. `import()` takes its path in plain quotes, because the checks read only those. Every code file ends in `.ts`, and what Node cannot run directly, such as enums and decorators, fails.
 - **Tests** are next to the code, in `*.test.ts`. On your computer Vitest uses at most 2 workers, in CI all it can.
 - **Unused code:** knip starts from the tests, because nothing else uses the server yet. Code that no test reaches fails.
 - **A new package:** pick a version at least 7 days old and run `npm --prefix server install <package>@<version>`. Hono and Zod are installed but not used yet, so remove each from `ignoreDependencies` in `server/knip.json` with its first import.
