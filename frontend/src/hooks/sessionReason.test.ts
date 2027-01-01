@@ -6,6 +6,7 @@ type Facts = Parameters<typeof sessionReason>[0];
 const resume_at = '2026-12-05T13:00:00Z';
 const noPodman = { problem: { kind: 'node_unavailable' } } as Facts['recovery'];
 const offline = { problem: { kind: 'no_connection' } } as Facts['recovery'];
+const overloaded = { problem: { kind: 'overloaded' } } as Facts['recovery'];
 const signedOut = { problem: { kind: 'signed_out' } } as Facts['recovery'];
 const retrying = { problem: { kind: 'retrying', error: 'No answer' } } as unknown as Facts['recovery'];
 const paused_limit = { resume_at };
@@ -41,6 +42,11 @@ it.each<[string, Partial<Facts>, ReturnType<typeof sessionReason>]>([
   ['reconnects by itself', { recovery: offline }, { kind: 'no_connection' }],
   ['waits for the connection', { state: 'paused_limit', paused_limit, recovery: offline }, { kind: 'no_connection' }],
   ['waits for the connection and is archived', { state: 'paused_limit', paused_limit, archiving: true, recovery: offline }, null],
+  [
+    'waits after an overload',
+    { state: 'paused_limit', paused_limit, recovery: overloaded },
+    { kind: 'overloaded', provider: 'claude', resume_at },
+  ],
   ['waits for a sign-in', { state: 'paused_limit', paused_limit, recovery: signedOut }, { kind: 'signed_out', provider: 'claude' }],
   ['was cancelled without a connection', { state: 'cancelled', recovery: offline }, null],
   ['hit a limit and was archived', { state: 'paused_limit', paused_limit, archived_at: resume_at }, null],

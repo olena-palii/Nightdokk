@@ -5,7 +5,7 @@ import { WORKSPACE_PAGES } from '@/ui/pageRegistry';
 import { PrototypeApp } from './PrototypeShell';
 
 const MAP_ENTRIES: Record<string, WorkspacePage> = {
-  Inbox: 'inbox',
+  Home: 'home',
   Projects: 'projects',
   'Project docs': 'docs',
   Agents: 'agents',
@@ -24,7 +24,7 @@ const MAP_ENTRIES: Record<string, WorkspacePage> = {
 
 const ONLY_ON_MAP: Record<string, WorkspacePage> = { 'Agent setup': 'stages', 'Manager setup': 'manager-setup', Settings: 'settings' };
 
-const PAGES_WITH_CHAT = ['#/notes', '#/inbox', '#/agents/orchestrators', '#/issues/issues', '#/statistics/efficiency', '#/managers'];
+const PAGES_WITH_CHAT = ['#/designs', '#/agents/orchestrators', '#/issues/issues', '#/statistics/efficiency', '#/managers'];
 
 const emojisOf = (element: HTMLElement) => [...element.querySelectorAll('[data-emoji]')].map((face) => face.getAttribute('data-emoji'));
 
@@ -80,7 +80,7 @@ describe('page icons and the agent icon', () => {
       within(screen.getByRole('navigation', { name: 'Pages' }))
         .getAllByRole('button')
         .slice(0, 3);
-    expect(start().map((button) => button.getAttribute('aria-label'))).toEqual(['Inbox', 'Designs', 'Notes']);
+    expect(start().map((button) => button.getAttribute('aria-label'))).toEqual(['Home', 'Designs', 'Notes']);
     const labels = setup()
       .getAllByRole('button')
       .map((button) => button.textContent);

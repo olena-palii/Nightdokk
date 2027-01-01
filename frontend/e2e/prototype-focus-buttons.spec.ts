@@ -14,7 +14,6 @@ async function box(locator: Locator) {
 }
 
 const headedRoutes = [
-  'inbox',
   'agents/orchestrators',
   'sessions/active',
   'stages',
@@ -34,7 +33,7 @@ for (const screen of screens) {
   test.describe(`at ${String(screen.width)}x${String(screen.height)}`, () => {
     test.use({ viewport: screen });
 
-    for (const route of ['agents/orchestrators', 'inbox', 'run/run-105/chat', 'boards/brd-1']) {
+    for (const route of ['agents/orchestrators', 'run/run-105/chat', 'boards/brd-1']) {
       test(`the manager button keeps its place in focus mode on ${route}`, async ({ page }) => {
         await page.goto(`/prototype.html#/${route}`);
         for (const design of designs) {

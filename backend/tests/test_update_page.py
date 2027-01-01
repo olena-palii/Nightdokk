@@ -13,8 +13,8 @@ import pytest
 
 from demo.fakes import FakeClock
 from nightdokk.adapters.code_repository import GitCodeRepository
-from nightdokk.adapters.sqlite.update_state import UpdateState
-from nightdokk.adapters.web_build import newer_pages_for_devices
+from nightdokk.adapters.sqlite.update_state import UpdateState, installed_version
+from nightdokk.adapters.web_build import built_site_of, newer_pages_for_devices
 from nightdokk.features.updates.service import NpmStart, UpdateService
 from support import GIT
 
@@ -75,6 +75,21 @@ def test_the_page_is_newer_only_while_the_backend_that_it_was_made_for_runs(npm:
     npm.save("c" * 40, running=npm.page)
     assert state.page_version() is None
     assert newer_pages_for_devices(state.page_version) is None
+
+
+def test_only_an_installed_version_has_a_built_site(npm: Npm) -> None:
+    environment = {"NIGHTDOKK_UPDATE_STATE": str(npm.file)}
+    installed = installed_version(environment, npm.code)
+    assert built_site_of(installed) is None
+
+    site = npm.code / "frontend" / "dist"
+    site.mkdir(parents=True)
+    (site / "index.html").write_text("installed", encoding="utf-8")
+    assert built_site_of(installed) == site
+
+    checkout = installed_version(environment, npm.file.parent / "projects" / "nightdokk")
+    assert (checkout, installed_version({}, npm.code)) == (None, None)
+    assert built_site_of(None) is None
 
 
 def test_a_state_that_cannot_be_read_does_not_change_the_version(npm: Npm) -> None:

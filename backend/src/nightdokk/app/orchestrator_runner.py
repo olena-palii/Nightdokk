@@ -64,6 +64,7 @@ from nightdokk.core.run_returns import (
     run_return,
 )
 from nightdokk.core.run_stages import (
+    MENTION_IS_GONE,
     new_agent_prompt,
     transition_run,
 )
@@ -465,13 +466,15 @@ class OrchestratorRunner:
     def _continue_work(
         self, run: OrchestratorRun, reason: ReturnReason, session: Session
     ) -> OrchestratorRun:
+        if self._may_still_run(session.id):
+            return run
         step_id = run.current_step_id or WORK_STEP
         save = partial(self._save_return, run, reason, TakenOver(session, new_agent=False))
         with self._sessions.starts.starting():
             try:
                 self._sessions.continue_work(session, self._remark(run, reason, session), save)
             except _START_ERRORS as exc:
-                if isinstance(exc, NodeUnavailableError) or not self._execution.is_available():
+                if isinstance(exc, NodeUnavailableError) or self._may_still_run(session.id):
                     return run
                 failure = LaunchFailedReason(step_id=step_id, error=str(exc))
                 return self._state(run, OrchestratorRunState.FAILED, step_id, failure)
@@ -482,9 +485,12 @@ class OrchestratorRunner:
     ) -> OrchestratorRun:
         profile = read_profile(self._snapshots, run)
         returns = self._runs.list_returns(run.id)
-        earlier = [in_one_line(each) for each in (returns if move.is_return else returns[:-1])]
-        reasons = (move.reason, move.refused_since)
+        past = returns if move.is_return or move.is_settled else returns[:-1]
+        earlier = [in_one_line(each) for each in past]
+        reasons = () if move.is_settled else (move.reason, move.refused_since)
         remarks = [self._remark(run, reason, previous) for reason in reasons if reason]
+        if move.is_settled:
+            remarks = [MENTION_IS_GONE]
         known = self._runs.run_facts(run.id).head
         prompt = new_agent_prompt(profile.prompt, known, earlier, remarks)
         workspace = self._sessions.host.storage.workspace(previous)

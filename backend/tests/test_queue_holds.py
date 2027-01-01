@@ -193,7 +193,7 @@ def test_the_runs_of_a_provider_keep_their_order_when_its_limit_ends_during_a_pa
     line: Line, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     older, newer = line.start(), line.start()
-    _use_up(line, "codex", hours=1)
+    use_up(line, "codex", hours=1)
     line.print(line.working[0], "done")
     line.clock.offset = timedelta(hours=1, seconds=59)
     check = line.node.check_disk_space_bytes
@@ -273,7 +273,7 @@ def test_an_unknown_reset_lets_no_new_run_start_while_the_hourly_tries_hit_the_l
     assert line.states([waiting]) == [State.RUNNING]
 
 
-def _use_up(line: Line, provider: str, hours: int = 1) -> None:
+def use_up(line: Line, provider: str, hours: int = 1) -> None:
     SqliteLimitRepository(line.database).upsert_limit(
         LimitWindow(
             provider=provider,
@@ -291,8 +291,8 @@ def test_every_reason_that_applies_is_shown_once(line: Line) -> None:
     waiting = [line.start(), line.start(OTHER), line.start(), line.start(OTHER)]
     line.print(line.working[0], "done")
     line.node.disk_full = line.node.image_missing = True
-    _use_up(line, "codex")
-    _use_up(line, "claude")
+    use_up(line, "codex")
+    use_up(line, "claude")
 
     line.runner.tick()
 
@@ -329,7 +329,7 @@ def test_a_held_queue_asks_the_computer_as_often_for_many_runs_as_for_one(
     line.start()
     line.print(line.working[0], "done")
     if problem == "usage_limit":
-        _use_up(line, "codex")
+        use_up(line, "codex")
     else:
         setattr(line.node, problem, True)
     line.runner.tick()
@@ -348,7 +348,7 @@ def test_a_run_stays_queued_when_podman_stops_answering_right_before_its_start(
     line: Line, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     held, next_up = line.start(OTHER), line.start()
-    _use_up(line, "claude")
+    use_up(line, "claude")
     line.print(line.working[0], "done")
     has_image = line.node.has_image
 
@@ -452,7 +452,7 @@ def test_limits_are_read_only_when_a_queued_run_could_start(
 
 def test_no_problem_is_shown_once_the_last_place_is_taken(line: Line) -> None:
     held, passing = line.start(OTHER), line.start()
-    _use_up(line, "claude")
+    use_up(line, "claude")
     line.print(line.working[0], "done")
 
     line.runner.tick()

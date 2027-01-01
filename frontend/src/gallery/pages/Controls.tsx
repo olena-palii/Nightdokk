@@ -340,7 +340,7 @@ export function FieldsPage() {
 }
 
 export function TabsMetersPage() {
-  const [tab, setTab] = useState<'requests' | 'ready' | 'inbox'>('requests');
+  const [tab, setTab] = useState<'requests' | 'ready' | 'done'>('requests');
   return (
     <div className="flex flex-col gap-6">
       <Section title="Tabs" className="flex-col items-stretch">
@@ -353,7 +353,7 @@ export function TabsMetersPage() {
               tabs={[
                 { id: 'requests', label: 'Requests', count: 2 },
                 { id: 'ready', label: 'Ready', count: 1 },
-                { id: 'inbox', label: 'Inbox', count: 4 },
+                { id: 'done', label: 'Done', count: 4 },
               ]}
             />
           </div>

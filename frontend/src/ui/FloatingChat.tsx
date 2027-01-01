@@ -54,6 +54,7 @@ export interface FloatingChatProps {
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
   embedded?: boolean;
+  docked?: boolean;
   onSend: (prompt: string, files: File[]) => void;
 }
 
@@ -110,7 +111,16 @@ function useOwnDraft(): FloatingChatDraft {
   return { ...own, update: (patch) => setOwn((current) => ({ ...current, ...patch })) };
 }
 
-export function FloatingChat({ open, defaultOpen, onOpenChange, embedded = false, onSend, kept, ...view }: FloatingChatProps) {
+export function FloatingChat({
+  open,
+  defaultOpen,
+  onOpenChange,
+  embedded = false,
+  docked = false,
+  onSend,
+  kept,
+  ...view
+}: FloatingChatProps) {
   const own = useOwnDraft();
   const { draft, files, update } = kept ?? own;
   const { isOpen, setOpen, launcher } = useManagerState({ open, defaultOpen, onOpenChange, embedded });
@@ -132,6 +142,7 @@ export function FloatingChat({ open, defaultOpen, onOpenChange, embedded = false
           <ChatDialog
             view={view}
             embedded={embedded}
+            docked={docked}
             anchor={launcher}
             draft={draft}
             files={files}
@@ -158,11 +169,12 @@ export function FloatingChat({ open, defaultOpen, onOpenChange, embedded = false
   );
 }
 
-type ChatView = Omit<FloatingChatProps, 'open' | 'defaultOpen' | 'onOpenChange' | 'embedded' | 'onSend' | 'kept'>;
+type ChatView = Omit<FloatingChatProps, 'open' | 'defaultOpen' | 'onOpenChange' | 'embedded' | 'docked' | 'onSend' | 'kept'>;
 
 function ChatDialog({
   view,
   embedded,
+  docked,
   anchor,
   draft,
   files,
@@ -173,6 +185,7 @@ function ChatDialog({
 }: {
   view: ChatView;
   embedded: boolean;
+  docked: boolean;
   anchor: RefObject<HTMLElement | null>;
   draft: string;
   files: File[];
@@ -220,7 +233,7 @@ function ChatDialog({
   );
   if (!embedded) {
     return (
-      <ManagerWindow anchor={anchor} label={view.title} full={full} onResize={() => setFull(false)}>
+      <ManagerWindow anchor={anchor} label={view.title} full={full} docked={docked} onResize={() => setFull(false)}>
         {content}
       </ManagerWindow>
     );

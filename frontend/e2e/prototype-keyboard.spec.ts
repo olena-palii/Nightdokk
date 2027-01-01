@@ -14,7 +14,6 @@ const STATES_WITH_FIELDS = [
   'Notes in reading mode',
   'Notes, new note',
   'Notes, new tag',
-  'Inbox',
   'Agents, create new',
   'Agents, manager',
   'Agents, permission request',
@@ -23,7 +22,6 @@ const STATES_WITH_FIELDS = [
   'Run beside the list, overview',
   'Run beside the list, issues',
   'Working run, chat',
-  'Run in full view, chat',
   'Run in full view, issues',
   'Run, request changes',
   'Manager, settings',
@@ -45,7 +43,6 @@ const STATES_WITH_FIELDS = [
   'Issue, create',
   'Issue, edit',
   'Experiments, create',
-  'Settings',
 ];
 const FIELD = 'input:not([type="file"], [type="checkbox"], [type="radio"], [type="range"]):visible, textarea:visible';
 const LONG_DRAFT = Array.from({ length: 12 }, (_, line) => `Line ${String(line + 1)} of a long answer`).join('\n');
@@ -55,7 +52,7 @@ test.use({ hasTouch: true });
 async function fieldsOn(page: Page, name: string) {
   if (name === 'Notes, new tag') return page.getByRole('textbox', { name: 'New tag' });
   if (name === 'Boards, task comments') return page.locator('[data-covers]').locator(FIELD);
-  for (const place of ['[role="dialog"]', '.workspace-page', '.shift-mast']) {
+  for (const place of ['[role="dialog"]', '.workspace-page']) {
     const fields = page.locator(place).last().locator(FIELD);
     if ((await fields.count()) > 0) return fields;
   }

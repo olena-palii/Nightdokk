@@ -1,9 +1,9 @@
+import { announceAnswer } from './answers';
 import type { paths } from './schema';
 import type {
   BackupSettings,
   CreateSessionRequest,
   IssueDecision,
-  NewInboxItem,
   NewIssue,
   RemoteAccessChange,
   SessionState,
@@ -30,8 +30,19 @@ export class ApiError extends Error {
   }
 }
 
+export class NoAnswerError extends Error {
+  constructor() {
+    super('Nightdokk does not answer');
+  }
+}
+
+const orNoAnswer = (error: unknown): never => {
+  throw error instanceof TypeError ? new NoAnswerError() : error;
+};
+
 async function answered(path: string, init?: RequestInit): Promise<{ body: unknown; at: number }> {
-  const response = await fetch(path, init);
+  const response = await fetch(path, init).catch(orNoAnswer);
+  announceAnswer();
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => undefined);
     const detail = typeof body === 'object' && body !== null && 'detail' in body ? body.detail : undefined;
@@ -46,7 +57,7 @@ async function answered(path: string, init?: RequestInit): Promise<{ body: unkno
         : '';
     throw new ApiError(response.status, message || `Request failed (HTTP ${String(response.status)})`);
   }
-  const body: unknown = await response.json();
+  const body: unknown = await response.json().catch(orNoAnswer);
   const sent = Date.parse(response.headers.get('date') ?? '');
   return { body, at: Number.isNaN(sent) ? Date.now() : sent };
 }
@@ -86,7 +97,7 @@ async function sessionRuns(signal: AbortSignal): Promise<Get<'/api/runs'>> {
 
 export const api = {
   tagAnalytics,
-  health: () => request<Get<'/api/health'>>('/api/health'),
+  health: (signal: AbortSignal) => request<Get<'/api/health'>>('/api/health', { signal }),
   backupSettings: (signal: AbortSignal) => request<Get<'/api/settings/backup'>>('/api/settings/backup', { signal }),
   changeBackupSettings: (body: BackupSettings) =>
     request<Put<'/api/settings/backup'>>('/api/settings/backup', {
@@ -94,7 +105,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }),
-  themeSettings: () => request<Get<'/api/settings/theme'>>('/api/settings/theme'),
+  themeSettings: (signal?: AbortSignal) => request<Get<'/api/settings/theme'>>('/api/settings/theme', { signal }),
   changeThemeSettings: (body: ThemeSettings) =>
     request<Put<'/api/settings/theme'>>('/api/settings/theme', {
       method: 'PUT',
@@ -153,14 +164,6 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }),
-  inbox: (signal: AbortSignal) => request<Get<'/api/inbox'>>('/api/inbox', { signal }),
-  captureToInbox: (body: NewInboxItem) =>
-    request<Post<'/api/inbox'>>('/api/inbox', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    }),
-  dismissInboxItem: (id: string) => request<Delete<'/api/inbox/{item_id}'>>(`/api/inbox/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   updates: (signal: AbortSignal) => request<Get<'/api/updates'>>('/api/updates', { signal }),
   checkForUpdates: (signal: AbortSignal) => request<Post<'/api/updates/check'>>('/api/updates/check', { method: 'POST', signal }),
   installation: (signal: AbortSignal) => request<Get<'/api/updates/installation'>>('/api/updates/installation', { signal }),

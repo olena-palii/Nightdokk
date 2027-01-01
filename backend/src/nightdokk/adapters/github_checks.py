@@ -237,7 +237,7 @@ def _suite_results(commit: _Commit) -> list[CheckResult]:
     ended.sort(key=lambda each: each[0].id)
     newest = {(run.workflow.id, run.event): (run, conclusion) for run, conclusion in ended}
     return [
-        CheckResult(name=run.workflow.name, outcome=CheckOutcome.BROKEN, is_workflow=True)
+        CheckResult(name=run.workflow.name, outcome=CheckOutcome.BROKEN, may_be_required=False)
         for run, conclusion in newest.values()
         if conclusion is not None and conclusion not in _PASSED and run.id not in explained
     ]
@@ -249,7 +249,12 @@ def reading(answer: ChecksAnswer, required: frozenset[str]) -> PullRequestReadin
         (node.commit for node in found.commits.nodes if node.commit.oid == found.head), None
     )
     checked = [each for each in (commit, found.test_merge) if each is not None]
-    listed = [context.result() for each in checked for context in each.contexts]
+    deciding = next((each for each in reversed(checked) if each.contexts), None)
+    listed = [
+        context.result().validated_copy(may_be_required=each is deciding)
+        for each in checked
+        for context in each.contexts
+    ]
     broken = [result for each in checked for result in _suite_results(each)]
     return PullRequestReading(
         state=found.state,

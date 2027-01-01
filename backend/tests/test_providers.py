@@ -563,7 +563,12 @@ def test_a_claude_line_that_signals_trouble_is_a_warning(subtype: str) -> None:
     [
         ('"subtype":"error_max_turns"', RetryEvent("turn_limit", "error_max_turns")),
         ('"subtype":"success","api_error_status":503,"result":"x"', RetryEvent("transient", "x")),
-        ('"subtype":"success","api_error_status":429', RateLimitEvent(None)),
+        ('"subtype":"success","api_error_status":429', RateLimitEvent(None, overloaded=True)),
+        ('"subtype":"success","api_error_status":529', RateLimitEvent(None, overloaded=True)),
+        (
+            '"subtype":"success","result":"API Error: Repeated 529 Overloaded errors"',
+            RateLimitEvent(None, overloaded=True),
+        ),
     ],
 )
 def test_claude_failed_turns_are_told_apart(fields: str, event: ProviderEvent) -> None:

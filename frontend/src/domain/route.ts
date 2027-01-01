@@ -13,7 +13,6 @@ export type ManagerTab = (typeof managerTabs)[number];
 export type StatisticsTab = (typeof statisticsTabs)[number];
 const reviewsParts = ['findings', 'cost', 'comments'] as const;
 export type ReviewsPart = (typeof reviewsParts)[number];
-export type AttentionRoute = { page: 'attention'; tab: 'inbox' };
 export type IssueDialogMode = { kind: 'create' } | { kind: 'edit'; issueId: string };
 
 const DEFAULT_DETAIL_TAB: Record<AgentTab, DetailTab> = {
@@ -22,8 +21,6 @@ const DEFAULT_DETAIL_TAB: Record<AgentTab, DetailTab> = {
   orchestrators: 'chat',
   done: 'report',
 };
-
-export const INBOX_ROUTE: AttentionRoute = { page: 'attention', tab: 'inbox' };
 
 export function agentsRoute(tab: AgentTab, runId: string | null = null): Extract<PrototypeRoute, { page: 'agents' }> {
   return { page: 'agents', tab, runId, detailTab: DEFAULT_DETAIL_TAB[tab] };
@@ -34,7 +31,7 @@ export function sessionsRoute(tab: SessionTab, runId: string | null = null): Ext
 }
 
 export type PrototypeRoute =
-  | AttentionRoute
+  | { page: 'home' }
   | { page: 'agents'; tab: AgentTab; runId: string | null; detailTab: DetailTab }
   | { page: 'sessions'; tab: SessionTab; runId: string | null; detailTab: DetailTab }
   | { page: 'run'; runId: string; tab: DetailTab | null }
@@ -97,7 +94,7 @@ function openedManager([tab, proofId]: RouteParts): { tab: ManagerTab; proofId?:
 }
 
 const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
-  ['inbox', () => INBOX_ROUTE],
+  ['home', () => ({ page: 'home' })],
   [
     'agents',
     ([a, b, c, d]) => {
@@ -196,7 +193,7 @@ function runListParts(route: RouteOf<'agents' | 'sessions'>): (string | null)[] 
 }
 
 const routeFormatters: { [P in PrototypeRoute['page']]: (route: RouteOf<P>) => (string | null)[] } = {
-  attention: () => ['inbox'],
+  home: () => ['home'],
   agents: (route) => ['agents', ...runListParts(route)],
   sessions: (route) => ['sessions', ...runListParts(route)],
   run: (route) => ['run', route.runId, route.tab],
@@ -275,7 +272,7 @@ export function parentRoute(route: PrototypeRoute): PrototypeRoute {
 }
 
 const PAGE_LABELS: Record<Exclude<PrototypeRoute['page'], 'issues'>, string> = {
-  attention: 'Inbox',
+  home: 'Home',
   agents: 'Agents',
   sessions: 'Sessions',
   run: 'Run',

@@ -101,11 +101,12 @@ function describeBlockers(ctx: BoardContext): string[] {
   });
 }
 
-type AddTask = (parentId: string, title: string) => string | null;
-
-interface BoardReplyContext extends BoardContext {
-  addTask: AddTask;
+interface BoardActions {
+  addTask: (parentId: string, title: string) => string | null;
+  addStory: (boardId: string, title: string, firstTask?: string) => string;
 }
+
+type BoardReplyContext = BoardContext & BoardActions;
 
 function splitReply(prompt: Prompt, ctx: BoardReplyContext): string | null {
   const [, key, title] = /^split (\S+):\s*(.+)$/i.exec(prompt.text) ?? [];
@@ -117,14 +118,19 @@ function splitReply(prompt: Prompt, ctx: BoardReplyContext): string | null {
   return `Added "${title.trim()}" as a part of ${ticket.key} "${ticket.title}".`;
 }
 
+function addInNewStory(title: string, ctx: BoardReplyContext): string {
+  const { board } = ctx;
+  if (!board || !offersNewTask(ctx)) return `There are no stories on ${scopeLabel(ctx)} yet to attach a task to.`;
+  ctx.addStory(board.id, board.name, title);
+  return `Added "${title}" to a new story "${board.name}" on ${scopeLabel(ctx)}.`;
+}
+
 function addTaskReply(prompt: Prompt, ctx: BoardReplyContext): string | null {
   const addMatch = /^add task:\s*(.+)$/i.exec(prompt.text);
   if (!addMatch?.[1]) return null;
   const targetStory = ctx.stories.find(({ work }) => work.kind !== 'agent');
-  if (!targetStory) {
-    return `There are no stories on ${scopeLabel(ctx)} yet to attach a task to.`;
-  }
   const title = addMatch[1].trim();
+  if (!targetStory) return addInNewStory(title, ctx);
   ctx.addTask(targetStory.id, title);
   return `Added "${title}" to story "${targetStory.title}" on ${scopeLabel(ctx)}.`;
 }
@@ -162,10 +168,10 @@ export const offersNewTask = ({ board, stories }: BoardContext) => !board?.small
 const fallbackReply = (ctx: BoardReplyContext) =>
   `I'm watching ${scopeLabel(ctx)} (${String(ctx.todo.length)} todo · ${String(ctx.doing.length)} doing · ${String(ctx.done.length)} done). Ask me to "summarize board", suggest "next priority", ${offersNewTask(ctx) ? 'type "add task: <title>" to create a task, ' : ''}or "split <key>: <title>" to add a part to a ticket.`;
 
-export function boardReply(prompt: string, ctx: BoardContext, addTask: AddTask): string {
+export function boardReply(prompt: string, ctx: BoardContext, actions: BoardActions): string {
   return firstReply(
     readPrompt(prompt),
-    { ...ctx, addTask },
+    { ...ctx, ...actions },
     [splitReply, addTaskReply, nextTaskReply, blockersReply, summaryReply],
     fallbackReply,
   );
