@@ -24,7 +24,7 @@ Last checked against the code: 2026-12-22.
 | Nothing can pause a session, although the `paused_user` state exists. | `app/sessions.py` | `run-pause` |
 | Each workflow step, retries included, starts an agent without memory of earlier attempts. | `app/orchestrator_runner.py` | `stage-loops` |
 | A limit that Codex or Antigravity hits is not recognised, so the footer learns about it only from the next question. The limits of the Claude and GPT models in Antigravity are not shown, because agents use its default model. | `adapters/providers/` | `codex-signals`, `antigravity-signals` |
-| Claude's weekly limits of single models are not shown. An agent that hits one waits, but the footer then shows a 5-hour limit that is reached, until the next question. | `adapters/providers/claude_limits.py`, `app/recovery.py` | `provider-quota` |
+| Claude's weekly limits of single models are not shown. An agent that hits one waits for its reset, and the queue with it, but the footer does not show why. | `adapters/providers/claude_limits.py`, `app/recovery.py` | `provider-quota` |
 | Nothing deletes old Claude conversations any more, also those of archived sessions, so the state volume of Claude keeps growing. No check looks at this volume by itself: `npm run doctor` only reports less than 5 GB free on the whole disk where Podman keeps it, and the 5 GB check before a session starts is for your disk, not the Podman machine's. | `containers/claude/managed-settings.json` | – |
 | Token totals are missing while a turn is running, and no price is stored. | `adapters/providers/` | `run-budget` |
 | `pr_url` is never set. | `core/models.py` | `pr-create` |

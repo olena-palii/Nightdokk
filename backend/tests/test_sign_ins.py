@@ -6,7 +6,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from nightdokk.adapters.sqlite.database import Database
+from nightdokk.adapters.sqlite.database import Database, migration_directories
 from nightdokk.adapters.sqlite.sign_ins import SqliteSignInRepository
 from nightdokk.api.sign_ins import build_sign_ins_router
 from nightdokk.app.limits import LimitScheduler
@@ -215,6 +215,41 @@ def test_try_again_counts_as_a_sign_in_and_the_same_mark_does_not_count_after_it
     SignIns(agents.folder, agents.sign_ins, ["codex"]).read_marks()
 
     assert not agents.known().may_try
+
+
+def test_no_agent_starts_before_an_earlier_sign_in_is_saved(
+    agents: Agents, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(*_: object) -> None:
+        raise sqlite3.OperationalError("disk full")
+
+    agents.mark("earlier")
+    started = len(agents.node.launched)
+    with monkeypatch.context() as broken:
+        broken.setattr(SqliteSignInRepository, "note_mark", refuse)
+        with pytest.raises(sqlite3.OperationalError):
+            agents.start()
+
+    assert len(agents.node.launched) == started
+
+
+def test_agents_that_already_run_during_the_update_keep_their_order(
+    agents: Agents, stored_session: tuple[Database, Session]
+) -> None:
+    database = stored_session[0]
+    older, newer = agents.start(), agents.start()
+    [migration] = (
+        path
+        for folder in migration_directories()
+        for path in folder.glob("*_provider_sign_ins.sql")
+    )
+    with database.connect() as conn:
+        conn.executescript("DROP TABLE agent_starts; DROP TABLE provider_sign_ins;")
+        conn.executescript(migration.read_text(encoding="utf-8"))
+
+    agents.shows(newer, "signed out")
+    assert agents.shows(older, "progress").is_signed_out
+    assert agents.shows(agents.start(), "progress").works
 
 
 def test_nothing_is_known_of_a_provider_without_an_agent(tmp_path: Path) -> None:

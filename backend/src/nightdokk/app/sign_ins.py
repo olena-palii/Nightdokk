@@ -50,7 +50,7 @@ class SignIns:
 
     def note_start(self, session: Session) -> None:
         with self._reading:
-            self._read_mark(session.provider)
+            self._save_mark(session.provider)
         self._sign_ins.note_start(session.id, session.provider)
 
     def note_output(self, session: Session, events: Sequence[ProviderEvent]) -> None:
@@ -60,20 +60,28 @@ class SignIns:
 
     def read_marks(self) -> None:
         for provider in self._providers:
-            with self._reading:
-                self._read_mark(provider)
+            try:
+                with self._reading:
+                    self._save_mark(provider)
+            except Exception:
+                _logger.exception("The mark of a sign-in to %s could not be saved", provider)
 
-    def _read_mark(self, provider: str) -> None:
+    def _save_mark(self, provider: str) -> None:
+        mark = self._read_mark(provider)
+        if mark and mark != self._stored.get(provider):
+            self._sign_ins.note_mark(provider, mark)
+            self._stored[provider] = mark
+
+    def _read_mark(self, provider: str) -> str | None:
+        mark = None
         try:
             mark = (self._marks / provider).read_text(encoding="utf-8").strip()
-            if mark and mark != self._stored.get(provider):
-                self._sign_ins.note_mark(provider, mark)
-                self._stored[provider] = mark
         except FileNotFoundError:
             pass
-        except Exception:
+        except (OSError, ValueError):
             if provider not in self._reported:
                 _logger.exception("The mark of a sign-in to %s is tried again", provider)
             self._reported.add(provider)
-            return
+            return None
         self._reported.discard(provider)
+        return mark

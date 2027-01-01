@@ -11,3 +11,14 @@ CREATE TABLE agent_starts (
     session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
     number INTEGER NOT NULL CHECK (number > 0)
 ) WITHOUT ROWID;
+
+INSERT INTO agent_starts (session_id, number)
+SELECT id, ROW_NUMBER() OVER (
+    PARTITION BY provider ORDER BY COALESCE(started_at, created_at), created_at, id
+)
+FROM sessions WHERE state IN ('provisioning', 'running');
+
+INSERT INTO provider_sign_ins (provider, counter)
+SELECT sessions.provider, MAX(agent_starts.number)
+FROM agent_starts JOIN sessions ON sessions.id = agent_starts.session_id
+GROUP BY sessions.provider;

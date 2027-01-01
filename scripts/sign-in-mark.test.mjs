@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -24,6 +24,17 @@ test('every sign-in leaves another mark next to the database, and nothing else',
     assert.equal(new Set(marks).size, 3);
     assert.ok(marks.every((mark) => mark.length > 20));
     assert.deepEqual(readdirSync(path.join(folder, 'data', 'sign-ins')).sort(), ['claude', 'codex']);
+  });
+});
+
+test('the mark is next to the database itself when the path is a symbolic link', () => {
+  inFolder((folder) => {
+    for (const name of ['real', 'linked']) mkdirSync(path.join(folder, name));
+    writeFileSync(path.join(folder, 'real', 'nightdokk.db'), '');
+    symlinkSync(path.join(folder, 'real', 'nightdokk.db'), path.join(folder, 'linked', 'nightdokk.db'));
+    markSignIn(path.join(folder, 'linked', 'nightdokk.db'), 'claude');
+    assert.deepEqual(readdirSync(path.join(folder, 'real', 'sign-ins')), ['claude']);
+    assert.deepEqual(readdirSync(path.join(folder, 'linked')), ['nightdokk.db']);
   });
 });
 

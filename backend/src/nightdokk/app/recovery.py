@@ -93,21 +93,22 @@ def hold_for_exit(
 
 
 def _known_reset(
-    limits: LimitRepositoryPort, session: Session, resets_at: datetime | None, now: datetime
+    limits: LimitRepositoryPort, session: Session, event: RateLimitEvent, now: datetime
 ) -> datetime | None:
-    if resets_at is not None:
-        limits.upsert_limit(
-            LimitWindow(
-                provider=session.provider,
-                account_id="default",
-                window_kind="5h",
-                remaining_pct=0.0,
-                resets_at=resets_at,
-                source="rate_limit_signal",
-                updated_at=now,
+    if event.resets_at is not None:
+        if event.window is not None:
+            limits.upsert_limit(
+                LimitWindow(
+                    provider=session.provider,
+                    account_id="default",
+                    window_kind=event.window,
+                    remaining_pct=0.0,
+                    resets_at=event.resets_at,
+                    source="rate_limit_signal",
+                    updated_at=now,
+                )
             )
-        )
-        return resets_at
+        return event.resets_at
     known = [
         window.resets_at
         for window in limits.list_limits()
@@ -120,9 +121,9 @@ def _known_reset(
 
 
 def hold_for_limit(
-    limits: LimitRepositoryPort, session: Session, resets_at: datetime | None, now: datetime
+    limits: LimitRepositoryPort, session: Session, event: RateLimitEvent, now: datetime
 ) -> Hold | Fail:
-    reset = _known_reset(limits, session, resets_at, now)
+    reset = _known_reset(limits, session, event, now)
     recovery = session.recovery
     tried, next_try = recovery.limit_reset, recovery.next_limit_try
     if reset is not None and tried is not None and reset <= tried:
@@ -185,7 +186,7 @@ def hold_for_event(
     if isinstance(event, RetryEvent):
         outcome = hold_for_retry(session.recovery, event, now)
     else:
-        outcome = hold_for_limit(limits, session, event.resets_at, now)
+        outcome = hold_for_limit(limits, session, event, now)
     if session.provider_session_id is None and isinstance(outcome, Hold):
         return Fail("The provider reported no session to resume")
     return outcome
