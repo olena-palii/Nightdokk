@@ -147,20 +147,32 @@ for (const hash of ['#/sessions/active', '#/boards', '#/history']) {
   });
 }
 
-for (const hash of ['#/library', '#/history']) {
-  test(`the page title keeps its place while ${hash} scrolls`, async ({ page }) => {
+for (const { hash, tabs } of [
+  { hash: '#/library', tabs: null },
+  { hash: '#/history', tabs: null },
+  { hash: '#/statistics/profiles', tabs: 'Statistics sections' },
+]) {
+  test(`the page title and its tabs keep their place while ${hash} scrolls`, async ({ page }) => {
     await page.setViewportSize(phone);
     await page.goto(`/prototype.html${hash}`);
     const title = page.getByRole('heading', { level: 1 });
     const main = page.getByRole('main');
     const lastLink = main.getByRole('link').last();
-    await expect(title).toBeVisible();
-    const before = await title.boundingBox();
+    const kept = tabs ? [title, page.getByRole('tablist', { name: tabs })] : [title];
+    const places = async () => {
+      const boxes = [];
+      for (const item of kept) {
+        await expect(item).toBeVisible();
+        boxes.push(await item.boundingBox());
+      }
+      return boxes;
+    };
+    const before = await places();
     await expect(lastLink).not.toBeInViewport();
     await main.hover({ position: { x: 4, y: 4 } });
     await page.mouse.wheel(0, 10000);
     await expect(lastLink).toBeInViewport();
-    expect(await title.boundingBox()).toEqual(before);
+    expect(await places()).toEqual(before);
   });
 }
 

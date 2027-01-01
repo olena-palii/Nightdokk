@@ -64,6 +64,7 @@ describe('rollback in Project history', () => {
     expect(rowOf('Show the queue on the page of a run').getByText('Rolled back today at 23:59')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Rollback Show the queue on the page of a run' })).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('2 rollbacks wait for the next update.');
+    expect(buttonOf('Rollback of “Show the queue on the page of a run”')).toHaveFocus();
     expect(screen.getByRole('link', { name: 'Open Update' })).toHaveAttribute('href', '#/settings/update');
   });
 

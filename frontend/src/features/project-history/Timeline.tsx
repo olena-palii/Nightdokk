@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Undo2 } from 'lucide-react';
 import { formatTokens } from '@/domain/format';
 import { formatDay } from '@/domain/history';
@@ -16,21 +16,28 @@ const blockerOf = (row: HistoryRow) => (row.kind === 'change' && row.offered ? r
 function TimelineRow({
   row,
   withActions,
+  takesFocus,
   onOpenRun,
   onAsk,
 }: {
   row: HistoryRow;
   withActions: boolean;
+  takesFocus: boolean;
   onOpenRun: (runId: string) => void;
   onAsk: (row: HistoryRow) => void;
 }) {
   const { runs } = useRunsStore();
   const { failures } = useRollbacksStore();
   const reasonId = useId();
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (takesFocus) button.current?.focus();
+  }, [takesFocus]);
   const blocker = blockerOf(row);
   const reason = blocker ? blockerReason(blocker) : row.offered ? failures[row.id] : undefined;
   const action = !withActions ? undefined : row.offered ? (
     <Button
+      ref={button}
       aria-label={`Rollback ${titleOf(row)}`}
       aria-describedby={reason ? reasonId : undefined}
       disabled={blocker !== undefined}
@@ -73,6 +80,7 @@ function TimelineRow({
 export function Timeline({ days, onOpenRun }: { days: readonly TimelineDay[]; onOpenRun: (runId: string) => void }) {
   const { rollBack } = useRollbacksStore();
   const [asked, setAsked] = useState<HistoryRow | null>(null);
+  const [rolledBackId, setRolledBackId] = useState<string | null>(null);
   const withActions = days.some((day) =>
     day.rows.some((row) => (row.kind === 'change' ? row.entry.projectId : row.rollback.projectId) === ROLLBACK_PROJECT),
   );
@@ -87,7 +95,14 @@ export function Timeline({ days, onOpenRun }: { days: readonly TimelineDay[]; on
           </div>
           <ol>
             {day.rows.map((row) => (
-              <TimelineRow key={row.id} row={row} withActions={withActions} onOpenRun={onOpenRun} onAsk={setAsked} />
+              <TimelineRow
+                key={row.id}
+                row={row}
+                withActions={withActions}
+                takesFocus={row.kind === 'rollback' && row.rollback.target === rolledBackId}
+                onOpenRun={onOpenRun}
+                onAsk={setAsked}
+              />
             ))}
           </ol>
         </section>
@@ -102,6 +117,7 @@ export function Timeline({ days, onOpenRun }: { days: readonly TimelineDay[]; on
                 ? { id: asked.id, projectId: asked.entry.projectId, failure: asked.entry.rollbackFailure }
                 : { id: asked.id, projectId: asked.rollback.projectId };
             rollBack(target, reason);
+            setRolledBackId(asked.id);
             setAsked(null);
           }}
         />
