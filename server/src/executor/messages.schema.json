@@ -290,7 +290,7 @@
         "session": { "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "title": "Session", "type": "string" },
         "path": { "description": "Inside the artifacts of the session", "title": "Path", "type": "string" },
         "offset": { "maximum": 9007199254740991, "minimum": 0, "title": "Offset", "type": "integer" },
-        "size": { "exclusiveMinimum": 0, "maximum": 1048576, "title": "Size", "type": "integer" }
+        "size": { "maximum": 1048576, "minimum": 1, "title": "Size", "type": "integer" }
       },
       "required": ["session", "path", "offset", "size"],
       "title": "FileRequest",
@@ -328,7 +328,13 @@
     "Hello": {
       "additionalProperties": false,
       "properties": {
-        "protocol": { "const": 1, "description": "Goes up with every change of a message", "title": "Protocol", "type": "integer" },
+        "protocol": {
+          "description": "Goes up with every change of a message",
+          "maximum": 1,
+          "minimum": 1,
+          "title": "Protocol",
+          "type": "integer"
+        },
         "node": { "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "title": "Node", "type": "string" }
       },
       "required": ["protocol", "node"],

@@ -53,6 +53,14 @@ it('names a method that the executor does not answer yet', { timeout: SLOW }, as
   await expect(connection.call('node.check', {})).rejects.toMatchObject({ kind: 'not_supported' });
 });
 
+it.each(['SIGTERM', 'SIGINT', 'SIGHUP'])('goes on after %s, until the server lets it go', async (signal) => {
+  const { connection, pid } = await started();
+  if (pid === undefined) throw new Error('The executor has no process');
+  kill(pid, signal);
+  const echo = connection.call('executor.echo', { lines: ['after'], repeat: 1 });
+  await expect(echo).resolves.toEqual({ lines: 1 });
+});
+
 it('ends the waiting requests when the executor is killed', { timeout: SLOW }, async () => {
   const { connection, pid } = await started();
   const isRunning = Promise.withResolvers<undefined>();

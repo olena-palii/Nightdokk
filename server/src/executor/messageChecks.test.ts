@@ -21,9 +21,10 @@ const SCHEMA = JSON.parse(readFileSync(path.join(import.meta.dirname, 'messages.
 const WITHOUT_A_RULE = new Set(['$ref', 'title', 'description', 'properties']);
 
 function visit(schema: unknown, see: (part: Record<string, unknown>) => void): void {
+  if (Array.isArray(schema)) for (const part of schema) visit(part, see);
   if (typeof schema !== 'object' || schema === null || Array.isArray(schema)) return;
-  const { properties = {}, anyOf = [], ...rest } = schema as { properties?: object; anyOf?: unknown[] };
-  for (const part of [...(Object.values(properties) as unknown[]), ...anyOf, ...Object.values(rest)]) visit(part, see);
+  const { properties = {}, ...rest } = schema as { properties?: object };
+  for (const part of [...(Object.values(properties) as unknown[]), ...Object.values(rest)]) visit(part, see);
   see(schema as Record<string, unknown>);
 }
 
@@ -57,4 +58,20 @@ it('has an example that breaks each keyword of the schema', () => {
   });
   const broken = new Set(EXAMPLES.flatMap(({ breaks }) => breaks));
   expect([...used].toSorted()).toEqual([...broken].toSorted());
+});
+
+function isUnderstood(part: Record<string, unknown>): boolean {
+  const rules = Object.keys(part).filter((keyword) => keyword !== 'title' && keyword !== 'description');
+  const alone = ['$ref', 'anyOf'].some((keyword) => rules.includes(keyword));
+  if (alone) return rules.length === 1;
+  return rules.includes('type') && (!rules.includes('enum') || rules.length === 2);
+}
+
+it('has each rule in a place where Zod reads it', () => {
+  const places: string[] = [];
+  visitDefinitions(SCHEMA.$defs, (part) => {
+    if (!isUnderstood(part)) places.push(JSON.stringify(part));
+  });
+  expect(places).toEqual([]);
+  expect(isUnderstood({ $ref: '#/$defs/Hello', maximum: 5 })).toBe(false);
 });

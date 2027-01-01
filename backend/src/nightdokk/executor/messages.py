@@ -3,11 +3,18 @@ from typing import Any, Literal
 
 from pydantic import Field
 
-from nightdokk.executor.fields import Commit, Content, Count, ExitCode, Id, Message
+from nightdokk.executor.fields import (
+    Commit,
+    Content,
+    Count,
+    ExitCode,
+    Id,
+    Message,
+    PieceSize,
+    Version,
+)
 
-PROTOCOL: Literal[1] = 1
 MAX_LINE_BYTES = 8 * 1024 * 1024
-MAX_FILE_PIECE_BYTES = 1024 * 1024
 
 type RemoteProblem = Literal[
     "unreachable",
@@ -35,7 +42,7 @@ type ErrorKind = Literal[
 
 
 class Hello(Message):
-    protocol: Literal[1] = Field(description="Goes up with every change of a message")
+    protocol: Version = Field(description="Goes up with every change of a message")
     node: Id
 
 
@@ -375,7 +382,7 @@ class FileRequest(Message):
     session: Id
     path: str = Field(description="Inside the artifacts of the session")
     offset: Count
-    size: int = Field(gt=0, le=MAX_FILE_PIECE_BYTES)
+    size: PieceSize
 
 
 class FilePiece(Message):

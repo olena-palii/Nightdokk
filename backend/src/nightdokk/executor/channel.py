@@ -9,11 +9,10 @@ from uuid import UUID
 from pydantic import TypeAdapter, ValidationError
 
 from nightdokk.executor.errors import failure, refusal, sendable
-from nightdokk.executor.fields import Message
+from nightdokk.executor.fields import PROTOCOL, Message
 from nightdokk.executor.messages import (
     MAX_LINE_BYTES,
     METHODS,
-    PROTOCOL,
     CancelMessage,
     ErrorKind,
     FailureMessage,

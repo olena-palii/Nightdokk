@@ -12,6 +12,7 @@ from pydantic import (
     WithJsonSchema,
 )
 
+PROTOCOL = 1
 MAX_EXACT_INTEGER = 2**53 - 1
 _ID = r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 _BASE64 = r"^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$"
@@ -45,6 +46,9 @@ Content = Annotated[
 Commit = Annotated[str, Field(pattern=r"^[0-9a-f]{40}$")]
 Count = Annotated[int, Field(ge=0, le=MAX_EXACT_INTEGER)]
 ExitCode = Annotated[int, Field(ge=-MAX_EXACT_INTEGER, le=MAX_EXACT_INTEGER)]
+
+Version = Annotated[int, Field(ge=PROTOCOL, le=PROTOCOL)]
+PieceSize = Annotated[int, Field(ge=1, le=1024 * 1024)]
 
 
 class Message(BaseModel):

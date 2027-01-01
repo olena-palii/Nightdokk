@@ -147,7 +147,7 @@ export interface components {
       | components['schemas']['ResultMessage']
       | components['schemas']['FailureMessage'];
     Hello: {
-      protocol: 1;
+      protocol: number;
       node: string;
     };
     HelloMessage: {
