@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -82,9 +82,10 @@ describe('Antigravity', () => {
     const groups = hooks['nightdokk-no-web-tools'].PreToolUse;
     expect(groups).toHaveLength(1);
     expect(groups[0]?.hooks.map(({ command }) => command)).toEqual(['/usr/local/bin/nightdokk-deny-web-tools']);
-    for (const input of ['', 'not json', '{"toolCall": {"name": "search_web"}}']) {
-      const answer = execFileSync('/bin/sh', [DENY_WEB_TOOLS], { input, encoding: 'utf8' });
-      expect(JSON.parse(answer)).toMatchObject({ decision: 'deny' });
+    for (const input of ['', 'not json', '{"toolCall": {"name": "search_web"}}', 'longer than a pipe holds '.repeat(100_000)]) {
+      const { status, stdout } = spawnSync('/bin/sh', [DENY_WEB_TOOLS], { input, encoding: 'utf8' });
+      expect(status).toBe(0);
+      expect(JSON.parse(stdout)).toMatchObject({ decision: 'deny' });
     }
     // eslint-disable-next-line security/detect-non-literal-regexp -- the matcher of our own image
     const matcher = new RegExp(`^(?:${groups[0]?.matcher ?? ''})$`);

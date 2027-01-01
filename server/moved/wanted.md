@@ -78,6 +78,16 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A number in a query** has only digits and a sign. Python also takes `50.0` and `1_0`. The pages never write them like that.
 - **Broken UTF-8 in a query**, such as `?tag=%FF`, is kept as the text `%FF`. Python replaces it by `�`. No page sends it.
 
+## Other devices
+
+- **Each endpoint needs a decision** about who may ask for it, in `api/visitors.ts`. Without one the server does not start. Python lets every visitor use an endpoint without a rule. The decisions are those of Python.
+- **Every address in `X-Forwarded-For` has to be of this computer**, without a port, a bracket or an empty part. Python (uvicorn) judges the last address that is neither `127.0.0.1` nor `::1`, so a foreign one before `127.0.0.2` is not seen. Here such a request does not count as coming from this computer. `FORWARDED_ALLOW_IPS` of uvicorn, which nothing sets, is not read.
+- **A device that is removed loses its connection**, and an upload still on its way fails. An action whose request had arrived whole goes on to its end. In Python this holds only for work that runs in a thread, which is most of it. Python cancels other work at its next `await`. If nothing was sent yet, Python answers 500, and here the connection just ends.
+- **An open request ends when its 30 days are over, also if the computer slept meanwhile**, then within an hour after it wakes up. Python waits the time that was left at the start, and its clock stands still during the sleep.
+- **The visitor is checked before the body** of `PUT /api/remote-access`. Python answers 422 first if the body is not JSON.
+- **Requests that our pages do not send** are read by Node and Hono: a path with `..`, `%2F` or a backslash, a whole address as the path, an unknown method or `CONNECT`, more than 16 KB of headers, an unusual or second name of the host, the same cookie or `Accept` twice, or a cookie with `%`. Some get another refusal, and a few work in only one of the two servers. Each still needs the exact host and a working link or cookie.
+- **An error in the gate** has our own text in the log, without the path, because it can hold a link. Its answer has the shared headers too. The warning about the list of devices ends with the reason instead of a traceback.
+
 ## Several computers
 
 - **An executor is found by `node_id`**, although there is only one.
@@ -91,4 +101,5 @@ The length of a text is not a difference: an emoji counts as one character in bo
 
 - **Taking the same lock twice fails at once.** Python has an `RLock` for the branches and for the runs, and `fetch_once` takes the first one twice through `fetch`. In TypeScript the inner function does not take the lock.
 - **A session turn inside a log turn fails at once**, and so do two turns of one kind, because they could wait for each other for ever.
+- **Turns of a session are first come, first served.** In Python any waiting thread may get the turn next. Two exceptions stay as in Python: after a cancel is asked, all others that wait give up, and a stop lets a waiting report go first. For that the stop gives the turn back, waits until the reports have ended, and then joins the end of the line.
 - **Spawned work that fails is logged.** In Python the thread ends, and the error is only printed.
