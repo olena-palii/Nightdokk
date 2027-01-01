@@ -1,4 +1,5 @@
 import ast
+import re
 from pathlib import Path
 
 import pytest
@@ -180,3 +181,32 @@ def _app_files_that_use(names: set[str]) -> set[str]:
 def test_only_the_executor_changes_the_containers_of_a_session() -> None:
     assert _app_files_that_use(_CONTAINER_CALLS) == _MAY_CHANGE_CONTAINERS
     assert _app_files_that_use(_STOPS_OF_A_SESSION) == {"app/session_executor.py"}
+
+
+_STATE_OF_A_CLI = re.compile(r"/home/agent/|nightdokk-\w+-state")
+
+
+def _state_names(source: str) -> list[int]:
+    return [
+        node.lineno
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and _STATE_OF_A_CLI.search(node.value)
+    ]
+
+
+@pytest.mark.parametrize("name", ["/home/agent/.claude", "nightdokk-codex-state"])
+def test_a_name_of_the_state_of_a_cli_is_noticed(name: str) -> None:
+    assert _state_names(f"import os\n\nmount = {name!r}") == [3]
+
+
+def test_only_the_agent_files_know_where_a_cli_keeps_its_state() -> None:
+    package = BACKEND / "src" / "nightdokk"
+    offenders = [
+        f"{path.relative_to(BACKEND)}:{line}"
+        for path in sorted(package.rglob("*.py"))
+        if path.parent != package / "adapters" / "agent_files"
+        for line in _state_names(path.read_text(encoding="utf-8"))
+    ]
+    assert offenders == [], f"Ask nightdokk.adapters.agent_files: {offenders}"
