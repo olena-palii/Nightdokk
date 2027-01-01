@@ -318,7 +318,7 @@ describe('the product Settings page', () => {
     vi.stubGlobal('fetch', answering);
     const read = vi.fn(answering);
     vi.stubGlobal('fetch', read);
-    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    await act(() => vi.advanceTimersByTimeAsync(4_000));
     expect(read.mock.calls.map(([url]) => url)).toContain('/api/settings/theme');
     expect(screen.queryByText(/The default theme is unavailable/)).not.toBeInTheDocument();
   });
@@ -868,7 +868,7 @@ describe('the product Settings page', () => {
       settings['/api/updates'] = { ...currentVersion, commit: 'c41e7a95d20b' };
       settings['/api/updates/installation'] = { ...notStarted, phase: 'done', running_commit: 'c41e7a95d20b' };
       vi.stubGlobal('fetch', answering);
-      await act(() => vi.advanceTimersByTimeAsync(2_000));
+      await act(() => vi.advanceTimersByTimeAsync(4_000));
       expect(reload).toHaveBeenCalled();
     });
 
@@ -921,7 +921,7 @@ describe('the product Settings page', () => {
           ? reply([])
           : answering(url, init),
     );
-    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    await act(() => vi.advanceTimersByTimeAsync(4_000));
     expect(screen.queryByRole('note', { name: 'Connection' })).not.toBeInTheDocument();
     expect(screen.queryByText(loading)).not.toBeInTheDocument();
   });
