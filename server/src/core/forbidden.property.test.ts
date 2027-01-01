@@ -54,6 +54,13 @@ it('a letter or digit next to the phrase is no match', () => {
   );
 });
 
+it('a letter that is newer than the tables of Python is a letter too', () => {
+  const forbidden = new ForbiddenPhrases(['Zed']);
+  expect(forbidden.mentions('Zed\u1c89')).toEqual([]);
+  expect(forbidden.mentions('\u1c89Zed')).toEqual([]);
+  expect(forbidden.mentions('\u1c89 Zed')).toHaveLength(1);
+});
+
 it('other words are no match', () => {
   fc.assert(
     fc.property(wordLists, wordLists, (words, other) => {
