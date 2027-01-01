@@ -5,7 +5,7 @@ export type ScopeOption = { value: string; label: string; description: string } 
 );
 
 export const SCOPE_OPTIONS: readonly ScopeOption[] = [
-  { value: 'stage:work', label: 'Stage · Work', kind: 'stage', stageId: 'work', description: 'Active while the work agent works' },
+  { value: 'stage:work', label: 'Stage · Work', kind: 'stage', stageId: 'work', description: 'Active while the run agent works' },
   {
     value: 'stage:verify',
     label: 'Stage · Verify',

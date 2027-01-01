@@ -15,7 +15,7 @@ Today you have to read the change itself to know whether it is good. An approval
 ## Words
 
 - **Run:** the work of agents on one task.
-- **Work agent:** the agent that does the whole work of a run.
+- **Run agent:** the agent that does the whole work of a run.
 - **Finding:** one thing that a review agent says is wrong with the change.
 - **Merge:** the change becomes part of the project on GitHub.
 - **Conflict:** the project changed in the same place, so the change does not fit anymore.
@@ -46,14 +46,14 @@ A finished run opens with it.
 
 ### What the report is based on
 
-An agent may describe its work better than it is. So the work agent does not write everything:
+An agent may describe its work better than it is. So the run agent does not write everything:
 
 | Who | What |
 | --- | --- |
 | The system | The findings that were not fixed. Above the tabs, the checks, the rounds and the size of the change |
-| The work agent | All other sections |
+| The run agent | All other sections |
 
-The work agent cannot leave out a finding or a failed check. A point of Done when that was not reached is shown as open.
+The run agent cannot leave out a finding or a failed check. A point of Done when that was not reached is shown as open.
 
 **Decision:** approved
 

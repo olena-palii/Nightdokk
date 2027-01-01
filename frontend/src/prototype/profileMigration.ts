@@ -39,7 +39,7 @@ const OLD_INSTRUCTIONS = ['agents', 'helpers'].flatMap((workers) => {
 const RENAMED_STAGES: Readonly<Record<string, string>> = { Review: 'Agent review' };
 
 function migrateText(text: unknown): unknown {
-  return typeof text === 'string' ? text.replace('what the coordinator can act on', 'what the work agent can act on') : text;
+  return typeof text === 'string' ? text.replace('what the coordinator can act on', 'what the run agent can act on') : text;
 }
 
 function migrateStage(stage: unknown): unknown {

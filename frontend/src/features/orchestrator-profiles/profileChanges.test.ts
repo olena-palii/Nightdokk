@@ -26,7 +26,7 @@ it('lists nothing for a profile compared with itself', () => expect(profileChang
 
 it('shows only the setting of a step that changed', () => {
   const next = withStep(work.id, (step) => ({ ...step, effort: step.effort === 'low' ? 'high' : 'low' }));
-  expect(profileChanges(base, next)).toEqual([`Work agent: ${work.effort} effort → ${work.effort === 'low' ? 'high' : 'low'} effort`]);
+  expect(profileChanges(base, next)).toEqual([`Run agent: ${work.effort} effort → ${work.effort === 'low' ? 'high' : 'low'} effort`]);
 });
 
 it('names the review step that was turned off', () => {

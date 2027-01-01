@@ -14,10 +14,10 @@ export function mainVersion(stage: StageDefinition): StageVersionEntry {
 
 export function workSettings(profile: OrchestratorProfile) {
   const work = profile.stages.find((stage) => stage.id === 'work');
-  if (!work) throw new Error('Missing Work agent');
+  if (!work) throw new Error('Missing Run agent');
   const entry = mainVersion(work);
   const step = entry.steps[0];
-  if (!step) throw new Error('Missing Work agent');
+  if (!step) throw new Error('Missing Run agent');
   return { model: step.model, effort: step.effort, agent: step.agent, skills: step.skills, limits: entry.limits };
 }
 

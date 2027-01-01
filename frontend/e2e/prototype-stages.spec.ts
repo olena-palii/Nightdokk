@@ -6,13 +6,13 @@ test('the four stages follow the run limits in the order of a run', async ({ pag
   await page.goto('/prototype.html#/stages');
   const tops = async (name: string) => (await page.getByRole('button', { name, exact: true }).boundingBox())?.y ?? -1;
   const order = [];
-  for (const name of ['Work agent', 'Agent review']) order.push(await tops(name));
+  for (const name of ['Run agent', 'Agent review']) order.push(await tops(name));
   expect(order).toEqual([...order].sort((a, b) => a - b));
   expect(order[0]).toBeGreaterThan(0);
   const main = page.getByRole('main');
   const headings = main.getByRole('region', { name: 'Profile: Standard' }).getByRole('heading', { level: 3 });
   const cards = main.locator('.text-style-heading > button');
-  await expect(headings.or(cards)).toHaveText(['Run limits', 'Work', 'Work agent', 'Checks', 'Agent review', 'Agent review', 'You']);
+  await expect(headings.or(cards)).toHaveText(['Run limits', 'Work', 'Run agent', 'Checks', 'Agent review', 'Agent review', 'You']);
 });
 
 test('a stage opens at its top, also from far down the list', async ({ page }) => {

@@ -20,4 +20,4 @@ it('plans no agent step for the checks and does not skip them', () => {
   expect(plan.skippedStages).toEqual([]);
 });
 
-it("carries the work agent's effort into the plan", () => expect(profilePlan(profile, []).effort).toBe(workSettings(profile).effort));
+it("carries the run agent's effort into the plan", () => expect(profilePlan(profile, []).effort).toBe(workSettings(profile).effort));

@@ -78,9 +78,9 @@ export const backTransitions: Transition[] = [
     to: 'run',
     back: 'Agents & Skills',
   },
-  { from: 'stages', leave: button(/^Work agent/), to: 'stages', back: SETUP },
+  { from: 'stages', leave: button(/^Run agent/), to: 'stages', back: SETUP },
   { from: 'stages', leave: link('coder'), to: 'library', back: SETUP },
-  { from: 'stages/profile/Low%20cost', leave: button(/^Work agent/), to: 'stages', back: SETUP },
+  { from: 'stages/profile/Low%20cost', leave: button(/^Run agent/), to: 'stages', back: SETUP },
   {
     from: 'notes/note-7',
     leave: (page) => page.getByRole('list', { name: 'Attached runs' }).getByRole('button').first(),
