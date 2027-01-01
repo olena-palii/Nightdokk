@@ -58,8 +58,8 @@ class SessionExecutor:
                 return current
             try:
                 new = self._execution.start_container(self._guarded(session, spec))
-            except StartRefusedError:
-                self._name_problem(session, NO_CONNECTION)
+            except StartRefusedError as refused:
+                self._name_problem(session, refused.problem or NO_CONNECTION)
                 return self.sessions.get_session(session.id)
             clean = session.recovery.validated_copy(failed_resumes=0, problem=None)
             started = session.validated_copy(container_id=new, recovery=clean, stream_line_offset=0)

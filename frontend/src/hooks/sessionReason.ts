@@ -18,6 +18,7 @@ const hasNoConnection = ({ state, recovery }: Facts) =>
 
 function waitingReason({ provider, recovery: { problem } }: Facts, resume_at: string): ListedReason {
   if (problem === null) return { kind: 'usage_limit', resume_at };
+  if (problem.kind === 'overloaded') return { kind: problem.kind, provider, resume_at };
   return problem.kind === 'signed_out' ? { kind: problem.kind, provider } : { kind: 'retrying', resume_at, error: problem.error };
 }
 

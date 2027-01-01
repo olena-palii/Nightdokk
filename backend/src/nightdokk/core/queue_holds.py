@@ -17,6 +17,7 @@ class QueueHold(DomainModel):
         "image_unchecked",
         "usage_limit",
         "signed_out",
+        "overloaded",
     ]
     provider: str | None = None
     message: str
@@ -29,6 +30,8 @@ class RunQueue(DomainModel):
 
 def _limit_ends(session: Session) -> list[datetime]:
     recovery = session.recovery
+    if recovery.overloads:
+        return []
     return [end for end in (recovery.limit_reset, recovery.next_limit_try) if end is not None]
 
 
