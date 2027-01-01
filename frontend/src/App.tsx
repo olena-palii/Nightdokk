@@ -6,7 +6,7 @@ import { waitingItems } from '@/domain/waitingItems';
 import { AiLimitsBar } from '@/features/ai-limits/AiLimitsBar';
 import { AppShell } from '@/features/app-shell/AppShell';
 import { CapturedInboxView } from '@/features/attention/CapturedInboxView';
-import { QuickCaptureForm } from '@/features/quick-capture/QuickCaptureForm';
+import { KeptCaptureForm } from '@/features/quick-capture/KeptCaptureForm';
 import { MapLink } from '@/features/app-shell/MapLink';
 import { NotificationsGroup } from '@/features/browser-notice/NotificationsGroup';
 import { useWaitingNotice } from '@/features/browser-notice/useWaitingNotice';
@@ -348,7 +348,7 @@ export function App() {
             <ConnectedDevicesCount onOpen={() => openSettingsSection('remote-access')} />
           </>
         }
-        inbox={<QuickCaptureForm pictures={false} onCapture={inbox.capture} />}
+        inbox={<KeptCaptureForm pictures={false} onCapture={inbox.capture} />}
         tools={
           <div className="limits">
             <AiLimitsBar {...providerStatus} missing="unknown" />
