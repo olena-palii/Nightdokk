@@ -12,7 +12,7 @@ from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.adapters.sqlite.usage import SqliteLimitRepository
 from nightdokk.app.limits import LimitScheduler
-from nightdokk.core.models import LimitWindow, OrchestratorRunState, Session
+from nightdokk.core.models import DiskFullError, LimitWindow, OrchestratorRunState, Session
 from nightdokk.core.orchestrator import OrchestratorSpec, parse_orchestrator_data
 from support import Lifecycle
 from test_orchestrator_runner import (
@@ -373,6 +373,35 @@ def test_a_check_that_fails_holds_the_queue_without_naming_a_wrong_reason(
     line.runner.tick()
     assert line.states(waiting) == [State.RUNNING] * 2
     assert line.holds() == []
+
+
+@pytest.mark.parametrize(
+    ("workspaces_then_artifacts", "expected"),
+    [
+        ((PermissionError, DiskFullError), [("disk_unchecked", 0), ("disk_full", 1)]),
+        ((DiskFullError, PermissionError), [("disk_full", 0), ("disk_unchecked", 1)]),
+        ((DiskFullError, DiskFullError), [("disk_full", 0)]),
+    ],
+)
+def test_the_disk_problems_of_both_folders_are_shown_together(
+    line: Line,
+    monkeypatch: pytest.MonkeyPatch,
+    workspaces_then_artifacts: tuple[type[OSError], type[OSError]],
+    expected: list[tuple[str, int]],
+) -> None:
+    storage = line.service.host.storage
+    folders = (storage.workspaces, storage.artifacts)
+
+    def fail(path: Path) -> None:
+        raise workspaces_then_artifacts[folders.index(path)](f"problem at {path}")
+
+    line.start()
+    line.print(line.working[0], "done")
+    monkeypatch.setattr(line.node, "check_disk_space_bytes", fail)
+    line.runner.tick()
+
+    shown = [(hold.kind, hold.message.split(" at ")[-1]) for hold in line.runner.queue_holds]
+    assert shown == [(kind, str(folders[index])) for kind, index in expected]
 
 
 def test_limits_are_read_only_when_a_queued_run_could_start(
