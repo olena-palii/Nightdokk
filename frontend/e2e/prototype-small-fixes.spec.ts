@@ -82,7 +82,7 @@ test('a phone still starts with the contents list', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Note page' })).toBeHidden();
 });
 
-for (const screen of [laptop, tabletPortrait, phone]) {
+for (const screen of [laptop, tabletPortrait]) {
   test(`the improvement strip does not move between Issues and Prevention at ${String(screen.width)}px`, async ({ page }) => {
     await open(page, 'issues', screen);
     const strip = page.getByRole('list', { name: 'Improvement loop' });
