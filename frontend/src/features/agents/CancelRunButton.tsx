@@ -3,7 +3,8 @@ import { isDirectSession, takesCommands } from '@/domain/sessions';
 import { canCancelRun } from '@/domain/runState';
 import type { Run } from '@/domain/types';
 import { useRunsStore } from '@/store/runs';
-import { Button, Dialog } from '@/ui';
+import { CancelRunDialog } from '@/features/cancel-run/CancelRunDialog';
+import { Button } from '@/ui';
 
 export function CancelRunButton({ run }: { run: Run }) {
   const [confirming, setConfirming] = useState(false);
@@ -15,26 +16,13 @@ export function CancelRunButton({ run }: { run: Run }) {
       <Button variant="secondary" size="sm" onClick={() => setConfirming(true)}>
         Cancel
       </Button>
-      <Dialog
+      <CancelRunDialog
         open={confirming}
-        title="Cancel run?"
+        title={run.title}
+        text={`This will stop ${run.id}. ${isDirectSession(run) ? 'You can still write to it.' : 'You can still view its history, but you won’t be able to resume it.'}`}
+        onCancel={() => cancelRun(run.id)}
         onClose={close}
-        footer={
-          <>
-            <Button variant="ghost" onClick={close}>
-              Keep run
-            </Button>
-            <Button variant="secondary" onClick={() => cancelRun(run.id)}>
-              Cancel run
-            </Button>
-          </>
-        }>
-        <p className="text-style-subheading">{run.title}</p>
-        <p className="mt-2 text-style-body">
-          This will stop {run.id}.{' '}
-          {isDirectSession(run) ? 'You can still write to it.' : 'You can still view its history, but you won’t be able to resume it.'}
-        </p>
-      </Dialog>
+      />
     </>
   );
 }
