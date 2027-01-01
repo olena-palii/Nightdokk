@@ -11,7 +11,7 @@ from nightdokk.app.agent_files import read_agent_file
 from nightdokk.app.repeated_looks import RepeatedLooks
 from nightdokk.core.forbidden import ForbiddenPhrases
 from nightdokk.core.ports import AddedText, ClockPort
-from nightdokk.core.pull_requests import IsStopped, RemoteError, Remotes
+from nightdokk.core.pull_requests import IsStopped, RemoteError, Remotes, repository_of
 from nightdokk.core.request_comments import (
     ANSWERS_FILE,
     Conversation,
@@ -76,7 +76,7 @@ class RequestComments(RepeatedLooks[Watched]):
     def _look(self, each: Watched, is_stopped: IsStopped) -> None:
         self._not_before[each.run_id] = self._clock.now() + _READ_AGAIN
         try:
-            remote = self._remotes.repository(each.folder)
+            remote = repository_of(each.url)
             read = self._remotes.github.comments(remote, each.number, is_stopped)
             handled = self._repository.sent_ids(each.run_id)
             found = open_comments(read, handled)
@@ -97,7 +97,7 @@ class RequestComments(RepeatedLooks[Watched]):
         read: tuple[Conversation, ...],
         is_stopped: IsStopped,
     ) -> None:
-        remote, github = self._remotes.repository(watched.folder), self._remotes.github
+        remote, github = repository_of(watched.url), self._remotes.github
         text = self._answers.read(sent)
         if sent.comment not in answered(read):
             new = NewAnswer(sent.comment, sent.thread, sent.url, text)

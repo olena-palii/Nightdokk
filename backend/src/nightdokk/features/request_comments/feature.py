@@ -42,6 +42,6 @@ def build(
 ) -> tuple[RequestComments, ...]:
     if runtime.remotes is None:
         return ()
-    repository = SqliteRequestCommentsRepository(database, runtime.remotes.projects)
+    repository = SqliteRequestCommentsRepository(database)
     answers = AgentAnswers(runtime.storage.artifacts, runtime.secrets, environment)
     return (RequestComments(repository, answers, runtime.remotes, clock),)

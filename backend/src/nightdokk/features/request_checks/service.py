@@ -15,7 +15,13 @@ from nightdokk.core.pull_request_checks import (
     failed_log,
     judge,
 )
-from nightdokk.core.pull_requests import IsStopped, ProjectCopy, RemoteError, Remotes
+from nightdokk.core.pull_requests import (
+    IsStopped,
+    ProjectCopy,
+    RemoteError,
+    Remotes,
+    repository_of,
+)
 from nightdokk.features.request_checks.models import Published
 from nightdokk.features.request_checks.ports import RequestChecksRepositoryPort
 
@@ -73,9 +79,9 @@ class RequestChecks(RepeatedLooks[Published]):
             _logger.exception("The checks of run %s were not read", each.run_id)
 
     def _judge(self, published: Published, is_stopped: IsStopped) -> None:
-        remote = self._remotes.repository(published.folder)
+        remote = repository_of(published.url)
         github, number = self._remotes.github, published.number
-        reading = github.read(remote, number, published.base, is_stopped)
+        reading = github.read(remote, number, is_stopped)
         now = self._clock.now()
         judgement = judge(reading, published.commit, now - published.published_at)
         if judgement.verdict == Verdict.BROKEN and not published.was_rerun:
@@ -91,8 +97,8 @@ class RequestChecks(RepeatedLooks[Published]):
         self._repository.save_judgement(published, judgement, now)
 
     def _check_again(self, published: Published, is_stopped: IsStopped) -> None:
-        remote, github = self._remotes.repository(published.folder), self._remotes.github
-        reading = github.read(remote, published.number, published.base, is_stopped)
+        remote, github = repository_of(published.url), self._remotes.github
+        reading = github.read(remote, published.number, is_stopped)
         own_close = published.recheck == "reopening" and reading.state == PullRequestState.CLOSED
         if reading.state != PullRequestState.OPEN and not own_close:
             ended = judge(reading, published.commit, timedelta())
@@ -109,7 +115,7 @@ class RequestChecks(RepeatedLooks[Published]):
     def _save_log(
         self, published: Published, reading: PullRequestReading, is_stopped: IsStopped
     ) -> None:
-        remote, github = self._remotes.repository(published.folder), self._remotes.github
+        remote, github = repository_of(published.url), self._remotes.github
         failed = [check for check in reading.checks if check.outcome == CheckOutcome.FAILED]
         logs = [(check, github.log(remote, check.url or "", is_stopped)) for check in failed]
         path = check_log(self._artifacts, published.run_id, published.commit)

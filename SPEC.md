@@ -450,13 +450,13 @@ So a stop, a lost answer or an error between two steps opens no second pull requ
 | `other_head` | The branch has had another commit for 5 minutes. |
 | `conflict` | The branch does not merge into the main branch. |
 | `no_checks` | No check has appeared for 15 minutes. |
-| `silent` | A check has not ended for 2 hours. |
-| `waiting` | A check runs, a check that the project requires has not appeared, a workflow has not ended, or GitHub still looks for conflicts. |
+| `silent` | For 2 hours a check has not ended, or GitHub has not said whether there is a conflict. |
+| `waiting` | A check runs, a check that the target branch of the pull request requires has not appeared, a workflow has not ended, or GitHub still looks for conflicts. |
 | `failed` | Every check ended, and at least one failed. |
-| `broken` | Every check ended, and none failed, but at least one never did its work: it was cancelled, ran out of time, or did not start. |
+| `broken` | Every check ended, and none failed, but a check or a whole workflow never did its work: it was cancelled, ran out of time, or did not start. |
 | `passed` | Every check ended well, and there is no conflict. |
 
-The times count from the moment the commit got to GitHub and go on after a restart. A read that fails keeps the last answer and is tried again after a minute. An answer belongs to one commit: a newer commit starts without one.
+The times count from the moment the commit was on GitHub and its pull request open, because its checks start then, and go on after a restart. A read that fails keeps the last answer and is tried again after a minute. An answer belongs to one commit: a newer commit starts without one.
 
 **When the checks give no answer.** Checks that broke, such as a lost runner, start again once by themselves. After that, or when GitHub started no checks or some gave no answer, the run asks you: `GET /api/runs/{id}` shows `waiting_input` and `pull_request.question`, while the stored run is still `running`. `core/run_requests.py` decides when. Each answer names the commit that you saw, and gets a `409` when the run has moved on:
 

@@ -232,12 +232,15 @@ class GitHubCli:
             return ""
 
     def read(
-        self, repository: GitHubRepository, number: int, base: str, is_stopped: IsStopped
+        self, repository: GitHubRepository, number: int, is_stopped: IsStopped
     ) -> PullRequestReading:
         names = ("-f", f"owner={repository.owner}", "-f", f"name={repository.name}")
         given = (*names, "-F", f"number={number}", "-f", f"query={READ}")
         answer = _read(_CHECKS, self._api(is_stopped, "graphql", *given))
-        path = f"repos/{repository.owner}/{repository.name}/rules/branches/{quote(base, safe='')}"
+        if answer.pull_request.state != PullRequestState.OPEN:
+            return reading(answer, frozenset())
+        base = quote(answer.pull_request.base, safe="")
+        path = f"repos/{repository.owner}/{repository.name}/rules/branches/{base}"
         rules = _read(RULES, self._api(is_stopped, f"{path}?per_page=100"))
         return reading(answer, required_checks(rules))
 

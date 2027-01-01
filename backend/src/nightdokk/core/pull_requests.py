@@ -60,7 +60,7 @@ class NewPullRequest:
 
 class GitHubPort(Protocol):
     def read(
-        self, repository: GitHubRepository, number: int, base: str, is_stopped: IsStopped
+        self, repository: GitHubRepository, number: int, is_stopped: IsStopped
     ) -> PullRequestReading: ...
 
     def log(self, repository: GitHubRepository, url: str, is_stopped: IsStopped) -> str: ...
@@ -143,6 +143,13 @@ class Remotes:
         if remote is None:
             raise RemoteError(RemoteProblem.NO_GITHUB, "The project has no address on GitHub")
         return remote
+
+
+def repository_of(pull_request_url: str) -> GitHubRepository:
+    found = github_repository(pull_request_url.rpartition("/pull/")[0])
+    if found is None:
+        raise RemoteError(RemoteProblem.NO_GITHUB, f"{pull_request_url} is not on GitHub")
+    return found
 
 
 def github_repository(remote: str | None) -> GitHubRepository | None:

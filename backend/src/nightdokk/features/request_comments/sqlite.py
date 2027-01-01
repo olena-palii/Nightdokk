@@ -1,5 +1,4 @@
 from collections.abc import Sequence
-from pathlib import Path
 from uuid import UUID
 
 from nightdokk.adapters.sqlite.database import Database
@@ -46,25 +45,21 @@ class SqliteRunComments:
 
 
 class SqliteRequestCommentsRepository:
-    def __init__(self, database: Database, copies: Path) -> None:
+    def __init__(self, database: Database) -> None:
         self._database = database
-        self._copies = copies
 
     def watched(self) -> list[Watched]:
         with self._database.connect() as conn:
             rows = conn.execute(
                 """
-                SELECT q.run_id, q.number, r.project_id FROM run_pull_requests AS q
+                SELECT q.run_id, q.number, q.url FROM run_pull_requests AS q
                 JOIN orchestrator_runs AS r ON r.id = q.run_id
                 WHERE q.state = 'open' AND q.published_at IS NOT NULL
                   AND r.state IN ('running', 'paused_limit', 'waiting_input')
                 ORDER BY r.created_at, r.id
                 """
             ).fetchall()
-        return [
-            Watched(UUID(row["run_id"]), row["number"], self._copies / row["project_id"])
-            for row in rows
-        ]
+        return [Watched(UUID(row["run_id"]), row["number"], row["url"]) for row in rows]
 
     def sent_ids(self, run_id: UUID) -> frozenset[str]:
         with self._database.connect() as conn:

@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from pathlib import Path
 from uuid import UUID
 
 
@@ -7,7 +6,7 @@ from uuid import UUID
 class Watched:
     run_id: UUID
     number: int
-    folder: Path
+    url: str
 
 
 @dataclass(frozen=True)

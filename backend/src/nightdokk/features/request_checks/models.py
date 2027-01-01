@@ -12,6 +12,7 @@ class Published:
     run_id: UUID
     number: int
     commit: str
+    url: str
     folder: Path
     base: str
     published_at: datetime

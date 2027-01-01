@@ -17,6 +17,7 @@ def _published(row: Row, folder: Path) -> Published:
         run_id=UUID(row["run_id"]),
         number=row["number"],
         commit=row["published_commit"],
+        url=row["url"],
         folder=folder,
         base=row["default_branch"],
         published_at=datetime.fromisoformat(row["published_at"]),

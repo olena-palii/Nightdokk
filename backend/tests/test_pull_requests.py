@@ -477,3 +477,15 @@ def test_passed_checks_let_the_run_go_on(world: World) -> None:
     world.tick()
 
     assert runs.run_facts(world.run.id).checks_passed == {ONE: True}
+
+
+def test_a_pull_request_is_read_where_it_is_after_the_project_got_another_address(
+    world: World,
+) -> None:
+    world.add(ONE)
+    world.tick()
+    world.remote = "https://github.com/someone/copy.git"
+    world.github.end(7, PullRequestState.MERGED)
+    world.after(seconds=30)
+
+    assert world.row() == (ONE, 7, "merged", None)
