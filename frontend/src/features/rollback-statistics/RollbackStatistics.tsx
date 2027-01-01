@@ -24,7 +24,7 @@ export function RollbackStatistics() {
       <p className="text-style-caption">Nightdokk only. The tab counts rollbacks, not small mistakes that were repaired.</p>
       <RollbackTrend outcomes={outcomes} period={period} onPeriodChange={setPeriod} />
       <RollbackProfiles outcomes={outcomes} />
-      <LatestRollbacks outcomes={outcomes} />
+      <LatestRollbacks outcomes={outcomes} rollbacks={rollbacks} />
     </div>
   );
 }

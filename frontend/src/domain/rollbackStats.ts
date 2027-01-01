@@ -64,8 +64,16 @@ export function profileRollbacks(outcomes: readonly ChangeOutcome[]): ProfileRol
     .sort((a, b) => b.stays + b.rolledBack - (a.stays + a.rolledBack) || a.profile.localeCompare(b.profile));
 }
 
-export function latestRollbacks(outcomes: readonly ChangeOutcome[]): { entry: HistoryEntry; rollback: Rollback }[] {
-  return outcomes
-    .flatMap(({ entry, rollback }) => (rollback ? [{ entry, rollback }] : []))
+export function latestRollbacks(
+  outcomes: readonly ChangeOutcome[],
+  rollbacks: readonly Rollback[],
+): { entry: HistoryEntry; rollback: Rollback }[] {
+  const takenOut = new Map(outcomes.flatMap(({ entry, rollback }) => (rollback ? [[rollback.id, entry] as const] : [])));
+  return [...rollbacks]
+    .reverse()
+    .flatMap((rollback) => {
+      const entry = takenOut.get(rollback.id);
+      return entry ? [{ entry, rollback }] : [];
+    })
     .sort((a, b) => `${b.rollback.date} ${b.rollback.time}`.localeCompare(`${a.rollback.date} ${a.rollback.time}`));
 }

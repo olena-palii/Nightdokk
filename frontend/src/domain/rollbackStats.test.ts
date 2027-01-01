@@ -37,13 +37,10 @@ const entries = [
 ];
 
 it('counts merged Nightdokk changes only, and a change that was brought back as good', () => {
-  const outcomes = changeOutcomes(entries, [
-    rollback('r1', 'a', '2026-12-04'),
-    rollback('r2', 'b', '2026-12-05'),
-    rollback('r3', 'r2', '2026-12-06'),
-  ]);
+  const rollbacks = [rollback('r1', 'a', '2026-12-04'), rollback('r2', 'b', '2026-12-05'), rollback('r3', 'r2', '2026-12-06')];
+  const outcomes = changeOutcomes(entries, rollbacks);
   expect(periodRollbacks(outcomes)).toEqual({ merged: 5, rolledBack: 1, sharePct: 20, daysUntil: 3 });
-  expect(latestRollbacks(outcomes).map(({ entry }) => entry.id)).toEqual(['a']);
+  expect(latestRollbacks(outcomes, rollbacks).map(({ entry }) => entry.id)).toEqual(['a']);
 });
 
 it('gives no share below 5 changes', () => {
@@ -57,4 +54,13 @@ it('gives no share below 5 changes', () => {
 it('takes a change in the days it was merged, not when it was rolled back', () => {
   const outcomes = changeOutcomes(entries, [rollback('r1', 'a', '2026-12-13')]);
   expect(mergedWithin(outcomes, 2, '2026-12-02').map(({ entry }) => entry.id)).toEqual(['a', 'b']);
+});
+
+it('lists the newest rollback first, also among rollbacks of the same minute', () => {
+  const rollbacks = [rollback('old', 'a', '2026-12-04'), rollback('first', 'b', '2026-12-06'), rollback('second', 'c', '2026-12-06')];
+  expect(latestRollbacks(changeOutcomes(entries, rollbacks), rollbacks).map(({ rollback: { id } }) => id)).toEqual([
+    'second',
+    'first',
+    'old',
+  ]);
 });

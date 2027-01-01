@@ -1,5 +1,15 @@
 import { expect, test } from '@playwright/test';
 
+test('the rollback that is opened from Rollbacks is marked in History', async ({ page }) => {
+  await page.goto('/prototype.html#/history/rollbacks');
+  await page.getByRole('link', { name: /Shorten the titles in the menu/ }).click();
+  const background = (element: Element) => getComputedStyle(element).backgroundColor;
+  const opened = page.getByRole('listitem').and(page.locator('[aria-current="true"]'));
+  await expect(opened).toBeFocused();
+  const other = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Group the alerts of one run' }) });
+  expect(await opened.evaluate(background)).not.toBe(await other.first().evaluate(background));
+});
+
 for (const width of [320, 375]) {
   test(`at ${String(width)}px the block Rollback in Update fits the screen`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });

@@ -1,13 +1,13 @@
 import { Undo2 } from 'lucide-react';
-import { latestAttribution } from '@/domain/rollback';
+import { latestAttribution, type Rollback } from '@/domain/rollback';
 import { latestRollbacks, type ChangeOutcome } from '@/domain/rollbackStats';
 import { formatRoute } from '@/domain/route';
 import { cx, focusRing, Panel } from '@/ui';
 
 const SHOWN = 5;
 
-export function LatestRollbacks({ outcomes }: { outcomes: readonly ChangeOutcome[] }) {
-  const latest = latestRollbacks(outcomes).slice(0, SHOWN);
+export function LatestRollbacks({ outcomes, rollbacks }: { outcomes: readonly ChangeOutcome[]; rollbacks: readonly Rollback[] }) {
+  const latest = latestRollbacks(outcomes, rollbacks).slice(0, SHOWN);
   return (
     <Panel padding="md" className="min-w-0 space-y-3">
       <h2 className="text-style-heading">Latest rollbacks</h2>

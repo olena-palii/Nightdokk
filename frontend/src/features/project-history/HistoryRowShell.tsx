@@ -19,7 +19,7 @@ export function HistoryRowShell({ mark, date, time, title, tokens, action, point
       ref={ref}
       tabIndex={pointed ? -1 : undefined}
       aria-current={pointed ? 'true' : undefined}
-      className={cx('relative ml-1 flex gap-3 border-l border-border pb-3.5 pl-5', pointed && focusRing)}>
+      className={cx('relative ml-1 flex gap-3 border-l border-border pb-3.5 pl-5', pointed && cx('rounded-control bg-hover', focusRing))}>
       {mark}
       <time dateTime={`${date}T${time}`} className="w-9 shrink-0 pt-0.5 text-style-caption tabular-nums">
         {time}
