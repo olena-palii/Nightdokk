@@ -15,6 +15,7 @@ from nightdokk.core.models import (
     ConfigSnapshot,
     DomainEvent,
     DomainEventKind,
+    LimitWindowKind,
     NetworkBlockedPayload,
     Node,
     OrchestratorRun,
@@ -413,6 +414,7 @@ class WaitingInputEvent:
 @dataclass(frozen=True)
 class RateLimitEvent:
     resets_at: datetime | None
+    window: LimitWindowKind | None = None
     kind: Literal["rate_limit"] = "rate_limit"
 
 

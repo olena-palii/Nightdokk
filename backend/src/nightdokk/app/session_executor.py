@@ -251,6 +251,17 @@ class SessionExecutor:
             if free:
                 self._name_the_connection(expected)
 
+    def change_pause(self, expected: Session, hold: recovery.Hold) -> None:
+        def still(session: Session) -> bool:
+            same = session.paused_limit == expected.paused_limit
+            return same and session.recovery == expected.recovery
+
+        with self._turns.turn_if_free(expected.id) as free:
+            if free:
+                self._save_ending(
+                    expected.id, still, lambda session: self.states.hold(session, hold)
+                )
+
     def change_containers(self, session_id: UUID, change: Callable[[Session], None]) -> None:
         with self._turns.turn_if_free(session_id) as free:
             session = self.sessions.get_session(session_id)

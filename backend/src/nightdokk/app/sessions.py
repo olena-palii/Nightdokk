@@ -12,6 +12,7 @@ from nightdokk.app.reply_question import require_open_question
 from nightdokk.app.session_executor import SessionExecutor
 from nightdokk.app.session_host import SessionHost
 from nightdokk.app.session_repositories import SessionRepositories
+from nightdokk.app.sign_ins import SignIns
 from nightdokk.app.stopping import StartGate
 from nightdokk.app.stops import (
     Stopped,
@@ -104,6 +105,7 @@ class SessionService:
         self.starts = StartGate()
         limits = host.storage.max_events, host.storage.max_stream_bytes
         self._output = OutputLimits(repositories.events, *limits)
+        self.sign_ins = SignIns(host.storage.sign_in_marks, repositories.sign_ins, providers)
         self.executor = SessionExecutor(repositories, host)
         self.containers = self.executor.containers
         self._states = self.executor.states
@@ -192,8 +194,15 @@ class SessionService:
             self.artifact_directory(session.id),
             self._image,
         )
+
+        def starts() -> bool:
+            if not may_start():
+                return False
+            self.sign_ins.note_start(session)
+            return True
+
         spec = container_spec(session, self._providers[session.provider], command, place)
-        session = self.executor.launch(session, replace(spec, may_start=may_start))
+        session = self.executor.launch(session, replace(spec, may_start=starts))
         if session.state == SessionState.RUNNING and session.container_id is not None:
             self.readers.start(session.id, session.container_id)
         return session
@@ -269,6 +278,12 @@ class SessionService:
 
     def wait_for_connection(self, session_id: UUID, still: Callable[[Session], bool]) -> Session:
         return self.executor.wait_for_connection(session_id, SILENT, while_running(still))
+
+    def wait_for_learned_reset(self, expected: Session) -> bool:
+        hold = recovery.hold_for_learned_reset(self._limits, expected, self._clock.now())
+        if hold is not None:
+            self.executor.change_pause(expected, hold)
+        return hold is not None
 
     def note_no_connection(self, expected: Session) -> None:
         self.executor.note_no_connection(expected)
@@ -397,6 +412,7 @@ class SessionService:
         self._sessions.update_session(session)
         written = session
         session = recovery.follow_reconnects(session, line.events)
+        self.sign_ins.note_output(session, events)
         for shape in warnings:
             self._states.event(
                 session,
