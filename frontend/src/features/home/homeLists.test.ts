@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { PAST_RUNS } from '@/mocks/pastRuns';
 import { ticketBook } from '@/domain/ticketBook';
 import { newTicket } from '@/domain/tickets';
 import { TODAY } from '@/domain/today';
-import type { Ticket } from '@/domain/types';
+import type { Run, Ticket } from '@/domain/types';
 import { homeLists } from './homeLists';
 
 const ticket = (id: string, column: 'doing' | 'done', fields: Partial<Ticket> = {}) =>
@@ -10,13 +11,15 @@ const ticket = (id: string, column: 'doing' | 'done', fields: Partial<Ticket> = 
 const doneAt = (times: number) =>
   Array.from({ length: times }, () => ({ at: `${TODAY} 10:00`, from: 'doing' as const, to: 'done' as const, by: 'you', reason: '' }));
 
-const lists = (tickets: readonly Ticket[], seenDone: ReadonlySet<string> = new Set()) =>
+const [pastRun] = PAST_RUNS as [Run, ...Run[]];
+
+const lists = (tickets: readonly Ticket[], seenDone: ReadonlySet<string> = new Set(), runs: readonly Run[] = []) =>
   homeLists('project', {
     boards: [{ id: 'board', key: 'B', projectId: 'project', name: 'Board' }],
     tickets,
-    runs: [],
+    runs,
     managers: [],
-    book: ticketBook(tickets, []),
+    book: ticketBook(tickets, runs),
     seenDone,
   });
 
@@ -30,6 +33,14 @@ describe('the lists of Home', () => {
     expect(titles(needsYou)).toEqual(['Parent']);
     expect(titles(working)).toEqual([]);
     expect(titles(done)).toEqual(['Part']);
+  });
+
+  it('leaves out a task whose run is archived', () => {
+    const task = ticket('Task', 'doing', { work: { kind: 'agent', runId: 'run' } });
+    const run: Run = { ...pastRun, id: 'run', status: { state: 'completed' }, pr: null, archived: undefined };
+    expect(titles(lists([task], new Set(), [run]).needsYou)).toEqual(['Task']);
+    const archived = lists([task], new Set(), [{ ...run, archived: true }]);
+    expect(titles([...archived.needsYou, ...archived.working])).toEqual([]);
   });
 
   it('shows a task again when it is finished again after Got it', () => {

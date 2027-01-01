@@ -48,6 +48,7 @@ const READY = 'ready for your review';
 const phraseOf = (run: Run) => runStatus(run).label.toLowerCase().replace('needs you · ', '');
 
 function agentTask(run: Run, column: string): TaskOnHome | null {
+  if (run.archived) return null;
   if (isRequest(run)) {
     const target: HomeTarget = { kind: 'run', runId: run.id, tab: 'chat' };
     return { list: 'needsYou', phrase: phraseOf(run), action: { label: 'Answer', target } };
