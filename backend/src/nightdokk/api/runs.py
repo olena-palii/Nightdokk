@@ -8,11 +8,20 @@ from nightdokk.api.errors import UNAVAILABLE, http_errors
 from nightdokk.app.orchestrator_requests import WorkflowRequests
 from nightdokk.app.run_starts import RunStarter
 from nightdokk.app.runs import RunService
+from nightdokk.core.run_query import RunQuery
 from nightdokk.core.run_start import MAX_TASK
 from nightdokk.core.runs import Run, SessionRun
 
 DEFAULT_RUNS = 50
 MAX_RUNS = 500
+
+
+class WantedRuns(BaseModel):
+    project_id: UUID | None = None
+    before: UUID | None = None
+    kind: Literal["session", "workflow"] | None = None
+    limit: int = Field(default=DEFAULT_RUNS, ge=1, le=MAX_RUNS)
+    asking: bool = False
 
 
 class StartRun(BaseModel):
@@ -28,14 +37,9 @@ def build_runs_router(
     router = APIRouter(prefix="/api/runs", tags=["runs"])
 
     @router.get("")
-    def list_runs(
-        project_id: UUID | None = None,
-        before: UUID | None = None,
-        kind: Literal["session", "workflow"] | None = None,
-        limit: Annotated[int, Query(ge=1, le=MAX_RUNS)] = DEFAULT_RUNS,
-    ) -> list[Run]:
+    def list_runs(wanted: Annotated[WantedRuns, Query()]) -> list[Run]:
         with http_errors((LookupError, 404)):
-            return service.list_runs(limit, project_id, before, kind)
+            return service.list_runs(RunQuery(**dict(wanted)))
 
     @router.post("", status_code=201)
     def start_run(body: StartRun) -> Run:

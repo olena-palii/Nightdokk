@@ -1730,6 +1730,7 @@ export interface operations {
         before?: string | null;
         kind?: ('session' | 'workflow') | null;
         limit?: number;
+        asking?: boolean;
       };
       header?: never;
       path?: never;

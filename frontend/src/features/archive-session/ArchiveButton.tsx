@@ -40,8 +40,9 @@ function ConfirmArchive({ sessionId, onClose }: { sessionId: string; onClose: ()
     <ArchiveDialog
       open
       warnings={warningsOf(preview)}
-      problem={problem && `The session was not archived: ${problem}`}
-      busy={sending || preview === 'loading'}
+      problem={problem && `Nightdokk did not confirm the archive: ${problem}`}
+      ready={preview !== 'loading'}
+      sending={sending}
       onArchive={() => void onArchive()}
       onClose={onClose}
     />
