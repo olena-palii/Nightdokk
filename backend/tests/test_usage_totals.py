@@ -259,13 +259,19 @@ def test_claude_keeps_its_last_report_when_retention_removed_the_start_of_the_ru
         conn.execute("DROP TABLE usage_totals")
         conn.executemany(
             "INSERT INTO token_usage (session_id, provider, model, input_tokens, recorded_at) "
-            "VALUES (?, 'claude', ?, 100, ?)",
+            "VALUES (?, 'claude', ?, ?, ?)",
             [
-                (str(session.id), "opus", "2026-12-01T00:00:00+00:00"),
-                (str(session.id), "haiku", "2026-12-01T00:00:00.005000+00:00"),
+                (str(session.id), "opus", 100, "2026-12-01T00:00:00+00:00"),
+                (str(session.id), "opus", 150, "2026-12-01T00:00:00.500000+00:00"),
+                (str(session.id), "haiku", 20, "2026-12-01T00:00:00.505000+00:00"),
             ],
         )
     with database.connect() as conn:
         conn.executescript(migration.read_text(encoding="utf-8"))
-        saved = conn.execute("SELECT total_of FROM usage_totals ORDER BY 1").fetchall()
-    assert [row[0] for row in saved] == ["before update: haiku", "before update: opus"]
+        saved = conn.execute(
+            "SELECT total_of, input_tokens FROM usage_totals ORDER BY 1"
+        ).fetchall()
+    assert [tuple(row) for row in saved] == [
+        ("before update: haiku", 20),
+        ("before update: opus", 150),
+    ]
