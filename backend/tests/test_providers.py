@@ -9,6 +9,7 @@ import pytest
 from nightdokk.adapters.providers.antigravity import AntigravityProvider
 from nightdokk.adapters.providers.claude import ClaudeProvider
 from nightdokk.adapters.providers.codex import CodexProvider
+from nightdokk.core.connection import ConnectionLostEvent, ReconnectingEvent
 from nightdokk.core.models import StopKind
 from nightdokk.core.ports import (
     CompletedEvent,
@@ -33,8 +34,9 @@ CLAUDE = ClaudeProvider("/opt/bin/claude")
 ANTIGRAVITY = AntigravityProvider("/opt/bin/agy")
 FIXTURES = Path(__file__).parent / "fixtures" / "providers"
 RECORDED_WARNINGS = {
-    "unsupported-model.jsonl": {WarningEvent("item.completed/error")},
-    "reconnected.jsonl": {
+    "codex/unsupported-model.jsonl": {WarningEvent("item.completed/error")},
+    "antigravity/connection-lost.jsonl": {WarningEvent("step_update/error_message")},
+    "codex/reconnected.jsonl": {
         WarningEvent("error reconnecting"),
         WarningEvent("item.completed/error"),
     },
@@ -262,7 +264,7 @@ def test_recorded_output_warns_only_about_the_recorded_codex_errors() -> None:
         for path in (FIXTURES / folder).glob("*.jsonl"):
             events = parse_fixture(provider, f"{folder}/{path.name}")
             assert events, path
-            expected = RECORDED_WARNINGS.get(path.name, set())
+            expected = RECORDED_WARNINGS.get(f"{folder}/{path.name}", set())
             assert {e for e in events if isinstance(e, WarningEvent)} == expected, path
 
 
@@ -281,6 +283,34 @@ def test_claude_runs() -> None:
     assert signed_out.message.startswith("Failed to authenticate")
 
 
+def _claude_result(**fields: object) -> tuple[ProviderEvent, ...]:
+    line = {"type": "result", "subtype": "success", "is_error": False, "result": "Hello"}
+    return CLAUDE.parse_stream_line(json.dumps(line | fields))
+
+
+def test_claude_that_a_hook_stopped_at_work_has_not_finished() -> None:
+    assert parse_fixture(CLAUDE, "claude/hook-stopped.jsonl")[1:] == [
+        ToolCallEvent("Bash", running=True),
+        ToolResultEvent(1),
+        TokenUsageEvent("claude-opus-5-5", TokenCounts(10, 5)),
+        ErrorEvent("Claude stopped before it finished its answer: hook_stopped"),
+    ]
+
+
+@pytest.mark.parametrize("reason", [None, "completed", "stop_hook_prevented"])
+def test_claude_finishes_with_a_normal_end(reason: str | None) -> None:
+    assert _claude_result(terminal_reason=reason, num_turns=1) == (CompletedEvent(),)
+
+
+def test_an_empty_claude_result_without_a_turn_is_no_end() -> None:
+    cache = {"cacheReadInputTokens": 0, "cacheCreationInputTokens": 0}
+    usage = {"inputTokens": 1, "outputTokens": 1, **cache}
+    empty = {"num_turns": 0, "result": "", "modelUsage": {"claude-opus-5-5": usage}}
+    assert _claude_result(**empty) == ()
+    assert _claude_result(num_turns=0, result="## Context Usage") == (CompletedEvent(),)
+    assert _claude_result(num_turns=1, result="") == (CompletedEvent(),)
+
+
 def test_codex_runs() -> None:
     assert parse_fixture(CODEX, "codex/search-and-edit.jsonl")[1:] == [
         ToolCallEvent("web_search", running=True),
@@ -297,11 +327,109 @@ def test_codex_runs() -> None:
 
 def test_codex_that_reconnects_finishes_its_turn() -> None:
     events = parse_fixture(CODEX, "codex/reconnected.jsonl")
-    assert [event for event in events if not isinstance(event, WarningEvent)] == [
+    waits = [event for event in events if isinstance(event, ReconnectingEvent)]
+    assert len(waits) == 8
+    assert waits[-1].message.startswith("Reconnecting... waiting for network")
+    assert [
+        event for event in events if not isinstance(event, WarningEvent | ReconnectingEvent)
+    ] == [
         SessionIdEvent("01a2cdf0-e5ea-7ed2-93d4-e060aca83e7d"),
         TokenUsageEvent(None, TokenCounts(10, 5, 0)),
         CompletedEvent(),
     ]
+
+
+@pytest.mark.parametrize(
+    ("provider", "name", "message"),
+    [
+        (CLAUDE, "claude/connection-lost.jsonl", "API Error: Couldn't connect"),
+        (ANTIGRAVITY, "antigravity/connection-lost.jsonl", "agent executor error"),
+    ],
+)
+def test_a_lost_connection_is_no_failure_of_the_agent(
+    provider: ClaudeProvider | AntigravityProvider, name: str, message: str
+) -> None:
+    events = parse_fixture(provider, name)
+    assert isinstance(events[0], SessionIdEvent)
+    lost = events[-1]
+    assert isinstance(lost, ConnectionLostEvent)
+    assert lost.message.startswith(message)
+    assert not any(isinstance(event, ErrorEvent | CompletedEvent) for event in events)
+
+
+POST = (
+    "agent executor error: generating and executing: doRequest: error sending request: "
+    'Post "https://cloudcode-pa.googleapis.com/v1internal:streamGenerateContent?alt=sse": '
+)
+BLOCKED = "This service has been disabled in this account for violation of Terms of Service"
+
+
+def _agy_error(message: str) -> ProviderEvent:
+    line = {"event": "result", "result": {"status": "ERROR", "error": message}}
+    (event,) = ANTIGRAVITY.parse_stream_line(json.dumps(line))
+    return event
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        BLOCKED,
+        f"agent executor error: generating and executing: 403 Forbidden: {BLOCKED}",
+        f"{POST}403 Forbidden: {BLOCKED}",
+        f"{POST}Forbidden",
+        f"{POST}Bad Gateway: {BLOCKED}",
+        f"{POST}{BLOCKED}: EOF",
+        f"{BLOCKED}\n{POST}EOF",
+        "401 Unauthorized: sign in again",
+    ],
+)
+def test_a_refused_antigravity_account_is_an_error_and_no_lost_connection(message: str) -> None:
+    assert _agy_error(message) == ErrorEvent(message)
+
+
+@pytest.mark.parametrize(
+    "cause",
+    [
+        "EOF",
+        "Bad Gateway",
+        "read tcp 10.0.0.2:41000->10.0.0.1:3128: read: connection reset by peer",
+        "net/http: TLS handshake timeout",
+    ],
+)
+def test_an_antigravity_request_without_an_answer_is_a_lost_connection(cause: str) -> None:
+    assert _agy_error(POST + cause) == ConnectionLostEvent(POST + cause)
+
+
+@pytest.mark.parametrize(
+    "message", [BLOCKED, "Failed to authenticate", "Your organization has been disabled"]
+)
+def test_a_refusal_of_claude_or_codex_is_no_lost_connection(message: str) -> None:
+    refused = {"type": "result", "subtype": "success", "is_error": True, "result": message}
+    lines = [(CLAUDE, {**refused, "api_error_status": status}) for status in (401, 403)]
+    failed = {"type": "turn.failed", "error": {"message": message}}
+    for provider, line in (*lines, (CODEX, failed)):
+        (event,) = provider.parse_stream_line(json.dumps(line))
+        assert isinstance(event, ErrorEvent | StopEvent)
+        assert event.message == message
+
+
+def test_a_claude_answer_without_a_clear_cause_stays_an_error() -> None:
+    assert isinstance(parse_fixture(CLAUDE, "claude/silent-connection.jsonl")[-1], ErrorEvent)
+
+
+@pytest.mark.parametrize("status", [400, 500, 503])
+def test_an_answer_of_the_service_is_never_a_lost_connection(status: int) -> None:
+    line = json.dumps(
+        {
+            "type": "result",
+            "subtype": "success",
+            "is_error": True,
+            "result": "API Error",
+            "api_error": "connection_failed",
+            "api_error_status": status,
+        }
+    )
+    assert not any(isinstance(e, ConnectionLostEvent) for e in CLAUDE.parse_stream_line(line))
 
 
 def test_antigravity_runs() -> None:

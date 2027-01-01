@@ -10,7 +10,7 @@ from uuid import uuid4
 import uvicorn
 from fastapi import FastAPI
 
-from demo.fakes import FakeExecutionNode, FakeProvider
+from demo.fakes import FakeConnection, FakeExecutionNode, FakeProvider
 from nightdokk.adapters.clock import SystemClock
 from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository
 from nightdokk.adapters.sqlite.database import Database
@@ -111,6 +111,7 @@ def build_demo(git: Path, root: Path) -> FastAPI:
         database=DatabaseFiles(root / "dock.db"),
         git_binary=git,
         runtime=SessionRuntime(
+            connection=FakeConnection(),
             execution=SmokeExecutionNode(SqliteArtifactRepository(database)),
             providers={"codex": FakeProvider(), "claude": FakeProvider()},
             storage=SessionStorage(root / "sessions", root / "artifacts", 100, 4096),

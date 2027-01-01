@@ -1,4 +1,5 @@
 from collections.abc import Callable, Generator, Iterable, Mapping
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from threading import Lock
@@ -35,6 +36,7 @@ from nightdokk.app.workspaces import (
     prepare_workspace,
     worktree_path,
 )
+from nightdokk.core.connection import ConnectionLostEvent, ReconnectingEvent
 from nightdokk.core.endings import Ending
 from nightdokk.core.models import (
     Artifact,
@@ -66,6 +68,14 @@ from nightdokk.core.ports import (
     WarningEvent,
 )
 from nightdokk.core.state_machine import SessionState
+
+CONTINUE = "Continue the previous task."
+CONTINUE_A_CUT_OFF_ANSWER = (
+    "The connection was lost and your last answer was cut off. Some of what you did may already "
+    "have taken effect. Before you repeat a step, check whether your last commit, push, `gh` call "
+    f"or other command already happened. Then go on. {CONTINUE}"
+)
+SILENT = "No output after the connection was lost"
 
 
 class SessionService:
@@ -166,7 +176,12 @@ class SessionService:
                     return current
                 raise
 
-    def _launch(self, session: Session, command: tuple[str, ...]) -> Session:
+    def _launch(
+        self,
+        session: Session,
+        command: tuple[str, ...],
+        may_start: Callable[[], bool] = lambda: True,
+    ) -> Session:
         repository = self._projects.get_project(session.project_id).repo_path
         place = LaunchPlace(
             repository,
@@ -176,7 +191,7 @@ class SessionService:
             self._image,
         )
         spec = container_spec(session, self._providers[session.provider], command, place)
-        session = self.executor.launch(session, spec)
+        session = self.executor.launch(session, replace(spec, may_start=may_start))
         if session.state == SessionState.RUNNING and session.container_id is not None:
             self.readers.start(session.id, session.container_id)
         return session
@@ -232,7 +247,16 @@ class SessionService:
         if session.paused_limit is None or session.paused_limit.resume_at > self._clock.now():
             raise ValueError("The session has no expired quota pause")
         with self.starts.starting():
-            return self._resume(session, "Continue the previous task.")
+            cut_off = session.recovery.lost_connections > 0
+            return self._resume(
+                session,
+                CONTINUE_A_CUT_OFF_ANSWER if cut_off else CONTINUE,
+                lambda: self._still_holds(session.provider),
+            )
+
+    def _still_holds(self, provider: str) -> bool:
+        connections = self.host.connections
+        return connections.check_now(provider) and connections.holds(provider)
 
     def fail_reading(self, read: Session, error: str) -> None:
         same = while_running(lambda current: current.container_id == read.container_id)
@@ -241,13 +265,21 @@ class SessionService:
     def hold_for_problem(self, expected: Session, error: Exception) -> None:
         self.executor.hold_for_problem(expected, error)
 
-    def _resume(self, session: Session, prompt: str) -> Session:
+    def wait_for_connection(self, session_id: UUID, still: Callable[[Session], bool]) -> Session:
+        return self.executor.wait_for_connection(session_id, SILENT, while_running(still))
+
+    def note_no_connection(self, expected: Session) -> None:
+        self.executor.note_no_connection(expected)
+
+    def _resume(
+        self, session: Session, prompt: str, may_start: Callable[[], bool] = lambda: True
+    ) -> Session:
         if session.provider_session_id is None:
             raise ValueError("The provider has not reported a resumable session ID")
         command = self._providers[session.provider].build_command(
             prompt, session.provider_session_id, session.mode
         )
-        return self._launch(session, command)
+        return self._launch(session, command, may_start)
 
     def _handle(self, session: Session, event: ProviderEvent) -> Session:
         match event:
@@ -268,14 +300,14 @@ class SessionService:
                 asked = self._states.event(session, InputRequestedPayload(prompt=prompt))
                 ending = Ending(state=SessionState.WAITING_INPUT, question_id=asked.id)
                 return self._states.save_ending(session, ending)
-            case RateLimitEvent() | RetryEvent():
+            case RateLimitEvent() | RetryEvent() | ConnectionLostEvent():
                 outcome = recovery.hold_for_event(self._limits, session, event, self._clock.now())
                 return self._states.hold(session, outcome)
             case CompletedEvent():
                 return self._states.save_ending(session, Ending(state=SessionState.COMPLETED))
             case ErrorEvent(message=message):
                 return self._states.save_failure(session, message)
-            case WarningEvent() | ToolResultEvent():
+            case WarningEvent() | ToolResultEvent() | ReconnectingEvent():
                 pass
         return session
 
@@ -362,6 +394,7 @@ class SessionService:
         )
         self._sessions.update_session(session)
         written = session
+        session = recovery.follow_reconnects(session, line.events)
         for shape in warnings:
             self._states.event(
                 session,
@@ -387,7 +420,7 @@ class SessionService:
 
         def save(session: Session) -> Session:
             if code == 0:
-                return self._states.save_ending(session, Ending(state=SessionState.COMPLETED))
+                return self._states.save_failure(session, recovery.UNFINISHED)
             now = self._clock.now()
             return self._states.hold(session, recovery.hold_for_exit(session, code, now, available))
 
