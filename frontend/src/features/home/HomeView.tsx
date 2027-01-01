@@ -35,15 +35,20 @@ function usePageAround(element: HTMLElement | null, covered: boolean) {
 }
 
 function useOpening({
+  scope,
   home,
   detail,
   needsYou,
   onOpen,
   onClose,
-}: Pick<HomeViewProps, 'detail' | 'onOpen' | 'onClose'> & { home: RefObject<HTMLElement | null>; needsYou: readonly NeedsYouItem[] }) {
+}: Pick<HomeViewProps, 'detail' | 'onOpen' | 'onClose'> & {
+  scope: string;
+  home: RefObject<HTMLElement | null>;
+  needsYou: readonly NeedsYouItem[];
+}) {
   const opened = detail ? keyOf(detail) : null;
   const openedAt = needsYou.findIndex(({ target }) => keyOf(target) === opened);
-  const returnTo = useHomeFocus({ home, detail: opened, waiting: needsYou, openedAt, fallback: NEEDS_YOU_TITLE, onClose });
+  const returnTo = useHomeFocus({ scope, home, detail: opened, waiting: needsYou, openedAt, fallback: NEEDS_YOU_TITLE, onClose });
   const open = (id: string, target: HomeTarget) => {
     if (target.kind === 'report' || target.kind === 'questions') returnTo(id);
     onOpen(target);
@@ -63,7 +68,7 @@ export function HomeView({ detail, onOpen, onClose }: HomeViewProps) {
   }, []);
   const covered = Boolean(detail) && !beside;
   const page = usePageAround(element, covered);
-  const open = useOpening({ home, detail, needsYou, onOpen, onClose });
+  const open = useOpening({ scope: lead.id, home, detail, needsYou, onOpen, onClose });
   const review = useReviewDraft(detail?.kind === 'report' ? detail.runId : '');
   const pane = detail ? <HomeDetail opened={detail} review={review} beside={beside} onClose={onClose} /> : null;
   const split = Boolean(detail) && beside;

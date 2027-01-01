@@ -25,7 +25,9 @@ const go = (hash: string) => {
 const leadOption = (name: string) => {
   const launcher = screen.getByRole('button', { name: /^Open .* lead$/ });
   if (launcher.getAttribute('aria-expanded') === 'false') fireEvent.click(launcher);
-  fireEvent.click(screen.getByRole('combobox', { name: 'Manager to talk to' }));
+  const list = screen.getByRole('combobox', { name: 'Manager to talk to' });
+  list.focus();
+  fireEvent.click(list);
   const option = screen.getAllByRole('option').find(({ textContent }) => textContent.startsWith(`${name} lead`));
   if (!option) throw new Error(`No lead of ${name}`);
   return option;
@@ -158,7 +160,27 @@ describe('Home', () => {
     const option = leadOption('GrandCapital');
     await returnBy(() => fireEvent.click(option));
     expect(screen.queryByRole('article', { name: 'Agent report' })).not.toBeInTheDocument();
-    expect(screen.getByRole('dialog', { name: 'GrandCapital lead' })).toBeVisible();
+    const dialog = screen.getByRole('dialog', { name: 'GrandCapital lead' });
+    expect(dialog).toBeVisible();
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+  });
+
+  it('closes the report of a finished task when you choose another lead', async () => {
+    render(<PrototypeApp />);
+    press('Nightdokk lead, 3 small tasks');
+    press('Write the how-to for adding a project');
+    const option = leadOption('GrandCapital');
+    await returnBy(() => fireEvent.click(option));
+    expect(screen.queryByRole('region', { name: 'Write the how-to for adding a project' })).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'GrandCapital lead' })).toContainElement(document.activeElement as HTMLElement);
+  });
+
+  it('keeps the open report in Back history when you open a task from beside it', () => {
+    window.location.hash = '#/home/report/run-075';
+    render(<PrototypeApp />);
+    press('Nightdokk lead, 4 tasks');
+    press('Count tokens once');
+    expect(screen.getByRole('button', { name: '← Back to Home' })).toBeVisible();
   });
 
   it('opens the task of work that still goes on', () => {

@@ -365,7 +365,10 @@ function HomePage({ route: { detail }, nav: { navigate, replace, backRoute, goBa
   return (
     <HomeView
       detail={detail}
-      onOpen={(target) => (detail ? replace : navigate)(homeRoute(target))}
+      onOpen={(target) => {
+        const next = homeRoute(target);
+        (detail && next.page === 'home' ? replace : navigate)(next);
+      }}
       onClose={() => (backRoute.page === 'home' ? goBack() : replace({ page: 'home' }))}
     />
   );
