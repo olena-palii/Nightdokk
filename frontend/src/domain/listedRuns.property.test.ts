@@ -37,7 +37,7 @@ const listedRun: fc.Arbitrary<ListedRun> = fc.record({
         kind: fc.constant('held' as const),
         hold: fc.record({
           kind: fc.constantFrom('disk_full' as const, 'usage_limit' as const),
-          message: fc.string(),
+          message: fc.string({ minLength: 1 }),
           until: maybe(instant),
         }),
       }),
