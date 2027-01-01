@@ -73,6 +73,25 @@ describe('the product inbox', () => {
     expect(kept).toEqual([]);
   });
 
+  it('keeps a thought that was not saved over a reload, and forgets it once it is saved', async () => {
+    refuse = 'The database is busy';
+    render(<App />);
+    write('Survive the crash');
+    fireEvent.click(save());
+    await screen.findByRole('alert');
+
+    cleanup();
+    render(<App />);
+    expect(field().value).toBe('Survive the crash');
+
+    refuse = null;
+    fireEvent.click(save());
+    await screen.findByText('Saved to inbox');
+    cleanup();
+    render(<App />);
+    expect(field().value).toBe('');
+  });
+
   it('keeps the text in the field and says why it was not saved', async () => {
     refuse = 'The database is busy';
     render(<App />);
