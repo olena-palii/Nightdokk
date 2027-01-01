@@ -283,6 +283,7 @@ def _compose(
     project_service = ProjectService(projects=projects, vcs=host.vcs, clock=clock)
     _register_home(project_service, home)
     runs = RunService(SqliteRunRepository(db), sessions, usage, node)
+    runs.held_runs = lambda: runner.held_runs
     stored = RequestRepositories(projects, snapshots)
     requests = SessionRequests(service, stored, node_id, execution)
     catalog = CatalogService(nodes, limits)

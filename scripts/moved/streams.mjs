@@ -2,7 +2,7 @@ const SOURCE = 'backend/src/nightdokk/';
 const TESTS = 'backend/tests/';
 
 const RUN_MODULES = 'orchestrator_runner|queue_gate|run_starts|runs|run_profiles|check_logs|run_remarks|repeated_looks';
-const PODMAN_AND_GIT = 'podman\\w*|git|github|vcs|push|egress_proxy|host|disk_space|code_repository|remote_errors';
+const PODMAN_AND_GIT = 'podman\\w*|git\\w*|agent_files/.*|vcs|push|egress_proxy|host|disk_space|code_repository|remote_errors';
 
 const PLAN = [
   ['F2', 'core/(models|ports)', 'test_models|test_event_payloads|properties/test_core_models'],
@@ -23,7 +23,7 @@ const PLAN = [
   [
     'D',
     `adapters/(${PODMAN_AND_GIT})`,
-    'test_podman_.*|test_safe_git|test_vcs_.*|test_git_push|test_session_files|test_abandoned_networks|test_agy_web_tools|test_disk_space|test_egress_(proxy|sandbox)|test_github_.*|test_project_copies|test_process_groups|test_stream_archive|json_lines|leftovers|test_leftovers',
+    'test_podman_.*|test_agent_files|test_safe_git|test_vcs_.*|test_git_push|test_session_files|test_abandoned_networks|test_agy_web_tools|test_disk_space|test_egress_(proxy|sandbox)|test_github_.*|test_project_copies|test_process_groups|test_stream_archive|json_lines|leftovers|test_leftovers',
   ],
   [
     'R',

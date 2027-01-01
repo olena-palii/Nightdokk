@@ -18,7 +18,11 @@ it('opens on the small tasks, and shows older finished ones only when you ask', 
   );
   expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Small tasks · Nightdokk');
   expect(screen.getByRole('heading', { name: 'Small tasks' })).toBeInTheDocument();
-  expect(cards()).toEqual(['Right number for free disk space', 'Show why a start failed']);
+  expect(cards()).toEqual([
+    'Write the how-to for adding a project',
+    'Split the run store into slices',
+    "Rename the session states to the API's words",
+  ]);
   expect(done().getByText('last 7 days')).toBeInTheDocument();
   fireEvent.click(done().getByRole('button', { name: 'Show older' }));
   expect(cards()).toContain('Keep the chosen theme after a restart');

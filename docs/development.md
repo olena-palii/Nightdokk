@@ -6,7 +6,7 @@ Internal commands for running the mock UI server, individual services, linters, 
 
 | Command | Purpose |
 |---|---|
-| `npm run setup` | Install backend (`uv sync --frozen`), frontend (`npm install`), the architecture tools (`npm --prefix docs/architecture ci`), and initialize Podman VM on macOS |
+| `npm run setup` | Install backend (`uv sync --frozen`), frontend (`npm install`), the TypeScript server (`npm --prefix server ci`), the architecture tools (`npm --prefix docs/architecture ci`), and initialize Podman VM on macOS |
 | `npm run image:build` | Build `localhost/nightdokk-session:dev` with `claude`, `codex`, and `agy` |
 | `npm run doctor` | [Check the local setup](#doctor) and say how to fix what is wrong |
 | `npm run auth:claude` | Sign in to Claude Code inside the isolated `nightdokk-claude-state` volume |
@@ -31,15 +31,16 @@ Internal commands for running the mock UI server, individual services, linters, 
 | `npm run check:projects` | Check the project configs in `projects-configs/`; see the [projects guide](./projects.md) |
 | `npm run check:backend` | Run Ruff, Pyright, import-linter, the Python comment check, complexipy (cognitive complexity), vulture (unused Python code), and Pytest. Pytest runs in parallel here, while `uv run pytest` runs serially, for debugging |
 | `npm run check:comments` | Fail on a comment in `scripts/*.mjs`; see [comments](#comments) |
-| `npm run format` / `npm run format:check` | Format `frontend/`, `scripts/` and the root JS and JSON files with Prettier, or only check them. The settings are in `.prettierrc`; Markdown and `docs/` are not formatted |
+| `npm run format` / `npm run format:check` | Format `frontend/`, `server/`, `scripts/` and the root JS and JSON files with Prettier, or only check them. The settings are in `.prettierrc`; Markdown and `docs/` are not formatted |
 | `npm run check:hook` | Test the formatting of staged files and the forbidden phrase jobs with the real Lefthook and Prettier |
-| `npm run check:format` | Check the format of `scripts/` and the root JS and JSON files; `check:frontend` checks `frontend/` and `check:backend` checks Python |
+| `npm run check:format` | Check the format of `scripts/` and the root JS and JSON files; `check:frontend` checks `frontend/`, `check:server` checks `server/` and `check:backend` checks Python |
 | `npm run check:frontend` | Run the Prettier check, the TypeScript typecheck, ESLint, knip (dead code, and code that only the gallery uses), dpdm (circular imports), Vitest, and Vite build |
+| `npm run check:server` / `npm run test:server` | Check [the TypeScript server](#the-typescript-server): format, types, ESLint, knip and dpdm / run its tests |
 | `npm run check:features` | Check that every feature has its own small folder and that folders do not depend on each other in circles |
 | `npm run test:layout` | Run fast frontend-only Playwright layout & navigation regression tests against a build of the prototype; CI runs it [in four parts](#ci) |
 | `npm run architecture` | Start a live viewer for the architecture diagrams |
 | `npm run check:architecture` | Check every import against the layer rules of the architecture model, and that its tables are up to date |
-| `npm run check:duplicates` | Fail on code written twice in `frontend/src` or `backend/src`, tests left out, unless the pair of files is in `scripts/duplicates/allowed.txt` with a reason; see [duplicate code](#duplicate-code) |
+| `npm run check:duplicates` | Fail on code written twice in `frontend/src`, `server/src` or `backend/src`, tests left out, unless the pair of files is in `scripts/duplicates/allowed.txt` with a reason; see [duplicate code](#duplicate-code) |
 | `npm run check:property-tests` | Fail on pure logic of the product without a property test; see [property tests](#property-tests) |
 | `npm run test:properties` | Run only the [property tests](#property-tests); `test:properties:quick` and `test:properties:deep` run fewer or many more examples |
 | `npm run test:models` | Run the [design models](#design-models), which `npm run check` leaves out |
@@ -53,6 +54,17 @@ Internal commands for running the mock UI server, individual services, linters, 
 | `npm run api-types` | Write `frontend/src/api/schema.ts` from the backend; see [API types](#api-types) |
 | `npm run check:api-types` | Fail when `schema.ts` does not match the backend |
 | `npm run schema` | Write `backend/src/nightdokk/adapters/sqlite/schema.sql` from the migrations; see [database schema](#database-schema) |
+
+## The TypeScript server
+
+`server/` will take over from the Python backend. Until then nothing starts it: `npm start` and an installed version do not use it. It needs Node.js 24.12 or newer, which runs its `.ts` files directly, so there is no build.
+
+- **Code** is in `server/src/`, one folder for each part: `core`, `app`, `database`, `executor`, `providers`, `api`, `features` and `start`. The [architecture model](./architecture/README.md) says which may import which. A folder appears with its first file.
+- **Imports** are relative and name the file, such as `../core/clock.ts`. There is no `@/`. `import()` takes its path in plain quotes, because the checks read only those. Every code file ends in `.ts`, and what Node cannot run directly, such as enums and decorators, fails.
+- **Tests** are next to the code, in `*.test.ts`. On your computer Vitest uses at most 2 workers, in CI all it can.
+- **Unused code:** knip starts from the tests, because nothing else uses the server yet. Code that no test reaches fails.
+- **A new package:** pick a version at least 7 days old and run `npm --prefix server install <package>@<version>`. Hono and Zod are installed but not used yet, so remove each from `ignoreDependencies` in `server/knip.json` with its first import.
+- **Labels:** the first feature adds `server/src/features/{feature}/**` to `features` in `projects-configs/nightdokk.yml`, and `npm run check:projects` fails until then. The first file in `server/src/database/` adds `server/src/database/**` to the area `data`, which no check asks for. A pattern that matches no file yet is refused.
 
 ## Doctor
 
@@ -173,9 +185,10 @@ A property test states what holds for every input, and the library looks for an 
 | Module with logic | Its property test |
 |---|---|
 | `backend/src/nightdokk/core/`, `adapters/providers/`, `features/*/models.py` | `backend/tests/properties/test_<path under nightdokk, with _>.py`, such as `test_core_state_machine.py`: it imports the module and uses `@given` or a `RuleBasedStateMachine` |
+| `server/src/core/`, `server/src/providers/`, `server/src/features/*/models.ts` | as for `frontend/src/domain/`, also before anything imports the module |
 | `frontend/src/domain/`, once `src/main.tsx` or `src/prototype/main.tsx` imports it, directly or through other files | `<module>.property.test.ts` next to it: it imports the module and calls `fc.assert` |
 
-A module has logic when it has a function: declarations, stubs and constructors alone need no test. Type-only imports do not count. The check reads which module a test imports, not how much of it the test covers.
+A module has logic when it has a function: declarations, stubs and constructors alone need no test. In TypeScript a constructor counts as logic when it does more than store plain values or pass them to `super`. Type-only imports do not count. The check reads which module a test imports, not how much of it the test covers.
 
 `PROPERTY_PROFILE` sets how many examples each test tries:
 
@@ -332,7 +345,7 @@ Whatever was saved after the copy was made is lost. This includes removals: a de
 |---|---|
 | whitespace, conflict markers, a newline at the end of files, YAML and TOML syntax, CSS comments | pytest |
 | Ruff on the staged Python files, Pyright, import-linter, complexipy on the staged Python files, vulture on `backend/src` | Vitest, Vite build |
-| ESLint on the staged frontend files, tsc, dpdm | knip, because it fails on half-finished work |
+| ESLint on the staged frontend and server files, tsc, dpdm | knip, because it fails on half-finished work |
 | project configs; feature folders, script tests and roadmap, when those files change | Playwright layout tests |
 | gitleaks on the staged changes | npm audit, pip-audit, gitleaks on the whole history |
 | the architecture tables and the import check, when code or the model changes; they are redrawn and staged | |
@@ -357,7 +370,7 @@ The Control Plane applies the same rule to agents: before it fetches a step's co
 
 ### Formatting
 
-A commit does not fail over the formatting of a fully staged file: before the checks, [`scripts/hooks/format-staged.mjs`](../scripts/hooks/format-staged.mjs) runs Prettier (`frontend/`, `scripts/` and the root `package.json`) and `ruff format` (Python) on the staged files and `git add`s them. `npm run check` and CI only check the format, because a container's clone may have no hook. A commit that changes nothing but formatting goes through empty.
+A commit does not fail over the formatting of a fully staged file: before the checks, [`scripts/hooks/format-staged.mjs`](../scripts/hooks/format-staged.mjs) runs Prettier (`frontend/`, `server/`, `scripts/` and the root `package.json`) and `ruff format` (Python) on the staged files and `git add`s them. `npm run check` and CI only check the format, because a container's clone may have no hook. A commit that changes nothing but formatting goes through empty.
 
 A file staged only in part is never rewritten; only its staged content is checked. If that is not formatted, the commit fails: stage the whole file, or run `npm run format` and stage your lines again. Rewriting it would be unsafe: Lefthook puts unstaged changes back as a patch without context lines, so a formatter that adds or removes lines can move them to the wrong place with no error.
 
@@ -376,7 +389,7 @@ The commands are in [`lefthook.yml`](../lefthook.yml). CI runs these checks too,
 Packages are installed only in versions released at least 7 days ago. A compromised release is usually found and pulled within days, so nobody here is the first to run it. The rule is part of the repository, so it holds on every machine and in CI:
 
 - Python: `exclude-newer = "7 days"` in `backend/pyproject.toml`; `uv.lock` records it.
-- npm: `min-release-age=7` in the `.npmrc` next to each `package.json` (the root, `frontend/`, `docs/architecture/`).
+- npm: `min-release-age=7` in the `.npmrc` next to each `package.json` (the root, `frontend/`, `server/`, `docs/architecture/`).
 - The agent image: its versions are [pinned by hand](#session-image), each at least 7 days old when it is picked. `npm install -g --before=<7 days ago>` in `containers/Containerfile` also refuses a newer `claude` or `codex`, because the image's npm is older than `min-release-age`.
 
 CI installs from the lock files with `npm ci` and `uv sync --locked`, which fail when a lock file does not match. Never pass `--no-config` to uv, `--before` with a later date, or `--min-release-age=0` to npm: each one turns the rule off.
@@ -412,7 +425,7 @@ Every file the image downloads goes through [`containers/fetch-verified.sh`](../
 | What | Tool | Where |
 |---|---|---|
 | Python: SQL built from strings, shell calls, `eval`, `pickle` and other unsafe functions | Ruff's bandit rules (`S`) | `check:backend`, the commit hook |
-| TypeScript: SQL in a template literal, `child_process`, `eval` | [eslint-plugin-security](https://github.com/eslint-community/eslint-plugin-security), [eslint-plugin-sql](https://github.com/gajus/eslint-plugin-sql)'s `no-unsafe-query`, and sonarjs's `sql-queries`, `os-command` and `code-eval` | `check:frontend`, the commit hook |
+| TypeScript: SQL in a template literal, `child_process`, `eval` | [eslint-plugin-security](https://github.com/eslint-community/eslint-plugin-security), [eslint-plugin-sql](https://github.com/gajus/eslint-plugin-sql)'s `no-unsafe-query`, and sonarjs's `sql-queries`, `os-command` and `code-eval` | `check:frontend`, `check:server`, the commit hook |
 | Known vulnerabilities in every tracked `package-lock.json` | `npm audit` | `check:security` |
 | Known vulnerabilities in `backend/uv.lock` | [pip-audit](https://github.com/pypa/pip-audit), a backend dev dependency, on `uv export` with every hash | `check:security` |
 | Secrets | [gitleaks](https://github.com/gitleaks/gitleaks) (MIT) | the staged changes before each commit; the uncommitted changes and every commit in `check:security` |
@@ -444,7 +457,7 @@ The checks keep functions and files small enough to read. When one fails, split 
 | Function size | 100 lines, tests not counted (`max-lines-per-function`) | 50 statements (Ruff `PLR0915`) |
 | File size 500 lines, tests not counted | `scripts/features.mjs` | `scripts/features.mjs` |
 
-The numbers follow common standards: 15 is Sonar's limit for cognitive complexity, and 10 is McCabe's for cyclomatic complexity (NIST SP 500-235). They are in `frontend/eslint.config.js`, `backend/pyproject.toml`, `package.json` (`complexipy`), and `scripts/features.mjs`.
+The numbers follow common standards: 15 is Sonar's limit for cognitive complexity, and 10 is McCabe's for cyclomatic complexity (NIST SP 500-235). The server has the limits of the frontend. They are in `frontend/eslint.config.js`, `server/eslint.config.js`, `backend/pyproject.toml`, `package.json` (`complexipy`), and `scripts/features.mjs`.
 
 ## Unused Python code
 
@@ -464,7 +477,7 @@ YAML, TOML, `Containerfile`, `.npmrc`, ignore files, JSON, LikeC4 and SQL files 
 
 ## Duplicate code
 
-`npm run check:duplicates` fails when the same code is written twice in `frontend/src` or `backend/src`, tests and the mock data in `frontend/src/mocks/` left out. It needs no model and gives the same answer every time:
+`npm run check:duplicates` fails when the same code is written twice in `frontend/src`, `server/src` or `backend/src`, tests and the mock data in `frontend/src/mocks/` left out. It needs no model and gives the same answer every time:
 
 - It copies the code to a temporary folder and prepares the copies, every line kept in its place: imports, re-exports, interfaces and type aliases, Python methods whose body is only `...`, and `__init__` methods that only store their arguments become empty lines, because every file repeats them in its own words. A Python string over several lines becomes one string with its hash, because jscpd reads the inside of triple quotes as code. A unique string after each top-level statement, def, and class stops a match from running from one function into the next.
 - [jscpd](https://github.com/kucherenko/jscpd) compares the tokens with names ignored and literals kept: at least 50 tokens on 5 lines, with up to 3 changed lines inside a match. A list that matches itself a line further on is dropped.
@@ -564,10 +577,11 @@ Review notes, checks and screenshots go in a comment.
 
 - A draft pull request runs nothing until it is marked ready for review.
 - A new push cancels the run of the previous one.
-- `Changed files` decides which of the backend and frontend jobs the changed files need, and makes sure `main` has the frontend caches. Those jobs wait only for it, and then run at the same time.
+- `Changed files` decides which of the backend, frontend and server jobs the changed files need, and makes sure `main` has the frontend caches. Those jobs wait only for it, and then run at the same time.
 - `Repository checks` runs beside them on every pull request: it checks the title and description, runs `npm run check:repo` and `npm run check:architecture`, and labels the pull request.
 - `Backend Quality & Tests` runs only when `backend/` changed. It also runs the [design models](#design-models) when they, the backend's dependencies, its settings or its Python version changed.
 - `Frontend Quality`, `Build the prototype` and the four parts of the layout tests run only when `frontend/`, `.prettierrc` or `scripts/ports.mjs` changed. The first runs `npm run check:frontend`. The second builds the prototype once, and each part downloads that build and runs its share of the Playwright layout suite, so one push reports failures of the checks and of every part. Playwright splits by the number of tests, not by their time, so the tests of `prototype-states.spec.ts` (project `page-states`, 1 part) run apart from the others (project `behavior`, 3 parts). `Layout tests` then passes only if no part failed and `Changed files` passed; the ruleset requires it, not the parts, so their number can change. They need no backend; full-stack browser tests come back with the first feature moved from the prototype. To run one part locally: `npm --prefix frontend run test:layout -- --project=behavior --shard=1/3`.
+- `Server Quality & Tests` runs only when `server/`, `.prettierrc` or `frontend/eslint-no-comments.js` changed, with Node.js 24. It runs `npm run check:server` and `npm run test:server`.
 - `Repository checks` also runs `npm run check:architecture`, `npm run check:duplicates`, `npm run check:format`, `npm run check:hook`, `npm run check:property-tests` and `npm run check:moved`. It installs `docs/architecture` with npm's download cache and unpacks the frontend jobs' `node_modules`, whose TypeScript compiler the check uses, so every pull request is checked against the import rules and for copied code, also one whose commits skipped the hooks. Last, it runs `npm run check:security`, with the whole history checked out for gitleaks.
 - The frontend jobs unpack `frontend/node_modules` (about 50 MB packed), and the layout jobs also the Playwright browsers, from the Actions cache, keyed by the hash of `frontend/package-lock.json`, and install only what no cache holds. A pull request can read the caches of `main`, not of other pull requests, so [`.github/workflows/cache-frontend-dependencies.yml`](../.github/workflows/cache-frontend-dependencies.yml) makes them on `main`. Nobody starts it by hand, on a schedule, or after a merge: when a pull request keeps `main`'s lock file and `main` has no cache for it, such as after a lock change or 7 days unused, `Changed files` starts it, or waits for the run already going, and the frontend jobs then unpack. A pull request that changes the lock file saves its own caches once, for its later pushes.
 - Each run of that workflow deletes the caches of closed and merged pull requests and of other branches, and keeps the 4 newest versions of each frontend cache on `main`. GitHub itself deletes a cache unused for 7 days, and the oldest ones when the repository passes 10 GB.

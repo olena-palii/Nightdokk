@@ -181,6 +181,7 @@ function runSetup() {
   refuseOldNpm(npmCmd);
   runSyncOrExit('uv', ['--directory', 'backend', 'sync', '--frozen']);
   runSyncOrExit(npmCmd, ['--prefix', 'frontend', 'install']);
+  runSyncOrExit(npmCmd, ['--prefix', 'server', 'ci']);
   runSyncOrExit(npmCmd, ['--prefix', 'docs/architecture', 'ci']);
   ensurePodman({ start: false, optional: true });
 }

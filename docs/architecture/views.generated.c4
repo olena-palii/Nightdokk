@@ -5,6 +5,14 @@ model {
   nightdokk.control.services -[importsShared]-> nightdokk.control.core 'imports (shared)'
   nightdokk.control.adapters -[importsShared]-> nightdokk.control.core 'imports (shared)'
   nightdokk.control.checks -[importsShared]-> nightdokk.control.core 'imports (shared)'
+  nightdokk.server.start -[importsShared]-> nightdokk.server.core 'imports (shared)'
+  nightdokk.server.api -[importsShared]-> nightdokk.server.core 'imports (shared)'
+  nightdokk.server.features -[importsShared]-> nightdokk.server.core 'imports (shared)'
+  nightdokk.server.services -[importsShared]-> nightdokk.server.core 'imports (shared)'
+  nightdokk.server.database -[importsShared]-> nightdokk.server.core 'imports (shared)'
+  nightdokk.server.executor -[importsShared]-> nightdokk.server.core 'imports (shared)'
+  nightdokk.server.providers -[importsShared]-> nightdokk.server.core 'imports (shared)'
+  nightdokk.server.tests -[importsShared]-> nightdokk.server.core 'imports (shared)'
   nightdokk.control.api.errors -[importsShared]-> nightdokk.control.core 'imports (shared)'
   nightdokk.control.features.domain -[importsShared]-> nightdokk.control.core 'imports (shared)'
   nightdokk.control.features.service -[importsShared]-> nightdokk.control.core 'imports (shared)'
@@ -22,7 +30,7 @@ model {
   nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.replyQuestion 'require_open_question'
   nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.sessionHost 'SessionHost'
   nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.logReaders 'LogReaders'
-  nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.launching 'LaunchPlace, container_spec'
+  nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.launching 'LaunchPlace, check_workspace, container_spec'
   nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.recovery 'recovery'
   nightdokk.control.services.sessions -[importsModule]-> nightdokk.control.services.workspaces 'CloneSource, SharedWorkspace, prepare_workspace, worktree_path'
   nightdokk.control.services.runner -[importsModule]-> nightdokk.control.services.sessions 'SessionService'
@@ -474,6 +482,144 @@ views {
     global style layerTags
   }
 
+  view rules_server {
+    title 'Layers · Server · 00 All parts'
+    description 'Every part and every rule. Click a part to open its own view.'
+    include nightdokk.server.start with {
+      navigateTo rules_server_start
+    }
+    include nightdokk.server.api with {
+      navigateTo rules_server_api
+    }
+    include nightdokk.server.features with {
+      navigateTo rules_server_features
+    }
+    include nightdokk.server.services with {
+      navigateTo rules_server_services
+    }
+    include nightdokk.server.core
+    include nightdokk.server.database with {
+      navigateTo rules_server_database
+    }
+    include nightdokk.server.executor with {
+      navigateTo rules_server_executor
+    }
+    include nightdokk.server.providers with {
+      navigateTo rules_server_providers
+    }
+    include nightdokk.server.tests with {
+      navigateTo rules_server_tests
+    }
+    include nightdokk.server.libraries.hono
+    include nightdokk.server.libraries.sqlite
+    include nightdokk.server.libraries.childProcess
+    include nightdokk.server.start -> nightdokk.server.api with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.start -> nightdokk.server.features with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.start -> nightdokk.server.services with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.start -> nightdokk.server.database with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.start -> nightdokk.server.executor with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.start -> nightdokk.server.providers with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.start -> nightdokk.server.libraries.hono with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.api -> nightdokk.server.services with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.api -> nightdokk.server.libraries.hono with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.features -> nightdokk.server.services with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.features -> nightdokk.server.database with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.features -> nightdokk.server.api with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.features -> nightdokk.server.libraries.hono with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.tests -> nightdokk.server.start with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.tests -> nightdokk.server.api with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.tests -> nightdokk.server.features with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.tests -> nightdokk.server.services with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.tests -> nightdokk.server.database with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.tests -> nightdokk.server.executor with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.tests -> nightdokk.server.providers with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.tests -> nightdokk.server.libraries.hono with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.tests -> nightdokk.server.libraries.sqlite with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.tests -> nightdokk.server.libraries.childProcess with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.database -> nightdokk.server.libraries.sqlite with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.executor -> nightdokk.server.libraries.childProcess with {
+      title 'imports'
+      line dashed
+    }
+    exclude * -> * where kind is uses
+    exclude * -> * where kind is implements
+    exclude * -> * where kind is importsModule
+    exclude * -> * where kind is importsShared
+    global style layerTags
+  }
+
   view rules_web_app {
     title 'Layers · Web UI · 01 App.tsx'
     description 'Entry point of the product page'
@@ -640,6 +786,210 @@ views {
     }
     include nightdokk.control.checks -> nightdokk.control.core with {
       line solid
+    }
+    exclude * -> * where kind is uses
+    exclude * -> * where kind is implements
+    exclude * -> * where kind is importsModule
+    global style layerTags
+  }
+
+  view rules_server_start {
+    title 'Layers · Server · 01 start∕'
+    description 'Creates the parts, connects them and starts the server'
+    include nightdokk.server.start
+    include nightdokk.server.start -> nightdokk.server.api with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.start -> nightdokk.server.features with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.start -> nightdokk.server.services with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.start -> nightdokk.server.database with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.start -> nightdokk.server.executor with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.start -> nightdokk.server.providers with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.start -> nightdokk.server.libraries.hono with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.start -> nightdokk.server.core with {
+      line dashed
+    }
+    exclude * -> * where kind is uses
+    exclude * -> * where kind is implements
+    exclude * -> * where kind is importsModule
+    global style layerTags
+  }
+
+  view rules_server_api {
+    title 'Layers · Server · 02 api∕'
+    description 'HTTP endpoints and the live event stream'
+    include nightdokk.server.api
+    include nightdokk.server.api -> nightdokk.server.services with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.api -> nightdokk.server.libraries.hono with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.api -> nightdokk.server.core with {
+      line dashed
+    }
+    exclude * -> * where kind is uses
+    exclude * -> * where kind is implements
+    exclude * -> * where kind is importsModule
+    global style layerTags
+  }
+
+  view rules_server_features {
+    title 'Layers · Server · 03 features∕'
+    description 'One folder per product feature'
+    include nightdokk.server.features
+    include nightdokk.server.features -> nightdokk.server.services with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.features -> nightdokk.server.database with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.features -> nightdokk.server.api with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.features -> nightdokk.server.libraries.hono with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.features -> nightdokk.server.core with {
+      line dashed
+    }
+    exclude * -> * where kind is uses
+    exclude * -> * where kind is implements
+    exclude * -> * where kind is importsModule
+    global style layerTags
+  }
+
+  view rules_server_services {
+    title 'Layers · Server · 04 app∕'
+    description 'Use cases: sessions, runs and the queue'
+    include nightdokk.server.services
+    include nightdokk.server.services -> nightdokk.server.core with {
+      line dashed
+    }
+    exclude * -> * where kind is uses
+    exclude * -> * where kind is implements
+    exclude * -> * where kind is importsModule
+    global style layerTags
+  }
+
+  view rules_server_database {
+    title 'Layers · Server · 06 database∕'
+    description 'The database, its migrations and what is stored in it'
+    include nightdokk.server.database
+    include nightdokk.server.database -> nightdokk.server.libraries.sqlite with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.database -> nightdokk.server.core with {
+      line dashed
+    }
+    exclude * -> * where kind is uses
+    exclude * -> * where kind is implements
+    exclude * -> * where kind is importsModule
+    global style layerTags
+  }
+
+  view rules_server_executor {
+    title 'Layers · Server · 07 executor∕'
+    description 'Starts the Python executor for Podman, Git and the files of agents, and talks to it'
+    include nightdokk.server.executor
+    include nightdokk.server.executor -> nightdokk.server.libraries.childProcess with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.executor -> nightdokk.server.core with {
+      line dashed
+    }
+    exclude * -> * where kind is uses
+    exclude * -> * where kind is implements
+    exclude * -> * where kind is importsModule
+    global style layerTags
+  }
+
+  view rules_server_providers {
+    title 'Layers · Server · 08 providers∕'
+    description 'Builds each agent CLI command and reads its output: Claude, Codex, Antigravity'
+    include nightdokk.server.providers
+    include nightdokk.server.providers -> nightdokk.server.core with {
+      line dashed
+    }
+    exclude * -> * where kind is uses
+    exclude * -> * where kind is implements
+    exclude * -> * where kind is importsModule
+    global style layerTags
+  }
+
+  view rules_server_tests {
+    title 'Layers · Server · 09 Tests'
+    description 'Unit tests next to the code, and their setup; they may import any part of the server'
+    include nightdokk.server.tests
+    include nightdokk.server.tests -> nightdokk.server.start with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.tests -> nightdokk.server.api with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.tests -> nightdokk.server.features with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.tests -> nightdokk.server.services with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.tests -> nightdokk.server.database with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.tests -> nightdokk.server.executor with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.tests -> nightdokk.server.providers with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.tests -> nightdokk.server.libraries.hono with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.tests -> nightdokk.server.libraries.sqlite with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.tests -> nightdokk.server.libraries.childProcess with {
+      title 'imports'
+      line dashed
+    }
+    include nightdokk.server.tests -> nightdokk.server.core with {
+      line dashed
     }
     exclude * -> * where kind is uses
     exclude * -> * where kind is implements

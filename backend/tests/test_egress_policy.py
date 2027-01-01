@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from demo.fakes import FakeProvider
+from demo.fakes import FakeExecutionNode
 from nightdokk.adapters.vcs import GitVcsAdapter
 from nightdokk.app.egress import manifest_names
 from nightdokk.app.workspaces import UnsafeWorkspaceError
@@ -148,7 +148,7 @@ def test_the_state_is_stored_with_its_events_after_the_network_is_released(
     assert any(event.kind == "network_blocked" for event in events) is not fail
 
 
-def _refuse_agent_hooks(_: FakeProvider, workspace: Path) -> str | None:
+def _refuse_agent_hooks(_: FakeExecutionNode, provider: str, workspace: Path) -> str | None:
     hooks = workspace / ".agents" / "hooks.json"
     return f"agy would load {hooks.name}" if hooks.exists() else None
 
@@ -157,7 +157,7 @@ def test_a_start_from_an_unsafe_workspace_fails_with_the_reason(
     lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     service, session, execution, _, _ = lifecycle
-    monkeypatch.setattr(FakeProvider, "workspace_problem", _refuse_agent_hooks)
+    monkeypatch.setattr(FakeExecutionNode, "workspace_problem", _refuse_agent_hooks)
     (tmp_path / ".agents").mkdir()
     (tmp_path / ".agents" / "hooks.json").write_text("{}", encoding="utf-8")
     _git(tmp_path, "add", ".agents/hooks.json")
@@ -176,7 +176,7 @@ def test_a_reply_after_the_agent_wrote_agy_config_is_refused(
     lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     service, session, execution, _, _ = lifecycle
-    monkeypatch.setattr(FakeProvider, "workspace_problem", _refuse_agent_hooks)
+    monkeypatch.setattr(FakeExecutionNode, "workspace_problem", _refuse_agent_hooks)
     service.start(session, "hello")
     workspace = execution.launched[0].workspace
     (workspace / ".agents").mkdir()
@@ -193,7 +193,7 @@ def test_the_same_answer_can_be_sent_again_after_the_resume_failed(
     lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     service, session, execution, _, _ = lifecycle
-    monkeypatch.setattr(FakeProvider, "workspace_problem", _refuse_agent_hooks)
+    monkeypatch.setattr(FakeExecutionNode, "workspace_problem", _refuse_agent_hooks)
     service.start(session, "hello")
     workspace = execution.launched[0].workspace
     (workspace / ".agents").mkdir()

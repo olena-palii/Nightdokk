@@ -233,3 +233,11 @@ test('the allow list covers one violation per line, needs a reason, and only shr
   assert.match(findProblems(violations, entry.repeat(3))[0], new RegExp(`^${ALLOW_LIST}:3: .*remove the line`));
   assert.match(findProblems([], `${PYTHON} | wait | sleep |\n`)[0], /write it as/);
 });
+
+test('server tests, helpers, settings and scripts follow the same rules', (t) => {
+  assert.equal(count(t, 'server/src/app/planted.test.ts', 'setTimeout(done, 50);\n'), 1);
+  assert.equal(count(t, 'server/src/test/helpers.ts', 'setTimeout(done, 50);\n'), 1);
+  assert.equal(count(t, 'server/src/app/planted.ts', 'setTimeout(done, 50);\n'), 0);
+  assert.equal(count(t, 'server/vitest.config.ts', 'export default { test: { retry: 3 } };\n'), 1);
+  assert.equal(count(t, 'server/package.json', '{ "scripts": { "test": "vitest run --retry=2" } }\n'), 1);
+});

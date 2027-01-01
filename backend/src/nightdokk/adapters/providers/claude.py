@@ -1,5 +1,4 @@
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ValidationError
@@ -13,7 +12,6 @@ from nightdokk.core.ports import (
     CompletedEvent,
     ConversationLostEvent,
     ErrorEvent,
-    LockedPath,
     ProviderEvent,
     RateLimitEvent,
     RetryEvent,
@@ -291,12 +289,6 @@ class ClaudeProvider:
 
     def parse_stream_line(self, line: str) -> tuple[ProviderEvent, ...]:
         return parse_line(line, _Line, _events)
-
-    def locked_paths(self) -> tuple[LockedPath, ...]:
-        return ()
-
-    def workspace_problem(self, workspace: Path) -> str | None:
-        return None
 
     def limit_question(self) -> LimitQuestion:
         return claude_limit_question(self._binary)

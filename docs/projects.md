@@ -124,7 +124,7 @@ Only programming languages get a label. Markdown, YAML, JSON, and other data fil
 - two configs with the same name, key, or folder;
 - a pattern that matches no file, in a project whose folder exists;
 - a name in `shared` that is not a feature folder;
-- a folder in Nightdokk's `frontend/src/features/` or `backend/src/nightdokk/features/` that is neither a feature nor in `shared`;
+- a folder in Nightdokk's `frontend/src/features/`, `server/src/features/` or `backend/src/nightdokk/features/` that is neither a feature nor in `shared`;
 - a folder in `projects/` without a config.
 
 In CI `projects/` is empty, so only the format of the other projects is checked. Nightdokk's patterns are always checked against its own files.

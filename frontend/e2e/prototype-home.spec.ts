@@ -69,3 +69,51 @@ for (const screen of [tabletPortrait, phone]) {
     await expect(chat(page)).toHaveCount(0);
   });
 }
+
+const report = (page: Page) => page.getByRole('region', { name: 'Move the run filters into one menu' });
+const seeResult = (page: Page) => page.getByRole('button', { name: 'See result: Move the run filters into one menu' });
+
+for (const screen of [monitor, laptop, tabletLandscape]) {
+  test(`a report opens in place of the chat, beside the lists, at ${String(screen.width)}px`, async ({ page }) => {
+    await page.setViewportSize(screen);
+    await page.goto('/prototype.html#/home');
+    await expect(chat(page)).toBeVisible();
+    await seeResult(page).click();
+    await expect(chat(page)).toHaveCount(0);
+    const [pane, list] = await Promise.all([report(page).boundingBox(), lists(page).boundingBox()]);
+    expect(list && pane && list.x + list.width <= pane.x).toBe(true);
+    await expect(page.getByRole('button', { name: 'Approve & merge' })).toBeInViewport();
+
+    await page.getByRole('button', { name: 'Open Nightdokk lead' }).click();
+    const [window, covered] = await Promise.all([chat(page).boundingBox(), report(page).boundingBox()]);
+    expect(window && covered && window.x <= covered.x + 16 && window.y <= covered.y + 16).toBe(true);
+    await page.getByRole('button', { name: 'Close Nightdokk lead' }).click();
+    await expect(report(page)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(report(page)).toHaveCount(0);
+    await expect(chat(page)).toBeVisible();
+    await expect(seeResult(page)).toBeFocused();
+  });
+}
+
+for (const screen of [tabletPortrait, phone]) {
+  test(`a report opens over the page at ${String(screen.width)}px, and Back returns to the same place`, async ({ page }) => {
+    await page.setViewportSize({ width: screen.width, height: 520 });
+    await page.goto('/prototype.html#/home');
+    await page.getByRole('button', { name: 'Run reliability, 12 tasks' }).click();
+    const scroll = page.locator('.workspace-scroll:visible');
+    const task = page.getByRole('button', { name: 'Let every dialog close with Escape', exact: true });
+    await task.scrollIntoViewIfNeeded();
+    const before = await scroll.evaluate((element) => element.scrollTop);
+    expect(before).toBeGreaterThan(0);
+    await task.click();
+    const opened = page.getByRole('region', { name: 'Let every dialog close with Escape' });
+    const [pane, area] = await Promise.all([opened.boundingBox(), page.locator('.workspace-page:visible').boundingBox()]);
+    expect(pane?.width).toBe(area?.width);
+    expect(pane?.height).toBe(area?.height);
+    await page.goBack();
+    await expect(opened).toHaveCount(0);
+    expect(await scroll.evaluate((element) => element.scrollTop)).toBe(before);
+  });
+}

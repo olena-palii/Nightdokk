@@ -1,5 +1,4 @@
 import re
-from pathlib import Path
 
 from pydantic import BaseModel
 
@@ -11,8 +10,8 @@ from nightdokk.core.ports import (
     CompletedEvent,
     ConversationLostEvent,
     ErrorEvent,
-    LockedPath,
     ProviderEvent,
+    RateLimitEvent,
     SessionIdEvent,
     TokenCounts,
     TokenUsageEvent,
@@ -24,6 +23,14 @@ from nightdokk.core.provider_limits import LimitQuestion
 _STDIN_NOTICE = "Reading additional input from stdin..."
 _CONVERSATION_LOST = re.compile(r"no rollout found for (?:thread|conversation) id ")
 _RECONNECTING = "Reconnecting... "
+_USED_UP = (
+    "You\N{RIGHT SINGLE QUOTATION MARK}ve hit your usage limit",
+    "You've hit your usage limit",
+)
+_OVERLOADED = (
+    "Selected model is at capacity",
+    "exceeded retry limit, last status: 429",
+)
 _ITEM_EVENTS = ("item.started", "item.updated", "item.completed")
 _TOOL_ITEMS = frozenset({"command_execution", "mcp_tool_call", "file_change", "web_search"})
 _ITEMS = _TOOL_ITEMS | {"agent_message", "reasoning", "collab_tool_call", "todo_list"}
@@ -54,6 +61,10 @@ class _Line(BaseModel):
 
 
 def _error_event(message: str) -> ProviderEvent:
+    if message.startswith(_USED_UP):
+        return RateLimitEvent(None)
+    if message.startswith(_OVERLOADED):
+        return RateLimitEvent(None, overloaded=True)
     lost = _CONVERSATION_LOST.search(message)
     return ConversationLostEvent(message) if lost else ErrorEvent(message)
 
@@ -126,12 +137,6 @@ class CodexProvider:
                 return _error_events(line, message)
             case _:
                 return (warning_for(line),)
-
-    def locked_paths(self) -> tuple[LockedPath, ...]:
-        return ()
-
-    def workspace_problem(self, workspace: Path) -> str | None:
-        return None
 
     def limit_question(self) -> LimitQuestion:
         return codex_limit_question(self._binary)

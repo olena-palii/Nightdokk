@@ -88,7 +88,7 @@ One row is one feature, small enough for one pull request, with a result you can
 | `lab-ui` | `features/issues/`, `features/experiments/`, `features/experiment-form/`, `features/prevention-report/` |
 | `sessions` | `app/sessions.py`, `core/state_machine.py` |
 | `runner` | `app/orchestrator_runner.py`, `core/orchestrator.py` |
-| `providers` | `adapters/providers/` |
+| `providers` | `adapters/providers/`, `adapters/agent_files/` |
 | `sandbox` | `adapters/podman*.py`, `containers/` |
 | `git` | `adapters/vcs.py`, `app/branches.py` |
 
@@ -444,7 +444,7 @@ Each stop reason can be triggered in a test and continued from the app.
 
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
-| `codex-signals` | Questions and usage limits from Codex are recognised | next | – | `providers` |
+| `codex-signals` | Questions from Codex are recognised. Its usage limits [already are](./designs/usage-limits.md) | next | – | `providers` |
 | `antigravity-signals` | Questions and usage limits from Antigravity are recognised | next | – | `providers` |
 | `usage-page` | A page with the usage limits of every provider: how much is left of the 5-hour and the weekly window and when each resets, like the page [Usage](https://github.com/pingdotgg/t3code/blob/113670341c588ceac3cc2f752c3836284e3781af/docs/user/usage.md) in T3 Code | next | – | `shell` |
 | `turn-recovery` | A failed turn is retried, continued, or asks you, depending on why it failed, and a usage limit resumes reliably | mvp | – | `sessions`, `providers` |

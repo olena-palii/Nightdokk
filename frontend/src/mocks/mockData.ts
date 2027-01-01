@@ -23,6 +23,7 @@ import { MANAGER_TASKS } from "./managerTasks";
 import { RELEASE_STORY, RELEASE_TASKS } from "./releaseTasks";
 import { PAST_RUNS } from "./pastRuns";
 import { withAgentSessions } from "./agentSessions";
+import { FINISHED_TASKS } from "./homeRuns";
 
 export const VAULT_NAME = "Nightdokk-Vault";
 
@@ -185,6 +186,7 @@ export const INITIAL_TASKS: BoardTask[] = [
   }),
   ...RELEASE_TASKS,
   ...CSV_PARSER_TASKS,
+  ...FINISHED_TASKS,
   ...SMALL_TASKS,
 ];
 
