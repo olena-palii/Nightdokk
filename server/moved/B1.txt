@@ -1,0 +1,117 @@
+backend/src/nightdokk/adapters/providers/claude.py | 56ecc242fc50 | moved to server/src/providers/claude.ts
+  _SYSTEM_NOTICES
+  _TROUBLE_NOTICES
+  _NOTICES
+  _SIGNED_OUT
+  _OVERLOADED
+  _OVERLOADED_MESSAGE
+  _NO_CONNECTION
+  _CONVERSATION_GONE
+  _GONE_MESSAGE
+  _FINISHED
+  _WEB_TOOLS
+  _TOOLS_THAT_OUTLIVE_THE_ANSWER
+  _SILENT_BLOCKS
+  _ModelUsage
+  _Question
+  _QuestionInput
+  _Block
+  _Message
+  _WINDOWS
+  _RateLimitInfo
+  _Line
+  _question_event
+  _block_event
+  _message_events
+  _limit_events
+  _results_closed
+  _is_overload
+  _error_event
+  _success_event
+  _result_events
+  _events
+  ClaudeProvider
+  ClaudeProvider.api_hosts
+  ClaudeProvider.ai_host
+  ClaudeProvider.build_command
+  ClaudeProvider.parse_stream_line
+  ClaudeProvider.limit_question
+backend/src/nightdokk/adapters/providers/claude_limits.py | ab833e83228b | moved to server/src/providers/claudeLimits.ts
+  _REQUEST_ID
+  _REQUEST
+  _OPTIONS
+  _Strict | replaced by the strict types of Zod in server/src/providers/claudeLimits.ts
+  _Window
+  _Windows
+  _Usage
+  _Reply
+  _Answer
+  _reading
+  _read_answer
+  claude_limit_question
+backend/src/nightdokk/adapters/providers/lines.py | 3383e4eb608b | moved to server/src/providers/lines.ts
+  _VALUE | replaced by JSON.parse in server/src/providers/lines.ts
+  _OBJECT | replaced by fields in server/src/providers/lines.ts
+  _TAG
+  _SHAPE_KEYS
+  _NESTED_KEYS
+  _JSON_TYPES | replaced by shape in server/src/providers/lines.ts
+  tag
+  _fields
+  _shape
+  warning_for
+  parse_line
+backend/src/nightdokk/adapters/providers/__init__.py | 03ebec3ae1e2 | moved to server/src/providers/lines.ts
+  TokenCount
+backend/tests/test_providers.py | 1f5901ea6b3b | parts moved to server/src/providers/claude.test.ts
+  test_claude_stream
+  test_claude_records_the_version_that_an_alias_ran
+  test_claude_budget_error_is_a_cost_stop
+  test_claude_names_the_window_that_is_used_up
+  test_claude_rejected_limit_with_reset
+  test_claude_gets_no_tool_that_works_on_after_its_answer
+  test_claude_runs
+  test_claude_says_in_two_ways_that_it_is_signed_out
+  test_claude_explains_that_the_conversation_is_gone
+  test_claude_says_why_it_could_not_start
+  test_claude_that_a_hook_stopped_at_work_has_not_finished
+  test_claude_finishes_with_a_normal_end
+  test_an_empty_claude_result_without_a_turn_is_no_end
+  test_a_claude_answer_without_a_clear_cause_stays_an_error
+  test_an_answer_of_the_service_is_never_a_lost_connection
+  test_a_new_claude_content_block_does_not_hide_the_others
+  test_a_claude_line_that_signals_trouble_is_a_warning
+  test_claude_failed_turns_are_told_apart
+  test_claude_refusal_asks_the_user_and_a_bad_request_fails
+  test_claude_refusal_applies_only_to_a_result_that_is_not_an_error
+  test_claude_status_above_599_is_not_a_server_error
+backend/tests/properties/test_adapters_providers_claude.py | e9f8506e7b93 | moved to server/src/providers/claude.property.test.ts
+  test_any_text_that_is_not_an_object_is_reported
+  test_a_new_line_type_is_reported
+  test_prompt_is_never_read_as_an_option
+  test_any_shape_of_a_known_line_is_read_or_reported
+  test_a_line_that_says_nothing_new_gives_no_event
+  test_a_broken_field_is_reported_on_a_quiet_line
+  test_a_known_line_without_what_it_needs_is_reported
+  test_a_new_system_notice_is_reported
+  test_every_content_block_is_read_or_reported
+  test_session_id_and_tool_calls_keep_their_values
+  test_every_tool_result_in_a_message_is_counted
+  test_a_failed_result_keeps_its_tokens_and_errors
+  test_negative_token_counts_are_reported_not_counted
+  test_a_reset_time_of_this_century_is_kept
+  test_any_reset_time_gives_a_limit_or_a_report
+backend/tests/properties/test_adapters_providers_claude_limits.py | 0033655f4b4c | moved to server/src/providers/claudeLimits.property.test.ts
+  test_what_is_left_is_what_was_not_used
+  test_other_output_is_never_taken_for_an_answer
+  test_an_account_without_these_limits_gives_an_empty_answer
+  test_limits_that_could_not_be_read_are_a_failure_not_an_empty_answer
+  test_an_answer_to_another_request_is_skipped
+  test_the_question_starts_no_turn_and_loads_no_settings_of_an_agent
+  test_a_window_that_looks_different_is_no_answer
+backend/tests/properties/test_adapters_providers_lines.py | dbb4572dcad2 | moved to server/src/providers/lines.property.test.ts
+  test_a_shape_never_carries_free_text
+  test_plain_text_has_one_shape
+  test_lines_of_one_type_share_a_shape
+  test_a_line_of_the_expected_shape_is_read
+  test_any_other_line_is_reported_unless_it_is_blank
