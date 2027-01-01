@@ -270,3 +270,21 @@ it('a recovery that waits behind a slow one adds no second rhythm of reads, and 
   await vi.advanceTimersByTimeAsync(30_000);
   expect(read).toHaveBeenCalledTimes(3);
 });
+
+it('a setting that cannot be read after it was saved is read again until it can, and then no more', async () => {
+  vi.spyOn(api, 'health').mockImplementation(healthy);
+  const load = vi.fn(() => Promise.resolve('first'));
+  const { result } = renderHook(() => useApiSetting(load));
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  load.mockRejectedValueOnce(new ApiError(503, 'It is busy')).mockResolvedValue('saved');
+  await act(async () => {
+    result.current[1]('saved');
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(result.current[0]).toEqual({ status: 'unavailable', reason: 'It is busy' });
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
+  expect(result.current[0]).toEqual({ status: 'ready', value: 'saved' });
+  load.mockClear();
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+  expect(load).not.toHaveBeenCalled();
+});
