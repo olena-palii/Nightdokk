@@ -9,8 +9,9 @@ import pytest
 from pydantic import AfterValidator, Field, TypeAdapter, ValidationError, create_model
 
 from nightdokk.core.pull_requests import RemoteProblem
-from nightdokk.executor import fields, messages
+from nightdokk.executor import fields, git_messages, github_messages, messages
 
+_MODELS = {**vars(git_messages), **vars(github_messages), **vars(messages)}
 _EXAMPLES: list[dict[str, Any]] = json.loads(
     (Path(__file__).parent / "fixtures" / "executor_messages.json").read_text(encoding="utf-8")
 )
@@ -18,7 +19,7 @@ _EXAMPLES: list[dict[str, Any]] = json.loads(
 
 @pytest.mark.parametrize("example", _EXAMPLES, ids=[each["name"] for each in _EXAMPLES])
 def test_python_answers_each_example_as_written(example: dict[str, Any]) -> None:
-    adapter: TypeAdapter[object] = TypeAdapter(getattr(messages, example["message"]))
+    adapter: TypeAdapter[object] = TypeAdapter(_MODELS[example["message"]])
     text = json.dumps(example["value"])
     if example["breaks"]:
         with pytest.raises(ValidationError):
@@ -42,7 +43,7 @@ def test_the_schema_is_the_same_in_every_process() -> None:
     assert first == generated("2")
 
 
-_NAMES = ("Id", "Content", "Commit", "Count", "ExitCode", "Version", "Limit", "PieceSize")
+_NAMES = ("Id", "Content", "Commit", "Count", "ExitCode", "Version", "Limit", "PieceSize", "Moment")
 _NAMED = tuple(getattr(fields, name) for name in _NAMES)
 
 
@@ -82,10 +83,10 @@ def _hidden_rules(model: type[fields.Message]) -> list[str]:
 def test_each_rule_for_a_value_is_a_named_type_that_zod_knows_too() -> None:
     models = [
         each
-        for each in vars(messages).values()
+        for each in _MODELS.values()
         if isinstance(each, type) and issubclass(each, fields.Message)
     ]
-    assert messages.FileRequest in models
+    assert {messages.FileRequest, github_messages.Said, git_messages.Worktree} <= set(models)
     assert [hidden for model in models for hidden in _hidden_rules(model)] == []
 
 

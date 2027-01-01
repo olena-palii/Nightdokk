@@ -318,16 +318,23 @@ def _modules(source: str) -> set[str]:
 
 def test_the_messages_to_the_executor_use_no_other_code_of_nightdokk() -> None:
     folder = BACKEND / "src" / "nightdokk" / "executor"
+    described = ("git_messages.py", "github_messages.py")
     used = {
         file: {
             module
             for module in _modules((folder / file).read_text(encoding="utf-8"))
             if module.startswith((".", "nightdokk"))
         }
-        for file in ("fields.py", "messages.py", "schema.py")
+        for file in (*described, "fields.py", "messages.py", "schema.py")
     }
     assert used == {
         "fields.py": set(),
-        "messages.py": {"nightdokk.executor.fields"},
+        "git_messages.py": {"nightdokk.executor.fields"},
+        "github_messages.py": {"nightdokk.executor.fields"},
+        "messages.py": {
+            "nightdokk.executor.fields",
+            "nightdokk.executor.git_messages",
+            "nightdokk.executor.github_messages",
+        },
         "schema.py": {"nightdokk.executor.fields", "nightdokk.executor.messages"},
     }

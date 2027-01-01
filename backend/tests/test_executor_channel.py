@@ -42,7 +42,7 @@ def _answers(
         Channel(output.fileno(), handlers, spawn).serve(_NODE, io.BytesIO(requests))
         output.seek(0)
         hello, *answers = [json.loads(line) for line in output]
-    assert hello == {"hello": {"protocol": 1, "node": str(_NODE)}}
+    assert hello == {"hello": {"protocol": 2, "node": str(_NODE)}}
     return answers
 
 

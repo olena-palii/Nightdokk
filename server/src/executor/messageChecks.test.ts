@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, it } from 'vitest';
-import { messageCheck } from './messageChecks.ts';
+import { messageCheck, readLine } from './messageChecks.ts';
 
 interface Example {
   name: string;
@@ -74,4 +74,10 @@ it('has each rule in a place where Zod reads it', () => {
   });
   expect(places).toEqual([]);
   expect(isUnderstood({ $ref: '#/$defs/Hello', maximum: 5 })).toBe(false);
+});
+
+it('reads a line as the message of its method', () => {
+  const conversation = EXAMPLES.find(({ name }) => name === 'a conversation')?.value;
+  expect(readLine('github.read_comments', JSON.stringify(conversation))).toEqual(conversation);
+  expect(() => readLine('github.read_comments', '{"url": "a"}')).toThrow('said');
 });
