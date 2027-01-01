@@ -43,7 +43,11 @@ def stage(facts: RunFacts, *, finished: bool = False) -> RunStage:
         return RunStage.CHECKS
     if not verdict:
         return RunStage.WORK
-    return RunStage.AGENT_REVIEW if _held_by_agent_review(facts) else RunStage.REVIEW
+    if _held_by_agent_review(facts):
+        return RunStage.AGENT_REVIEW
+    if finished:
+        return RunStage.REVIEW
+    return RunStage.AGENT_REVIEW if AGENT_REVIEW_IS_BUILT else RunStage.CHECKS
 
 
 def skipped_stages(facts: RunFacts, *, finished: bool = False) -> tuple[RunStage, ...]:
@@ -68,7 +72,7 @@ class WorkOutcome(StrEnum):
 
 
 def work_outcome(facts: RunFacts) -> WorkOutcome:
-    current = stage(facts)
+    current = stage(facts, finished=True)
     if current == RunStage.CHECKS:
         return WorkOutcome.WAIT_FOR_CHECKS
     if current == RunStage.WORK and facts.head in facts.handed_over:
