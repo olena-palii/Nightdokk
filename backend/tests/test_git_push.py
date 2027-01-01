@@ -100,6 +100,7 @@ def test_a_refusal_of_the_server_is_told_apart_from_a_missing_server(
         _push((tmp_path / "nowhere.git", folder), commit)
 
     assert refused.value.problem == RemoteProblem.REFUSED
+    assert "hint:" not in str(refused.value)
     assert missing.value.problem == RemoteProblem.UNREACHABLE
 
 
