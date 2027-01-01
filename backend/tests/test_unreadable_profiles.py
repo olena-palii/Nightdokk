@@ -52,16 +52,19 @@ def _state(direct: DirectRun) -> OrchestratorRunState:
 
 
 @pytest.mark.parametrize("damage", DAMAGE.values(), ids=DAMAGE)
+@pytest.mark.parametrize("line", ["done", "failure"])
 def test_a_run_whose_profile_cannot_be_read_after_the_work_fails_with_the_reason(
     started: tuple[DirectRun, LoggingNode, Database],
     caplog: pytest.LogCaptureFixture,
+    line: str,
     damage: tuple[str, str],
 ) -> None:
     statement, error = damage
     direct, execution, database = started
     workspace = execution.launched[0].workspace
     git(workspace, "commit", "--allow-empty", "-m", "first step")
-    direct.finish_first(execution)
+    execution.lines = [line]
+    direct.service.consume_logs(direct.first().id)
     _damage(database, statement)
 
     with caplog.at_level(logging.ERROR):
