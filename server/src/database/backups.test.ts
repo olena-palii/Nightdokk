@@ -209,10 +209,16 @@ it('switching off during a copy that fails leaves no failure, no change and no r
 });
 
 it('the night asks whether backups are on only when its turn comes', async () => {
-  const { folder, backups } = world();
+  const { folder, repository, backups } = world();
+  const copy = slowCopy(repository);
+  const on = backups.setAutoBackup(true);
+  await copy.started;
   const off = backups.setAutoBackup(false);
-  await Promise.all([off, backups.backUpIfOn(NOW)]);
-  expect(() => readdirSync(folder)).toThrow('ENOENT');
+  const night = backups.backUpIfOn(NOW);
+  copy.fail();
+  await expect(on).rejects.toThrow('the disk is full');
+  await Promise.all([off, night]);
+  expect(readdirSync(folder)).toEqual([]);
 });
 
 it('compacting waits for a running copy', async () => {
