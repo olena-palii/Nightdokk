@@ -539,7 +539,7 @@ def test_a_comment_answered_without_a_commit_does_not_come_back(world: World) ->
     world.github.write("owner", "I do not agree")
     world.later(minutes=6)
     assert world.run().state == State.WAITING_INPUT
-    world.github.set_resolved("T1", resolved=False)
+    world.github.mark_resolved("T1", resolved=False)
     world.later(minutes=1)
     assert world.run().state == State.RUNNING
     told = world.node.launched[-1].command[-1]
@@ -669,6 +669,23 @@ def test_a_merge_whose_answer_is_missing_is_read_before_it_is_sent_again(
     assert len(world.github.merges) == 1
 
 
+def test_a_pull_request_closed_by_hand_ends_its_run_although_a_merge_was_sent(
+    world: World,
+) -> None:
+    _ready(world)
+    world.github.fails_before = lambda call: call == "merge"
+    assert _approve(world) == 200
+    world.settle()
+    assert _merge_of(world)[0] == "sending"
+
+    world.github.fails_before = lambda _: False
+    world.github.end(7, PullRequestState.CLOSED)
+    world.later(minutes=1)
+
+    assert world.run().state == State.CANCELLED
+    assert world.github.merges == []
+
+
 def test_a_cancel_before_the_merge_is_sent_wins(world: World) -> None:
     _ready(world)
     world.github.fails_before = lambda call: call == "read"
@@ -738,3 +755,22 @@ def test_a_merge_without_checks_is_left_to_the_rules_of_github(world: World) -> 
     assert _approve(world) == 200
     world.settle()
     assert world.run().state == State.COMPLETED
+
+
+def test_a_comment_written_while_its_thread_is_resolved_is_not_lost(world: World) -> None:
+    _ready(world)
+    world.github.write("owner", "Why?")
+    world.later(minutes=6)
+    _answer(world, "Because")
+    world.work(None)
+
+    def write_once() -> None:
+        world.github.before_resolving = lambda: None
+        world.github.write("owner", "And one more thing")
+
+    world.github.before_resolving = write_once
+    world.settle()
+    world.later(minutes=1)
+    assert not world.github.conversations[0].resolved
+    world.later(minutes=6)
+    assert "And one more thing" in world.node.launched[-1].command[-1]

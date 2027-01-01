@@ -14,11 +14,11 @@ from nightdokk.core.ports import AddedText, ClockPort
 from nightdokk.core.pull_requests import IsStopped, RemoteError, Remotes, repository_of
 from nightdokk.core.request_comments import (
     ANSWERS_FILE,
+    AnswerStep,
     Conversation,
     NewAnswer,
-    answered,
+    answer_step,
     are_settled,
-    may_resolve,
     open_comments,
 )
 from nightdokk.core.secret_search import SecretSearchPort
@@ -99,9 +99,14 @@ class RequestComments(RepeatedLooks[Watched]):
     ) -> None:
         remote, github = repository_of(watched.url), self._remotes.github
         text = self._answers.read(sent)
-        if sent.comment not in answered(read):
+        step = answer_step(read, sent.comment, has_text=text is not None)
+        if step == AnswerStep.WRITE:
             new = NewAnswer(sent.comment, sent.thread, sent.url, text)
             github.answer(remote, watched.number, new, is_stopped)
-        if text is not None and sent.thread is not None and may_resolve(read, sent.comment):
-            github.resolve(sent.thread, is_stopped)
-        self._repository.save_answered(sent.key)
+        elif step != AnswerStep.DONE and sent.thread is not None:
+            resolved = step == AnswerStep.RESOLVE
+            github.set_resolved(sent.thread, resolved, is_stopped)
+        else:
+            self._repository.save_answered(sent.key)
+            return
+        self._not_before[watched.run_id] = self._clock.now()

@@ -27,7 +27,7 @@ class RunPullRequestsPort(Protocol):
 
     def sent_back(self, run_id: UUID) -> None: ...
 
-    def stop_merge(self, run_id: UUID) -> bool: ...
+    def stop_merge(self, run_id: UUID) -> None: ...
 
 
 class NoPullRequests:
@@ -43,8 +43,8 @@ class NoPullRequests:
     def sent_back(self, run_id: UUID) -> None:
         return None
 
-    def stop_merge(self, run_id: UUID) -> bool:
-        return True
+    def stop_merge(self, run_id: UUID) -> None:
+        pass
 
 
 def conflict_remark(base: str, bundle: str) -> str:

@@ -2,6 +2,7 @@ import re
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from enum import StrEnum
 from typing import Protocol
 from uuid import UUID
 
@@ -113,16 +114,27 @@ def are_settled(found: Iterable[OpenComment], now: datetime) -> bool:
     return all(now - comment.at >= SETTLED_AFTER for comment in found)
 
 
-def may_resolve(conversations: Sequence[Conversation], comment: str) -> bool:
+class AnswerStep(StrEnum):
+    WRITE = "write"
+    RESOLVE = "resolve"
+    REOPEN = "reopen"
+    DONE = "done"
+
+
+def answer_step(
+    conversations: Sequence[Conversation], comment: str, *, has_text: bool
+) -> AnswerStep:
+    if comment not in answered(conversations):
+        return AnswerStep.WRITE
     thread = next(
         (each for each in conversations if any(said.id == comment for said in each.said)), None
     )
-    return (
-        thread is not None
-        and thread.thread is not None
-        and not thread.resolved
-        and not _unanswered(thread, {comment})
-    )
+    if thread is None or thread.thread is None or not has_text:
+        return AnswerStep.DONE
+    has_newer = bool(_unanswered(thread, answered(conversations)))
+    if thread.resolved:
+        return AnswerStep.REOPEN if has_newer else AnswerStep.DONE
+    return AnswerStep.DONE if has_newer else AnswerStep.RESOLVE
 
 
 def answer_text(new: NewAnswer) -> str:

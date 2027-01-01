@@ -102,17 +102,26 @@ class SqlitePullRequestRepository:
     def save_problem(self, run_id: UUID, exc: RemoteError | VcsError) -> None:
         save_remote_problem(self._database, run_id, exc)
 
-    def stop_merge(self, run_id: UUID) -> bool:
+    def drop_approval(self, run_id: UUID) -> None:
         with self._database.write() as conn:
             conn.execute(
                 "DELETE FROM run_approvals WHERE run_id = ? AND state IN ('wanted', 'refused')",
                 (str(run_id),),
             )
-            row = conn.execute(
-                "SELECT 1 FROM run_approvals WHERE run_id = ? AND state = 'sending'",
+
+    def stop_merge(self, run_id: UUID) -> None:
+        with self._database.write() as conn:
+            self.drop_approval(run_id)
+            sent = conn.execute(
+                """
+                SELECT 1 FROM run_approvals AS a
+                JOIN run_pull_requests AS q ON q.run_id = a.run_id
+                WHERE a.run_id = ? AND a.state = 'sending' AND q.state = 'open'
+                """,
                 (str(run_id),),
             ).fetchone()
-        return row is None
+            if sent is not None:
+                raise ValueError("The merge is already on its way to GitHub")
 
     def request_of(self, run_id: UUID) -> SavedRequest | None:
         with self._database.connect() as conn:

@@ -80,10 +80,10 @@ class PullRequests(RepeatedLooks[Publication]):
 
     def sent_back(self, run_id: UUID) -> None:
         self._comments.sent(run_id)
-        self.stop_merge(run_id)
+        self._repository.drop_approval(run_id)
 
-    def stop_merge(self, run_id: UUID) -> bool:
-        return self._repository.stop_merge(run_id)
+    def stop_merge(self, run_id: UUID) -> None:
+        self._repository.stop_merge(run_id)
 
     def add(self, run_id: UUID, commit: str) -> None:
         self._repository.add(run_id, commit)

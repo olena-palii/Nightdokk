@@ -66,12 +66,15 @@ class FakeGitHub:
         self.write("owner", answer_text(new), new.thread, by_this_account=True)
         self._answer("answer")
 
-    def resolve(self, thread: str, is_stopped: IsStopped) -> None:
+    before_resolving: Callable[[], None] = lambda: None
+
+    def set_resolved(self, thread: str, resolved: bool, is_stopped: IsStopped) -> None:
         self._reach("resolve")
-        self.set_resolved(thread, resolved=True)
+        self.before_resolving()
+        self.mark_resolved(thread, resolved=resolved)
         self._answer("resolve")
 
-    def set_resolved(self, thread: str, *, resolved: bool) -> None:
+    def mark_resolved(self, thread: str, *, resolved: bool) -> None:
         self.conversations = [
             replace(each, resolved=resolved) if each.thread == thread else each
             for each in self.conversations

@@ -69,12 +69,14 @@ def test_someone_who_may_only_read_the_project_starts_no_work() -> None:
 
 
 def test_an_answer_goes_into_its_thread_or_below_the_pull_request() -> None:
-    gh = Gh(Completed(0, "{}", ""), Completed(0, "{}", ""), Completed(0, "{}", ""))
+    gh = Gh(*[Completed(0, "{}", "")] * 4)
     cli = GitHubCli(gh)
     cli.answer(REPOSITORY, 7, NewAnswer("C1", "T1", "url", "done"), lambda: False)
     cli.answer(REPOSITORY, 7, NewAnswer("C2", None, "url", "done"), lambda: False)
-    cli.resolve("T1", lambda: False)
+    cli.set_resolved("T1", True, lambda: False)
+    cli.set_resolved("T1", False, lambda: False)
 
     assert "thread=T1" in gh.commands[0]
     assert "repos/someone/project/issues/7/comments" in gh.commands[1]
-    assert "resolveReviewThread" in " ".join(gh.commands[2])
+    assert " resolveReviewThread" in " ".join(gh.commands[2])
+    assert " unresolveReviewThread" in " ".join(gh.commands[3])

@@ -270,7 +270,13 @@ class OrchestratorRunner:
         )
         if state in _OVER:
             steps = [step.id for step in self._runs.step_sessions(run.id)]
-            self._sessions.archive_steps(steps, partial(self._runs.update_run, updated))
+
+            def end_run() -> None:
+                if state == OrchestratorRunState.CANCELLED:
+                    self._hooks.pull_requests.stop_merge(run.id)
+                self._runs.update_run(updated)
+
+            self._sessions.archive_steps(steps, end_run)
         else:
             self._runs.update_run(updated)
         return updated
@@ -344,8 +350,6 @@ class OrchestratorRunner:
                 return run
             if run.state == OrchestratorRunState.COMPLETED:
                 raise ValueError("The run is completed, so it cannot be cancelled")
-            if not self._hooks.pull_requests.stop_merge(run_id):
-                raise ValueError("The merge is already on its way to GitHub")
             return self._state(run, OrchestratorRunState.CANCELLED, None, run.failure)
 
     def _move_on(self, run: OrchestratorRun, *, approved: bool = False) -> OrchestratorRun:
