@@ -2,12 +2,10 @@ import logging
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import timedelta
-from pathlib import Path
 from uuid import UUID
 
 from pydantic import TypeAdapter, ValidationError
 
-from nightdokk.app.agent_files import read_agent_file
 from nightdokk.app.repeated_looks import RepeatedLooks
 from nightdokk.core.forbidden import ForbiddenPhrases
 from nightdokk.core.ports import AddedText, ClockPort
@@ -22,6 +20,7 @@ from nightdokk.core.request_comments import (
     open_comments,
 )
 from nightdokk.core.secret_search import SecretSearchPort
+from nightdokk.core.session_files import SessionFilesPort
 from nightdokk.features.request_comments.models import SentComment, Watched
 from nightdokk.features.request_comments.ports import RequestCommentsRepositoryPort
 
@@ -33,7 +32,7 @@ _ANSWERS = TypeAdapter(dict[str, str])
 
 @dataclass(frozen=True)
 class AgentAnswers:
-    artifacts: Path
+    files: SessionFilesPort
     secrets: SecretSearchPort | None
     environment: Mapping[str, str]
 
@@ -41,10 +40,11 @@ class AgentAnswers:
         return self.secrets is None or self.secrets.is_ready()
 
     def read(self, sent: SentComment) -> str | None:
-        path = self.artifacts / str(sent.session_id) / ANSWERS_FILE
         try:
-            answers = _ANSWERS.validate_json(read_agent_file(path, _ANSWERS_BYTES) or "{}")
-        except ValidationError:
+            with self.files.open_artifact(sent.session_id, ANSWERS_FILE) as file:
+                content = file.read(_ANSWERS_BYTES + 1)
+            answers = _ANSWERS.validate_json(content[:_ANSWERS_BYTES].decode(errors="replace"))
+        except (OSError, ValidationError):
             return None
         text = answers.get(str(sent.key), "")
         if not text.strip():

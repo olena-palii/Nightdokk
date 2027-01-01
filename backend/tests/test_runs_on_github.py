@@ -21,7 +21,6 @@ from nightdokk.adapters.sqlite.usage import SqliteTokenUsageRepository
 from nightdokk.app.check_logs import read_check_log
 from nightdokk.app.node_watch import Heartbeat, NodeWatch
 from nightdokk.app.runs import RunService
-from nightdokk.app.session_host import SessionStorage
 from nightdokk.core.models import OrchestratorRun, OrchestratorRunState, Session
 from nightdokk.core.pull_request_checks import CheckOutcome, CheckResult, PullRequestState
 from nightdokk.core.pull_requests import (
@@ -73,7 +72,6 @@ class BareGitHub:
 @dataclass(frozen=True)
 class CommentsParts:
     remotes: Remotes
-    storage: SessionStorage
     secrets: None = None
 
 
@@ -187,7 +185,7 @@ def world(lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_pa
     reading = (
         *request_checks.build(database, remotes, node.artifacts, clock),
         *request_merges.build(database, remotes, clock),
-        *request_comments.build(database, CommentsParts(remotes, base.host.storage), clock, {}),
+        *request_comments.build(database, CommentsParts(remotes), base.host, {}),
     )
     return World(direct, node, github, reading, bare, owners, move_clock, TestClient(app), runs)
 

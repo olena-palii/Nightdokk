@@ -275,7 +275,7 @@ def _compose(
         *requested.beside,
         *request_checks.build(db, runtime.remotes, runtime.storage.artifacts, clock),
         *request_merges.build(db, runtime.remotes, clock),
-        *request_comments.build(db, runtime, clock, os.environ),
+        *request_comments.build(db, runtime, host, os.environ),
         *((runtime.secrets,) if runtime.secrets is not None else ()),
         KeepAwake(sessions, node, runtime.keep_awake),
         KeepChecking(service, connections),

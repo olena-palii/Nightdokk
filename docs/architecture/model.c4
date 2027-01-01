@@ -165,12 +165,6 @@ model {
             file 'backend/src/nightdokk/app/orchestrator_runner.py'
           }
         }
-        agentFiles = module 'agent_files' {
-          description 'Reads a file that an agent wrote, without following a link out of its folder'
-          metadata {
-            file 'backend/src/nightdokk/app/agent_files.py'
-          }
-        }
         repeatedLooks = module 'repeated_looks' {
           description 'Lets a thread look at GitHub again and again, and keeps when each thing is looked at next'
           metadata {
