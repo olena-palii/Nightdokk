@@ -178,14 +178,57 @@ describe('Home', () => {
   it('keeps the open report in Back history when you open a task from beside it', () => {
     window.location.hash = '#/home/report/run-075';
     render(<PrototypeApp />);
-    press('Nightdokk lead, 4 tasks');
+    press('Nightdokk lead, 4 running, 2 queued, 1 failed');
     press('Count tokens once');
     expect(screen.getByRole('button', { name: '← Back to Home' })).toBeVisible();
   });
 
+  it('counts running, queued and failed tasks of a manager, and shows the state of each task in this order', () => {
+    render(<PrototypeApp />);
+    expect(list(/^Working/).getByRole('button', { name: 'Run reliability, 6 running' })).toBeVisible();
+    press('Nightdokk lead, 4 running, 2 queued, 1 failed');
+    expect(
+      list(/^Working/)
+        .getAllByRole('img')
+        .map((icon) => icon.getAttribute('aria-label')),
+    ).toEqual(['Working', 'Needs you', 'Working', 'Working', 'Queued', 'Queued', 'Failed']);
+  });
+
+  it('links each open panel to where it comes from', () => {
+    window.location.hash = '#/home/report/run-075';
+    render(<PrototypeApp />);
+    expect(screen.getByRole('link', { name: 'Open run' })).toHaveAttribute('href', '#/run/run-075');
+    go('#/home/questions/lead-nightdokk');
+    expect(screen.getByRole('link', { name: 'Open manager' })).toHaveAttribute('href', '#/manager/lead-nightdokk/overview');
+    go('#/home/design/design-34');
+    expect(screen.getByRole('link', { name: 'Open page' })).toHaveAttribute('href', '#/designs/design-34');
+    go('#/manager/lead-nightdokk/overview');
+    expect(screen.getByRole('heading', { name: 'Nightdokk lead' })).toBeVisible();
+  });
+
+  it('opens a design in the panel, and drops its row once you approve it there', async () => {
+    render(<PrototypeApp />);
+    press('Read: A container sees only the folders it needs');
+    expect(window.location.hash).toBe('#/home/design/design-34');
+    const pane = within(screen.getByRole('region', { name: 'A container sees only the folders it needs' }));
+    expect(pane.getByRole('article', { name: 'Text of the design' })).toBeVisible();
+    await returnBy(() => fireEvent.click(pane.getByRole('button', { name: 'Approve' })));
+    expect(screen.getByRole('heading', { name: 'Needs you · 3' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Answer: 5 questions of Run reliability' })).toHaveFocus();
+  });
+
+  it('opens the discussion of a design without a second chat button', () => {
+    window.location.hash = '#/home/design/design-34';
+    render(<PrototypeApp />);
+    press('Continue discussion');
+    expect(screen.getByRole('dialog', { name: 'Run reliability' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Open Run reliability' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open Nightdokk lead' })).toBeVisible();
+  });
+
   it('opens the task of work that still goes on', () => {
     render(<PrototypeApp />);
-    press('Nightdokk lead, 4 tasks');
+    press('Nightdokk lead, 4 running, 2 queued, 1 failed');
     press('Count tokens once');
     expect(window.location.hash).toMatch(/^#\/task\/tsk-small-3/);
     expect(screen.getByRole('heading', { name: /Count tokens once/ })).toBeVisible();

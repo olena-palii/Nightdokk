@@ -30,7 +30,8 @@ export function sessionsRoute(tab: SessionTab, runId: string | null = null): Ext
   return { page: 'sessions', tab, runId, detailTab: 'chat' };
 }
 
-export type HomeDetail = { kind: 'report'; runId: string } | { kind: 'questions'; managerId: string };
+export type HomeDetail =
+  { kind: 'report'; runId: string } | { kind: 'questions'; managerId: string } | { kind: 'design'; designId: string };
 
 export type PrototypeRoute =
   | { page: 'home'; detail?: HomeDetail }
@@ -98,6 +99,7 @@ function openedManager([tab, proofId]: RouteParts): { tab: ManagerTab; proofId?:
 function homeDetail(kind: string | undefined, id: string | undefined): HomeDetail | undefined {
   if (!id) return undefined;
   if (kind === 'report') return { kind, runId: id };
+  if (kind === 'design') return { kind, designId: id };
   return kind === 'questions' ? { kind, managerId: id } : undefined;
 }
 
@@ -200,10 +202,15 @@ function runListParts(route: RouteOf<'agents' | 'sessions'>): (string | null)[] 
   return [route.tab, route.runId, route.runId ? route.detailTab : null];
 }
 
+function detailId(detail: HomeDetail): string {
+  if (detail.kind === 'report') return detail.runId;
+  return detail.kind === 'questions' ? detail.managerId : detail.designId;
+}
+
 const routeFormatters: { [P in PrototypeRoute['page']]: (route: RouteOf<P>) => (string | null)[] } = {
   home: ({ detail }) => {
     if (!detail) return ['home'];
-    return ['home', detail.kind, detail.kind === 'report' ? detail.runId : detail.managerId];
+    return ['home', detail.kind, detailId(detail)];
   },
   agents: (route) => ['agents', ...runListParts(route)],
   sessions: (route) => ['sessions', ...runListParts(route)],

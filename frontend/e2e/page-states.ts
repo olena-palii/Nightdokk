@@ -44,6 +44,8 @@ export const pageStates: PageState[] = [
   { name: 'Home, the tasks of a manager', route: 'home', open: press('Run reliability, 12 tasks') },
   { name: 'Home, a report to approve', route: 'home/report/run-075' },
   { name: 'Home, the questions of a manager', route: 'home/questions/run-reliability' },
+  { name: 'Home, a design to read', route: 'home/design/design-34' },
+  { name: 'Home, the work of the project lead', route: 'home', open: press('Nightdokk lead, 4 running, 2 queued, 1 failed') },
   { name: 'Designs', route: 'designs' },
   { name: 'Designs, new idea', route: 'designs', open: press('New idea'), modal: true },
   {

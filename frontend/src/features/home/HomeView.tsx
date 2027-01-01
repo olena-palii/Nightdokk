@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { HomeDetail as Opened } from '@/domain/route';
 import { useReviewDraft } from '@/features/pr-problems/useReviewDraft';
-import { PageHeader, cx, useMediaQuery } from '@/ui';
+import { PageHeader, cx, useMediaQuery, usePanelWidth } from '@/ui';
 import { HomeDetail } from '@/features/home-detail/HomeDetail';
 import type { HomeTarget, NeedsYouItem } from '@/features/home-lists/homeLists';
 import { NEEDS_YOU_TITLE, NeedsYou, TaskList } from '@/features/home-lists/ListPanels';
@@ -16,6 +16,11 @@ export interface HomeViewProps {
   onOpen: (target: HomeTarget) => void;
   onClose: () => void;
 }
+
+const PANE_GAP_PX = 12;
+
+const paneRoom = (width: number | null) =>
+  width === null ? `calc(50% + ${String(PANE_GAP_PX / 2)}px)` : `calc(min(100%, ${String(width)}px) + ${String(PANE_GAP_PX)}px)`;
 
 const keyOf = (target: HomeTarget | Opened) => Object.values(target).join('/');
 
@@ -50,10 +55,23 @@ function useOpening({
   const openedAt = needsYou.findIndex(({ target }) => keyOf(target) === opened);
   const returnTo = useHomeFocus({ scope, home, detail: opened, waiting: needsYou, openedAt, fallback: NEEDS_YOU_TITLE, onClose });
   const open = (id: string, target: HomeTarget) => {
-    if (target.kind === 'report' || target.kind === 'questions') returnTo(id);
+    if (target.kind !== 'task') returnTo(id);
     onOpen(target);
   };
   return open;
+}
+
+function useDetailPane({ detail, beside, onClose }: Pick<HomeViewProps, 'detail' | 'onClose'> & { beside: boolean }) {
+  const element = useRef<HTMLElement>(null);
+  const panel = usePanelWidth('nightdokk:home-panel', element);
+  const review = useReviewDraft(detail?.kind === 'report' ? detail.runId : '');
+  const size = beside ? { element, ...panel } : undefined;
+  const split = Boolean(detail) && beside;
+  return {
+    split,
+    style: split ? ({ '--docked-chat': paneRoom(panel.width) } as CSSProperties) : undefined,
+    pane: detail ? <HomeDetail opened={detail} review={review} size={size} onClose={onClose} /> : null,
+  };
 }
 
 export function HomeView({ detail, onOpen, onClose }: HomeViewProps) {
@@ -69,16 +87,12 @@ export function HomeView({ detail, onOpen, onClose }: HomeViewProps) {
   const covered = Boolean(detail) && !beside;
   const page = usePageAround(element, covered);
   const open = useOpening({ scope: lead.id, home, detail, needsYou, onOpen, onClose });
-  const review = useReviewDraft(detail?.kind === 'report' ? detail.runId : '');
-  const pane = detail ? <HomeDetail opened={detail} review={review} beside={beside} onClose={onClose} /> : null;
-  const split = Boolean(detail) && beside;
+  const { split, style, pane } = useDetailPane({ detail, beside, onClose });
   return (
     <section ref={keep} aria-label="Home">
       <PageHeader title="Home" />
-      <div className={cx(split && 'flex items-start gap-3')}>
-        <div
-          inert={covered}
-          className={cx('space-y-3', split ? 'min-w-0 flex-1 basis-0' : 'w-[max(min(100%,20rem),calc(100%-var(--docked-chat,0px)))]')}>
+      <div className={cx(split && 'grid items-start *:[grid-area:1/1]')}>
+        <div inert={covered} style={style} className="w-[max(min(100%,20rem),calc(100%-var(--docked-chat,0px)))] space-y-3">
           <NeedsYou items={needsYou} onOpen={open} />
           <TaskList title="Done" tone="text-success-text" empty="Nothing new is done." groups={done} gotIt onOpen={open} />
           <TaskList title="Working" tone="text-info-text" empty="Nothing is being worked on." groups={working} onOpen={open} />

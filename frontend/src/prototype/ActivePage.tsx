@@ -1,6 +1,6 @@
 import { HomeView } from '@/features/home/HomeView';
 import type { HomeTarget } from '@/features/home-lists/homeLists';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Library } from '@/features/library/Library';
 import { StagesView } from '@/features/stages/StagesView';
 import { BlindTestsView } from '@/features/blind-tests/BlindTestsView';
@@ -126,7 +126,12 @@ function ManagersPage({ route, nav: { navigate, origin } }: PageProps<'managers'
 }
 
 function ManagerPage({ route, nav: { replace, backRoute, goBack } }: PageProps<'manager'>) {
-  const manager = useManagersStore().managers.find(({ id }) => id === route.managerId);
+  const { managers, leads, chooseManager } = useManagersStore();
+  const manager = [...managers, ...leads].find(({ id }) => id === route.managerId);
+  const leadId = manager?.lead ? manager.id : null;
+  useEffect(() => {
+    if (leadId) chooseManager(leadId);
+  }, [leadId, chooseManager]);
   const besideList = useMediaQuery(SPLIT_ROOM);
   const backToList = () => {
     if (!besideList && backRoute.page === 'managers' && backRoute.managerId)
@@ -354,7 +359,6 @@ function homeRoute(target: HomeTarget): PrototypeRoute {
     case 'task':
       return { page: 'task', taskId: target.taskId };
     case 'design':
-      return { page: 'designs', designId: target.designId };
     case 'report':
     case 'questions':
       return { page: 'home', detail: target };
