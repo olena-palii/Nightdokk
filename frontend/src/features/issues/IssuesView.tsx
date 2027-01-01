@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Plus } from 'lucide-react';
 import { matchesSearch } from '@/domain/keys';
 import type { IssueDialogMode, IssueTab } from '@/domain/route';
 
@@ -94,29 +95,34 @@ export function IssuesView({
     <section aria-label="Issues">
       <PageHeader
         title={tab === 'issues' ? 'Issues' : 'Prevention'}
-        subtitle={
-          tab === 'issues'
-            ? `What went wrong in the runs. ${String(openCount)} open, ${String(listedIssues.length - openCount)} resolved.`
-            : 'One row per kind of issue. Look first at the kinds that came back after an experiment.'
+        subtitle={tab === 'issues' ? undefined : 'One row per kind of issue. Look first at the kinds that came back after an experiment.'}
+        actionsClassName="min-[400px]:flex-nowrap"
+        actions={
+          tab === 'issues' ? (
+            <>
+              <Button size="sm" variant="primary" aria-haspopup="dialog" onClick={() => onDialogChange({ kind: 'create' })}>
+                <Plus size={14} aria-hidden="true" /> Create new
+              </Button>
+              <Input
+                type="search"
+                className="w-60 max-w-full min-w-0 shrink"
+                aria-label="Search issues"
+                placeholder="Search by key or title…"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </>
+          ) : undefined
         }
       />
       <ImprovementLoop current={tab === 'issues' ? 'issues' : 'prevention'} />
 
       {tab === 'issues' ? (
         <>
+          <p className="text-style-caption mb-3">
+            What went wrong in the runs. {openCount} open, {listedIssues.length - openCount} resolved.
+          </p>
           <TagFilter tag={tag} onClear={clearTag} onOpenReport={openTag} />
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <Input
-              aria-label="Search issues"
-              placeholder="Search by key or title…"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              className="w-64"
-            />
-            <Button size="sm" variant="primary" onClick={() => onDialogChange({ kind: 'create' })}>
-              New issue
-            </Button>
-          </div>
           <IssueTable
             issues={listedIssues}
             searching={Boolean(query.trim())}
