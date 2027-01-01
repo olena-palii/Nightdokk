@@ -1,6 +1,7 @@
 import json
 from datetime import UTC, datetime
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -54,6 +55,7 @@ def test_the_reply_to_the_greeting_and_notices_are_skipped() -> None:
     notice = {"method": "account/rateLimits/updated", "params": {"rateLimits": None}}
     assert QUESTION.read_answer(json.dumps(greeting)) is None
     assert QUESTION.read_answer(json.dumps(notice)) is None
+    assert QUESTION.read_answer(json.dumps({"id": ASKED["id"]})) is None
 
 
 def test_windows_without_a_length_are_told_apart_by_their_place() -> None:
@@ -84,6 +86,12 @@ def test_an_account_without_limits_gives_an_empty_answer() -> None:
     refused = {"code": -32600, "message": "codex account authentication required"}
     assert QUESTION.read_answer(json.dumps({"id": ASKED["id"], "error": refused})) == ()
     assert QUESTION.read_answer(_answer({"primary": None, "secondary": None})) == ()
+
+
+def test_limits_that_could_not_be_read_are_a_failure_not_an_empty_answer() -> None:
+    failed = {"code": -32603, "message": "failed to fetch codex rate limits"}
+    with pytest.raises(RuntimeError, match="failed to fetch"):
+        QUESTION.read_answer(json.dumps({"id": ASKED["id"], "error": failed}))
 
 
 def test_the_question_starts_no_turn() -> None:
