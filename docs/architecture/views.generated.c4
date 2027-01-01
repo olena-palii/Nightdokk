@@ -563,15 +563,15 @@ views {
     }
     include nightdokk.server.features -> nightdokk.server.database with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.features -> nightdokk.server.api with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.features -> nightdokk.server.libraries.hono with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.tests -> nightdokk.server.start with {
       title 'imports'
@@ -583,7 +583,7 @@ views {
     }
     include nightdokk.server.tests -> nightdokk.server.features with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.tests -> nightdokk.server.services with {
       title 'imports'
@@ -890,18 +890,18 @@ views {
     }
     include nightdokk.server.features -> nightdokk.server.database with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.features -> nightdokk.server.api with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.features -> nightdokk.server.libraries.hono with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.features -> nightdokk.server.core with {
-      line dashed
+      line solid
     }
     exclude * -> * where kind is uses
     exclude * -> * where kind is implements
@@ -983,7 +983,7 @@ views {
     }
     include nightdokk.server.tests -> nightdokk.server.features with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.tests -> nightdokk.server.services with {
       title 'imports'
