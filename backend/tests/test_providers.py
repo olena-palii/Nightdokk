@@ -113,13 +113,13 @@ def test_claude_rejected_limit_with_reset() -> None:
     )
 
 
-def test_resume_commands_and_quota() -> None:
+def test_resume_commands() -> None:
     assert CLAUDE.build_command("-prompt", "abc", "autonomous") == (
         "/opt/bin/claude",
         "--print",
         "--dangerously-skip-permissions",
         "--disallowedTools",
-        "WebFetch,WebSearch",
+        "WebFetch,WebSearch,Monitor,ScheduleWakeup,CronCreate,Workflow",
         "--output-format",
         "stream-json",
         "--verbose",
@@ -159,7 +159,6 @@ def test_resume_commands_and_quota() -> None:
         "prompt", None, "autonomous"
     )
     for provider in (CLAUDE, CODEX, ANTIGRAVITY):
-        assert provider.fetch_quota() == []
         with pytest.raises(ValueError, match="Unsupported"):
             provider.build_command("prompt", None, "invalid")
 
@@ -172,12 +171,22 @@ def _contains(command: tuple[str, ...], *parts: str) -> bool:
     return any(command[i : i + len(parts)] == parts for i in range(len(command)))
 
 
+def _disallowed(claude: tuple[str, ...]) -> set[str]:
+    return set(claude[claude.index("--disallowedTools") + 1].split(","))
+
+
+@pytest.mark.parametrize("resume", [None, "abc"])
+def test_claude_gets_no_tool_that_works_on_after_its_answer(resume: str | None) -> None:
+    claude = CLAUDE.build_command("prompt", resume, "autonomous")
+    assert {"Monitor", "ScheduleWakeup", "CronCreate", "Workflow"} <= _disallowed(claude)
+
+
 @pytest.mark.parametrize("resume", [None, "abc"])
 def test_every_provider_gets_its_web_tools_turned_off(resume: str | None) -> None:
     claude = CLAUDE.build_command("prompt", resume, "autonomous")
     codex = CODEX.build_command("prompt", resume, "autonomous")
     agy = ANTIGRAVITY.build_command("prompt", resume, "autonomous")
-    assert _contains(claude, "--disallowedTools", "WebFetch,WebSearch")
+    assert {"WebFetch", "WebSearch"} <= _disallowed(claude)
     assert _contains(codex, "--config", 'web_search="disabled"')
     assert _contains(agy, "--add-dir", "/opt/nightdokk")
 
@@ -291,6 +300,11 @@ def test_claude_says_in_two_ways_that_it_is_signed_out(recording: str, message: 
     assert isinstance(signed_out, StopEvent)
     assert signed_out.stop is StopKind.SIGN_IN
     assert signed_out.message.startswith(message)
+
+
+def test_claude_says_why_it_could_not_start() -> None:
+    reason = "EEXIST: file already exists, mkdir '/tmp/claude-1000'"
+    assert parse_fixture(CLAUDE, "claude/failed-start.jsonl") == [ErrorEvent(reason)]
 
 
 def _claude_result(**fields: object) -> tuple[ProviderEvent, ...]:

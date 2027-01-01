@@ -6,9 +6,9 @@ from typing import Literal
 from pydantic import BaseModel
 
 from nightdokk.adapters.providers import TokenCount
+from nightdokk.adapters.providers.antigravity_limits import antigravity_limit_question
 from nightdokk.adapters.providers.lines import parse_line, warning_for
 from nightdokk.core.connection import ConnectionLostEvent
-from nightdokk.core.models import LimitWindow
 from nightdokk.core.ports import (
     CompletedEvent,
     EmptyFolder,
@@ -22,6 +22,7 @@ from nightdokk.core.ports import (
     ToolCallEvent,
     ToolResultEvent,
 )
+from nightdokk.core.provider_limits import LimitQuestion
 
 AGY_SETTINGS_DIR = "/opt/nightdokk"
 AGY_STATE = PurePosixPath("/home/agent/.gemini")
@@ -198,5 +199,5 @@ class AntigravityProvider:
             f"its web tools back on: {', '.join(found)}. Remove them from the branch to run agy."
         )
 
-    def fetch_quota(self) -> list[LimitWindow]:
-        return []
+    def limit_question(self) -> LimitQuestion:
+        return antigravity_limit_question(self._binary)

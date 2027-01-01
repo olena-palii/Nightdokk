@@ -3,9 +3,9 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from nightdokk.adapters.providers import TokenCount
+from nightdokk.adapters.providers.codex_limits import codex_limit_question
 from nightdokk.adapters.providers.lines import parse_line, warning_for
 from nightdokk.core.connection import ReconnectingEvent
-from nightdokk.core.models import LimitWindow
 from nightdokk.core.ports import (
     CompletedEvent,
     ErrorEvent,
@@ -17,6 +17,7 @@ from nightdokk.core.ports import (
     ToolCallEvent,
     ToolResultEvent,
 )
+from nightdokk.core.provider_limits import LimitQuestion
 
 _STDIN_NOTICE = "Reading additional input from stdin..."
 _RECONNECTING = "Reconnecting... "
@@ -122,5 +123,5 @@ class CodexProvider:
     def workspace_problem(self, workspace: Path) -> str | None:
         return None
 
-    def fetch_quota(self) -> list[LimitWindow]:
-        return []
+    def limit_question(self) -> LimitQuestion:
+        return codex_limit_question(self._binary)
