@@ -86,6 +86,15 @@ it('a page of another site reaches only what has no rule', async () => {
   );
 });
 
+it('a flood of headers does not hide the address behind the proxy', async () => {
+  const ask = await onThisComputer();
+  const flood = Object.fromEntries(Array.from({ length: 1100 }, (_, index) => [`h${String(index)}`, '']));
+  const put = (address: string) => ask('/api/remote-access', { method: 'PUT', headers: { ...flood, 'X-Forwarded-For': address } });
+
+  expect((await put('127.0.0.1')).status).toBe(200);
+  expect((await put('192.168.1.9')).status).toBe(403);
+});
+
 it('an endpoint without a decision does not start', () => {
   const added = newRoutes();
   added.get('/api/secrets/:name', (c) => c.text('secret'));

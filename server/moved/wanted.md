@@ -74,6 +74,16 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A form that ends in the middle** gets 400. Python takes the fields that arrived whole and drops the rest, so an upload could be missing without an error.
 - **A wrong method on a known path** gets 404 instead of 405, and a path with a slash at its end gets 404 instead of a redirect. `HEAD` on the path of a `GET` gets 200 instead of 405. The pages use none of them.
 
+## Other devices
+
+- **Each endpoint needs a decision** about who may ask for it, in `api/visitors.ts`. Without one the server does not start. Python lets every visitor use an endpoint without a rule. The decisions are those of Python.
+- **Every address in `X-Forwarded-For` has to be of this computer**, without a port, a bracket or an empty part. Python (uvicorn) judges the last address that is neither `127.0.0.1` nor `::1`, so a foreign one before `127.0.0.2` is not seen. Here such a request does not count as coming from this computer. `FORWARDED_ALLOW_IPS` of uvicorn, which nothing sets, is not read.
+- **A device that is removed loses its connection**, and an upload still on its way fails. An action whose request had arrived whole goes on to its end. In Python this holds only for work that runs in a thread, which is most of it. Python cancels other work at its next `await`. If nothing was sent yet, Python answers 500, and here the connection just ends.
+- **An open request ends when its 30 days are over, also if the computer slept meanwhile.** Python waits the time that was left at the start, and its clock stands still during the sleep.
+- **The visitor is checked before the body** of `PUT /api/remote-access`. Python answers 422 first if the body is not JSON.
+- **Requests that no browser sends** are read by Node and Hono: a path with `..` or `%2F`, a whole address as the path, an unknown method, an unusual or second name of the host, the same cookie or `Accept` twice, or a cookie with `%`. Some get another refusal, and a few work in only one of the two servers. Each still needs the exact host and a working link or cookie.
+- **An error in the gate** has our own text in the log, without the path, because it can hold a link. Its answer has the shared headers too. The warning about the list of devices ends with the reason instead of a traceback.
+
 ## Several computers
 
 - **An executor is found by `node_id`**, although there is only one.

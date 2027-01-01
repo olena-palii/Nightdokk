@@ -47,7 +47,7 @@ backend/src/nightdokk/features/remote_access/api.py | 4c3f5ba6ab9e | parts moved
   _connected_device | replaced by checkVisitor in server/src/api/visitors.ts
 backend/tests/properties/test_features_connected_devices_models.py | 39ea753f12dc | moved to server/src/features/connected-devices/models.property.test.ts
 backend/tests/properties/test_features_connected_devices_service.py | 222e124dafe7 | moved to server/src/features/connected-devices/registry.property.test.ts
-  TestLinksAndDevices | replaced by the test "a device gets in exactly until it is removed or expires, also after a restart and when a write fails" in server/src/features/connected-devices/registry.property.test.ts
+  TestLinksAndDevices | replaced by the tests "a device gets in exactly until it is removed or expires, also after a restart and when a write fails" and "the same holds for devices that are kept only in memory" in server/src/features/connected-devices/registry.property.test.ts
 backend/tests/test_device_gate.py | 5bf019be0758 | moved to server/src/features/device-gate/gate.test.ts
 backend/tests/test_remote_access_restart.py | bd4980aaf807 | parts moved to server/src/features/connected-devices/store.test.ts, server/src/features/device-gate/gate.test.ts
   test_the_database_holds_no_token_and_no_link

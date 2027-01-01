@@ -1,4 +1,6 @@
+import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, it } from 'vitest';
 import { Database } from '../../database/database.ts';
@@ -12,7 +14,8 @@ import { SqliteRemoteAccessStore } from './store.ts';
 const HOME = { host: '192.168.1.20', port: 5180 };
 
 function aComputer() {
-  const database = emptyDatabase();
+  const file = path.join(temporaryFolder(), 'test.db');
+  const database = emptyDatabase(file);
   const log = newLog();
   const store = new SqliteRemoteAccessStore(database, log);
   store.turnOn(HOME);
@@ -24,7 +27,7 @@ function aComputer() {
   };
   const registry = start();
   const connect = (name = 'iPad'): string => registry.redeem(registry.newLink(), name) ?? '';
-  return { database, log, store, clock, start, registry, connect };
+  return { file, database, log, store, clock, start, registry, connect };
 }
 
 const rows = (database: Database): number => database.all(sql`SELECT id FROM connected_devices`).length;
@@ -71,15 +74,17 @@ it('devices come back in the order they connected, with all that was saved', () 
 });
 
 it('the database holds no token and no link', () => {
-  const { database, registry, connect } = aComputer();
+  const { file, registry, connect, log } = aComputer();
   const token = connect();
   const code = registry.newLink();
-  const stored = JSON.stringify(database.all(sql`SELECT hex(token_digest) AS digest, id, name FROM connected_devices`)).toLowerCase();
-  const digestOf = (secret: string): string => createHash('sha256').update(secret).digest('hex');
+  const digestOf = (secret: string): Buffer => createHash('sha256').update(secret).digest();
 
-  expect(stored).toContain(digestOf(token));
-  for (const secret of [token, code]) expect(stored).not.toContain(secret.toLowerCase());
-  expect(stored).not.toContain(digestOf(code));
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- the test made this file
+  const stored = Buffer.concat([file, `${file}-wal`].map((each) => readFileSync(each)));
+
+  expect(stored.includes(digestOf(token))).toBe(true);
+  for (const secret of [token, code, digestOf(code), digestOf(code).toString('hex')]) expect(stored.includes(secret)).toBe(false);
+  for (const say of Object.values(log)) expect(say).not.toHaveBeenCalled();
 });
 
 it('the last use is saved at most every five minutes', () => {

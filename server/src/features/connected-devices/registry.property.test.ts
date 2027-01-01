@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { expect, it } from 'vitest';
 import { DAY_MS, newLog, pretendClock } from '../../test/devices.ts';
 import { emptyDatabase } from '../../test/storedSession.ts';
-import { DeviceRegistry, type DeviceStore } from './registry.ts';
+import { DeviceRegistry, type DeviceStore, type KnownDevice } from './registry.ts';
 import { SqliteRemoteAccessStore } from './store.ts';
 
 it('a made up secret opens nothing', () => {
@@ -46,7 +46,8 @@ function onAFullDisk(store: SqliteRemoteAccessStore) {
     dropExpired: (digests) => !disk.isFull && store.dropExpired(digests),
     noteSeen: (digest, at) => (disk.isFull ? undefined : store.noteSeen(digest, at)),
   };
-  return { disk, failing };
+  const turnOn = (): void => write(() => store.turnOn({ host: '192.168.1.20', port: 5180 }));
+  return { disk, failing, turnOn };
 }
 
 interface Action {
@@ -57,7 +58,7 @@ interface Action {
 
 const pick = fc.nat({ max: 5 });
 const action: fc.Arbitrary<Action> = fc.oneof(
-  fc.record({ kind: fc.constantFrom('link', 'remove all', 'restart', 'forget') }),
+  fc.record({ kind: fc.constantFrom('link', 'remove all', 'restart', 'new address') }),
   fc.record({ kind: fc.constantFrom('connect', 'remove'), pick }),
   fc.record({ kind: fc.constant('wait'), days: fc.integer({ min: 1, max: 40 }) }),
 );
@@ -65,27 +66,38 @@ const steps = fc.array(fc.record({ action, isDiskFull: fc.boolean() }), { maxLen
 
 class World {
   readonly clock = pretendClock();
-  readonly disk;
-  readonly #store;
+  readonly disk: { isFull: boolean };
+  readonly #store: DeviceStore | null;
+  readonly #turnOn: () => void;
   registry: DeviceRegistry;
   links: string[] = [];
   readonly used: string[] = [];
   readonly tokens: string[] = [];
   readonly allowed = new Map<string, number>();
 
-  constructor(store: SqliteRemoteAccessStore) {
-    store.turnOn({ host: '192.168.1.20', port: 5180 });
-    store.removeAll();
-    const { disk, failing } = onAFullDisk(store);
-    this.disk = disk;
-    this.#store = failing;
+  constructor(store: SqliteRemoteAccessStore | null) {
+    if (store === null) {
+      this.disk = { isFull: false };
+      this.#store = null;
+      this.#turnOn = () => undefined;
+    } else {
+      const { disk, failing, turnOn } = onAFullDisk(store);
+      turnOn();
+      this.disk = disk;
+      this.#store = failing;
+      this.#turnOn = turnOn;
+    }
     this.registry = this.started();
   }
 
   started(): DeviceRegistry {
-    const registry = new DeviceRegistry({ clock: this.clock, store: this.#store });
+    const registry = new DeviceRegistry({ clock: this.clock, ...(this.#store && { store: this.#store }) });
     registry.restore();
     return registry;
+  }
+
+  get isSaved(): boolean {
+    return this.#store !== null;
   }
 
   act({ kind, pick = 0, days = 0 }: Action): void {
@@ -95,16 +107,27 @@ class World {
       connect: () => this.#connect(this.links[pick % this.links.length]),
       remove: () => this.#remove([...this.allowed.keys()][pick % this.allowed.size]),
       'remove all': () => this.#removeAll(),
-      forget: () => {
-        this.registry.forgetLinks();
-        this.links = [];
-      },
+      'new address': () => this.#moveTo(),
       restart: () => {
         this.registry = this.started();
         this.links = [];
       },
     };
     acts[kind]?.();
+  }
+
+  #moveTo(): void {
+    const gone = this.#known();
+    this.#turnOn();
+    this.registry.forgetInMemory();
+    expect(gone.every(({ removed }) => removed.aborted)).toBe(true);
+    expect(this.registry.unusedLink()).toBeNull();
+    this.links = [];
+    this.allowed.clear();
+  }
+
+  #known(): KnownDevice[] {
+    return this.tokens.map((token) => this.registry.recognise(token)).filter((device) => device !== null);
   }
 
   #connect(code: string | undefined): void {
@@ -126,7 +149,7 @@ class World {
   }
 
   #removeAll(): void {
-    const gone = this.tokens.map((token) => this.registry.recognise(token)).filter((device) => device !== null);
+    const gone = this.#known();
     this.registry.removeAll();
     expect(gone.every(({ removed }) => removed.aborted)).toBe(true);
     this.allowed.clear();
@@ -139,12 +162,12 @@ class World {
   }
 }
 
-it('a device gets in exactly until it is removed or expires, also after a restart and when a write fails', () => {
-  const store = new SqliteRemoteAccessStore(emptyDatabase(), newLog());
+function tryEverything(newWorld: () => World): void {
   fc.assert(
     fc.property(steps, (wanted) => {
-      const world = new World(store);
+      const world = newWorld();
       for (const { action, isDiskFull } of wanted) {
+        if (action.kind === 'restart' && !world.isSaved) continue;
         world.disk.isFull = isDiskFull;
         try {
           world.act(action);
@@ -152,30 +175,20 @@ it('a device gets in exactly until it is removed or expires, also after a restar
           if (!(error instanceof DiskError)) throw error;
         }
         world.check(world.registry);
-        world.check(world.started());
+        if (world.isSaved) world.check(world.started());
         expect(world.links.every((code) => world.registry.linkWorks(code))).toBe(true);
         expect(world.used.some((code) => world.registry.linkWorks(code))).toBe(false);
+        expect(world.used.some((code) => world.registry.redeem(code, 'iPad') !== null)).toBe(false);
         expect([...world.links, ...world.used].some((code) => world.registry.recognise(code) !== null)).toBe(false);
         expect(world.tokens.some((token) => world.registry.linkWorks(token))).toBe(false);
       }
     }),
   );
-});
+}
 
-it('forgetting in memory lets every device and link go and leaves the database alone', () => {
+it('a device gets in exactly until it is removed or expires, also after a restart and when a write fails', () => {
   const store = new SqliteRemoteAccessStore(emptyDatabase(), newLog());
-  const world = new World(store);
-  world.act({ kind: 'link' });
-  world.act({ kind: 'link' });
-  world.act({ kind: 'connect' });
-  const [token = ''] = world.tokens;
-  const device = world.registry.recognise(token);
-
-  world.registry.forgetInMemory();
-
-  expect(device?.removed.aborted).toBe(true);
-  expect(world.registry.recognise(token)).toBeNull();
-  expect(world.registry.unusedLink()).toBeNull();
-  expect(world.links.map((code) => world.registry.linkWorks(code))).toEqual([false]);
-  expect(store.devices().size).toBe(1);
+  tryEverything(() => new World(store));
 });
+
+it('the same holds for devices that are kept only in memory', () => tryEverything(() => new World(null)));
