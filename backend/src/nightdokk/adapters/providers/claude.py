@@ -63,6 +63,8 @@ _SIGNED_OUT = ("Failed to authenticate", "Not logged in")
 _TOO_MANY_REQUESTS = 429
 _NO_CONNECTION = "connection_failed"
 _FINISHED = (None, "completed", "stop_hook_prevented")
+_WEB_TOOLS = ("WebFetch", "WebSearch")
+_TOOLS_THAT_OUTLIVE_THE_ANSWER = ("Monitor", "ScheduleWakeup", "CronCreate", "Workflow")
 _SILENT_BLOCKS = frozenset(
     {"text", "thinking", "redacted_thinking", "server_tool_use", "web_search_tool_result"}
 )
@@ -254,7 +256,7 @@ class ClaudeProvider:
             "--print",
             "--dangerously-skip-permissions",
             "--disallowedTools",
-            "WebFetch,WebSearch",
+            ",".join((*_WEB_TOOLS, *_TOOLS_THAT_OUTLIVE_THE_ANSWER)),
             "--output-format",
             "stream-json",
             "--verbose",
