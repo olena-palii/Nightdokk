@@ -56,10 +56,8 @@ from nightdokk.adapters.sqlite.usage import SqliteLimitRepository, SqliteTokenUs
 from nightdokk.adapters.update_command import NodeUpdateCommand
 from nightdokk.adapters.vcs import GitVcsAdapter
 from nightdokk.adapters.web_build import build_pages, newer_pages_for_devices, pages_of
-from nightdokk.adapters.yaml_loader import load_orchestrator_yaml
 from nightdokk.api.limits import build_limits_router
 from nightdokk.api.nodes import build_nodes_router
-from nightdokk.api.orchestrators import OrchestratorApi, build_orchestrators_router
 from nightdokk.api.projects import build_projects_router
 from nightdokk.api.queue import build_queue_router
 from nightdokk.api.routes import build_api_router, create_fastapi_app
@@ -83,7 +81,6 @@ from nightdokk.app.limit_reader import LimitReader, LimitSource
 from nightdokk.app.limits import LimitScheduler
 from nightdokk.app.node_gate import NodeGate
 from nightdokk.app.node_watch import Heartbeat, NodeWatch
-from nightdokk.app.orchestrator_requests import WorkflowRequests
 from nightdokk.app.orchestrator_runner import (
     OrchestratorRepositories,
     OrchestratorRunner,
@@ -245,7 +242,6 @@ def _compose(
             runs=SqliteOrchestratorRepository(db),
             snapshots=snapshots,
             projects=projects,
-            nodes=nodes,
         ),
         sessions=service,
         placement=Placement(node_id, MAX_WORKING_RUNS, gate),
@@ -287,13 +283,11 @@ def _compose(
     stored = RequestRepositories(projects, snapshots)
     requests = SessionRequests(service, stored, node_id, execution)
     catalog = CatalogService(nodes, limits)
-    workflows = WorkflowRequests(runner, load_orchestrator_yaml)
     routers = [
         build_api_router(HealthService(version=__version__, flags=flags)),
         build_projects_router(project_service),
-        build_orchestrators_router(OrchestratorApi(workflows, flags)),
         build_sessions_router(SessionApi(service, requests, runs)),
-        build_runs_router(runs, RunStarter(runner, projects, home), workflows),
+        build_runs_router(runs, RunStarter(runner, projects, home), runner),
         build_queue_router(lambda: () if node.down else runner.queue_holds),
         build_limits_router(catalog),
         build_sign_ins_router(service.sign_ins),

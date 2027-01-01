@@ -1,9 +1,8 @@
-from uuid import UUID
-
 from pydantic import ValidationError
 
-from nightdokk.core.orchestrator import OrchestratorSpec
+from nightdokk.core.models import OrchestratorRun
 from nightdokk.core.ports import SnapshotRepositoryPort
+from nightdokk.core.run_profile import WORK_STEP, RunProfile, parse_profile
 
 
 class ProfileUnreadableError(ValueError):
@@ -21,9 +20,9 @@ def _one_line(cause: LookupError | ValueError) -> str:
     )
 
 
-def read_profile(snapshots: SnapshotRepositoryPort, snapshot_id: UUID) -> OrchestratorSpec:
+def read_profile(snapshots: SnapshotRepositoryPort, run: OrchestratorRun) -> RunProfile:
     try:
-        snapshot = snapshots.get_snapshot(snapshot_id)
-        return OrchestratorSpec.model_validate_json(snapshot.payload_json)
+        snapshot = snapshots.get_snapshot(run.snapshot_id)
+        return parse_profile(snapshot.payload_json, run.current_step_id or WORK_STEP)
     except (LookupError, ValueError) as exc:
         raise ProfileUnreadableError(exc) from exc

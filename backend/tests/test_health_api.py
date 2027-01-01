@@ -34,4 +34,3 @@ def test_health_endpoint_returns_status_and_flags(tmp_path: Path) -> None:
     assert body["status"] == "ok"
     assert body["version"] == __version__
     assert body["flags"]["audio_notifications"] is False
-    assert body["flags"]["yaml_orchestrator"] is True
