@@ -8,7 +8,7 @@ from nightdokk.adapters.providers import TokenCount
 from nightdokk.adapters.providers.claude_limits import claude_limit_question
 from nightdokk.adapters.providers.lines import parse_line, tag, warning_for
 from nightdokk.core.connection import ConnectionLostEvent
-from nightdokk.core.models import StopKind
+from nightdokk.core.models import LimitWindowKind, StopKind
 from nightdokk.core.ports import (
     CompletedEvent,
     ErrorEvent,
@@ -98,9 +98,13 @@ class _Message(BaseModel):
     content: list[_Block] | str
 
 
+_WINDOWS: dict[str | None, LimitWindowKind] = {"five_hour": "5h", "seven_day": "7d"}
+
+
 class _RateLimitInfo(BaseModel):
     status: Literal["allowed", "allowed_warning", "rejected"]
     resetsAt: int | None = None
+    rateLimitType: str | None = None
 
 
 class _Line(BaseModel):
@@ -153,9 +157,10 @@ def _limit_events(line: str, info: _RateLimitInfo) -> tuple[ProviderEvent, ...]:
     if info.resetsAt is None:
         return (warning_for(line, "without resetsAt"),)
     try:
-        return (RateLimitEvent(datetime.fromtimestamp(info.resetsAt, UTC)),)
+        resets_at = datetime.fromtimestamp(info.resetsAt, UTC)
     except (OverflowError, OSError, ValueError):
         return (warning_for(line, "with an impossible resetsAt"),)
+    return (RateLimitEvent(resets_at, _WINDOWS.get(info.rateLimitType)),)
 
 
 def _results_closed(message: _Message | str | None) -> tuple[ProviderEvent, ...]:

@@ -428,7 +428,7 @@ A line a parser does not recognize, such as a new line type after a CLI update o
 
 Two numbers are kept strictly apart:
 
-- **The provider's 5h/7d limit** comes only from the provider. If it reports nothing, the UI says "unknown"; a percentage is never estimated from token counts. There are two sources: the answer of the provider's own program ([below](#asking-for-the-limits)), and a usage limit being hit, which sets the 5h window to 0%. The newer one is kept. An answer counts from the moment of the question, so a refusal during it is newer.
+- **The provider's 5h/7d limit** comes only from the provider. If it reports nothing, the UI says "unknown"; a percentage is never estimated from token counts. There are two sources: the answer of the provider's own program ([below](#asking-for-the-limits)), and a usage limit being hit, which sets the window that Claude names to 0%. If it names another limit, such as the week of a single model, the session waits for its reset, but no window is set. The newer one is kept. An answer counts from the moment of the question, so a refusal during it is newer.
 - **Token usage** is counted per session and model, for comparisons. Claude Code, Codex and Antigravity report what the whole conversation has used so far, after every turn that follows a reply, a resume or a retry too. Nightdokk records only what that total grew by. A CLI that was killed can report a lower total later, which records nothing until the total passes the highest one, so such a session can show less than it used. Codex and Antigravity keep one total for all models of a conversation, so what it grew by is recorded under the model of that turn.
 
 ### Asking for the limits
