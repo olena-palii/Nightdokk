@@ -4,6 +4,7 @@ import type { HonoRequest } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { Log } from '../core/log.ts';
 import { answerError, refuseInvalidInput } from './errors.ts';
+import { guardEndpoints } from './visitors.ts';
 
 const JSON_TYPE = /^application\/([\w.-]+\+)?json/i;
 
@@ -26,6 +27,7 @@ export function createApi({ startId, log, routes }: ApiParts): OpenAPIHono {
     await next();
     c.header('x-nightdokk-start', startId);
   });
+  guardEndpoints(app, routes);
   app.use(async (c, next) => {
     if (JSON_TYPE.test(c.req.header('content-type') ?? '')) await checkIsText(c.req);
     await next();
