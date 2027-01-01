@@ -258,7 +258,6 @@ _ENDING = (
     ConnectionLostEvent,
     ConversationLostEvent,
     ErrorEvent,
-    ConversationLostEvent,
 )
 
 
