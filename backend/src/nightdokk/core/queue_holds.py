@@ -7,6 +7,7 @@ from pydantic import AwareDatetime
 from nightdokk.core.models import DomainModel, LimitWindow, Session
 
 RESET_MARGIN = timedelta(minutes=1)
+NUMBERS_LAST = timedelta(hours=2)
 
 
 class QueueHold(DomainModel):
@@ -22,6 +23,11 @@ class QueueHold(DomainModel):
     provider: str | None = None
     message: str
     until: AwareDatetime | None = None
+
+
+class HeldReason(DomainModel):
+    kind: Literal["held"] = "held"
+    hold: QueueHold
 
 
 class RunQueue(DomainModel):
@@ -40,15 +46,18 @@ def _waits_to_continue(session: Session, now: datetime) -> bool:
     return bool(_limit_ends(session)) and paused is not None and paused.resume_at <= now
 
 
+def _is_used_up(window: LimitWindow, now: datetime) -> bool:
+    is_old = window.source == "provider_telemetry" and now - window.updated_at > NUMBERS_LAST
+    return window.remaining_pct == 0.0 and not is_old
+
+
 def limit_hold(
     provider: str, windows: Iterable[LimitWindow], sessions: Iterable[Session], now: datetime
 ) -> QueueHold | None:
     used_up = [
         window.resets_at
         for window in windows
-        if window.provider == provider
-        and window.remaining_pct == 0.0
-        and window.resets_at is not None
+        if window.provider == provider and _is_used_up(window, now) and window.resets_at is not None
     ]
     limited = [session for session in sessions if session.provider == provider]
     resets = [end for session in limited for end in _limit_ends(session)]

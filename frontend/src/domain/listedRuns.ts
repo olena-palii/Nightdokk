@@ -8,6 +8,7 @@ import {
   type ListedReason,
   type ListedRun,
   type ListedState,
+  type QueueProblem,
   type RunStageId,
 } from './orchestratorRuns';
 import { OWNER_MOVE_LABELS } from './ownerMove';
@@ -115,6 +116,19 @@ export function pausedStatus({ reason }: Pick<ListedRun, 'reason'>): ListedStatu
   };
 }
 
+const QUEUE_TEXTS: Partial<Record<QueueProblem, string>> = {
+  usage_limit: 'Waits for a usage limit to reset',
+  signed_out: 'The AI is signed out. Starts after you sign in',
+  overloaded: 'The AI is overloaded. Starts by itself',
+};
+
+function queuedStatus({ reason }: ListedRun): ListedStatus {
+  if (reason?.kind !== 'held') return { lead: null, text: 'Waits for a free place' };
+  const { kind, message, until } = reason.hold;
+  if (until !== null) return { lead: `Starts after ${formatMoment(new Date(until))}`, text: QUEUE_TEXTS[kind] ?? message };
+  return { lead: null, text: kind === 'usage_limit' ? 'Paused runs continue first' : (QUEUE_TEXTS[kind] ?? message) };
+}
+
 const stateOnly = ({ state }: ListedRun): ListedStatus => ({ lead: null, text: STATE_LABEL[state] });
 
 const workingStatus = (run: ListedRun): ListedStatus => ({
@@ -123,7 +137,7 @@ const workingStatus = (run: ListedRun): ListedStatus => ({
 });
 
 const STATUS_OF: Record<ListedState, (run: ListedRun) => ListedStatus> = {
-  queued: () => ({ lead: null, text: 'Waits for a free place' }),
+  queued: queuedStatus,
   provisioning: workingStatus,
   running: workingStatus,
   waiting_input: waitingStatus,

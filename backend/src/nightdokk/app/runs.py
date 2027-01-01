@@ -1,3 +1,4 @@
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -9,8 +10,16 @@ from nightdokk.core.ports import (
     TokenCounts,
     TokenUsageRepositoryPort,
 )
+from nightdokk.core.queue_holds import QueueHold
 from nightdokk.core.run_query import RunQuery
-from nightdokk.core.runs import SessionRun, WorkflowRun, add_counts, build_runs, without_node
+from nightdokk.core.runs import (
+    SessionRun,
+    WorkflowRun,
+    add_counts,
+    build_runs,
+    with_hold,
+    without_node,
+)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -32,13 +41,15 @@ class RunService:
         usage: TokenUsageRepositoryPort,
         node: NodeWatch,
     ) -> None:
+        self.held_runs: Callable[[], Mapping[UUID, QueueHold]] = dict
         self._node = node
         self._runs = runs
         self._sessions = sessions
         self._usage = usage
 
     def _build(self, records: RunRecords) -> list[SessionRun | WorkflowRun]:
-        runs = build_runs(records)
+        holds = self.held_runs()
+        runs = [with_hold(run, holds) for run in build_runs(records)]
         return [without_node(run) for run in runs] if self._node.down else runs
 
     def list_runs(self, query: RunQuery) -> list[SessionRun | WorkflowRun]:

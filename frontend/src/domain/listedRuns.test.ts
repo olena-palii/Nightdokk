@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { finishDay, listedSignal, listedStages, listedStatus, listedTab, listedTrouble, runsOnTab, secondsSoFar } from './listedRuns';
-import type { ListedReason, ListedRun } from './orchestratorRuns';
+import type { ListedReason, ListedRun, QueueProblem } from './orchestratorRuns';
 import type { RunStep } from './runDetails';
 
 const base: ListedRun = {
@@ -71,6 +71,25 @@ describe('the status of a listed run', () => {
     const text = 'The AI is overloaded. Continues by itself';
     expect(overloaded('2099-12-01T09:00:00Z')).toEqual({ lead: expect.stringMatching(/^Next try after 1 Dec/) as string, text });
     expect(overloaded('2020-12-01T09:00:00Z')).toEqual({ lead: null, text });
+  });
+});
+
+describe('a queued run', () => {
+  const status = (kind: QueueProblem, until: string | null = null) =>
+    listedStatus(run({ state: 'queued', reason: { kind: 'held', hold: { kind, message: 'Not enough space', until } } }));
+
+  it('says why it waits and until when', () => {
+    const limit = status('usage_limit', '2026-12-01T09:00:00Z');
+    expect(limit.lead).toMatch(/^Starts after 1 Dec/);
+    expect(limit.text).toBe('Waits for a usage limit to reset');
+    expect(status('usage_limit')).toEqual({ lead: null, text: 'Paused runs continue first' });
+    expect(status('overloaded').text).toBe('The AI is overloaded. Starts by itself');
+    expect(status('signed_out').text).toBe('The AI is signed out. Starts after you sign in');
+    expect(status('disk_full').text).toBe('Not enough space');
+  });
+
+  it('waits for a free place when nothing holds it', () => {
+    expect(listedStatus(run({ state: 'queued', reason: null })).text).toBe('Waits for a free place');
   });
 });
 
