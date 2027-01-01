@@ -60,6 +60,9 @@ export default tseslint.config(
     rules: { 'max-lines-per-function': ['error', { max: 100, skipBlankLines: true, skipComments: true }] },
   },
   { files: ['**/*.test.ts'], rules: { 'no-restricted-syntax': ['error', ...nodeRules, ...testRules] } },
-  { files: ['src/database/**/*.ts'], rules: { 'security/detect-non-literal-fs-filename': 'off' } },
+  {
+    files: ['src/database/**/*.ts', 'src/test/**/*.ts', 'src/app/{logFiles,savedLog,logArchive}{,.*}.ts'],
+    rules: { 'security/detect-non-literal-fs-filename': 'off' },
+  },
   prettier,
 );

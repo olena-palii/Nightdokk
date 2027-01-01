@@ -43,6 +43,8 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **One connection instead of several**, because the server has one thread. Only the check before the start and a backup open their own. After `close` no call that reads or writes works, while Python opens a new connection for work that still runs. So the stop (N1) closes the database last.
 - **After an error that ends the whole transaction**, such as a full disk, every later call in the same transaction fails. Python would save what the code writes after it caught the error. No code does that today.
 - **The lock of the database is an open SQLite transaction** on `<database>.lock` instead of `flock`, which Node does not have. A start waits for it for half a second, because two starts at the same moment could otherwise refuse each other.
+- **Compacting the database waits for a running backup**, and a backup for compacting. Python runs both at once if the owner switches backups on at that moment, and the compacting fails if the backup takes longer than 5 seconds. Here those 5 seconds would block the whole server.
+- **The reason in "The backup folder could not be written"** has the words of Node instead of Python, such as `EEXIST: file already exists`.
 
 ## The executor
 
@@ -58,6 +60,13 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **The disk of the server has its own check for free space.** The check of the node no longer covers it.
 - **Half a line at the end of a saved log is removed** when the log is opened or archived, also one that another container wrote. Order: cut the line, flush the file, then remove the marker.
 - **The folder of the log is flushed** after the marker is renamed and before the line is written, and when the first line creates the log. Without this and the line above, a power cut can damage the log. Both are in [python-mistakes.md](./python-mistakes.md).
+- **A log that has a marker is flushed when it is opened.** A line can be written whole while its flush failed or the server stopped before it. The next reader finds that line and the database moves past it, so without the flush a power cut could lose a saved line.
+- **The folder is flushed after the archive gets its name and before the log is deleted.** Without it, a power cut could leave neither of them.
+- **`archive_stream` always keeps an archive that is there.** Python has a second way that replaces it, which only tests use.
+- **The markers of Python are not read**, neither those with two numbers nor those with four. The logs of the new server start empty, and the marker is JSON now.
+- **The text of an error of the disk** is the one of Node, such as `ENOSPC: no space left on device, write`. Python writes `[Errno 28] No space left on device`. It can appear in the error of a session.
+- **The first line creates the folder and an empty log before the marker**, so that one flush of the folder covers the log and its marker. After a stop before the first line is written, the archive holds an empty log, where Python makes none.
+- **A `SavedLog` refuses a line until it is opened, and again after a failed write.** Python allows both, but no code does it. The model needs the log to be opened again.
 
 ## HTTP
 

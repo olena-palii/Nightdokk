@@ -6,6 +6,7 @@ The move carries these over as they are, so that a difference always means a mis
 |---|---|---|
 | Half a line at the end of a saved log stays when another container wrote it, and when the log is archived | `SavedLog.open`, `LogArchive.compress` | done right in E8 |
 | The folder is not flushed after the marker is renamed, nor when the first line creates the log | `SavedLog._announce`, `SavedLog.append` | done right in E8 |
+| If the server stops after the archive of a log has its name and before the log is deleted, both stay. Every later start logs "stays uncompressed", because an existing archive is never replaced. Nothing is lost, and the retention deletes both | `archive_stream` with `keep_existing`, called by `LogArchive.compress` | kept |
 | The error says "failure must only be set when the run failed", but a cancelled run may have one too | `OrchestratorRun` | kept |
 | The Git remote `C:\repo` gives the host `c` | `remote_host` | kept |
 | A Git remote with a line break after `https:` gives the host `https` | `remote_host` | kept |
@@ -16,3 +17,6 @@ The move carries these over as they are, so that a difference always means a mis
 | A byte order mark before `# comment` in the first line of the list of forbidden phrases makes that line a phrase | `parse_phrases` | kept |
 | If the path to the list of forbidden phrases leads to a folder, everything is allowed without a warning | `ForbiddenPhrases.load` | kept |
 | The forbidden phrase `straße` does not find `STRASSE` | `ForbiddenPhrases.mentions` | kept |
+| Backups are sorted by the date in their name. If the clock was wrong and seven daily or four weekly copies have a later date, a new copy is deleted as soon as it is made | `RetentionService._rotate` | kept |
+| If the server is killed while it makes a backup, the folder with the unfinished copy stays in `backups` for ever | `RetentionService._rotate` | kept |
+| A backup that already has the name of today or of this week is not checked again. If that file is empty or damaged, no new copy is made and the backup counts as good | `RetentionService._rotate` | kept |
