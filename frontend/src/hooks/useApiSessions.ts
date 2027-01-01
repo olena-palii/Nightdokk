@@ -25,7 +25,7 @@ async function loadSessions(signal: AbortSignal): Promise<readonly ListedSession
       question: run?.question ?? null,
       tags: run?.tags ?? [],
       usage: run?.usage ?? null,
-      step: step && { runId: step.run_id, name: step.step_id },
+      step: step && { runId: step.run_id },
       started_at: session.started_at,
       finished_at: session.finished_at,
       updated_at: session.updated_at,

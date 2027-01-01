@@ -1,14 +1,28 @@
 import { formatMoment } from './format';
-import { RUN_STAGE_LABELS, RUN_STAGES, STATE_LABEL, type ListedReason, type ListedRun, type ListedState } from './orchestratorRuns';
+import {
+  READY_LABEL,
+  RUN_STAGE_LABELS,
+  RUN_STAGES,
+  SKIPPED_STAGE_NOTES,
+  STATE_LABEL,
+  type ListedReason,
+  type ListedRun,
+  type ListedState,
+  type RunStageId,
+} from './orchestratorRuns';
 import { OWNER_MOVE_LABELS } from './ownerMove';
 import type { RunStep } from './runDetails';
 import type { AgentTab } from './route';
 import type { RunTrouble } from './runTrouble';
 import { STAGE_STATES, type StageBoxState } from './stages';
 
-export type ListedTab = Exclude<AgentTab, 'ready'>;
+type Standing = Pick<ListedRun, 'state'> & Partial<Pick<ListedRun, 'approval'>>;
 
-export function listedTab({ state }: Pick<ListedRun, 'state'>): ListedTab {
+export const isReadyForYou = ({ state, approval }: Standing) => state === 'waiting_input' && Boolean(approval);
+
+export function listedTab(run: Standing): AgentTab {
+  const { state } = run;
+  if (isReadyForYou(run)) return 'ready';
   if (state === 'waiting_input' || state === 'failed') return 'requests';
   return state === 'completed' || state === 'cancelled' ? 'done' : 'orchestrators';
 }
@@ -30,29 +44,36 @@ const finishedAt = (run: ListedRun) => run.finished_at ?? run.updated_at;
 const STATE_RANK: Partial<Record<ListedRun['state'], number>> = { failed: 0, waiting_input: 1 };
 export const rank = (run: Pick<ListedRun, 'state'>) => STATE_RANK[run.state] ?? 2;
 
-export function runsOnTab(runs: readonly ListedRun[], tab: ListedTab, term = ''): ListedRun[] {
+export function runsOnTab(runs: readonly ListedRun[], tab: AgentTab, term = ''): ListedRun[] {
   const matches = (run: ListedRun) =>
-    [branchOf(run), run.title, STATE_LABEL[shownState(run)]].some((value) => value.toLowerCase().includes(term));
+    [branchOf(run), run.title, listedSignal(run).label].some((value) => value.toLowerCase().includes(term));
   const listed = runs.filter((run) => listedTab(run) === tab && matches(run));
   if (tab === 'done') return listed.sort((a, b) => latestFirst(finishedAt(a), finishedAt(b)));
   return listed.sort((a, b) => rank(a) - rank(b) || latestFirst(a.updated_at, b.updated_at));
 }
 
-export function listedSignal(run: Pick<ListedRun, 'state' | 'reason'>): { state: StageBoxState; label: string } {
+export function listedSignal(run: Standing & Pick<ListedRun, 'reason'>): { state: StageBoxState; label: string } {
+  if (isReadyForYou(run)) return { state: 'review_ready', label: READY_LABEL };
   const state = shownState(run);
   return { state: state === 'completed' ? 'done' : STAGE_STATES[state].state, label: STATE_LABEL[state] };
 }
 
-export function listedStages(run: Pick<ListedRun, 'stage' | 'state' | 'reason'>) {
+const isSkipped = (run: Pick<ListedRun, 'skipped_stages'>, id: RunStageId) => run.skipped_stages.includes(id);
+
+function passedStage(run: Pick<ListedRun, 'skipped_stages'>, id: RunStageId): { state: StageBoxState; note?: string } {
+  return isSkipped(run, id) ? { state: 'skipped', note: SKIPPED_STAGE_NOTES[id] } : { state: 'done' };
+}
+
+export function listedStages(run: Pick<ListedRun, 'stage' | 'skipped_stages' | 'state' | 'reason' | 'approval'>) {
   const current = RUN_STAGES.indexOf(run.stage);
-  const here: StageBoxState = run.state === 'completed' ? 'not_started' : listedSignal(run).state;
+  const here: StageBoxState = run.state === 'completed' && run.stage !== 'review' ? 'not_started' : listedSignal(run).state;
   return RUN_STAGES.map((id, index) => {
-    const state: StageBoxState = index < current ? 'done' : index === current ? here : 'not_started';
-    return { id, ...RUN_STAGE_LABELS[id], state, attempt: 1 };
+    const standing = index < current ? passedStage(run, id) : { state: index === current ? here : ('not_started' as const) };
+    return { id, ...RUN_STAGE_LABELS[id], ...standing, attempt: 1 };
   });
 }
 
-const STEP_FAILURES = {
+const WORK_FAILURES = {
   step_failed: () => 'failed',
   retries_exhausted: () => 'failed after its retries',
   rounds_exhausted: ({ cause, rounds }: Extract<ListedReason, { kind: 'rounds_exhausted' }>) =>
@@ -64,8 +85,8 @@ const STEP_FAILURES = {
 function failureText(reason: ListedReason | null): string {
   if (reason?.kind === 'profile_unreadable') return `The stored profile of the run could not be read: ${reason.error}`;
   if (reason !== null && 'step_id' in reason) {
-    const say = STEP_FAILURES[reason.kind] as (reason: ListedReason) => string;
-    return `Step ${reason.step_id} ${say(reason)}`;
+    const say = WORK_FAILURES[reason.kind] as (reason: ListedReason) => string;
+    return `The work ${say(reason)}`;
   }
   return (reason?.kind === 'session_failed' && reason.error) || STATE_LABEL.failed;
 }
@@ -75,9 +96,9 @@ export interface ListedStatus {
   text: string;
 }
 
-function waitingStatus({ question, current_step_id: step }: ListedRun): ListedStatus {
+function waitingStatus({ question }: ListedRun): ListedStatus {
   if (question) return { lead: OWNER_MOVE_LABELS.question, text: question.prompt };
-  return { lead: OWNER_MOVE_LABELS.review, text: `${step === null ? 'The run' : `Step ${step}`} waits for your approval` };
+  return { lead: OWNER_MOVE_LABELS.review, text: READY_LABEL };
 }
 
 export function pausedStatus({ reason }: Pick<ListedRun, 'reason'>): ListedStatus {
@@ -92,7 +113,7 @@ const stateOnly = ({ state }: ListedRun): ListedStatus => ({ lead: null, text: S
 
 const workingStatus = (run: ListedRun): ListedStatus => ({
   lead: RUN_STAGE_LABELS[run.stage].label,
-  text: run.current_step_id === null ? '' : `Step ${run.current_step_id}`,
+  text: STATE_LABEL[run.state],
 });
 
 const STATUS_OF: Record<ListedState, (run: ListedRun) => ListedStatus> = {
@@ -119,6 +140,8 @@ export function listedStatus(run: ListedRun): ListedStatus {
   return heldUp === undefined ? STATUS_OF[run.state](run) : { lead: null, text: heldUp };
 }
 
+export const workLabel = (steps: readonly RunStep[], index: number) => (steps.length > 1 ? `Work ${String(index + 1)}` : 'Work');
+
 function stoppedText({ steps, reason }: { steps: readonly RunStep[]; reason: ListedReason | null }): string {
   const text = failureText(reason);
   const ofStep = reason?.kind === 'step_failed' || reason?.kind === 'retries_exhausted' ? reason.step_id : null;
@@ -130,7 +153,11 @@ export function listedTrouble(run: ListedRun, steps: readonly RunStep[]): RunTro
   if (run.state === 'failed') return { tone: 'danger', text: stoppedText({ steps, reason: run.reason }) };
   const { lead, text } = listedStatus(run);
   if (shownState(run) === 'paused_limit') return { tone: 'quiet', text: lead === null ? text : `${text}. ${lead}` };
-  return run.state === 'waiting_input' ? { tone: 'attention', text } : null;
+  return run.state === 'waiting_input' && !isReadyForYou(run) ? { tone: 'attention', text } : null;
+}
+
+export function skippedNotes(run: Pick<ListedRun, 'skipped_stages'>): string {
+  return run.skipped_stages.flatMap((id) => SKIPPED_STAGE_NOTES[id] ?? []).join('. ');
 }
 
 export function secondsSoFar({ started_at, finished_at }: Pick<ListedRun, 'started_at' | 'finished_at'>, now: number): number | null {

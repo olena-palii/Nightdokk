@@ -1,4 +1,4 @@
-import type { ListedRun, OpenQuestion } from './orchestratorRuns';
+import { READY_LABEL, type ListedRun, type OpenQuestion } from './orchestratorRuns';
 import { formatRoute } from './route';
 import { sessionAddress } from './sessionAddress';
 
@@ -20,7 +20,7 @@ const questionKey = ({ session_id, id }: OpenQuestion) => `question/${session_id
 function waitingRun({ id, title, question, approval }: ListedRun): WaitingItem[] {
   const address = formatRoute({ page: 'run', runId: id, tab: question ? 'chat' : null });
   if (question) return [{ key: questionKey(question), title, text: question.prompt, address }];
-  return approval ? [{ key: `approval/${id}/${approval.session_id}`, title, text: 'Waits for your approval', address }] : [];
+  return approval ? [{ key: `approval/${id}/${approval.session_id}`, title, text: READY_LABEL, address }] : [];
 }
 
 export function waitingItems(runs: readonly ListedRun[], sessions: readonly AskingSession[]): WaitingItem[] {
