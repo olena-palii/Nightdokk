@@ -8,14 +8,15 @@ The TypeScript server differs from the Python one in these points, and a review 
 - **Half of a surrogate pair** in JSON is accepted, for Python it is not JSON. `JSON.parse` takes it, and no agent prints it.
 - **A byte order mark before a line** of an agent gives a warning with the real shape of the line instead of `non_json`, because `trim()` removes the mark.
 - **The character `\x1c`** at the end of a line stays, because `trim()` does not remove it.
+- **The value of a `NIGHTDOKK_FF_` flag** is cut with `trim()` too. It keeps `\x1c` to `\x1f` and `\x85`, which Python removes, and removes a byte order mark, which Python keeps. Nobody writes these characters into a flag.
 - **`NaN` in JSON** is refused, because it is not JSON.
 - **Whole numbers over 2^53** are refused as a count, because JavaScript would round them.
 - **`\d` in a regular expression** means only 0 to 9, not the digits of other scripts.
 - **Ids** are accepted only as 8-4-4-4-12 characters with hyphens, in small or capital letters. Python also takes them without hyphens or in braces. No page writes them so.
 - **Times** have milliseconds, Python has microseconds. Nothing may depend on two events having different times: order by id. `Time` takes only the form with `T`, seconds, a zone and `:` in its offset. Python also takes a space, small letters, `+0000`, a comma or seconds since 1970. What an agent prints in another form, its parser turns into a date first and then calls `timeOf`.
 - **The text of an error about wrong data** comes from Zod, not from Pydantic. Our own rules in it, such as `stop must be the latest stop`, keep their words, and all broken rules are named, not only the first.
-- **The name in "No provider is configured as"** is printed as it is, in single quotes. Python changes the quotes for a name with a quote in it, and escapes a backslash or a line break. The API cannot send such a name.
-
+- **A name or value inside an error** is printed as it is, in single quotes. Python changes the quotes for a text with a quote in it, and escapes a backslash or a line break. This holds for the provider in "No provider is configured as", the value in "Invalid boolean value for feature flag", and the step in "The workflow has no step" and "is followed by another step". Only a person reads these texts.
+- **The address of a Git remote with `[` or `]` between `://` and the path** gives no host for the network policy, also when the bracket is in the user name. Python gives one only if the host starts with `v`, hex digits and a dot, as in `https://[v1.abc]/r` or `https://u[]@v1.example.com/r`. A bracket in a user name has to be written as `%5B` or `%5D` anyway. An IPv6 address gives no host in both.
 - **Two slashes at the start of a path** become one. Python keeps exactly two. They mean the same folder on macOS and Linux.
 - **`RunFacts`, `IssueFact` and `PullRequestReading`** have no rules of their own, because our code makes them. The messages of the executor check each commit, `merged_as` too, which pull request 360 adds to them.
 - **`TokenCounts`** refuses a number below 0 everywhere. In Python only the parsers do.
@@ -46,10 +47,17 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **Half a line at the end of a saved log is removed** when the log is opened or archived, also one that another container wrote. Order: cut the line, flush the file, then remove the marker.
 - **The folder of the log is flushed** after the marker is renamed and before the line is written, and when the first line creates the log. Without this and the line above, a power cut can damage the log. Both are in [python-mistakes.md](./python-mistakes.md).
 
+## HTTP
+
+- **Wrong input** is answered with 422 and a list with `type`, `loc`, `msg` and `input`, as in Python, but `type` and `msg` come from Zod, and there is no `ctx`. Only one part of the request is named (query, then path, then body), because the library stops at the first wrong one. The pages show only `msg`.
+- **A body that is not JSON** gets 400, and a JSON body sent as another type gets 415. Python answers 422 for both. Invalid UTF-8 in a JSON body gets 400 in both, and is never replaced by `�`. The pages and the commands in the README send JSON as JSON.
+- **A form that ends in the middle** gets 400. Python takes the fields that arrived whole and drops the rest, so an upload could be missing without an error.
+- **A wrong method on a known path** gets 404 instead of 405, and a path with a slash at its end gets 404 instead of a redirect. `HEAD` on the path of a `GET` gets 200 instead of 405. The pages use none of them.
+
 ## Several computers
 
 - **An executor is found by `node_id`**, although there is only one.
-- **The number of runs at once is asked for a node**, and the queue counts only the runs of that node. The answer stays 3.
+- **The number of runs at once is asked for a node**, and the queue counts only the runs of that node. The answer stays 3. The pace after an overload gets it as a parameter.
 - **"Recovered" and "down" belong to a node.** One computer that does not answer must not hold up the others.
 - **The recovery judges only sessions whose node has answered.** The others would fail as missing.
 - **No call hands over a path of the executor.** It names a session, a check or a project, and a name inside the folder. Four calls keep a path, because the owner chose or sees it: `setFolder`, `lookAt`, the list of worktrees with the `worktree` of `clone`, and the folder that `look` shows.

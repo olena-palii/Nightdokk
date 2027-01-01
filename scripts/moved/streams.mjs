@@ -13,7 +13,7 @@ const PLAN = [
   ],
   ['F4', 'api/(errors|routes)|api_schema', 'test_health_api'],
   ['N1', 'bootstrap|server|__main__|__init__', 'test_graceful_stop|test_server(_stop)?|test_instances|test_background'],
-  ['A', 'core/.*', 'properties/test_core_.*|test_session_rules|test_state_machine|test_flags|test_forbidden_phrases|test_egress_policy'],
+  ['A', 'core/.*', 'properties/test_core_.*|test_state_machine|test_flags|test_forbidden_phrases|test_egress_policy'],
   ['B', 'adapters/providers/.*', 'properties/test_adapters_providers_.*|test_providers|test_learned_reset'],
   [
     'C',

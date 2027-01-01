@@ -1,3 +1,4 @@
+import { INSTALLED_COMMITS } from '@/mocks/installedCommits';
 import { useMemo, useState } from 'react';
 import type { UpdatesStore } from '@/store/updates';
 
@@ -33,8 +34,17 @@ const VERSION: UpdatesStore['version'] = {
   },
 };
 
-export function useMockUpdates(): UpdatesStore {
-  const [version, setVersion] = useState(VERSION);
+function withoutLastUpdate(version: UpdatesStore['version']): UpdatesStore['version'] {
+  if (version.status !== 'ready') return version;
+  const { value } = version;
+  const missing = [...value.missing, ...INSTALLED_COMMITS];
+  const before = { commit: '4b1f0a7c9d2e6f8a1b3c5d7e9f0a2b4c6d8e0f1a', short_commit: '4b1f0a7' };
+  return { ...version, value: { ...value, ...before, behind: missing.length, missing } };
+}
+
+export function useMockUpdates(rolledBack: boolean): UpdatesStore {
+  const [checked, setVersion] = useState(VERSION);
+  const version = useMemo(() => (rolledBack ? withoutLastUpdate(checked) : checked), [checked, rolledBack]);
   return useMemo(
     () => ({
       version,

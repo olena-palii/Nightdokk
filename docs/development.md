@@ -65,7 +65,7 @@ Internal commands for running the mock UI server, individual services, linters, 
 - **Imports** are relative and name the file, such as `../core/clock.ts`. There is no `@/`. `import()` takes its path in plain quotes, because the checks read only those. Every code file ends in `.ts`, and what Node cannot run directly, such as enums and decorators, fails.
 - **Tests** are next to the code, in `*.test.ts`. On your computer Vitest uses at most 2 workers, in CI all it can.
 - **Unused code:** knip starts from the tests and from the shared types, because nothing else uses the server yet. Other code that no test reaches fails.
-- **A new package:** pick a version at least 7 days old and run `npm --prefix server install <package>@<version>`. `@hono/node-server` is installed but not used yet, so remove it from `ignoreDependencies` in `server/knip.json` with its first import.
+- **A new package:** pick a version at least 7 days old and run `npm --prefix server install <package>@<version>`. `@hono/node-server` and `@fastify/busboy` are installed but not used yet, so remove each from `ignoreDependencies` in `server/knip.json` with its first import.
 - **Labels:** the first feature adds `server/src/features/{feature}/**` to `features` in `projects-configs/nightdokk.yml`, and `npm run check:projects` fails until then. The first file in `server/src/database/` adds `server/src/database/**` to the area `data`, which no check asks for. A pattern that matches no file yet is refused.
 
 ### Shared types and interfaces
