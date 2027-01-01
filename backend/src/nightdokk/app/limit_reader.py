@@ -98,6 +98,9 @@ class LimitReader:
         asked = self._host.clock.now()
         self._asked_at[request.provider] = asked
         try:
+            readings = asker.ask_limits(request)
+            if len({reading.window_kind for reading in readings}) < len(readings):
+                raise RuntimeError(f"{request.provider} named one window twice: {readings}")
             windows = [
                 LimitWindow(
                     provider=request.provider,
@@ -108,7 +111,7 @@ class LimitReader:
                     source="provider_telemetry",
                     updated_at=asked,
                 )
-                for reading in asker.ask_limits(request)
+                for reading in readings
             ]
             self._stores.limits.replace_telemetry(request.provider, asked, windows)
         except Exception:

@@ -81,3 +81,11 @@ def test_the_question_starts_no_turn_and_loads_no_settings_of_an_agent() -> None
     sources = QUESTION.command.index("--setting-sources")
     assert QUESTION.command[sources + 1] == ""
     assert "--strict-mcp-config" in QUESTION.command
+
+
+@pytest.mark.parametrize(
+    "window",
+    [{"utilization": "10"}, {"utilization": True}, {"utilization": 10, "resets_at": 1_784_000_000}],
+)
+def test_a_window_that_looks_different_is_no_answer(window: dict[str, object]) -> None:
+    assert QUESTION.read_answer(_answer({"five_hour": window})) is None
