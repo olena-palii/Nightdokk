@@ -7,11 +7,13 @@ from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.runs import SqliteRunRepository
 from nightdokk.app.limits import LimitScheduler
 from nightdokk.core.models import OrchestratorRunState, Session
+from nightdokk.core.ports import ContainerSpec
 from nightdokk.core.runs import build_runs
 from nightdokk.core.start_pace import OverloadedReason
 from support import Lifecycle, younger
 from test_orchestrator_runner import runner_api
 from test_queue_holds import NOW, OTHER, Line, use_up
+from test_sign_ins import update_agent_starts
 
 __all__ = ["runner_api"]
 
@@ -79,6 +81,16 @@ def test_an_agent_that_worked_before_the_overload_counts_as_starting_again(
     assert len(line.running()) == 2
 
 
+def test_agents_that_work_during_the_update_do_not_count_as_starting(line: Overloads) -> None:
+    *at_work, refused = line.working
+    line.work(*at_work)
+    update_agent_starts(line.database)
+    line.overload(refused)
+    line.after(minutes=2)
+
+    assert line.running() == line.working
+
+
 def test_each_later_overload_takes_one_more_place_but_never_the_last(line: Overloads) -> None:
     line.overload(*line.working)
     for _ in range(3):
@@ -118,6 +130,54 @@ def test_after_two_starts_that_work_all_places_start_at_once_again(line: Overloa
     line.after(seconds=1)
 
     assert line.running() == line.queued[:3]
+
+
+def test_an_old_agent_takes_no_place_after_every_place_is_back(line: Overloads) -> None:
+    first, second, old = line.working
+    line.work(old)
+    line.overload(first, second)
+    line.after(minutes=2)
+    line.work(first, second)
+    line.print(old, "id", "tool", "overloaded")
+    line.finish(first, second)
+    line.after(minutes=2)
+
+    assert line.running() == [old, *line.queued[:2]]
+
+
+def test_an_overload_just_before_the_agent_starts_keeps_the_paused_run_waiting(
+    line: Overloads, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paused, other, at_work = line.working
+    line.work(at_work)
+    line.overload(paused)
+    start = line.node.start_container
+
+    def start_late(spec: ContainerSpec) -> str:
+        line.overload(other)
+        return start(spec)
+
+    with monkeypatch.context() as meanwhile:
+        meanwhile.setattr(line.node, "start_container", start_late)
+        line.after(minutes=2)
+
+    session = line.session(paused)
+    assert session.state == "paused_limit"
+    assert session.recovery.problem is not None
+    assert session.recovery.problem.kind == "overloaded"
+    assert line.running() == [at_work]
+    line.after(minutes=2)
+    assert line.running() == line.working
+
+
+def test_an_overload_while_the_limit_is_known_to_be_used_up_takes_no_place(
+    line: Overloads,
+) -> None:
+    use_up(line, "codex", hours=3)
+    line.overload(*line.working)
+    line.after(hours=3, minutes=1)
+
+    assert line.running() == line.working
 
 
 def test_an_overloaded_session_tries_after_two_five_and_then_every_fifteen_minutes(

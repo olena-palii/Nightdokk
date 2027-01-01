@@ -44,7 +44,7 @@ class StartPace(DomainModel):
         return not self.is_pausing(now) and starting < max(1, MAX_WORKING_RUNS - self.fewer)
 
     def after_overload(self, agent: int, newest: int, now: datetime) -> "StartPace":
-        if self.fewer and agent <= self.lowered_at:
+        if agent <= self.lowered_at:
             return self.validated_copy(overloaded_at=now)
         fewer = min(self.fewer + 1, MAX_WORKING_RUNS - 1)
         return StartPace(fewer=fewer, lowered_at=newest, overloaded_at=now)

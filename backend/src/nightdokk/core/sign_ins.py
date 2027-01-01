@@ -61,6 +61,10 @@ class SignInRepositoryPort(Protocol):
         self, provider: str, session_id: UUID | None, now: Callable[[], datetime]
     ) -> StartAnswer: ...
 
+    def note_held_start(
+        self, session_id: UUID, provider: str, now: Callable[[], datetime]
+    ) -> StartAnswer: ...
+
 
 def shown_sign_in(events: Iterable[ProviderEvent]) -> bool | None:
     for event in events:

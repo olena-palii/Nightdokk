@@ -64,15 +64,18 @@ Claude reports an overload as a 429 without a reset or as a 529. Before, a 429 h
 - **The session waits** 2 minutes, then 5, then 15 minutes after each refusal in a row. It never fails because of an overload. When an agent makes progress, the count starts again.
 - **For 2 minutes** no queued run and no paused session of the provider starts.
 - **After that fewer start at once.** An agent counts as starting until it has made a tool call, asked a question or finished its answer. Usually up to 3 may start at once. After an overload it is 2, after the next one 1, and never 0. An agent that works does not count any more, so long work never holds up the others.
-- **Agents that had started before the last overload** do not lower the number again, because they met the same one.
+- **Agents that had started before the last overload** do not lower the number again, because they met the same one. This stays so after every place is back.
+- **A refusal while the limit is known to be used up** is no overload. The work waits for the reset, and the number stays as it is.
 - **Two starts that work** raise the number by one, up to the usual one.
 - **Nightdokk asks for the limits at once.** If a limit turns out to be used up, the session waits for its reset instead.
+
+Preparing an agent takes a while, and an overload can come during that time. So a paused session asks once more in the transaction that gives its agent a number. If it is refused, it stays paused.
 
 The start of a single session, your answer, and the next round of a run are never held, as with a sign-out.
 
 ### Guarantees
 
-1. No held work starts in the 2 minutes after an overload.
+1. No held work starts in the 2 minutes after an overload. The one exception is in "Limits".
 2. No held work starts while as many agents are starting as the overload leaves room for.
 3. At least one agent may start when the 2 minutes are over, so nothing waits for ever.
 4. What an overload changed is still known after a restart.
@@ -85,6 +88,7 @@ The start of a single session, your answer, and the next round of a run are neve
 | The log reader saves a line with an overload | `note_output` in `app/sign_ins.py` | an agent meets an overload |
 | The log reader saves a line of an agent that works | `note_output` in `app/sign_ins.py` | the line and what it shows are saved |
 | A paused session continues | `_resume_with_connection` in `app/limits.py` | a waiting session may start |
+| The agent of a paused session is about to start | `note_start` in `app/sign_ins.py` | the paused session is refused and waits again |
 | The queue starts a run | `QueueRound.is_held` in `app/queue_gate.py` | a queued run may start |
 | A new run is created | `start` in `app/orchestrator_runner.py` | none: it always goes through the queue while the number is lowered |
 | A single session, a later round or an answer starts an agent | `launch` in `app/session_executor.py` | an agent that is not held starts |
@@ -95,7 +99,7 @@ An overload and the pause of its session are one write, and so are a line of wor
 
 ### Model
 
-`backend/models/sign_in_model.py` holds these steps too, because it is the same decision. One search starts with three places, three running agents, two queued runs, three overloads and a restart (107,844 states). Another one mixes two overloads with a sign-out. Every guarantee holds, and each of the eight new protections breaks one when it is switched off. One of them is the order of the two questions: a try after a sign-in may be given out only when the overload lets it start, or it blocks all others.
+`backend/models/sign_in_model.py` holds these steps too, because it is the same decision. One search starts with three places, three running agents, two queued runs, three overloads and a restart (110,840 states). Another one mixes two overloads with a sign-out. Every guarantee holds, and each of the ten new protections breaks one when it is switched off. One of them is the order of the two questions: a try after a sign-in may be given out only when the overload lets it start, or it blocks all others.
 
 The model leaves out the length of the pauses, because only their order matters.
 
@@ -103,5 +107,6 @@ The model leaves out the length of the pauses, because only their order matters.
 
 - Only Claude's overload is recognised.
 - A used-up limit that Claude reports without a reset, while its numbers cannot be read either, looks like an overload. The session then tries every 15 minutes until the reset.
+- An overload that comes while a queued run is being prepared does not stop that run. One agent then starts within the 2 minutes. If it is refused too, its session waits and goes on by itself.
 - A limit that is given back before its reset still holds the work until the first reset time.
 - An agent that starts and then thinks for minutes without a tool call counts as starting during that time.

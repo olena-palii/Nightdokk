@@ -41,6 +41,19 @@ class Agents:
         (self.folder / "codex").write_text(f"{value}\n", encoding="utf-8")
 
 
+def update_agent_starts(database: Database) -> None:
+    migrations = sorted(
+        path
+        for folder in migration_directories()
+        for name in ("*_provider_sign_ins.sql", "*_sign_in_tries.sql", "*_start_pace.sql")
+        for path in folder.glob(name)
+    )
+    with database.connect() as conn:
+        conn.executescript("DROP TABLE agent_starts; DROP TABLE provider_sign_ins;")
+        for migration in migrations:
+            conn.executescript(migration.read_text(encoding="utf-8"))
+
+
 @pytest.fixture
 def agents(lifecycle: Lifecycle, stored_session: tuple[Database, Session]) -> Agents:
     return Agents(lifecycle, stored_session)
@@ -247,20 +260,10 @@ def test_no_agent_starts_before_an_earlier_sign_in_is_saved(
 def test_agents_that_already_run_during_the_update_keep_their_order(
     agents: Agents, stored_session: tuple[Database, Session]
 ) -> None:
-    database = stored_session[0]
     newer, older = agents.start(), agents.start()
     agents.shows(newer, "wait")
     agents.service.reply(newer.id, open_question(agents.service, newer.id), "Go on")
-    migrations = sorted(
-        path
-        for folder in migration_directories()
-        for name in ("*_provider_sign_ins.sql", "*_sign_in_tries.sql", "*_start_pace.sql")
-        for path in folder.glob(name)
-    )
-    with database.connect() as conn:
-        conn.executescript("DROP TABLE agent_starts; DROP TABLE provider_sign_ins;")
-        for migration in migrations:
-            conn.executescript(migration.read_text(encoding="utf-8"))
+    update_agent_starts(stored_session[0])
 
     agents.shows(newer, "signed out")
     assert agents.shows(older, "progress").is_signed_out

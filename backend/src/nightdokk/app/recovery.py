@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
 from nightdokk.core.connection import ConnectionLostEvent, ReconnectingEvent
@@ -104,6 +104,19 @@ def _used_up_until(limits: LimitRepositoryPort, provider: str, now: datetime) ->
         and window.resets_at > now
     ]
     return max(known, default=None)
+
+
+def with_known_limits(
+    limits: LimitRepositoryPort, provider: str, events: Sequence[ProviderEvent], now: datetime
+) -> list[ProviderEvent]:
+    return [
+        replace(event, overloaded=False)
+        if isinstance(event, RateLimitEvent)
+        and event.overloaded
+        and _used_up_until(limits, provider, now) is not None
+        else event
+        for event in events
+    ]
 
 
 def _known_reset(

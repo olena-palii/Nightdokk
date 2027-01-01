@@ -105,6 +105,15 @@ class SqliteSignInRepository:
             )
             return StartAnswer.MAY_START if claimed.rowcount else StartAnswer.AFTER_THE_TRY
 
+    def note_held_start(
+        self, session_id: UUID, provider: str, now: Callable[[], datetime]
+    ) -> StartAnswer:
+        with self._database.write():
+            answer = self.answer_start(provider, session_id, now)
+            if answer == StartAnswer.MAY_START:
+                self.note_start(session_id, provider)
+            return answer
+
     def _overload_allows(
         self, conn: Connection, provider: str, session_id: UUID | None, now: datetime
     ) -> bool:

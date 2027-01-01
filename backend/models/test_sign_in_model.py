@@ -46,6 +46,8 @@ OVERLOAD_BROKEN_WITHOUT = {
     Protection.PAUSE: "held work started right after an overload",
     Protection.FEWER_STARTS: TOO_MANY,
     Protection.ONCE_A_BURST: "fewer agents may start than the overload asks for",
+    Protection.STAYS_KNOWN: "fewer agents may start than the overload asks for",
+    Protection.ASKED_AGAIN: "an agent started although an overload came before it",
     Protection.NEVER_ZERO: "no agent may start any more",
     Protection.MORE_AGAIN: "fewer agents may start than the overload asks for",
     Protection.PACE_STORED: TOO_MANY,
