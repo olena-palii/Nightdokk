@@ -458,7 +458,7 @@ The same thread reads each open pull request whose commit is on GitHub: every 30
 | `broken` | Every check ended, and none failed, but a check or a whole workflow never did its work: it was cancelled, ran out of time, or did not start. |
 | `passed` | Every check ended well, and there is no conflict. |
 
-The times count from the moment the commit was on GitHub and its pull request open, because its checks start then, and go on after a restart. When checks that had ended run again, or GitHub looks for conflicts again, they count from there. A later run of the same workflow counts instead of an earlier one while it works, and after that if it did every job that the earlier one did. A skipped job was not done. A read that fails keeps the last answer and is tried again after a minute. An answer belongs to one commit: a newer commit starts without one.
+The times count from the moment the commit was on GitHub and its pull request open, because its checks start then, and go on after a restart. When something new has to be waited for, such as a check that starts again or late, they count from there. A later run of the same workflow counts instead of an earlier one while it works, and after that if it did every job that had not passed in the earlier one. A skipped job was not done. A read that fails keeps the last answer and is tried again after a minute. An answer belongs to one commit: a newer commit starts without one.
 
 ## 7. Providers and limits
 

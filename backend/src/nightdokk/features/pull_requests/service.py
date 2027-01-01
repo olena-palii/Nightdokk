@@ -7,7 +7,7 @@ from threading import Event
 from uuid import UUID
 
 from nightdokk.core.ports import ClockPort, VcsError
-from nightdokk.core.pull_request_checks import PullRequestState, Verdict, judge, waits_since
+from nightdokk.core.pull_request_checks import PullRequestState, Verdict, Wait, judge_wait
 from nightdokk.core.pull_requests import (
     BranchPush,
     GitHubPort,
@@ -119,13 +119,9 @@ class PullRequests:
             self._read_at[published.run_id] = now + _TRY_AGAIN
             _logger.exception("The checks of run %s were not read", published.run_id)
         else:
-            since = waits_since(published.judgement, published.waiting_since, now)
-            judged = replace(
-                published,
-                judgement=judge(reading, published.commit, now - since),
-                waiting_since=since,
-                read_at=now,
-            )
+            wait = Wait(published.commit, published.waiting_since, published.judgement)
+            found, since = judge_wait(reading, wait, now)
+            judged = replace(published, judgement=found, waiting_since=since, read_at=now)
             self._repository.save_judgement(judged)
 
     def _remote(self, folder: Path) -> GitHubRepository:

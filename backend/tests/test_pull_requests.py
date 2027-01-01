@@ -328,8 +328,12 @@ def test_a_project_without_checks_keeps_its_answer(world: World) -> None:
     world.checks()
     world.tick()
     for _ in range(3):
-        world.after(minutes=15)
+        world.after(minutes=60)
         assert world.judged() == ("no_checks", "open", None)
+
+    world.checks(CheckOutcome.PENDING)
+    world.after(minutes=5)
+    assert world.judged() == ("waiting", "open", None)
 
 
 def test_the_answer_for_an_old_commit_does_not_count_for_the_new_one(world: World) -> None:
