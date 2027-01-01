@@ -112,6 +112,18 @@ it('a link to the database leads to the same lock', () => {
   first.close();
 });
 
+it('a link to a database that does not exist yet keeps the same lock once it exists', () => {
+  const folder = temporaryFolder();
+  const link = path.join(folder, 'link.db');
+  mkdirSync(path.join(folder, 'real'));
+  symlinkSync(path.join('real', 'nightdokk.db'), link);
+  const first = openDatabase(link);
+  expect(isLocked(link)).toBe(true);
+  expect(isLocked(path.join(folder, 'real', 'nightdokk.db'))).toBe(true);
+  expect(() => openDatabase(link)).toThrow('Another Nightdokk is already using');
+  first.close();
+});
+
 it('a moment in which another program looks at the lock does not refuse a start', { timeout: SLOW }, async () => {
   const file = newFile();
   openDatabase(file).close();

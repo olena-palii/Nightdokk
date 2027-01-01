@@ -31,6 +31,7 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **Migrations are numbered files in one folder**, listed in `migrations.ts`. Python has dates and a folder for each feature. With numbers, a gap or a number used twice fails a test.
 - **A file that is not empty and was not made by this server is refused.** The file and its `-wal` file stay unchanged. Python would add its tables to it.
 - **One connection instead of several**, because the server has one thread. Only the check before the start and a backup open their own. After `close` no call that reads or writes works, while Python opens a new connection for work that still runs. So the stop (N1) closes the database last.
+- **After an error that ends the whole transaction**, such as a full disk, every later call in the same transaction fails. Python would save what the code writes after it caught the error. No code does that today.
 - **The lock of the database is an open SQLite transaction** on `<database>.lock` instead of `flock`, which Node does not have. A start waits for it for half a second, because two starts at the same moment could otherwise refuse each other.
 
 ## The executor

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readlinkSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { backup, DatabaseSync, type SQLOutputValue, type StatementSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
@@ -133,7 +133,11 @@ export function readWithoutTrace(file: string, query: Sql): Row[] {
   }
 }
 
-export const realFile = (file: string): string => (existsSync(file) ? realpathSync(file) : file);
+export function realFile(file: string): string {
+  if (existsSync(file)) return realpathSync(file);
+  const isLink = lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink() ?? false;
+  return isLink ? realFile(path.resolve(realpathSync(path.dirname(file)), readlinkSync(file))) : file;
+}
 
 export const lockFile = (database: string): string => `${realFile(database)}.lock`;
 
