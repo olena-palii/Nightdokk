@@ -20,7 +20,7 @@ const SHOWN_ID = 8;
 export const shortId = (id: string) => id.slice(0, SHOWN_ID);
 
 export function shownState({ state, reason }: Pick<ListedRun, 'state' | 'reason'>): ListedState {
-  const stands = reason?.kind === 'node_unavailable' && listedTab({ state }) === 'orchestrators';
+  const stands = (reason?.kind === 'node_unavailable' || reason?.kind === 'no_connection') && listedTab({ state }) === 'orchestrators';
   return stands ? 'paused_limit' : state;
 }
 
@@ -110,6 +110,7 @@ const STATUS_OF: Record<ListedState, (run: ListedRun) => ListedStatus> = {
 export const HELD_UP: Partial<Record<ListedReason['kind'], string>> = {
   cancelling: 'The agent is being stopped',
   node_unavailable: 'Podman is not responding',
+  no_connection: 'Waiting for connection. Continues by itself',
 };
 
 export function listedStatus(run: ListedRun): ListedStatus {

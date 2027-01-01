@@ -7,8 +7,11 @@ from threading import Event
 
 from nightdokk.app.limits import LimitScheduler
 from nightdokk.app.node_watch import NodeWatch
+from nightdokk.app.sessions import SessionService
 from nightdokk.app.stopping import StoppingError
+from nightdokk.core.connection import ConnectionsPort
 from nightdokk.core.ports import ClockPort, NodeUnavailableError, SessionRepositoryPort
+from nightdokk.core.state_machine import SessionState
 
 _logger = logging.getLogger(__name__)
 _QUOTA_REFRESH = timedelta(minutes=1)
@@ -49,6 +52,21 @@ class KeepAwake:
         while not stopped.wait(1):
             _guarded(self.tick, "The computer could not be kept awake")
         self._hold(False)
+
+
+class KeepChecking:
+    def __init__(self, sessions: SessionService, connections: ConnectionsPort) -> None:
+        self._sessions = sessions
+        self._connections = connections
+
+    def tick(self) -> None:
+        running = self._sessions.list_sessions(state=SessionState.RUNNING)
+        waiting = self._sessions.list_resumable_sessions()
+        self._connections.check({session.provider for session in (*running, *waiting)})
+
+    def run(self, stopped: Event) -> None:
+        while not stopped.wait(1):
+            _guarded(self.tick, "The connections could not be checked")
 
 
 @dataclass(frozen=True)

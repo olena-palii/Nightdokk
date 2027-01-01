@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytest
 from hypothesis import settings
 
-from demo.fakes import FakeClock, FakeExecutionNode, FakeProvider
+from demo.fakes import FakeClock, FakeConnections, FakeExecutionNode, FakeProvider
 from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.usage import SqliteTokenUsageRepository
@@ -69,6 +69,7 @@ def lifecycle(
             clock=clock,
             storage=SessionStorage(workspaces, artifacts, 30, 64),
             spawn=Jobs(),
+            connections=FakeConnections(),
         ),
         providers={"codex": FakeProvider()},
         image="test-image",

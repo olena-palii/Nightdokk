@@ -18,6 +18,7 @@ const session = (id: string, title: string, fields: object = {}) =>
     cancelling: false,
     archiving: false,
     paused_limit: null,
+    recovery: { problem: null },
     orchestrator: null,
     started_at: '2026-12-05T10:00:00Z',
     finished_at: null,

@@ -97,7 +97,7 @@ class Gated:
         return self.run()["approval"]
 
     def approve(self, shown: object) -> Response:
-        return self.client.post(f"/api/orchestrators/{self.direct.run.id}/approve", json=shown)
+        return self.client.post(f"/api/runs/{self.direct.run.id}/approve", json=shown)
 
     def steps(self) -> list[str]:
         links = [s.orchestrator for s in self.direct.runs.step_sessions(self.direct.run.id)]

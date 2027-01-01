@@ -7,7 +7,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from demo.fakes import FakeClock, FakeExecutionNode, FakeProvider
+from demo.fakes import FakeClock, FakeConnection, FakeExecutionNode, FakeProvider
 from nightdokk.app.session_host import SessionStorage
 from nightdokk.bootstrap import DatabaseFiles, SessionRuntime, build_app
 from nightdokk.core.flags import FeatureFlags
@@ -17,14 +17,13 @@ from test_orchestrator_runner import approve_shown_step, wait_for
 IDENTITY = [GIT, "-c", "user.name=Test", "-c", "user.email=t@example.com"]
 
 
-def _build(
-    tmp_path: Path, repo: Path, execution: FakeExecutionNode, *, yaml_orchestrator: bool = False
-) -> TestClient:
+def _build(tmp_path: Path, repo: Path, execution: FakeExecutionNode) -> TestClient:
     app = build_app(
-        flags=FeatureFlags(yaml_orchestrator=yaml_orchestrator),
+        flags=FeatureFlags(yaml_orchestrator=False),
         database=DatabaseFiles(tmp_path / "dock.db"),
         git_binary=Path(GIT),
         runtime=SessionRuntime(
+            connection=FakeConnection(),
             execution=execution,
             providers={"claude": FakeProvider()},
             storage=SessionStorage(tmp_path / "sessions", tmp_path / "artifacts", 100, 4096),
@@ -107,7 +106,7 @@ def test_a_run_waits_for_approval_after_its_work_and_checks(
     tmp_path: Path, repo: Path, execution: FakeExecutionNode
 ) -> None:
     execution.check_exit_code = 0
-    with _build(tmp_path, repo, execution, yaml_orchestrator=True) as client:
+    with _build(tmp_path, repo, execution) as client:
         run_id = client.post("/api/runs", json={"task": "Do it"}).json()["id"]
         wait_for(client, run_id, "waiting_input")
         assert len(execution.checks) == 1
@@ -122,7 +121,7 @@ def test_a_failed_run_that_you_cancel_still_says_why_it_failed(
     tmp_path: Path, repo: Path, execution: FakeExecutionNode
 ) -> None:
     execution.lines = ["x" * 5000]
-    with _build(tmp_path, repo, execution, yaml_orchestrator=True) as client:
+    with _build(tmp_path, repo, execution) as client:
         run_id = client.post("/api/runs", json={"task": "Do it"}).json()["id"]
         wait_for(client, run_id, "failed")
         reason = client.get(f"/api/runs/{run_id}").json()["reason"]

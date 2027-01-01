@@ -17,13 +17,14 @@ Last checked against the code: 2026-12-22.
 | Problem | Where | Roadmap |
 |---|---|---|
 | Only Claude can ask a question or report a usage limit. A limit in Codex or Antigravity fails the run. | `adapters/providers/` | `codex-signals`, `antigravity-signals` |
+| When Antigravity loses its connection without noticing, it stays silent. Its session waits for the connection only after 20 minutes without output, because Antigravity gives no earlier sign. If the break lasted under 10 seconds, Nightdokk may not see it, and the session then stops as `stalled`. | `app/limits.py`, `app/connections.py` | – |
 | Nothing can pause a session, although the `paused_user` state exists. | `app/sessions.py` | `run-pause` |
 | Each workflow step, retries included, starts an agent without memory of earlier attempts. | `app/orchestrator_runner.py` | `stage-loops` |
 | The 5h/7d limits appear only after a limit is hit, because no provider reports its quota. | `fetch_quota` in `adapters/providers/` | `provider-quota` |
 | Nothing deletes old Claude conversations any more, also those of archived sessions, so the state volume of Claude keeps growing. No check looks at this volume by itself: `npm run doctor` only reports less than 5 GB free on the whole disk where Podman keeps it, and the 5 GB check before a session starts is for your disk, not the Podman machine's. | `containers/claude/managed-settings.json` | – |
 | Token totals are missing while a turn is running, and no price is stored. | `adapters/providers/` | `run-budget` |
 | `pr_url` is never set. | `core/models.py` | `pr-create` |
-| The Claude parser has no recording of a successful run, only of a signed-out one; the successful sample is written from the documented message shapes. | `backend/tests/fixtures/providers/claude/` | – |
+| The Claude parser has no recording of a successful run, only of ones that a hook stopped, that lost the connection or that were signed out; the successful sample is written from the documented message shapes. | `backend/tests/fixtures/providers/claude/` | – |
 | The session image pins Claude Code 2.1.346, where `opus` and `sonnet` still mean 5.5: 5.6 needs [2.1.354 or later](https://code.claude.com/docs/en/model-config). A family means the newest version that the pinned CLI knows, so each release needs a new pin. | `containers/Containerfile` | – |
 | Codex and Antigravity have no name for the newest version of a family and do not report the version that ran. Nightdokk passes them no model today. To pass a family, it would pick the highest version from `codex debug models` or `agy models` inside the container, and record what it passed. | `adapters/providers/` | – |
 | Tool events store only the tool's name. | `app/sessions.py` | `run-activity` |

@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 from yaml import safe_load
 
-from demo.fakes import FakeClock, FakeExecutionNode, FakeProvider
+from demo.fakes import FakeClock, FakeConnection, FakeExecutionNode, FakeProvider
 from nightdokk.adapters.sqlite.catalog import (
     SqliteNodeRepository,
     SqliteProjectRepository,
@@ -151,6 +151,7 @@ def runner_api(
         database=DatabaseFiles(path),
         git_binary=Path(GIT),
         runtime=SessionRuntime(
+            connection=FakeConnection(),
             execution=execution,
             providers={"codex": TestProvider()},
             storage=SessionStorage(tmp_path / "sessions", tmp_path / "artifacts", 100, 4096),
@@ -168,7 +169,7 @@ def runner_api(
 def wait_for(client: TestClient, run_id: str, expected: str) -> None:
     deadline = monotonic() + 30
     while monotonic() < deadline:
-        response = client.get(f"/api/orchestrators/{run_id}")
+        response = client.get(f"/api/runs/{run_id}")
         assert response.status_code == 200
         if response.json()["state"] == expected:
             return
@@ -188,7 +189,7 @@ def wait_for_fetches(client: TestClient) -> list[dict[str, Any]]:
 
 def approve_shown_step(client: TestClient, run_id: str) -> Response:
     shown = client.get(f"/api/runs/{run_id}").json()["approval"]
-    return client.post(f"/api/orchestrators/{run_id}/approve", json=shown)
+    return client.post(f"/api/runs/{run_id}/approve", json=shown)
 
 
 def test_approval_and_handoff_in_one_workspace(
