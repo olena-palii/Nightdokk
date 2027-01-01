@@ -305,6 +305,33 @@ def test_a_restart_goes_on_with_the_saved_times(world: World) -> None:
     assert world.judged() == ("no_checks", "open", None)
 
 
+def test_the_2_hours_count_from_the_start_of_the_newest_wait(world: World) -> None:
+    world.service.add(world.run.id, ONE)
+    world.checks(CheckOutcome.PASSED)
+    world.tick()
+    world.after(hours=3)
+
+    world.checks(CheckOutcome.PENDING)
+    world.after(minutes=5)
+    assert world.judged() == ("waiting", "open", None)
+    world.restart()
+    world.after(minutes=119)
+    assert world.judged() == ("waiting", "open", None)
+    world.after(minutes=1)
+    assert world.judged() == ("silent", "open", None)
+    world.after(minutes=5)
+    assert world.judged() == ("silent", "open", None)
+
+
+def test_a_project_without_checks_keeps_its_answer(world: World) -> None:
+    world.service.add(world.run.id, ONE)
+    world.checks()
+    world.tick()
+    for _ in range(3):
+        world.after(minutes=15)
+        assert world.judged() == ("no_checks", "open", None)
+
+
 def test_the_answer_for_an_old_commit_does_not_count_for_the_new_one(world: World) -> None:
     world.service.add(world.run.id, ONE)
     world.checks(CheckOutcome.PASSED)

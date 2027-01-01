@@ -23,6 +23,6 @@ class Published:
     number: int
     commit: str
     url: str
-    published_at: datetime
+    waiting_since: datetime
     judgement: Judgement | None
     read_at: datetime | None

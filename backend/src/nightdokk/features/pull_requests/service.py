@@ -1,13 +1,13 @@
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from pathlib import Path
 from threading import Event
 from uuid import UUID
 
 from nightdokk.core.ports import ClockPort, VcsError
-from nightdokk.core.pull_request_checks import PullRequestState, Verdict, judge
+from nightdokk.core.pull_request_checks import PullRequestState, Verdict, judge, waits_since
 from nightdokk.core.pull_requests import (
     BranchPush,
     GitHubPort,
@@ -43,7 +43,7 @@ def _key(publication: Publication) -> _Key:
 
 def _next_read(published: Published) -> datetime:
     if published.read_at is None or published.judgement is None:
-        return published.published_at
+        return published.waiting_since
     waits = published.judgement.verdict == Verdict.WAITING
     return published.read_at + (_READ_WAITING if waits else _READ_AGAIN)
 
@@ -119,8 +119,14 @@ class PullRequests:
             self._read_at[published.run_id] = now + _TRY_AGAIN
             _logger.exception("The checks of run %s were not read", published.run_id)
         else:
-            judgement = judge(reading, published.commit, now - published.published_at)
-            self._repository.save_judgement(published, judgement, now)
+            since = waits_since(published.judgement, published.waiting_since, now)
+            judged = replace(
+                published,
+                judgement=judge(reading, published.commit, now - since),
+                waiting_since=since,
+                read_at=now,
+            )
+            self._repository.save_judgement(judged)
 
     def _remote(self, folder: Path) -> GitHubRepository:
         remote = github_repository(self._remotes.remote_url(folder))
