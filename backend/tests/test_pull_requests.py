@@ -2,6 +2,7 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import timedelta
+from functools import partial
 from pathlib import Path
 from threading import Event
 from uuid import UUID, uuid4
@@ -12,17 +13,22 @@ from demo.fakes import NOW, FakeClock
 from fake_github import FakeGitHub
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.orchestrators import SqliteOrchestratorRepository
+from nightdokk.app.check_logs import read_check_log
 from nightdokk.core.models import OrchestratorRun, OrchestratorRunState, Session
 from nightdokk.core.ports import VcsError
 from nightdokk.core.pull_request_checks import CheckOutcome, CheckResult, PullRequestState
 from nightdokk.core.pull_requests import (
     BranchPush,
     IsStopped,
+    ProjectCopy,
     RemoteError,
     RemoteProblem,
+    Remotes,
 )
 from nightdokk.features.pull_requests.feature import build
-from nightdokk.features.pull_requests.service import PullRequests, Remotes
+from nightdokk.features.pull_requests.service import PullRequests
+from nightdokk.features.request_checks import feature as request_checks
+from nightdokk.features.request_checks.service import RequestChecks
 
 ONE, TWO = "a" * 40, "b" * 40
 GITHUB = "https://github.com/someone/project.git"
@@ -46,6 +52,12 @@ class FakePush:
         self.pushes.append(push)
         return True
 
+    def has_work(self, folder: Path, commit: str, base: str) -> bool:
+        raise AssertionError("Publishing does not ask for work")
+
+    def refresh(self, copy: ProjectCopy, is_stopped: IsStopped) -> None:
+        raise AssertionError("Publishing fetches no copy")
+
     def new_subjects(self, folder: Path, commit: str) -> list[str]:
         return ["tidy up", "feat(runs): open pull requests"]
 
@@ -54,21 +66,35 @@ class FakePush:
 class World:
     database: Database
     run: OrchestratorRun
+    folder: Path
     remote: str | None = GITHUB
     github: FakeGitHub = field(default_factory=FakeGitHub)
     git: FakePush = field(default_factory=FakePush)
     clock: FakeClock = field(default_factory=FakeClock)
     service: PullRequests = field(init=False)
+    reader: RequestChecks = field(init=False)
+    add: Callable[[str], None] = field(init=False)
 
     def __post_init__(self) -> None:
         self.restart()
 
-    def restart(self) -> None:
-        remotes = Remotes(self.github, self.git, lambda _: self.remote)
-        self.service = build(self.database, remotes, self.clock)
+    def restart(self, remote_url: Callable[[Path], str | None] | None = None) -> None:
+        remotes = Remotes(
+            self.github,
+            self.git,
+            self.git,
+            remote_url or (lambda _: self.remote),
+            self.folder / "projects",
+        )
+        built = build(self.database, remotes, self.clock)
+        artifacts = self.folder / "artifacts"
+        (self.reader,) = request_checks.build(self.database, remotes, artifacts, self.clock)
+        self.add = partial(built.requests.add, self.run.id)
+        (self.service,) = built.beside
 
     def tick(self) -> None:
         self.service.tick(lambda: False)
+        self.reader.tick(lambda: False)
 
     def later(self) -> None:
         self.clock.offset += timedelta(minutes=2)
@@ -133,18 +159,18 @@ def a_run(database: Database, session: Session, run_id: UUID) -> OrchestratorRun
 
 
 @pytest.fixture
-def world(stored_session: tuple[Database, Session]) -> World:
+def world(stored_session: tuple[Database, Session], tmp_path: Path) -> World:
     database, session = stored_session
-    return World(database, a_run(database, session, uuid4()))
+    return World(database, a_run(database, session, uuid4()), tmp_path)
 
 
 def test_a_handed_over_commit_gets_one_pull_request_and_the_next_one_goes_into_it(
     world: World,
 ) -> None:
-    world.service.add(world.run.id, ONE)
+    world.add(ONE)
     world.tick()
     assert world.row() == (ONE, 7, "open", None)
-    world.service.add(world.run.id, TWO)
+    world.add(TWO)
     world.later()
 
     assert world.row() == (TWO, 7, "open", None)
@@ -162,7 +188,7 @@ def test_a_lost_answer_and_a_restart_do_not_open_a_second_pull_request(
 ) -> None:
     lost = [call]
     world.github.loses_answer = lambda said: said in lost and not lost.remove(said)
-    world.service.add(world.run.id, ONE)
+    world.add(ONE)
     world.tick()
     world.restart()
     world.later()
@@ -183,7 +209,7 @@ def test_a_run_cancelled_before_its_result_was_saved_still_closes_it(world: Worl
         return False
 
     world.github.loses_answer = cancelled_meanwhile
-    world.service.add(world.run.id, ONE)
+    world.add(ONE)
     world.tick()
     world.tick()
 
@@ -191,7 +217,7 @@ def test_a_run_cancelled_before_its_result_was_saved_still_closes_it(world: Worl
 
 
 def test_a_cancelled_run_without_a_pull_request_opens_none(world: World) -> None:
-    world.service.add(world.run.id, ONE)
+    world.add(ONE)
     world.set_state(OrchestratorRunState.CANCELLED)
     world.tick()
 
@@ -203,10 +229,10 @@ def test_a_cancelled_run_without_a_pull_request_opens_none(world: World) -> None
 def test_a_pull_request_that_ended_on_github_gets_no_push_and_no_successor(
     world: World, ended: PullRequestState
 ) -> None:
-    world.service.add(world.run.id, ONE)
+    world.add(ONE)
     world.tick()
     world.github.end(7, ended)
-    world.service.add(world.run.id, TWO)
+    world.add(TWO)
     world.later()
 
     assert world.row() == (ONE, 7, ended, None)
@@ -216,7 +242,7 @@ def test_a_pull_request_that_ended_on_github_gets_no_push_and_no_successor(
 
 def test_a_problem_is_shown_and_tried_again_after_a_minute(world: World) -> None:
     world.git.problem = RemoteProblem.SIGNED_OUT
-    world.service.add(world.run.id, ONE)
+    world.add(ONE)
     world.tick()
     assert world.row() == (None, None, None, "signed_out")
 
@@ -229,7 +255,7 @@ def test_a_problem_is_shown_and_tried_again_after_a_minute(world: World) -> None
 
 def test_a_branch_with_a_foreign_commit_and_a_project_elsewhere_say_so(world: World) -> None:
     world.git.foreign = True
-    world.service.add(world.run.id, ONE)
+    world.add(ONE)
     world.tick()
     assert world.row() == (None, None, None, "branch_moved")
     assert world.states() == []
@@ -247,7 +273,7 @@ def test_a_stop_of_nightdokk_is_no_problem_of_the_run(world: World) -> None:
         return True
 
     world.github.fails_before = stop
-    world.service.add(world.run.id, ONE)
+    world.add(ONE)
     world.service.tick(stopped.is_set)
 
     assert world.row() == (None, None, None, None)
@@ -256,7 +282,7 @@ def test_a_stop_of_nightdokk_is_no_problem_of_the_run(world: World) -> None:
 def test_running_checks_are_read_every_30_seconds_and_finished_ones_every_5_minutes(
     world: World,
 ) -> None:
-    world.service.add(world.run.id, ONE)
+    world.add(ONE)
     world.checks(CheckOutcome.PASSED, CheckOutcome.PENDING)
     world.tick()
     assert world.judged() == ("waiting", "open", None)
@@ -275,7 +301,7 @@ def test_running_checks_are_read_every_30_seconds_and_finished_ones_every_5_minu
 
 
 def test_a_failed_read_keeps_the_last_answer_and_is_tried_again_in_a_minute(world: World) -> None:
-    world.service.add(world.run.id, ONE)
+    world.add(ONE)
     world.checks(CheckOutcome.PENDING)
     world.tick()
 
@@ -293,7 +319,7 @@ def test_a_failed_read_keeps_the_last_answer_and_is_tried_again_in_a_minute(worl
 
 
 def test_a_restart_goes_on_with_the_saved_times(world: World) -> None:
-    world.service.add(world.run.id, ONE)
+    world.add(ONE)
     world.checks()
     world.tick()
     world.after(minutes=14)
@@ -306,12 +332,12 @@ def test_a_restart_goes_on_with_the_saved_times(world: World) -> None:
 
 
 def test_the_answer_for_an_old_commit_does_not_count_for_the_new_one(world: World) -> None:
-    world.service.add(world.run.id, ONE)
+    world.add(ONE)
     world.checks(CheckOutcome.PASSED)
     world.tick()
     assert world.judged() == ("passed", "open", None)
 
-    world.service.add(world.run.id, TWO)
+    world.add(TWO)
     world.github.fails_before = lambda call: call == "read"
     world.tick()
     assert world.judged() == (None, "open", "unreachable")
@@ -325,7 +351,7 @@ def test_the_answer_for_an_old_commit_does_not_count_for_the_new_one(world: Worl
 def test_a_pull_request_that_ended_by_hand_is_noticed_and_read_no_more(
     world: World, ended: PullRequestState
 ) -> None:
-    world.service.add(world.run.id, ONE)
+    world.add(ONE)
     world.checks(CheckOutcome.PASSED)
     world.tick()
     world.github.end(7, ended)
@@ -339,7 +365,7 @@ def test_a_pull_request_that_ended_by_hand_is_noticed_and_read_no_more(
 
 
 def test_a_run_that_is_done_is_not_read(world: World) -> None:
-    world.service.add(world.run.id, ONE)
+    world.add(ONE)
     world.tick()
     reads = world.github.reads
     assert reads == 1
@@ -351,12 +377,12 @@ def test_a_run_that_is_done_is_not_read(world: World) -> None:
 
 
 def test_an_answer_that_arrives_after_a_newer_commit_is_dropped(world: World) -> None:
-    world.service.add(world.run.id, ONE)
+    world.add(ONE)
     world.checks(CheckOutcome.PASSED)
 
     def hands_over(call: str) -> bool:
         if call == "read":
-            world.service.add(world.run.id, TWO)
+            world.add(TWO)
         return False
 
     world.github.fails_before = hands_over
@@ -375,7 +401,7 @@ def test_a_run_cancelled_during_the_look_or_the_push_opens_no_pull_request(
         return False
 
     world.github.fails_before = cancelled_meanwhile
-    world.service.add(world.run.id, ONE)
+    world.add(ONE)
     world.tick()
     assert world.git.pushes == []
 
@@ -391,8 +417,8 @@ def test_a_project_folder_that_cannot_be_read_is_a_problem_of_the_run(world: Wor
     def broken(_: Path) -> str:
         raise VcsError("the folder is gone")
 
-    world.service.add(world.run.id, ONE)
-    world.service = build(world.database, Remotes(world.github, world.git, broken), world.clock)
+    world.add(ONE)
+    world.restart(broken)
     world.tick()
 
     assert world.row() == (None, None, None, "local_git")
@@ -402,13 +428,47 @@ def test_a_project_folder_that_cannot_be_read_is_a_problem_of_the_run(world: Wor
 def test_a_pull_request_in_another_repository_is_not_forgotten(
     world: World, state: OrchestratorRunState
 ) -> None:
-    world.service.add(world.run.id, ONE)
+    world.add(ONE)
     world.tick()
     world.github.requests.clear()
-    world.service.add(world.run.id, TWO)
+    world.add(TWO)
     world.set_state(state)
     world.later()
 
     assert world.row() == (ONE, 7, "open", "elsewhere")
     assert world.states() == []
     assert len(world.git.pushes) == 1
+
+
+def test_a_failed_check_is_saved_with_its_log_for_the_agent(world: World) -> None:
+    SqliteOrchestratorRepository(world.database).record_head(world.run.id, ONE, handed_over=True)
+    world.add(ONE)
+    world.github.reading = world.github.reading.validated_copy(
+        has_conflict=False,
+        checks=(
+            CheckResult(name="lint", outcome=CheckOutcome.PASSED, url="https://x/job/1"),
+            CheckResult(name="tests", outcome=CheckOutcome.FAILED, url="https://x/job/2"),
+        ),
+    )
+    world.github.logs = {"https://x/job/1": "fine", "https://x/job/2": "boom\n##[error]1 failed"}
+    world.github.fails_before = lambda call: call == "log"
+    world.tick()
+    facts = SqliteOrchestratorRepository(world.database).run_facts
+    assert facts(world.run.id).checks_passed == {}
+
+    world.github.fails_before = lambda _: False
+    world.after(minutes=1)
+
+    assert facts(world.run.id).checks_passed == {ONE: False}
+    log = read_check_log(world.folder / "artifacts", world.run.id, ONE)
+    assert log == "The check tests failed. https://x/job/2\nboom\n##[error]1 failed\n"
+
+
+def test_passed_checks_let_the_run_go_on(world: World) -> None:
+    runs = SqliteOrchestratorRepository(world.database)
+    runs.record_head(world.run.id, ONE, handed_over=True)
+    world.add(ONE)
+    world.checks(CheckOutcome.PASSED)
+    world.tick()
+
+    assert runs.run_facts(world.run.id).checks_passed == {ONE: True}

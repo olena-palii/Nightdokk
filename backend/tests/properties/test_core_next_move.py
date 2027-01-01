@@ -21,12 +21,15 @@ from nightdokk.core.next_move import (
     Follow,
     Move,
     MoveFacts,
+    Publish,
     StartNewAgent,
     StartWork,
     Wait,
     WorkFacts,
     next_move,
 )
+from nightdokk.core.pull_request_checks import PullRequestState
+from nightdokk.core.run_pull_requests import PullRequestFacts
 from nightdokk.core.run_returns import MAX_RETURNS, ChecksFailed, MentionRefused
 from nightdokk.core.run_stages import RunFacts, transition_run
 from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
@@ -52,6 +55,12 @@ ENDED = MoveFacts(
 )
 LOST = ChecksFailed("b" * 40)
 
+PULL_REQUESTS = st.builds(
+    PullRequestFacts,
+    state=st.none() | st.sampled_from(PullRequestState),
+    wanted=st.sampled_from([None, HEAD, "b" * 40]),
+    has_work=st.booleans(),
+)
 WORK = st.builds(
     WorkFacts,
     state=st.sampled_from(SessionState),
@@ -72,11 +81,14 @@ FACTS = st.builds(
     approved=st.booleans(),
     profile_error=st.sampled_from([None, "damaged"]),
 )
+ON_GITHUB = st.builds(replace, FACTS, pull_request=PULL_REQUESTS)
+ANY = FACTS | ON_GITHUB
+OPEN = PullRequestFacts(PullRequestState.OPEN, HEAD, has_work=True)
 
 
 def _target(move: Move) -> OrchestratorRunState | None:
     match move:
-        case Wait():
+        case Wait() | Publish():
             return None
         case Follow(state):
             return state
@@ -99,16 +111,20 @@ def _ended(facts: MoveFacts) -> bool:
     return work is None or (work.state in TERMINAL_STATES and not work.may_still_run)
 
 
-@given(FACTS)
+@given(ANY)
 def test_every_move_is_one_the_run_may_make(facts: MoveFacts) -> None:
     target = _target(next_move(facts))
     if target is not None and not (facts.run_state == target == Run.WAITING_INPUT):
         assert transition_run(facts.run_state, target) == target
 
 
-@given(FACTS)
+def _ended_on_github(facts: MoveFacts) -> bool:
+    return facts.pull_request is not None and facts.pull_request.state in ("closed", "merged")
+
+
+@given(ANY)
 def test_nothing_starts_or_ends_while_the_agent_may_still_work(facts: MoveFacts) -> None:
-    if not _ended(facts):
+    if not _ended(facts) and not _ended_on_github(facts):
         assert isinstance(next_move(facts), Wait | Follow)
 
 
@@ -215,3 +231,45 @@ def test_each_reason_to_fail_is_named() -> None:
 
 def test_a_cancelled_agent_cancels_its_run() -> None:
     assert next_move(replace(ENDED, work=WorkFacts(SessionState.CANCELLED))) == Cancel()
+
+
+@given(ON_GITHUB)
+def test_only_github_ends_a_run_whose_work_is_on_github(facts: MoveFacts) -> None:
+    move, pull_request = next_move(facts), facts.pull_request
+    assert pull_request is not None
+    if pull_request.state == "merged":
+        assert move == Complete()
+    elif pull_request.state == "closed":
+        assert move == Cancel()
+    elif move == Complete():
+        assert facts.commits.head is None or not pull_request.has_work
+
+
+@given(ON_GITHUB)
+def test_only_finished_work_that_github_lacks_is_published(facts: MoveFacts) -> None:
+    move = next_move(facts)
+    if isinstance(move, Publish):
+        assert facts.work is not None
+        assert facts.pull_request is not None
+        assert (facts.work.state, facts.work.fetch) == (SessionState.COMPLETED, DONE)
+        assert facts.pull_request.wanted != move.commit == facts.commits.head
+        assert facts.pull_request.has_work
+
+
+@given(ON_GITHUB)
+def test_work_on_github_is_shown_only_when_its_own_commit_passed(facts: MoveFacts) -> None:
+    if next_move(facts) == AskForApproval():
+        assert facts.pull_request is not None
+        assert facts.pull_request.wanted == facts.commits.head
+        assert facts.commits in (GREEN, UNHANDED)
+
+
+def test_work_goes_to_github_waits_there_and_is_shown() -> None:
+    new = replace(ENDED, commits=UNCHECKED, pull_request=PullRequestFacts(None, None, True))
+    assert next_move(new) == Publish(HEAD)
+    assert next_move(replace(new, pull_request=OPEN)) == Wait()
+    assert next_move(replace(new, pull_request=OPEN, commits=GREEN)) == AskForApproval()
+    red = replace(new, pull_request=OPEN, commits=RED, run_state=Run.WAITING_INPUT)
+    assert next_move(red) == StartNewAgent(ChecksFailed(HEAD), is_return=True)
+    nothing = PullRequestFacts(None, None, has_work=False)
+    assert next_move(replace(new, pull_request=nothing)) == Complete()

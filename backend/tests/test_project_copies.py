@@ -1,0 +1,82 @@
+from pathlib import Path
+
+import pytest
+
+from nightdokk.adapters.project_copies import GitProjectCopies
+from nightdokk.adapters.push import GitPush
+from nightdokk.adapters.vcs import GitVcsAdapter
+from nightdokk.core.pull_requests import ProjectCopy, RemoteError, RemoteProblem
+from support import GIT
+from test_git_push import commit, git
+
+COPIES = GitProjectCopies(Path(GIT))
+PUSH = GitPush(Path(GIT))
+
+
+@pytest.fixture
+def copy(tmp_path: Path) -> ProjectCopy:
+    github, writer = tmp_path / "github.git", tmp_path / "writer"
+    git(tmp_path, "init", "--quiet", "--bare", "--initial-branch=main", str(github))
+    git(tmp_path, "init", "--quiet", "--initial-branch=main", str(writer))
+    (writer / "package.json").write_text("{}")
+    git(writer, "add", ".")
+    commit(writer, "feat: begin")
+    git(writer, "push", "--quiet", str(github), "main")
+    return ProjectCopy(tmp_path / "projects" / "one", str(github), "main")
+
+
+def _publish(copy: ProjectCopy, subject: str) -> str:
+    writer = copy.folder.parents[1] / "writer"
+    newest = commit(writer, subject)
+    git(writer, "push", "--quiet", copy.url, "main")
+    return newest
+
+
+def _refresh(copy: ProjectCopy) -> None:
+    COPIES.refresh(copy, lambda: False)
+
+
+def test_a_run_starts_from_the_newest_project_on_github(copy: ProjectCopy, tmp_path: Path) -> None:
+    _refresh(copy)
+    assert (copy.folder / "package.json").is_file()
+    newest = _publish(copy, "feat: more")
+    _refresh(copy)
+    clone = tmp_path / "clone"
+    GitVcsAdapter(Path(GIT)).create_isolated_clone(copy.folder, "nightdokk/one", clone)
+
+    assert git(clone, "rev-parse", "HEAD") == newest
+    assert git(clone, "branch", "--show-current") == "nightdokk/one"
+    assert git(clone, "rev-parse", "origin/main") == newest
+
+
+def test_a_copy_that_was_left_half_made_or_changed_is_repaired(copy: ProjectCopy) -> None:
+    git(copy.folder.parents[1], "init", "--quiet", str(copy.folder))
+    (copy.folder / "package.json").write_text("left over")
+
+    _refresh(copy)
+
+    assert (copy.folder / "package.json").read_text() == "{}"
+
+
+def test_the_branches_of_runs_survive_a_refresh_and_own_work_is_told_apart(
+    copy: ProjectCopy,
+) -> None:
+    _refresh(copy)
+    main = git(copy.folder, "rev-parse", "HEAD")
+    work = commit(copy.folder, "fix: one")
+    git(copy.folder, "branch", "nightdokk/one", work)
+    _publish(copy, "feat: more")
+    _refresh(copy)
+
+    assert git(copy.folder, "rev-parse", "nightdokk/one") == work
+    assert PUSH.has_work(copy.folder, work, "main")
+    assert not PUSH.has_work(copy.folder, main, "main")
+
+
+def test_a_missing_repository_is_told_as_a_remote_problem(copy: ProjectCopy) -> None:
+    nowhere = ProjectCopy(copy.folder, f"{copy.url}-gone", "main")
+
+    with pytest.raises(RemoteError) as missing:
+        _refresh(nowhere)
+
+    assert missing.value.problem == RemoteProblem.UNREACHABLE

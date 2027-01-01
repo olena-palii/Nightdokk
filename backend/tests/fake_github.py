@@ -25,6 +25,7 @@ class FakeGitHub:
         )
     )
     reads: int = 0
+    logs: dict[str, str] = field(default_factory=dict[str, str])
 
     def _reach(self, call: str) -> None:
         if self.fails_before(call):
@@ -33,6 +34,10 @@ class FakeGitHub:
     def _answer(self, call: str) -> None:
         if self.loses_answer(call):
             raise RemoteError(RemoteProblem.UNREACHABLE, f"the answer to {call} was lost")
+
+    def log(self, repository: GitHubRepository, url: str, is_stopped: IsStopped) -> str:
+        self._reach("log")
+        return self.logs.get(url, "")
 
     def read(
         self, repository: GitHubRepository, number: int, base: str, is_stopped: IsStopped

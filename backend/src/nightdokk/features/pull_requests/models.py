@@ -1,9 +1,6 @@
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import Path
 from uuid import UUID
-
-from nightdokk.core.pull_request_checks import Judgement
 
 
 @dataclass(frozen=True)
@@ -18,12 +15,8 @@ class Publication:
 
 
 @dataclass(frozen=True)
-class Published:
-    run_id: UUID
-    number: int
-    commit: str
+class SavedRequest:
     folder: Path
     base: str
-    published_at: datetime
-    judgement: Judgement | None
-    read_at: datetime | None
+    state: str | None
+    wanted: str | None

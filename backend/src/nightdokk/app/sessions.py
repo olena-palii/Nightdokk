@@ -98,6 +98,7 @@ class SessionService:
         self._usage = repositories.usage
         self._limits = repositories.limits
         self._projects = repositories.projects
+        self._folder_of = repositories.folder_of
         self._execution = host.execution
         self._providers = providers
         self._vcs = host.vcs
@@ -189,7 +190,7 @@ class SessionService:
         may_start: Callable[[], bool] = lambda: True,
         save_with: Callable[[], None] = lambda: None,
     ) -> Session:
-        repository = self._projects.get_project(session.project_id).repo_path
+        repository = self._folder_of(session)
         place = LaunchPlace(
             repository,
             self._vcs.remote_url(repository),

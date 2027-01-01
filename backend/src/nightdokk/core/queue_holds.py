@@ -17,6 +17,7 @@ class QueueHold(DomainModel):
         "image_unchecked",
         "usage_limit",
         "signed_out",
+        "github",
     ]
     provider: str | None = None
     message: str

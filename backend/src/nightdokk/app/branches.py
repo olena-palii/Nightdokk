@@ -57,7 +57,7 @@ class BranchFetcher:
         self._environment = environment
         self._secrets = secrets
         self._sessions = repositories.sessions
-        self._projects = repositories.projects
+        self._folder_of = repositories.folder_of
         self._execution = host.execution
         self._vcs = host.vcs
         self._clock = host.clock
@@ -139,15 +139,15 @@ class BranchFetcher:
         if secrets is not None and not secrets.is_ready():
             raise _NoSearchError
         self._stop_so_no_commit_follows_the_fetch(session)
-        project = self._projects.get_project(session.project_id)
+        folder = self._folder_of(session)
         phrases = ForbiddenPhrases.load(self._environment)
         checked: BranchFetchRefused | str | None = None
         if phrases.rules or secrets is not None:
-            added = self._vcs.added_by_branch(project.repo_path, workspace, session.branch_name)
+            added = self._vcs.added_by_branch(folder, workspace, session.branch_name)
             checked = self._check(added, phrases, secrets)
         if isinstance(checked, BranchFetchRefused):
             return checked
-        fetched = self._vcs.fetch_branch(project.repo_path, workspace, session.branch_name, checked)
+        fetched = self._vcs.fetch_branch(folder, workspace, session.branch_name, checked)
         kind = "fetched" if fetched.changed else "up_to_date"
         return BranchFetchDone(kind=kind, at=self._clock.now(), head=fetched.head)
 

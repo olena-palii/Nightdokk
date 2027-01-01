@@ -97,6 +97,13 @@ class SqliteOrchestratorRepository:
             ).fetchall()
         return [row_to_run(row) for row in rows]
 
+    def list_waiting_runs(self) -> list[OrchestratorRun]:
+        with self._database.connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM orchestrator_runs WHERE state = 'waiting_input' ORDER BY rowid"
+            ).fetchall()
+        return [row_to_run(row) for row in rows]
+
     def list_queued_runs(self) -> list[OrchestratorRun]:
         with self._database.connect() as conn:
             rows = conn.execute(

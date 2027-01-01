@@ -1,3 +1,5 @@
+import re
+from collections.abc import Sequence
 from datetime import timedelta
 from enum import StrEnum
 
@@ -8,6 +10,9 @@ from nightdokk.core.models import CommitSha, DomainModel
 NO_CHECKS_AFTER = timedelta(minutes=15)
 SILENT_AFTER = timedelta(hours=2)
 OTHER_HEAD_AFTER = timedelta(minutes=5)
+LOG_CHARS = 10_000
+
+_NOISE = re.compile(r"^\ufeff?\d{4}-\d\d-\d\dT[\d:.]+Z ?|\x1b\[[0-9;]*[A-Za-z]", re.MULTILINE)
 
 
 class PullRequestState(StrEnum):
@@ -99,3 +104,19 @@ def judge(reading: PullRequestReading, commit: CommitSha, waited: timedelta) -> 
     if reading.has_conflict is None:
         return Judgement(verdict=Verdict.WAITING)
     return Judgement(verdict=Verdict.PASSED)
+
+
+def _failed_part(log: str, limit: int) -> str:
+    lines = _NOISE.sub("", log).splitlines()
+    errors = [number for number, line in enumerate(lines) if line.startswith("##[error]")]
+    text = "\n".join(lines[: errors[-1] + 1] if errors else lines)
+    return text if len(text) <= limit else "…" + text[len(text) - limit :]
+
+
+def failed_log(failed: Sequence[tuple[CheckResult, str]]) -> str:
+    limit = LOG_CHARS // max(len(failed), 1)
+    return "\n\n".join(
+        f"The check {check.name} failed. {check.url or 'It has no page.'}\n"
+        f"{_failed_part(log, limit) or 'Its log is not available.'}"
+        for check, log in failed
+    )

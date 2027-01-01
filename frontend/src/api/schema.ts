@@ -900,7 +900,7 @@ export interface components {
       works: boolean | null;
     };
     QueueHold: {
-      kind: 'disk_full' | 'disk_unchecked' | 'image_missing' | 'image_unchecked' | 'usage_limit' | 'signed_out';
+      kind: 'disk_full' | 'disk_unchecked' | 'image_missing' | 'image_unchecked' | 'usage_limit' | 'signed_out' | 'github';
       message: string;
       provider: string | null;
       until: string | null;

@@ -32,9 +32,12 @@ def test_runs_that_hold_no_place_never_change_the_free_places(
 
 
 @given(st.none() | st.sampled_from(list(SessionState)))
-def test_only_a_running_run_whose_step_does_not_wait_for_an_answer_holds_a_place(
+def test_only_a_running_run_whose_step_neither_waits_nor_ended_well_holds_a_place(
     step: SessionState | None,
 ) -> None:
     for run in OrchestratorRunState:
-        expected = run == OrchestratorRunState.RUNNING and step != SessionState.WAITING_INPUT
+        expected = run == OrchestratorRunState.RUNNING and step not in (
+            SessionState.WAITING_INPUT,
+            SessionState.COMPLETED,
+        )
         assert holds_place(run, step) == expected

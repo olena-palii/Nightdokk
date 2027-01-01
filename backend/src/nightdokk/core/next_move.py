@@ -12,6 +12,8 @@ from nightdokk.core.models import (
     StepFailedReason,
     WorkflowFailure,
 )
+from nightdokk.core.pull_request_checks import PullRequestState
+from nightdokk.core.run_pull_requests import PullRequestFacts
 from nightdokk.core.run_returns import (
     MAX_RETURNS,
     ChecksFailed,
@@ -45,6 +47,7 @@ class MoveFacts:
     needs_approval: bool = False
     approved: bool = False
     profile_error: str | None = None
+    pull_request: PullRequestFacts | None = None
 
 
 @dataclass(frozen=True)
@@ -75,6 +78,11 @@ class StartNewAgent:
 
 
 @dataclass(frozen=True)
+class Publish:
+    commit: str
+
+
+@dataclass(frozen=True)
 class AskForApproval:
     pass
 
@@ -94,12 +102,14 @@ class Fail:
     reason: WorkflowFailure
 
 
-type SettledMove = Wait | Follow | AskForApproval | Complete | Cancel | Fail
+type SettledMove = Wait | Follow | Publish | AskForApproval | Complete | Cancel | Fail
 type Move = SettledMove | StartWork | ContinueWork | StartNewAgent
 
 
 def next_move(facts: MoveFacts) -> Move:
     work = facts.work
+    if (over := _ended_on_github(facts.pull_request)) is not None:
+        return over
     if work is None:
         return StartWork()
     if work.state not in TERMINAL_STATES:
@@ -145,15 +155,35 @@ def _replace_lost(remark: ReturnReason, fetch: BranchFetch) -> Move:
     return StartNewAgent(remark, is_return=False, refused_since=refused)
 
 
+def _ended_on_github(pull_request: PullRequestFacts | None) -> Complete | Cancel | None:
+    state = None if pull_request is None else pull_request.state
+    if state == PullRequestState.MERGED:
+        return Complete()
+    return Cancel() if state == PullRequestState.CLOSED else None
+
+
+def _unpublished(facts: MoveFacts) -> Publish | Complete | None:
+    pull_request, head = facts.pull_request, facts.commits.head
+    if pull_request is None:
+        return None
+    if head is None or not pull_request.has_work:
+        return Complete()
+    return None if pull_request.wanted == head else Publish(head)
+
+
 def _after_hand_over(facts: MoveFacts, work: WorkFacts) -> Move:
     if facts.profile_error is not None:
         return Fail(ProfileUnreadableReason(error=facts.profile_error))
-    outcome = work_outcome(facts.commits) if facts.is_checked else WorkOutcome.FINISH
+    if (unpublished := _unpublished(facts)) is not None:
+        return unpublished
+    on_github = facts.pull_request is not None
+    is_checked = on_github or facts.is_checked
+    outcome = work_outcome(facts.commits) if is_checked else WorkOutcome.FINISH
     if outcome == WorkOutcome.WAIT_FOR_CHECKS:
         return Wait()
     if outcome == WorkOutcome.BACK_TO_WORK and facts.commits.head is not None:
         return _send_back(facts, work, ChecksFailed(facts.commits.head))
-    if facts.needs_approval and not facts.approved:
+    if on_github or (facts.needs_approval and not facts.approved):
         return AskForApproval()
     return Complete()
 

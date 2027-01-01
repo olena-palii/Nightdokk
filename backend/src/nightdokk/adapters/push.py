@@ -1,22 +1,9 @@
-import re
 from pathlib import Path
 
 from nightdokk.adapters.git import Git
-from nightdokk.adapters.remote_errors import remote_error
+from nightdokk.adapters.remote_errors import git_error
 from nightdokk.core.ports import VcsError
-from nightdokk.core.pull_requests import BranchPush, IsStopped, RemoteProblem
-
-_RULES = (
-    (
-        re.compile(r"Authentication failed|could not read (Username|Password)|gh auth login"),
-        RemoteProblem.SIGNED_OUT,
-    ),
-    (
-        re.compile(r"Permission to .* denied|error: 403|without `?workflow`? scope"),
-        RemoteProblem.NO_RIGHT,
-    ),
-    (re.compile(r"remote rejected|GH\d{3}:|pre-receive hook declined"), RemoteProblem.REFUSED),
-)
+from nightdokk.core.pull_requests import BranchPush, IsStopped
 
 
 class GitPush:
@@ -35,7 +22,7 @@ class GitPush:
             args = ["push", "--no-verify", push.url, f"{push.commit}:{ref}"]
             self._git.run_on_github(args, push.folder, is_stopped)
         except VcsError as exc:
-            raise remote_error(str(exc), _RULES, RemoteProblem.UNREACHABLE) from exc
+            raise git_error(exc) from exc
         return True
 
     def _contains(self, push: BranchPush, tip: str) -> bool:
@@ -51,3 +38,8 @@ class GitPush:
         args = [*shown, "--not", "--exclude=*/nightdokk/*", "--remotes"]
         said = self._git.run_on_github(args, folder, lambda: False)
         return [line for line in said.splitlines() if line]
+
+    def has_work(self, folder: Path, commit: str, base: str) -> bool:
+        newest = f"refs/remotes/origin/{base}"
+        args = ["rev-list", "--count", "--max-count=1", commit, "--not", newest]
+        return self._git.run_on_github(args, folder, lambda: False).strip() != "0"

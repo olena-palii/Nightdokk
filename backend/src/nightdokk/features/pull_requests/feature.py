@@ -1,8 +1,22 @@
+from dataclasses import dataclass
+
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.core.ports import ClockPort
-from nightdokk.features.pull_requests.service import PullRequests, Remotes
+from nightdokk.core.pull_requests import Remotes
+from nightdokk.core.run_pull_requests import NoPullRequests, RunPullRequestsPort
+from nightdokk.features.pull_requests.service import PullRequests
 from nightdokk.features.pull_requests.sqlite import SqlitePullRequestRepository
 
 
-def build(database: Database, remotes: Remotes, clock: ClockPort) -> PullRequests:
-    return PullRequests(SqlitePullRequestRepository(database), remotes, clock)
+@dataclass(frozen=True)
+class RunsOnGitHub:
+    requests: RunPullRequestsPort
+    beside: tuple[PullRequests, ...] = ()
+
+
+def build(database: Database, remotes: Remotes | None, clock: ClockPort) -> RunsOnGitHub:
+    if remotes is None:
+        return RunsOnGitHub(NoPullRequests())
+    repository = SqlitePullRequestRepository(database, remotes.projects)
+    requests = PullRequests(repository, remotes, clock)
+    return RunsOnGitHub(requests, (requests,))

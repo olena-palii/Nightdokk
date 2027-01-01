@@ -153,6 +153,11 @@ CREATE TABLE run_commits (
     PRIMARY KEY (run_id, commit_sha)
 );
 
+CREATE TABLE run_copies (
+    run_id TEXT PRIMARY KEY REFERENCES orchestrator_runs(id) ON DELETE CASCADE,
+    fetched_at TEXT NOT NULL
+);
+
 CREATE TABLE run_heads (
     run_id TEXT PRIMARY KEY REFERENCES orchestrator_runs(id),
     commit_sha TEXT NOT NULL,

@@ -91,6 +91,7 @@ class _Changed(BaseModel):
     merged_at: str | None = None
 
 
+_JOB = re.compile(r"/job/(\d+)")
 _ANSWER = TypeAdapter(_Answer)
 _CHANGED = TypeAdapter(_Changed)
 _CHECKS = TypeAdapter(ChecksAnswer)
@@ -171,6 +172,18 @@ class GitHubCli:
         path = f"repos/{repository.owner}/{repository.name}/pulls/{number}"
         said = self._api(is_stopped, "--method", "PATCH", path, "-f", "state=closed")
         return _pull_request(_read(_CHANGED, said))
+
+    def log(self, repository: GitHubRepository, url: str, is_stopped: IsStopped) -> str:
+        job = _JOB.search(url)
+        if job is None:
+            return ""
+        path = f"repos/{repository.owner}/{repository.name}/actions/jobs/{job[1]}/logs"
+        try:
+            return self._api(is_stopped, path)
+        except RemoteError as exc:
+            if exc.problem in (RemoteProblem.UNREACHABLE, RemoteProblem.SIGNED_OUT):
+                raise
+            return ""
 
     def read(
         self, repository: GitHubRepository, number: int, base: str, is_stopped: IsStopped
