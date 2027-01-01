@@ -665,7 +665,7 @@ model {
         childProcess = library 'node:child_process' {
           description 'Runs other programs: only executor/ uses it'
           metadata {
-            package 'node:child_process'
+            package ['node:child_process', 'child_process']
           }
         }
       }

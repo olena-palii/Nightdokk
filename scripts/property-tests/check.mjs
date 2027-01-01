@@ -70,7 +70,21 @@ function findProductModules(ts, root) {
   return [...seen];
 }
 
-const isFunction = (ts, node) => ts.isFunctionLike(node) && !ts.isConstructorDeclaration(node) && node.body !== undefined;
+const onlyStores = (ts, { expression }) =>
+  !!expression &&
+  ((ts.isCallExpression(expression) && expression.expression.kind === ts.SyntaxKind.SuperKeyword) ||
+    (ts.isBinaryExpression(expression) &&
+      expression.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      ts.isPropertyAccessExpression(expression.left) &&
+      expression.left.expression.kind === ts.SyntaxKind.ThisKeyword));
+
+const isFunction = (ts, node) =>
+  ts.isFunctionLike(node) &&
+  node.body !== undefined &&
+  !(
+    ts.isConstructorDeclaration(node) &&
+    node.body.statements.every((statement) => ts.isExpressionStatement(statement) && onlyStores(ts, statement))
+  );
 
 const isAssertion = (ts, node) =>
   ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'assert';

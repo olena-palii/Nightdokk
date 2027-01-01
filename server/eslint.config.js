@@ -11,6 +11,14 @@ const withTypeScriptEnding = {
   message: 'Node runs the .ts files directly: write the whole name of the file, such as ./clock.ts.',
 };
 
+const nodeRules = [
+  {
+    selector: 'ImportExpression > Literal.source[value=/^[.]/]:not([value=/[.]ts$/])',
+    message: withTypeScriptEnding.message,
+  },
+  { selector: 'Decorator', message: 'Node runs the .ts files directly and knows no decorators.' },
+];
+
 const testRules = [
   {
     selector: 'CallExpression[callee.property.name="toMatchSnapshot"]',
@@ -28,6 +36,7 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/no-confusing-void-expression': ['error', { ignoreArrowShorthand: true }],
       'no-restricted-imports': ['error', { patterns: [withTypeScriptEnding] }],
+      'no-restricted-syntax': ['error', ...nodeRules],
       'sonarjs/cognitive-complexity': ['error', 15],
       complexity: ['error', 10],
       'max-depth': ['error', 4],
@@ -46,6 +55,6 @@ export default tseslint.config(
     ignores: ['**/*.test.ts'],
     rules: { 'max-lines-per-function': ['error', { max: 100, skipBlankLines: true, skipComments: true }] },
   },
-  { files: ['**/*.test.ts'], rules: { 'no-restricted-syntax': ['error', ...testRules] } },
+  { files: ['**/*.test.ts'], rules: { 'no-restricted-syntax': ['error', ...nodeRules, ...testRules] } },
   prettier,
 );

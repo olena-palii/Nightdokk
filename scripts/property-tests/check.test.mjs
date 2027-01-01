@@ -85,7 +85,8 @@ test('server logic in each pure folder needs a property test, before anything im
 });
 
 test('server declarations, error classes and code outside the pure folders need no property test', (t) => {
-  const error = 'export class Missing extends Error {\n  constructor() {\n    super("x");\n  }\n}\n';
+  const error =
+    'export class Missing extends Error {\n  id: string;\n  constructor(id: string) {\n    super("x");\n    this.id = id;\n  }\n}\n';
   assert.deepEqual(
     flagged(t, {
       'server/src/core/ports.ts': `${error}export interface Port {\n  get(): number;\n}\n`,
@@ -94,4 +95,14 @@ test('server declarations, error classes and code outside the pure folders need 
     }),
     [],
   );
+});
+
+test('a constructor that decides something is logic, in the frontend and in the server', (t) => {
+  const limit = 'export class Limit {\n  constructor(value: number) {\n    if (value < 0) throw new Error("x");\n  }\n}\n';
+  const files = {
+    'frontend/src/main.tsx': "import './domain/limit';\n",
+    'frontend/src/domain/limit.ts': limit,
+    'server/src/core/limit.ts': limit,
+  };
+  assert.deepEqual(flagged(t, files), ['frontend/src/domain/limit.ts', 'server/src/core/limit.ts']);
 });

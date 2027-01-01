@@ -88,7 +88,7 @@ pre-commit:
 
     - name: property tests
       glob: "{backend/src/**,backend/tests/properties/**,frontend/src/domain/**}"
-      run: npm run test:properties:quick
+      run: cd backend && PROPERTY_PROFILE=quick uv run --frozen pytest tests/properties -q && PROPERTY_PROFILE=quick npm --prefix ../frontend run test:properties
 
     - name: property test coverage
       glob: "{frontend/src/**,server/src/**,backend/src/**,backend/tests/properties/**,scripts/property-tests/*}"

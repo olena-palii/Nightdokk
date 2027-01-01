@@ -23,6 +23,8 @@ it.each([
   ],
   ['any', 'export const read = (value: any): string => String(value);\n', '@typescript-eslint/no-explicit-any'],
   ['an import without .ts', "export { one } from './one.js';\n", 'no-restricted-imports'],
+  ['a lazy import without .ts', "export const load = (): Promise<unknown> => import('./one.js');\n", 'no-restricted-syntax'],
+  ['a decorator', 'const log = (): void => undefined;\n\n@log\nexport class Run {}\n', 'no-restricted-syntax'],
   ['five parameters', `export const sum = (${parameters}): number => a + b + c + d + e;\n`, 'max-params'],
   ['eleven ways through a function', `export const pick = (value: number): number => {\n${branches}\n  return 0;\n};\n`, 'complexity'],
   ['SQL built from a value', 'export const find = (id: string): string => `SELECT * FROM runs WHERE id = ${id}`;\n', 'sql/no-unsafe-query'],
@@ -36,5 +38,7 @@ it.each([
 );
 
 it('accepts an import that names the file', async () => {
-  expect(await rulesOf("export { one } from './one.ts';\n")).not.toContain('no-restricted-imports');
+  const rules = await rulesOf("export { one } from './one.ts';\nexport const load = (): Promise<unknown> => import('./two.ts');\n");
+  expect(rules).not.toContain('no-restricted-imports');
+  expect(rules).not.toContain('no-restricted-syntax');
 }, 30_000);

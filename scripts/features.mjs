@@ -18,8 +18,9 @@ const namesIn = (pattern) => (_path, text) => [...text.matchAll(pattern)].map(([
 
 const relativeFolders = (path, text) =>
   [...text.matchAll(/\b(?:from|import)\s*\(?\s*["'](\.[^"']+)/g)]
-    .map(([, specifier]) => posix.join(posix.dirname(path), specifier).split('/')[0])
-    .filter((folder) => folder !== '..');
+    .map(([, specifier]) => posix.join('features', posix.dirname(path), specifier).split('/'))
+    .filter(([root]) => root === 'features')
+    .map(([, folder]) => folder);
 
 export const SIDES = {
   frontend: {
@@ -115,6 +116,9 @@ export function checkFileLengths(files, { side = SIDES.frontend, maxLines = MAX_
     .map(({ path, count }) => `${path}: ${count} lines, the limit is ${maxLines}. Split the file`);
 }
 
+export const checkEndings = (names) =>
+  names.filter((name) => /\.([cm][jt]s|[jt]sx|js)$/.test(name)).map((name) => `${name}: name it .ts, because the checks read only those`);
+
 function readFeatures(side, folder = side.root) {
   const root = fileURLToPath(new URL(`../${folder}`, import.meta.url));
   if (side.mayBeEmpty && !existsSync(root)) return [];
@@ -137,6 +141,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     ),
     ...checkFileLengths(readFeatures(SIDES.server, SIDES.server.source), { side: SIDES.server }).map((problem) => `server/src/${problem}`),
   ];
+  const serverFiles = readdirSync(fileURLToPath(new URL(`../${SIDES.server.source}`, import.meta.url)), { recursive: true });
+  problems.push(...checkEndings(serverFiles).map((problem) => `server/src/${problem}`));
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) process.exit(1);
 }
