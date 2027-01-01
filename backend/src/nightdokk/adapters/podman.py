@@ -1,4 +1,3 @@
-import shutil
 import subprocess
 from collections.abc import Iterator, Mapping
 from contextlib import closing
@@ -9,6 +8,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
+from nightdokk.adapters.disk_space import check_free_space
 from nightdokk.adapters.podman_commands import (
     ANSWER_SECONDS,
     COMMAND_SECONDS,
@@ -23,7 +23,7 @@ from nightdokk.adapters.podman_egress import (
     EgressNetworks,
     proxy_variables,
 )
-from nightdokk.core.models import BlockedHost, DiskFullError, NetworkBlockedPayload
+from nightdokk.core.models import BlockedHost, NetworkBlockedPayload
 from nightdokk.core.ports import ContainerInfo, ContainerSpec, EmptyFolder
 from nightdokk.core.provider_limits import LimitReading, LimitRequest
 
@@ -406,10 +406,4 @@ class LocalPodmanNode:
                 yield copied.decode(errors="replace")
 
     def check_disk_space_bytes(self, path: Path) -> int:
-        free_bytes = shutil.disk_usage(path).free
-        if free_bytes < self._limits.min_free_bytes:
-            raise DiskFullError(
-                f"Insufficient disk space at {path}: {free_bytes} bytes available, "
-                f"{self._limits.min_free_bytes} required"
-            )
-        return free_bytes
+        return check_free_space(path, self._limits.min_free_bytes)

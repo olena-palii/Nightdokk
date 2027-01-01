@@ -312,6 +312,16 @@ def test_claude_says_in_two_ways_that_it_is_signed_out(recording: str, message: 
     assert signed_out.message.startswith(message)
 
 
+def test_claude_explains_that_the_conversation_is_gone() -> None:
+    [gone] = parse_fixture(CLAUDE, "claude/conversation-gone.jsonl")
+    assert isinstance(gone, ErrorEvent)
+    assert "could not find the conversation" in gone.message
+    assert "files and commits are still in the session's folder" in gone.message
+    assert "branch" not in gone.message
+    assert "Start a new session" in gone.message
+    assert "session ID" not in gone.message
+
+
 def test_claude_says_why_it_could_not_start() -> None:
     reason = "EEXIST: file already exists, mkdir '/tmp/claude-1000'"
     assert parse_fixture(CLAUDE, "claude/failed-start.jsonl") == [ErrorEvent(reason)]
