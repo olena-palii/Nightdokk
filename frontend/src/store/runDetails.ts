@@ -1,3 +1,4 @@
+import type { RequestAnswer } from '@/domain/orchestratorRuns';
 import type { RunDetail, RunStep } from '@/domain/runDetails';
 import { createSlice } from './createSlice';
 
@@ -12,7 +13,7 @@ export type CancelOutcome = 'cancelled' | 'unconfirmed';
 export interface RunDetailsStore {
   load: RunDetailsLoad;
   approve: (runId: string, sessionId: string) => Promise<void>;
-  answerChecks: (runId: string, commit: string, choice: 'skip' | 'again') => Promise<void>;
+  answerPullRequest: (runId: string, commit: string, answer: RequestAnswer) => Promise<void>;
   cancel: (runId: string) => Promise<CancelOutcome>;
   answer: (sessionId: string, question: number, text: string) => Promise<void>;
 }

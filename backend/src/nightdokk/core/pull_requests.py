@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Protocol
 
 from nightdokk.core.pull_request_checks import PullRequestReading, PullRequestState
+from nightdokk.core.request_comments import Conversation, NewAnswer
 
 type IsStopped = Callable[[], bool]
 
@@ -82,6 +83,16 @@ class GitHubPort(Protocol):
 
     def rerun(self, repository: GitHubRepository, commit: str, is_stopped: IsStopped) -> bool: ...
 
+    def comments(
+        self, repository: GitHubRepository, number: int, is_stopped: IsStopped
+    ) -> tuple[Conversation, ...]: ...
+
+    def answer(
+        self, repository: GitHubRepository, number: int, new: NewAnswer, is_stopped: IsStopped
+    ) -> None: ...
+
+    def set_resolved(self, thread: str, resolved: bool, is_stopped: IsStopped) -> None: ...
+
 
 @dataclass(frozen=True)
 class BranchPush:
@@ -98,8 +109,17 @@ class ProjectCopy:
     base: str
 
 
+@dataclass(frozen=True)
+class BaseCopy:
+    folder: Path
+    base: str
+    known: str
+
+
 class CopyPort(Protocol):
     def refresh(self, copy: ProjectCopy, is_stopped: IsStopped) -> None: ...
+
+    def newest_base(self, copy: BaseCopy, target: Path) -> bool: ...
 
 
 class PushPort(Protocol):

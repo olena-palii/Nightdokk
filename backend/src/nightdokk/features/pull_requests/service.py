@@ -1,13 +1,15 @@
 import logging
-from datetime import datetime, timedelta
-from threading import Event
+from datetime import timedelta
+from pathlib import Path
 from uuid import UUID
 
+from nightdokk.app.repeated_looks import RepeatedLooks
 from nightdokk.core.ports import ClockPort, VcsError
 from nightdokk.core.pull_request_checks import (
     PullRequestState,
 )
 from nightdokk.core.pull_requests import (
+    BaseCopy,
     BranchPush,
     GitHubRepository,
     IsStopped,
@@ -19,33 +21,33 @@ from nightdokk.core.pull_requests import (
     body_from,
     title_from,
 )
-from nightdokk.core.run_pull_requests import PullRequestFacts
-from nightdokk.features.pull_requests.models import Publication
+from nightdokk.core.request_comments import RunCommentsPort, comments_remark
+from nightdokk.core.run_pull_requests import PullRequestFacts, conflict_remark
+from nightdokk.features.pull_requests.models import Publication, SavedRequest
 from nightdokk.features.pull_requests.ports import PullRequestRepositoryPort
 
 _logger = logging.getLogger(__name__)
-_LOOK_SECONDS = 2
 _TRY_AGAIN = timedelta(minutes=1)
 _ENDED = (PullRequestState.CLOSED, PullRequestState.MERGED)
 
 
-type _Key = tuple[UUID, str, bool]
+def _has_conflict(saved: SavedRequest) -> bool:
+    return saved.judgement is not None and saved.judgement.conflict
 
 
-def _key(publication: Publication) -> _Key:
-    return publication.run_id, publication.commit, publication.cancelled
+class PullRequests(RepeatedLooks[Publication]):
+    at_what = "the pull requests"
 
-
-class PullRequests:
     def __init__(
         self,
         repository: PullRequestRepositoryPort,
         remotes: Remotes,
         clock: ClockPort,
+        comments: RunCommentsPort,
     ) -> None:
-        self._try_at: dict[_Key, datetime] = {}
-        self._repository, self._clock = repository, clock
-        self._remotes = remotes
+        super().__init__(clock)
+        self._repository = repository
+        self._remotes, self._comments = remotes, comments
 
     def facts(self, run_id: UUID, head: str | None) -> PullRequestFacts | None:
         saved = self._repository.request_of(run_id)
@@ -55,38 +57,49 @@ class PullRequests:
         if head is not None and not has_work:
             has_work = self._remotes.git.has_work(saved.folder, head, saved.base)
         state = PullRequestState(saved.state) if saved.state in PullRequestState else None
-        return PullRequestFacts(state, saved.wanted, has_work)
+        return PullRequestFacts(
+            state,
+            saved.wanted,
+            has_work,
+            has_conflict=head == saved.wanted and _has_conflict(saved),
+            may_fix_conflict=saved.may_fix_conflict,
+            has_comments=self._comments.has_open(run_id),
+        )
+
+    def remarks(self, run_id: UUID, artifacts: Path) -> list[str]:
+        saved = self._repository.request_of(run_id)
+        told = self._comments.tell(run_id)
+        comments = [comments_remark(told)] if told else []
+        if saved is None or saved.wanted is None or not _has_conflict(saved):
+            return comments
+        name = f"newest-base-{saved.wanted[:12]}.bundle"
+        copy = BaseCopy(saved.folder, saved.base, saved.wanted)
+        is_new = self._remotes.copies.newest_base(copy, artifacts / name)
+        bundle = f"/artifacts/{name}" if is_new else None
+        return [conflict_remark(saved.base, bundle), *comments]
+
+    def sent_back(self, run_id: UUID) -> None:
+        self._comments.sent(run_id)
+        self._repository.forget_conflict_fix(run_id)
 
     def add(self, run_id: UUID, commit: str) -> None:
         self._repository.add(run_id, commit)
 
-    def run(self, stopped: Event) -> None:
-        while not stopped.wait(_LOOK_SECONDS):
-            try:
-                self.tick(stopped.is_set)
-            except Exception:
-                _logger.exception("The pull requests could not be listed")
+    def _listed(self) -> list[Publication]:
+        return self._repository.unfinished()
 
-    def tick(self, is_stopped: IsStopped) -> None:
-        unfinished = self._repository.unfinished()
-        keys = {_key(publication) for publication in unfinished}
-        self._try_at = {key: at for key, at in self._try_at.items() if key in keys}
-        now = self._clock.now()
-        for publication in unfinished:
-            if is_stopped():
-                return
-            if self._try_at.get(_key(publication), now) <= now:
-                self._carry_out(publication, is_stopped)
+    def _key(self, each: Publication) -> tuple[UUID, str, bool]:
+        return each.run_id, each.commit, each.cancelled
 
-    def _carry_out(self, publication: Publication, is_stopped: IsStopped) -> None:
-        self._try_at[_key(publication)] = self._clock.now() + _TRY_AGAIN
+    def _look(self, each: Publication, is_stopped: IsStopped) -> None:
+        self._not_before[self._key(each)] = self._clock.now() + _TRY_AGAIN
         try:
-            self._publish(publication, is_stopped)
+            self._publish(each, is_stopped)
         except (RemoteError, VcsError) as exc:
             if not is_stopped():
-                self._repository.save_problem(publication.run_id, publication.commit, exc)
+                self._repository.save_problem(each.run_id, each.commit, exc)
         except Exception:
-            _logger.exception("The pull request of run %s was not changed", publication.run_id)
+            _logger.exception("The pull request of run %s was not changed", each.run_id)
 
     def _publish(self, publication: Publication, is_stopped: IsStopped) -> None:
         remote = self._remotes.repository(publication.folder)

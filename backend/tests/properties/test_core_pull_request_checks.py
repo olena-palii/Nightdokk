@@ -82,7 +82,11 @@ def test_a_conflict_is_told_before_the_checks_end(
 ) -> None:
     conflicting = reading.validated_copy(has_conflict=True)
 
-    assert judge(conflicting, COMMIT, waited).verdict == Verdict.CONFLICT
+    judgement = judge(conflicting, COMMIT, waited)
+    failed = judge(reading, COMMIT, waited).verdict == Verdict.FAILED
+
+    assert judgement.conflict
+    assert judgement.verdict == (Verdict.FAILED if failed else Verdict.CONFLICT)
 
 
 def test_the_failed_checks_are_named_and_win_over_broken_ones() -> None:

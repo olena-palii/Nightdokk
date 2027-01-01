@@ -149,6 +149,19 @@ CREATE TABLE remote_access (
     port INTEGER NOT NULL
 );
 
+CREATE TABLE run_comments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id TEXT NOT NULL REFERENCES orchestrator_runs(id) ON DELETE CASCADE,
+    comment_id TEXT NOT NULL,
+    thread_id TEXT,
+    url TEXT NOT NULL,
+    place TEXT,
+    text TEXT NOT NULL,
+    settled INTEGER NOT NULL CHECK (settled IN (0, 1)),
+    state TEXT NOT NULL CHECK (state IN ('open', 'told', 'sent', 'answered')),
+    UNIQUE (run_id, comment_id)
+);
+
 CREATE TABLE run_commits (
     run_id TEXT NOT NULL REFERENCES orchestrator_runs(id),
     commit_sha TEXT NOT NULL CHECK (length(commit_sha) = 40 AND commit_sha NOT GLOB '*[^0-9a-f]*'),
@@ -184,6 +197,7 @@ CREATE TABLE run_pull_requests (
     read_at TEXT,
     recheck TEXT CHECK (recheck IN ('wanted', 'reopening')),
     rerun_commit TEXT,
+    conflict_fix TEXT CHECK (conflict_fix IN ('wanted', 'ready')),
     CHECK ((number IS NULL) = (url IS NULL)),
     CHECK ((problem IS NULL) = (problem_message IS NULL))
 );

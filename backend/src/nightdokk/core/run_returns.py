@@ -1,5 +1,6 @@
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Literal
 from uuid import UUID
 
 from pydantic import AwareDatetime, Field
@@ -19,7 +20,13 @@ class MentionRefused:
     report: str
 
 
-type ReturnReason = ChecksFailed | MentionRefused
+@dataclass(frozen=True)
+class RequestProblem:
+    commit: CommitSha | None
+    source: Literal["conflict", "comments"]
+
+
+type ReturnReason = ChecksFailed | MentionRefused | RequestProblem
 
 
 @dataclass(frozen=True)
@@ -40,12 +47,16 @@ class RunReturn(DomainModel):
 
 
 def source_of(reason: ReturnReason) -> RoundsCause:
+    if isinstance(reason, RequestProblem):
+        return reason.source
     return "checks" if isinstance(reason, ChecksFailed) else "forbidden_mention"
 
 
 def reason_of(returned: RunReturn) -> ReturnReason:
     if returned.source == "checks":
         return ChecksFailed(returned.commit_sha)
+    if returned.source != "forbidden_mention":
+        return RequestProblem(returned.commit_sha, returned.source)
     return MentionRefused(returned.report or "")
 
 
@@ -56,9 +67,23 @@ def lost_remark(last: Session, returns: Sequence[RunReturn]) -> ReturnReason | N
     return reason_of(returns[-1]) if continued else None
 
 
+def returns_in_a_row(returns: Sequence[RunReturn], checks_passed: Mapping[CommitSha, bool]) -> int:
+    count = 0
+    for returned in reversed(returns):
+        passed = returned.commit_sha is not None and checks_passed.get(returned.commit_sha)
+        if returned.source == "comments" or passed:
+            break
+        count += 1
+    return count
+
+
 def in_one_line(returned: RunReturn) -> str:
     if returned.source == "forbidden_mention":
         return "the commits had a secret or something this repository must not mention"
+    if returned.source == "conflict":
+        return "the work had a conflict with the newest main branch"
+    if returned.source == "comments":
+        return "people wrote comments on the pull request"
     named = "" if returned.commit_sha is None else f" of commit {returned.commit_sha}"
     return f"the automatic checks{named} failed"
 
@@ -73,7 +98,7 @@ def run_return(
         run_id=session.orchestrator.run_id,
         number=number,
         source=source_of(reason),
-        commit_sha=reason.commit if isinstance(reason, ChecksFailed) else None,
+        commit_sha=None if isinstance(reason, MentionRefused) else reason.commit,
         report=reason.report if isinstance(reason, MentionRefused) else None,
         session_id=session.id,
         new_agent=taken.new_agent,

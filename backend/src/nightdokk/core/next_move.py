@@ -18,6 +18,7 @@ from nightdokk.core.run_returns import (
     MAX_RETURNS,
     ChecksFailed,
     MentionRefused,
+    RequestProblem,
     ReturnReason,
     source_of,
 )
@@ -173,11 +174,24 @@ def _unpublished(facts: MoveFacts) -> Publish | Complete | None:
     return None if pull_request.wanted == head else Publish(head)
 
 
+def _conflict_goes_back(facts: MoveFacts) -> bool:
+    pull_request = facts.pull_request
+    if pull_request is None or not pull_request.has_conflict:
+        return False
+    waits_for_you = facts.run_state == OrchestratorRunState.WAITING_INPUT
+    is_ready = waits_for_you or work_outcome(facts.commits) == WorkOutcome.FINISH
+    return pull_request.may_fix_conflict or not is_ready
+
+
 def _after_hand_over(facts: MoveFacts, work: WorkFacts) -> Move:
     if facts.profile_error is not None:
         return Fail(ProfileUnreadableReason(error=facts.profile_error))
     if (unpublished := _unpublished(facts)) is not None:
         return unpublished
+    if facts.pull_request is not None and facts.pull_request.has_comments:
+        return _send_back(facts, work, RequestProblem(facts.commits.head, "comments"))
+    if _conflict_goes_back(facts):
+        return _send_back(facts, work, RequestProblem(facts.commits.head, "conflict"))
     on_github = facts.pull_request is not None
     is_checked = on_github or facts.is_checked
     outcome = work_outcome(facts.commits) if is_checked else WorkOutcome.FINISH
@@ -191,9 +205,12 @@ def _after_hand_over(facts: MoveFacts, work: WorkFacts) -> Move:
 
 
 def _send_back(facts: MoveFacts, work: WorkFacts, reason: ReturnReason) -> Move:
-    if facts.returns >= MAX_RETURNS:
-        rounds, cause = facts.returns + 1, source_of(reason)
-        return Fail(RoundsExhaustedReason(step_id=facts.step_id, rounds=rounds, cause=cause))
+    source = source_of(reason)
+    pressed = facts.pull_request is not None and facts.pull_request.may_fix_conflict
+    you_asked = source == "comments" or (source == "conflict" and pressed)
+    if facts.returns >= MAX_RETURNS and not you_asked:
+        rounds = facts.returns + 1
+        return Fail(RoundsExhaustedReason(step_id=facts.step_id, rounds=rounds, cause=source))
     if facts.profile_error is not None:
         return Fail(ProfileUnreadableReason(error=facts.profile_error))
     if work.has_conversation:

@@ -150,3 +150,23 @@ def test_author_and_committer_name_and_email_have_their_own_places(
         ("the committer name", f"{PHRASE} Committer"),
         ("the committer email", "committer@acme-rocket.example"),
     }
+
+
+def test_a_merge_shows_only_what_its_author_added_and_not_what_main_brought(tmp_path: Path) -> None:
+    def work(clone: Path) -> None:
+        _git(clone, "checkout", "-b", "newest")
+        (clone / "kept.txt").write_text("from main\n", encoding="utf-8")
+        (clone / "main.txt").write_text("main\n", encoding="utf-8")
+        _commit(clone, "main work")
+        _git(clone, "checkout", "-")
+        (clone / "kept.txt").write_text("from the agent\n", encoding="utf-8")
+        _commit(clone, "own work")
+        subprocess.run([GIT, "merge", "--no-commit", "newest"], cwd=clone, check=False)
+        (clone / "kept.txt").write_text(f"from main\n{PHRASE}\n", encoding="utf-8")
+        _commit(clone, "merge main")
+
+    found = _scan(tmp_path, work)
+    merge = f"(commit {_head(tmp_path)})"
+
+    of_merge = [(where, text) for where, text in found if where.endswith(merge)]
+    assert of_merge == [(f"kept.txt:2 {merge}", PHRASE)]

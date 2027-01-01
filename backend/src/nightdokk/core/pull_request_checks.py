@@ -63,6 +63,7 @@ class Judgement(DomainModel):
     checks: tuple[str, ...] = Field(default=())
     passed: int = Field(default=0, ge=0)
     total: int = Field(default=0, ge=0)
+    conflict: bool = False
 
 
 _ENDED = {
@@ -95,7 +96,9 @@ def judge(reading: PullRequestReading, commit: CommitSha, waited: timedelta) -> 
         return judgement
     passed = _named(reading, CheckOutcome.PASSED)
     names = {check.name for check in reading.checks} | reading.required
-    return judgement.validated_copy(passed=len(passed), total=len(names))
+    return judgement.validated_copy(
+        passed=len(passed), total=len(names), conflict=reading.has_conflict is True
+    )
 
 
 def _judge(reading: PullRequestReading, commit: CommitSha, waited: timedelta) -> Judgement:
@@ -104,10 +107,11 @@ def _judge(reading: PullRequestReading, commit: CommitSha, waited: timedelta) ->
     if reading.head != commit:
         late = waited >= OTHER_HEAD_AFTER
         return Judgement(verdict=Verdict.OTHER_HEAD if late else Verdict.WAITING)
-    if reading.has_conflict:
+    unfinished = not reading.checks or not reading.all_listed or _unfinished(reading)
+    failed = _named(reading, CheckOutcome.FAILED)
+    if reading.has_conflict and (unfinished or not failed):
         return Judgement(verdict=Verdict.CONFLICT)
-    is_known = reading.has_conflict is not None and reading.all_listed
-    if not is_known or not reading.checks or _unfinished(reading):
+    if unfinished or reading.has_conflict is None:
         return _while_unfinished(reading, waited)
     for outcome, verdict in (
         (CheckOutcome.FAILED, Verdict.FAILED),

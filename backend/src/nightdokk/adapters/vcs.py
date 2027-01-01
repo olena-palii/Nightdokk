@@ -80,7 +80,6 @@ _SHOW = [
     "log",
     "-1",
     "--format=",
-    "--diff-merges=first-parent",
     "--no-ext-diff",
     "--no-textconv",
     "--no-color",
@@ -101,8 +100,16 @@ def _commit_texts(git: GitRun, sha: str) -> list[AddedText]:
     return found
 
 
+def _show(git: GitRun, sha: str) -> list[str]:
+    parents = git(["rev-list", "--parents", "-1", sha]).split()[1:]
+    merged = "remerge" if len(parents) == len(("ours", "theirs")) else "first-parent"
+    return [*_SHOW, f"--diff-merges={merged}"]
+
+
 def _added_names(git: GitRun, sha: str) -> list[AddedText]:
-    tokens = [token for token in git([*_SHOW, "--name-status", "-z", sha]).split("\0") if token]
+    tokens = [
+        token for token in git([*_show(git, sha), "--name-status", "-z", sha]).split("\0") if token
+    ]
     found: list[AddedText] = []
     index = 0
     while index < len(tokens):
@@ -116,7 +123,7 @@ def _added_names(git: GitRun, sha: str) -> list[AddedText]:
 
 
 def _added_text(git: GitRun, sha: str) -> list[AddedText]:
-    patch = git([*_SHOW, "-p", "-U0", "--text", "--diff-filter=ACMRT", sha])
+    patch = git([*_show(git, sha), "-p", "-U0", "--text", "--diff-filter=ACMRT", sha])
     return [
         AddedText(f"{path}:{number} (commit {sha[:8]})", text, path)
         for path, number, text in added_lines(patch)

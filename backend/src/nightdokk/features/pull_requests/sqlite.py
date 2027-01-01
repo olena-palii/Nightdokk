@@ -5,6 +5,7 @@ from uuid import UUID
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.remote_problems import save_remote_problem
 from nightdokk.core.ports import VcsError
+from nightdokk.core.pull_request_checks import Judgement
 from nightdokk.core.pull_requests import PullRequest, RemoteError
 from nightdokk.features.pull_requests.models import (
     Publication,
@@ -24,6 +25,7 @@ class SqlitePullRequestRepository:
                 INSERT INTO run_pull_requests (run_id, wanted_commit) VALUES (?, ?)
                 ON CONFLICT (run_id) DO UPDATE
                 SET wanted_commit = excluded.wanted_commit, problem = NULL, problem_message = NULL,
+                    judgement_json = NULL, conflict_fix = NULL,
                     recheck = CASE WHEN recheck = 'reopening' THEN recheck END
                 WHERE wanted_commit <> excluded.wanted_commit
                 """,
@@ -100,11 +102,18 @@ class SqlitePullRequestRepository:
     def save_problem(self, run_id: UUID, commit: str, exc: RemoteError | VcsError) -> None:
         save_remote_problem(self._database, run_id, commit, exc)
 
+    def forget_conflict_fix(self, run_id: UUID) -> None:
+        with self._database.write() as conn:
+            conn.execute(
+                "UPDATE run_pull_requests SET conflict_fix = NULL WHERE run_id = ?", (str(run_id),)
+            )
+
     def request_of(self, run_id: UUID) -> SavedRequest | None:
         with self._database.connect() as conn:
             row = conn.execute(
                 """
-                SELECT r.project_id, p.default_branch, q.state, q.wanted_commit
+                SELECT r.project_id, p.default_branch, q.state, q.wanted_commit, q.judgement_json,
+                    q.conflict_fix
                 FROM run_copies AS c
                 JOIN orchestrator_runs AS r ON r.id = c.run_id
                 JOIN projects AS p ON p.id = r.project_id
@@ -116,4 +125,12 @@ class SqlitePullRequestRepository:
         if row is None:
             return None
         folder = self._copies / row["project_id"]
-        return SavedRequest(folder, row["default_branch"], row["state"], row["wanted_commit"])
+        judged = row["judgement_json"]
+        return SavedRequest(
+            folder=folder,
+            base=row["default_branch"],
+            state=row["state"],
+            wanted=row["wanted_commit"],
+            judgement=None if judged is None else Judgement.model_validate_json(judged),
+            may_fix_conflict=row["conflict_fix"] == "ready",
+        )

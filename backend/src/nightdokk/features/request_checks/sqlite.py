@@ -1,4 +1,5 @@
 from datetime import datetime
+from pathlib import Path
 from sqlite3 import Row
 from uuid import UUID
 
@@ -10,39 +11,37 @@ from nightdokk.core.pull_requests import RemoteError
 from nightdokk.features.request_checks.models import Published
 
 
-def _published(row: Row) -> Published:
+def _published(row: Row, folder: Path) -> Published:
     judged, read_at = row["judgement_json"], row["read_at"]
     return Published(
         run_id=UUID(row["run_id"]),
         number=row["number"],
         commit=row["published_commit"],
         url=row["url"],
+        folder=folder,
+        base=row["default_branch"],
         waiting_since=datetime.fromisoformat(row["waiting_since"]),
         judgement=None if judged is None else Judgement.model_validate_json(judged),
         read_at=None if read_at is None else datetime.fromisoformat(read_at),
         recheck=row["recheck"],
         was_rerun=row["rerun_commit"] == row["published_commit"],
+        fixes_conflict=row["conflict_fix"] == "wanted",
     )
 
 
-_HAS_NO_ANSWER = """
-    SELECT 1 FROM run_pull_requests AS q JOIN orchestrator_runs AS r ON r.id = q.run_id
-    WHERE q.run_id = :run AND q.published_commit = :commit AND q.wanted_commit = :commit
-      AND q.state = 'open' AND r.state IN ('running', 'waiting_input')
-      AND json_extract(q.judgement_json, '$.verdict') IN ('broken', 'no_checks', 'silent')
-"""
-
-
 class SqliteRequestChecksRepository:
-    def __init__(self, database: Database) -> None:
+    def __init__(self, database: Database, copies: Path) -> None:
         self._database = database
+        self._copies = copies
 
     def published(self) -> list[Published]:
         with self._database.connect() as conn:
             rows = conn.execute(
                 """
-                SELECT q.* FROM run_pull_requests AS q
+                SELECT q.*, r.project_id, p.default_branch
+                FROM run_pull_requests AS q
                 JOIN orchestrator_runs AS r ON r.id = q.run_id
+                JOIN projects AS p ON p.id = r.project_id
                 WHERE q.state = 'open' AND q.waiting_since IS NOT NULL
                   AND (
                     q.recheck = 'reopening'
@@ -54,7 +53,7 @@ class SqliteRequestChecksRepository:
                 ORDER BY r.created_at, r.id
                 """
             ).fetchall()
-        return [_published(row) for row in rows]
+        return [_published(row, self._copies / row["project_id"]) for row in rows]
 
     def save_judgement(self, judged: Published) -> None:
         judgement, read_at = judged.judgement, judged.read_at
@@ -66,7 +65,9 @@ class SqliteRequestChecksRepository:
                 """
                 UPDATE run_pull_requests
                 SET judgement_json = ?, read_at = ?, waiting_since = ?, state = ?,
-                    recheck = NULL, problem = NULL, problem_message = NULL
+                    recheck = NULL,
+                    conflict_fix = CASE WHEN ? THEN conflict_fix END,
+                    problem = NULL, problem_message = NULL
                 WHERE run_id = ? AND state = 'open' AND recheck IS ?
                   AND (wanted_commit = ? OR recheck = 'reopening')
                 """,
@@ -75,6 +76,7 @@ class SqliteRequestChecksRepository:
                     read_at.isoformat(),
                     judged.waiting_since.isoformat(),
                     judgement.verdict if ended else "open",
+                    judgement.conflict or judgement.verdict == Verdict.WAITING,
                     str(judged.run_id),
                     judged.recheck,
                     judged.commit,
@@ -131,27 +133,15 @@ class SqliteRequestChecksRepository:
                 (at.isoformat(), at.isoformat(), waiting, str(published.run_id)),
             )
 
-    def continue_without_checks(self, run_id: UUID, commit: str) -> bool:
+    def save_base_fetched(self, run_id: UUID) -> None:
         with self._database.write() as conn:
-            done = conn.execute(
-                f"""
-                UPDATE run_commits SET unchecked = 1
-                WHERE run_id = :run AND commit_sha = :commit AND EXISTS ({_HAS_NO_ANSWER})
-                """,  # noqa: S608
-                {"run": str(run_id), "commit": commit},
+            conn.execute(
+                """
+                UPDATE run_pull_requests SET conflict_fix = 'ready'
+                WHERE run_id = ? AND conflict_fix = 'wanted'
+                """,
+                (str(run_id),),
             )
-            return done.rowcount == 1
-
-    def check_again(self, run_id: UUID, commit: str) -> bool:
-        with self._database.write() as conn:
-            done = conn.execute(
-                f"""
-                UPDATE run_pull_requests SET recheck = COALESCE(recheck, 'wanted')
-                WHERE run_id = :run AND EXISTS ({_HAS_NO_ANSWER})
-                """,  # noqa: S608
-                {"run": str(run_id), "commit": commit},
-            )
-            return done.rowcount == 1
 
     def save_problem(self, run_id: UUID, commit: str, exc: RemoteError | VcsError) -> None:
         save_remote_problem(self._database, run_id, commit, exc)

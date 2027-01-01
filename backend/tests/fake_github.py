@@ -1,6 +1,8 @@
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from datetime import datetime
 
+from demo.fakes import NOW
 from nightdokk.core.pull_request_checks import PullRequestReading, PullRequestState
 from nightdokk.core.pull_requests import (
     GitHubRepository,
@@ -10,6 +12,7 @@ from nightdokk.core.pull_requests import (
     RemoteError,
     RemoteProblem,
 )
+from nightdokk.core.request_comments import Conversation, NewAnswer, Said, answer_text
 
 
 @dataclass
@@ -29,6 +32,54 @@ class FakeGitHub:
     reruns: int = 0
     can_rerun: bool = True
     logs: dict[str, str] = field(default_factory=dict[str, str])
+
+    conversations: list[Conversation] = field(default_factory=list[Conversation])
+    answers: list[NewAnswer] = field(default_factory=list[NewAnswer])
+    now: Callable[[], datetime] = lambda: NOW
+
+    def comments(
+        self, repository: GitHubRepository, number: int, is_stopped: IsStopped
+    ) -> tuple[Conversation, ...]:
+        self._reach("comments")
+        return tuple(self.conversations)
+
+    def write(self, author: str, body: str, thread: str | None = "T1", **how: bool) -> None:
+        said = Said(f"C{self._said()}", author, body, self.now(), may_change=True)
+        self._add(thread, replace(said, **how))
+
+    def _said(self) -> int:
+        return sum(len(each.said) for each in self.conversations)
+
+    def _add(self, thread: str | None, said: Said) -> None:
+        for index, each in enumerate(self.conversations):
+            if thread is not None and each.thread == thread:
+                self.conversations[index] = replace(each, said=(*each.said, said))
+                return
+        place = None if thread is None else "shared.txt:1"
+        url = f"https://example.test/{said.id}"
+        self.conversations.append(Conversation(url, (said,), thread, place=place))
+
+    def answer(
+        self, repository: GitHubRepository, number: int, new: NewAnswer, is_stopped: IsStopped
+    ) -> None:
+        self._reach("answer")
+        self.answers.append(new)
+        self.write("owner", answer_text(new), new.thread, by_this_account=True)
+        self._answer("answer")
+
+    before_resolving: Callable[[], None] = lambda: None
+
+    def set_resolved(self, thread: str, resolved: bool, is_stopped: IsStopped) -> None:
+        self._reach("resolve")
+        self.before_resolving()
+        self.mark_resolved(thread, resolved=resolved)
+        self._answer("resolve")
+
+    def mark_resolved(self, thread: str, *, resolved: bool) -> None:
+        self.conversations = [
+            replace(each, resolved=resolved) if each.thread == thread else each
+            for each in self.conversations
+        ]
 
     def _reach(self, call: str) -> None:
         if self.fails_before(call):

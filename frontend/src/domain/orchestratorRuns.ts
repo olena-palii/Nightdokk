@@ -16,6 +16,8 @@ export type ListedState =
 export type QueueProblem =
   'disk_full' | 'disk_unchecked' | 'image_missing' | 'image_unchecked' | 'usage_limit' | 'signed_out' | 'github' | 'overloaded';
 
+export type RoundsCause = 'checks' | 'forbidden_mention' | 'conflict' | 'comments';
+
 export type ListedReason =
   | { kind: 'held'; hold: { kind: QueueProblem; message: string; until: string | null } }
   | { kind: 'usage_limit'; resume_at: string }
@@ -26,7 +28,7 @@ export type ListedReason =
   | { kind: 'session_failed'; error: string | null }
   | { kind: 'profile_unreadable'; error: string }
   | { kind: 'step_failed' | 'retries_exhausted'; step_id: string }
-  | { kind: 'rounds_exhausted'; step_id: string; rounds: number; cause?: 'checks' | 'forbidden_mention' }
+  | { kind: 'rounds_exhausted'; step_id: string; rounds: number; cause?: RoundsCause }
   | { kind: 'launch_failed' | 'branch_fetch_failed'; step_id: string; error: string };
 
 export interface OpenQuestion {
@@ -42,12 +44,14 @@ export interface OpenApproval {
 export type RequestQuestion =
   'broken' | 'no_checks' | 'silent' | 'other_head' | 'signed_out' | 'no_right' | 'refused' | 'branch_moved' | 'no_github' | 'elsewhere';
 
+export type RequestAnswer = 'checks/skip' | 'checks/again' | 'conflict/fix';
+
 export interface RunPullRequest {
   commit: string | null;
   number: number | null;
   url: string | null;
   state: 'open' | 'closed' | 'merged' | null;
-  judgement: { verdict: string; checks?: readonly string[]; passed?: number; total?: number } | null;
+  judgement: { verdict: string; checks?: readonly string[]; passed?: number; total?: number; conflict?: boolean } | null;
   problem: string | null;
   message: string | null;
   question: RequestQuestion | null;

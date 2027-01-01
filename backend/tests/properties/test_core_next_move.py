@@ -1,6 +1,7 @@
 from dataclasses import replace
 from typing import assert_never
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -30,7 +31,7 @@ from nightdokk.core.next_move import (
 )
 from nightdokk.core.pull_request_checks import PullRequestState
 from nightdokk.core.run_pull_requests import PullRequestFacts
-from nightdokk.core.run_returns import MAX_RETURNS, ChecksFailed, MentionRefused
+from nightdokk.core.run_returns import MAX_RETURNS, ChecksFailed, MentionRefused, RequestProblem
 from nightdokk.core.run_stages import RunFacts, transition_run
 from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
 
@@ -60,6 +61,9 @@ PULL_REQUESTS = st.builds(
     state=st.none() | st.sampled_from(PullRequestState),
     wanted=st.sampled_from([None, HEAD, "b" * 40]),
     has_work=st.booleans(),
+    has_conflict=st.booleans(),
+    may_fix_conflict=st.booleans(),
+    has_comments=st.booleans(),
 )
 WORK = st.builds(
     WorkFacts,
@@ -150,7 +154,7 @@ def test_work_goes_on_only_for_a_reason_and_within_the_limit(facts: MoveFacts) -
     assert facts.returns < MAX_RETURNS
     assert isinstance(move, ContinueWork) == facts.work.has_conversation
     if isinstance(move.reason, ChecksFailed):
-        assert (facts.is_checked, facts.commits) == (True, RED)
+        assert (facts.is_checked or facts.pull_request is not None, facts.commits) == (True, RED)
     else:
         assert move.reason == MentionRefused(REFUSED.report)
         assert facts.work.fetch == REFUSED
@@ -262,6 +266,18 @@ def test_only_finished_work_that_github_lacks_is_published(facts: MoveFacts) -> 
 
 
 @given(ON_GITHUB)
+def test_a_conflict_goes_back_by_itself_only_before_the_work_is_ready(facts: MoveFacts) -> None:
+    move = next_move(facts)
+    sent = isinstance(move, ContinueWork | StartNewAgent)
+    if sent and isinstance(move.reason, RequestProblem) and move.reason.source == "conflict":
+        assert facts.pull_request is not None
+        assert facts.pull_request.has_conflict
+        assert move.reason.commit == facts.commits.head
+        is_ready = facts.run_state == Run.WAITING_INPUT or facts.commits == GREEN
+        assert facts.pull_request.may_fix_conflict or not is_ready
+
+
+@given(ON_GITHUB)
 def test_work_on_github_is_shown_only_when_its_own_commit_passed(facts: MoveFacts) -> None:
     if next_move(facts) == AskForApproval():
         assert facts.pull_request is not None
@@ -278,3 +294,30 @@ def test_work_goes_to_github_waits_there_and_is_shown() -> None:
     assert next_move(red) == StartNewAgent(ChecksFailed(HEAD), is_return=True)
     nothing = PullRequestFacts(None, None, has_work=False)
     assert next_move(replace(new, pull_request=nothing)) == Complete()
+
+
+def test_a_conflict_waits_for_you_once_the_work_is_ready() -> None:
+    conflict = replace(OPEN, has_conflict=True)
+    going = replace(ENDED, commits=UNCHECKED, pull_request=conflict)
+    back = StartNewAgent(RequestProblem(HEAD, "conflict"), is_return=True)
+    assert next_move(going) == back
+    going = replace(going, commits=GREEN)
+    assert next_move(going) == AskForApproval()
+    ready = replace(going, run_state=Run.WAITING_INPUT)
+    assert next_move(ready) == AskForApproval()
+    pressed = replace(conflict, may_fix_conflict=True)
+    assert next_move(replace(ready, pull_request=pressed)) == back
+    assert next_move(replace(ready, pull_request=pressed, returns=MAX_RETURNS)) == back
+    assert next_move(replace(ready, commits=RED)) == StartNewAgent(
+        ChecksFailed(HEAD), is_return=True
+    )
+
+
+@pytest.mark.parametrize("run", [Run.RUNNING, Run.WAITING_INPUT])
+def test_comments_go_back_at_any_time_and_use_up_no_round(run: Run) -> None:
+    commented = replace(OPEN, has_comments=True, has_conflict=True)
+    facts = replace(
+        ENDED, run_state=run, commits=GREEN, pull_request=commented, returns=MAX_RETURNS
+    )
+
+    assert next_move(facts) == StartNewAgent(RequestProblem(HEAD, "comments"), is_return=True)

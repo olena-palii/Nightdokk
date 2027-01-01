@@ -202,7 +202,7 @@ class ProfileUnreadableReason(DomainModel):
     error: str
 
 
-RoundsCause = Literal["checks", "forbidden_mention"]
+RoundsCause = Literal["checks", "forbidden_mention", "conflict", "comments"]
 
 
 class RoundsExhaustedReason(DomainModel):
