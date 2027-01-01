@@ -39,7 +39,7 @@ function PlanBody({ shown, others, latest }: { shown: PlanVersion; others: reado
           <h2 className="text-style-title">Version {shown.number}</h2>
           {shown.number === latest ? <Badge tone="done">Current</Badge> : null}
           <InfoHint label="Who changes the plan">
-            <p>Only the coordinator changes the plan, each time as a new version with a reason.</p>
+            <p>Only the work agent changes the plan, each time as a new version with a reason.</p>
             <p>Agents read the current version.</p>
           </InfoHint>
           {comparable ? (

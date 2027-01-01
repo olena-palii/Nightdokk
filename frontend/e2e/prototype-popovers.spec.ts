@@ -122,10 +122,10 @@ for (const { width, height } of [laptop, tabletLandscape, tabletPortrait, phone]
   });
 }
 
-const MODEL = 'Implement model';
+const MODEL = 'Work agent model';
 
 for (const { hash, name } of [
-  { hash: '#/stages/implement', name: MODEL },
+  { hash: '#/stages/work', name: MODEL },
   { hash: '#/blind-tests/new', name: 'Add version' },
 ]) {
   test(`the keyboard opens, enters and leaves the ${name} popup on ${hash}`, async ({ page }) => {

@@ -71,7 +71,7 @@ describe('AgentsView', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Chat/ }));
     const conversation = within(screen.getByRole('log', { name: 'Conversation' }));
     fireEvent.click(screen.getByRole('button', { name: 'Queue a correction' }));
-    fireEvent.change(screen.getByLabelText('Message Coordinator'), {
+    fireEvent.change(screen.getByLabelText('Message Work agent'), {
       target: { value: 'Keep the CSV headers' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
@@ -290,9 +290,8 @@ describe('AgentsView', () => {
     fireEvent.click(within(detailTabs).getByRole('tab', { name: /Stream/ }));
     expect(screen.getByText('02:31:23')).toBeVisible();
     expect(screen.getByText('updated 3 minutes ago')).toBeVisible();
-    chooseValue(screen.getByRole('combobox', { name: 'Log file' }), 'implement');
-    expect(screen.getByText('updated 6 minutes ago')).toBeVisible();
-    expect(screen.queryByText('02:36:12')).not.toBeInTheDocument();
+    chooseValue(screen.getByRole('combobox', { name: 'Log file' }), 'work');
+    expect(screen.getByText('updated 3 minutes ago')).toBeVisible();
     expect(screen.getByText('Created shared Button, Badge, Tabs, Meter in frontend/src/ui/')).toBeInTheDocument();
 
     fireEvent.click(within(detailTabs).getByRole('tab', { name: /Changes/ }));

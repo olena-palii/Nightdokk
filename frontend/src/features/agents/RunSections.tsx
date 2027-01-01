@@ -4,7 +4,6 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { Run } from '@/domain/types';
 import type { TabItem } from '@/ui';
 import { RunChanges, type UncommittedFilter } from '@/features/run-changes/RunChanges';
-import { RunDecisions } from '@/features/run-decisions/RunDecisions';
 import { RunIssues } from '@/features/run-issues/RunIssues';
 import { RunPlan } from '@/features/run-plan/RunPlan';
 import { RunReport } from '@/features/run-report/RunReport';
@@ -27,7 +26,6 @@ function sectionTabs(run: Run, chatSelected: boolean, issueCount: number): TabIt
   tabs.push(
     { id: 'overview', label: 'Overview' },
     { id: 'plan', label: 'Plan' },
-    { id: 'decisions', label: 'Decisions' },
     { id: 'stream', label: 'Stream' },
     { id: 'changes', label: 'Changes', count: run.files.length },
     { id: 'effort', label: 'Effort' },
@@ -60,8 +58,6 @@ function SectionContent({
       return <RunOverview run={run} onTabChange={onOpenArtifact} onOpenPlan={() => onTabChange('plan')} />;
     case 'plan':
       return <RunPlan run={run} />;
-    case 'decisions':
-      return <RunDecisions run={run} onOpen={onTabChange} />;
     case 'stream':
       return <RunStream run={run} />;
     case 'changes':

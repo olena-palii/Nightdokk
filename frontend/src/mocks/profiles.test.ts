@@ -26,11 +26,11 @@ it("has a second Agent review step only in the Double review profile, and cheape
   expect(expensive).toEqual([true, false, true]);
 });
 
-it("gives each work role one agent, which differs between the profiles", () => {
-  const roles = (id: string) => INITIAL_PROFILES.map(({ stages }) => {
-    const steps = stages.find((stage) => stage.id === id)?.versions.at(-1)?.steps ?? [];
-    return steps.map(({ model, enabled }) => `${model} ${enabled ? "on" : "off"}`);
-  });
-  expect(roles("implement")).toEqual([["claude-sonnet on"], ["claude-haiku on"], ["claude-opus on"]]);
-  expect(roles("refactor")).toEqual([["gpt-sol on"], ["claude-haiku off"], ["gpt-sol on"]]);
+it("gives the work agent one step, with a different model in each profile", () => {
+  const steps = INITIAL_PROFILES.map(({ stages }) => stages.find((stage) => stage.id === "work")?.versions.at(-1)?.steps ?? []);
+  expect(steps.map((list) => list.map(({ model, skills }) => [model, skills.join()]))).toEqual([
+    [["claude-sonnet", "reproduce,implement,refactor"]],
+    [["claude-haiku", "reproduce,implement"]],
+    [["claude-opus", "reproduce,implement,refactor"]],
+  ]);
 });

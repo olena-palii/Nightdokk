@@ -1,7 +1,7 @@
 import { effortLabel } from '@/domain/effort';
 import { startingBudget } from '@/domain/limits';
 import { runModels, runProvider, type Run } from '@/domain/types';
-import { managerSettings, profilePlan } from '@/features/orchestrator-profiles/profiles';
+import { workSettings, profilePlan } from '@/features/orchestrator-profiles/profiles';
 import { createRun } from '@/mocks/createRun';
 import type { NewRunInput } from '@/features/new-run/newRunTypes';
 
@@ -25,11 +25,11 @@ export function runFromInput(input: NewRunInput, id: string): Run {
           effort: input.effort,
           steps: [],
           skippedStages: [],
-          stage: 'implement' as const,
+          stage: 'work' as const,
         };
   const worker =
     input.kind === 'orchestrator'
-      ? `${input.profile.name} profile · ${runModels[managerSettings(input.profile).model].name}`
+      ? `${input.profile.name} profile · ${runModels[workSettings(input.profile).model].name}`
       : `${runModels[input.model].name} · ${effortLabel(input.effort)}`;
   return createRun({
     id,

@@ -26,7 +26,7 @@ it('shows the current version with when it changed and why', () => {
   show('run-104');
   expect(screen.getByRole('heading', { name: 'Version 3' })).toBeVisible();
   expect(screen.getByText('Current')).toBeVisible();
-  expect(within(screen.getByRole('region', { name: 'Plan' })).getByText(/^Changed by the coordinator/)).toBeVisible();
+  expect(within(screen.getByRole('region', { name: 'Plan' })).getByText(/^Changed by the work agent/)).toBeVisible();
   expect(screen.getByRole('region', { name: 'History' })).toHaveTextContent('this task covers the widget only');
   expect(items('What to do')).toHaveLength(4);
   expect(items('Done when')).toHaveLength(4);

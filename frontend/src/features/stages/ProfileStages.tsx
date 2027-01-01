@@ -8,7 +8,7 @@ import { useProfilesStore, type ProfilesStore } from '@/store/profiles';
 import { cx, Panel } from '@/ui';
 
 const STAGE_NOTE: Record<RunStageId, string> = {
-  work: 'The coordinator decides which of these agents work, and when. One that is off never works.',
+  work: 'One agent does the whole work of a run.',
   checks: 'Gate 1. The pull request must meet all three. If it does not, the run goes back to Work by itself.',
   agent_review:
     'Gate 2. The steps that are on run one at a time, in this order. One with areas or sizes runs only when the change matches them.',
@@ -60,7 +60,7 @@ function Block({ order, title, note, children }: { order?: number; title: string
 export function ProfileStages({ onSelectStage }: { onSelectStage: (id: StageConfigId) => void }) {
   const { current, draft, update } = useProfilesStore();
   const { stages } = current;
-  const coordinator = stages.find((item) => item.kind === 'orchestrator');
+  const work = stages.find((item) => item.kind === 'work');
   const title = `Profile: ${profileTitle({ current, draft })}`;
 
   return (
@@ -68,18 +68,13 @@ export function ProfileStages({ onSelectStage }: { onSelectStage: (id: StageConf
       <Panel padding="md">
         <ProfileChooser />
       </Panel>
-      {coordinator ? (
-        <>
-          <Block title="Run limits" note="For the whole run. Code stops a run that reaches one.">
-            <RunLimits coordinator={coordinator} update={update} />
-          </Block>
-          <Block title="Coordinator" note="One per run. It leads the run from the task to the report.">
-            <StageCard item={coordinator} onSelect={onSelectStage} update={update} />
-          </Block>
-        </>
+      {work ? (
+        <Block title="Run limits" note="For the whole run. Code stops a run that reaches one.">
+          <RunLimits work={work} update={update} />
+        </Block>
       ) : null}
       {RUN_STAGES.map((id, step) => {
-        const group = stages.filter((item) => item.id !== 'orchestrator' && STEP_STAGE[item.id] === id);
+        const group = stages.filter((item) => STEP_STAGE[item.id] === id);
         return (
           <Block key={id} order={step + 1} title={RUN_STAGE_LABELS[id].label} note={STAGE_NOTE[id]}>
             {id === 'checks' ? <PullRequestConditions /> : null}

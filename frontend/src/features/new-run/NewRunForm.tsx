@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { effortLabel, type EffortLevel } from '@/domain/effort';
 import { runModelIds, runModels, type ProviderId, type RunLimits, type RunModelId } from '@/domain/types';
 import { ProfileSummary } from '@/features/blind-test-profiles/ProfilePicker';
-import { managerSettings } from '@/features/orchestrator-profiles/profiles';
+import { workSettings } from '@/features/orchestrator-profiles/profiles';
 
 import { Button, Chip, DialogActions, Input, NumberField, Select, type SelectOption } from '@/ui';
 import { providerNames } from './providerNames';
@@ -156,7 +156,7 @@ export function NewRunForm({ only, onCreate, onCancel }: { only?: 'job'; onCreat
   const [profileName, setProfileName] = useState(profiles.preselected.name);
   const profile = profiles.offered.find((item) => item.name === profileName) ?? profiles.preselected;
 
-  const provider = mode === 'job' ? runModels[model].provider : runModels[managerSettings(profile).model].provider;
+  const provider = mode === 'job' ? runModels[model].provider : runModels[workSettings(profile).model].provider;
   const canSubmit = (prompt.trim() !== '' || files.length > 0) && base.trim() !== '';
   const submit = () => {
     if (!canSubmit) return;

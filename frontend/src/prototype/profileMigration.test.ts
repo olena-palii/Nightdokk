@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { INITIAL_PROFILES } from '@/mocks/profiles';
 import { INITIAL_STAGE_DEFINITIONS } from '@/mocks/stageDefinitions';
 import { migrateLibrary } from './profileMigration';
 
@@ -60,33 +61,110 @@ it('renames the old Default profile and turns the old active selection into the 
   });
 });
 
-it('keeps one agent of a work role that had several steps, with the limits of the role', () => {
-  const [review] = INITIAL_STAGE_DEFINITIONS.find((stage) => stage.id === 'review')?.versions.at(-1)?.steps ?? [];
-  if (!review) throw new Error('Missing review step');
-  const plan = { ...review, id: 'imp-plan', name: 'Architecture check', agent: 'architect', enabled: true };
-  const code = { ...review, id: 'imp-code', name: 'Write implementation', agent: 'coder', effort: 'low', enabled: true };
-  const off = { ...review, id: 'step-1', name: 'My own step', agent: 'planner', enabled: false };
-  const on = { ...off, id: 'step-2', agent: 'tester', enabled: true };
-  const limits = { maxRounds: 4 };
-  const version = (steps: object[]) => ({ instructions: 'Mine', limits, steps });
-  const stage = { id: 'implement', name: 'Implement', kind: 'stage', summary: 'Mine', enabled: true, main: 1 };
-  const old = { ...stage, versions: [version([plan, code]), version([off, on]), version([off]), version([])] };
-  const stored = { saved: [{ name: 'Mine', stages: [old] }], draft: null, default: 'Mine', deprecated: [] };
+const OLD_TEXT =
+  'Check that the task has enough input and ask the owner when it does not. Choose which agents work and in what order. Decide what to do with everything the checks and the reviewers return.';
 
-  const agent = (name: string, enabled: boolean) => ({
+type OldAgent = [model: string, effort: string, agent: string, skills: string[]];
+
+function oldStage(id: string, limits: object, versions: OldAgent[], enabled = true) {
+  const kind = id === 'orchestrator' ? id : 'work';
+  return {
+    id,
+    name: id,
+    kind,
+    summary: id,
+    enabled: true,
+    main: 2,
+    versions: versions.map(([model, effort, agent, skills], index) => ({
+      instructions:
+        id === 'orchestrator' && index === 1
+          ? `${OLD_TEXT} Record every decision with its reason, and ask the owner only when you cannot decide.`
+          : OLD_TEXT,
+      limits,
+      steps: [{ id: kind === 'orchestrator' ? 'orch-main' : id, name: id, description: id, enabled, model, effort, agent, skills }],
+    })),
+  };
+}
+
+const RUN_LIMITS = { maxRounds: 7, maxMinutes: 90, maxTokens: 500_000 };
+
+function oldProfile(work: { model?: string; effort?: string; refactor?: boolean } = {}) {
+  const { model, effort, refactor = true } = work;
+  const agent = (name: string, ...skills: [string[], string[]]): OldAgent[] =>
+    skills.map((list) => [model ?? 'claude-sonnet', effort ?? 'medium', name, list]);
+  const coordinator: OldAgent[] = [
+    ['claude-sonnet', 'medium', 'autonomous', ['repo-search']],
+    ['claude-opus', 'high', 'autonomous', ['repo-search', 'code-review']],
+  ];
+  const review = INITIAL_STAGE_DEFINITIONS.filter((stage) => stage.id === 'review').map((stage) => ({
+    ...stage,
+    versions: stage.versions.map((version) => ({
+      ...version,
+      instructions: version.instructions.replace('the work agent can act on', 'the coordinator can act on'),
+    })),
+  }));
+  return [
+    oldStage('orchestrator', RUN_LIMITS, coordinator),
+    oldStage('reproduce', { maxRounds: 2 }, agent('tester', ['test-suite'], ['repo-search', 'test-suite'])),
+    oldStage('implement', { maxRounds: 3 }, agent('coder', ['repo-search'], ['repo-search', 'test-suite'])),
+    oldStage('refactor', { maxRounds: 2 }, agent('coder', ['code-review'], ['code-review', 'repo-search']), refactor),
+    ...review,
+  ];
+}
+
+const library = (stages: unknown) => ({
+  saved: [{ name: 'Mine', stages }],
+  draft: { base: 'Mine', stages },
+  default: 'Mine',
+  deprecated: [],
+});
+
+it('turns a saved coordinator and its three work agents into the work agent of today', () => {
+  expect(migrateLibrary(library(oldProfile()))).toEqual(library(INITIAL_STAGE_DEFINITIONS));
+});
+
+it('leaves out the skill of a work agent that was turned off', () => {
+  const lowCost = INITIAL_PROFILES.find(({ name }) => name === 'Low cost');
+  const migrated = migrateLibrary(library(oldProfile({ model: 'claude-haiku', effort: 'low', refactor: false }))) as {
+    saved: { stages: Stages }[];
+  };
+  expect(migrated.saved[0]?.stages[0]).toEqual(lowCost?.stages[0]);
+});
+
+it('keeps the run limits, the instructions and the added skills that you wrote', () => {
+  const [coordinator, reproduce, implement, ...rest] = oldProfile();
+  if (!coordinator || !reproduce || !implement) throw new Error('Missing old stage');
+  const limits = { maxRounds: 4 };
+  const own = { ...coordinator, versions: coordinator.versions.map((version) => ({ ...version, instructions: 'Mine', limits })) };
+  const added = {
+    ...implement,
+    versions: implement.versions.map((version) => ({
+      ...version,
+      steps: version.steps.map((step) => ({ ...step, skills: [...step.skills, 'design-review'] })),
+    })),
+  };
+  const migrated = migrateLibrary(library([own, reproduce, added, ...rest])) as { saved: { stages: Stages }[] };
+  expect(migrated.saved[0]?.stages[0]?.versions.at(-1)).toMatchObject({
     instructions: 'Mine',
     limits,
-    steps: [{ name: 'Implement', agent: name, enabled }],
+    steps: [{ skills: ['reproduce', 'implement', 'refactor', 'design-review'] }],
   });
-  const migrated = migrateLibrary(stored) as { saved: { stages: Stages }[] };
-  expect(migrated).toMatchObject({
-    saved: [
-      {
-        stages: [{ kind: 'work', versions: [agent('coder', true), agent('tester', true), agent('planner', false), agent('coder', false)] }],
-      },
-    ],
-  });
-  expect(migrated.saved[0]?.stages[0]?.versions[0]?.steps[0]).toMatchObject({ effort: 'low', limits: undefined });
+});
+
+it('takes the main agent of a work role that had several steps', () => {
+  type Old = ReturnType<typeof oldStage>;
+  const [coordinator, , implement, , review] = oldProfile() as [Old, Old, Old, Old, Old];
+  const [step] = implement.versions[0]?.steps ?? [];
+  const plan = { ...step, id: 'imp-plan', agent: 'architect' };
+  const code = { ...step, id: 'imp-code', agent: 'coder', effort: 'low' };
+  const old = {
+    ...implement,
+    kind: 'stage',
+    main: 1,
+    versions: [{ instructions: '', steps: [plan, code] }],
+  };
+  const migrated = migrateLibrary(library([coordinator, old, review])) as { saved: { stages: Stages }[] };
+  expect(migrated.saved[0]?.stages[0]?.versions[0]?.steps).toMatchObject([{ agent: 'coder', effort: 'low' }]);
 });
 
 it('leaves broken data alone, so the caller can reject it', () => {
@@ -141,16 +219,7 @@ it('says that old unsaved edits started from the profile that was active', () =>
   expect(migrateLibrary(old)).toMatchObject({ draft: { base: 'Mine', stages: INITIAL_STAGE_DEFINITIONS } });
 });
 
-it('renames the old manager and drops the checks that a profile used to set', () => {
+it('drops the checks that a profile used to set', () => {
   const checks = ['verify', 'ci'].map((id) => ({ id, name: id, kind: 'checks', versions: [{ instructions: '', steps: [], scripts: [] }] }));
-  const renamed = INITIAL_STAGE_DEFINITIONS.map((stage) =>
-    stage.id === 'orchestrator' ? { ...stage, name: 'Orchestrator Manager' } : stage,
-  );
-  const old = [...renamed.slice(0, 4), ...checks, ...renamed.slice(4)];
-  const stored = { saved: [{ name: 'Mine', stages: old }], draft: { base: 'Mine', stages: old }, default: 'Mine', deprecated: [] };
-  expect(migrateLibrary(stored)).toEqual({
-    ...stored,
-    saved: [{ name: 'Mine', stages: INITIAL_STAGE_DEFINITIONS }],
-    draft: { base: 'Mine', stages: INITIAL_STAGE_DEFINITIONS },
-  });
+  expect(migrateLibrary(library([...INITIAL_STAGE_DEFINITIONS, ...checks]))).toEqual(library(INITIAL_STAGE_DEFINITIONS));
 });

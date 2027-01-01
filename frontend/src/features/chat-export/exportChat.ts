@@ -30,9 +30,7 @@ function eventMarkdown(event: StreamEvent, author: string): string {
 export function conversationMarkdown(run: Run, author: string): string {
   const header = `# ${run.title}\n\n${run.id} · ${author} · ${modelEffortText(run)}`;
   const task = run.agentOf?.task;
-  const opening = task
-    ? [`**Coordinator** · Task\n\n${task}`]
-    : [`**You** · Task\n\n${run.title}`, `**${author}**\n\n${run.review.summary}`];
+  const opening = task ? [`**Nightdokk** · Task\n\n${task}`] : [`**You** · Task\n\n${run.title}`, `**${author}**\n\n${run.review.summary}`];
   const events = run.stream.map((event) => eventMarkdown(event, author));
   return [header, ...opening, ...events].join('\n\n---\n\n') + '\n';
 }

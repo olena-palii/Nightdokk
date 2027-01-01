@@ -4,7 +4,7 @@ import { reported, runCaption, runRole, type ReportEvent } from './runReports';
 import type { Run } from './types';
 
 const run = fc.record({
-  stage: fc.constantFrom('implement', 'review'),
+  stage: fc.constantFrom('work', 'review'),
   state: fc.constantFrom('running', 'completed'),
   profile: fc.string(),
 });

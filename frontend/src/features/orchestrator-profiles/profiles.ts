@@ -12,12 +12,12 @@ export function mainVersion(stage: StageDefinition): StageVersionEntry {
   return entry;
 }
 
-export function managerSettings(profile: OrchestratorProfile) {
-  const manager = profile.stages.find((stage) => stage.id === 'orchestrator');
-  if (!manager) throw new Error('Missing Coordinator');
-  const entry = mainVersion(manager);
+export function workSettings(profile: OrchestratorProfile) {
+  const work = profile.stages.find((stage) => stage.id === 'work');
+  if (!work) throw new Error('Missing Work agent');
+  const entry = mainVersion(work);
   const step = entry.steps[0];
-  if (!step) throw new Error('Missing coordinator agent');
+  if (!step) throw new Error('Missing Work agent');
   return { model: step.model, effort: step.effort, agent: step.agent, skills: step.skills, limits: entry.limits };
 }
 
@@ -25,7 +25,6 @@ export function profilePlan(profile: OrchestratorProfile, skipped: readonly Stag
   const steps: RunStep[] = [];
   const skippedStages: StageId[] = [];
   for (const stage of profile.stages) {
-    if (stage.id === 'orchestrator') continue;
     const enabled = mainVersion(stage).steps.filter((step) => step.enabled);
     if (!stage.enabled || skipped.includes(stage.id) || enabled.length === 0) {
       skippedStages.push(stage.id);
@@ -52,9 +51,9 @@ export function profilePlan(profile: OrchestratorProfile, skipped: readonly Stag
   return {
     profile: profile.name,
     workflow: profile.name,
-    model: managerSettings(profile).model,
+    model: workSettings(profile).model,
     modelVersion: null,
-    effort: managerSettings(profile).effort,
+    effort: workSettings(profile).effort,
     steps,
     skippedStages,
     stage,

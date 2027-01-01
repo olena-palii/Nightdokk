@@ -25,7 +25,7 @@ export function RunProof({ run }: { run: Run }) {
 
   const proofs: { stage: StageId; title: string; content: ReactNode }[] = [
     {
-      stage: 'reproduce',
+      stage: 'work',
       title: 'Reproduce',
       content: reproduce ? (
         <dl className="space-y-1.5">
@@ -45,8 +45,8 @@ export function RunProof({ run }: { run: Run }) {
       ) : null,
     },
     {
-      stage: 'implement',
-      title: 'Implement',
+      stage: 'work',
+      title: 'Change',
       content:
         run.commits.length > 0 ? (
           <p className="text-style-body">

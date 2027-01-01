@@ -1,5 +1,5 @@
 import { modelName, type RunModelId } from '@/domain/types';
-import { mainVersion, managerSettings, type OrchestratorProfile } from '@/features/orchestrator-profiles/profiles';
+import { mainVersion, workSettings, type OrchestratorProfile } from '@/features/orchestrator-profiles/profiles';
 import { formatStageLimits } from '@/features/stage-config/stageData';
 
 export function ProfileSummary({
@@ -11,7 +11,7 @@ export function ProfileSummary({
   showManager?: boolean;
   versions?: Readonly<Partial<Record<RunModelId, string>>>;
 }) {
-  const manager = showManager ? managerSettings(profile) : null;
+  const manager = showManager ? workSettings(profile) : null;
   return (
     <details className="min-w-0 space-y-2 text-style-caption [overflow-wrap:anywhere]">
       <summary className="cursor-pointer text-style-label text-heading">
@@ -41,7 +41,7 @@ export function ProfileSummary({
                     .join(' · ')}
                 </p>
               ))}
-              {stage.kind === 'orchestrator' ? <p>{entry.instructions}</p> : null}
+              {stage.kind === 'work' ? <p>{entry.instructions}</p> : null}
             </li>
           );
         })}

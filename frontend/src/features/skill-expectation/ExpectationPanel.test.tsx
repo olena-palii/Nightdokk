@@ -78,11 +78,11 @@ it('says that no step was expected while it lists suspicious ones', () => {
 });
 
 it('says that the expected steps cannot be compared when no agent could have used the skill', () => {
-  open('code-review');
+  open('test-suite');
   fireEvent.click(panel().getByRole('button', { name: 'Change agents' }));
   fireEvent.click(popover('Agents').getByRole('button', { name: 'Clear' }));
-  fireEvent.click(popover('Agents').getByRole('button', { name: /tester/ }));
-  expect(panel().getByText('Finished steps where it was expected: 4. None of them can be compared.')).toBeVisible();
+  fireEvent.click(popover('Agents').getByRole('button', { name: /reviewer/ }));
+  expect(panel().getByText('Finished steps where it was expected: 29. None of them can be compared.')).toBeVisible();
 });
 
 it('names the projects with no areas only while the expectation uses areas', () => {

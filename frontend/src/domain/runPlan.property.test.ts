@@ -9,7 +9,7 @@ const change: fc.Arbitrary<PlanChange> = fc.record({
   todo: items,
   doneWhen: items,
   outOfScope: items,
-  by: fc.constantFrom('coordinator', 'owner'),
+  by: fc.constantFrom('work agent', 'owner'),
   minutesAgo: fc.nat(500),
   reason: fc.constantFrom('The reviewer finding is out of scope', 'The owner chose option B'),
 });
