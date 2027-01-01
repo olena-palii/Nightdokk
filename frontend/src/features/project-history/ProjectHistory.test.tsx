@@ -8,7 +8,7 @@ import { useProjectsStore } from '@/store/projects';
 function ScopedHistory({ projectId, onOpenRun }: { projectId: string; onOpenRun: (runId: string) => void }) {
   const { selectOnlyProject } = useProjectsStore();
   useEffect(() => selectOnlyProject(projectId), [projectId, selectOnlyProject]);
-  return <HistoryPage onOpenRun={onOpenRun} />;
+  return <HistoryPage tab="history" onTabChange={() => {}} onOpenRun={onOpenRun} />;
 }
 
 function renderHistory(projectId: string) {

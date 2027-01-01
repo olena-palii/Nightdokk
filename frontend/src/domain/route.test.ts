@@ -12,6 +12,8 @@ const ROUTES: readonly [address: string, route: PrototypeRoute][] = [
   ['#/stages/profile/Low%20cost', { page: 'stages', stageKey: null, profile: 'Low cost' }],
   ['#/stages/verify/v1', { page: 'stages', stageKey: 'verify', version: 'v1' }],
   ['#/history', { page: 'history' }],
+  ['#/history/rollbacks', { page: 'history', tab: 'rollbacks' }],
+  ['#/history/at/rollback-1', { page: 'history', at: 'rollback-1' }],
   ['#/statistics/compare', { page: 'statistics', tab: 'compare' }],
   ['#/statistics/reviews', { page: 'statistics', tab: 'reviews', part: 'findings' }],
   ['#/statistics/reviews/cost', { page: 'statistics', tab: 'reviews', part: 'cost' }],

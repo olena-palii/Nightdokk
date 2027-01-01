@@ -33,6 +33,7 @@ it('leads the old address of the Statistics tab to the page, with the chat of th
   window.location.hash = '#/statistics/history';
   render(<PrototypeApp />);
   expect(screen.getByRole('heading', { level: 1, name: 'Project history' })).toBeVisible();
-  expect(screen.queryByRole('tab', { name: 'History' })).not.toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'History' })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.queryByRole('tablist', { name: 'Statistics sections' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: /Nightdokk lead/ })).toBeVisible();
 });
