@@ -1,4 +1,3 @@
-import shutil
 from collections.abc import Callable
 from pathlib import Path
 
@@ -14,16 +13,9 @@ def newer_pages_for_devices(page_version: PageVersionReader | None) -> Path | No
     return None if page is None else page.folder / _BUILT
 
 
-def pages_of(
-    installed: Path | None, folder: Path, build: Callable[[Path], str | None]
-) -> str | None:
-    if installed is None or not (installed / _BUILT / "index.html").is_file():
-        return build(folder)
-    try:
-        shutil.copytree(installed / _BUILT, folder, dirs_exist_ok=True)
-    except OSError as exc:
-        return f"The site could not be copied: {exc}"
-    return None
+def built_site_of(installed: Path | None) -> Path | None:
+    site = None if installed is None else installed / _BUILT
+    return site if site is not None and (site / "index.html").is_file() else None
 
 
 def build_pages(folder: Path, stopped: Callable[[], bool]) -> str | None:

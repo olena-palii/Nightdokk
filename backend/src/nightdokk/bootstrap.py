@@ -57,7 +57,7 @@ from nightdokk.adapters.sqlite.update_state import UpdateState, installed_versio
 from nightdokk.adapters.sqlite.usage import SqliteLimitRepository, SqliteTokenUsageRepository
 from nightdokk.adapters.update_command import NodeUpdateCommand
 from nightdokk.adapters.vcs import GitVcsAdapter
-from nightdokk.adapters.web_build import build_pages, newer_pages_for_devices, pages_of
+from nightdokk.adapters.web_build import build_pages, built_site_of, newer_pages_for_devices
 from nightdokk.api.limits import build_limits_router
 from nightdokk.api.nodes import build_nodes_router
 from nightdokk.api.projects import build_projects_router
@@ -324,12 +324,9 @@ def _compose(
         remote_access.RemoteAccessWiring(
             clock,
             home_address,
-            lambda folder: pages_of(
-                runtime.installed,
-                folder,
-                lambda empty: build_pages(empty, lambda: service.starts.stopping),
-            ),
+            lambda folder: build_pages(folder, lambda: service.starts.stopping),
             lambda: service.starts.stop(_STOP_WAIT.total_seconds()),
+            built_site=built_site_of(runtime.installed),
             newer_pages=lambda: newer_pages_for_devices(runtime.page_version),
         ),
     )
