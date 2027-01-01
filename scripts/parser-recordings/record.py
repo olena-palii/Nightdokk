@@ -69,10 +69,12 @@ def main(check: bool) -> int:
         elif not target.exists() or target.read_text(encoding="utf-8") != text:
             stale.append(target.name)
     written = {f"{parser}.jsonl" for parser in PARSERS}
-    stale += sorted(path.name for path in FOLDER.glob("*.jsonl") if path.name not in written)
+    orphans = sorted(path.name for path in FOLDER.glob("*.jsonl") if path.name not in written)
     if stale:
         print(f"Out of date with the Python parsers: {', '.join(stale)}. Run npm run recordings.")
-    return 1 if stale else 0
+    if orphans:
+        print(f"No parser writes these, so delete them: {', '.join(orphans)}.")
+    return 1 if stale or orphans else 0
 
 
 if __name__ == "__main__":
