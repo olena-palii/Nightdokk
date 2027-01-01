@@ -7,7 +7,9 @@ The TypeScript server differs from the Python one in these points, and a review 
 - **`1000.0` as a token count** is accepted, Python refuses it. No agent prints it, and JavaScript cannot tell it from `1000`.
 - **Half of a surrogate pair** in JSON is accepted, for Python it is not JSON. `JSON.parse` takes it, and no agent prints it.
 - **A byte order mark before a line** of an agent gives a warning with the real shape of the line instead of `non_json`, because `trim()` removes the mark.
-- **Blank characters:** `trim()` and `\s` keep `\x1c` to `\x1f` and `\x85`, which Python takes as blank, and take a byte order mark as blank, which Python does not. This holds wherever a text is trimmed or split at blanks. `\x1c` to `\x1e` do not end a line in the title of a run. Nobody writes these characters. The check for forbidden phrases is not covered: it has to find all that Python finds.
+- **Blank characters:** `trim()` and `\s` keep `\x1c` to `\x1f` and `\x85`, which Python takes as blank, and take a byte order mark as blank, which Python does not. This holds wherever a text is trimmed or split at blanks. `\x1c` to `\x1e` do not end a line in the title of a run. They are rare in any text. The check for forbidden phrases is not covered: it has to find all that Python finds.
+- **A path to the list or message of forbidden phrases that starts with the home of another user**, such as `~someone/list.txt`, is refused. Python looks that home up, Node cannot. The error says to write the whole path, because a list that is not found would allow everything.
+- **Names are sorted by UTF-16**, where Python sorts by code point. Only the order of names with an emoji and a rare other character at the same place can differ: the names of checks, and the hosts in the error "Not host names".
 - **`"version": true` in a stored run profile** is refused. Python reads it as version 1. Nothing writes it.
 - **`NaN` in JSON** is refused, because it is not JSON.
 - **Whole numbers over 2^53** are refused as a count, because JavaScript would round them.
