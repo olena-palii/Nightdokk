@@ -11,6 +11,7 @@ from nightdokk.core.connection import ConnectionLostEvent
 from nightdokk.core.models import LimitWindowKind, StopKind
 from nightdokk.core.ports import (
     CompletedEvent,
+    ConversationLostEvent,
     ErrorEvent,
     LockedPath,
     ProviderEvent,
@@ -179,7 +180,7 @@ def _results_closed(message: _Message | str | None) -> tuple[ProviderEvent, ...]
 
 def _error_event(result: _Line) -> ProviderEvent:
     if result.startup_failure_reason == _CONVERSATION_GONE:
-        return ErrorEvent(_GONE_MESSAGE)
+        return ConversationLostEvent(_GONE_MESSAGE)
     message = "\n".join(result.errors or ()) or result.result or result.subtype
     if result.subtype == "error_max_budget_usd":
         return StopEvent(StopKind.COST_LIMIT, message or "Claude reached its cost limit")

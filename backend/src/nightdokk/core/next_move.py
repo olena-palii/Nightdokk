@@ -29,6 +29,8 @@ NO_COMMITS = RunFacts(head=None)
 class WorkFacts:
     state: SessionState
     may_still_run: bool = False
+    has_conversation: bool = False
+    lost_remark: ReturnReason | None = None
     fetch: BranchFetch | None = None
 
 
@@ -57,7 +59,19 @@ class Follow:
 
 @dataclass(frozen=True)
 class StartWork:
-    reason: ReturnReason | None = None
+    pass
+
+
+@dataclass(frozen=True)
+class ContinueWork:
+    reason: ReturnReason
+
+
+@dataclass(frozen=True)
+class StartNewAgent:
+    reason: ReturnReason
+    is_return: bool
+    refused_since: MentionRefused | None = None
 
 
 @dataclass(frozen=True)
@@ -81,7 +95,7 @@ class Fail:
 
 
 type SettledMove = Wait | Follow | AskForApproval | Complete | Cancel | Fail
-type Move = SettledMove | StartWork
+type Move = SettledMove | StartWork | ContinueWork | StartNewAgent
 
 
 def next_move(facts: MoveFacts) -> Move:
@@ -111,32 +125,45 @@ def _after_work(facts: MoveFacts, work: WorkFacts) -> Move:
         return Wait()
     if isinstance(work.fetch, BranchFetchFailed):
         return Fail(BranchFetchFailedReason(step_id=facts.step_id, error=work.fetch.error))
+    if work.lost_remark is not None and facts.profile_error is None:
+        return _replace_lost(work.lost_remark, work.fetch)
     if work.state != SessionState.COMPLETED:
         if facts.profile_error is not None:
             return Fail(ProfileUnreadableReason(error=facts.profile_error))
         return Fail(StepFailedReason(step_id=facts.step_id))
     if isinstance(work.fetch, BranchFetchRefused):
-        return _send_back(facts, MentionRefused(work.fetch.report))
-    return _after_hand_over(facts)
+        return _send_back(facts, work, MentionRefused(work.fetch.report))
+    return _after_hand_over(facts, work)
 
 
-def _after_hand_over(facts: MoveFacts) -> Move:
+def _replace_lost(remark: ReturnReason, fetch: BranchFetch) -> Move:
+    if not isinstance(fetch, BranchFetchRefused):
+        return StartNewAgent(remark, is_return=False)
+    refused = MentionRefused(fetch.report)
+    if isinstance(remark, MentionRefused):
+        return StartNewAgent(refused, is_return=False)
+    return StartNewAgent(remark, is_return=False, refused_since=refused)
+
+
+def _after_hand_over(facts: MoveFacts, work: WorkFacts) -> Move:
     if facts.profile_error is not None:
         return Fail(ProfileUnreadableReason(error=facts.profile_error))
     outcome = work_outcome(facts.commits) if facts.is_checked else WorkOutcome.FINISH
     if outcome == WorkOutcome.WAIT_FOR_CHECKS:
         return Wait()
     if outcome == WorkOutcome.BACK_TO_WORK and facts.commits.head is not None:
-        return _send_back(facts, ChecksFailed(facts.commits.head))
+        return _send_back(facts, work, ChecksFailed(facts.commits.head))
     if facts.needs_approval and not facts.approved:
         return AskForApproval()
     return Complete()
 
 
-def _send_back(facts: MoveFacts, reason: ReturnReason) -> Move:
+def _send_back(facts: MoveFacts, work: WorkFacts, reason: ReturnReason) -> Move:
     if facts.returns >= MAX_RETURNS:
         rounds, cause = facts.returns + 1, source_of(reason)
         return Fail(RoundsExhaustedReason(step_id=facts.step_id, rounds=rounds, cause=cause))
     if facts.profile_error is not None:
         return Fail(ProfileUnreadableReason(error=facts.profile_error))
-    return StartWork(reason)
+    if work.has_conversation:
+        return ContinueWork(reason)
+    return StartNewAgent(reason, is_return=True)

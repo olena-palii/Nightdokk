@@ -82,10 +82,23 @@ describe('a live stream that goes silent', () => {
     expect(sources[0]?.closed).toBe(true);
   });
 
+  it('stays open when an agent finished a round that its run may send back', async () => {
+    const { result } = renderHook(() => useEventStream('s1'));
+    latest().say('open');
+    latest().say('message', frame(1, 'completed'));
+    await seconds(1);
+    latest().say('message', frame(2, 'running'));
+    await seconds(1);
+
+    expect(latest().closed).toBe(false);
+    expect(result.current.events.map((event) => event.id)).toEqual([1, 2]);
+  });
+
   it('is not opened again once the session ended or the page left it', async () => {
     const ended = renderHook(() => useEventStream('s1'));
     latest().say('open');
     latest().say('message', frame(1, 'completed'));
+    latest().say('over');
     await seconds(90);
     ended.unmount();
     const left = renderHook(() => useEventStream('s1'));

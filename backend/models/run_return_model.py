@@ -1,0 +1,239 @@
+from collections import deque
+from collections.abc import Iterator
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import NamedTuple
+
+MAX_RETURNS = 2
+OVER = frozenset({"completed", "failed", "cancelled"})
+ENDED = frozenset({"completed", "failed"})
+
+
+class Protection(StrEnum):
+    COUNTS_TOGETHER = "the return is saved together with the session that works again"
+    STOPS_OTHERS = "a container that nobody saved is stopped before the next one starts"
+    FORGETS_THE_RESULT = "the old result is removed when the session works again"
+    LOOKS_AGAIN = "the fetch looks again whether the session is still over"
+    REPLACES_ONCE = "a new agent starts only for the session that took the last return"
+    REMEMBERS_THE_NEW_AGENT = "a return remembers that a new agent already took it over"
+    REPLACES_ONCE_EACH_TIME = "that holds for every return, not only for the first"
+    SENDS_THE_WORK_BACK = "a red verdict starts the next round"
+    COUNTS_NO_REPLACEMENT = "a new agent in place of a lost one is no new return"
+
+
+class State(NamedTuple):
+    run: str = "running"
+    session: str = "running"
+    works: bool = True
+    strays: int = 0
+    is_fetched: bool = False
+    verdict: str = "none"
+    is_lost: bool = False
+    is_silent: bool = False
+    took_the_return: bool = False
+    finished_rounds: int = 0
+    returns: int = 0
+    new_agents_of_this_return: int = 0
+    tick: str = "idle"
+    fetcher: str = "idle"
+    was_stopped_by_a_fetch: bool = False
+    losses: int = 0
+    silences: int = 0
+    save_failures: int = 0
+    start_failures: int = 0
+    restarts: int = 0
+
+
+class Step(NamedTuple):
+    label: str
+    state: State
+    comes_by_itself: bool = True
+
+
+@dataclass(frozen=True)
+class Model:
+    without: Protection | None = None
+
+    def has(self, protection: Protection) -> bool:
+        return protection is not self.without
+
+    def steps(self, s: State) -> Iterator[Step]:
+        yield from self._agent(s)
+        yield from self._fetches(s)
+        yield from self._results(s)
+        if s.tick == "idle" and s.run == "running":
+            yield from self._decides(s)
+            over = s._replace(run="cancelled", works=False, strays=0)
+            yield Step("you cancel the run, and its containers stop", over, comes_by_itself=False)
+        yield from self._starts_a_round(s)
+        yield from self._saves_the_round(s)
+        yield from self._replaces(s)
+        if s.restarts:
+            strays = 0 if self.has(Protection.STOPS_OTHERS) else s.strays
+            calm = s._replace(tick="idle", fetcher="idle", strays=strays, restarts=s.restarts - 1)
+            lost = s.session == "provisioning"
+            session = "failed" if lost else s.session
+            restarted = calm._replace(session=session)
+            yield Step("Nightdokk restarts", restarted, comes_by_itself=False)
+
+    def _agent(self, s: State) -> Iterator[Step]:
+        if not s.works:
+            return
+        done = s._replace(works=False)
+        finished = done._replace(session="completed", finished_rounds=s.finished_rounds + 1)
+        yield Step("the agent finishes its round", finished)
+        if s.silences and not s.took_the_return:
+            silent = finished._replace(is_silent=True, silences=s.silences - 1)
+            yield Step("it finishes, and its provider never reported a conversation", silent)
+        yield Step("the agent fails", done._replace(session="failed"))
+        if s.losses:
+            lost = done._replace(session="failed", is_lost=True, losses=s.losses - 1)
+            yield Step("the conversation turns out to be lost", lost)
+
+    def _fetches(self, s: State) -> Iterator[Step]:
+        if s.fetcher == "idle" and _waits_for_a_fetch(s):
+            yield Step("the fetch lists the session", s._replace(fetcher="listed"))
+        if s.fetcher != "listed":
+            return
+        idle = s._replace(fetcher="idle")
+        if _waits_for_a_fetch(s):
+            yield Step("the branch is fetched", idle._replace(is_fetched=True))
+        elif s.works and not s.is_fetched and not self.has(Protection.LOOKS_AGAIN):
+            stopped = idle._replace(works=False, was_stopped_by_a_fetch=True)
+            yield Step("the fetch meets a working session", stopped)
+        else:
+            yield Step("the fetch finds nothing to do", idle)
+
+    def _results(self, s: State) -> Iterator[Step]:
+        if _waits_for_a_fetch(s) and s.tick == "idle" and s.run == "running":
+            yield Step("the tick fetches the branch itself", s._replace(is_fetched=True))
+        if s.is_fetched and s.session == "completed" and s.verdict == "none":
+            yield Step("the checks fail", s._replace(verdict="red"))
+            yield Step("the checks pass", s._replace(verdict="green"))
+
+    def _decides(self, s: State) -> Iterator[Step]:
+        if not s.is_fetched:
+            return
+        if s.session == "failed":
+            later = s.returns > 1 and not self.has(Protection.REPLACES_ONCE_EACH_TIME)
+            may_replace = s.took_the_return or later or not self.has(Protection.REPLACES_ONCE)
+            if s.is_lost and may_replace:
+                yield Step("the tick wants a new agent", s._replace(tick="replace"))
+            else:
+                yield Step("the tick fails the run", s._replace(run="failed"))
+        elif s.verdict == "green":
+            yield Step("the tick completes the run", s._replace(run="completed"))
+        elif s.verdict == "red" and s.returns >= MAX_RETURNS:
+            yield Step("the rounds are used up", s._replace(run="failed"))
+        elif s.verdict == "red" and self.has(Protection.SENDS_THE_WORK_BACK):
+            yield Step("the tick sends the work back", s._replace(tick="count"))
+
+    def _starts_a_round(self, s: State) -> Iterator[Step]:
+        if s.tick == "count":
+            returns = s.returns + (not self.has(Protection.COUNTS_TOGETHER))
+            yield Step("the move begins", s._replace(tick="start", returns=returns))
+        if s.tick == "start" and s.is_silent:
+            returns = s.returns + self.has(Protection.COUNTS_TOGETHER)
+            forgets = not self.has(Protection.REMEMBERS_THE_NEW_AGENT)
+            taken = _with_a_new_agent(s)._replace(
+                returns=returns, took_the_return=forgets, new_agents_of_this_return=1
+            )
+            yield Step("the new session is saved with the return", taken)
+        elif s.tick == "start":
+            strays = 0 if self.has(Protection.STOPS_OTHERS) else s.strays
+            started = s._replace(strays=strays + 1, tick="save")
+            yield Step("a container starts", started)
+            if s.start_failures:
+                fewer = s.start_failures - 1
+                waits = s._replace(strays=strays, tick="idle", start_failures=fewer)
+                yield Step("Podman does not answer", waits)
+
+    def _saves_the_round(self, s: State) -> Iterator[Step]:
+        if s.tick != "save":
+            return
+        clean = self.has(Protection.FORGETS_THE_RESULT)
+        saved = s._replace(
+            tick="idle",
+            session="running",
+            works=True,
+            strays=s.strays - 1,
+            returns=s.returns + self.has(Protection.COUNTS_TOGETHER),
+            took_the_return=True,
+            new_agents_of_this_return=0,
+            is_fetched=s.is_fetched and not clean,
+            verdict="none" if clean else s.verdict,
+        )
+        yield Step("the session works again", saved)
+        if s.save_failures:
+            fewer = s.save_failures - 1
+            failed = s._replace(strays=s.strays - 1, tick="idle", save_failures=fewer)
+            yield Step("it is not saved, and its container stops", failed)
+
+    def _replaces(self, s: State) -> Iterator[Step]:
+        if s.tick == "replace":
+            counted = not self.has(Protection.COUNTS_NO_REPLACEMENT)
+            created = _with_a_new_agent(s)._replace(returns=s.returns + counted)
+            yield Step("the new session is saved", created)
+        if s.tick == "start the new agent":
+            yield Step("its container starts", s._replace(strays=s.strays + 1, tick="save it"))
+        if s.tick == "save it":
+            saved = s._replace(session="running", works=True, strays=s.strays - 1, tick="idle")
+            yield Step("the new agent works", saved)
+
+
+def _with_a_new_agent(s: State) -> State:
+    return s._replace(
+        session="provisioning",
+        is_fetched=False,
+        verdict="none",
+        is_lost=False,
+        is_silent=False,
+        took_the_return=False,
+        new_agents_of_this_return=s.new_agents_of_this_return + 1,
+        tick="start the new agent",
+    )
+
+
+def _waits_for_a_fetch(s: State) -> bool:
+    return s.session in ENDED and not s.is_fetched
+
+
+def broken_guarantees(s: State) -> Iterator[str]:
+    if s.works + s.strays > 1:
+        yield "two work agents of a run work at the same time"
+    if s.returns > s.finished_rounds:
+        yield "a return is counted that no finished round caused"
+    if s.was_stopped_by_a_fetch:
+        yield "a fetch of the last round stopped the agent of this one"
+    if s.new_agents_of_this_return > 1:
+        yield "one return starts two new agents"
+    if s.run in OVER and (s.works or s.strays):
+        yield "an agent works for a run that is over"
+
+
+def broken_at_the_end(s: State) -> Iterator[str]:
+    if s.run not in OVER:
+        yield "a run waits for ever"
+
+
+class Explored(NamedTuple):
+    states: int
+    broken: set[str]
+
+
+def explore(model: Model, start: State) -> Explored:
+    seen, waiting, broken = {start}, deque([start]), set[str]()
+    while waiting:
+        state = waiting.popleft()
+        found = set(broken_guarantees(state))
+        broken |= found
+        if found:
+            continue
+        steps = list(model.steps(state))
+        if not any(step.comes_by_itself for step in steps):
+            broken.update(broken_at_the_end(state))
+        for state in (step.state for step in steps):
+            if state not in seen:
+                seen.add(state)
+                waiting.append(state)
+    return Explored(len(seen), broken)

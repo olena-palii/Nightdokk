@@ -13,6 +13,7 @@ from nightdokk.core.connection import ConnectionLostEvent, ReconnectingEvent
 from nightdokk.core.models import LimitWindowKind, StopKind
 from nightdokk.core.ports import (
     CompletedEvent,
+    ConversationLostEvent,
     EmptyFolder,
     ErrorEvent,
     ProviderEvent,
@@ -312,9 +313,46 @@ def test_claude_says_in_two_ways_that_it_is_signed_out(recording: str, message: 
     assert signed_out.message.startswith(message)
 
 
+LOST_THREAD = "no rollout found for thread id 0199"
+
+
+@pytest.mark.parametrize(
+    ("provider", "line", "message"),
+    [
+        (
+            ANTIGRAVITY,
+            json.dumps(
+                {
+                    "event": "result",
+                    "result": {"status": "ERROR", "error": 'conversation "1" not found'},
+                }
+            ),
+            'conversation "1" not found',
+        ),
+        (CODEX, f"Error: {LOST_THREAD}", f"Error: {LOST_THREAD}"),
+        (CODEX, json.dumps({"type": "error", "message": LOST_THREAD}), LOST_THREAD),
+        (
+            CODEX,
+            json.dumps({"type": "turn.failed", "error": {"message": LOST_THREAD}}),
+            LOST_THREAD,
+        ),
+    ],
+)
+def test_each_provider_says_that_a_conversation_is_lost(
+    provider: AntigravityProvider | CodexProvider, line: str, message: str
+) -> None:
+    assert provider.parse_stream_line(line) == (ConversationLostEvent(message),)
+
+
+def test_an_agent_that_reads_about_a_lost_conversation_has_not_lost_its_own() -> None:
+    item = {"type": "command_execution", "aggregated_output": LOST_THREAD}
+    line = json.dumps({"type": "item.completed", "item": item})
+    assert CODEX.parse_stream_line(line) == (ToolResultEvent(1),)
+
+
 def test_claude_explains_that_the_conversation_is_gone() -> None:
     [gone] = parse_fixture(CLAUDE, "claude/conversation-gone.jsonl")
-    assert isinstance(gone, ErrorEvent)
+    assert isinstance(gone, ConversationLostEvent)
     assert "could not find the conversation" in gone.message
     assert "files and commits are still in the session's folder" in gone.message
     assert "branch" not in gone.message

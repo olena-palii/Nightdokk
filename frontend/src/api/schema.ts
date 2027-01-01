@@ -907,6 +907,7 @@ export interface components {
     };
     Recovery: {
       continued: boolean;
+      conversation_lost: boolean;
       failed_resumes: number;
       limit_reset: string | null;
       lost_connections: number;
