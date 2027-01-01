@@ -32,6 +32,7 @@ _PIECE = 48_000
 _OVERLAP = 12_000
 _MUST_BE_FOUND = f"ghp_{sha256(b'nightdokk').hexdigest()[:36]}"
 _DEFAULT_RULES = "[extend]\nuseDefault = true\n"
+_ENDS_THE_TEXT = b"#"
 _HIDDEN = "a file with a secret in its name"
 INSTALLER = Path("scripts/security/gitleaks.mjs")
 
@@ -53,13 +54,13 @@ class _Piece:
 
     @property
     def proof_line(self) -> int | None:
-        return None if self.file_name else self.content.count(b"\n") + 3
+        return None if self.file_name else self.content.count(b"\n") + 4
 
     def write(self, folder: Path) -> None:
         folder.mkdir(parents=True)
         parts = [_HIDES_FILE_SIGNATURES, self.content]
         if self.proof_line:
-            parts.append(_MUST_BE_FOUND.encode())
+            parts += [_ENDS_THE_TEXT, _MUST_BE_FOUND.encode()]
         (folder / (self.file_name or "text")).write_bytes(b"\n".join(parts))
 
 

@@ -245,3 +245,8 @@ def test_rules_of_the_computer_do_not_replace_the_own_ones(
 
     assert real.find([AddedText("the message", "%PDF-1.4")]) == []
     assert len(real.find([AddedText("the message", _token())])) == 1
+
+
+@pytest.mark.parametrize("last", ["API_KEY=", "password:", '"token": "'])
+def test_an_empty_key_at_the_end_is_no_secret(real: Gitleaks, last: str) -> None:
+    assert real.find([AddedText(".env.example:1", last)]) == []
