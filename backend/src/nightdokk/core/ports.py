@@ -1,6 +1,6 @@
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 from typing import Literal, Protocol
@@ -8,6 +8,7 @@ from uuid import UUID
 
 from pydantic import ConfigDict
 
+from nightdokk.core.connection import ConnectionLostEvent, ReconnectingEvent
 from nightdokk.core.egress import EgressPolicy
 from nightdokk.core.models import (
     Artifact,
@@ -337,6 +338,7 @@ class ContainerSpec:
     egress: EgressPolicy
     needs_graphics: bool = False
     locked: tuple[LockedPath, ...] = ()
+    may_start: Callable[[], bool] = field(default=lambda: True, compare=False)
 
 
 @dataclass(frozen=True)
@@ -358,11 +360,6 @@ class NodeTimeoutError(RuntimeError):
 class NodeUnavailableError(RuntimeError):
     def __init__(self) -> None:
         super().__init__("Podman is not responding")
-
-
-class SessionIsClosingError(RuntimeError):
-    def __init__(self) -> None:
-        super().__init__("The session is being closed")
 
 
 class ContainerNotStoppedError(RuntimeError):
@@ -476,6 +473,8 @@ type ProviderEvent = (
     | WaitingInputEvent
     | RateLimitEvent
     | RetryEvent
+    | ConnectionLostEvent
+    | ReconnectingEvent
     | CompletedEvent
     | ErrorEvent
     | WarningEvent
@@ -484,6 +483,7 @@ type ProviderEvent = (
 
 class ProviderPort(Protocol):
     api_hosts: frozenset[str]
+    ai_host: str
 
     def build_command(
         self, prompt: str, resume_session_id: str | None, mode: str

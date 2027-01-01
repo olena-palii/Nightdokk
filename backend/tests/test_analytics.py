@@ -5,7 +5,7 @@ from uuid import uuid4
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from demo.fakes import NOW, FakeClock, FakeExecutionNode, FakeProvider
+from demo.fakes import NOW, FakeClock, FakeConnection, FakeExecutionNode, FakeProvider
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.adapters.sqlite.usage import SqliteTokenUsageRepository
@@ -91,6 +91,7 @@ def test_the_control_plane_serves_tag_analytics(tmp_path: Path) -> None:
         database=DatabaseFiles(tmp_path / "test.db"),
         git_binary=Path(GIT),
         runtime=SessionRuntime(
+            connection=FakeConnection(),
             execution=FakeExecutionNode(),
             providers={"codex": FakeProvider()},
             storage=SessionStorage(tmp_path / "sessions", tmp_path / "artifacts", 100, 4096),

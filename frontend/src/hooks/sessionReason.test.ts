@@ -5,6 +5,7 @@ type Facts = Parameters<typeof sessionReason>[0];
 
 const resume_at = '2026-12-05T13:00:00Z';
 const noPodman = { problem: { kind: 'node_unavailable' } } as Facts['recovery'];
+const offline = { problem: { kind: 'no_connection' } } as Facts['recovery'];
 const retrying = { problem: { kind: 'retrying', error: 'No answer' } } as unknown as Facts['recovery'];
 const paused_limit = { resume_at };
 const calm = { problem: null } as unknown as Facts['recovery'];
@@ -35,6 +36,10 @@ it.each<[string, Partial<Facts>, ReturnType<typeof sessionReason>]>([
     { state: 'paused_limit', paused_limit, recovery: retrying },
     { kind: 'retrying', resume_at, error: 'No answer' },
   ],
+  ['reconnects by itself', { recovery: offline }, { kind: 'no_connection' }],
+  ['waits for the connection', { state: 'paused_limit', paused_limit, recovery: offline }, { kind: 'no_connection' }],
+  ['waits for the connection and is archived', { state: 'paused_limit', paused_limit, archiving: true, recovery: offline }, null],
+  ['was cancelled without a connection', { state: 'cancelled', recovery: offline }, null],
   ['hit a limit and was archived', { state: 'paused_limit', paused_limit, archived_at: resume_at }, null],
   ['failed', { state: 'failed', error_message: 'Out of space' }, { kind: 'session_failed', error: 'Out of space' }],
   ['failed and is archived', { state: 'failed', archiving: true, error_message: 'x' }, { kind: 'session_failed', error: 'x' }],

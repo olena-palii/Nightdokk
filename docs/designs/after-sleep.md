@@ -1,6 +1,6 @@
 # Agents continue after the computer sleeps
 
-Approved on 2026-12-31. Not built yet: it is `connection-wait` in the [roadmap](../roadmap.md#limits-and-pause).
+Approved on 2026-12-31 and built. How it works is in the [specification](../../SPEC.md), under "When an agent cannot reach its AI".
 
 ## Goal
 

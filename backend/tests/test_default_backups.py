@@ -10,7 +10,7 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 import pytest
 from fastapi.testclient import TestClient
 
-from demo.fakes import FakeClock, FakeExecutionNode, FakeProvider
+from demo.fakes import FakeClock, FakeConnection, FakeExecutionNode, FakeProvider
 from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository
 from nightdokk.adapters.sqlite.database import Database, migration_directories, migration_files
 from nightdokk.adapters.sqlite.retention import SqliteRetentionRepository
@@ -36,6 +36,7 @@ def _client(root: Path, clock: FakeClock | None = None) -> TestClient:
                 storage=SessionStorage(root / "sessions", root / "artifacts", 100, 4096),
                 image="test-image",
                 clock=clock or FakeClock(),
+                connection=FakeConnection(),
                 home=Path("/nonexistent-home"),
             ),
         )

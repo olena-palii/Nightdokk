@@ -1,6 +1,7 @@
 import logging
 from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
+from dataclasses import replace
 from uuid import UUID
 
 from nightdokk.app import recovery
@@ -11,17 +12,20 @@ from nightdokk.app.session_host import SessionHost
 from nightdokk.app.session_repositories import SessionRepositories
 from nightdokk.app.session_states import SessionStates
 from nightdokk.app.session_turns import AN_END, ANYTHING, NOTHING, Turn
+from nightdokk.app.stopping import SessionIsClosingError
 from nightdokk.app.stops import Stopped, can_cancel
+from nightdokk.core.connection import StartRefusedError
 from nightdokk.core.models import Session
 from nightdokk.core.ports import (
     ContainerInfo,
     ContainerSpec,
     NodeUnavailableError,
-    SessionIsClosingError,
 )
 from nightdokk.core.state_machine import SessionState
 
 _logger = logging.getLogger(__name__)
+
+NOT_HELD = "The connection to the provider has not held for one minute"
 
 type Still = Callable[[Session], bool]
 
@@ -32,6 +36,7 @@ class SessionExecutor:
         self._actions = repositories.actions
         self._execution = host.execution
         self._clock = host.clock
+        self._connections = host.connections
         self._turns = host.turns
         self.containers = SessionContainers(repositories, host.execution, host.clock)
         self.states = SessionStates(repositories, host.clock)
@@ -49,7 +54,11 @@ class SessionExecutor:
             current = self.sessions.get_session(session.id)
             if current.is_closing:
                 return current
-            new = self._execution.start_container(spec)
+            try:
+                new = self._execution.start_container(self._guarded(session, spec))
+            except StartRefusedError:
+                self._name_the_connection(session)
+                return self.sessions.get_session(session.id)
             clean = session.recovery.validated_copy(failed_resumes=0, problem=None)
             started = session.validated_copy(container_id=new, recovery=clean, stream_line_offset=0)
             try:
@@ -57,6 +66,19 @@ class SessionExecutor:
             except Exception:
                 self.containers.stop(session.id, new)
                 raise
+
+    def _guarded(self, session: Session, spec: ContainerSpec) -> ContainerSpec:
+        def may_start() -> bool:
+            if not spec.may_start():
+                return False
+            current = self.sessions.get_session(session.id)
+            refuses = current.is_closing or current.archived_at is not None
+            if refuses or current.state != session.state:
+                return False
+            self._connections.note_start(session.provider)
+            return True
+
+        return replace(spec, may_start=may_start)
 
     def _save_launch(self, started: Session) -> Session:
         with self.sessions.stream_transaction():
@@ -169,10 +191,20 @@ class SessionExecutor:
         return accepted
 
     def end(self, session_id: UUID, error: str | Stopped, still: Still) -> Session:
+        return self._stop(
+            session_id, still, lambda session: self.states.save_failure(session, error)
+        )
+
+    def wait_for_connection(self, session_id: UUID, error: str, still: Still) -> Session:
+        def hold(session: Session) -> Session:
+            outcome = recovery.hold_for_connection(session, error, self._clock.now())
+            return self.states.hold(session, outcome)
+
+        return self._stop(session_id, still, hold)
+
+    def _stop(self, session_id: UUID, still: Still, save: Callable[[Session], Session]) -> Session:
         with self._turns.turn_of_a_stop(session_id) as free:
-            if free and self._save_ending(
-                session_id, still, lambda session: self.states.save_failure(session, error)
-            ):
+            if free and self._save_ending(session_id, still, save):
                 return self._try_to_carry_out_ending(session_id)
         return self.sessions.get_session(session_id)
 
@@ -199,6 +231,25 @@ class SessionExecutor:
         with self._turns.turn_if_free(expected.id) as free:
             if free:
                 self._save_ending(expected.id, still, hold)
+
+    def _name_the_connection(self, expected: Session) -> None:
+        def still(session: Session) -> bool:
+            problem = session.recovery.problem
+            named = problem is not None and problem.kind == "no_connection"
+            same = session.container_id == expected.container_id
+            return same and session.state == expected.state and not named
+
+        def note(session: Session) -> Session:
+            session = recovery.without_connection(session, NOT_HELD)
+            self.sessions.update_session(session)
+            return session
+
+        self._save_ending(expected.id, still, note)
+
+    def note_no_connection(self, expected: Session) -> None:
+        with self._turns.turn_if_free(expected.id) as free:
+            if free:
+                self._name_the_connection(expected)
 
     def change_containers(self, session_id: UUID, change: Callable[[Session], None]) -> None:
         with self._turns.turn_if_free(session_id) as free:

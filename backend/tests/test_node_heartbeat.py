@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from demo.fakes import NOW, FakeClock, FakeExecutionNode, FakeProvider
+from demo.fakes import NOW, FakeClock, FakeConnection, FakeExecutionNode, FakeProvider
 from nightdokk.app.background import BackgroundLoop, Jobs
 from nightdokk.app.limits import LimitScheduler
 from nightdokk.app.node_watch import NodeWatch
@@ -46,6 +46,7 @@ def test_the_started_app_says_whether_podman_answers(
         database=DatabaseFiles(tmp_path / "dock.db"),
         git_binary=Path(GIT),
         runtime=SessionRuntime(
+            connection=FakeConnection(),
             execution=_Node(answers, lists),
             providers={"codex": FakeProvider()},
             storage=SessionStorage(tmp_path / "sessions", tmp_path / "artifacts", 100, 4096),

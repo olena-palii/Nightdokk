@@ -166,6 +166,10 @@ class NodeUnavailableReason(DomainModel):
     kind: Literal["node_unavailable"] = "node_unavailable"
 
 
+class NoConnectionReason(DomainModel):
+    kind: Literal["no_connection"] = "no_connection"
+
+
 class RetryingReason(DomainModel):
     kind: Literal["retrying"] = "retrying"
     resume_at: AwareDatetime
@@ -253,7 +257,7 @@ class StopKind(StrEnum):
 
 
 class ResumeProblem(DomainModel):
-    kind: Literal["node_unavailable", "retrying"]
+    kind: Literal["node_unavailable", "no_connection", "retrying"]
     error: str
 
 
@@ -264,6 +268,7 @@ class Recovery(DomainModel):
     reset_unknown: bool = False
     failed_resumes: int = Field(default=0, ge=0)
     outside_stops: int = Field(default=0, ge=0)
+    lost_connections: int = Field(default=0, ge=0)
     problem: ResumeProblem | None = None
 
 

@@ -25,7 +25,7 @@ const session: fc.Arbitrary<ListedSession> = fc.record({
   state: fc.constantFrom(...(Object.keys(STATE_LABEL) as ListedState[])),
   reason: maybe(
     fc.oneof(
-      fc.record({ kind: fc.constantFrom('node_unavailable' as const, 'cancelling' as const) }),
+      fc.record({ kind: fc.constantFrom('node_unavailable' as const, 'no_connection' as const, 'cancelling' as const) }),
       fc.record({ kind: fc.constant('session_failed' as const), error: maybe(fc.string({ minLength: 1 })) }),
       fc.record({ kind: fc.constant('usage_limit' as const), resume_at: instant }),
     ),
