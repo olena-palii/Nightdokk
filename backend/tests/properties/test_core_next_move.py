@@ -1,6 +1,7 @@
 from dataclasses import replace
 from typing import assert_never
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -62,6 +63,7 @@ PULL_REQUESTS = st.builds(
     has_work=st.booleans(),
     has_conflict=st.booleans(),
     may_fix_conflict=st.booleans(),
+    has_comments=st.booleans(),
 )
 WORK = st.builds(
     WorkFacts,
@@ -261,7 +263,8 @@ def test_only_finished_work_that_github_lacks_is_published(facts: MoveFacts) -> 
 @given(ON_GITHUB)
 def test_a_conflict_goes_back_by_itself_only_before_the_work_is_ready(facts: MoveFacts) -> None:
     move = next_move(facts)
-    if isinstance(move, ContinueWork | StartNewAgent) and isinstance(move.reason, RequestProblem):
+    sent = isinstance(move, ContinueWork | StartNewAgent)
+    if sent and isinstance(move.reason, RequestProblem) and move.reason.source == "conflict":
         assert facts.pull_request is not None
         assert facts.pull_request.has_conflict
         assert move.reason.commit == facts.commits.head
@@ -299,3 +302,13 @@ def test_a_conflict_waits_for_you_once_the_work_is_ready() -> None:
     assert next_move(replace(ready, commits=RED)) == StartNewAgent(
         ChecksFailed(HEAD), is_return=True
     )
+
+
+@pytest.mark.parametrize("run", [Run.RUNNING, Run.WAITING_INPUT])
+def test_comments_go_back_at_any_time_and_use_up_no_round(run: Run) -> None:
+    commented = replace(OPEN, has_comments=True, has_conflict=True)
+    facts = replace(
+        ENDED, run_state=run, commits=GREEN, pull_request=commented, returns=MAX_RETURNS
+    )
+
+    assert next_move(facts) == StartNewAgent(RequestProblem(HEAD, "comments"), is_return=True)

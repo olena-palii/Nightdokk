@@ -1,3 +1,4 @@
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 from uuid import UUID
@@ -22,7 +23,7 @@ class MentionRefused:
 @dataclass(frozen=True)
 class RequestProblem:
     commit: CommitSha | None
-    source: Literal["conflict"]
+    source: Literal["conflict", "comments"]
 
 
 type ReturnReason = ChecksFailed | MentionRefused | RequestProblem
@@ -59,11 +60,23 @@ def reason_of(returned: RunReturn) -> ReturnReason:
     return MentionRefused(returned.report or "")
 
 
+def returns_in_a_row(returns: Sequence[RunReturn], checks_passed: Mapping[CommitSha, bool]) -> int:
+    count = 0
+    for returned in reversed(returns):
+        passed = returned.commit_sha is not None and checks_passed.get(returned.commit_sha)
+        if returned.source == "comments" or passed:
+            break
+        count += 1
+    return count
+
+
 def in_one_line(returned: RunReturn) -> str:
     if returned.source == "forbidden_mention":
         return "the commits mentioned something this repository must not mention"
     if returned.source == "conflict":
         return "the work had a conflict with the newest main branch"
+    if returned.source == "comments":
+        return "people wrote comments on the pull request"
     named = "" if returned.commit_sha is None else f" of commit {returned.commit_sha}"
     return f"the automatic checks{named} failed"
 

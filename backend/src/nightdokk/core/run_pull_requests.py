@@ -14,6 +14,7 @@ class PullRequestFacts:
     has_work: bool
     has_conflict: bool = False
     may_fix_conflict: bool = False
+    has_comments: bool = False
 
 
 class RunPullRequestsPort(Protocol):
@@ -22,6 +23,8 @@ class RunPullRequestsPort(Protocol):
     def add(self, run_id: UUID, commit: CommitSha) -> None: ...
 
     def remarks(self, run_id: UUID, artifacts: Path) -> list[str]: ...
+
+    def sent_back(self, run_id: UUID) -> None: ...
 
 
 class NoPullRequests:
@@ -33,6 +36,9 @@ class NoPullRequests:
 
     def remarks(self, run_id: UUID, artifacts: Path) -> list[str]:
         return []
+
+    def sent_back(self, run_id: UUID) -> None:
+        return None
 
 
 def conflict_remark(base: str, bundle: str) -> str:

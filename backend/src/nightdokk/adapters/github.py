@@ -6,6 +6,14 @@ from urllib.parse import quote
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from nightdokk.adapters.github_checks import READ, RULES, ChecksAnswer, reading, required_checks
+from nightdokk.adapters.github_comments import (
+    COMMENTS,
+    REPLY,
+    RESOLVE,
+    CommentsAnswer,
+    PermissionAnswer,
+    conversations,
+)
 from nightdokk.adapters.host import Completed
 from nightdokk.adapters.remote_errors import remote_error, signed_out
 from nightdokk.core.pull_request_checks import PullRequestReading, PullRequestState
@@ -17,6 +25,7 @@ from nightdokk.core.pull_requests import (
     RemoteError,
     RemoteProblem,
 )
+from nightdokk.core.request_comments import Conversation, NewAnswer, answer_text
 
 type RunUntil = Callable[[IsStopped, tuple[str, ...]], Completed]
 
@@ -106,6 +115,8 @@ _JOB = re.compile(r"/job/(\d+)")
 _ANSWER = TypeAdapter(_Answer)
 _CHANGED = TypeAdapter(_Changed)
 _CHECKS = TypeAdapter(ChecksAnswer)
+_COMMENTS = TypeAdapter(CommentsAnswer)
+_PERMISSION = TypeAdapter(PermissionAnswer)
 
 
 def _problem(done: Completed) -> RemoteError:
@@ -229,3 +240,31 @@ class GitHubCli:
         path = f"repos/{repository.owner}/{repository.name}/rules/branches/{quote(base, safe='')}"
         rules = _read(RULES, self._api(is_stopped, f"{path}?per_page=100"))
         return reading(answer, required_checks(rules))
+
+    def comments(
+        self, repository: GitHubRepository, number: int, is_stopped: IsStopped
+    ) -> tuple[Conversation, ...]:
+        names = ("-f", f"owner={repository.owner}", "-f", f"name={repository.name}")
+        given = (*names, "-F", f"number={number}", "-f", f"query={COMMENTS}")
+        answer = _read(_COMMENTS, self._api(is_stopped, "graphql", *given))
+
+        def may_write(login: str) -> bool:
+            people = f"repos/{repository.owner}/{repository.name}/collaborators"
+            said = self._api(is_stopped, f"{people}/{quote(login, safe='')}/permission")
+            return _read(_PERMISSION, said).permission in ("admin", "write")
+
+        return conversations(answer, may_write)
+
+    def answer(
+        self, repository: GitHubRepository, number: int, new: NewAnswer, is_stopped: IsStopped
+    ) -> None:
+        body = ("-f", f"body={answer_text(new)}")
+        if new.thread is None:
+            path = f"repos/{repository.owner}/{repository.name}/issues/{number}/comments"
+            self._api(is_stopped, "--method", "POST", path, *body)
+        else:
+            given = ("-f", f"query={REPLY}", "-f", f"thread={new.thread}", *body)
+            self._api(is_stopped, "graphql", *given)
+
+    def resolve(self, thread: str, is_stopped: IsStopped) -> None:
+        self._api(is_stopped, "graphql", "-f", f"query={RESOLVE}", "-f", f"thread={thread}")

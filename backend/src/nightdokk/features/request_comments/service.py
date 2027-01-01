@@ -1,0 +1,107 @@
+import logging
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import timedelta
+from pathlib import Path
+from uuid import UUID
+
+from pydantic import TypeAdapter, ValidationError
+
+from nightdokk.app.agent_files import read_agent_file
+from nightdokk.app.repeated_looks import RepeatedLooks
+from nightdokk.core.forbidden import ForbiddenPhrases
+from nightdokk.core.ports import AddedText, ClockPort
+from nightdokk.core.pull_requests import IsStopped, RemoteError, Remotes
+from nightdokk.core.request_comments import (
+    ANSWERS_FILE,
+    Conversation,
+    NewAnswer,
+    answered,
+    are_settled,
+    may_resolve,
+    open_comments,
+)
+from nightdokk.core.secret_search import SecretSearchPort
+from nightdokk.features.request_comments.models import SentComment, Watched
+from nightdokk.features.request_comments.ports import RequestCommentsRepositoryPort
+
+_logger = logging.getLogger(__name__)
+_READ_AGAIN = timedelta(minutes=1)
+_ANSWERS_BYTES = 256_000
+_ANSWERS = TypeAdapter(dict[str, str])
+
+
+@dataclass(frozen=True)
+class AgentAnswers:
+    artifacts: Path
+    secrets: SecretSearchPort | None
+    environment: Mapping[str, str]
+
+    def can_be_shown(self) -> bool:
+        return self.secrets is None or self.secrets.is_ready()
+
+    def read(self, sent: SentComment) -> str | None:
+        path = self.artifacts / str(sent.session_id) / ANSWERS_FILE
+        try:
+            answers = _ANSWERS.validate_json(read_agent_file(path, _ANSWERS_BYTES) or "{}")
+        except ValidationError:
+            return None
+        text = answers.get(str(sent.key), "")
+        if not text.strip():
+            return None
+        refused = ForbiddenPhrases.load(self.environment).mentions(text)
+        leaks = self.secrets is not None and self.secrets.find([AddedText("an answer", text)])
+        return None if refused or leaks else text
+
+
+class RequestComments(RepeatedLooks[Watched]):
+    at_what = "the comments of the pull requests"
+
+    def __init__(
+        self,
+        repository: RequestCommentsRepositoryPort,
+        answers: AgentAnswers,
+        remotes: Remotes,
+        clock: ClockPort,
+    ) -> None:
+        super().__init__(clock)
+        self._repository, self._answers, self._remotes = repository, answers, remotes
+
+    def _listed(self) -> list[Watched]:
+        return self._repository.watched()
+
+    def _key(self, each: Watched) -> UUID:
+        return each.run_id
+
+    def _look(self, each: Watched, is_stopped: IsStopped) -> None:
+        self._not_before[each.run_id] = self._clock.now() + _READ_AGAIN
+        try:
+            remote = self._remotes.repository(each.folder)
+            read = self._remotes.github.comments(remote, each.number, is_stopped)
+            handled = self._repository.sent_ids(each.run_id)
+            found = open_comments(read, handled)
+            settled = are_settled(found, self._clock.now())
+            self._repository.save_open(each.run_id, found, settled=settled)
+            if self._answers.can_be_shown():
+                for sent in self._repository.to_answer(each.run_id):
+                    self._answer(each, sent, read, is_stopped)
+        except RemoteError as exc:
+            _logger.warning("The comments of run %s wait for GitHub: %s", each.run_id, exc)
+        except Exception:
+            _logger.exception("The comments of run %s were not read", each.run_id)
+
+    def _answer(
+        self,
+        watched: Watched,
+        sent: SentComment,
+        read: tuple[Conversation, ...],
+        is_stopped: IsStopped,
+    ) -> None:
+        remote, github = self._remotes.repository(watched.folder), self._remotes.github
+        text = self._answers.read(sent)
+        if sent.comment not in answered(read):
+            new = NewAnswer(sent.comment, sent.thread, sent.url, text)
+            github.answer(remote, watched.number, new, is_stopped)
+        if text is not None and sent.thread is not None and may_resolve(read, sent.comment):
+            github.resolve(sent.thread, is_stopped)
+        self._repository.save_answered(sent.key)

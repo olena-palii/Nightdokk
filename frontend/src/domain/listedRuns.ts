@@ -83,6 +83,7 @@ const STILL: Record<RoundsCause, string> = {
   checks: 'failed its checks',
   forbidden_mention: 'had a forbidden mention in its commits',
   conflict: 'had a conflict with the main branch',
+  comments: 'had open comments',
 };
 
 const WORK_FAILURES = {

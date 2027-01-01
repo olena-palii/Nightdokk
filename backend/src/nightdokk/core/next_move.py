@@ -185,6 +185,8 @@ def _after_hand_over(facts: MoveFacts, work: WorkFacts) -> Move:
         return Fail(ProfileUnreadableReason(error=facts.profile_error))
     if (unpublished := _unpublished(facts)) is not None:
         return unpublished
+    if facts.pull_request is not None and facts.pull_request.has_comments:
+        return _send_back(facts, work, RequestProblem(facts.commits.head, "comments"))
     if _conflict_goes_back(facts):
         return _send_back(facts, work, RequestProblem(facts.commits.head, "conflict"))
     on_github = facts.pull_request is not None
@@ -200,7 +202,7 @@ def _after_hand_over(facts: MoveFacts, work: WorkFacts) -> Move:
 
 
 def _send_back(facts: MoveFacts, work: WorkFacts, reason: ReturnReason) -> Move:
-    if facts.returns >= MAX_RETURNS:
+    if facts.returns >= MAX_RETURNS and source_of(reason) != "comments":
         rounds, cause = facts.returns + 1, source_of(reason)
         return Fail(RoundsExhaustedReason(step_id=facts.step_id, rounds=rounds, cause=cause))
     if facts.profile_error is not None:

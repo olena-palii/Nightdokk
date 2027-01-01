@@ -120,6 +120,7 @@ from nightdokk.features.pull_requests import feature as pull_requests
 from nightdokk.features.remote_access import feature as remote_access
 from nightdokk.features.request_answers import feature as request_answers
 from nightdokk.features.request_checks import feature as request_checks
+from nightdokk.features.request_comments import feature as request_comments
 from nightdokk.features.resource_usage import feature as resource_usage
 from nightdokk.features.run_copies import feature as run_copies
 from nightdokk.features.settings import feature as settings
@@ -151,8 +152,6 @@ class SessionRuntime:
 
 
 _logger = logging.getLogger(__name__)
-
-
 _STOP_WAIT = timedelta(seconds=60)
 _RESTART_EXIT_CODE = 75
 _FIRST_RECOVERY_SECONDS = 10
@@ -224,7 +223,7 @@ def _compose(
     sessions = SqliteSessionRepository(db)
     usage = SqliteTokenUsageRepository(db)
     copies = run_copies.build(db, runtime.remotes, clock)
-    requested = pull_requests.build(db, runtime.remotes, clock)
+    requested = pull_requests.build(db, runtime.remotes, clock, request_comments.of_runs(db))
     repositories = SessionRepositories(
         sessions=sessions,
         events=SqliteEventRepository(db),
@@ -311,6 +310,7 @@ def _compose(
         *copies.beside,
         *requested.beside,
         *request_checks.build(db, runtime.remotes, runtime.storage.artifacts, clock),
+        *request_comments.build(db, runtime, clock, os.environ),
         *((runtime.secrets,) if runtime.secrets is not None else ()),
         KeepAwake(sessions, node, runtime.keep_awake),
         KeepChecking(service, connections),

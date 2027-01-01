@@ -60,6 +60,7 @@ from nightdokk.core.run_returns import (
     TakenOver,
     in_one_line,
     reason_of,
+    returns_in_a_row,
     run_return,
 )
 from nightdokk.core.run_stages import (
@@ -383,6 +384,7 @@ class OrchestratorRunner:
         if isinstance(fetch, BranchFetchDone) and fetch.head is not None:
             handed_over = last.state == SessionState.COMPLETED
             self._runs.record_head(run.id, fetch.head, handed_over=handed_over)
+        commits = self._runs.run_facts(run.id)
         facts = replace(
             facts,
             work=WorkFacts(
@@ -391,7 +393,8 @@ class OrchestratorRunner:
                 has_conversation=last.provider_session_id is not None,
                 lost_remark=_lost_remark(last, returns),
             ),
-            commits=self._runs.run_facts(run.id),
+            commits=commits,
+            returns=returns_in_a_row(returns, commits.checks_passed),
             is_checked=self._hooks.is_checked(run.id),
         )
         try:
@@ -451,6 +454,7 @@ class OrchestratorRunner:
     def _save_return(self, run: OrchestratorRun, reason: ReturnReason, taken: TakenOver) -> None:
         number, now = len(self._runs.list_returns(run.id)) + 1, self._clock.now()
         self._runs.add_return(run_return(reason, number, taken, now))
+        self._hooks.pull_requests.sent_back(run.id)
 
     def _continue_work(
         self, run: OrchestratorRun, reason: ReturnReason, session: Session

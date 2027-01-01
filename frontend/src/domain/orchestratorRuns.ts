@@ -13,7 +13,7 @@ export const SKIPPED_STAGE_NOTES: Partial<Record<RunStageId, string>> = {
 export type ListedState =
   'queued' | 'provisioning' | 'running' | 'waiting_input' | 'paused_limit' | 'paused_user' | 'completed' | 'failed' | 'cancelled';
 
-export type RoundsCause = 'checks' | 'forbidden_mention' | 'conflict';
+export type RoundsCause = 'checks' | 'forbidden_mention' | 'conflict' | 'comments';
 
 export type ListedReason =
   | { kind: 'usage_limit'; resume_at: string }

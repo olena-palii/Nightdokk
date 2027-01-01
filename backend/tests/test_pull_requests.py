@@ -30,6 +30,7 @@ from nightdokk.features.pull_requests.feature import build
 from nightdokk.features.pull_requests.service import PullRequests
 from nightdokk.features.request_checks import feature as request_checks
 from nightdokk.features.request_checks.service import RequestChecks
+from nightdokk.features.request_comments import feature as request_comments
 
 ONE, TWO = "a" * 40, "b" * 40
 GITHUB = "https://github.com/someone/project.git"
@@ -90,7 +91,7 @@ class World:
             remote_url or (lambda _: self.remote),
             self.folder / "projects",
         )
-        built = build(self.database, remotes, self.clock)
+        built = build(self.database, remotes, self.clock, request_comments.of_runs(self.database))
         artifacts = self.folder / "artifacts"
         (self.reader,) = request_checks.build(self.database, remotes, artifacts, self.clock)
         self.add = partial(built.requests.add, self.run.id)

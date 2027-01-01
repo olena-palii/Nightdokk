@@ -1007,7 +1007,7 @@ export interface components {
       resume_at: string;
     };
     RoundsExhaustedReason: {
-      cause: 'checks' | 'forbidden_mention' | 'conflict';
+      cause: 'checks' | 'forbidden_mention' | 'conflict' | 'comments';
       kind: 'rounds_exhausted';
       rounds: number;
       step_id: string;

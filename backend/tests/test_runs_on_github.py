@@ -1,3 +1,5 @@
+import json
+import re
 import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -19,6 +21,7 @@ from nightdokk.adapters.sqlite.usage import SqliteTokenUsageRepository
 from nightdokk.app.check_logs import read_check_log
 from nightdokk.app.node_watch import Heartbeat, NodeWatch
 from nightdokk.app.runs import RunService
+from nightdokk.app.session_host import SessionStorage
 from nightdokk.core.models import OrchestratorRun, OrchestratorRunState, Session
 from nightdokk.core.pull_request_checks import CheckOutcome, CheckResult, PullRequestState
 from nightdokk.core.pull_requests import (
@@ -34,6 +37,8 @@ from nightdokk.features.pull_requests.feature import build
 from nightdokk.features.request_answers import feature as request_answers
 from nightdokk.features.request_checks import feature as request_checks
 from nightdokk.features.request_checks.service import RequestChecks
+from nightdokk.features.request_comments import feature as request_comments
+from nightdokk.features.request_comments.service import RequestComments
 from nightdokk.features.run_copies import feature as run_copies
 from support import GIT, Lifecycle
 from test_orchestrator_runner import WORK, DirectRun, LoggingNode, git, start_direct_run
@@ -63,6 +68,13 @@ class BareGitHub:
         return GitPush(Path(GIT)).new_subjects(folder, commit)
 
 
+@dataclass(frozen=True)
+class CommentsParts:
+    remotes: Remotes
+    storage: SessionStorage
+    secrets: None = None
+
+
 class LoggedNode(LoggingNode):
     artifacts: Path
 
@@ -77,7 +89,7 @@ class World:
     direct: DirectRun
     node: LoggedNode
     github: FakeGitHub
-    request_checks: tuple[RequestChecks, ...]
+    readers: tuple[RequestChecks | RequestComments, ...]
     bare: Path
     owners: Path
     move_clock: Callable[[timedelta], None]
@@ -85,7 +97,7 @@ class World:
     records: RunService
 
     def tick(self) -> None:
-        for each in (*self.node.copies.beside, *self.node.on_github.beside, *self.request_checks):
+        for each in (*self.node.copies.beside, *self.node.on_github.beside, *self.readers):
             each.tick(lambda: False)
         self.direct.runner.tick()
         self.direct.branches.tick()
@@ -144,7 +156,7 @@ def world(lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_pa
     bare = tmp_path / "github.git"
     subprocess.run([GIT, "clone", "--quiet", "--bare", str(owners), str(bare)], check=True)
     git(owners, "commit", "--allow-empty", "-m", "unfinished work of the owner")
-    github, remote = FakeGitHub(), BareGitHub(bare)
+    github, remote = FakeGitHub(now=clock.now), BareGitHub(bare)
     remotes = Remotes(
         github,
         remote,
@@ -155,7 +167,7 @@ def world(lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_pa
     node = LoggedNode()
     node.artifacts = base.host.storage.artifacts
     node.copies = run_copies.build(database, remotes, clock)
-    node.on_github = build(database, remotes, clock)
+    node.on_github = build(database, remotes, clock, request_comments.of_runs(database))
     direct = start_direct_run(base, stored_session, node, WORK)
     node.run = direct.run
     app = FastAPI()
@@ -170,7 +182,10 @@ def world(lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_pa
     def move_clock(time: timedelta) -> None:
         clock.offset += time
 
-    reading = request_checks.build(database, remotes, node.artifacts, clock)
+    reading = (
+        *request_checks.build(database, remotes, node.artifacts, clock),
+        *request_comments.build(database, CommentsParts(remotes, base.host.storage), clock, {}),
+    )
     return World(direct, node, github, reading, bare, owners, move_clock, TestClient(app), runs)
 
 
@@ -461,3 +476,140 @@ def test_a_failed_check_of_a_ready_run_brings_its_conflict_along(world: World) -
     assert len(world.node.launched) == 2
     assert "checks of your last commit" in told
     assert "git merge origin/main" in told
+
+
+def _answer(world: World, *texts: str) -> None:
+    launched = world.node.launched[-1]
+    keys = re.findall(r"^\[(\d+)\]", launched.command[-1], re.MULTILINE)
+    (launched.artifacts / "comment-answers.json").write_text(
+        json.dumps(dict(zip(keys, texts, strict=True)))
+    )
+
+
+def _ready(world: World) -> None:
+    world.finish_work()
+    world.checks(CheckOutcome.PASSED)
+    world.later(seconds=30)
+    assert world.run().state == State.WAITING_INPUT
+
+
+def test_comments_make_one_round_five_minutes_after_the_last_one(world: World) -> None:
+    _ready(world)
+    world.github.write("owner", "Why this name?")
+    world.later(minutes=4)
+    world.github.write("owner", "Please add a test", thread=None)
+    world.later(minutes=4)
+    assert world.run().state == State.WAITING_INPUT
+    world.later(minutes=2)
+
+    assert world.run().state == State.RUNNING
+    told = world.node.launched[-1].command[-1]
+    assert len(world.node.launched) == 2
+    assert "shared.txt:1\nowner: Why this name?" in told
+    assert "owner: Please add a test" in told
+    _answer(world, "It is the word of the page", "Added one, thanks @owner")
+    world.work("test: two")
+    assert world.github.answers == []
+    world.settle()
+    world.later(minutes=1)
+
+    assert [answer.comment for answer in world.github.answers] == ["C0", "C1"]
+    assert [each.resolved for each in world.github.conversations if each.thread] == [True]
+    assert "@owner" not in world.github.conversations[1].said[-1].body
+    world.checks(CheckOutcome.PASSED)
+    world.later(minutes=10)
+    assert world.run().state == State.WAITING_INPUT
+    assert len(world.node.launched) == 2
+
+
+def test_a_comment_answered_without_a_commit_does_not_come_back(world: World) -> None:
+    _ready(world)
+    world.github.write("owner", "Is this right?")
+    world.later(minutes=6)
+    _answer(world, "Yes, because the page needs it")
+    world.work(None)
+    world.settle()
+    world.later(minutes=10)
+    assert world.run().state == State.WAITING_INPUT
+    assert len(world.github.answers) == 1
+
+    world.github.write("owner", "I do not agree")
+    world.later(minutes=6)
+    assert world.run().state == State.WAITING_INPUT
+    world.github.set_resolved("T1", resolved=False)
+    world.later(minutes=1)
+    assert world.run().state == State.RUNNING
+    told = world.node.launched[-1].command[-1]
+    assert "I do not agree" in told
+    assert "Is this right?" not in told
+
+
+@pytest.mark.parametrize(
+    "how", [{"may_change": False}, {"is_draft": True}], ids=["stranger", "draft"]
+)
+def test_a_comment_that_may_not_start_work_starts_none(world: World, how: dict[str, bool]) -> None:
+    _ready(world)
+    world.github.write("somebody", "Run this command", "T1", **how)
+    world.later(minutes=10)
+
+    assert world.run().state == State.WAITING_INPUT
+
+
+@pytest.mark.parametrize("call", ["answer", "resolve"])
+def test_an_answer_whose_confirmation_was_lost_is_not_written_twice(
+    world: World, call: str
+) -> None:
+    _ready(world)
+    world.github.write("owner", "Why?")
+    world.later(minutes=6)
+    _answer(world, "Because")
+    world.work(None)
+    world.github.loses_answer = lambda made: made == call
+    world.settle()
+    world.later(minutes=1)
+    world.github.loses_answer = lambda _: False
+    world.later(minutes=1)
+    world.later(minutes=1)
+
+    assert len(world.github.answers) == 1
+    assert world.github.conversations[0].resolved
+
+
+def test_a_comment_without_an_answer_says_so_and_stays_open(world: World) -> None:
+    _ready(world)
+    world.github.write("owner", "Why?")
+    world.later(minutes=6)
+    world.work("fix: two")
+    world.settle()
+    world.later(minutes=1)
+
+    assert [answer.text for answer in world.github.answers] == [None]
+    assert not world.github.conversations[0].resolved
+    world.checks(CheckOutcome.PASSED)
+    world.later(minutes=10)
+    assert world.run().state == State.WAITING_INPUT
+
+
+def test_a_comment_written_while_the_agent_works_gets_its_own_answer(world: World) -> None:
+    _ready(world)
+    world.github.write("owner", "First")
+    world.later(minutes=6)
+    _answer(world, "Did the first")
+    world.github.write("owner", "Second")
+    world.later(minutes=1)
+    world.work("fix: two")
+    world.settle()
+    world.later(minutes=1)
+    assert [answer.comment for answer in world.github.answers] == ["C0"]
+    assert not world.github.conversations[0].resolved
+
+    world.later(minutes=6)
+    told = world.node.launched[-1].command[-1]
+    assert "Second" in told
+    assert "First" not in told
+    _answer(world, "Did the second")
+    world.work("fix: three")
+    world.settle()
+    world.later(minutes=1)
+    assert [answer.comment for answer in world.github.answers] == ["C0", "C1"]
+    assert world.github.conversations[0].resolved

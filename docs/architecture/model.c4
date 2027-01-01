@@ -165,6 +165,18 @@ model {
             file 'backend/src/nightdokk/app/orchestrator_runner.py'
           }
         }
+        agentFiles = module 'agent_files' {
+          description 'Reads a file that an agent wrote, without following a link out of its folder'
+          metadata {
+            file 'backend/src/nightdokk/app/agent_files.py'
+          }
+        }
+        repeatedLooks = module 'repeated_looks' {
+          description 'Lets a thread look at GitHub again and again, and keeps when each thing is looked at next'
+          metadata {
+            file 'backend/src/nightdokk/app/repeated_looks.py'
+          }
+        }
         runRemarks = module 'RunRemarks' {
           description 'Writes what an agent must fix when its work goes back: failed checks, a conflict, a forbidden mention'
           metadata {
@@ -452,6 +464,9 @@ model {
         request_answers = module 'request_answers/' {
           description 'Takes your answers about the pull request of a run: check again, continue without checks, fix a conflict'
         }
+        request_comments = module 'request_comments/' {
+          description 'Reads the comments on the pull request of a run, sends them back to work and posts the answers of the agent'
+        }
         request_checks = module 'request_checks/' {
           description 'Reads the checks of each open pull request and records whether the commit passed'
         }
@@ -703,6 +718,8 @@ model {
   control.features.pull_requests -[uses]-> control.adapters.sqlite 'stores the pull request of a run through'
   control.features.pull_requests -[uses]-> control.core.ports 'reads the time through'
   control.features.request_answers -[uses]-> control.adapters.sqlite 'stores your answers through'
+  control.features.request_comments -[uses]-> control.adapters.sqlite 'stores comments and their answers through'
+  control.features.request_comments -[uses]-> control.core.ports 'reads the time through'
   control.features.request_checks -[uses]-> control.adapters.sqlite 'stores what the checks said through'
   control.features.request_checks -[uses]-> control.core.ports 'reads the time through'
   control.features.run_copies -[uses]-> control.adapters.sqlite 'remembers which runs started from a copy through'
