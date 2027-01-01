@@ -76,6 +76,7 @@ class QueueRound:
         self._limit_of = gate.limits_now()
         self._continue_first = gate.providers_to_continue()
         self._computer: tuple[QueueHold, ...] | None = None
+        self._signed_out: dict[str, QueueHold] = {}
 
     def is_held(self, provider: str, session_id: UUID | None = None) -> bool:
         limit = self._limit_of(provider)
@@ -83,7 +84,11 @@ class QueueRound:
             self._computer = self._gate.computer_holds()
         found = self._computer if limit is None else (*self._computer, limit)
         may_claim = None if found or provider in self._continue_first else session_id
-        if (signed_out := self._gate.sign_ins.queue_hold(provider, may_claim)) is not None:
+        signed_out = self._signed_out.get(provider)
+        if signed_out is None:
+            signed_out = self._gate.sign_ins.queue_hold(provider, may_claim)
+        if signed_out is not None:
+            self._signed_out[provider] = signed_out
             found = (*found, signed_out)
         if not found:
             self._computer = None

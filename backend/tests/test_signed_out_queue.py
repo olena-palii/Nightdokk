@@ -7,6 +7,7 @@ from nightdokk.adapters.sqlite.runs import SqliteRunRepository
 from nightdokk.adapters.sqlite.sign_ins import SqliteSignInRepository
 from nightdokk.app.limits import LimitScheduler
 from nightdokk.core.models import OrchestratorRunState, Session
+from nightdokk.core.queue_holds import QueueHold
 from nightdokk.core.runs import build_runs
 from nightdokk.core.sign_ins import SignedOutReason
 from support import Lifecycle, younger
@@ -321,3 +322,26 @@ def test_the_sign_out_is_shown_while_paused_runs_wait_to_continue_after_a_usage_
 
     assert ("signed_out", "codex", None) in line.holds()
     assert line.working_now() == []
+
+
+def test_a_sign_in_shown_during_a_pass_lets_no_newer_run_go_before_an_older_one(
+    line: SignedOut, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    line.sign_out(*line.working)
+    line.sign_in("new")
+    line.after(seconds=1)
+    [tried] = line.working_now()
+    ask = line.service.sign_ins.queue_hold
+
+    def then_the_try_works(provider: str, session_id: UUID | None) -> QueueHold | None:
+        answer = ask(provider, session_id)
+        line.print(tried, "done")
+        return answer
+
+    with monkeypatch.context() as during:
+        during.setattr(line.service.sign_ins, "queue_hold", then_the_try_works)
+        line.runner.tick()
+    assert line.states(line.queued) == [State.QUEUED] * 3
+
+    line.after(seconds=1)
+    assert line.states(line.queued)[0] == State.RUNNING
