@@ -79,7 +79,8 @@ class QueueRound:
         if self._computer is None or not (limit or self._computer):
             self._computer = self._gate.computer_holds()
         found = self._computer if limit is None else (*self._computer, limit)
-        if not found and (signed_out := self._gate.sign_ins.queue_hold(provider, session_id)):
-            found = (signed_out,)
+        may_claim = None if found else session_id
+        if (signed_out := self._gate.sign_ins.queue_hold(provider, may_claim)) is not None:
+            found = (*found, signed_out)
         self.holds.extend(found)
         return bool(found)

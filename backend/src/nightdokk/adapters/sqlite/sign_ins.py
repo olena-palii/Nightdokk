@@ -90,7 +90,7 @@ class SqliteSignInRepository:
             conn.execute(
                 """
                 UPDATE provider_sign_ins SET counter = counter + 1, signed_in_at = counter + 1
-                WHERE provider = ? AND works = 0 AND signed_in_at <= shown_by
+                WHERE provider = ?
                 """,
                 (provider,),
             )

@@ -217,6 +217,17 @@ def test_try_again_counts_as_a_sign_in_and_the_same_mark_does_not_count_after_it
     assert not agents.known().may_try
 
 
+def test_try_again_during_a_running_try_counts_for_the_next_one(agents: Agents) -> None:
+    agents.shows(agents.start(), "signed out")
+    agents.service.sign_ins.try_again("codex")
+    running = agents.start()
+
+    agents.service.sign_ins.try_again("codex")
+    agents.shows(running, "signed out")
+
+    assert agents.known().may_try
+
+
 def test_no_agent_starts_before_an_earlier_sign_in_is_saved(
     agents: Agents, monkeypatch: pytest.MonkeyPatch
 ) -> None:
