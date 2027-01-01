@@ -1,8 +1,11 @@
 import { useEffect, useRef } from 'react';
-import { agentsRoute, formatRoute, parseRoute, type AgentTab, type PrototypeRoute } from '@/domain/route';
+import { sessionAddress, sessionAt, sessionDetailTab } from '@/domain/sessionAddress';
+import { agentsRoute, formatRoute, parseRoute, sessionsRoute, type AgentTab, type PrototypeRoute } from '@/domain/route';
 import { listedTab, shownState } from '@/domain/listedRuns';
 import { AppShell } from '@/features/app-shell/AppShell';
 import { MapLink } from '@/features/app-shell/MapLink';
+import { DirectSessionsView } from '@/features/direct-sessions/DirectSessionsView';
+import { OpenedSessionPage } from '@/features/direct-sessions/OpenedSessionPage';
 import { OpenedRunPage } from '@/features/orchestrator-run/OpenedRunPage';
 import { OrchestratorRunsView } from '@/features/orchestrator-runs/OrchestratorRunsView';
 import { usePageHistory, type PageHistory } from '@/features/page-history/usePageHistory';
@@ -17,6 +20,8 @@ import { useApiInstallation } from '@/hooks/useApiInstallation';
 import { useApiRemoteAccess } from '@/hooks/useApiRemoteAccess';
 import { useApiRunDetails } from '@/hooks/useApiRunDetails';
 import { useApiRuns } from '@/hooks/useApiRuns';
+import { useApiSessionLog } from '@/hooks/useApiSessionLog';
+import { useApiSessions } from '@/hooks/useApiSessions';
 import { useApiUpdates } from '@/hooks/useApiUpdates';
 import { provideBackups } from '@/store/backups';
 import { ChatDraftProvider } from '@/store/chatDrafts';
@@ -26,6 +31,8 @@ import { provideInstallation } from '@/store/installation';
 import { provideOrchestratorRuns, type OrchestratorRunsStore } from '@/store/orchestratorRuns';
 import { provideRemoteAccess } from '@/store/remoteAccess';
 import { provideRunDetails } from '@/store/runDetails';
+import { provideSessionLog } from '@/store/sessionLog';
+import { provideSessions } from '@/store/sessions';
 import { provideUpdates } from '@/store/updates';
 import { EmptyState, SPLIT_ROOM, useMediaQuery, type WorkspaceNavGroup } from '@/ui';
 
@@ -77,7 +84,7 @@ function ProductAgents({ hash, shown, history }: PageProps) {
   const tab = route.tab === 'ready' ? 'requests' : route.tab;
   const { runId, detailTab } = route;
   const details = useApiRunDetails(runId, shown);
-  const go = (next: PrototypeRoute) => history.navigate(formatRoute(next));
+  const go = goTo(history);
   const openBeside = (next: PrototypeRoute, id: string | null) =>
     go(id !== null && !besideList ? { page: 'run', runId: id, tab: null } : next);
   const openRun = (id: string | null) =>
@@ -112,15 +119,62 @@ function ProductRun({ hash, shown, history }: PageProps) {
   );
 }
 
+const goTo = (history: PageHistory) => (next: PrototypeRoute) => history.navigate(formatRoute(next));
+
+function ProductSessions({ hash, shown, history }: PageProps) {
+  const besideList = useMediaQuery(SPLIT_ROOM);
+  const parsed = parseRoute(hash);
+  const { tab, runId: sessionId, detailTab } = parsed.page === 'sessions' ? parsed : sessionsRoute('active');
+  const shownTab = sessionDetailTab(detailTab);
+  const sessions = useApiSessions(shown);
+  const log = useApiSessionLog(sessionId, shown);
+  const go = goTo(history);
+  return provideSessions(sessions)(
+    provideSessionLog(log)(
+      <DirectSessionsView
+        tab={tab}
+        onTabChange={(next) => go(sessionsRoute(next))}
+        opened={{
+          sessionId,
+          detailTab: shownTab,
+          open: (id) => (id !== null && !besideList ? history.navigate(sessionAddress(id, 'chat')) : go(sessionsRoute(tab, id))),
+          showTab: (next) => go({ page: 'sessions', tab, runId: sessionId, detailTab: next }),
+          openFullPage: () => sessionId !== null && history.navigate(sessionAddress(sessionId, shownTab)),
+        }}
+        onOpenRun={(runId) => go({ page: 'run', runId, tab: null })}
+      />,
+    ),
+  );
+}
+
+function ProductSession({ hash, shown, history }: PageProps) {
+  const { id, tab } = sessionAt(hash) ?? { id: '', tab: 'chat' };
+  const sessions = useApiSessions(shown);
+  const log = useApiSessionLog(id, shown);
+  return provideSessions(sessions)(
+    provideSessionLog(log)(
+      <OpenedSessionPage
+        sessionId={id}
+        tab={tab}
+        onTabChange={(next) => history.replace(sessionAddress(id, next))}
+        onBack={() => history.goBack(formatRoute(sessionsRoute('active')))}
+      />,
+    ),
+  );
+}
+
 const NO_ADDRESS = /^#?\/?$/;
 
 function pageAt(hash: string) {
   if (NO_ADDRESS.test(hash) || /^#\/agents(\/|\?|$)/.test(hash)) return 'agents';
+  if (sessionAt(hash)) return 'session';
   const { page } = parseRoute(hash.split('?')[0] ?? '');
-  return page === 'settings' || page === 'run' ? page : 'unknown';
+  return page === 'settings' || page === 'run' || page === 'sessions' ? page : 'unknown';
 }
 
 function pageKindAt(hash: string) {
+  const session = sessionAt(hash);
+  if (session) return `session/${session.id}`;
   const route = parseRoute(hash);
   return route.page === 'run' ? `run/${route.runId}` : pageAt(hash);
 }
@@ -130,6 +184,8 @@ const MAIN_CLASSES = {
   settings: 'mx-auto w-full max-w-6xl p-3 lg:p-5 mb-16',
   agents: 'h-full w-full p-3 lg:px-6 lg:py-3',
   run: 'h-full w-full p-3 lg:px-6 lg:py-3',
+  sessions: 'h-full w-full p-3 lg:px-6 lg:py-3',
+  session: 'h-full w-full p-3 lg:px-6 lg:py-3',
 };
 
 function showsUpdate(hash: string) {
@@ -137,7 +193,14 @@ function showsUpdate(hash: string) {
   return route.page === 'settings' && route.section === 'update';
 }
 
-const PAGES = { settings: ProductSettings, agents: ProductAgents, run: ProductRun, unknown: NotFound };
+const PAGES = {
+  settings: ProductSettings,
+  agents: ProductAgents,
+  run: ProductRun,
+  sessions: ProductSessions,
+  session: ProductSession,
+  unknown: NotFound,
+};
 
 const open = (target: string) => () => {
   window.location.hash = target;
@@ -179,7 +242,14 @@ function navGroups(page: ReturnType<typeof pageAt>, counts: RunCounts | null): W
     tone: 'attention',
     onClick: () => openAgents('requests'),
   } as const;
-  return [{ title: 'Agents', items: [agents] }];
+  const sessions = {
+    id: 'sessions',
+    page: 'sessions',
+    label: 'Sessions',
+    active: page === 'sessions' || page === 'session',
+    onClick: open(formatRoute(sessionsRoute('active'))),
+  } as const;
+  return [{ title: 'Agents', items: [agents, sessions] }];
 }
 
 function useStartTab({ replace }: PageHistory, counts: RunCounts | null) {

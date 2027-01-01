@@ -5,7 +5,7 @@ import { formatMinutes, formatStepUsage, formatUsage, runTimeline, runTotals, ty
 import { ModelEffort } from '@/features/agent-identity/AgentIdentity';
 import { STAGE_LABELS } from '@/domain/stages';
 import { sessionOfStep } from '@/domain/agentSessions';
-import { RecordLink } from '@/features/linked-text/LinkedText';
+import { RecordLink } from '@/features/linked-text/RecordLink';
 import type { Run } from '@/domain/types';
 import { EmptyState, cx } from '@/ui';
 import { lookOf, quotaLook, StepsChart, type ChartStep, type StepLook } from './StepsChart';

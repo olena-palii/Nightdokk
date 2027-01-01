@@ -1,7 +1,7 @@
 import type { DetailTab } from '@/domain/detailTabs';
 
 import type { Run } from '@/domain/types';
-import { Button } from '@/ui';
+import { DetailActions } from '@/features/list-split/DetailActions';
 import { RunReviewActions } from '@/features/pr-problems/RunReviewActions';
 import { useReviewDraft } from '@/features/pr-problems/useReviewDraft';
 import type { UncommittedFilter } from '@/features/run-changes/RunChanges';
@@ -44,12 +44,7 @@ export function RunDetailPanel({
           <PauseButton run={run} />
           <CancelRunButton key={run.id} run={run} />
           <ArchiveSessionButton key={`archive-${run.id}`} run={run} />
-          <Button variant="secondary" size="sm" className="no-split:hidden" onClick={onOpenFullPage}>
-            Full view
-          </Button>
-          <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close run details">
-            Close
-          </Button>
+          <DetailActions name="run" onOpenFullPage={onOpenFullPage} onClose={onClose} />
         </>
       }
     />

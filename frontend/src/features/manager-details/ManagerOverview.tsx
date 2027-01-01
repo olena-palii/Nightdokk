@@ -1,6 +1,6 @@
 import { DesignStatusIcon } from '@/features/design-parts/DesignStatusIcon';
 import { useDesignManager } from '@/features/design-parts/useDesignManager';
-import { RecordLink } from '@/features/linked-text/LinkedText';
+import { RecordLink } from '@/features/linked-text/RecordLink';
 import { useDesignsStore } from '@/store/designs';
 import { criterionDone, type DoneCriterion, type Manager } from '@/domain/managers';
 import { CriterionMark, type CriterionState } from '@/features/proof-card/CriterionMark';

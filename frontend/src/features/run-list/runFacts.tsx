@@ -10,7 +10,8 @@ import { useManagersStore } from '@/store/managers';
 import { Badge } from '@/ui';
 import { PullRequestMark, pullRequestLabel } from '@/features/row-parts/PullRequestState';
 import { finishClock } from '@/domain/runDays';
-import { RowLink, TaskKeyLink } from '@/features/row-parts/rowLinks';
+import { RowLink } from '@/features/row-parts/RowLink';
+import { TaskKeyLink } from '@/features/row-parts/rowLinks';
 import { StateIcon } from '@/features/row-parts/StateIcon';
 import { StagesCell, StatusText, TimeText } from './rowCells';
 

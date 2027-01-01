@@ -1,7 +1,7 @@
 import type { Ticket } from '@/domain/types';
 import { changedIn, lineAt, withoutBullet } from '@/domain/designLines';
 import { useDesignsOfTask } from '@/features/design-parts/DesignLinks';
-import { RecordLink } from '@/features/linked-text/LinkedText';
+import { RecordLink } from '@/features/linked-text/RecordLink';
 
 export function DesignPlaces({ ticket }: { ticket: Ticket }) {
   const places = useDesignsOfTask()(ticket).flatMap(({ design, place }) =>

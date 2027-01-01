@@ -10,7 +10,7 @@ import type { Run } from '@/domain/types';
 import { DesignOf } from '@/features/design-parts/DesignLinks';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
 import { OriginBadge } from '@/features/row-parts/OriginBadge';
-import { RecordLink } from '@/features/linked-text/LinkedText';
+import { RecordLink } from '@/features/linked-text/RecordLink';
 import { RunBottleneckBadge } from '@/features/task-bottlenecks/BottleneckBadge';
 import { PullRequestLink } from '@/features/pull-request-link/PullRequestLink';
 import { VerdictNote } from './VerdictNote';

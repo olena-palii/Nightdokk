@@ -71,7 +71,9 @@ describe('useApiRunDetails', () => {
     };
     vi.spyOn(api, 'run').mockResolvedValue({ ...run('a'), steps } as unknown as Run);
     vi.spyOn(api, 'session').mockImplementation((id) =>
-      Promise.resolve({ id, title: `Step ${id}`, agent: 'coder', ...sessions[id] } as unknown as Awaited<ReturnType<typeof api.session>>),
+      Promise.resolve({ id, title: `Step ${id}`, agent: 'coder', archived_at: null, ...sessions[id] } as unknown as Awaited<
+        ReturnType<typeof api.session>
+      >),
     );
     const { result } = openRun('a');
     await seconds(0);
