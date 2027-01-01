@@ -65,7 +65,7 @@ _NO_CONNECTION = "connection_failed"
 _CONVERSATION_GONE = "resume_target_not_found"
 _GONE_MESSAGE = (
     "Claude could not find the conversation of this session, so the session cannot continue. "
-    "The files are kept, and the commits are on the session's own branch. "
+    "The files are kept, and any commits are on the session's own branch. "
     "Start a new session and tell it what is left to do."
 )
 _FINISHED = (None, "completed", "stop_hook_prevented")
