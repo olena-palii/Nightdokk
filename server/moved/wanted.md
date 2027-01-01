@@ -56,6 +56,7 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **The lines of a log come after an offset.** The executor keeps no position, so a new connection can go on.
 - **The saved log is written before the transaction**, not inside it, because a flush blocks Node for too long.
 - **The saved log is in `data/server/logs/<session>/`**, and the logs of checks are `data/server/check-logs/<run>/<commit>.log`. Both belong to the server. An agent can no longer change its own log.
+- **The log of a failed check** is read and written only for a commit in the right form, and not if the file is a symbolic link. It is flushed, and only its owner can read it. Python puts any text for the commit into the path, follows a link, does not flush, and leaves the rights to the system. Real commits always have the right form.
 - **The retention deletes that log together with the artifacts** of the session. If the node does not answer, only the artifacts wait.
 - **The disk of the server has its own check for free space.** The check of the node no longer covers it.
 - **Half a line at the end of a saved log is removed** when the log is opened or archived, also one that another container wrote. Order: cut the line, flush the file, then remove the marker.
@@ -90,3 +91,4 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A session turn inside a log turn fails at once**, and so do two turns of one kind, because they could wait for each other for ever.
 - **Spawned work that fails is logged.** In Python the thread ends, and the error is only printed.
 - **Right before a queued run starts, the queue looks again** whether the run still waits, has no session and a place is free. Python counts the free places once for each pass. A session can go on in between, such as after a reply, and Python then starts one run more than the limit.
+- **An approval of an unknown run while the server stops** says that the run is not found. Python says that Nightdokk is stopping. The run is read first, because its computer decides which lock to take.
