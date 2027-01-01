@@ -107,6 +107,8 @@ export const api = {
     request<Delete<'/api/remote-access/devices/current'>>('/api/remote-access/devices/current', { method: 'DELETE' }),
   runs: (signal: AbortSignal) => request<Get<'/api/runs'>>('/api/runs?kind=workflow&limit=500', { signal }),
   sessionRuns,
+  askingSessionRuns: (signal: AbortSignal) =>
+    request<Get<'/api/runs'>>(`/api/runs?kind=session&asking=true&limit=${String(RUNS_ON_A_PAGE)}`, { signal }),
   allSessions: (signal: AbortSignal) => request<Get<'/api/sessions'>>('/api/sessions', { signal }),
   run: (id: string, signal: AbortSignal) => request<Get<'/api/runs/{run_id}'>>(`/api/runs/${encodeURIComponent(id)}`, { signal }),
   startRun: (task: string, tags: readonly string[]) =>

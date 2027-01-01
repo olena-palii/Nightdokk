@@ -277,6 +277,29 @@ def _start_sessions(client: TestClient, project_id: str, count: int) -> list[str
     return [str(response.json()["id"]) for response in created]
 
 
+def test_only_runs_with_a_question_you_can_still_answer_are_listed_as_asking(
+    runs_api: tuple[TestClient, str, Database],
+) -> None:
+    client, project_id, database = runs_api
+    body = {"project_id": project_id, "provider": "codex", "agent": "coder"}
+    for title, prompt in (("open", "Ask"), ("put away", "Ask"), ("over", "Finish")):
+        created = client.post("/api/sessions", json={**body, "title": title, "prompt": prompt})
+        assert created.status_code == 201, created.text
+    client.post("/api/orchestrators", json={"project_id": project_id, "yaml": ASKING})
+    waiting = {"open": "waiting_input", "asking": "waiting_input", "over": "completed"}
+    runs = _settled(client, {**waiting, "put away": "waiting_input"})
+    with database.write() as conn:
+        conn.execute("UPDATE sessions SET archived_at = created_at WHERE title = 'put away'")
+    assert {run["title"] for run in runs if run["question"]} == {"open", "asking", "put away"}
+
+    asking = client.get("/api/runs?asking=true").json()
+    sessions = client.get("/api/runs?asking=true&kind=session").json()
+
+    assert {run["title"] for run in asking} == {"open", "asking"}
+    assert all(run["question"] for run in asking)
+    assert [run["title"] for run in sessions] == ["open"]
+
+
 def test_runs_come_in_pages_newest_first(runs_api: tuple[TestClient, str, Database]) -> None:
     client, project_id, _ = runs_api
     _start_sessions(client, project_id, 5)

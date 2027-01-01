@@ -13,6 +13,7 @@ from nightdokk.app.node_watch import NodeWatch
 from nightdokk.app.runs import RunService
 from nightdokk.core.models import LaunchFailedReason, Session
 from nightdokk.core.ports import ContainerSpec, UnknownProviderError
+from nightdokk.core.run_query import RunQuery
 from nightdokk.core.runs import WorkflowRun
 from nightdokk.core.state_machine import SessionState
 from support import Lifecycle, create_session
@@ -31,7 +32,7 @@ def _workflow(db: Database) -> WorkflowRun:
         SqliteTokenUsageRepository(db),
         NodeWatch(FakeExecutionNode()),
     )
-    (run,) = [run for run in service.list_runs(50) if isinstance(run, WorkflowRun)]
+    (run,) = [run for run in service.list_runs(RunQuery(50)) if isinstance(run, WorkflowRun)]
     return run
 
 

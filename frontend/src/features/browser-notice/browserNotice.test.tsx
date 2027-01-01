@@ -76,7 +76,7 @@ beforeEach(() => {
   runs = [run('a', asks(1))];
   sessions = [];
   vi.spyOn(api, 'runs').mockImplementation(() => Promise.resolve(runs));
-  vi.spyOn(api, 'sessionRuns').mockImplementation(() => Promise.resolve(sessions));
+  vi.spyOn(api, 'askingSessionRuns').mockImplementation(() => Promise.resolve(sessions));
 });
 afterEach(() => {
   window.localStorage.clear();
