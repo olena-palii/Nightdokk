@@ -37,6 +37,7 @@ type ErrorKind = Literal[
     "disk_full",
     "invalid_request",
     "not_supported",
+    "not_ready",
     "failed",
 ]
 
@@ -279,6 +280,10 @@ class BranchHead(Message):
     head: Commit
 
 
+class SecretSearch(WorkspaceBranch):
+    limit: Count = Field(description="The answer has at most so many secrets")
+
+
 class FoundSecret(Message):
     rule: str
     where: str
@@ -456,10 +461,10 @@ METHODS: tuple[Method[Any, Any], ...] = (
         "git.added_by_branch",
         WorkspaceBranch,
         BranchHead,
-        sends="Three lines for each text: where it is, its path or nothing, then the text",
+        sends="Two lines for each text: where it is, then the text",
     ),
     Method("secrets.check", Nothing, Availability),
-    Method("secrets.find_in_branch", WorkspaceBranch, SecretReport),
+    Method("secrets.find_in_branch", SecretSearch, SecretReport),
     Method("git.remote_url", ProjectId, RemoteUrl),
     Method("git.manifest_names", ProjectId, FileNames),
     Method("git.push", BranchPushOrder, PushAnswer),

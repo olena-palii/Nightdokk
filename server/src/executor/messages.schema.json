@@ -241,6 +241,7 @@
         "disk_full",
         "invalid_request",
         "not_supported",
+        "not_ready",
         "failed"
       ],
       "type": "string"
@@ -609,7 +610,7 @@
           "properties": { "params": { "$ref": "#/$defs/WorkspaceBranch" }, "result": { "$ref": "#/$defs/BranchHead" } },
           "required": ["params", "result"],
           "additionalProperties": false,
-          "description": "Sends lines. Three lines for each text: where it is, its path or nothing, then the text"
+          "description": "Sends lines. Two lines for each text: where it is, then the text"
         },
         "secrets.check": {
           "type": "object",
@@ -619,7 +620,7 @@
         },
         "secrets.find_in_branch": {
           "type": "object",
-          "properties": { "params": { "$ref": "#/$defs/WorkspaceBranch" }, "result": { "$ref": "#/$defs/SecretReport" } },
+          "properties": { "params": { "$ref": "#/$defs/SecretSearch" }, "result": { "$ref": "#/$defs/SecretReport" } },
           "required": ["params", "result"],
           "additionalProperties": false
         },
@@ -983,6 +984,24 @@
       },
       "required": ["head", "secrets"],
       "title": "SecretReport",
+      "type": "object"
+    },
+    "SecretSearch": {
+      "additionalProperties": false,
+      "properties": {
+        "project": { "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "title": "Project", "type": "string" },
+        "workspace": { "$ref": "#/$defs/Place" },
+        "branch": { "title": "Branch", "type": "string" },
+        "limit": {
+          "description": "The answer has at most so many secrets",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "required": ["project", "workspace", "branch", "limit"],
+      "title": "SecretSearch",
       "type": "object"
     },
     "SessionId": {

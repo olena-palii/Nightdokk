@@ -13,6 +13,7 @@
   {"name": "an error", "message": "FromExecutor", "breaks": [], "value": {"id": 1, "error": {"kind": "vcs", "message": "no branch", "problem": null}}},
   {"name": "an error of GitHub", "message": "FromExecutor", "breaks": [], "value": {"id": 1, "error": {"kind": "remote", "message": "Sign in", "problem": "signed_out"}}},
   {"name": "a result that is also an error", "message": "FromExecutor", "breaks": ["anyOf"], "value": {"id": 1, "result": {}, "error": {"kind": "vcs", "message": "a", "problem": null}}},
+  {"name": "a program that is not installed yet", "message": "FromExecutor", "breaks": [], "value": {"id": 1, "error": {"kind": "not_ready", "message": "gitleaks is not installed", "problem": null}}},
   {"name": "an unknown kind of error", "message": "FromExecutor", "breaks": ["anyOf"], "value": {"id": 1, "error": {"kind": "vsc", "message": "a", "problem": null}}},
   {"name": "an unknown problem of GitHub", "message": "FromExecutor", "breaks": ["anyOf"], "value": {"id": 1, "error": {"kind": "remote", "message": "a", "problem": "tired"}}},
   {"name": "a greeting of another version", "message": "FromExecutor", "breaks": ["anyOf"], "value": {"hello": {"protocol": 2, "node": "3f2b8c1e-6a4d-4e0b-9a57-1c2d3e4f5a6b"}}},

@@ -107,6 +107,7 @@ export interface components {
       | 'disk_full'
       | 'invalid_request'
       | 'not_supported'
+      | 'not_ready'
       | 'failed';
     Failure: {
       kind: components['schemas']['ErrorKind'];
@@ -305,7 +306,7 @@ export interface components {
         result: components['schemas']['Availability'];
       };
       'secrets.find_in_branch': {
-        params: components['schemas']['WorkspaceBranch'];
+        params: components['schemas']['SecretSearch'];
         result: components['schemas']['SecretReport'];
       };
       'git.remote_url': {
@@ -475,6 +476,12 @@ export interface components {
     SecretReport: {
       head: string;
       secrets: components['schemas']['FoundSecret'][];
+    };
+    SecretSearch: {
+      project: string;
+      workspace: components['schemas']['Place'];
+      branch: string;
+      limit: number;
     };
     SessionId: {
       session: string;
