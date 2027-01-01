@@ -145,7 +145,7 @@ When the owner comes back, asks what is going on, or has just answered many ques
 4. **Not as planned.** What was built or designed in another way than the roadmap, an approved design or the owner's words say, and why. Say it at once and unasked, also when it is small or an earlier approval already contains it.
 5. **Questions.** Numbered from 1, so that the owner can answer by number.
 
-Each question must be clear to someone who remembers nothing of the earlier talk. Name the screen or the thing it is about, give an example of what happens today, and then your suggestion with its reason. If the reason is a source or another project, name it. If it is only your guess, say so.
+Each question and each answer must be clear to someone who remembers nothing of the earlier talk. Before an answer, say in one sentence what the question was. When it is about a screen, show a picture of it. In a question, name the thing it is about, give an example of what happens today, and then your suggestion with its reason. If the reason is a source or another project, name it. If it is only your guess, say so.
 
 ## What you never do
 
