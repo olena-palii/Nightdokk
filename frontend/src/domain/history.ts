@@ -17,6 +17,7 @@ export interface HistoryEntry {
   kind: HistoryKind;
   title: string;
   runId: string;
+  profile?: string;
   contributions: readonly HistoryContribution[];
   reviewRejections?: number;
   rollbackBlocker?: RollbackBlocker;

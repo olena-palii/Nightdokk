@@ -78,4 +78,4 @@ It starts with Auto. The history names who did each rollback.
 ## Limitations
 
 - Other projects get rollback later, each with a rule of its own.
-- The tab **Rollbacks** with statistics is a design of its own.
+- The tab **Rollbacks** with statistics is [a design of its own](rollback-statistics.md).

@@ -49,7 +49,7 @@ export type PrototypeRoute =
   | { page: 'docs'; projectId: string | null; branch: string | null; path: string | null }
   | { page: 'statistics'; tab: Exclude<StatisticsTab, 'reviews'> }
   | { page: 'statistics'; tab: 'reviews'; part: ReviewsPart }
-  | { page: 'history' }
+  | { page: 'history'; tab?: 'rollbacks'; at?: string }
   | { page: 'boards'; boardId: string | null; taskId?: string }
   | { page: 'task'; taskId: string }
   | { page: 'notes'; noteId: string | null }
@@ -104,6 +104,11 @@ function homeDetail(kind: string | undefined, id: string | undefined): HomeDetai
   return kind === 'questions' ? { kind, managerId: id } : undefined;
 }
 
+function openedHistory(part: string | undefined, id: string | undefined): PrototypeRoute {
+  if (part === 'rollbacks') return { page: 'history', tab: 'rollbacks' };
+  return part === 'at' && id ? { page: 'history', at: id } : { page: 'history' };
+}
+
 const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
   ['home', ([kind, id]) => ({ page: 'home', detail: homeDetail(kind, id) })],
   [
@@ -156,7 +161,7 @@ const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
       path: path.filter(Boolean).join('/') || null,
     }),
   ],
-  ['history', () => ({ page: 'history' })],
+  ['history', ([a, b]) => openedHistory(a, b)],
   [
     'statistics',
     ([a, b]) =>
@@ -238,7 +243,7 @@ const routeFormatters: { [P in PrototypeRoute['page']]: (route: RouteOf<P>) => (
     return ['docs', projectId, branch ?? (path === null ? null : MAIN_BRANCH), path];
   },
   statistics: (route) => ['statistics', route.tab, route.tab === 'reviews' && route.part !== 'findings' ? route.part : null],
-  history: () => ['history'],
+  history: ({ tab, at }) => (at ? ['history', 'at', at] : ['history', tab ?? null]),
   boards: (route) => ['boards', route.boardId, route.taskId ?? null],
   task: (route) => ['task', route.taskId],
   notes: (route) => ['notes', route.noteId],
