@@ -21,7 +21,7 @@ async function topAt(page: Page, selector: string) {
 
 test('only P0 and P1 tasks show their priority in the danger colour on a board', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/boards');
+  await page.goto('/prototype.html#/boards/brd-1');
   const pickers = page.getByRole('combobox', { name: /^Priority of/ });
   await expect(pickers).toHaveCount(25);
   const marked = await pickers.evaluateAll((items) =>

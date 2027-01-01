@@ -160,6 +160,9 @@ export const api = {
   installation: (signal: AbortSignal) => request<Get<'/api/updates/installation'>>('/api/updates/installation', { signal }),
   startUpdate: (signal: AbortSignal) => request<Post<'/api/updates/installation'>>('/api/updates/installation', { method: 'POST', signal }),
   nodes: (signal?: AbortSignal) => answered('/api/nodes', { signal: signal ?? null }) as Timed<Get<'/api/nodes'>>,
+  signIns: (signal?: AbortSignal) => request<Get<'/api/sign-ins'>>('/api/sign-ins', { signal: signal ?? null }),
+  trySignInAgain: (provider: string) =>
+    request<Post<'/api/sign-ins/{provider}/try-again'>>(`/api/sign-ins/${encodeURIComponent(provider)}/try-again`, { method: 'POST' }),
   limits: (signal?: AbortSignal) => answered('/api/limits', { signal: signal ?? null }) as Timed<Get<'/api/limits'>>,
   projects: () => request<Get<'/api/projects'>>('/api/projects'),
   worktrees: (id: string) => request<Get<'/api/projects/{project_id}/worktrees'>>(`/api/projects/${encodeURIComponent(id)}/worktrees`),

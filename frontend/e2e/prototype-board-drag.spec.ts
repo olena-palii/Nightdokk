@@ -18,7 +18,7 @@ interface Point {
 async function openBoard(page: Page, size: { width: number; height: number }, layout: Layout) {
   await page.setViewportSize(size);
   await page.clock.install({ time: 0 });
-  await page.goto('/prototype.html#/boards');
+  await page.goto('/prototype.html#/boards/brd-1');
   await page.getByRole('button', { name: layout.button, exact: true }).click();
   await expect(cardIn(page, layout, 'Ready')).toBeVisible();
   await page.clock.pauseAt(60_000);

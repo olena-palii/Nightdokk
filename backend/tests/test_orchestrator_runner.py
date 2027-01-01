@@ -1,3 +1,4 @@
+import os
 import subprocess
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, replace
@@ -101,9 +102,18 @@ class HandoffNode(CheckedNode):
             (first.artifacts / "PLAN.md").write_text("the plan")
             (first.artifacts / "skipped").symlink_to(first.artifacts / "PLAN.md")
             (first.artifacts / "stream.jsonl.gz.tmp").write_bytes(b"leftover")
+            reports = first.artifacts / "reports" / "week"
+            reports.mkdir(parents=True)
+            (reports / "review.md").write_text("the review")
+            (reports / "linked.md").symlink_to(first.artifacts / "PLAN.md")
+            (reports / "linked").symlink_to(first.workspace)
+            os.mkfifo(reports / "pipe")
         if container_id == "2":
             second = self.launched[1]
-            self.handed_over = frozenset(path.name for path in second.artifacts.iterdir())
+            self.handed_over = frozenset(
+                path.relative_to(second.artifacts).as_posix()
+                for path in second.artifacts.rglob("*")
+            )
             self.draft_seen = (second.workspace / "draft.txt").read_text()
             git(second.workspace, "rm", "-q", BROKEN)
             git(second.workspace, "commit", "-m", "attempt 2")
@@ -180,8 +190,11 @@ def test_work_that_comes_back_goes_on_in_the_same_clone_and_waits_for_approval(
     assert first.artifacts != second.artifacts
     assert execution.draft_seen == "left uncommitted"
     assert (second.artifacts / "PLAN.md").read_text() == "the plan"
+    assert (second.artifacts / "reports/week/review.md").read_text() == "the review"
     assert "PLAN.md" in execution.handed_over
     assert not execution.handed_over & {"skipped", "stream.jsonl.gz.tmp"}
+    reports = {name for name in execution.handed_over if name.startswith("reports")}
+    assert reports == {"reports", "reports/week", "reports/week/review.md"}
     assert git(second.workspace, "config", "--get", "remote.origin.pushurl") == "DISABLED"
 
     approved = approve_shown_step(client, run_id)
