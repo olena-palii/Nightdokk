@@ -23,7 +23,7 @@ Internal commands for running the mock UI server, individual services, linters, 
 | `npm run prototype:link` | Print another one-time link while `prototype:share` runs in this worktree |
 | `npm run gallery` | Open the component gallery with every shared component and state |
 | `npm run open` | Open `http://localhost:5173` in the default browser. Use the address that `npm start` or Vite printed if it chose another port |
-| `npm run check` | Run all repository, backend, frontend, comment, format, architecture, duplicate code, property test, test hygiene, hook formatting, and security checks |
+| `npm run check` | Run all repository, backend, frontend, comment, format, architecture, duplicate code, property test, test hygiene, moved list, hook formatting, and security checks |
 | `npm run check:repo` | Run the script tests, the session image check, the file check, feature folder check, roadmap check, status colors check, and project config check |
 | `npm run check:scripts` | Run the tests of the scripts in `scripts/` |
 | `npm run check:containerfile` | Check that the [session image](#session-image) has nothing floating, and that a download with a wrong checksum fails |
@@ -45,6 +45,8 @@ Internal commands for running the mock UI server, individual services, linters, 
 | `npm run test:properties` | Run only the [property tests](#property-tests); `test:properties:quick` and `test:properties:deep` run fewer or many more examples |
 | `npm run test:models` | Run the [design models](#design-models), which `npm run check` leaves out |
 | `npm run check:test-hygiene` | Fail on a test that sleeps, polls, retries, is focused, or is skipped without a reason; see [test hygiene](#test-hygiene) |
+| `npm run moved` | Show what the Python server has and the TypeScript server does not have yet; see [the move to TypeScript](#the-move-to-typescript) |
+| `npm run check:moved` | Fail when `server/moved/` says that something moved and it has no partner |
 | `npm run check:security` | Prove that each security check rejects a planted finding, audit every lock file for critical vulnerabilities, and scan the changes and every commit for secrets; see [security checks](#security-checks) |
 | `npm run architecture:images` | Draw the layer tables, views and the generated part of `docs/architecture/README.md` again |
 | `npm run roadmap` | Rewrite the waves and diagrams in the [roadmap](./roadmap.md) from its feature tables |
@@ -509,6 +511,39 @@ The flags `--retry`, `--retries`, `--reruns` and `--allowOnly` are rejected in t
 
 Today's violations are in [`scripts/test-hygiene/allowed.txt`](../scripts/test-hygiene/allowed.txt), one line each: `file | function or test | rule | reason`. The list only shrinks: a line that nothing needs any more fails the check, and the review of a pull request accepts no new one. The check follows names, not behavior, so a wait hidden in a helper of another package is not seen.
 
+## The move to TypeScript
+
+The backend moves from Python to `server/`. `npm run moved` reads the Python code each time and finds its functions, methods, classes, constants of files and classes, tests, routes, background jobs, `NIGHTDOKK_*` settings and the database: tables, columns, `CHECK`, `UNIQUE`, primary keys, indexes and the rows that a new database starts with. Each of them is open until a file in `server/moved/` says where it went. The script, the folder and this section are deleted together with the Python server.
+
+| Command | Shows |
+|---|---|
+| `npm run moved` | How much is open for each stream of the plan. `nobody` holds files that the plan gives to no stream |
+| `npm run moved -- E` | The files of stream E and how much is open in each |
+| `npm run moved -- app/session_turns.py` | The first line to write for this file, and the names that are open |
+
+Each pull request adds its own file, such as `server/moved/E1.txt`, with one line for each Python file:
+
+```
+backend/src/nightdokk/app/session_turns.py | 3f9c0a7d21be | moved to server/src/app/turns.ts, server/src/app/lock.ts
+  SessionTurns._release | moved to server/src/app/lock.ts Lock.free
+  Outlasts | replaced by a type in server/src/app/turns.ts
+  NOTHING | left out, because no code reads it
+backend/src/nightdokk/core/models.py | 0a1b2c3d4e5f | parts moved to server/src/core/session.ts
+  Session
+  SessionFailedReason
+backend/src/nightdokk/adapters/git.py | stays
+```
+
+- **Same name.** A name needs no line of its own when a named file has it in TypeScript spelling: `turn_if_free` is `turnIfFree`, `_MAX_WAIT` is `MAX_WAIT` or `maxWait`. A method is looked for in the class, type or function with the name of its class. It may also be a function of the file if no other class in the Python file has a method of that name.
+- **Tests.** A test counts when a test with the same words exists: `test_it_ends` is `it('it ends')`. A skipped test does not count.
+- **Routes.** Write the whole path where the route is declared, such as `/api/runs/{run_id}`.
+- **Jobs.** Each background job needs its own indented line, such as `job recover`, because names like `node` appear in many places.
+- **Exceptions.** Each has an indented line. "Left out" for a class covers its methods, "replaced by" and "moved to" do not. The whole Python file can be left out too, with a reason.
+- **Parts.** "Parts moved to" counts only the names below it. The others stay open for another pull request.
+- **Hash.** It belongs to the Python file that was carried over. When that file changes, the check fails until the change is carried over and the hash is renewed.
+
+An `__init__`, a field and a member of an enum have no entry, because they go with their class. The script only finds what has no partner. Whether the partner does the same is the question of the skill [`completeness-review`](../.claude/skills/completeness-review/SKILL.md). `npm run check:moved -- --all` also fails while anything is open.
+
 ## Test speed
 
 Vitest runs many frontend test files in one worker, and those files share the loaded modules and the page. Loading them once per worker instead of once per file is what makes the tests fast.
@@ -557,7 +592,7 @@ Review notes, checks and screenshots go in a comment.
 - `Backend Quality & Tests` runs only when `backend/` changed. It also runs the [design models](#design-models) when they, the backend's dependencies, its settings or its Python version changed.
 - `Frontend Quality`, `Build the prototype` and the four parts of the layout tests run only when `frontend/`, `.prettierrc` or `scripts/ports.mjs` changed. The first runs `npm run check:frontend`. The second builds the prototype once, and each part downloads that build and runs its share of the Playwright layout suite, so one push reports failures of the checks and of every part. Playwright splits by the number of tests, not by their time, so the tests of `prototype-states.spec.ts` (project `page-states`, 1 part) run apart from the others (project `behavior`, 3 parts). `Layout tests` then passes only if no part failed and `Changed files` passed; the ruleset requires it, not the parts, so their number can change. They need no backend; full-stack browser tests come back with the first feature moved from the prototype. To run one part locally: `npm --prefix frontend run test:layout -- --project=behavior --shard=1/3`.
 - `Server Quality & Tests` runs only when `server/`, `.prettierrc` or `frontend/eslint-no-comments.js` changed, with Node.js 24. It runs `npm run check:server` and `npm run test:server`.
-- `Repository checks` also runs `npm run check:architecture`, `npm run check:duplicates`, `npm run check:format`, `npm run check:hook` and `npm run check:property-tests`. It installs `docs/architecture` with npm's download cache and unpacks the frontend jobs' `node_modules`, whose TypeScript compiler the check uses, so every pull request is checked against the import rules and for copied code, also one whose commits skipped the hooks. Last, it runs `npm run check:security`, with the whole history checked out for gitleaks.
+- `Repository checks` also runs `npm run check:architecture`, `npm run check:duplicates`, `npm run check:format`, `npm run check:hook`, `npm run check:property-tests` and `npm run check:moved`. It installs `docs/architecture` with npm's download cache and unpacks the frontend jobs' `node_modules`, whose TypeScript compiler the check uses, so every pull request is checked against the import rules and for copied code, also one whose commits skipped the hooks. Last, it runs `npm run check:security`, with the whole history checked out for gitleaks.
 - The frontend jobs unpack `frontend/node_modules` (about 50 MB packed), and the layout jobs also the Playwright browsers, from the Actions cache, keyed by the hash of `frontend/package-lock.json`, and install only what no cache holds. A pull request can read the caches of `main`, not of other pull requests, so [`.github/workflows/cache-frontend-dependencies.yml`](../.github/workflows/cache-frontend-dependencies.yml) makes them on `main`. Nobody starts it by hand, on a schedule, or after a merge: when a pull request keeps `main`'s lock file and `main` has no cache for it, such as after a lock change or 7 days unused, `Changed files` starts it, or waits for the run already going, and the frontend jobs then unpack. A pull request that changes the lock file saves its own caches once, for its later pushes.
 - Each run of that workflow deletes the caches of closed and merged pull requests and of other branches, and keeps the 4 newest versions of each frontend cache on `main`. GitHub itself deletes a cache unused for 7 days, and the oldest ones when the repository passes 10 GB.
 - A change to `ci.yml` or the root `package.json` runs every job. A skipped job counts as passed for the required checks.
