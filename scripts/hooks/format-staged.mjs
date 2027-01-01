@@ -14,6 +14,13 @@ const FORMATTERS = [
     stdin: fromStdin,
   },
   {
+    folder: 'server/',
+    files: /^server\/(src\/.*\.ts|[^/]*\.(ts|js|json))$/,
+    command: prettier('node_modules/prettier/bin/prettier.cjs'),
+    write: ['--write', '--ignore-unknown'],
+    stdin: fromStdin,
+  },
+  {
     folder: '',
     files: /^(scripts\/.*\.(js|mjs)|package\.json)$/,
     command: prettier('frontend/node_modules/prettier/bin/prettier.cjs'),

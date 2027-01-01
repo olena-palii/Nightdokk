@@ -74,3 +74,53 @@ test('the frontend property test must import the module and assert with fast-che
   assert.equal(flagged(t, { ...product(IMPORTED), [file]: property.replace('fc.assert', 'fc.check') }).length, 1);
   assert.equal(flagged(t, { ...product(IMPORTED), [file]: property.replace('./math', './other') }).length, 1);
 });
+
+test('server logic in each pure folder needs a property test, before anything imports it', (t) => {
+  const files = ['core/math.ts', 'providers/claude/new.ts', 'features/stats/models.ts'].map((file) => `server/src/${file}`);
+  assert.deepEqual(flagged(t, Object.fromEntries(files.map((file) => [file, DOUBLE]))), [...files].sort());
+  const property = "import fc from 'fast-check';\nimport { double } from './math.ts';\nfc.assert(fc.property(fc.nat(), double));\n";
+  const module = { 'server/src/core/math.ts': DOUBLE };
+  assert.deepEqual(flagged(t, { ...module, 'server/src/core/math.property.test.ts': property }), []);
+  assert.equal(flagged(t, { ...module, 'server/src/core/math.property.test.ts': property.replace('fc.assert', 'fc.check') }).length, 1);
+});
+
+test('server declarations, error classes and code outside the pure folders need no property test', (t) => {
+  const error =
+    'export class Missing extends Error {\n  id: string;\n  rest: unknown[];\n  constructor(id: string, cause: Error, kind = "run") {\n    super(`No run ${id}`, { cause });\n    this.id = id;\n    this.rest = [null, -1, true, { at: cause.name }];\n  }\n}\n';
+  assert.deepEqual(
+    flagged(t, {
+      'server/src/core/ports.ts': `${error}export interface Port {\n  get(): number;\n}\n`,
+      'server/src/app/service.ts': DOUBLE,
+      'server/src/features/stats/service.ts': DOUBLE,
+    }),
+    [],
+  );
+});
+
+test('a constructor that decides something is logic, in the frontend and in the server', (t) => {
+  const limit = 'export class Limit {\n  constructor(value: number) {\n    if (value < 0) throw new Error("x");\n  }\n}\n';
+  const files = {
+    'frontend/src/main.tsx': "import './domain/limit';\n",
+    'frontend/src/domain/limit.ts': limit,
+    'server/src/core/default.ts':
+      'export class Default {\n  value: number;\n  constructor({ value = Math.random() }) {\n    this.value = value;\n  }\n}\n',
+    'server/src/core/key.ts':
+      'export class Key {\n  value: unknown;\n  constructor(key: string) {\n    this.value = { [key || "x"]: 1 };\n  }\n}\n',
+    'server/src/core/limit.ts': limit,
+    'server/src/core/list.ts':
+      'export class List {\n  items: number[];\n  constructor(value: number) {\n    this.items = [value > 9 ? 9 : value];\n  }\n}\n',
+    'server/src/core/store.ts':
+      'export class Store {\n  value: number;\n  constructor(value: number) {\n    this.value = value > 9 ? 9 : value;\n  }\n}\n',
+    'server/src/core/wrong.ts':
+      'export class Wrong extends Error {\n  constructor(id: string) {\n    super(`No run ${id.length > 9 ? "x" : id}`);\n  }\n}\n',
+  };
+  assert.deepEqual(flagged(t, files), [
+    'frontend/src/domain/limit.ts',
+    'server/src/core/default.ts',
+    'server/src/core/key.ts',
+    'server/src/core/limit.ts',
+    'server/src/core/list.ts',
+    'server/src/core/store.ts',
+    'server/src/core/wrong.ts',
+  ]);
+});
