@@ -395,6 +395,9 @@ model {
         doctor_database = module 'doctor_database/' {
           description 'The doctor\'s database and backup checks, and the shape of every check'
         }
+        inbox = module 'inbox/' {
+          description 'Keeps the thoughts you wrote down for later, until you dismiss them'
+        }
         issues = module 'issues/' {
           description 'Keeps a run\'s issues in one list, whoever logged them, with a decision from a fixed list'
         }
@@ -641,6 +644,8 @@ model {
   control.features.installation -[uses]-> control.features.updates 'reads the running version from'
   control.features.installation -[uses]-> control.features.remote_access 'refuses other sites through'
   control.features.installation -[uses]-> control.core.ports 'starts an update through'
+  control.features.inbox -[uses]-> control.adapters.sqlite 'stores captured thoughts through'
+  control.features.inbox -[uses]-> control.core.ports 'reads the time through'
   control.features.issues -[uses]-> control.adapters.sqlite 'stores issues and reads runs through'
   control.features.issues -[uses]-> control.core.ports 'uses'
   control.features.local_checks -[uses]-> control.services.sessions 'starts check containers through the session host of'

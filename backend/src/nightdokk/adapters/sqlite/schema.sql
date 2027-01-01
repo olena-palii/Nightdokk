@@ -38,6 +38,15 @@ CREATE TABLE events (
 
 CREATE INDEX events_by_session ON events (session_id);
 
+CREATE TABLE inbox_items (
+    id TEXT PRIMARY KEY,
+    text TEXT NOT NULL CHECK (text <> ''),
+    created_at TEXT NOT NULL,
+    dismissed_at TEXT
+);
+
+CREATE INDEX inbox_items_shown ON inbox_items (created_at) WHERE dismissed_at IS NULL;
+
 CREATE TABLE issue_tags (
     issue_id TEXT NOT NULL REFERENCES issues(id),
     tag TEXT NOT NULL,
