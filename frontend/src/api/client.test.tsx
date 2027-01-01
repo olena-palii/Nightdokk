@@ -8,7 +8,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 test('reports the HTTP status and validation messages', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail: [{ msg: 'Field required' }] }), { status: 422 })));
-  await expect(api.health()).rejects.toMatchObject({
+  await expect(api.health(new AbortController().signal)).rejects.toMatchObject({
     name: 'ApiError',
     status: 422,
     message: 'Field required',

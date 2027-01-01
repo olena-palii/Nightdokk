@@ -13,8 +13,8 @@ import pytest
 
 from demo.fakes import FakeClock
 from nightdokk.adapters.code_repository import GitCodeRepository
-from nightdokk.adapters.sqlite.update_state import UpdateState
-from nightdokk.adapters.web_build import newer_pages_for_devices
+from nightdokk.adapters.sqlite.update_state import UpdateState, installed_version
+from nightdokk.adapters.web_build import newer_pages_for_devices, pages_of
 from nightdokk.features.updates.service import NpmStart, UpdateService
 from support import GIT
 
@@ -75,6 +75,33 @@ def test_the_page_is_newer_only_while_the_backend_that_it_was_made_for_runs(npm:
     npm.save("c" * 40, running=npm.page)
     assert state.page_version() is None
     assert newer_pages_for_devices(state.page_version) is None
+
+
+def test_devices_get_the_pages_that_an_installed_version_brought_without_a_build(npm: Npm) -> None:
+    def build(folder: Path) -> str | None:
+        (folder / "index.html").write_text("built anew", encoding="utf-8")
+        return None
+
+    environment = {"NIGHTDOKK_UPDATE_STATE": str(npm.file)}
+    installed = installed_version(environment, npm.code)
+    shown = npm.file.parent / "shown"
+    shown.mkdir()
+    assert pages_of(installed, shown, build) is None
+    assert (shown / "index.html").read_text(encoding="utf-8") == "built anew"
+
+    built = npm.code / "frontend" / "dist"
+    (built / "assets").mkdir(parents=True)
+    (built / "index.html").write_text("installed", encoding="utf-8")
+    (built / "assets" / "app.js").write_text("code", encoding="utf-8")
+    assert pages_of(installed, shown, build) is None
+    assert (shown / "index.html").read_text(encoding="utf-8") == "installed"
+    assert (shown / "assets" / "app.js").read_text(encoding="utf-8") == "code"
+
+    checkout = installed_version(environment, npm.file.parent / "projects" / "nightdokk")
+    assert (checkout, installed_version({}, npm.code)) == (None, None)
+    assert pages_of(checkout, shown, build) is None
+    assert (shown / "index.html").read_text(encoding="utf-8") == "built anew"
+    assert pages_of(installed, built / "index.html", build) is not None
 
 
 def test_a_state_that_cannot_be_read_does_not_change_the_version(npm: Npm) -> None:

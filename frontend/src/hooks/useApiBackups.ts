@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { api } from '@/api/client';
+import { api, NoAnswerError } from '@/api/client';
 import type { BackupState } from '@/api/types';
 import type { BackupsStore } from '@/store/backups';
 import type { SavedSetting } from '@/store/savedSetting';
@@ -31,6 +31,7 @@ export function useApiBackups(): BackupsStore {
       everyMs: READ_AGAIN_MS,
       onData: show,
       onProblem: (error) => {
+        if (error instanceof NoAnswerError) return;
         const reason = error instanceof Error ? error.message : String(error);
         setBackups({ status: 'unavailable', reason });
       },

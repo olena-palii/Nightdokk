@@ -1,3 +1,5 @@
+import { NoAnswerError } from '@/api/client';
+
 const ANSWER_MS = 8_000;
 
 interface Reading<T> {
@@ -12,6 +14,12 @@ export interface FreshData {
   readAgain: () => void;
   nextAnswer: () => Promise<void>;
   stop: () => void;
+}
+
+const kept = new Set<FreshData>();
+
+export function readAllAgain() {
+  for (const fresh of kept) fresh.readAgain();
 }
 
 export function keepFresh<T>({ read, everyMs, isFinal = () => false, onData, onProblem }: Reading<T>): FreshData {
@@ -54,7 +62,7 @@ export function keepFresh<T>({ read, everyMs, isFinal = () => false, onData, onP
       }, everyMs);
     }
     answerTimer = setTimeout(() => {
-      const problem = new Error('Nightdokk does not answer');
+      const problem = new NoAnswerError();
       request.abort(problem);
       finish(() => onProblem(problem));
     }, ANSWER_MS);
@@ -71,8 +79,7 @@ export function keepFresh<T>({ read, everyMs, isFinal = () => false, onData, onP
     );
   };
 
-  ask();
-  return {
+  const fresh: FreshData = {
     readAgain: () => {
       if (stopped) return;
       drop();
@@ -81,8 +88,12 @@ export function keepFresh<T>({ read, everyMs, isFinal = () => false, onData, onP
     nextAnswer: () => (stopped ? Promise.resolve() : new Promise((resolve) => waiting.push(resolve))),
     stop: () => {
       stopped = true;
+      kept.delete(fresh);
       drop();
       tellWaiting();
     },
   };
+  kept.add(fresh);
+  ask();
+  return fresh;
 }

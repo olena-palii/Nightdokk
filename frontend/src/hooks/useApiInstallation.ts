@@ -41,8 +41,11 @@ export function useApiInstallation(shown: boolean, version: UpdatesStore['versio
   const presses = useRef(0);
 
   useEffect(() => {
-    if (version.status === 'ready') firstCommit.current ??= version.value.commit;
-  }, [version]);
+    if (version.status !== 'ready') return;
+    const { commit } = version.value;
+    firstCommit.current ??= commit;
+    if (!shown && !isSameOrUnknown(firstCommit.current, commit)) window.location.reload();
+  }, [version, shown]);
 
   const show = useCallback((installation: Installation) => {
     firstCommit.current ??= installation.running_commit;
@@ -59,7 +62,7 @@ export function useApiInstallation(shown: boolean, version: UpdatesStore['versio
       onData: show,
       onProblem: (error) => {
         const reason = error instanceof Error ? error.message : String(error);
-        setReading((last) => (error instanceof ApiError ? afterRefusal(last, reason) : afterSilence(last, reason, Date.now())));
+        setReading((last) => (error instanceof ApiError ? afterRefusal(last, reason) : afterSilence(last, reason)));
       },
     });
     source.current = fresh;

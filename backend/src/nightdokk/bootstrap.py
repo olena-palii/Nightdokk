@@ -51,11 +51,11 @@ from nightdokk.adapters.sqlite.sessions import (
     SqliteSessionRepository,
 )
 from nightdokk.adapters.sqlite.sign_ins import SqliteSignInRepository
-from nightdokk.adapters.sqlite.update_state import UpdateState
+from nightdokk.adapters.sqlite.update_state import UpdateState, installed_version
 from nightdokk.adapters.sqlite.usage import SqliteLimitRepository, SqliteTokenUsageRepository
 from nightdokk.adapters.update_command import NodeUpdateCommand
 from nightdokk.adapters.vcs import GitVcsAdapter
-from nightdokk.adapters.web_build import build_pages, newer_pages_for_devices
+from nightdokk.adapters.web_build import build_pages, newer_pages_for_devices, pages_of
 from nightdokk.adapters.yaml_loader import load_orchestrator_yaml
 from nightdokk.api.limits import build_limits_router
 from nightdokk.api.nodes import build_nodes_router
@@ -140,6 +140,7 @@ class SessionRuntime:
     update_command: installation.UpdateCommand | None = None
     image_is_old: Callable[[], bool] = lambda: False
     page_version: PageVersionReader | None = None
+    installed: Path | None = None
     keep_awake: Callable[[bool], None] = lambda _: None
     container_load: ContainerLoadPort | None = None
     limit_source: LimitSource | None = None
@@ -323,7 +324,11 @@ def _compose(
         remote_access.RemoteAccessWiring(
             clock,
             home_address,
-            lambda folder: build_pages(folder, lambda: service.starts.stopping),
+            lambda folder: pages_of(
+                runtime.installed,
+                folder,
+                lambda empty: build_pages(empty, lambda: service.starts.stopping),
+            ),
             lambda: service.starts.stop(_STOP_WAIT.total_seconds()),
             newer_pages=lambda: newer_pages_for_devices(runtime.page_version),
         ),
@@ -402,6 +407,7 @@ def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, Se
             else None,
             image_is_old=partial(image_is_old, podman, image, doctor.image_label(_CODE_FOLDER)),
             page_version=UpdateState.reader(os.environ, _CODE_FOLDER, home),
+            installed=installed_version(os.environ, _CODE_FOLDER),
             keep_awake=SleepGuard(sys.platform).hold,
             container_load=PodmanContainerLoad(podman, instance_id, limits),
         ),

@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { formatAgo } from '@/domain/format';
 import { formatCountdown, isNewDevice, minutesSince, secondsUntil } from '@/domain/remoteAccess';
 import { CopyButton } from '@/features/agents/CopyButton';
+import { useIsSilent } from '@/store/connection';
 import { useRemoteAccessStore, type ConnectedDevice, type DeviceLink } from '@/store/remoteAccess';
 import { Badge, Button, cx, Dialog, Input, Panel, QrCode, Switch, useNow } from '@/ui';
 import { NewLabel } from './NewLabel';
@@ -176,6 +177,7 @@ function Preparing() {
 
 function AccessSwitch() {
   const { status, enabled, onThisComputer, setEnabled } = useRemoteAccessStore();
+  const isSilent = useIsSilent();
   const { busy, failure, run } = useAction();
   const hintId = useId();
   return (
@@ -197,7 +199,9 @@ function AccessSwitch() {
         />
       </div>
       {busy && !enabled ? <Preparing /> : <AccessProblem />}
-      {status === 'unavailable' ? <Failure>Remote access settings are unavailable: there is no live connection.</Failure> : null}
+      {status === 'unavailable' && !isSilent ? (
+        <Failure>Remote access settings are unavailable: there is no live connection.</Failure>
+      ) : null}
       {failure ? <Failure>The change was not saved: {failure}</Failure> : null}
     </li>
   );

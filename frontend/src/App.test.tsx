@@ -255,7 +255,7 @@ describe('the product Settings page', () => {
     expect(screen.queryByText('Up to date')).not.toBeInTheDocument();
   });
 
-  it('stops saying the version is up to date when a request gets no answer', async () => {
+  it('keeps the page as it is and says so when a request gets no answer', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     window.location.hash = '#/settings/update';
     render(<App />);
@@ -270,8 +270,9 @@ describe('the product Settings page', () => {
     );
     await act(() => vi.advanceTimersByTimeAsync(18_000));
 
-    expect(screen.getByText('The version is unavailable: Nightdokk does not answer')).toHaveAttribute('role', 'alert');
-    expect(screen.queryByText('Up to date')).not.toBeInTheDocument();
+    expect(screen.getByRole('note', { name: 'Connection' })).toHaveTextContent('Nightdokk is restarting or stopped.');
+    expect(screen.getByText('Up to date')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   describe('the button that updates Nightdokk', () => {
@@ -313,8 +314,10 @@ describe('the product Settings page', () => {
       expect(screen.getByText('Nightdokk is restarting')).toHaveAttribute('role', 'status');
       expect(screen.getByRole('region', { name: 'What this update brings' })).toHaveTextContent('Repair the list');
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-      await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
-      expect(screen.getByRole('alert')).toHaveTextContent('has not answered for more than 5 minutes');
+      const note = screen.getByRole('note', { name: 'Connection' });
+      expect(note).toHaveTextContent('Nightdokk is restarting. You do not have to refresh.');
+      await act(() => vi.advanceTimersByTimeAsync(2 * 60_000));
+      expect(note).toHaveTextContent('has not answered for more than 2 minutes');
 
       vi.stubGlobal('fetch', answering);
       await answers({ phase: 'switching', running_commit: 'c41e7a95d20b' });
@@ -631,7 +634,7 @@ describe('the product Settings page', () => {
         init?.method === 'POST' ? Promise.reject(new TypeError('Failed to fetch')) : answering(url, init),
       );
       await press();
-      expect(await screen.findByRole('alert')).toHaveTextContent('It is not known whether the update started: Failed to fetch');
+      expect(await screen.findByRole('alert')).toHaveTextContent('It is not known whether the update started: Nightdokk does not answer');
 
       await answers({ phase: 'preparing', step: 'downloading' });
       expect(screen.getByText('Downloading')).toBeInTheDocument();
@@ -743,11 +746,44 @@ describe('the product Settings page', () => {
       expect(screen.queryByText(/no network/)).not.toBeInTheDocument();
     });
 
+    it('keeps asking for a new npm start while Nightdokk is stopped, until it was done', async () => {
+      await answers({ phase: 'done', short_commit: 'b52a1f8', start_again: true });
+      const hint = /Stop Nightdokk and run npm start/;
+      expect(screen.getByText(hint)).toBeInTheDocument();
+      const answering = globalThis.fetch;
+      vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Load failed')));
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(screen.getByText(hint)).toBeInTheDocument();
+      expect(screen.queryByText(/unavailable|Load failed/)).not.toBeInTheDocument();
+
+      vi.stubGlobal('fetch', answering);
+      await answers({ phase: 'done', short_commit: 'b52a1f8' });
+      await act(() => vi.advanceTimersByTimeAsync(2_000));
+      expect(screen.queryByText(hint)).not.toBeInTheDocument();
+      expect(screen.queryByRole('note', { name: 'Connection' })).not.toBeInTheDocument();
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('reloads on any page once another version answers after a restart', async () => {
+      act(() => {
+        window.location.hash = '#/inbox';
+      });
+      const answering = globalThis.fetch;
+      vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Load failed')));
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      expect(screen.getByRole('note', { name: 'Connection' })).toHaveTextContent('Nightdokk is restarting or stopped.');
+      expect(reload).not.toHaveBeenCalled();
+      settings['/api/updates'] = { ...currentVersion, commit: 'c41e7a95d20b' };
+      vi.stubGlobal('fetch', answering);
+      await act(() => vi.advanceTimersByTimeAsync(2_000));
+      expect(reload).toHaveBeenCalled();
+    });
+
     it('reloads also when only the state of the update told the first version', async () => {
       cleanup();
       const answering = globalThis.fetch;
       vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
-        url === '/api/updates' ? Promise.reject(new TypeError('Failed to fetch')) : answering(url, init),
+        url === '/api/updates' ? reply({ detail: 'no git' }, 503) : answering(url, init),
       );
       render(<App />);
       await screen.findByText(/^The version is unavailable/);
@@ -760,6 +796,41 @@ describe('the product Settings page', () => {
       await answers({ phase: 'done', short_commit: 'c41e7a9', running_commit: 'c41e7a95d20b' });
       expect(reload).toHaveBeenCalled();
     });
+  });
+
+  it.each([
+    ['#/inbox', 'Loading the inbox…'],
+    ['#/sessions', 'Loading…'],
+    ['#/sessions/active/one/chat', 'Loading…'],
+    ['#/agents/requests', 'Loading…'],
+    ['#/run/one/chat', 'Loading…'],
+  ])('says on %s only that Nightdokk does not answer, and fills the page by itself', async (address, loading) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.stubGlobal(
+      'EventSource',
+      class extends EventTarget {
+        close() {}
+      },
+    );
+    const answering = globalThis.fetch;
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Load failed')));
+    window.location.hash = address;
+    render(<App />);
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(screen.getAllByText(loading)).not.toHaveLength(0);
+    expect(screen.getAllByRole('note', { name: 'Connection' })).toHaveLength(1);
+    expect(screen.queryByText(/could not be loaded|Load failed|unavailable/)).not.toBeInTheDocument();
+
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+      url.startsWith('/api/runs/') || url.startsWith('/api/sessions/')
+        ? reply({ detail: 'not found' }, 404)
+        : url.startsWith('/api/runs') || url === '/api/sessions'
+          ? reply([])
+          : answering(url, init),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    expect(screen.queryByRole('note', { name: 'Connection' })).not.toBeInTheDocument();
+    expect(screen.queryByText(loading)).not.toBeInTheDocument();
   });
 
   it('switches to the dark theme in Settings and remembers it', async () => {

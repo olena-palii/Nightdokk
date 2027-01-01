@@ -1,10 +1,10 @@
 import { useCallback, useMemo } from 'react';
-import { api } from '@/api/client';
+import { api, NoAnswerError } from '@/api/client';
 import type { CapturedInboxStore } from '@/store/capturedInbox';
 import { useLiveData } from './useLiveData';
 
 function describe(problem: unknown) {
-  if (problem === null) return null;
+  if (problem === null || problem instanceof NoAnswerError) return null;
   return problem instanceof Error ? problem.message : 'The inbox could not be loaded.';
 }
 

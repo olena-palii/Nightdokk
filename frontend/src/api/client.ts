@@ -30,8 +30,18 @@ export class ApiError extends Error {
   }
 }
 
+export class NoAnswerError extends Error {
+  constructor() {
+    super('Nightdokk does not answer');
+  }
+}
+
+const orNoAnswer = (error: unknown): never => {
+  throw error instanceof TypeError ? new NoAnswerError() : error;
+};
+
 async function answered(path: string, init?: RequestInit): Promise<{ body: unknown; at: number }> {
-  const response = await fetch(path, init);
+  const response = await fetch(path, init).catch(orNoAnswer);
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => undefined);
     const detail = typeof body === 'object' && body !== null && 'detail' in body ? body.detail : undefined;
@@ -46,7 +56,7 @@ async function answered(path: string, init?: RequestInit): Promise<{ body: unkno
         : '';
     throw new ApiError(response.status, message || `Request failed (HTTP ${String(response.status)})`);
   }
-  const body: unknown = await response.json();
+  const body: unknown = await response.json().catch(orNoAnswer);
   const sent = Date.parse(response.headers.get('date') ?? '');
   return { body, at: Number.isNaN(sent) ? Date.now() : sent };
 }
@@ -86,7 +96,7 @@ async function sessionRuns(signal: AbortSignal): Promise<Get<'/api/runs'>> {
 
 export const api = {
   tagAnalytics,
-  health: () => request<Get<'/api/health'>>('/api/health'),
+  health: (signal: AbortSignal) => request<Get<'/api/health'>>('/api/health', { signal }),
   backupSettings: (signal: AbortSignal) => request<Get<'/api/settings/backup'>>('/api/settings/backup', { signal }),
   changeBackupSettings: (body: BackupSettings) =>
     request<Put<'/api/settings/backup'>>('/api/settings/backup', {
