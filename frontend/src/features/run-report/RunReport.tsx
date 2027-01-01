@@ -1,8 +1,9 @@
-import { DecidedForYou } from '@/features/decided-for-you/DecidedForYou';
+import { FoundNotFixed } from '@/features/found-not-fixed/FoundNotFixed';
 import { DeviationsSection, OmissionsSection } from '@/features/plan-deviations/PlanDeviations';
 import { Part } from '@/features/page-part/Part';
 import { PullRequestLink } from '@/features/pull-request-link/PullRequestLink';
 import { isReadyForYou } from '@/domain/attention';
+import { hasNoReview, NO_REVIEW_NOTE } from '@/domain/stages';
 import { Check, FileText } from 'lucide-react';
 import { Fragment } from 'react';
 
@@ -148,6 +149,7 @@ export function RunReport({ run, onOpenIssues }: { run: Run; onOpenIssues?: () =
         <div className="text-style-body">
           <Markdown>{run.review.summary}</Markdown>
         </div>
+        {hasNoReview(run) && <p className="text-style-label text-attention-text">{NO_REVIEW_NOTE}</p>}
       </Part>
       {run.review.blocks.map((block, index) => {
         function renderBlock() {
@@ -176,7 +178,7 @@ export function RunReport({ run, onOpenIssues }: { run: Run; onOpenIssues?: () =
         }
         return <Fragment key={index}>{renderBlock()}</Fragment>;
       })}
-      <DecidedForYou runId={run.id} onOpenIssues={onOpenIssues} />
+      <FoundNotFixed runId={run.id} onOpenIssues={onOpenIssues} />
     </article>
   );
 }

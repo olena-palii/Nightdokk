@@ -18,7 +18,7 @@ describe('RunReport', () => {
     expect(screen.queryByText(/`src\/csv/)).toBeNull();
   });
 
-  it('ends with what was decided for you in a completed run', () => {
+  it('ends with what was found and not fixed in a completed run', () => {
     const run = INITIAL_RUNS.find((item) => item.id === 'run-111');
     if (!run) throw new Error('Missing run-111');
     render(
@@ -26,7 +26,18 @@ describe('RunReport', () => {
         <RunReport run={run} />
       </PrototypeStoreProvider>,
     );
-    expect(screen.getByRole('region', { name: 'Decided for you' })).toBeInTheDocument();
+    expect(screen.getAllByRole('region').at(-1)).toHaveAccessibleName('Found but not fixed');
+  });
+
+  it('says that no review read the change when no review step fitted', () => {
+    const run = INITIAL_RUNS.find((item) => item.id === 'run-116');
+    if (!run) throw new Error('Missing run-116');
+    render(
+      <PrototypeStoreProvider>
+        <RunReport run={run} />
+      </PrototypeStoreProvider>,
+    );
+    expect(screen.getByRole('region', { name: 'Final report' })).toHaveTextContent('No review: no review step fitted this change.');
   });
 
   it('shows one whole version when Before or After above the swipe comparison is clicked', () => {

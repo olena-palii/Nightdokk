@@ -81,7 +81,7 @@ export const CONFLICT_RUNS: Run[] = [
     model: "claude-sonnet", modelVersion: "5.6", effort: "medium",
     status: { state: "completed" },
     stage: "review",
-    skippedStages: [],
+    skippedStages: ["review"],
     now: "The conflict is resolved and every check passed again",
     branch: "feat/account-order",
     events: [{ atMin: 18, kind: "pr", label: "PR #223 opened" }],
