@@ -5,7 +5,8 @@ import { useApiRunDetails } from './useApiRunDetails';
 
 type Run = Awaited<ReturnType<typeof api.run>>;
 
-const run = (id: string, finished_at: string | null = null) => ({ id, kind: 'workflow', steps: [], finished_at }) as unknown as Run;
+const run = (id: string, finished_at: string | null = null) =>
+  ({ id, kind: 'workflow', steps: [], state: finished_at === null ? 'running' : 'completed', finished_at }) as unknown as Run;
 
 function lateAnswer() {
   let answer: (run: Run) => void = () => undefined;
