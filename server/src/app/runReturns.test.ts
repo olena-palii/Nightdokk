@@ -90,6 +90,8 @@ it.each((['start', 'count', 'session', 'run'] as const).flatMap((moment) => [tru
     const repair = cutOff(world, moment);
     await world.tick();
     repair();
+    expect(world.errors).toMatchObject([{ error: { message: 'cut off' } }]);
+    expect(world.containers).toHaveLength(stops ? 0 : 1);
     expect(world.returnsOf(id)).toEqual([]);
     expect([world.statesOf([id]), world.step(id).state]).toEqual([['running'], 'completed']);
     if (world.containers.length > 0) {
@@ -121,7 +123,9 @@ it('a run waits for a new container that was not saved and does not stop', async
 it('a return waits for podman and then goes on', async () => {
   const { world, id } = await redWorld();
   world.computer.during = (call) => {
-    if (call === 'continueWork') world.computer.available = false;
+    if (call !== 'continueWork') return;
+    world.computer.available = false;
+    throw new ExecutorFailedError('Cannot connect to Podman');
   };
   await world.tick();
   expect([world.statesOf([id]), world.returnsOf(id)]).toEqual([['running'], []]);

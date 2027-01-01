@@ -113,8 +113,7 @@ export class RunMoves {
       if (!signIns.mayStart(profile.provider, null)) return queueAgain();
       const start = await launches.firstStart(run, profile);
       if (start.kind !== 'start') return queueAgain();
-      const mayStart = () => runs.stepSessions(run.id).length === 0;
-      return (await launches.launch({ run, profile, start, mayStart })) ?? run;
+      return (await launches.launch({ run, profile, start })) ?? run;
     } catch (error) {
       launches.failUnstarted(run, error);
       return runs.getRun(run.id);

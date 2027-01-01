@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { DiskFullError, ExpectedError, StoppingError } from '../core/errors.ts';
+import { ExpectedError, StoppingError, UnsavedFailedStartError } from '../core/errors.ts';
 import { sha256Of } from '../core/project.ts';
 import type { PullRequestFacts } from '../core/pullRequests.ts';
 import type { OrchestratorRun } from '../core/run.ts';
@@ -137,7 +137,7 @@ it('a red verdict starts the next work step with the log and new facts start emp
   const first = world.step(id);
   await world.tick();
 
-  expect(world.askedLogs).toEqual([BROKEN]);
+  expect(world.askedLogs).toEqual([`${id}/${BROKEN}`]);
   const second = world.launched[1];
   expect(second?.options.source).toEqual({ kind: 'workspace_of', previous: first.id });
   expect(second?.session).toMatchObject({ source_ref: first.branch_name, branch_name: first.branch_name });
@@ -282,7 +282,7 @@ it.each([1, 2, 3].flatMap((broken) => (['before', 'after'] as const).map((moment
       return;
     }
     expect(world.statesOf([id])).toEqual(['completed']);
-    expect(steps).toHaveLength(1);
+    expect(steps.map(({ orchestrator }) => orchestrator?.step_id)).toEqual(['implement']);
     expect(approved.size).toBe(1);
   },
 );
@@ -334,6 +334,19 @@ it('a lost first session that cannot start fails the run with its reason', async
   const failure = { kind: 'launch_failed', step_id: 'implement', error: 'no such mount' };
   expect(world.runs.getRun(id)).toMatchObject({ state: 'failed', failure });
   expect(world.errors).toEqual([]);
+});
+
+it('a lost first session that is not saved as failed keeps its run waiting', async () => {
+  const { world, id } = await cutOffWorld();
+  world.failNextStart = new UnsavedFailedStartError('no such image');
+  await world.tick();
+  expect(world.errors).toHaveLength(1);
+  await world.tick();
+  expect(world.errors).toHaveLength(1);
+  expect([world.statesOf([id]), world.step(id).state]).toEqual([['running'], 'provisioning']);
+  world.changeStep(id, { state: 'failed' });
+  await world.tick();
+  expect(world.runs.getRun(id)).toMatchObject({ state: 'failed', failure: { kind: 'step_failed' } });
 });
 
 it.each([true, false])('a run whose profile cannot be read does not stop the others: %s', async (cutOff) => {
@@ -399,6 +412,7 @@ it('a database that does not answer is asked again', async () => {
   await world.tick();
   expect(world.statesOf([id])).toEqual(['running']);
   expect(world.errors).toEqual([{ message: `Workflow run ${id} could not move on`, error: new Error('database is locked') }]);
+  expect(world.launched).toHaveLength(1);
   world.snapshots.getSnapshot = getSnapshot;
   await world.tick();
   expect(world.statesOf([id])).toEqual(['completed']);
@@ -434,10 +448,11 @@ it('runs whose profile cannot be read give their places to the queue', async () 
 
 it('work that comes back and cannot launch fails the run', async () => {
   const { world, id } = await redWorld();
-  world.failNextStart = new DiskFullError('disk full');
+  world.computer.diskFull = true;
   await world.tick();
   const failure = { kind: 'launch_failed', step_id: 'implement', error: 'disk full' };
   expect(world.runs.getRun(id)).toMatchObject({ state: 'failed', failure });
+  expect(world.runs.stepSessions(id)).toHaveLength(1);
 });
 
 it('a run fails once its session is saved as failed', async () => {
@@ -462,12 +477,13 @@ it('a run on GitHub publishes its commit, asks for approval once and follows the
   world.request = REQUEST;
   world.end(id, { commit: FIXED });
   await world.tick();
-  expect([world.published, world.statesOf([id])]).toEqual([[FIXED], ['running']]);
+  expect(world.askedHeads.at(-1)).toEqual([id, FIXED]);
+  expect([world.published, world.statesOf([id])]).toEqual([[`${id}/${FIXED}`], ['running']]);
   world.request = { ...REQUEST, wanted: FIXED };
   world.judge(true);
   await world.tick();
   await world.tick();
-  expect([world.published, world.statesOf([id])]).toEqual([[FIXED], ['waiting_input']]);
+  expect([world.published, world.statesOf([id])]).toEqual([[`${id}/${FIXED}`], ['waiting_input']]);
   expect(world.errors).toEqual([]);
   world.request = { ...REQUEST, wanted: FIXED, state: 'merged' };
   await world.tick();

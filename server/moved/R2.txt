@@ -4,7 +4,7 @@ backend/src/nightdokk/app/check_logs.py | 0301df22a07b | moved to server/src/app
   write_check_log | moved to server/src/app/checkLogs.ts CheckLogFiles.write
 backend/src/nightdokk/app/run_remarks.py | 6d81f28058f8 | moved to server/src/app/runRemarks.ts
 backend/src/nightdokk/app/orchestrator_runner.py | 476c59c70b87 | parts moved to server/src/app/runMoves.ts, server/src/app/runMoveFacts.ts, server/src/app/runReturns.ts, server/src/app/runDecisions.ts
-  StepHooks | replaced by MoveFactParts, MoveParts and ReturnParts in server/src/app/
+  StepHooks | replaced by MoveFactParts, MoveParts, ReturnParts, RemarkParts and, for the source of a run, LaunchParts in server/src/app/
   OrchestratorRunner | replaced by RunQueue, RunMoves and RunDecisions in server/src/app/
   OrchestratorRunner.get_run | replaced by getRun of the repository
   OrchestratorRunner.tick | replaced by RunQueue.tick in server/src/app/runQueue.ts and RunMoves.moveAll in server/src/app/runMoves.ts
@@ -41,6 +41,7 @@ backend/tests/test_continued_work.py | 2bae8583cbe8 | parts moved to server/src/
   test_a_new_agent_also_reads_why_the_work_came_back_before
   test_a_cancelled_run_sends_nothing_back
   test_a_return_is_saved_only_with_its_session
+  test_a_session_of_no_run_stays_finished | replaced by a test in server/src/core/stateMachine.property.test.ts
 backend/tests/test_run_returns.py | cfdecca9bed4 | moved to server/src/app/runReturns.test.ts
   test_the_upgrade_counts_the_returns_of_older_runs | left out, because it moves old data
 backend/tests/test_stage_loops.py | ab45d985627f | moved to server/src/app/runMoves.test.ts

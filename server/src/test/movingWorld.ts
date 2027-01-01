@@ -8,7 +8,7 @@ import { inNewContext } from '../core/lock.ts';
 import type { Log } from '../core/log.ts';
 import { create } from '../core/model.ts';
 import type { PullRequestFacts } from '../core/pullRequests.ts';
-import type { RunReturn } from '../core/run.ts';
+import type { OrchestratorRun, RunReturn } from '../core/run.ts';
 import { buildRuns, type Run } from '../core/runs.ts';
 import type { RunProfile } from '../core/runProfile.ts';
 import { type BranchFetch, changeSession, Recovery, type Session } from '../core/session.ts';
@@ -33,6 +33,7 @@ export class MovingWorld extends RunWorld {
   readonly published: string[] = [];
   readonly sentBack: string[] = [];
   readonly askedLogs: string[] = [];
+  readonly askedHeads: (readonly [string, string | null])[] = [];
   readonly errors: { message: string; error: unknown }[] = [];
   readonly heads = new Map<string, string>();
   request: PullRequestFacts | null = null;
@@ -52,9 +53,12 @@ export class MovingWorld extends RunWorld {
     error: (message, error) => void this.errors.push({ message, error }),
   };
   readonly #pullRequests = {
-    facts: () => Promise.resolve(this.request),
+    facts: ({ id }: OrchestratorRun, head: string | null) => {
+      this.askedHeads.push([id, head]);
+      return Promise.resolve(this.request);
+    },
     remarks: () => Promise.resolve(this.requestRemarks),
-    add: (_runId: string, commit: string) => void this.published.push(commit),
+    add: (runId: string, commit: string) => void this.published.push(`${runId}/${commit}`),
     sentBack: (runId: string) => void this.sentBack.push(runId),
   };
   readonly #sessions = {
@@ -83,8 +87,8 @@ export class MovingWorld extends RunWorld {
         runs: this.runs,
         pullRequests: this.#pullRequests,
         checkLogs: {
-          read: (_runId, commit) => {
-            this.askedLogs.push(commit);
+          read: (runId, commit) => {
+            this.askedLogs.push(`${runId}/${commit}`);
             return Promise.resolve(this.checkLog);
           },
         },
@@ -166,7 +170,8 @@ export class MovingWorld extends RunWorld {
   #fetch(id: string): BranchFetch | null {
     const session = this.sessions.getSession(id);
     if (!TERMINAL_STATES.has(session.state) || !this.computer.available) return null;
-    const branch_fetch = session.branch_fetch ?? this.fetched(session);
+    if (session.branch_fetch !== null) return session.branch_fetch;
+    const branch_fetch = this.fetched(session);
     this.sessions.updateSession(changeSession(session, { branch_fetch }));
     return branch_fetch;
   }
@@ -176,13 +181,13 @@ export class MovingWorld extends RunWorld {
     if (this.containers.includes(session.id)) throw new ExecutorFailedError('It does not stop');
     if (session.provider_session_id === null) throw new InvalidValueError('The provider has not reported a resumable session ID');
     await this.computer.node.checkFreeSpace();
-    await this.computer.answer('continueWork', () => {
-      if (!this.computer.available) throw new NodeUnavailableError();
-    });
     this.containers.push(session.id);
     const fresh = { branch_fetch: null, recovery: create(Recovery, {}), finished_at: null, error_message: null };
     const works = changeSession(this.sessions.getSession(session.id), { ...fresh, state: 'running' });
     try {
+      await this.computer.answer('continueWork', () => {
+        if (!this.computer.available) throw new NodeUnavailableError();
+      });
       this.sessions.transaction(() => {
         this.sessions.updateSession(works);
         saveWith();

@@ -62,13 +62,18 @@ it('a tick during an approval does not ask for it again', async () => {
   const [approved] = await Promise.all([world.decisions.approve(id, shown), world.tick()]);
   expect(approved.state).toBe('completed');
   expect(world.statesOf([id])).toEqual(['completed']);
+  expect(approvalOf(world, id)).toBeNull();
+  expect(world.runs.stepSessions(id)).toHaveLength(1);
   expect(world.errors).toEqual([]);
 });
 
 it('an approval of an unknown attempt is refused', async () => {
   const { world, id } = await waitingWorld();
-  await expect(world.decisions.approve(id, idOf(9))).rejects.toThrow(ApprovalNotCurrentError);
+  await expect(world.decisions.approve(id, idOf(9))).rejects.toThrow(
+    new ApprovalNotCurrentError('The run moved on, and newer work waits for your review'),
+  );
   await expect(world.decisions.approve(idOf(9), idOf(9))).rejects.toThrow(NotFoundError);
+  expect(world.runs.stepSessions(id)).toHaveLength(1);
   expect(world.statesOf([id])).toEqual(['waiting_input']);
 });
 
@@ -95,6 +100,7 @@ it('an approval of a run whose profile cannot be read fails the run', async () =
     approval: null,
     reason: { kind: 'profile_unreadable', error: 'sha256 does not match payload_json digest' },
   });
+  expect(world.runs.stepSessions(id)).toHaveLength(1);
 });
 
 const graph = (...steps: object[]): string =>
@@ -223,6 +229,7 @@ it('a run that waits for your approval can be cancelled and not approved after',
   expect(world.runs.getRun(id)).toEqual(cancelled);
   expect(world.step(id).state).toBe('completed');
   expect(world.stoppedMerges).toEqual([id]);
+  expect(world.archived).toEqual([shown]);
 });
 
 it('a cancel that cannot be saved leaves the run failed and its sessions open', async () => {
