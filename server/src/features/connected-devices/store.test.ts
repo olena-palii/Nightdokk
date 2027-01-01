@@ -136,6 +136,18 @@ it('an expired device is deleted once the database can be written', () => {
   expect(registry.recognise(token)).toBeNull();
 });
 
+it.each(['one', 'all'])('a removal of %s that cannot be saved does not count', (which) => {
+  const { database, registry, connect } = aComputer();
+  const token = connect();
+  const device = registry.recognise(token);
+  failOn(database, 'DELETE');
+
+  expect(() => (which === 'one' ? registry.remove(device?.id ?? '') : registry.removeAll())).toThrow('busy');
+
+  expect(device?.removed.aborted).toBe(false);
+  expect(registry.recognise(token)).not.toBeNull();
+});
+
 it('a mistake in the code is not taken for a busy database', () => {
   const database = new Database(path.join(temporaryFolder(), 'closed.db'));
   database.close();

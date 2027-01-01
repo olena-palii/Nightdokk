@@ -61,7 +61,7 @@ const action: fc.Arbitrary<Action> = fc.oneof(
   fc.record({ kind: fc.constantFrom('connect', 'remove'), pick }),
   fc.record({ kind: fc.constant('wait'), days: fc.integer({ min: 1, max: 40 }) }),
 );
-const steps = fc.array(fc.record({ action, isDiskFull: fc.boolean() }), { maxLength: 25 });
+const steps = fc.array(fc.record({ action, isDiskFull: fc.boolean() }), { maxLength: 25, size: '+1' });
 
 class World {
   readonly clock = pretendClock();

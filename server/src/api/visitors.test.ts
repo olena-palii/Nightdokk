@@ -146,6 +146,7 @@ it.each<[string, VisitorOf]>([
   ['an origin that is hidden', named([LOCAL], ['null'])],
   ['another scheme', named([LOCAL], [`https://${LOCAL}`])],
   ['two origins', named([LOCAL], [`http://${LOCAL}`, 'http://evil.test'])],
+  ['the same origin twice', named([LOCAL], [`http://${LOCAL}`, `http://${LOCAL}`])],
 ])('%s is not taken for this computer', async (_case, visitor) => {
   expect(await seenAs(visitor)).toEqual([false, null]);
 });

@@ -17,3 +17,4 @@ The move carries these over as they are, so that a difference always means a mis
 | A byte order mark before `# comment` in the first line of the list of forbidden phrases makes that line a phrase | `parse_phrases` | kept |
 | If the path to the list of forbidden phrases leads to a folder, everything is allowed without a warning | `ForbiddenPhrases.load` | kept |
 | The forbidden phrase `straße` does not find `STRASSE` | `ForbiddenPhrases.mentions` | kept |
+| The API on `127.0.0.1` looks at the name of the host and the origin only for the endpoints of remote access and updates. A page of another site whose name leads to `127.0.0.1` could use all others | `create_fastapi_app`, `known_visitor` | kept, as `EVERYONE` in `visitors.ts` |
