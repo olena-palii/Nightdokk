@@ -395,7 +395,8 @@ def test_a_failed_start_does_not_replace_a_cancel(
 ) -> None:
     service, session, execution, _, _ = lifecycle
 
-    def fail(_: ContainerSpec) -> str:
+    def fail(spec: ContainerSpec) -> str:
+        assert spec.may_start()
         raise RuntimeError("no such image")
 
     monkeypatch.setattr(execution, "start_container", fail)
