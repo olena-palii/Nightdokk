@@ -20,6 +20,7 @@ from nightdokk.adapters.sqlite.sessions import (
     SqliteEventRepository,
     SqliteSessionRepository,
 )
+from nightdokk.adapters.sqlite.sign_ins import SqliteSignInRepository
 from nightdokk.adapters.sqlite.usage import SqliteLimitRepository, SqliteTokenUsageRepository
 from nightdokk.app.session_repositories import SessionRepositories
 from nightdokk.app.session_turns import Outlasts, SessionTurns
@@ -94,6 +95,7 @@ def session_repositories(db: Database) -> SessionRepositories:
         limits=SqliteLimitRepository(db),
         artifacts=SqliteArtifactRepository(db),
         projects=SqliteProjectRepository(db),
+        sign_ins=SqliteSignInRepository(db),
     )
 
 

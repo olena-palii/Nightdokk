@@ -124,7 +124,7 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 | mvp | 4 | `issue-triage`, `review-comments`, `orchestrator-profiles` | **runner:** `issue-triage`, `review-comments`, `orchestrator-profiles` |
 | mvp | 5 | `run-report`, `pr-problems` | – |
 | mvp | 6 | `merge-run`, `request-changes` | **report-ui:** `merge-run`, `request-changes` |
-| next | 1 | `boards`, `run-activity`, `agent-artifacts`, `saved-endings`, `run-diff`, `stage-proof`, `library`, `projects-page`, `speech-to-text`, `requests-list`, `inbox-images`, `load-test`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `review-queue`, `codex-signals`, `antigravity-signals`, `provider-quota`, `provider-sign-in`, `inbox-to-issue`, `inbox-project`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue`, `migration-rollback` | **runs-ui:** `run-activity`, `stage-proof`, `stage-columns`<br>**sessions:** `run-activity`, `agent-artifacts`, `saved-endings`, `load-test`, `run-retry`, `session-caches`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `provider-quota`, `provider-sign-in`, `context-size`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types`<br>**shell:** `inbox-images`, `project-filter`, `provider-sign-in` |
+| next | 1 | `boards`, `run-activity`, `agent-artifacts`, `saved-endings`, `run-diff`, `stage-proof`, `library`, `projects-page`, `speech-to-text`, `requests-list`, `inbox-images`, `load-test`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `review-queue`, `codex-signals`, `antigravity-signals`, `usage-page`, `provider-sign-in`, `project-limits`, `inbox-to-issue`, `inbox-project`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue`, `migration-rollback` | **runs-ui:** `run-activity`, `stage-proof`, `stage-columns`<br>**sessions:** `run-activity`, `agent-artifacts`, `saved-endings`, `load-test`, `run-retry`, `session-caches`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `provider-sign-in`, `context-size`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types`<br>**shell:** `inbox-images`, `project-filter`, `usage-page`, `provider-sign-in`, `project-limits`<br>**runner:** `review-queue`, `project-limits` |
 | next | 2 | `task-run-link`, `saved-starts`, `run-files`, `library-versions`, `item-keys`, `task-dependencies`, `task-priority`, `task-details`, `inbox-to-task`, `project-history`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `issue-task-link` | **boards-ui:** `task-run-link`, `item-keys`, `task-dependencies`, `task-priority`, `task-details`, `many-boards`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
 | next | 3 | `delegate-task`, `report-page`, `run-message`, `run-pause`, `ticket-parts`, `board-timeline`, `roadmap-import`, `board-badges`, `issue-keys`, `agent-evals` | **boards-ui:** `delegate-task`, `ticket-parts`, `board-timeline`, `board-badges`<br>**sessions:** `run-message`, `run-pause` |
 | next | 4 | `task-planning`, `chat-inputs`, `ready-list`, `run-takeover`, `multi-answer` | – |
@@ -460,12 +460,13 @@ Each stop reason can be triggered in a test and continued from the app.
 |---|---|---|---|---|
 | `codex-signals` | Questions and usage limits from Codex are recognised | next | – | `providers` |
 | `antigravity-signals` | Questions and usage limits from Antigravity are recognised | next | – | `providers` |
-| `provider-quota` | The remaining 5h/7d limit before it is hit, where a provider reports it | next | – | `providers` |
+| `usage-page` | A page with the usage limits of every provider: how much is left of the 5-hour and the weekly window and when each resets, like the page [Usage](https://github.com/pingdotgg/t3code/blob/113670341c588ceac3cc2f752c3836284e3781af/docs/user/usage.md) in T3 Code | next | – | `shell` |
 | `turn-recovery` | A failed turn is retried, continued, or asks you, depending on why it failed, and a usage limit resumes reliably | mvp | – | `sessions`, `providers` |
 | `provider-sign-in` | Settings show whether each provider and account is signed in, and lead you through signing in again after a sign-in stop | next | – | `providers`, `shell` |
 | `run-pause` | Pause a run and continue from its last finished turn. One button stops every run at its next safe point, and another resumes them all | next | `saved-starts` | `sessions` |
 | `run-budget` | A dollar limit for providers that report a price, a token limit for the others, and a time limit per run | mvp | – | `sessions` |
 | `limit-settings` | Settings set what a new run starts with, as the prototype's Settings page does: rounds per run, budget per run in dollars for providers that report a price, tokens per run for those that report only tokens, and a time limit. A run that reaches one stops and asks you: one more round, a budget one step higher, more time, or stop | mvp | `round-limit`, `run-budget` | `runner`, `shell` |
+| `project-limits` | Stricter limits for one project, which its runs start with instead of the global ones. Whether a project may set its own is still open ([decision 8](#5-decisions)) | next | `limit-settings` | `runner`, `shell` |
 
 <!-- generated:diagram -->
 ```mermaid
@@ -474,15 +475,17 @@ flowchart LR
   round-limit(["round-limit"]):::outside
   codex-signals["codex-signals"]
   antigravity-signals["antigravity-signals"]
-  provider-quota["provider-quota"]
+  usage-page["usage-page"]
   turn-recovery["turn-recovery"]
   provider-sign-in["provider-sign-in"]
   run-pause["run-pause"]
   run-budget["run-budget"]
   limit-settings["limit-settings"]
+  project-limits["project-limits"]
   saved-starts --> run-pause
   round-limit --> limit-settings
   run-budget --> limit-settings
+  limit-settings --> project-limits
   class turn-recovery,run-budget,limit-settings mvp
   classDef outside stroke-dasharray: 4 4
   classDef mvp stroke-width:3px
@@ -1019,7 +1022,6 @@ Only the features that come up first. Add the others when their turn comes.
 | `item-keys` | A moved or deleted item keeps its key, a new one never reuses it, and two projects cannot share a prefix |
 | `codex-signals` | A recorded question and a recorded limit put the session in `waiting_input` and `paused_limit` |
 | `antigravity-signals` | The same as for Codex |
-| `provider-quota` | The footer shows the provider's own numbers, or "unknown" |
 | `orchestrator-profiles` | A profile saved with its coordinator, work agents, review steps, and skills is picked when a run starts, and the run keeps its copy: editing the profile afterwards changes the run's recorded settings in no way, and a restart keeps both. A step that starts or resumes after a newer version of a family is released still gets the version the run started with. A step whose profile lists no MCP server starts with none, even if your own settings define some, in all three providers. A profile can turn the provider's web tools on, and without that they stay off |
 | `stage-loops` | Tests of the deciding function cover every next move and every reason to return to Work, without Git, Podman, or a database. After your feedback and after a failed check, the work agent continues its own session and gets the reason. If Nightdokk stops at any point of a move, the restart starts no second work agent for it and counts no extra round. A run starts and finishes with no YAML graph. A run that waits for your approval can still be approved |
 | `coordinator` | A test shows that a commit made in the coordinator's container never reaches the run's branch. Its instructions tell it to write down at once what matters, in the plan, a decision, or an issue. It continues one conversation from turn to turn; only after a crash or a lost session does it start again from the plan, the decisions, the open issues, and the last work agent's result. Its tokens are shown per run. Each command has an id that the sender makes, and the same id sent again returns the first answer, so a retry starts no second work agent. The Control Plane decides which commands exist and which run they act on; nothing the agent writes in its container adds one |
@@ -1131,7 +1133,7 @@ Open-source projects that solve a part of the same problem, compared with this p
 - **4. Context usage:** no provider integration reports it today. Show an approximate value, or leave it out? Recommended: leave it out until it can be measured.
 - **6. Managers** (`manager-boards`): which model each role sets, and whose limits they use.
 - **7. Agents and skills** (`library`): do their files in the provider's folders stay the source of truth, or does Nightdokk keep the versions? Recommended: the files stay the source, and Nightdokk stores a copy of each version a run used.
-- **8. Limits per project** (`limit-settings`): may a project override the global limits? Recommended: yes, but only to tighten them, so a repository cannot raise what you set.
+- **8. Limits per project** (`project-limits`): may a project override the global limits? Recommended: yes, but only to tighten them, so a repository cannot raise what you set.
 - **9. Default time limit** (`run-budget`): how long a run may work before it asks. Recommended: 2 hours of working time; waiting for you or for a provider limit does not count.
 - **10. Where the dictionary comes from** (`vault-design`): the content of the 72 terms of the "AI Dictionary" vault originally comes from a source that is not recorded. Find it before the vault is ever published.
 - **11. Coordinator commands** (`coordinator`): how an agent in a container sends its commands to the Control Plane and reaches nothing else. Recommended: a token for each session, valid only for its own run, and a list of commands kept in the Control Plane. The way out of the container is still to be tried, because its network reaches only the proxy.

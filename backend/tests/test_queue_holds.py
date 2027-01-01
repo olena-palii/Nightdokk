@@ -491,7 +491,7 @@ class CountingNode(FakeExecutionNode):
     def let_a_round_end(self) -> None:
         while self.disk_checks.acquire(blocking=False):
             pass
-        for _ in range(2):
+        for _ in range(3):
             assert self.disk_checks.acquire(timeout=30)
 
 

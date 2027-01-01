@@ -201,6 +201,12 @@ model {
             file 'backend/src/nightdokk/app/connections.py'
           }
         }
+        signIns = module 'SignIns' {
+          description 'Keeps whether each provider is signed in, and reads the marks of your sign-ins'
+          metadata {
+            file 'backend/src/nightdokk/app/sign_ins.py'
+          }
+        }
         reconciler = module 'StartupReconciler' {
           description 'Reconnects to containers after a restart'
           metadata {
@@ -637,6 +643,7 @@ model {
   control.services.limits -[uses]-> control.core.ports 'uses'
   control.services.limitReader -[uses]-> control.core.ports 'uses'
   control.services.connections -[uses]-> control.core.ports 'uses'
+  control.services.signIns -[uses]-> control.core.ports 'stores sign-ins through'
   control.services.retention -[uses]-> control.core.ports 'uses'
   control.services.branches -[uses]-> control.core.ports 'uses'
   control.services.workspaces -[uses]-> control.core.ports 'uses'
