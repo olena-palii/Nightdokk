@@ -9,11 +9,13 @@ import { findTsViolations } from './typescript.mjs';
 export const ALLOW_LIST = 'scripts/test-hygiene/allowed.txt';
 const DOCS = 'docs/development.md#test-hygiene';
 const PYTHON_READER = 'scripts/test-hygiene/read_python.py';
-const SEARCHED = ['backend/src', 'backend/tests', 'backend/models', 'frontend/src', 'frontend/e2e', 'scripts'];
-const CONFIG = /^frontend\/(vite|vitest|playwright)[^/]*\.[cm]?[jt]s$/;
+const SEARCHED = ['backend/src', 'backend/tests', 'backend/models', 'frontend/src', 'frontend/e2e', 'server/src', 'scripts'];
+const PACKAGES = ['frontend', 'server'];
+const CONFIG = /^(frontend|server)\/(vite|vitest|playwright)[^/]*\.[cm]?[jt]s$/;
 const CONFIG_FILES = [
   'package.json',
   'frontend/package.json',
+  'server/package.json',
   'backend/pyproject.toml',
   'lefthook.yml',
   ...['', 'backend/'].flatMap((folder) => ['pytest.ini', 'tox.ini', 'setup.cfg'].map((name) => `${folder}${name}`)),
@@ -29,14 +31,17 @@ const ADVICE = {
 
 const isPythonTest = (file) => /^backend\/(tests\/.*|(.*\/)?(test_[^/]*|[^/]*_test|conftest))\.py$/.test(file);
 const isTsTest = (file) =>
-  /\.(test|spec)\.[cm]?[jt]sx?$/.test(file) || (/^frontend\/(src\/test|e2e)\//.test(file) && /\.[cm]?[jt]sx?$/.test(file));
+  /\.(test|spec)\.[cm]?[jt]sx?$/.test(file) ||
+  (/^(frontend\/(src\/test|e2e)|server\/src\/test)\//.test(file) && /\.[cm]?[jt]sx?$/.test(file));
 
 function listFiles(root) {
   const at = (folder) => path.join(root, folder);
   const nested = SEARCHED.filter((folder) => fs.existsSync(at(folder))).flatMap((folder) =>
     fs.readdirSync(at(folder), { recursive: true }).map((file) => `${folder}/${file.split(path.sep).join('/')}`),
   );
-  const top = fs.existsSync(at('frontend')) ? fs.readdirSync(at('frontend')).map((file) => `frontend/${file}`) : [];
+  const top = PACKAGES.filter((folder) => fs.existsSync(at(folder))).flatMap((folder) =>
+    fs.readdirSync(at(folder)).map((file) => `${folder}/${file}`),
+  );
   return [...nested, ...top].filter((file) => !file.split('/').includes('node_modules')).sort();
 }
 

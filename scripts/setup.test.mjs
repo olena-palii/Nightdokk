@@ -37,5 +37,5 @@ test('setup stops before it installs anything when npm is older than 10', (t) =>
 test('setup installs with npm 10', (t) => {
   const { status, calls } = setupWithNpm(t, '10.0.0');
   assert.equal(status, 0);
-  assert.match(calls, /^uv --directory backend sync --frozen\nnpm --prefix frontend install\n/);
+  assert.match(calls, /^uv --directory backend sync --frozen\nnpm --prefix frontend install\nnpm --prefix server ci\n/);
 });

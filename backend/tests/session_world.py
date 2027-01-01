@@ -1,3 +1,4 @@
+import os
 import sqlite3
 from collections import Counter
 from collections.abc import Callable, Generator, Iterator
@@ -12,6 +13,8 @@ from uuid import UUID, uuid4
 import pytest
 
 from demo.fakes import FakeClock, FakeConnections, FakeProvider
+from nightdokk.adapters.manifests import manifest_names
+from nightdokk.adapters.session_files import LocalSessionFiles
 from nightdokk.adapters.sqlite.catalog import SqliteSnapshotRepository
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
@@ -242,6 +245,18 @@ class TurnVcs:
     def remote_url(self, repo_path: Path) -> str | None:
         return None
 
+    def manifest_names(self, repo_path: Path) -> frozenset[str]:
+        return manifest_names(repo_path)
+
+    def is_folder(self, path: Path) -> bool:
+        return path.is_dir()
+
+    def can_read_folder(self, path: Path) -> bool:
+        return os.access(path, os.R_OK | os.X_OK)
+
+    def has_workspace(self, workspace: Path) -> bool:
+        return workspace.exists()
+
 
 class TurnSessions(SqliteSessionRepository):
     def __init__(self, database: Database, turns: Turns) -> None:
@@ -303,6 +318,7 @@ class World:
         host = SessionHost(
             self.gate,
             TurnVcs(self._turns),
+            LocalSessionFiles(storage.workspaces, storage.artifacts),
             self.clock,
             storage,
             self._start_reader,

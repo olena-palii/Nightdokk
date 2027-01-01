@@ -41,12 +41,12 @@ class ProjectService:
         self._clock = clock
 
     def create_project(self, cmd: CreateProjectCommand) -> Project:
-        if not cmd.repo_path.is_absolute() or not cmd.repo_path.is_dir():
+        if not cmd.repo_path.is_absolute() or not self._vcs.is_folder(cmd.repo_path):
             raise InvalidProjectPathError(
                 f"repo_path must be an existing absolute directory: {cmd.repo_path}"
             )
         if cmd.worktrees_root is not None and (
-            not cmd.worktrees_root.is_absolute() or not cmd.worktrees_root.is_dir()
+            not cmd.worktrees_root.is_absolute() or not self._vcs.is_folder(cmd.worktrees_root)
         ):
             raise InvalidProjectPathError(
                 f"worktrees_root must be an existing absolute directory: {cmd.worktrees_root}"

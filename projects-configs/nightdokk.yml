@@ -10,6 +10,7 @@ labels:
       - frontend/**
     backend:
       - backend/**
+      - server/**
     data:
       - backend/src/nightdokk/adapters/sqlite/**
       - backend/src/nightdokk/features/*/sqlite.py

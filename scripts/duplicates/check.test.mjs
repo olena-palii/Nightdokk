@@ -117,7 +117,10 @@ test('only the code is scanned: no tests, test helpers, mock data, declarations 
   const scanned = [
     'frontend/src/a.ts',
     'frontend/src/b/C.tsx',
+    'server/src/core/d.ts',
     'backend/src/nightdokk/x.py',
+    'server/src/core/d.test.ts',
+    'server/src/test/setup.ts',
     'frontend/src/a.test.ts',
     'frontend/src/C.test.tsx',
     'frontend/src/test/setup.ts',
@@ -128,7 +131,7 @@ test('only the code is scanned: no tests, test helpers, mock data, declarations 
     'backend/src/nightdokk/__pycache__/x.py',
     'scripts/x.mjs',
   ].filter(isScanned);
-  assert.deepEqual(scanned, ['frontend/src/a.ts', 'frontend/src/b/C.tsx', 'backend/src/nightdokk/x.py']);
+  assert.deepEqual(scanned, ['frontend/src/a.ts', 'frontend/src/b/C.tsx', 'server/src/core/d.ts', 'backend/src/nightdokk/x.py']);
 });
 
 test('jscpd:ignore comments are found with their file and line', () => {

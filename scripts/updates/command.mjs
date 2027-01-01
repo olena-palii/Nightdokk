@@ -9,6 +9,7 @@ const LIMIT_MS = 30 * 60_000;
 const STOPPED = 'The update was stopped';
 const CLAIM_MS = 10_000;
 const LOOK_MS = 250;
+const TAKEOVER_MS = 15_000;
 const START_WAIT_MS = 1_000;
 
 function isHeld(versions, name) {
@@ -38,10 +39,20 @@ export class UpdateCommand {
   #installerOptions;
   #programs;
   #project;
+  #takeoverMs;
   #versions;
 
-  constructor({ code, project, databasePath, programs = new Programs(), claimMs = CLAIM_MS, ...installerOptions }) {
+  constructor({
+    code,
+    project,
+    databasePath,
+    programs = new Programs(),
+    claimMs = CLAIM_MS,
+    takeoverMs = TAKEOVER_MS,
+    ...installerOptions
+  }) {
     this.#claimMs = claimMs;
+    this.#takeoverMs = takeoverMs;
     this.#code = code;
     this.#databasePath = databasePath;
     this.#installerOptions = installerOptions;
@@ -91,11 +102,15 @@ export class UpdateCommand {
     if (!isHeld(this.#versions, 'supervisor')) return store.read().update;
     console.log('Update: switching');
     const claimBy = Date.now() + this.#claimMs;
+    let seen = Date.now();
     while (true) {
       const { update } = store.read();
       if (update.id !== id || !isOpen(update) || update.problem) return update;
       const isLate = update.phase === 'ready' && Date.now() >= claimBy;
-      if (this.#programs.stopReason || isLate || !isHeld(this.#versions, 'supervisor')) break;
+      const isSupervised = isHeld(this.#versions, 'supervisor');
+      if (isSupervised) seen = Date.now();
+      const isGone = !isSupervised && (update.phase !== 'trying' || Date.now() - seen >= this.#takeoverMs);
+      if (this.#programs.stopReason || isLate || isGone) break;
       await delay(LOOK_MS);
     }
     const { update } = store.read();

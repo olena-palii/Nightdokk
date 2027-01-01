@@ -1,5 +1,4 @@
 import logging
-import shutil
 from collections import deque
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, replace
@@ -11,10 +10,10 @@ from uuid import UUID, uuid4
 
 from nightdokk.app.check_logs import check_log, write_check_log
 from nightdokk.app.containers_in_use import ContainersInUse
-from nightdokk.app.egress import manifest_names
 from nightdokk.app.session_host import SessionStorage, Spawn
 from nightdokk.core.egress import egress_policy
 from nightdokk.core.ports import ClockPort, ContainerSpec, ExecutionNodePort, VcsPort
+from nightdokk.core.session_files import SessionFilesPort
 from nightdokk.features.local_checks.models import NIGHTDOKK_CHECKS, CheckSet, PendingCheck, verdict
 from nightdokk.features.local_checks.ports import CheckRepositoryPort
 
@@ -31,6 +30,9 @@ class CheckHost(Protocol):
 
     @property
     def vcs(self) -> VcsPort: ...
+
+    @property
+    def files(self) -> SessionFilesPort: ...
 
     @property
     def clock(self) -> ClockPort: ...
@@ -157,19 +159,14 @@ class LocalChecks:
                 self._busy = False
 
     def _run(self, pending: PendingCheck) -> bool | None:
-        root = self._host.storage.workspaces / "checks"
-        root.mkdir(exist_ok=True)
-        for leftover in root.iterdir():
-            shutil.rmtree(leftover)
-        check_id = uuid4()
-        folder = root / str(check_id)
+        check_id, files = uuid4(), self._host.files
+        workspace = files.start_check(check_id)
         try:
-            workspace, artifacts = folder / "workspace", folder / "artifacts"
             self._host.vcs.clone_commit(pending.repository, pending.commit, workspace)
             if pending not in self._repository.pending_checks():
                 return None
-            artifacts.mkdir()
-            egress = egress_policy(frozenset(), None, manifest_names(pending.repository))
+            artifacts = files.create_check_artifacts(check_id)
+            manifests = self._host.vcs.manifest_names(pending.repository)
             spec = ContainerSpec(
                 check_id,
                 self._settings.node_id,
@@ -178,13 +175,12 @@ class LocalChecks:
                 artifacts,
                 ("/bin/sh", "-c", self._settings.checks.script()),
                 provider=None,
-                egress=egress,
+                egress=egress_policy(frozenset(), None, manifests),
             )
             with self._host.in_use.using(check_id):
                 finished = self._container(pending, spec)
         finally:
-            if folder.exists():
-                shutil.rmtree(folder)
+            files.delete_check(check_id)
         passed = verdict(finished.exit_code, timed_out=finished.timed_out)
         self._write_log(pending, finished, passed)
         if passed is None:

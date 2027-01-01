@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 
 from demo.fakes import FakeExecutionNode
+from nightdokk.adapters.manifests import manifest_names
 from nightdokk.adapters.vcs import GitVcsAdapter
-from nightdokk.app.egress import manifest_names
 from nightdokk.app.workspaces import UnsafeWorkspaceError
 from nightdokk.core.egress import EgressPolicy, egress_policy, registry_hosts, remote_host
 from nightdokk.core.models import BlockedHost, NetworkBlockedPayload

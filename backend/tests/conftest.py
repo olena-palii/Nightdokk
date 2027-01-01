@@ -9,6 +9,7 @@ from hypothesis import settings
 
 from demo.fakes import FakeClock, FakeConnections, FakeExecutionNode, FakeProvider
 from leftovers import watched
+from nightdokk.adapters.session_files import LocalSessionFiles
 from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.usage import SqliteTokenUsageRepository
@@ -74,6 +75,7 @@ def lifecycle(
         host=SessionHost(
             execution=execution,
             vcs=GitVcsAdapter(Path(GIT)),
+            files=LocalSessionFiles(workspaces, artifacts),
             clock=clock,
             storage=SessionStorage(workspaces, artifacts, 30, 64),
             spawn=Jobs(),
