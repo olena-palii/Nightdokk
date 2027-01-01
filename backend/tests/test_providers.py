@@ -303,6 +303,8 @@ def test_claude_explains_that_the_conversation_is_gone() -> None:
     [gone] = parse_fixture(CLAUDE, "claude/conversation-gone.jsonl")
     assert isinstance(gone, ErrorEvent)
     assert "could not find the conversation" in gone.message
+    assert "files and commits are still in the session's folder" in gone.message
+    assert "branch" not in gone.message
     assert "Start a new session" in gone.message
     assert "session ID" not in gone.message
 
