@@ -67,6 +67,7 @@ Claude reports an overload as a 429 without a reset or as a 529. Before, a 429 h
 - **Agents that had started before the last overload** do not lower the number again, because they met the same one. This stays so after every place is back.
 - **A refusal while the limit is known to be used up** is no overload. The work waits for the reset, and the number stays as it is.
 - **Two starts that work** raise the number by one, up to the usual one.
+- **The page shows the earliest next try**, such as "Next try after 12:02". A later overload, or other agents that are starting, can move the real start.
 - **Nightdokk asks for the limits at once.** If a limit turns out to be used up, the session waits for its reset instead.
 
 Preparing an agent takes a while, and an overload can come during that time. So a paused session asks once more in the transaction that gives its agent a number. If it is refused, it stays paused.

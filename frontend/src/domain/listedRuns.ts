@@ -102,7 +102,7 @@ function waitingStatus({ question }: ListedRun): ListedStatus {
 }
 
 function overloadedStatus(resumeAt: Date): ListedStatus {
-  const lead = resumeAt.getTime() > Date.now() ? `Resumes ${formatMoment(resumeAt)}` : null;
+  const lead = resumeAt.getTime() > Date.now() ? `Next try after ${formatMoment(resumeAt)}` : null;
   return { lead, text: 'The AI is overloaded. Continues by itself' };
 }
 

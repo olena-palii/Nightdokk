@@ -69,7 +69,7 @@ describe('the status of a listed run', () => {
     const overloaded = (at: string) =>
       listedStatus(run({ state: 'paused_limit', reason: { kind: 'overloaded', provider: 'claude', resume_at: at } }));
     const text = 'The AI is overloaded. Continues by itself';
-    expect(overloaded('2099-12-01T09:00:00Z')).toEqual({ lead: expect.stringMatching(/^Resumes 1 Dec/) as string, text });
+    expect(overloaded('2099-12-01T09:00:00Z')).toEqual({ lead: expect.stringMatching(/^Next try after 1 Dec/) as string, text });
     expect(overloaded('2020-12-01T09:00:00Z')).toEqual({ lead: null, text });
   });
 });
