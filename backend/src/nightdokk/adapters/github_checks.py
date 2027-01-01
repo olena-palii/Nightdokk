@@ -47,7 +47,7 @@ fragment Checks on Commit {
 }
 """
 
-_NEVER_FILLED_IN = "${{"
+_UNFILLED = "${{"
 _PASSED = {"SUCCESS", "NEUTRAL", "SKIPPED"}
 _BROKEN = {"ACTION_REQUIRED", "CANCELLED", "STALE", "STARTUP_FAILURE", "TIMED_OUT"}
 _STATUSES = {
@@ -105,6 +105,15 @@ class _SuiteOfRun(BaseModel):
     run: Annotated[_JobOfRun | None, Field(alias="workflowRun")]
 
 
+def _is_same_job(name: str, other: str) -> bool:
+    (start, unfilled, _), (other_start, other_unfilled, _) = (
+        each.partition(_UNFILLED) for each in (name, other)
+    )
+    if unfilled:
+        return other_start.startswith(start)
+    return name.startswith(other_start) if other_unfilled else name == other
+
+
 class _CheckRun(BaseModel):
     kind: Annotated[Literal["CheckRun"], Field(alias="__typename")]
     name: str
@@ -114,9 +123,9 @@ class _CheckRun(BaseModel):
     suite: Annotated[_SuiteOfRun, Field(alias="checkSuite")]
     steps: _Count | None
 
-    @property
-    def says_something(self) -> bool:
-        return self.conclusion != "SKIPPED" and _NEVER_FILLED_IN not in self.name
+    def is_repeated_by(self, later: "_CheckRun") -> bool:
+        passed = self._outcome() == CheckOutcome.PASSED
+        return _is_same_job(self.name, later.name) and (passed or later.conclusion != "SKIPPED")
 
     def result(self) -> CheckResult:
         return CheckResult(name=self.name, outcome=self._outcome(), url=self.url)
@@ -164,14 +173,16 @@ class _Commit(BaseModel):
     @property
     def current_runs(self) -> dict[int, _Suite]:
         runs = {each.run.id: each for each in self.suites.nodes if each.run}
-        jobs: dict[int | None, set[str]] = {}
+        jobs: dict[int | None, list[_CheckRun]] = {}
         for each in self._listed:
-            if isinstance(each, _CheckRun) and each.says_something:
-                jobs.setdefault(_run_of(each), set()).add(each.name)
+            if isinstance(each, _CheckRun):
+                jobs.setdefault(_run_of(each), []).append(each)
 
         def repeats(later: int, run: int) -> bool:
-            works = runs[later].status != "COMPLETED"
-            return works or jobs.get(run, set()) <= jobs.get(later, set())
+            again = jobs.get(later, [])
+            return runs[later].status != "COMPLETED" or all(
+                any(job.is_repeated_by(each) for each in again) for job in jobs.get(run, [])
+            )
 
         def is_replaced(run: int) -> bool:
             return any(

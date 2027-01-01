@@ -260,32 +260,52 @@ def test_a_run_for_another_reason_does_not_replace_a_failed_one() -> None:
     ]
 
 
+_MATRIX = "tests (${{ matrix.part }})"
+
+
 @pytest.mark.parametrize(
-    ("before", "after", "ended", "verdict"),
+    ("before", "after", "verdict"),
     [
-        (_job("FAILURE", run=6), _job("SKIPPED", run=7), True, "failed"),
-        (_job("CANCELLED", run=6), _job("SKIPPED", run=7), True, "broken"),
-        (_job("SKIPPED", run=6), _job("SKIPPED", run=7), True, "passed"),
-        (_job("FAILURE", run=6), _job("SUCCESS", run=7), True, "passed"),
+        ({"tests": "FAILURE"}, {"tests": "SUCCESS"}, "passed"),
+        ({"tests": "FAILURE"}, {"tests": "SKIPPED"}, "failed"),
+        ({"tests": "CANCELLED"}, {"tests": "SKIPPED"}, "broken"),
         (
-            {**_job("CANCELLED", run=6, steps=0), "name": "tests (${{ matrix.part }})"},
-            {**_job("SUCCESS", run=7), "name": "tests (1)"},
-            True,
+            {"tests": "FAILURE", "notify": "SUCCESS"},
+            {"tests": "SUCCESS", "notify": "SKIPPED"},
             "passed",
         ),
-        (_job("FAILURE", run=6), {**_job("SUCCESS", run=7), "name": "first"}, False, "waiting"),
+        ({"tests": "FAILURE"}, {"labels": "SUCCESS"}, "failed"),
+        ({"first": "SUCCESS", "tests": "SKIPPED"}, {"labels": "SUCCESS"}, "broken"),
+        ({_MATRIX: "CANCELLED"}, {"tests (1)": "SUCCESS"}, "passed"),
+        ({_MATRIX: "CANCELLED"}, {"labels": "SUCCESS"}, "broken"),
+        ({_MATRIX: "CANCELLED"}, {_MATRIX: "SKIPPED"}, "broken"),
+        ({"tests (1)": "SUCCESS", "a": "FAILURE"}, {_MATRIX: "SKIPPED", "a": "SUCCESS"}, "passed"),
     ],
 )
-def test_a_later_run_counts_instead_when_it_did_the_same_jobs(
-    before: dict[str, object], after: dict[str, object], ended: bool, verdict: str
+def test_a_later_run_counts_instead_only_when_it_did_what_had_not_passed(
+    before: dict[str, str], after: dict[str, str], verdict: str
 ) -> None:
-    failed = _suite("COMPLETED", "FAILURE", "CI", (6, 1, "pull_request"))
-    state = ("COMPLETED", "SUCCESS") if ended else ("IN_PROGRESS", None)
-    again = _suite(*state, "CI", (7, 1, "pull_request"))
+    jobs = [
+        {**_job(conclusion, run=run), "name": name}
+        for run, listed in ((6, before), (7, after))
+        for name, conclusion in listed.items()
+    ]
+    failed = _suite("COMPLETED", "CANCELLED", "CI", (6, 1, "pull_request"))
+    again = _suite("COMPLETED", "SUCCESS", "CI", (7, 1, "pull_request"))
 
-    found = _read(_answer(before, after, suites=(failed, again)), Completed(0, "[]", ""))
+    found = _read(_answer(*jobs, suites=(failed, again)), Completed(0, "[]", ""))
 
     assert judge(found, HEAD, timedelta()).verdict == verdict
+
+
+def test_an_earlier_run_does_not_count_while_a_later_one_works() -> None:
+    failed = _suite("COMPLETED", "FAILURE", "CI", (6, 1, "pull_request"))
+    again = _suite("IN_PROGRESS", None, "CI", (7, 1, "pull_request"))
+    first = {**_job("SUCCESS", run=7), "name": "first"}
+
+    found = _read(_answer(_job("FAILURE", run=6), first, suites=(failed, again)))
+
+    assert judge(found, HEAD, timedelta()).verdict == "waiting"
 
 
 def test_a_required_status_is_looked_for_only_on_the_commit_that_decides() -> None:
