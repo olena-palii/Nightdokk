@@ -1,3 +1,4 @@
+import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -13,10 +14,10 @@ from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.orchestrators import SqliteOrchestratorRepository
 from nightdokk.core.models import OrchestratorRun, OrchestratorRunState, Session
 from nightdokk.core.ports import VcsError
+from nightdokk.core.pull_request_checks import CheckOutcome, CheckResult, PullRequestState
 from nightdokk.core.pull_requests import (
     BranchPush,
     IsStopped,
-    PullRequestState,
     RemoteError,
     RemoteProblem,
 )
@@ -84,6 +85,28 @@ class World:
                     "SELECT published_commit, number, state, problem FROM run_pull_requests"
                 ).fetchone()
             )
+
+    def judged(self) -> tuple[object, ...]:
+        with self.database.connect() as conn:
+            row = conn.execute(
+                "SELECT judgement_json, state, problem FROM run_pull_requests"
+            ).fetchone()
+        verdict = None if row[0] is None else json.loads(row[0])["verdict"]
+        return verdict, row[1], row[2]
+
+    def after(self, **time: float) -> None:
+        self.clock.offset += timedelta(**time)
+        self.tick()
+
+    def checks(self, *outcomes: CheckOutcome, head: str = ONE) -> None:
+        self.github.reading = self.github.reading.validated_copy(
+            head=head,
+            has_conflict=False,
+            checks=tuple(
+                CheckResult(name=f"check {index}", outcome=outcome)
+                for index, outcome in enumerate(outcomes)
+            ),
+        )
 
     @property
     def branch(self) -> str:
@@ -230,6 +253,151 @@ def test_a_stop_of_nightdokk_is_no_problem_of_the_run(world: World) -> None:
     assert world.row() == (None, None, None, None)
 
 
+def test_running_checks_are_read_every_30_seconds_and_finished_ones_every_5_minutes(
+    world: World,
+) -> None:
+    world.service.add(world.run.id, ONE)
+    world.checks(CheckOutcome.PASSED, CheckOutcome.PENDING)
+    world.tick()
+    assert world.judged() == ("waiting", "open", None)
+
+    world.checks(CheckOutcome.PASSED, CheckOutcome.PASSED)
+    world.after(seconds=29)
+    assert world.judged() == ("waiting", "open", None)
+    world.after(seconds=1)
+    assert world.judged() == ("passed", "open", None)
+
+    world.checks(CheckOutcome.PASSED, CheckOutcome.FAILED)
+    world.after(minutes=4)
+    assert world.judged() == ("passed", "open", None)
+    world.after(minutes=1)
+    assert world.judged() == ("failed", "open", None)
+
+
+def test_a_failed_read_keeps_the_last_answer_and_is_tried_again_in_a_minute(world: World) -> None:
+    world.service.add(world.run.id, ONE)
+    world.checks(CheckOutcome.PENDING)
+    world.tick()
+
+    world.checks(CheckOutcome.PASSED)
+    world.github.fails_before = lambda call: call == "read"
+    world.after(seconds=30)
+    assert world.judged() == ("waiting", "open", "unreachable")
+    reads = world.github.reads
+    world.after(seconds=59)
+    assert world.github.reads == reads
+
+    world.github.fails_before = lambda _: False
+    world.after(seconds=1)
+    assert world.judged() == ("passed", "open", None)
+
+
+def test_a_restart_goes_on_with_the_saved_times(world: World) -> None:
+    world.service.add(world.run.id, ONE)
+    world.checks()
+    world.tick()
+    world.after(minutes=14)
+    assert world.judged() == ("waiting", "open", None)
+
+    world.restart()
+    world.after(minutes=1)
+
+    assert world.judged() == ("no_checks", "open", None)
+
+
+def test_the_2_hours_count_from_the_start_of_the_newest_wait(world: World) -> None:
+    world.service.add(world.run.id, ONE)
+    world.checks(CheckOutcome.PASSED)
+    world.tick()
+    world.after(hours=3)
+
+    world.checks(CheckOutcome.PENDING)
+    world.after(minutes=5)
+    assert world.judged() == ("waiting", "open", None)
+    world.restart()
+    world.after(minutes=119)
+    assert world.judged() == ("waiting", "open", None)
+    world.after(minutes=1)
+    assert world.judged() == ("silent", "open", None)
+    world.after(minutes=5)
+    assert world.judged() == ("silent", "open", None)
+
+
+def test_a_project_without_checks_keeps_its_answer(world: World) -> None:
+    world.service.add(world.run.id, ONE)
+    world.checks()
+    world.tick()
+    for _ in range(3):
+        world.after(minutes=60)
+        assert world.judged() == ("no_checks", "open", None)
+
+    world.checks(CheckOutcome.PENDING)
+    world.after(minutes=5)
+    assert world.judged() == ("waiting", "open", None)
+
+
+def test_the_answer_for_an_old_commit_does_not_count_for_the_new_one(world: World) -> None:
+    world.service.add(world.run.id, ONE)
+    world.checks(CheckOutcome.PASSED)
+    world.tick()
+    assert world.judged() == ("passed", "open", None)
+
+    world.service.add(world.run.id, TWO)
+    world.github.fails_before = lambda call: call == "read"
+    world.tick()
+    assert world.judged() == (None, "open", "unreachable")
+
+    world.github.fails_before = lambda _: False
+    world.after(minutes=1)
+    assert world.judged() == ("waiting", "open", None)
+
+
+@pytest.mark.parametrize("ended", [PullRequestState.CLOSED, PullRequestState.MERGED])
+def test_a_pull_request_that_ended_by_hand_is_noticed_and_read_no_more(
+    world: World, ended: PullRequestState
+) -> None:
+    world.service.add(world.run.id, ONE)
+    world.checks(CheckOutcome.PASSED)
+    world.tick()
+    world.github.end(7, ended)
+
+    world.after(minutes=5)
+    assert world.judged() == (ended.value, ended.value, None)
+    reads = world.github.reads
+    world.after(minutes=10)
+
+    assert world.github.reads == reads
+
+
+def test_a_run_that_is_done_is_not_read(world: World) -> None:
+    world.service.add(world.run.id, ONE)
+    world.tick()
+    reads = world.github.reads
+    assert reads == 1
+
+    world.set_state(OrchestratorRunState.COMPLETED)
+    world.after(minutes=10)
+
+    assert world.github.reads == reads
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_an_answer_that_arrives_after_a_newer_commit_is_dropped(world: World, fails: bool) -> None:
+    world.service.add(world.run.id, ONE)
+    world.checks(CheckOutcome.PASSED)
+
+    def hands_over(call: str) -> bool:
+        if call == "read":
+            world.service.add(world.run.id, TWO)
+        return fails and call == "read"
+
+    world.github.fails_before = hands_over
+    world.tick()
+
+    assert world.github.reads == 1
+    assert world.judged() == (None, "open", None)
+
+
 def test_a_run_cancelled_during_the_look_or_the_push_opens_no_pull_request(
     world: World,
 ) -> None:
@@ -276,3 +444,15 @@ def test_a_pull_request_in_another_repository_is_not_forgotten(
     assert world.row() == (ONE, 7, "open", "elsewhere")
     assert world.states() == []
     assert len(world.git.pushes) == 1
+
+
+def test_a_pull_request_is_read_where_it_is_after_the_project_got_another_address(
+    world: World,
+) -> None:
+    world.service.add(world.run.id, ONE)
+    world.tick()
+    world.remote = "https://github.com/someone/copy.git"
+    world.github.end(7, PullRequestState.MERGED)
+    world.after(seconds=30)
+
+    assert world.row() == (ONE, 7, "merged", None)

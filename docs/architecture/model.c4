@@ -429,7 +429,7 @@ model {
           description 'Serves the built prototype, and nothing else, to devices of the home network'
         }
         pull_requests = module 'pull_requests/' {
-          description 'Pushes a run\'s branch to GitHub, opens its one pull request, and closes it after a cancel'
+          description 'Pushes a run\'s branch to GitHub, opens its one pull request, reads its checks, and closes it after a cancel'
         }
         remote_access = module 'remote_access/' {
           description 'Opens the product to devices of the home network, makes one-time links and removes devices'
