@@ -30,8 +30,9 @@ class RunQueue(DomainModel):
 
 def _limit_ends(session: Session) -> list[datetime]:
     recovery = session.recovery
-    next_try = None if recovery.overloads else recovery.next_limit_try
-    return [end for end in (recovery.limit_reset, next_try) if end is not None]
+    if recovery.overloads:
+        return []
+    return [end for end in (recovery.limit_reset, recovery.next_limit_try) if end is not None]
 
 
 def _waits_to_continue(session: Session, now: datetime) -> bool:

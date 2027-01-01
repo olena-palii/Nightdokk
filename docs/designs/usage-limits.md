@@ -102,5 +102,6 @@ The model leaves out the length of the pauses, because only their order matters.
 ### Limits
 
 - Only Claude's overload is recognised.
+- A used-up limit that Claude reports without a reset, while its numbers cannot be read either, looks like an overload. The session then tries every 15 minutes until the reset.
 - A limit that is given back before its reset still holds the work until the first reset time.
 - An agent that starts and then thinks for minutes without a tool call counts as starting during that time.

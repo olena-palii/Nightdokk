@@ -29,7 +29,7 @@ One row per provider:
 No row means that nothing is known, and nothing waits.
 
 - **An agent shows a sign-out:** `works` becomes false. Its session does not fail. It waits, and later continues the same conversation.
-- **An agent shows that it works** (a tool call, a question, a completed answer or a usage limit): `works` becomes true, the try is over, and everything goes on.
+- **An agent shows that it works** (a tool call, a question, a completed answer or a usage limit): `works` becomes true, the try is over, and everything goes on. [An overload](usage-limits.md#an-overload) shows nothing. A try that meets one keeps the try while it waits.
 - An agent with a lower number than `shown_by` changes nothing. It can still work with an old sign-in, or still fail with one, after a later agent has shown the opposite.
 - **While `works` is false,** queued runs and waiting sessions of this provider start only if you signed in after the agent that showed the sign-out had started (`signed_in_at` is higher than `shown_by`), and only one at a time. That one is the try. Waiting sessions come before queued runs, as after a usage limit.
 - **The try is given out at one moment.** The time, the paused sessions, the stored sign-in and the try that runs are read in the same database transaction that saves the new try. The order of the queue needs no lock of the database: only one pass over the queue runs at a time, and nothing else starts or cancels a run meanwhile. What a pass has read before can only make a run wait for the next pass. Reviews of step 4 found several orders in which something read earlier was no longer true when the try was given out.

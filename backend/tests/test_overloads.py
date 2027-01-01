@@ -172,6 +172,28 @@ def test_an_overload_is_remembered_after_a_restart(line: Overloads) -> None:
     assert set(line.running()) < set(line.working)
 
 
+def test_the_queue_names_no_overload_next_to_another_problem(line: Overloads) -> None:
+    line.overload(*line.working)
+    line.node.disk_full = True
+    line.after(seconds=1)
+    assert line.holds() == [("disk_full", None, None)]
+
+    line.node.disk_full = False
+    line.after(seconds=1)
+    assert line.holds() == [("overloaded", "codex", None)]
+
+
+def test_an_overload_right_after_a_reset_is_not_shown_as_a_usage_limit(line: Overloads) -> None:
+    for run_id in line.working:
+        line.print(run_id, "id", "quota")
+    line.after(minutes=6)
+    line.overload(*line.running())
+    line.after(minutes=2)
+
+    assert line.running() != []
+    assert line.holds() == [("overloaded", "codex", None)]
+
+
 def test_another_provider_is_not_held(line: Overloads) -> None:
     line.overload(*line.working)
     other = line.start(OTHER)

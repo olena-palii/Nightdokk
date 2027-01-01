@@ -78,6 +78,8 @@ class QueueRound:
         signed_out = self._signed_out.get(provider)
         if signed_out is None:
             signed_out = self._gate.sign_ins.queue_hold(provider, may_claim)
+        if found and signed_out is not None and signed_out.kind == "overloaded":
+            signed_out = None
         if signed_out is not None:
             self._signed_out[provider] = signed_out
             found = (*found, signed_out)
