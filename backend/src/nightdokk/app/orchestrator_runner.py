@@ -430,13 +430,15 @@ class OrchestratorRunner:
     def _continue_work(
         self, run: OrchestratorRun, reason: ReturnReason, session: Session
     ) -> OrchestratorRun:
+        if self._may_still_run(session.id):
+            return run
         step_id = run.current_step_id or WORK_STEP
         save = partial(self._save_return, run, reason, TakenOver(session, new_agent=False))
         with self._sessions.starts.starting():
             try:
                 self._sessions.continue_work(session, self._remark(run, reason), save)
             except _START_ERRORS as exc:
-                if isinstance(exc, NodeUnavailableError) or not self._execution.is_available():
+                if isinstance(exc, NodeUnavailableError) or self._may_still_run(session.id):
                     return run
                 failure = LaunchFailedReason(step_id=step_id, error=str(exc))
                 return self._state(run, OrchestratorRunState.FAILED, step_id, failure)

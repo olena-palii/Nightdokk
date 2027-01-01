@@ -11,7 +11,8 @@ ENDED = frozenset({"completed", "failed"})
 
 class Protection(StrEnum):
     COUNTS_TOGETHER = "the return is saved together with the session that works again"
-    STOPS_OTHERS = "a container that nobody saved is stopped before the next one starts"
+    WAITS_FOR_OTHERS = "a round starts only when no container of its session works"
+    WAITS_AFTER_A_FAILED_SAVE = "the run does not fail while its new container still works"
     TRIES_AGAIN = "a container that did not stop is stopped later"
     FORGETS_THE_RESULT = "the old result is removed when the session works again"
     LOOKS_AGAIN = "the fetch looks again whether the session is still over"
@@ -80,6 +81,7 @@ class Model:
         if lost and s.strays:
             found = calm._replace(session="running", works=True, strays=s.strays - 1)
             yield Step("a restart finds the new agent at work", found, comes_by_itself=False)
+            return
         if lost:
             calm = calm._replace(session="failed")
         yield Step("Nightdokk restarts", calm._replace(strays=0), comes_by_itself=False)
@@ -151,16 +153,14 @@ class Model:
             )
             yield Step("the new session is saved with the return", taken)
         elif s.tick == "start":
-            strays = 0 if self.has(Protection.STOPS_OTHERS) else s.strays
-            started = s._replace(strays=strays + 1, tick="save")
-            yield Step("a container starts", started)
+            if s.strays and self.has(Protection.WAITS_FOR_OTHERS):
+                yield Step("the round waits for the leftover", s._replace(tick="idle"))
+                return
+            yield Step("a container starts", s._replace(strays=s.strays + 1, tick="save"))
             if s.start_failures:
                 fewer = s.start_failures - 1
                 waits = s._replace(tick="idle", start_failures=fewer)
                 yield Step("Podman does not answer", waits)
-            if s.strays and self.has(Protection.STOPS_OTHERS):
-                failed = s._replace(run="failed", tick="idle")
-                yield Step("the leftover does not stop, and the run fails", failed)
 
     def _saves_the_round(self, s: State) -> Iterator[Step]:
         if s.tick != "save":
@@ -184,7 +184,8 @@ class Model:
             yield Step("it is not saved, and its container stops", failed)
             left = failed._replace(strays=s.strays)
             yield Step("it is not saved, and its container does not stop", left)
-            yield Step("that fails the run", left._replace(run="failed"))
+            if not self.has(Protection.WAITS_AFTER_A_FAILED_SAVE):
+                yield Step("that fails the run", left._replace(run="failed"))
 
     def _replaces(self, s: State) -> Iterator[Step]:
         if s.tick == "replace":
@@ -224,7 +225,8 @@ def broken_guarantees(s: State) -> Iterator[str]:
         yield "a fetch of the last round stopped the agent of this one"
     if s.new_agents_of_this_return > 1:
         yield "one return starts two new agents"
-    if s.run in OVER and s.works:
+    still_works = s.strays and s.run != "cancelled"
+    if s.run in OVER and (s.works or still_works):
         yield "an agent works for a run that is over"
 
 

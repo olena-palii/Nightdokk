@@ -7,6 +7,7 @@ import pytest
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.orchestrators import SqliteOrchestratorRepository
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
+from nightdokk.app.container_cleanup import ContainerCleanup
 from nightdokk.app.containers import SessionContainers
 from nightdokk.app.reconciler import StartupReconciler
 from nightdokk.core.models import OrchestratorRunState, Session
@@ -127,6 +128,7 @@ def test_a_move_cut_off_at_any_point_is_counted_once_and_leaves_one_agent(
             patch.setattr(SessionContainers, "stop", _stays_running)
         direct.runner.tick()
     for _ in range(3):
+        ContainerCleanup(direct.service).stop_unneeded()
         direct.runner.tick()
 
     (session,) = _sessions(direct)
@@ -180,12 +182,32 @@ def test_a_leftover_that_outlives_a_restart_never_works_beside_another_agent(
 
         assert _working(execution) == ["2"]
         assert _returns(direct) == []
+        over = OrchestratorRunState.CANCELLED if cancels else OrchestratorRunState.RUNNING
+        assert _state(direct) == over
 
     direct.service.waiting_actions.carry_out_waiting()
     run_jobs(direct.service)
     StartupReconciler(direct.service, execution).reconcile()
 
     assert _working(execution) == []
+    direct.runner.tick()
+    assert _working(execution) == ([] if cancels else ["3"])
+
+
+def test_a_run_waits_for_a_new_container_that_was_not_saved_and_does_not_stop(red: Loop) -> None:
+    direct, execution, _ = red
+
+    def refuses(_self: LoggingNode, _container: str) -> None:
+        raise RuntimeError("It does not stop")
+
+    with pytest.MonkeyPatch.context() as patch:
+        cut_off = _cut_off_after(SqliteOrchestratorRepository.add_return)
+        patch.setattr(SqliteOrchestratorRepository, "add_return", cut_off)
+        patch.setattr(LoggingNode, "stop_container", refuses)
+        direct.runner.tick()
+
+    assert _working(execution) == ["2"]
+    assert (_state(direct), _returns(direct)) == (OrchestratorRunState.RUNNING, [])
 
 
 def test_a_return_waits_for_podman_and_then_goes_on(red: Loop) -> None:
