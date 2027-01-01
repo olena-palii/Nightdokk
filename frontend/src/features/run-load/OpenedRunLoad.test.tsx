@@ -29,7 +29,7 @@ describe('the load of an opened run', () => {
       })(<OpenedRunLoad steps={[step]} />),
     );
     expect(screen.getAllByText('Not measured')).toHaveLength(2);
-    expect(screen.getAllByText('implement · coder')).toHaveLength(2);
+    expect(screen.getAllByText('Work · coder')).toHaveLength(2);
     expect(screen.getByRole('meter', { name: 'Memory now' })).toBeInTheDocument();
     expect(screen.queryByRole('meter', { name: 'CPU now' })).toBeNull();
     expect(screen.getByText('Near the ceiling')).toBeInTheDocument();

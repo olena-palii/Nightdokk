@@ -304,3 +304,38 @@ def test_the_upgrade_archives_ended_sessions_but_none_of_a_run_that_is_not_over(
     archived = {run for run, one in ended.items() if sessions.get_session(one).archived_at}
     assert archived == {None, OrchestratorRunState.COMPLETED, OrchestratorRunState.CANCELLED}
     assert sessions.get_session(ended[None]).archived_at == ended_at
+
+
+def test_the_update_takes_the_name_of_the_step_out_of_the_titles_of_sessions(
+    stored_session: tuple[Database, Session],
+) -> None:
+    database, alone = stored_session
+    sessions, runs = SqliteSessionRepository(database), SqliteOrchestratorRepository(database)
+    run = OrchestratorRun(
+        id=uuid4(),
+        project_id=alone.project_id,
+        node_id=alone.node_id,
+        snapshot_id=alone.snapshot_id,
+        name="Fix it: now",
+        current_step_id="implement",
+        state=OrchestratorRunState.WAITING_INPUT,
+        created_at=NOW,
+        updated_at=NOW,
+    )
+    runs.create_run(run)
+    link = OrchestratorLink(run_id=run.id, step_id="implement")
+    worked = session_like(
+        alone,
+        id=uuid4(),
+        orchestrator=link,
+        title="Fix it: now: implement",
+        branch_name=f"nightdokk/{run.id}",
+    )
+    sessions.create_session(worked)
+    with database.write() as conn:
+        conn.execute("DELETE FROM schema_migrations WHERE name LIKE '%titles_without_steps%'")
+
+    database.migrate()
+
+    assert sessions.get_session(worked.id).title == "Fix it: now"
+    assert sessions.get_session(alone.id).title == alone.title
