@@ -18,7 +18,7 @@ from nightdokk.app.check_logs import check_log
 from nightdokk.app.session_host import SessionHost
 from nightdokk.app.stopping import StartGate
 from nightdokk.core.models import OrchestratorRun, OrchestratorRunState, Session
-from nightdokk.core.ports import ContainerSpec, NodeTimeoutError
+from nightdokk.core.ports import ContainerSpec, NodeTimeoutError, VcsPort
 from nightdokk.core.runs import WorkflowRun, build_runs
 from nightdokk.features.local_checks.models import NIGHTDOKK_CHECKS, CheckSet
 from nightdokk.features.local_checks.service import (
@@ -451,6 +451,36 @@ def test_the_checks_of_a_cancelled_run_stop_and_make_room_for_the_next(
     replace(checked, run_id=second.id).hand_over(commit)
     checks.tick()
     assert len(node.checks) == 2
+
+
+def test_checks_do_not_start_for_a_run_that_you_cancel_during_the_clone(
+    checked: Checked, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    commit = checked.commit("implemented")
+    checked.hand_over(commit)
+    checked.node.check_exit_code = 0
+    runs = SqliteOrchestratorRepository(checked.database)
+    run = runs.get_run(checked.run_id)
+    clone = type(checked.host.vcs).clone_commit
+
+    def clone_while_you_cancel(vcs: VcsPort, source: Path, sha: str, target: Path) -> None:
+        clone(vcs, source, sha, target)
+        runs.update_run(run.validated_copy(state=OrchestratorRunState.CANCELLED))
+
+    checks = checked.checks()
+    with monkeypatch.context() as patch:
+        patch.setattr(type(checked.host.vcs), "clone_commit", clone_while_you_cancel)
+        checks.tick()
+
+    assert checked.node.checks == []
+    assert checked.verdicts() == [(commit, None)]
+    assert list((checked.host.storage.workspaces / "checks").iterdir()) == []
+
+    second = run.validated_copy(id=uuid4())
+    runs.create_run(second)
+    replace(checked, run_id=second.id).hand_over(commit)
+    checks.tick()
+    assert len(checked.node.checks) == 1
 
 
 def test_a_check_set_needs_a_command() -> None:

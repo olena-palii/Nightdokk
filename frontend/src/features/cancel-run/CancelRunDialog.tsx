@@ -18,7 +18,7 @@ export function CancelRunDialog({ open, title, text, problem, busy = false, onCa
       onClose={onClose}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="ghost" disabled={busy} onClick={onClose}>
             Keep run
           </Button>
           <Button variant="secondary" disabled={busy} onClick={onCancel}>

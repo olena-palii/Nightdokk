@@ -8,15 +8,18 @@ import pytest
 from demo.fakes import NOW, FakeExecutionNode
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.orchestrators import SqliteOrchestratorRepository
+from nightdokk.adapters.sqlite.runs import SqliteRunRepository
 from nightdokk.adapters.sqlite.sessions import SqliteActionRepository
 from nightdokk.core.models import (
     BranchFetchDone,
     LaunchFailedReason,
     OrchestratorRun,
     OrchestratorRunState,
+    PausedLimitInfo,
     Session,
     StepFailedReason,
 )
+from nightdokk.core.runs import CancellingReason, build_runs
 from nightdokk.core.state_machine import SessionState
 from support import Lifecycle, after_a_restart, run_jobs
 from test_orchestrator_runner import (
@@ -240,3 +243,21 @@ def test_a_run_that_waits_for_your_approval_can_be_cancelled_and_not_approved_af
     assert direct.runs.get_run(direct.run.id) == cancelled
     assert direct.first().state is SessionState.COMPLETED
     assert direct.first().archived_at is not None
+
+
+@pytest.mark.parametrize("state", [SessionState.WAITING_INPUT, SessionState.PAUSED_LIMIT])
+def test_a_cancelled_run_that_waited_is_being_stopped_until_its_session_is_archived(
+    direct: DirectRun, stored_session: tuple[Database, Session], state: SessionState
+) -> None:
+    paused = PausedLimitInfo(resume_at=NOW) if state is SessionState.PAUSED_LIMIT else None
+    waiting = direct.first().validated_copy(state=state, paused_limit=paused)
+    direct.service.executor.sessions.update_session(waiting)
+
+    direct.runner.cancel(direct.run.id)
+
+    records = SqliteRunRepository(stored_session[0])
+    (run,) = build_runs(records.get_run_records(direct.run.id))
+    assert (run.state, run.reason) == (SessionState.CANCELLED, CancellingReason())
+    run_jobs(direct.service)
+    (run,) = build_runs(records.get_run_records(direct.run.id))
+    assert (run.state, run.reason) == (SessionState.CANCELLED, None)

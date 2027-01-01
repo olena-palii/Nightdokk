@@ -8,6 +8,7 @@ BROKEN_WITHOUT = {
     Protection.ENDS_TOGETHER: "the session of a run that is over stays open",
     Protection.STOPS_CHECKS: "the checks of a run that is over hold up all others",
     Protection.STOPS_AGAIN: "the checks of a run that is over hold up all others",
+    Protection.SHOWS_THE_STOP: "a cancelled run looked finished while its agent could run",
 }
 
 

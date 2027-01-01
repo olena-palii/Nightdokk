@@ -15,12 +15,12 @@ export function CancelOpenedRun({ run }: { run: RunDetail }) {
   if (listedTab(run) === 'done') return null;
   const stops = run.state === 'failed' ? '' : `This will stop ${shortId(run.id)}. `;
   const onCancel = async () => {
-    if (await send(() => cancel(run.id))) setConfirming(false);
+    setConfirming(!(await send(() => cancel(run.id))));
     readAgain();
   };
   return (
     <>
-      <Button variant="secondary" size="sm" onClick={() => setConfirming(true)}>
+      <Button variant="secondary" size="sm" disabled={sending} onClick={() => setConfirming(true)}>
         Cancel
       </Button>
       <CancelRunDialog

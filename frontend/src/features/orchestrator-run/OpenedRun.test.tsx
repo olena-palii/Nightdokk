@@ -163,6 +163,36 @@ describe('an opened run', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('The run was not cancelled: offline');
   });
 
+  it('offers no way back while a cancel is on its way, and asks again when it fails', async () => {
+    let fail: () => void = () => undefined;
+    vi.spyOn(api, 'cancelRun').mockReturnValue(
+      new Promise((_done, reject) => {
+        fail = () => reject(new Error('offline'));
+      }),
+    );
+    await open(`#/agents/requests/${asking.id}/overview`);
+    await press('Cancel');
+    await press('Cancel run');
+    expect(screen.getByRole('button', { name: 'Keep run' })).toBeDisabled();
+    await press('Close dialog');
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    fail();
+    await settle();
+    await settle();
+    expect(screen.getByRole('alert')).toHaveTextContent('The run was not cancelled: offline');
+    expect(screen.getByRole('button', { name: 'Keep run' })).toBeEnabled();
+  });
+
+  it('stops the time of a step that waited when its run is cancelled', async () => {
+    const waits = { ...step, state: 'waiting_input', finished_at: null };
+    vi.mocked(api.session).mockResolvedValue(waits as unknown as Session);
+    change(asking.id, { state: 'cancelled', question: null, reason: null, finished_at: '2026-12-05T11:30:00Z' });
+    await open(`#/run/${asking.id}/effort`);
+    const row = screen.getByText(/30m/, { selector: 'strong' }).closest('li');
+    expect(row).toHaveTextContent('30m');
+    expect(row).toHaveTextContent('Cancelled');
+  });
+
   it('sends one approval, however often you press', async () => {
     const approve = vi.spyOn(api, 'approve').mockReturnValue(new Promise(() => undefined));
     await open(`#/agents/requests/${waiting.id}/overview`);

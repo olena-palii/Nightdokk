@@ -141,7 +141,8 @@ class LocalChecks:
         key = (pending.run_id, pending.commit)
         try:
             passed = self._run(pending)
-            self._repository.record_verdict(pending.run_id, pending.commit, passed=passed)
+            if passed is not None:
+                self._repository.record_verdict(pending.run_id, pending.commit, passed=passed)
         except Exception:
             _logger.exception(
                 "The checks of commit %s in run %s left no verdict", pending.commit, pending.run_id
@@ -155,7 +156,7 @@ class LocalChecks:
             with self._lock:
                 self._busy = False
 
-    def _run(self, pending: PendingCheck) -> bool:
+    def _run(self, pending: PendingCheck) -> bool | None:
         root = self._host.storage.workspaces / "checks"
         root.mkdir(exist_ok=True)
         for leftover in root.iterdir():
@@ -165,6 +166,8 @@ class LocalChecks:
         try:
             workspace, artifacts = folder / "workspace", folder / "artifacts"
             self._host.vcs.clone_commit(pending.repository, pending.commit, workspace)
+            if pending not in self._repository.pending_checks():
+                return None
             artifacts.mkdir()
             egress = egress_policy(frozenset(), None, manifest_names(pending.repository))
             spec = ContainerSpec(
