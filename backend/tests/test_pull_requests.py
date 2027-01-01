@@ -57,7 +57,7 @@ class FakePush:
     def has_work(self, folder: Path, commit: str, base: str) -> bool:
         raise AssertionError("Publishing does not ask for work")
 
-    def newest_base(self, copy: BaseCopy, target: Path) -> None:
+    def newest_base(self, copy: BaseCopy, target: Path) -> bool:
         raise AssertionError("Publishing bundles nothing")
 
     def refresh(self, copy: ProjectCopy, is_stopped: IsStopped) -> None:

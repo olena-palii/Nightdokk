@@ -336,7 +336,7 @@ class OrchestratorRunner:
         with self._lock, self._sessions.starts.starting():
             run = self._runs.get_run(run_id)
             if self._is_on_github(run_id):
-                raise ValueError("This run is approved by merging its pull request on GitHub")
+                raise ValueError("This run is approved with Approve & merge")
             require_open_approval(run, self._runs.step_sessions(run_id), session_id)
             require_node(self._execution)
             moved = self._move_on(run, approved=True)

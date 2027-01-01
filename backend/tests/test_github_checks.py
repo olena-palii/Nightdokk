@@ -67,6 +67,7 @@ def _answer(
         "headRefOid": HEAD,
         "mergeable": mergeable,
         "commits": {"nodes": [{"commit": commit}]},
+        "potentialMergeCommit": None,
     }
     return Completed(0, json.dumps({"data": {"repository": {"pullRequest": request}}}), "")
 
@@ -133,6 +134,23 @@ def test_the_list_is_complete_only_when_every_workflow_ended() -> None:
     assert not _read(_answer(_job("SUCCESS"), suites=(done, waits))).all_listed
     assert not _read(_answer(_job("SUCCESS"), more=True)).all_listed
     assert not _read(_answer(_job("SUCCESS"), oid="b" * 40)).all_listed
+
+
+@pytest.mark.parametrize("more", [False, True])
+def test_checks_on_the_test_merge_of_github_count_too(more: bool) -> None:
+    said = json.loads(_answer(_job("SUCCESS")).stdout)
+    nodes = [_status("FAILURE")]
+    merged = {"contexts": {"pageInfo": {"hasNextPage": more}, "nodes": nodes}}
+    request = said["data"]["repository"]["pullRequest"]
+    request["potentialMergeCommit"] = {"statusCheckRollup": merged}
+
+    found = _read(Completed(0, json.dumps(said), ""))
+
+    assert [(each.name, each.outcome) for each in found.checks] == [
+        ("tests", "passed"),
+        ("ci", "failed"),
+    ]
+    assert found.all_listed != more
 
 
 def test_a_second_page_of_workflows_or_rules_makes_the_list_incomplete() -> None:

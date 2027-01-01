@@ -15,27 +15,31 @@ query($owner: String!, $name: String!, $number: Int!) {
     pullRequest(number: $number) {
       title state headRefOid mergeable baseRefName mergeCommit { oid }
       baseRef { refUpdateRule { requiredStatusCheckContexts } }
+      potentialMergeCommit { ...Checks }
       commits(last: 1) { nodes { commit {
         oid
         checkSuites(first: 100) {
           pageInfo { hasNextPage }
           nodes { status conclusion workflowRun { databaseId event workflow { databaseId name } } }
         }
-        statusCheckRollup { contexts(first: 100) {
-          pageInfo { hasNextPage }
-          nodes {
-            __typename
-            ... on CheckRun {
-              name status conclusion detailsUrl
-              checkSuite { workflowRun { databaseId } }
-              steps(first: 1) { totalCount }
-            }
-            ... on StatusContext { context state targetUrl }
-          }
-        } }
+        ...Checks
       } } }
     }
   }
+}
+fragment Checks on Commit {
+  statusCheckRollup { contexts(first: 100) {
+    pageInfo { hasNextPage }
+    nodes {
+      __typename
+      ... on CheckRun {
+        name status conclusion detailsUrl
+        checkSuite { workflowRun { databaseId } }
+        steps(first: 1) { totalCount }
+      }
+      ... on StatusContext { context state targetUrl }
+    }
+  } }
 }
 """
 
@@ -128,10 +132,13 @@ class _Rollup(BaseModel):
     contexts: _Contexts
 
 
-class _Commit(BaseModel):
+class _Checked(BaseModel):
+    rollup: Annotated[_Rollup | None, Field(alias="statusCheckRollup")]
+
+
+class _Commit(_Checked):
     oid: str
     suites: Annotated[_Suites, Field(alias="checkSuites")]
-    rollup: Annotated[_Rollup | None, Field(alias="statusCheckRollup")]
 
 
 class _CommitNode(BaseModel):
@@ -163,6 +170,7 @@ class _PullRequest(BaseModel):
     head: Annotated[str, Field(alias="headRefOid")]
     mergeable: Literal["MERGEABLE", "CONFLICTING", "UNKNOWN"]
     commits: _Commits
+    test_merge: Annotated[_Checked | None, Field(alias="potentialMergeCommit")]
 
     @field_validator("state", mode="before")
     @classmethod
@@ -236,9 +244,10 @@ def reading(answer: ChecksAnswer, required: frozenset[str]) -> PullRequestReadin
     commit = next(
         (node.commit for node in found.commits.nodes if node.commit.oid == found.head), None
     )
-    contexts = commit.rollup.contexts if commit is not None and commit.rollup is not None else None
+    checked = (commit, found.test_merge)
+    contexts = [each.rollup.contexts for each in checked if each and each.rollup]
     suites = [] if commit is None else [suite for suite in commit.suites.nodes if suite.run]
-    listed = [] if contexts is None else [node.result() for node in contexts.nodes]
+    listed = [node.result() for each in contexts for node in each.nodes]
     broken = [] if commit is None else _suite_results(commit)
     return PullRequestReading(
         state=found.state,
@@ -248,7 +257,7 @@ def reading(answer: ChecksAnswer, required: frozenset[str]) -> PullRequestReadin
         all_listed=commit is not None
         and not commit.suites.page.has_more
         and all(suite.status == "COMPLETED" for suite in suites)
-        and (contexts is None or not contexts.page.has_more),
+        and not any(each.page.has_more for each in contexts),
         required=required | found.protected_by,
         title=found.title,
         merged_as=None if found.merged_as is None else found.merged_as.oid,

@@ -45,7 +45,7 @@ export const mayMerge = (pullRequest: RunPullRequest) =>
 
 export function readyText(pullRequest: RunPullRequest): string {
   const named = `Pull request #${String(pullRequest.number)}`;
-  if (hasConflict(pullRequest)) return `${named} has a merge conflict. ${CONFLICT}`;
+  if (hasConflict(pullRequest)) return `${named} has a merge conflict with the main branch`;
   const { state, message } = pullRequest.merge ?? {};
   if (isMerging(pullRequest))
     return message ? `${named} is approved. GitHub does not answer now: ${message}` : `${named} is approved. Merging it now`;
