@@ -130,11 +130,12 @@ listArtifacts(sessionId: string): Artifact[] {
 ```
 
 - **Queries** are written with `sql`. A value in `${}` is sent beside the query and never becomes a part of it. Another `sql` text in `${}` becomes a part. A boolean is saved as 0 or 1, so compare with `=== 1` when you read it.
-- **Columns** are always named. `sql` refuses `SELECT *` and `RETURNING *`: a later version may add a column, and the version before must still read the table after a rollback. `columns` writes a list of names, `inserted` the names and values of a new row, and `assigned` the part after `SET`.
+- **Columns** are always named. `sql` refuses `SELECT *` and `RETURNING *`: a later version may add a column, and the version before must still read the table after a rollback. `columns` writes a list of names, `inserted` the names and values of a new row, and `assigned` the part after `SET`. `oneOf` writes the list after `IN`.
 - **Calls:** `all` returns rows, `get` one row or `undefined`, and `run` the number of changed rows. All of them block Node, so a query must be short.
 - **A transaction** is needed as soon as two statements belong together. An error rolls back the outermost one. Inside one, catch only an error of a single statement for which `isConstraintError` is true. If you catch an error of an inner `transaction`, what it wrote before the error is saved. After an error such as a full disk, SQLite ends the whole transaction, and every later call in it fails.
+- **A repository that offers `transaction`** extends `TransactionalRepository`. One transaction covers all repositories of the same `Database`.
 - **Rows** are checked when they are read, with `read` and the Zod schema of the type. Sessions come from `SESSION_COLUMNS` and `rowToSession`, also in a query of another repository.
-- **Errors:** `isConstraintError` tells a broken `UNIQUE`, `CHECK` or foreign key from other errors, and `isDatabaseError` an error of SQLite from others. Only `database.ts` imports `node:sqlite`.
+- **Errors:** `isConstraintError` tells a broken `UNIQUE`, `CHECK` or foreign key from other errors, `isForeignKeyError` only a broken foreign key, and `isDatabaseError` an error of SQLite from others. Only `database.ts` imports `node:sqlite`.
 - **Tests** use a real database: `emptyDatabase()` or `storedSession()` of `src/test/storedSession.ts`.
 - **The files.** Never open the database or its lock file with `node:fs` in the server. On macOS and Linux, closing such a file frees the locks that SQLite holds on it in the same process.
 
