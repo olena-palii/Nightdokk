@@ -76,7 +76,7 @@ class LimitScheduler:
         problem = session.recovery.problem
         reasons = {"no_connection", "node_unavailable"} if node_down else {"no_connection"}
         known = problem is not None and problem.kind in reasons
-        if not known and self._connections.is_down(session.provider):
+        if not known:
             self._sessions.note_no_connection(session)
 
     def _stop_stalled(self, now: datetime, running: list[Session]) -> None:

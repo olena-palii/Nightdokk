@@ -100,11 +100,11 @@ def test_a_brief_wake_at_night_starts_no_agent(
     watch = ConnectionWatch(connection, {"codex": FakeProvider()}, clock, lambda job: job())
     _lose(lifecycle)
     scheduler = LimitScheduler(service, clock)
-    for name in ("check", "check_now", "holds", "is_down", "broke_since"):
+    for name in ("check", "check_now", "holds", "broke_since"):
         monkeypatch.setattr(service.host.connections, name, getattr(watch, name))
     checks = KeepChecking(service, service.host.connections)
     for _ in range(10):
-        clock.offset += timedelta(minutes=20)
+        clock.sleep(timedelta(minutes=20))
         for _ in range(45):
             checks.tick()
             scheduler.tick()
@@ -374,6 +374,18 @@ def test_the_reason_changes_from_podman_to_the_connection(lifecycle: Lifecycle) 
     assert _problem(lifecycle) == "node_unavailable"
     execution.available = True
     scheduler.tick()
+    assert _problem(lifecycle) == "no_connection"
+
+
+def test_a_usage_limit_names_the_connection_until_it_has_held(lifecycle: Lifecycle) -> None:
+    service, session, _, clock, _ = lifecycle
+    service.start(session, "hello")
+    _read(lifecycle, "id", "quota")
+    connections = _connections(service)
+    connections.steady = False
+    clock.offset = timedelta(minutes=6)
+    LimitScheduler(service, clock).tick()
+    assert _state(lifecycle) is SessionState.PAUSED_LIMIT
     assert _problem(lifecycle) == "no_connection"
 
 

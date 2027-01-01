@@ -27,7 +27,7 @@ class Rule(StrEnum):
     NO_MAXIMUM = "a lost connection has no maximum number of tries"
     MINUTE = "the connection has to hold for one minute"
     LIMIT_TOO = "a pause for a usage limit waits for the connection too"
-    GAP = "a gap between two checks counts as a break"
+    UNWATCHED = "time that nobody watched counts as a break, such as a sleep of any length"
     KEEP_CHECKING = "the connection is checked while a session waits, not only while one runs"
     HOLDS_AT_START = "a resume looks at the connection again right before the agent starts"
     ANSWERED = "a resume waits for the answer of a check that is under way"
@@ -44,9 +44,9 @@ class State(NamedTuple):
     up: bool = True
     clean: int = MINUTE
     since: int = MINUTE
-    checked: int = 0
     asked: str = ""
     has_asked: bool = False
+    unwatched: bool = False
     was_cut: bool = False
     saw_break: bool = False
     silent: bool = False
@@ -68,10 +68,7 @@ class State(NamedTuple):
 
     def older(self, ticks: int) -> "State":
         since = NEVER if self.since == NEVER else min(self.since + ticks, LONG)
-        return self._replace(
-            since=since,
-            checked=min(self.checked + ticks, LONG),
-        )
+        return self._replace(since=since)
 
 
 START = State()
@@ -96,10 +93,10 @@ class Model:
             yield Step("the connection breaks", cut, optional=True)
         if not s.up:
             yield Step("the connection is back", s._replace(up=True))
-        if s.sleeps:
-            slept = s.older(LONG)._replace(sleeps=s.sleeps - 1, clean=0)
-            cut = slept._replace(was_cut=s.session == "running")
-            yield Step("the computer sleeps and wakes", cut, optional=True)
+        for label, ticks in (("sleeps briefly", 0), ("sleeps and wakes", LONG)) if s.sleeps else ():
+            slept = s.older(ticks)._replace(sleeps=s.sleeps - 1, clean=0, unwatched=True)
+            cut = slept._replace(was_cut=s.was_cut or s.session == "running")
+            yield Step(f"the computer {label}", cut, optional=True)
         if (s.has_asked and not s.asked) or not self._checks(s):
             later = s.older(1)._replace(has_asked=False, clean=min(s.clean + 1, MINUTE))
             yield Step("half a minute passes", later)
@@ -121,18 +118,18 @@ class Model:
         yield Step("a check fails" if s.asked == "down" else "a check succeeds", answered)
 
     def _answered(self, s: State, answer: str) -> State:
-        answered = s._replace(asked="")
+        answered = s._replace(asked="", unwatched=False)
         running = s.session == "running"
         if answer == "down":
             down = answered._replace(since=NEVER, clean=0)
             if running:
                 down = down._replace(was_cut=True, saw_break=True)
             return down
-        gap = s.checked >= MINUTE and self.has(Rule.GAP)
-        if gap and running:
+        unwatched = s.unwatched and self.has(Rule.UNWATCHED)
+        if unwatched and running:
             answered = answered._replace(saw_break=True)
-        since = 0 if gap or s.since == NEVER else s.since
-        return answered._replace(since=since, checked=0)
+        since = 0 if unwatched or s.since == NEVER else s.since
+        return answered._replace(since=since)
 
     def _look(self, s: State) -> State:
         return self._answered(s, "up" if s.up else "down")
@@ -233,8 +230,8 @@ class Model:
 
     def restarts(self, s: State) -> Iterator[Step]:
         if s.faults:
-            fresh = s._replace(faults=s.faults - 1, since=NEVER, checked=LONG, asked="")
-            fresh = fresh._replace(has_asked=False, resume="")
+            fresh = s._replace(faults=s.faults - 1, since=NEVER, asked="")
+            fresh = fresh._replace(has_asked=False, resume="", unwatched=True)
             yield Step("Nightdokk restarts", fresh, optional=True)
 
     def steps(self, s: State) -> Iterator[Step]:

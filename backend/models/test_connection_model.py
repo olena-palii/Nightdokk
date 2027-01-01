@@ -12,7 +12,7 @@ PROTECTS = {
     Rule.NO_MAXIMUM: design.NO_FAILURE,
     Rule.MINUTE: design.HELD,
     Rule.LIMIT_TOO: design.HELD,
-    Rule.GAP: design.HELD,
+    Rule.UNWATCHED: design.HELD,
     Rule.KEEP_CHECKING: design.WAITS,
     Rule.HOLDS_AT_START: design.HELD,
     Rule.ANSWERED: design.HELD,

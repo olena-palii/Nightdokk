@@ -6,29 +6,46 @@ from functools import partial
 from threading import Lock
 
 from nightdokk.app.session_host import Spawn
-from nightdokk.core.connection import ConnectionPort
-from nightdokk.core.ports import ClockPort, ProviderPort
+from nightdokk.core.connection import AwakeClockPort, ConnectionPort
+from nightdokk.core.ports import ProviderPort
 
 _logger = logging.getLogger(__name__)
 CHECK_EVERY = timedelta(seconds=10)
 MUST_HOLD = timedelta(minutes=1)
-_GAP = timedelta(minutes=1)
+_MISSED_CHECK = timedelta(seconds=25)
+_ASLEEP = timedelta(seconds=1)
+
+
+@dataclass(frozen=True)
+class _Moment:
+    time: datetime
+    awake_seconds: float
+
+
+def _awake(before: _Moment, now: _Moment) -> timedelta:
+    return timedelta(seconds=now.awake_seconds - before.awake_seconds)
+
+
+def _was_watched(before: _Moment, now: _Moment) -> bool:
+    awake = _awake(before, now)
+    return awake < _MISSED_CHECK and now.time - before.time - awake < _ASLEEP
 
 
 @dataclass(frozen=True)
 class _Seen:
-    checked_at: datetime
+    checked: _Moment
     holds_since: datetime | None
     broke_at: datetime | None
     unwatched: bool = False
 
 
-def _after_answer(before: _Seen | None, reached: bool, now: datetime) -> _Seen:
+def _after_answer(before: _Seen | None, reached: bool, now: _Moment) -> _Seen:
     if not reached:
-        return _Seen(now, None, now)
-    if before is None or now - before.checked_at >= _GAP:
-        return _Seen(now, now, now, unwatched=True)
-    return replace(before, checked_at=now, holds_since=before.holds_since or now)
+        return _Seen(now, None, now.time)
+    if before is not None and _was_watched(before.checked, now):
+        return replace(before, checked=now, holds_since=before.holds_since or now.time)
+    missed = before is None or _awake(before.checked, now) >= _MISSED_CHECK
+    return _Seen(now, now.time, now.time, unwatched=missed)
 
 
 class ConnectionWatch:
@@ -36,7 +53,7 @@ class ConnectionWatch:
         self,
         connection: ConnectionPort,
         providers: Mapping[str, ProviderPort],
-        clock: ClockPort,
+        clock: AwakeClockPort,
         spawn: Spawn,
     ) -> None:
         self._connection = connection
@@ -73,6 +90,9 @@ class ConnectionWatch:
         self._ask(name)
         return True
 
+    def _moment(self) -> _Moment:
+        return _Moment(self._clock.now(), self._clock.awake_seconds())
+
     def _ask(self, name: str) -> None:
         reached = False
         try:
@@ -81,21 +101,18 @@ class ConnectionWatch:
             _logger.exception("The check of the connection of %s failed", name)
         finally:
             with self._lock:
-                self._seen[name] = _after_answer(self._seen.get(name), reached, self._clock.now())
+                self._seen[name] = _after_answer(self._seen.get(name), reached, self._moment())
                 self._under_way.discard(name)
 
     def holds(self, name: str) -> bool:
-        seen, now = self._seen.get(name), self._clock.now()
+        seen = self._seen.get(name)
         if seen is None or seen.holds_since is None or name in self._under_way:
             return False
-        return now - seen.checked_at < _GAP and seen.checked_at - seen.holds_since >= MUST_HOLD
-
-    def is_down(self, name: str) -> bool:
-        seen = self._seen.get(name)
-        return seen is not None and seen.holds_since is None
+        held = seen.checked.time - seen.holds_since >= MUST_HOLD
+        return held and _was_watched(seen.checked, self._moment())
 
     def broke_since(self, name: str, moment: datetime) -> bool:
         seen = self._seen.get(name)
         if seen is None or seen.broke_at is None:
             return False
-        return seen.broke_at - moment >= (_GAP if seen.unwatched else timedelta())
+        return seen.broke_at - moment >= (_MISSED_CHECK if seen.unwatched else timedelta())

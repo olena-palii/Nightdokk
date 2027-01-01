@@ -42,9 +42,17 @@ _SIGNALS: dict[str, ProviderEvent] = {
 
 class FakeClock:
     offset = timedelta()
+    asleep = timedelta()
 
     def now(self) -> datetime:
         return NOW + self.offset
+
+    def sleep(self, duration: timedelta) -> None:
+        self.offset += duration
+        self.asleep += duration
+
+    def awake_seconds(self) -> float:
+        return (self.offset - self.asleep).total_seconds()
 
 
 class FakeConnection:
@@ -75,9 +83,6 @@ class FakeConnections:
         if not self.checking:
             self.looked.append(name)
         return not self.checking
-
-    def is_down(self, name: str) -> bool:
-        return self.down
 
     def broke_since(self, name: str, moment: datetime) -> bool:
         return self.broke_at is not None and self.broke_at >= moment

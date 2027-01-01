@@ -71,11 +71,9 @@ def test_a_failed_check_starts_the_minute_again(watched: Watched) -> None:
     watched.pass_time(90)
     watched.connection.up = False
     watched.pass_time(10)
-    assert watched.watch.is_down("codex")
     assert not watched.watch.holds("codex")
     watched.connection.up = True
     watched.pass_time(60)
-    assert not watched.watch.is_down("codex")
     assert not watched.watch.holds("codex")
     watched.pass_time(10)
     assert watched.watch.holds("codex")
@@ -92,6 +90,41 @@ def test_a_sleep_starts_the_minute_again(watched: Watched) -> None:
     assert watched.watch.broke_since("codex", slept)
     assert not watched.watch.broke_since("codex", watched.clock.now())
     watched.pass_time(10)
+    assert watched.watch.holds("codex")
+
+
+@pytest.mark.parametrize("seconds", [2, 5, 15, 40, 59, 3600])
+@pytest.mark.parametrize("since_the_check", [0, 9])
+def test_a_sleep_of_any_length_starts_the_minute_again(
+    watched: Watched, seconds: int, since_the_check: int
+) -> None:
+    watched.pass_time(91 + since_the_check)
+    last_output = watched.clock.now()
+    assert watched.watch.holds("codex")
+    watched.clock.sleep(seconds * SECOND)
+    assert not watched.watch.holds("codex")
+    watched.pass_time(59)
+    assert not watched.watch.holds("codex")
+    assert watched.watch.broke_since("codex", last_output)
+    watched.pass_time(12)
+    assert watched.watch.holds("codex")
+
+
+def test_checks_that_were_missed_start_the_minute_again(watched: Watched) -> None:
+    watched.pass_time(91)
+    watched.clock.offset += 30 * SECOND
+    assert not watched.watch.holds("codex")
+    watched.pass_time(59)
+    assert not watched.watch.holds("codex")
+
+
+def test_slow_answers_do_not_start_the_minute_again(watched: Watched) -> None:
+    for _ in range(80):
+        watched.clock.offset += SECOND
+        watched.watch.check(["codex"])
+        if watched.clock.offset.seconds % 11 == 10:
+            watched.answer()
+    watched.answer()
     assert watched.watch.holds("codex")
 
 
@@ -134,7 +167,7 @@ def test_a_check_that_breaks_counts_as_a_break(
     with monkeypatch.context() as patch:
         patch.setattr(watched.connection, "reaches", fail)
         watched.pass_time(10)
-        assert watched.watch.is_down("codex")
+        assert not watched.watch.holds("codex")
     watched.pass_time(80)
     assert watched.watch.holds("codex")
 

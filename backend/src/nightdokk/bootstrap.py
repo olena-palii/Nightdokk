@@ -86,10 +86,9 @@ from nightdokk.app.session_host import SessionHost, SessionStorage, in_thread
 from nightdokk.app.session_repositories import SessionRepositories
 from nightdokk.app.session_requests import RequestRepositories, SessionRequests
 from nightdokk.app.sessions import SessionService
-from nightdokk.core.connection import ConnectionPort
+from nightdokk.core.connection import AwakeClockPort, ConnectionPort
 from nightdokk.core.flags import FeatureFlags
 from nightdokk.core.ports import (
-    ClockPort,
     DuplicateProjectNameError,
     ExecutionNodePort,
     PageVersionReader,
@@ -117,7 +116,7 @@ class SessionRuntime:
     connection: ConnectionPort
     storage: SessionStorage
     image: str
-    clock: ClockPort
+    clock: AwakeClockPort
     home: Path
     code: Path | None = None
     update_command: installation.UpdateCommand | None = None
