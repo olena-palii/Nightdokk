@@ -456,7 +456,11 @@ class OrchestratorRunner:
         if self._may_still_run(session.id):
             return run
         step_id = run.current_step_id or WORK_STEP
-        save = partial(self._save_return, run, reason, TakenOver(session, new_agent=False))
+
+        def save() -> None:
+            self._save_return(run, reason, TakenOver(session, new_agent=False))
+            self._state(run, OrchestratorRunState.RUNNING, step_id)
+
         with self._sessions.starts.starting():
             try:
                 self._sessions.continue_work(session, self._remark(run, reason), save)
@@ -465,7 +469,7 @@ class OrchestratorRunner:
                     return run
                 failure = LaunchFailedReason(step_id=step_id, error=str(exc))
                 return self._state(run, OrchestratorRunState.FAILED, step_id, failure)
-            return self._state(run, OrchestratorRunState.RUNNING, step_id)
+            return self._runs.get_run(run.id)
 
     def _start_new_agent(
         self, run: OrchestratorRun, move: StartNewAgent, previous: Session

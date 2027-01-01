@@ -67,7 +67,7 @@ class SqliteRequestChecksRepository:
                 UPDATE run_pull_requests
                 SET judgement_json = ?, read_at = ?, waiting_since = ?, state = ?,
                     recheck = NULL, problem = NULL, problem_message = NULL
-                WHERE run_id = ? AND state = 'open'
+                WHERE run_id = ? AND state = 'open' AND recheck IS ?
                   AND (wanted_commit = ? OR recheck = 'reopening')
                 """,
                 (
@@ -76,6 +76,7 @@ class SqliteRequestChecksRepository:
                     judged.waiting_since.isoformat(),
                     judgement.verdict if ended else "open",
                     str(judged.run_id),
+                    judged.recheck,
                     judged.commit,
                 ),
             )

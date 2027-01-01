@@ -23,6 +23,10 @@ _FETCH_AGAIN = timedelta(minutes=4)
 _TOO_OLD = timedelta(minutes=10)
 _TRY_AGAIN = timedelta(minutes=1)
 _FETCHING = "The newest project is being fetched from GitHub"
+_MOVED = (
+    "The origin of the project is not on GitHub any more. Set it back, or cancel this run and "
+    "start a new one"
+)
 
 
 class RunCopies:
@@ -42,9 +46,9 @@ class RunCopies:
         start = next((each for each in self._repository.starts() if each.run_id == run_id), None)
         if start is None:
             return self.copy_for_run(run_id)
-        if self._repository_of(start) is None:
-            return None
         fetched_at = start.fetched_at
+        if self._repository_of(start) is None:
+            return None if fetched_at is None else QueueHold(kind="github", message=_MOVED)
         if fetched_at is not None and self._clock.now() < fetched_at + _TOO_OLD:
             return self._remotes.projects / str(start.project_id)
         message, _ = self._problems.get(start.project_id, (_FETCHING, None))

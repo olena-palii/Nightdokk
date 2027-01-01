@@ -19,6 +19,7 @@ from nightdokk.adapters.sqlite.usage import SqliteTokenUsageRepository
 from nightdokk.app.check_logs import read_check_log
 from nightdokk.app.node_watch import Heartbeat, NodeWatch
 from nightdokk.app.runs import RunService
+from nightdokk.app.sessions import SessionService
 from nightdokk.core.models import OrchestratorRun, OrchestratorRunState, Session
 from nightdokk.core.pull_request_checks import CheckOutcome, CheckResult, PullRequestState
 from nightdokk.core.pull_requests import BranchPush, IsStopped, ProjectCopy, RemoteProblem, Remotes
@@ -93,7 +94,7 @@ class World:
     def work(self, subject: str | None) -> None:
         if subject is not None:
             git(self.node.launched[-1].workspace, "commit", "--allow-empty", "-m", subject)
-        self.node.lines = ["done"]
+        self.node.lines = ["id", "done"]
         self.direct.service.consume_logs(self.direct.runs.step_sessions(self.run().id)[-1].id)
 
     def checks(self, outcome: CheckOutcome) -> None:
@@ -137,7 +138,7 @@ def world(lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_pa
         github,
         remote,
         remote,
-        lambda _: "https://github.com/someone/project.git",
+        lambda _: github.origin,
         tmp_path / "copies",
     )
     node = LoggedNode()
@@ -361,3 +362,62 @@ def test_a_cancel_while_the_checks_start_again_still_closes_the_pull_request(
 
     states = [each.state for made in world.github.requests.values() for each in made]
     assert (world.run().state, states) == (State.CANCELLED, [PullRequestState.CLOSED])
+
+
+def test_a_press_while_the_checks_are_read_is_not_lost(world: World) -> None:
+    world.finish_work()
+    world.checks(CheckOutcome.BROKEN)
+    world.later(minutes=1)
+    world.later(minutes=1)
+    assert (world.github.reruns, world.question()) == (1, "broken")
+    pressed: list[int] = []
+
+    def presses(call: str) -> bool:
+        if call == "read" and not pressed:
+            pressed.append(world.press("again"))
+        return False
+
+    world.github.fails_before = presses
+    world.later(minutes=5)
+
+    assert (pressed, world.github.reruns) == ([200], 2)
+
+
+def test_a_project_that_leaves_github_never_gives_its_unpushed_work(world: World) -> None:
+    for each in world.node.copies.beside:
+        each.tick(lambda: False)
+    world.github.origin = None
+    world.later(minutes=20)
+
+    assert (world.run().state, world.node.launched) == (State.QUEUED, [])
+    assert "not on GitHub any more" in world.direct.runner.queue_holds[0].message
+
+    world.github.origin = "https://github.com/someone/project.git"
+    world.later(minutes=1)
+    world.work("feat: one")
+    world.settle()
+    subjects = git(world.bare, "log", "--format=%s", world.pushed()).splitlines()
+    assert subjects == ["feat: one", "initial"]
+
+
+def test_a_run_that_goes_back_is_running_as_soon_as_its_return_is_saved(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world.finish_work()
+    world.checks(CheckOutcome.PASSED)
+    world.later(seconds=30)
+    assert world.run().state == State.WAITING_INPUT
+    continue_work = SessionService.continue_work
+
+    def stops_after_it(
+        service: SessionService, session: Session, prompt: str, save: Callable[[], None]
+    ) -> Session:
+        continue_work(service, session, prompt, save)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(SessionService, "continue_work", stops_after_it)
+    world.checks(CheckOutcome.FAILED)
+    with pytest.raises(KeyboardInterrupt):
+        world.later(minutes=5)
+
+    assert world.run().state == State.RUNNING
