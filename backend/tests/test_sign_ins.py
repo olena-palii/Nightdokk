@@ -200,6 +200,22 @@ def test_the_api_names_every_provider_and_whether_it_is_signed_in(agents: Agents
     assert signed_in == [unknown, {"provider": "codex", "works": False, "may_try": True}]
 
 
+def test_no_agent_starts_before_an_earlier_sign_in_is_saved(
+    agents: Agents, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(*_: object) -> None:
+        raise sqlite3.OperationalError("disk full")
+
+    agents.mark("earlier")
+    started = len(agents.node.launched)
+    with monkeypatch.context() as broken:
+        broken.setattr(SqliteSignInRepository, "note_mark", refuse)
+        with pytest.raises(sqlite3.OperationalError):
+            agents.start()
+
+    assert len(agents.node.launched) == started
+
+
 def test_nothing_is_known_of_a_provider_without_an_agent(tmp_path: Path) -> None:
     database = Database(tmp_path / "empty.db")
     database.migrate()
