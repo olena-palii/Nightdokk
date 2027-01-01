@@ -87,6 +87,7 @@ class _WorkStart:
     prompt: str
     source_ref: str
     source: CloneSource | SharedWorkspace | None
+    needs_graphics: bool = False
 
 
 class OrchestratorRunner:
@@ -262,6 +263,7 @@ class OrchestratorRunner:
             mode=profile.mode,
             source_ref=start.source_ref,
             branch_name=f"nightdokk/{run.id}",
+            needs_graphics=start.needs_graphics,
             state=SessionState.QUEUED,
             created_at=now,
             updated_at=now,
@@ -398,5 +400,6 @@ class OrchestratorRunner:
         def save_return(session: Session) -> None:
             self._runs.add_return(run_return(reason, returns + 1, session))
 
-        start = _WorkStart(prompt, str(workspace), SharedWorkspace(stage, save_return))
+        source = SharedWorkspace(stage, save_return)
+        start = _WorkStart(prompt, str(workspace), source, previous.needs_graphics)
         return self._launch(run, profile, start)
