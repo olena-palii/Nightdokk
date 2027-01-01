@@ -76,7 +76,7 @@ In the tables, ✓: allowed and used; T: only types are allowed, and used; ○: 
 | 7 | executor/ | `server/src/executor` | Starts the Python executor for Podman, Git and the files of agents, and talks to it |
 | 8 | providers/ | `server/src/providers` | Builds each agent CLI command and reads its output: Claude, Codex, Antigravity |
 | 9 | Tests `#closed` | `server/src/test`<br>`server/src/**/*.test.ts` | Unit tests next to the code, and their setup; they may import any part of the server |
-| 10 | *hono* | package `hono`<br>package `@hono/zod-openapi`<br>package `@hono/node-server` | The web framework: only the HTTP parts and start/ use it |
+| 10 | *hono* | package `hono`<br>package `@hono/zod-openapi`<br>package `@hono/node-server`<br>package `@fastify/busboy` | The web framework: only the HTTP parts and start/ use it |
 | 11 | *node:sqlite* | package `node:sqlite` | The database driver: only database/ uses it |
 | 12 | *node:child_process* | package `node:child_process`<br>package `child_process` | Runs other programs: only executor/ uses it |
 
