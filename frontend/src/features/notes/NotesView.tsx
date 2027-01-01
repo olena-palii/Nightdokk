@@ -1,8 +1,7 @@
 import { ArrowLeft, Maximize2, Minimize2 } from 'lucide-react';
 import { useCallback, useState, type ReactNode } from 'react';
-import { ProjectLabel } from '@/features/projects/ProjectLabel';
 
-import type { KnowledgeNote } from '@/domain/types';
+import type { Note } from '@/domain/types';
 import { formatNoteDate, isShownNote, noteDate, noteTags } from '@/domain/vault';
 import { NOTE_LINK, linkWikiLinks, resolveLink, tagQuery } from '@/domain/vaultSearch';
 import { Button, cx, EmptyState, focusRing, Markdown, PageHeader, Panel, type RenderLink, useMediaQuery } from '@/ui';
@@ -15,24 +14,23 @@ import { VaultTree } from '@/features/vault-tree/VaultTree';
 import { Book } from './Book';
 import { NotePropertiesBlock } from './NotePropertiesBlock';
 import { useNotesStore } from '@/store/notes';
-import { useProjectsStore } from '@/store/projects';
 
-export interface KnowledgeViewProps {
+export interface NotesViewProps {
   noteId: string | null;
   onSelectNote: (id: string) => void;
   onOpenRun: (runId: string) => void;
 }
 
-function NoteDates({ note }: { note: KnowledgeNote }) {
+function NoteDates({ note }: { note: Note }) {
   const { created, updated } = note.properties;
   const parts = [
     typeof created === 'string' ? `Created ${formatNoteDate(created)}` : null,
     typeof updated === 'string' ? `Updated ${formatNoteDate(updated)}` : null,
   ].filter(Boolean);
-  return parts.length > 0 ? <span className="text-style-caption">{parts.join(' · ')}</span> : null;
+  return parts.length > 0 ? <p className="text-style-caption">{parts.join(' · ')}</p> : null;
 }
 
-function useNoteLinks(notes: readonly KnowledgeNote[], onSelectNote: (id: string) => void): RenderLink {
+function useNoteLinks(notes: readonly Note[], onSelectNote: (id: string) => void): RenderLink {
   return useCallback(
     (href: string, children: ReactNode) => {
       if (!href.startsWith(NOTE_LINK)) return undefined;
@@ -66,8 +64,8 @@ function NoteArticle({
   onOpenTag,
   onOpenRun,
 }: {
-  note: KnowledgeNote;
-  notes: readonly KnowledgeNote[];
+  note: Note;
+  notes: readonly Note[];
   onSelectNote: (id: string) => void;
   onOpenTag: (tag: string) => void;
   onOpenRun: (runId: string) => void;
@@ -88,10 +86,7 @@ function NoteArticle({
             onOpenTag={onOpenTag}
             onChange={(tags) => setNoteTags(note.id, tags)}
           />
-          <div className="flex flex-wrap items-center gap-2.5">
-            {note.projectId ? <ProjectLabel projectId={note.projectId} /> : null}
-            <NoteDates note={note} />
-          </div>
+          <NoteDates note={note} />
           <NotePropertiesBlock key={note.id} properties={note.properties} />
         </header>
         <div className="max-w-prose pt-5 text-style-body">
@@ -105,7 +100,7 @@ function NoteArticle({
   );
 }
 
-function openNote(notes: readonly KnowledgeNote[], noteId: string | null): KnowledgeNote | null {
+function openNote(notes: readonly Note[], noteId: string | null): Note | null {
   const latest = [...notes].sort((a, b) => (noteDate(b.properties) ?? '').localeCompare(noteDate(a.properties) ?? ''))[0];
   return notes.find((note) => note.id === noteId) ?? latest ?? null;
 }
@@ -126,9 +121,8 @@ function ReadingToggle({ className }: { className: string }) {
   );
 }
 
-export function KnowledgeView({ noteId, onSelectNote, onOpenRun }: KnowledgeViewProps) {
+export function NotesView({ noteId, onSelectNote, onOpenRun }: NotesViewProps) {
   const { notes } = useNotesStore();
-  const { isProjectVisible } = useProjectsStore();
   const [query, setQuery] = useState('');
   const [pane, setPane] = useState<'tree' | 'note'>(noteId ? 'note' : 'tree');
   const sideBySide = useMediaQuery('(min-width: 768px)');
@@ -138,7 +132,7 @@ export function KnowledgeView({ noteId, onSelectNote, onOpenRun }: KnowledgeView
     if (!sideBySide) setPane('note');
   }
 
-  const shown = notes.filter((note) => isShownNote(note.path) && isProjectVisible(note.projectId));
+  const shown = notes.filter((note) => isShownNote(note.path));
   const selectedNote = openNote(shown, noteId);
   const openTag = (tag: string) => {
     setQuery(tagQuery(tag));
@@ -150,9 +144,9 @@ export function KnowledgeView({ noteId, onSelectNote, onOpenRun }: KnowledgeView
   };
 
   return (
-    <section aria-label="Knowledge" className="flex h-full min-h-0 flex-col">
+    <section aria-label="Notes" className="flex h-full min-h-0 flex-col">
       <PageHeader
-        title="Knowledge"
+        title="Notes"
         actions={
           <VaultActions
             onCreated={(id) => {
@@ -170,9 +164,9 @@ export function KnowledgeView({ noteId, onSelectNote, onOpenRun }: KnowledgeView
             <div className="book-title">Contents</div>
             <ReadingToggle className="" />
             <VaultTree
-              label="Knowledge contents"
+              label="Notes contents"
               noun="note"
-              top="Knowledge"
+              top="Notes"
               searchTitle="Words find titles; tag:name finds a tag"
               notes={shown}
               selectedId={selectedNote?.id ?? null}

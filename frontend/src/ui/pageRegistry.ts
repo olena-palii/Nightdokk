@@ -13,7 +13,7 @@ export const WORKSPACE_PAGES = [
   'issues',
   'prevention',
   'experiments',
-  'knowledge',
+  'notes',
   'designs',
   'docs',
   'settings',

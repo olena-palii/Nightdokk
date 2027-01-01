@@ -53,7 +53,6 @@ export interface PrototypeProject {
   key: string;
   repoPath: string;
   worktreesRoot: string;
-  vaultFolder: string;
   paletteId: PaletteId | null;
 }
 
@@ -442,12 +441,11 @@ export interface BoardChatMessage {
   text: string;
 }
 
-export interface KnowledgeNote {
+export interface Note {
   images?: readonly InboxImage[];
   id: string;
   path: string;
   title: string;
-  projectId: string | null;
   properties: NoteProperties;
   body: string;
   runIds: readonly string[];

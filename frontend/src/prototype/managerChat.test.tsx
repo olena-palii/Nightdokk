@@ -41,7 +41,7 @@ describe('the chat with a manager', () => {
   it('says the same about the manager in its chat as in the list, and keeps the author short', () => {
     open('#/managers');
     press('Run reliability');
-    fireEvent.click(pages().getByRole('button', { name: 'Knowledge' }));
+    fireEvent.click(pages().getByRole('button', { name: 'Notes' }));
     press('Open Run reliability · Manager');
     const picker = screen.getByRole('combobox', { name: 'Manager to talk to' });
     const caption = 'Run reliabilityFeature lead · Nightdokk';

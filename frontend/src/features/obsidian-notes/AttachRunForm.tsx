@@ -1,22 +1,18 @@
 import { useState } from 'react';
 
-import type { KnowledgeNote } from '@/domain/types';
+import type { Note } from '@/domain/types';
 import { Button, Select } from '@/ui';
 import { useRunsStore } from '@/store/runs';
 import { useNotesStore } from '@/store/notes';
 
-export function AttachRunForm({ note }: { note: KnowledgeNote }) {
+export function AttachRunForm({ note }: { note: Note }) {
   const { runs } = useRunsStore();
   const { attachRunToNote } = useNotesStore();
   const [runId, setRunId] = useState('');
-  const candidates = runs.filter((run) => (note.projectId === null || run.projectId === note.projectId) && !note.runIds.includes(run.id));
+  const candidates = runs.filter((run) => !note.runIds.includes(run.id));
 
   if (candidates.length === 0) {
-    return (
-      <p className="text-style-caption">
-        {note.projectId === null ? 'There are no other runs to attach.' : 'There are no other runs in this project to attach.'}
-      </p>
-    );
+    return <p className="text-style-caption">There are no other runs to attach.</p>;
   }
 
   return (

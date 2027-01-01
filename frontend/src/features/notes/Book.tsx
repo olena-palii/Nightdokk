@@ -12,7 +12,7 @@ function measure(handle: HTMLElement): SplitRange {
 }
 
 export function Book({ pane, contents, page }: { pane: 'tree' | 'note'; contents: ReactNode; page: ReactNode }) {
-  const [share, setShare] = useStoredShare('nightdokk:knowledge-contents', DEFAULT_SHARE);
+  const [share, setShare] = useStoredShare('nightdokk:notes-contents', DEFAULT_SHARE);
   const style: CSSProperties & Record<'--contents-share', number> = { '--contents-share': share };
   return (
     <div className="book" data-pane={pane} style={style}>

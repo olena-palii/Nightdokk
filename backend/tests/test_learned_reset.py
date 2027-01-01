@@ -7,6 +7,7 @@ from demo.fakes import NOW
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.usage import SqliteLimitRepository
 from nightdokk.app.limits import LimitScheduler
+from nightdokk.app.session_executor import NO_CONNECTION
 from nightdokk.core.models import LimitWindow, Session
 from nightdokk.core.state_machine import SessionState
 from support import Lifecycle
@@ -89,7 +90,7 @@ def test_a_window_with_something_left_keeps_the_hourly_try(waiting: Waiting) -> 
 
 
 def test_a_learned_reset_replaces_an_earlier_note_of_a_lost_connection(waiting: Waiting) -> None:
-    waiting.service.note_no_connection(waiting.now)
+    waiting.service.note_problem(waiting.now, NO_CONNECTION)
     problem = waiting.now.recovery.problem
     assert problem is not None and problem.kind == "no_connection"
     waiting.learn(WEEK_ENDS)

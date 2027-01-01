@@ -5,7 +5,7 @@ import type {
   BoardTask,
   ExperimentRecord,
   InboxItem,
-  KnowledgeNote,
+  Note,
   PrototypeProject,
   ProviderLimit,
   Run,
@@ -34,7 +34,6 @@ export const INITIAL_PROJECTS: PrototypeProject[] = [
     key: "ND",
     repoPath: NIGHTDOKK_FOLDER,
     worktreesRoot: "~/Projects/worktrees/nightdokk",
-    vaultFolder: "Projects/Nightdokk",
     icon: "Layers",
     paletteId: null,
   },
@@ -44,7 +43,6 @@ export const INITIAL_PROJECTS: PrototypeProject[] = [
     key: "GC",
     repoPath: projectPath("grand-capital"),
     worktreesRoot: "~/Projects/worktrees/grand-capital",
-    vaultFolder: "Projects/GrandCapital",
     icon: "ChartLine",
     paletteId: "mist",
   },
@@ -54,7 +52,6 @@ export const INITIAL_PROJECTS: PrototypeProject[] = [
     key: "OA",
     repoPath: projectPath("orbit-audio"),
     worktreesRoot: "~/Projects/worktrees/orbit-audio",
-    vaultFolder: "Projects/OrbitAudio",
     icon: "Headphones",
     paletteId: "heather",
   },
@@ -199,12 +196,11 @@ export const INITIAL_TASKS: BoardTask[] = [
 
 export const INITIAL_TICKETS: Ticket[] = [...INITIAL_STORIES, ...INITIAL_TASKS];
 
-export const INITIAL_NOTES: KnowledgeNote[] = [
+export const INITIAL_NOTES: Note[] = [
   {
     id: "note-3",
     path: "Discovery/give-your-agent-a-goal.md",
     title: "Give your agent a goal, and let it be creative",
-    projectId: null,
     properties: {
       source_type: "video",
       status: "extracted",
@@ -224,7 +220,6 @@ export const INITIAL_NOTES: KnowledgeNote[] = [
     id: "note-4",
     path: "Discovery/context-engineering-for-agents.md",
     title: "Context engineering for coding agents",
-    projectId: null,
     properties: {
       source_type: "article",
       status: "to-read",
@@ -241,7 +236,6 @@ export const INITIAL_NOTES: KnowledgeNote[] = [
     id: "note-5",
     path: "Dictionary/hill-climbing.md",
     title: "Hill climbing",
-    projectId: null,
     properties: {
       aliases: ["hill-climb"],
       tags: ["ai-terms", "evaluation"],
@@ -255,7 +249,6 @@ export const INITIAL_NOTES: KnowledgeNote[] = [
     id: "note-6",
     path: "Dictionary/agent-harness.md",
     title: "Agent harness",
-    projectId: null,
     properties: {
       aliases: ["harness"],
       tags: ["ai-terms"],
@@ -265,37 +258,17 @@ export const INITIAL_NOTES: KnowledgeNote[] = [
     runIds: [],
   },
   {
-    id: "note-1",
-    path: "Projects/Nightdokk/feature-flag-boundaries.md",
-    title: "Feature-Flag Boundaries for Prototype UI",
-    projectId: "nightdokk",
-    properties: { tags: ["architecture", "ui"], created: "2026-12-02", updated: "2026-12-12" },
-    body: "# Feature-Flag Boundaries\n\nEach UI feature lives in its own folder under `src/features/`.\n\n- Keep shared primitives in `src/ui/`\n- Keep palette & typography in `src/styles/`\n- Expose every component in `src/gallery/` without needing app state.",
-    runIds: ["run-104"],
-  },
-  {
-    id: "note-2",
-    path: "Projects/GrandCapital/gallery-workflow.md",
-    title: "Component Gallery Review Checklist",
-    projectId: "grand-capital",
-    properties: { tags: ["gallery", "testing"], created: "2026-12-11" },
-    body: "## Why a Gallery?\n\nReviewing components in isolation across `Full`, `720px`, and `480px` widths plus Light/Dark themes catches contrast and wrapping bugs before wiring backend APIs.",
-    runIds: [],
-  },
-  {
     id: "note-7",
     path: "Notes/reviewing-agent-prs.md",
     title: "How I review an agent's pull request",
-    projectId: null,
     properties: { tags: ["review", "habits"], created: "2026-12-11T19:20:00Z", updated: "2026-12-12T22:02:00Z" },
     body: "1. Read the report and the proof first, then the diff.\n2. Check what was **not** checked.\n3. Ask for one change at a time, so the next round is easy to compare.\n\n```mermaid\nflowchart LR\n  Report --> Proof --> Diff\n  Diff -->|looks right| Approve\n  Diff -->|one thing is off| Request[Request one change]\n  Request --> Report\n```",
-    runIds: [],
+    runIds: ["run-104"],
   },
   {
     id: "note-8",
     path: "_templates/discovery.md",
     title: "Discovery template",
-    projectId: null,
     properties: { source_type: "", status: "new", link: "", tags: [] },
     body: "## Key points\n\n## Try in Nightdokk",
     runIds: [],

@@ -6,14 +6,14 @@ import { pageStates } from './page-states';
 import { tabletPortrait } from './screens';
 
 const STATES_WITH_FIELDS = [
-  'Knowledge',
+  'Notes',
   'Designs',
   'Designs, new idea',
   'Idea, discussion with a manager',
   'Design, cancelling',
-  'Knowledge in reading mode',
-  'Knowledge, new note',
-  'Knowledge, new tag',
+  'Notes in reading mode',
+  'Notes, new note',
+  'Notes, new tag',
   'Inbox',
   'Agents, create new',
   'Agents, manager',
@@ -53,7 +53,7 @@ const LONG_DRAFT = Array.from({ length: 12 }, (_, line) => `Line ${String(line +
 test.use({ hasTouch: true });
 
 async function fieldsOn(page: Page, name: string) {
-  if (name === 'Knowledge, new tag') return page.getByRole('textbox', { name: 'New tag' });
+  if (name === 'Notes, new tag') return page.getByRole('textbox', { name: 'New tag' });
   if (name === 'Boards, task comments') return page.locator('[data-covers]').locator(FIELD);
   for (const place of ['[role="dialog"]', '.workspace-page', '.shift-mast']) {
     const fields = page.locator(place).last().locator(FIELD);

@@ -4,7 +4,7 @@ import type { ListedReason } from '@/domain/orchestratorRuns';
 type ApiSession = Awaited<ReturnType<typeof api.session>>;
 type Facts = Pick<
   ApiSession,
-  'state' | 'cancelling' | 'archiving' | 'archived_at' | 'ending' | 'error_message' | 'paused_limit' | 'recovery'
+  'state' | 'cancelling' | 'archiving' | 'archived_at' | 'ending' | 'error_message' | 'paused_limit' | 'provider' | 'recovery'
 >;
 
 const WORKING_STATES: readonly ApiSession['state'][] = ['queued', 'provisioning', 'running'];
@@ -16,6 +16,11 @@ const isShut = ({ archiving, archived_at }: Facts) => archiving || archived_at !
 const hasNoConnection = ({ state, recovery }: Facts) =>
   (state === 'running' || state === 'paused_limit') && recovery.problem?.kind === 'no_connection';
 
+function waitingReason({ provider, recovery: { problem } }: Facts, resume_at: string): ListedReason {
+  if (problem === null) return { kind: 'usage_limit', resume_at };
+  return problem.kind === 'signed_out' ? { kind: problem.kind, provider } : { kind: 'retrying', resume_at, error: problem.error };
+}
+
 function pauseReason(session: Facts): ListedReason | null {
   if (isShut(session)) return null;
   if (hasNoConnection(session)) return { kind: 'no_connection' };
@@ -24,8 +29,7 @@ function pauseReason(session: Facts): ListedReason | null {
   const { problem } = recovery;
   if (problem?.kind === 'node_unavailable') return { kind: problem.kind };
   if (paused_limit === null) return null;
-  const { resume_at } = paused_limit;
-  return problem === null ? { kind: 'usage_limit', resume_at } : { kind: 'retrying', resume_at, error: problem.error };
+  return waitingReason(session, paused_limit.resume_at);
 }
 
 export function sessionReason(session: Facts): ListedReason | null {

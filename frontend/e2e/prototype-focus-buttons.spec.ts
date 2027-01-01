@@ -89,7 +89,7 @@ test.describe('an expanded note', () => {
   test.use({ viewport: laptop });
 
   test('has no other exit button than its own, and Escape still leaves', async ({ page }) => {
-    await page.goto('/prototype.html#/knowledge');
+    await page.goto('/prototype.html#/notes');
     await page.getByRole('button', { name: 'Expand' }).last().click();
     await expect(page.getByRole('banner')).toBeHidden();
     for (const design of designs) {

@@ -1,12 +1,12 @@
 import { runStatus } from '@/domain/format';
 
-import type { KnowledgeNote } from '@/domain/types';
+import type { Note } from '@/domain/types';
 import { Badge, Button, cx, focusRing, Panel } from '@/ui';
 import { useRunsStore } from '@/store/runs';
 import { useNotesStore } from '@/store/notes';
 
 export interface AttachedRunsProps {
-  note: KnowledgeNote;
+  note: Note;
   onOpenRun: (runId: string) => void;
 }
 
