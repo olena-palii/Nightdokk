@@ -6,6 +6,7 @@ EVERY_PROBLEM = State(queue=1, singles=1, sign_outs=1, crashes=1, lost_marks=1, 
 EARLIER_SIGN_IN = EVERY_PROBLEM._replace(
     waiting=0, starts=1, mark=True, is_told=True, truth=Known(sign_in=1)
 )
+SIGNED_OUT_SINCE = EARLIER_SIGN_IN._replace(signed_in=False, is_told=False)
 WRONG = "what is stored is not what the newest agent showed"
 TWO_TRIES = "two tries ran at once"
 NO_SIGN_IN = "held work started without a sign-in"
@@ -23,12 +24,14 @@ BROKEN_WITHOUT = {
     Protection.MARK_STAYS: FOR_YOU,
     Protection.SIGN_IN_HAS_A_PLACE: FOR_YOU,
     Protection.MARK_READ_FIRST: NO_SIGN_IN,
+    Protection.MARKS_IN_ORDER: NO_SIGN_IN,
+    Protection.CANCELLED_TRY_ENDS: FOR_EVER,
     Protection.EVERY_SIGN_OUT_WAITS: "a session is lost",
     Protection.WAITING_MAY_TRY: FOR_EVER,
 }
 
 
-@pytest.mark.parametrize("start", [EVERY_PROBLEM, EARLIER_SIGN_IN])
+@pytest.mark.parametrize("start", [EVERY_PROBLEM, EARLIER_SIGN_IN, SIGNED_OUT_SINCE])
 def test_every_order_of_sign_outs_sign_ins_tries_and_restarts_keeps_every_guarantee(
     start: State,
 ) -> None:
@@ -40,4 +43,4 @@ def test_every_order_of_sign_outs_sign_ins_tries_and_restarts_keeps_every_guaran
 
 @pytest.mark.parametrize("protection", list(Protection))
 def test_the_model_notices_a_missing_protection(protection: Protection) -> None:
-    assert BROKEN_WITHOUT[protection] in explore(Model(without=protection), EARLIER_SIGN_IN).broken
+    assert BROKEN_WITHOUT[protection] in explore(Model(without=protection), SIGNED_OUT_SINCE).broken

@@ -38,7 +38,7 @@ The start of a single session, of a later step of a run or after an answer is ne
 
 ### How Nightdokk learns of a sign-in
 
-`npm run auth:<provider>` writes a mark when the sign-in has succeeded: the file `sign-ins/<provider>` next to the database, with a new random value each time. It is written under another name first and then renamed, so Nightdokk never reads half a mark. Nightdokk reads the files every second, and compares the value with `seen_mark`. A new value is a new sign-in, and both are saved in one write. It also reads the mark of a provider before each agent of it gets its number. Otherwise an old sign-in that is read late would get a higher number than an agent that has shown a sign-out since, and would start a try for nothing. Nothing deletes the file, so a restart at any moment loses nothing, and reading the same mark twice does nothing.
+`npm run auth:<provider>` writes a mark when the sign-in has succeeded: the file `sign-ins/<provider>` next to the database, with a new random value each time. It is written under another name first and then renamed, so Nightdokk never reads half a mark. Nightdokk reads the files every second, and compares the value with `seen_mark`. A new value is a new sign-in, and both are saved in one write. It also reads the mark of a provider before each agent of it gets its number. Otherwise an old sign-in that is read late would get a higher number than an agent that has shown a sign-out since, and would start a try for nothing. Only one of the two readers works at a time, from reading the file to saving its value. Otherwise one of them could save an old mark after the other has saved a newer one, and the old one would count as a new sign-in. Nothing deletes the file, so a restart at any moment loses nothing, and reading the same mark twice does nothing.
 
 An API call instead of a file would need the file as well, for the time when Nightdokk does not run.
 
@@ -88,9 +88,9 @@ Nothing is created that somebody has to clean up. Nothing waits for an outside c
 
 ## Model
 
-`backend/models/sign_in_model.py` tries every order of these steps: one queued run, one waiting session, one agent that is not held, one sign-out, one sign-in that Nightdokk is not told of, one pause of an agent and one restart, with two places. That is 47,751 states. It also starts from an earlier sign-in whose mark is not read yet, which adds 13,169. Every guarantee holds. When one of its twelve protections is switched off, it finds a broken guarantee each time.
+`backend/models/sign_in_model.py` tries every order of these steps: one queued run, one waiting session, one agent that is not held, one sign-out, one sign-in that Nightdokk is not told of, one pause of an agent and one restart, with two places. That is 47,751 states. It also starts from an earlier sign-in whose mark is not read yet (13,169 states), and from the same after another sign-out (38,661 states). Every guarantee holds. When one of its fourteen protections is switched off, it finds a broken guarantee each time.
 
-It changed the design: a try has to end when another agent proves the sign-in, or it would block a later one. The review of this design added to the model that every session that meets a sign-out waits, that a mark is read late, and that no session gets lost and no more agents run than there are places.
+It changed the design: a try has to end when another agent proves the sign-in, or it would block a later one. The review of this design added to the model that every session that meets a sign-out waits, that a mark is read late or by two readers, that a paused try is cancelled, and that no session gets lost and no more agents run than there are places.
 
 It leaves out: other providers, because each has its own row; a refused write, because it changes nothing and is done again; a mark that cannot be read; and more than one restart.
 

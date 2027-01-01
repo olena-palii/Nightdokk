@@ -19,6 +19,8 @@ class Protection(StrEnum):
     MARK_STAYS = "the mark of a sign-in stays until it is stored"
     SIGN_IN_HAS_A_PLACE = "a sign-in counts against agents that started before it, not after"
     MARK_READ_FIRST = "a mark is read before the next agent gets its number"
+    MARKS_IN_ORDER = "one reader at a time reads a mark and stores it"
+    CANCELLED_TRY_ENDS = "the next work may try when a paused try is cancelled"
     EVERY_SIGN_OUT_WAITS = "every session that meets a sign-out waits for a sign-in"
     WAITING_MAY_TRY = "a waiting session can be the try"
 
@@ -64,6 +66,7 @@ class State(NamedTuple):
     lost_marks: int = 0
     pauses: int = 0
     sessions: int = 0
+    held_mark: str = ""
 
 
 class Step(NamedTuple):
@@ -104,7 +107,9 @@ class Model:
         yield from self._held_work(s)
         yield from self._single(s)
         yield from self._agents(s)
+        yield from self._cancelled_try(s)
         yield from self._sign_ins(s)
+        yield from self._second_reader(s)
         yield from self._crash(s)
 
     def _held_work(self, s: State) -> Iterator[Step]:
@@ -197,6 +202,22 @@ class Model:
                 )
                 yield Step("an agent pauses and shows nothing", paused)
 
+    def _cancelled_try(self, s: State) -> Iterator[Step]:
+        if s.paused_try:
+            gone = s._replace(paused_try=False, waiting=s.waiting - 1, sessions=s.sessions - 1)
+            if self.has(Protection.CANCELLED_TRY_ENDS):
+                gone = self._try_over(gone)
+            yield Step("the paused try is cancelled", gone)
+
+    def _second_reader(self, s: State) -> Iterator[Step]:
+        if self.has(Protection.MARKS_IN_ORDER):
+            return
+        if s.mark and not s.held_mark:
+            yield Step("a second reader has read the mark", s._replace(held_mark="newest"))
+        if s.held_mark == "old" or (s.held_mark and s.mark):
+            stored = self._read_mark(s)._replace(mark=s.mark and s.held_mark == "old")
+            yield Step("the second reader stores its mark", stored._replace(held_mark=""))
+
     def _shows(self, rest: State, agent: Agent, shown: str) -> State:
         return rest._replace(agents=_sorted((*rest.agents, agent._replace(shown=shown))))
 
@@ -241,7 +262,9 @@ class Model:
             number = s.starts + 1
             truth = s.truth._replace(sign_in=number)
             signed_in = s._replace(signed_in=True, starts=number, truth=truth)
-            yield Step("you sign in", signed_in._replace(mark=True, is_told=True))
+            held = "old" if s.held_mark else ""
+            told = signed_in._replace(mark=True, is_told=True, held_mark=held)
+            yield Step("you sign in", told)
             if s.lost_marks:
                 lost = signed_in._replace(lost_marks=s.lost_marks - 1)
                 yield Step("you sign in, and Nightdokk is not told", lost)
@@ -264,7 +287,7 @@ class Model:
         if not s.crashes:
             return
         stopped = s._replace(crashes=s.crashes - 1, starting="", unsaved=None, unsaved_try=False)
-        stopped = stopped._replace(starts_as_try=False)
+        stopped = stopped._replace(starts_as_try=False, held_mark="")
         if s.starting == "queue":
             stopped = self._try_over(stopped)
         elif s.starting == "waiting":
