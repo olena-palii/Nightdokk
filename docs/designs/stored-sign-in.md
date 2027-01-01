@@ -1,6 +1,6 @@
 # The sign-in of a provider, stored
 
-Status: approved by the owner on 1 January 2027. Not built yet.
+Status: approved by the owner on 1 January 2027, and built.
 
 ## Goal
 
