@@ -259,7 +259,7 @@ The schema is defined by the [engine migrations](./backend/src/nightdokk/adapter
 
 - **Engine:** WAL mode, `synchronous = FULL`, `fullfsync`, foreign keys on, a 5-second busy timeout, and incremental vacuum. Writes are serialized with `BEGIN IMMEDIATE`. Up to 4 idle connections stay open for the next query, so SQLite copies its log into the database file every 1,000 pages and when Nightdokk stops, not after every query. `FULL` syncs each commit before the next step, and `fullfsync` makes macOS keep that order on the drive, because replaying a container's log after a power cut needs the database to keep up with `stream.jsonl`.
 - **Raw output stays out of SQLite:** it is appended to `stream.jsonl` in the artifacts folder and compressed when the session is archived. An event's payload is limited to 8 KB.
-- **Limits:** a session does not start with less than 5 GB of free disk space. It fails after 10,000 events or 64 MB of raw output. Reply attachments are limited to 25 MB in total.
+- **Limits:** a session does not start with less than 5 GB of free disk space. On macOS, space that the system says it frees when needed counts too, as in Finder, as long as 1 GB is free right now. It fails after 10,000 events or 64 MB of raw output. Reply attachments are limited to 25 MB in total.
 
 **Daily cleanup**
 
