@@ -73,6 +73,15 @@ describe('a live stream that goes silent', () => {
     expect(result.current.events.map((event) => event.id)).toEqual([1, 2]);
   });
 
+  it('is opened again when the first connection never opens', async () => {
+    renderHook(() => useEventStream('s1'));
+
+    await seconds(45);
+
+    expect(sources).toHaveLength(2);
+    expect(sources[0]?.closed).toBe(true);
+  });
+
   it('is not opened again once the session ended or the page left it', async () => {
     const ended = renderHook(() => useEventStream('s1'));
     latest().say('open');

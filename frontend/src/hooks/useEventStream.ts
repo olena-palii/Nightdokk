@@ -57,11 +57,10 @@ export function useEventStream(sessionId: string | null, shown = true) {
       silence = setTimeout(() => {
         source.close();
         connect();
-        expectSign();
       }, SILENT_MS);
     };
     const receive = ({ data }: MessageEvent<string>) => {
-      if (silence !== undefined) expectSign();
+      expectSign();
       const event = parseSessionEvent(data, sessionId);
       if ('problem' in event) {
         console.error(`Live event rejected: ${event.problem}`, data);
@@ -80,6 +79,7 @@ export function useEventStream(sessionId: string | null, shown = true) {
       source.addEventListener('open', expectSign);
       source.addEventListener('alive', expectSign);
       source.addEventListener('message', receive);
+      expectSign();
     };
     connect();
     return () => {
