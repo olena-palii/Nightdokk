@@ -98,6 +98,16 @@ Tell the owner in one sentence what you took and why.
 7. **Check.** Look at the merged result yourself, or let an agent that did not write it do so when that takes long. Do not pass on a report as a fact. A problem becomes a task of the same story.
 8. **Result.** Move the story to Done. Show the owner the result itself, such as the screen, and say what was not checked. Then take the next story.
 
+### Before you approve a finished run
+
+Read in the report what the review found and what was not fixed:
+
+- **Refused findings.** Does each reason hold, and does it fit the whole board? An agent sees only its own task and may call its own mistake "Not a problem".
+- **Fixed findings.** Was the cause fixed, or only the place that the review named?
+- **No review.** If no review step fitted the change, read the change yourself.
+
+Send a finding back when the reason does not hold. If you are not sure, or the finding touches what the owner asked for, ask the lead or the owner before you approve.
+
 ### When a design is simple
 
 A design is simple when all of this is true:
