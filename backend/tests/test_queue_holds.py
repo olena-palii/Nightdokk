@@ -285,6 +285,68 @@ def test_every_reason_that_applies_is_shown_once(line: Line) -> None:
     ]
 
 
+@pytest.mark.parametrize("problem", ["disk_full", "image_missing", "usage_limit"])
+def test_a_held_queue_asks_the_computer_as_often_for_many_runs_as_for_one(
+    line: Line, monkeypatch: pytest.MonkeyPatch, problem: str
+) -> None:
+    asked: list[str] = []
+
+    def count(name: str) -> None:
+        answer = getattr(line.node, name)
+
+        def ask(*args: object) -> object:
+            asked.append(name)
+            return answer(*args)
+
+        monkeypatch.setattr(line.node, name, ask)
+
+    def questions_of_a_pass() -> list[str]:
+        asked.clear()
+        line.runner.tick()
+        return sorted(asked)
+
+    line.start()
+    line.print(line.working[0], "done")
+    if problem == "usage_limit":
+        _use_up(line, "codex")
+    else:
+        setattr(line.node, problem, True)
+    line.runner.tick()
+    for name in ("is_available", "has_image", "check_disk_space_bytes"):
+        count(name)
+
+    for_one = questions_of_a_pass()
+    waiting = [line.start() for _ in range(5)]
+
+    assert set(for_one) == {"is_available", "has_image", "check_disk_space_bytes"}
+    assert questions_of_a_pass() == for_one
+    assert line.states(waiting) == [State.QUEUED] * 5
+
+
+def test_a_run_stays_queued_when_podman_stops_answering_right_before_its_start(
+    line: Line, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    held, next_up = line.start(parsed(OTHER)), line.start()
+    _use_up(line, "claude")
+    line.print(line.working[0], "done")
+    has_image = line.node.has_image
+
+    def answer_for_the_last_time(image: str) -> bool:
+        line.node.available = False
+        return has_image(image)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(line.node, "has_image", answer_for_the_last_time)
+        line.runner.tick()
+
+    assert line.states([held, next_up]) == [State.QUEUED] * 2
+    assert line.holds() == []
+
+    line.node.available = True
+    line.runner.tick()
+    assert line.states([held, next_up]) == [State.QUEUED, State.RUNNING]
+
+
 def test_no_problem_is_shown_once_the_last_place_is_taken(line: Line) -> None:
     held, passing = line.start(parsed(OTHER)), line.start()
     _use_up(line, "claude")

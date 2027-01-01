@@ -213,20 +213,24 @@ class OrchestratorRunner:
 
     def _launch_queued(self, round_: QueueRound) -> None:
         queued, free = self._runs.list_queued_runs(), self._free_places()
+        if free <= 0 or not self._execution.is_available():
+            return
         for run in queued:
-            if free <= 0 or not self._execution.is_available():
-                break
             try:
                 spec = read_profile(self._snapshots, run.snapshot_id)
                 if round_.is_held(spec):
                     continue
+                if not self._execution.is_available():
+                    round_.holds.clear()
+                    break
                 self._launch(run, spec, self._first_start(run, spec))
             except _START_ERRORS as exc:
                 self._fail_unstarted(run, exc)
                 continue
             free -= 1
-        if free <= 0:
-            round_.holds.clear()
+            if free <= 0:
+                round_.holds.clear()
+                break
 
     def _launch_first(self, run: OrchestratorRun) -> OrchestratorRun:
         spec = read_profile(self._snapshots, run.snapshot_id)
