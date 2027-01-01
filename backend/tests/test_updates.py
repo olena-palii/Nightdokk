@@ -522,7 +522,7 @@ def _slow_remote(installed: Path, tmp_path: Path) -> int:
     reader = os.open(alive, os.O_RDONLY | os.O_NONBLOCK)
     script = tmp_path / "slow-ssh"
     script.write_text(
-        f"#!/bin/sh\nexec 3>'{alive}'\necho started >&3\nsleep 60 &\nwait\n", encoding="utf-8"
+        f"#!/bin/sh\nexec 3>'{alive}'\nsleep 60 &\necho started >&3\nwait\n", encoding="utf-8"
     )
     script.chmod(0o700)
     _git(installed, "remote", "set-url", "origin", "ssh://example.invalid/repo")
