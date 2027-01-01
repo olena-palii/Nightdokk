@@ -23,8 +23,8 @@ latest AS (
     SELECT session_id, total_of, MAX(recorded) AS recorded FROM saved GROUP BY 1, 2
 )
 SELECT saved.session_id, COALESCE(s.provider_session_id, ''), saved.total_of,
-       MAX(saved.input_tokens), MAX(saved.output_tokens),
-       MAX(saved.cache_read_tokens), MAX(saved.cache_write_tokens)
+       SUM(saved.input_tokens), SUM(saved.output_tokens),
+       SUM(saved.cache_read_tokens), SUM(saved.cache_write_tokens)
 FROM saved
 JOIN latest USING (session_id, total_of)
 JOIN sessions AS s ON s.id = saved.session_id

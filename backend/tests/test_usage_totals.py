@@ -145,7 +145,7 @@ def test_a_conversation_saved_before_the_update_goes_on_from_its_latest_report(
     with database.connect() as conn:
         conn.executescript(migration.read_text(encoding="utf-8"))
     usage = SqliteTokenUsageRepository(database)
-    for total in (400, 450):
+    for name, total in (("opus[1m]", 0), ("opus", 300), ("opus[1m]", 150), ("opus[1m]", 180)):
         usage.record_usage(
             UsageRecord(
                 session.id,
@@ -154,7 +154,7 @@ def test_a_conversation_saved_before_the_update_goes_on_from_its_latest_report(
                 "opus",
                 TokenCounts(total, 0),
                 session.created_at,
-                ("c1", "opus[1m]"),
+                ("c1", name),
             )
         )
-    assert _recorded(database, session) == 1000 + 250 + 100 + 200
+    assert _recorded(database, session) == 1000 + 250 + 100 + (300 + 180) - (250 + 100)

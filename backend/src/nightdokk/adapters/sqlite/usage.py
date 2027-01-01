@@ -29,14 +29,7 @@ def _known_total(conn: sqlite3.Connection, key: tuple[str, ...]) -> tuple[int, .
     return None if row is None else tuple(row)
 
 
-def _add_to_total(conn: sqlite3.Connection, record: UsageRecord) -> TokenCounts:
-    key = (str(record.session_id), *record.total_key)
-    known = _known_total(conn, key)
-    if known is None and record.total_key[1]:
-        before = f"before update: {record.model or ''}"
-        known = _known_total(conn, (*key[:2], before))
-    known = known or (0, 0, 0, 0)
-    total = tuple(map(max, known, astuple(record.counts)))
+def _save_total(conn: sqlite3.Connection, key: tuple[str, ...], total: tuple[int, ...]) -> None:
     conn.execute(
         """
         INSERT OR REPLACE INTO usage_totals (
@@ -46,6 +39,29 @@ def _add_to_total(conn: sqlite3.Connection, record: UsageRecord) -> TokenCounts:
         """,
         (*key, *total),
     )
+
+
+def _take_from_before_the_update(
+    conn: sqlite3.Connection, key: tuple[str, ...], counts: tuple[int, ...]
+) -> tuple[int, ...] | None:
+    saved = _known_total(conn, key)
+    if saved is None:
+        return None
+    taken = tuple(map(min, saved, counts))
+    _save_total(conn, key, tuple(had - part for had, part in zip(saved, taken, strict=True)))
+    return taken
+
+
+def _add_to_total(conn: sqlite3.Connection, record: UsageRecord) -> TokenCounts:
+    key = (str(record.session_id), *record.total_key)
+    counts = astuple(record.counts)
+    known = _known_total(conn, key)
+    if known is None and record.total_key[1]:
+        before = f"before update: {record.model or ''}"
+        known = _take_from_before_the_update(conn, (*key[:2], before), counts)
+    known = known or (0, 0, 0, 0)
+    total = tuple(map(max, known, counts))
+    _save_total(conn, key, total)
     return TokenCounts(*(new - old for new, old in zip(total, known, strict=True)))
 
 
@@ -54,6 +70,8 @@ class SqliteTokenUsageRepository:
         self._database = database
 
     def record_usage(self, record: UsageRecord) -> TokenUsage | None:
+        if record.counts == TokenCounts(0, 0):
+            return None
         with self._database.write() as conn:
             added = _add_to_total(conn, record)
             if added == TokenCounts(0, 0):
