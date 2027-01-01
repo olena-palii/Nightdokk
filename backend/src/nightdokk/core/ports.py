@@ -440,6 +440,12 @@ class ErrorEvent:
 
 
 @dataclass(frozen=True)
+class ConversationLostEvent:
+    message: str
+    kind: Literal["conversation_lost"] = "conversation_lost"
+
+
+@dataclass(frozen=True)
 class WarningEvent:
     shape: str
     kind: Literal["warning"] = "warning"
@@ -458,6 +464,7 @@ type ProviderEvent = (
     | ReconnectingEvent
     | CompletedEvent
     | ErrorEvent
+    | ConversationLostEvent
     | WarningEvent
 )
 

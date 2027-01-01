@@ -226,7 +226,7 @@ def test_create_filter_and_stream_terminal_events(
         client.get(
             f"/api/sessions/{session_id}/events/stream", headers={"Last-Event-ID": cursor}
         ).text
-        == ""
+        == "event: over\ndata: {}\n\n"
     )
 
 

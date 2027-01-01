@@ -49,6 +49,11 @@ _STEP_SESSIONS = f"""
 """  # noqa: S608
 
 
+def _row_to_return(row: sqlite3.Row) -> RunReturn:
+    values = {**dict(row), "new_agent": row["new_agent"] == 1}
+    return RunReturn.model_validate_json(json.dumps(values))
+
+
 class SqliteOrchestratorRepository:
     def __init__(self, database: Database) -> None:
         self._database = database
@@ -112,20 +117,21 @@ class SqliteOrchestratorRepository:
             row = conn.execute(FACTS, {"ids": json.dumps([str(run_id)])}).fetchone()
         return RunFacts(head=None) if row is None else head_facts(row)
 
-    def count_returns(self, run_id: UUID) -> int:
+    def list_returns(self, run_id: UUID) -> list[RunReturn]:
         with self._database.connect() as conn:
-            row = conn.execute(
-                "SELECT count(*) FROM run_returns WHERE run_id = ?", (str(run_id),)
-            ).fetchone()
-        return int(row[0])
+            rows = conn.execute(
+                "SELECT * FROM run_returns WHERE run_id = ? ORDER BY number", (str(run_id),)
+            ).fetchall()
+        return [_row_to_return(row) for row in rows]
 
     def add_return(self, returned: RunReturn) -> None:
         with self._database.write() as conn:
             conn.execute(
                 """INSERT INTO run_returns
-                   (run_id, number, source, commit_sha, report, session_id, created_at)
+                   (run_id, number, source, commit_sha, report, session_id, new_agent,
+                    created_at)
                    VALUES (:run_id, :number, :source, :commit_sha, :report, :session_id,
-                           :created_at)""",
+                           :new_agent, :created_at)""",
                 returned.model_dump(mode="json"),
             )
 

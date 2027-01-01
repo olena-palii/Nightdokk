@@ -18,6 +18,7 @@ class _Starts:
 class _Quiet:
     starts = _Starts()
     archived_at = None
+    orchestrator = None
     state = SessionState.RUNNING
 
     def get_session(self, _: object) -> Session:
