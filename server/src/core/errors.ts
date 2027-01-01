@@ -103,6 +103,10 @@ export class SessionIsClosingError extends ExpectedError {
   }
 }
 
+export class NoSuchArtifactError extends ExpectedError {
+  override readonly name = 'NoSuchArtifactError';
+}
+
 export class ExecutorFailedError extends ExpectedError {
   override readonly name = 'ExecutorFailedError';
 }

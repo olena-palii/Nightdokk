@@ -65,6 +65,8 @@ it('the kinds that the API answers with 404 and 409 stay apart', () => {
   ]);
   const unexpected = OURS.filter((error) => !(error instanceof errors.ExpectedError)).map(({ name }) => name);
   expect(unexpected).toEqual(['StartRefusedError', 'StoppingError', 'UnsavedFailedStartError']);
+  expect(new errors.NoSuchArtifactError('No file')).toBeInstanceOf(errors.ExpectedError);
+  expect(new errors.NoSuchArtifactError('No file')).not.toBeInstanceOf(errors.ExecutorFailedError);
   expect(new errors.DiskFullError('Full').name).toBe('DiskFullError');
   expect(new RemoteError('refused', 'No')).toMatchObject({ name: 'RemoteError', problem: 'refused', message: 'No' });
 });
