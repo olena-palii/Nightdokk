@@ -125,7 +125,7 @@ export const api = {
       body: JSON.stringify({ task, tags, key }),
     }),
   approve: (runId: string, sessionId: string) =>
-    request<Post<'/api/orchestrators/{run_id}/approve'>>(`/api/orchestrators/${encodeURIComponent(runId)}/approve`, {
+    request<Post<'/api/runs/{run_id}/approve'>>(`/api/runs/${encodeURIComponent(runId)}/approve`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ session_id: sessionId }),
