@@ -51,6 +51,26 @@
 {"line": "{\"type\": \"system\", \"subtype\": \"permission_denied\"}", "result": [{"shape": "system/permission_denied", "kind": "warning"}]}
 {"line": "{\"type\": \"system\", \"subtype\": \"model_refusal_no_fallback\"}", "result": [{"shape": "system/model_refusal_no_fallback", "kind": "warning"}]}
 {"line": "{\"type\": \"system\", \"subtype\": \"api_retry\"}", "result": []}
+{"line": "{\"type\": \"system\", \"subtype\": \"background_tasks_changed\"}", "result": []}
+{"line": "{\"type\": \"system\", \"subtype\": \"commands_changed\"}", "result": []}
+{"line": "{\"type\": \"system\", \"subtype\": \"compact_boundary\"}", "result": []}
+{"line": "{\"type\": \"system\", \"subtype\": \"control_request_progress\"}", "result": []}
+{"line": "{\"type\": \"system\", \"subtype\": \"files_persisted\"}", "result": []}
+{"line": "{\"type\": \"system\", \"subtype\": \"hook_progress\"}", "result": []}
+{"line": "{\"type\": \"system\", \"subtype\": \"hook_response\"}", "result": []}
+{"line": "{\"type\": \"system\", \"subtype\": \"hook_started\"}", "result": []}
+{"line": "{\"type\": \"system\", \"subtype\": \"informational\"}", "result": []}
+{"line": "{\"type\": \"system\", \"subtype\": \"model_refusal_fallback\"}", "result": []}
+{"line": "{\"type\": \"system\", \"subtype\": \"plugin_install\"}", "result": []}
+{"line": "{\"type\": \"system\", \"subtype\": \"session_state_changed\"}", "result": []}
+{"line": "{\"type\": \"system\", \"subtype\": \"session_writes_lost\"}", "result": []}
+{"line": "{\"type\": \"system\", \"subtype\": \"status\"}", "result": []}
+{"line": "{\"type\": \"system\", \"subtype\": \"task_notification\"}", "result": []}
+{"line": "{\"type\": \"system\", \"subtype\": \"task_progress\"}", "result": []}
+{"line": "{\"type\": \"system\", \"subtype\": \"task_started\"}", "result": []}
+{"line": "{\"type\": \"system\", \"subtype\": \"task_updated\"}", "result": []}
+{"line": "{\"type\": \"system\", \"subtype\": \"thinking_tokens\"}", "result": []}
+{"line": "{\"type\": \"system\", \"subtype\": \"worker_shutting_down\"}", "result": []}
 {"line": "{\"type\": \"system\", \"subtype\": \"brand_new\"}", "result": [{"shape": "system/brand_new", "kind": "warning"}]}
 {"line": "{\"type\": \"system\"}", "result": [{"shape": "system", "kind": "warning"}]}
 {"line": "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"tool_use\", \"name\": \"AskUserQuestion\", \"input\": {\"questions\": [{\"question\": \"First?\"}, {\"question\": \"Second?\"}]}}]}}", "result": [{"prompt": "First?\nSecond?", "kind": "waiting_input"}]}

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ClaudeProvider } from './claude.ts';
@@ -94,6 +94,15 @@ const rows = (parser: keyof typeof RECORDINGS): Row[] =>
 const ALL = (Object.keys(RECORDINGS) as (keyof typeof RECORDINGS)[]).flatMap(rows);
 
 describe('the recorded results of the Python parsers', () => {
+  it('are all compared', () => {
+    const recorded = readdirSync(FOLDER).filter((name) => name.endsWith('.jsonl'));
+    expect(recorded.sort()).toEqual(
+      Object.keys(RECORDINGS)
+        .map((parser) => `${parser}.jsonl`)
+        .sort(),
+    );
+  });
+
   it('are read the same way, line by line', () => {
     const purposely = new Set(ON_PURPOSE.map(({ line }) => line));
     for (const { parser, line, result: recorded } of ALL.filter((row) => !purposely.has(row.line))) {

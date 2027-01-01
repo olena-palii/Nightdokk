@@ -130,7 +130,11 @@ describe('Claude', () => {
   });
 
   it('recorded output of Claude has no warnings', () => {
-    expect(readdirSync(FIXTURES).sort()).toEqual(Object.keys(RECORDINGS).map((name) => `${name}.jsonl`));
+    expect(
+      readdirSync(FIXTURES)
+        .filter((name) => name.endsWith('.jsonl'))
+        .sort(),
+    ).toEqual(Object.keys(RECORDINGS).map((name) => `${name}.jsonl`));
     for (const name of Object.keys(RECORDINGS) as (keyof typeof RECORDINGS)[]) {
       const events = parseFixture(name);
       expect(events, name).not.toEqual([]);

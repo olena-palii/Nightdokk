@@ -6,7 +6,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from nightdokk.adapters.providers.claude import ClaudeProvider
-from nightdokk.adapters.providers.claude_limits import claude_limit_question
 
 FOLDER = Path(__file__).parent
 FIXTURES = FOLDER.parents[1] / "backend" / "tests" / "fixtures" / "providers"
@@ -69,6 +68,8 @@ def main(check: bool) -> int:
             target.write_text(text, encoding="utf-8")
         elif not target.exists() or target.read_text(encoding="utf-8") != text:
             stale.append(target.name)
+    written = {f"{parser}.jsonl" for parser in PARSERS}
+    stale += sorted(path.name for path in FOLDER.glob("*.jsonl") if path.name not in written)
     if stale:
         print(f"Out of date with the Python parsers: {', '.join(stale)}. Run npm run recordings.")
     return 1 if stale else 0
