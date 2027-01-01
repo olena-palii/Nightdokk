@@ -320,6 +320,10 @@ export interface components {
         params: components['schemas']['Nothing'];
         result: components['schemas']['FreeSpace'];
       };
+      'node.read_sign_in_mark': {
+        params: components['schemas']['ProviderName'];
+        result: components['schemas']['SignInMark'];
+      };
       'project.set_folder': {
         params: components['schemas']['ProjectFolder'];
         result: components['schemas']['Nothing'];
@@ -514,6 +518,9 @@ export interface components {
     ProjectQuestion: {
       project: components['schemas']['ProjectPlace'];
     };
+    ProviderName: {
+      provider: string;
+    };
     PullRequestChecks: {
       state: 'open' | 'closed' | 'merged';
       head: string;
@@ -607,6 +614,9 @@ export interface components {
     };
     SessionId: {
       session: string;
+    };
+    SignInMark: {
+      mark: string | null;
     };
     Subjects: {
       subjects: string[];

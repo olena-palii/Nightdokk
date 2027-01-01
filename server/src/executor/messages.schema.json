@@ -697,6 +697,12 @@
           "required": ["params", "result"],
           "additionalProperties": false
         },
+        "node.read_sign_in_mark": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/ProviderName" }, "result": { "$ref": "#/$defs/SignInMark" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
         "project.set_folder": {
           "type": "object",
           "properties": { "params": { "$ref": "#/$defs/ProjectFolder" }, "result": { "$ref": "#/$defs/Nothing" } },
@@ -973,6 +979,7 @@
         "node.check",
         "node.has_image",
         "node.check_free_space",
+        "node.read_sign_in_mark",
         "project.set_folder",
         "folder.look",
         "git.list_worktrees",
@@ -1094,6 +1101,13 @@
       "properties": { "project": { "$ref": "#/$defs/ProjectPlace" } },
       "required": ["project"],
       "title": "ProjectQuestion",
+      "type": "object"
+    },
+    "ProviderName": {
+      "additionalProperties": false,
+      "properties": { "provider": { "title": "Provider", "type": "string" } },
+      "required": ["provider"],
+      "title": "ProviderName",
       "type": "object"
     },
     "PullRequestChecks": {
@@ -1293,6 +1307,19 @@
       },
       "required": ["session"],
       "title": "SessionId",
+      "type": "object"
+    },
+    "SignInMark": {
+      "additionalProperties": false,
+      "properties": {
+        "mark": {
+          "anyOf": [{ "type": "string" }, { "type": "null" }],
+          "description": "Without spaces around it, null when there is no file. A file that cannot be read is an error",
+          "title": "Mark"
+        }
+      },
+      "required": ["mark"],
+      "title": "SignInMark",
       "type": "object"
     },
     "Subjects": {

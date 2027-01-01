@@ -252,6 +252,17 @@ class ImageAnswer(Message):
     found: bool | None
 
 
+class ProviderName(Message):
+    provider: str
+
+
+class SignInMark(Message):
+    mark: str | None = Field(
+        description="Without spaces around it, null when there is no file. A file that cannot be "
+        "read is an error"
+    )
+
+
 class FreeSpace(Message):
     free_bytes: Count
 
@@ -323,6 +334,7 @@ METHODS: tuple[Method[Any, Any], ...] = (
     Method("node.check", Nothing, Availability),
     Method("node.has_image", ImageName, ImageAnswer),
     Method("node.check_free_space", Nothing, FreeSpace),
+    Method("node.read_sign_in_mark", ProviderName, SignInMark),
     Method("project.set_folder", ProjectFolder, Nothing),
     Method("folder.look", FolderPath, FolderAnswer),
     Method("git.list_worktrees", ProjectId, Worktrees),

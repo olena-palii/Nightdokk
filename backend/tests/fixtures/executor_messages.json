@@ -88,5 +88,8 @@
   {"name": "a comment without a time zone", "message": "Conversation", "breaks": ["pattern"], "value": {"url": "https://github.com/a/b/pull/1#r1", "said": [{"id": "IC_1", "author": "ann", "body": "Ї @you", "at": "2027-01-01T09:30:00", "may_change": true, "by_this_account": false, "is_draft": false}], "thread": "PRRT_1", "resolved": false, "place": "a.txt:3"}},
   {"name": "a comment with a day only", "message": "Conversation", "breaks": ["pattern"], "value": {"url": "https://github.com/a/b/pull/1#r1", "said": [{"id": "IC_1", "author": "ann", "body": "Ї @you", "at": "2027-01-01", "may_change": true, "by_this_account": false, "is_draft": false}], "thread": "PRRT_1", "resolved": false, "place": "a.txt:3"}},
   {"name": "an answer to a comment", "message": "AnswerOrder", "breaks": [], "value": {"repository": {"owner": "a", "name": "b"}, "number": 1, "comment": "IC_1", "thread": null, "url": "https://github.com/a/b/pull/1", "text": null}},
-  {"name": "a thread to open again", "message": "ThreadOrder", "breaks": [], "value": {"thread": "PRRT_1", "resolved": false}}
+  {"name": "a thread to open again", "message": "ThreadOrder", "breaks": [], "value": {"thread": "PRRT_1", "resolved": false}},
+  {"name": "the mark of a sign-in", "message": "SignInMark", "breaks": [], "value": {"mark": "2027-01-01T09:30:00Z"}},
+  {"name": "no mark of a sign-in", "message": "SignInMark", "breaks": [], "value": {"mark": null}},
+  {"name": "a mark that is left out", "message": "SignInMark", "breaks": ["required"], "value": {}}
 ]

@@ -243,6 +243,7 @@ TABLE = Table(
     without_a_port={
         "executor.echo": "Only tests ask for it",
         "container.start": "ExecutionNodePort.start_container creates and starts in one call",
+        "node.read_sign_in_mark": "app/sign_ins.py opens the file itself",
         "project.set_folder": "The adapters get the folder with each call",
         "secrets.find_in_branch": "It joins added_by_branch and find, so the texts do not travel",
     },
