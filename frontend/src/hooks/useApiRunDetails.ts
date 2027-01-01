@@ -30,6 +30,8 @@ async function readRun(signal: AbortSignal, runId: string): Promise<Loaded> {
   return { phase: 'found', run, steps };
 }
 
+const isRefusal = (error: unknown) => error instanceof ApiError && error.status < 500;
+
 const NO_SUCH_RUN = [404, 422];
 
 async function loadRun(signal: AbortSignal, runId: string): Promise<Loaded> {
@@ -56,7 +58,18 @@ export function useApiRunDetails(runId: string | null, shown = true): RunDetails
   const { thenRefresh, answer } = useThenRefresh(refresh);
   const approve = useCallback((id: string, sessionId: string) => thenRefresh(() => api.approve(id, sessionId)), [thenRefresh]);
 
-  const cancel = useCallback((id: string) => thenRefresh(() => api.cancelRun(id)), [thenRefresh]);
+  const cancel = useCallback(
+    async (id: string) => {
+      try {
+        await thenRefresh(() => api.cancelRun(id));
+        return 'cancelled';
+      } catch (error) {
+        if (isRefusal(error)) throw error;
+        return 'unconfirmed';
+      }
+    },
+    [thenRefresh],
+  );
 
   return { load: loadOf(data, problem), approve, answer, cancel };
 }

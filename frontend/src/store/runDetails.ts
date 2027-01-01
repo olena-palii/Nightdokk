@@ -7,10 +7,12 @@ export type RunDetailsLoad =
   | { phase: 'failed'; message: string }
   | { phase: 'found'; run: RunDetail; steps: readonly RunStep[]; offline: boolean };
 
+export type CancelOutcome = 'cancelled' | 'unconfirmed';
+
 export interface RunDetailsStore {
   load: RunDetailsLoad;
   approve: (runId: string, sessionId: string) => Promise<void>;
-  cancel: (runId: string) => Promise<void>;
+  cancel: (runId: string) => Promise<CancelOutcome>;
   answer: (sessionId: string, question: number, text: string) => Promise<void>;
 }
 

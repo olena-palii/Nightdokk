@@ -11,15 +11,16 @@ function lookOfStep({ reason }: RunStep, state: RunStep['state']) {
   return reason?.kind === 'usage_limit' && state !== 'cancelled' ? quotaLook : lookOf(STEP_STATE[state], STATE_LABEL[state]);
 }
 
+const endOf = ({ reason, finished_at }: RunDetail) => (reason?.kind === 'cancelling' ? null : finished_at);
 const endedState = (run: RunDetail, step: RunStep): RunStep['state'] =>
-  run.finished_at !== null && step.finished_at === null ? 'cancelled' : step.state;
+  endOf(run) !== null && step.finished_at === null ? 'cancelled' : step.state;
 
 function StepFacts({ step }: { step: RunStep }) {
   return <span>{[step.agent, ...step.models].join(' · ')}</span>;
 }
 
 function chartStep(run: RunDetail, step: RunStep, now: number): ChartStep {
-  const time = stepTime(run, step, now);
+  const time = stepTime({ ...run, finished_at: endOf(run) }, step, now);
   const tokens = tokensOf(step);
   const state = endedState(run, step);
   return {

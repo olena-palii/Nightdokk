@@ -6,11 +6,12 @@ export interface CancelRunDialogProps {
   text: string;
   problem?: string | null;
   busy?: boolean;
+  canKeep?: boolean;
   onCancel: () => void;
   onClose: () => void;
 }
 
-export function CancelRunDialog({ open, title, text, problem, busy = false, onCancel, onClose }: CancelRunDialogProps) {
+export function CancelRunDialog({ open, title, text, problem, busy = false, canKeep = true, onCancel, onClose }: CancelRunDialogProps) {
   return (
     <Dialog
       open={open}
@@ -18,7 +19,7 @@ export function CancelRunDialog({ open, title, text, problem, busy = false, onCa
       onClose={onClose}
       footer={
         <>
-          <Button variant="ghost" disabled={busy} onClick={onClose}>
+          <Button variant="ghost" disabled={busy || !canKeep} onClick={onClose}>
             Keep run
           </Button>
           <Button variant="secondary" disabled={busy} onClick={onCancel}>
