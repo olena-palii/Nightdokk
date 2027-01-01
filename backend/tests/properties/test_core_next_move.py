@@ -71,7 +71,7 @@ WORK = st.builds(
     may_still_run=st.booleans(),
     fetch=st.sampled_from([None, DONE, BROKEN, REFUSED]),
     has_conversation=st.booleans(),
-    lost_remark=st.sampled_from([None, LOST]),
+    lost_remark=st.sampled_from([None, LOST, MentionRefused("an older report")]),
 )
 FACTS = st.builds(
     MoveFacts,
@@ -143,7 +143,12 @@ def test_work_goes_on_only_for_a_reason_and_within_the_limit(facts: MoveFacts) -
     assert facts.profile_error is None
     if isinstance(move, StartNewAgent) and not move.is_return:
         refused = MentionRefused(REFUSED.report) if facts.work.fetch == REFUSED else None
-        assert (move.reason, move.refused_since) == (facts.work.lost_remark, refused)
+        was_mention = isinstance(facts.work.lost_remark, MentionRefused)
+        assert move.is_settled == (was_mention and refused is None)
+        if was_mention and refused is not None:
+            assert (move.reason, move.refused_since) == (refused, None)
+        else:
+            assert (move.reason, move.refused_since) == (facts.work.lost_remark, refused)
         return
     assert facts.work.state == SessionState.COMPLETED
     assert facts.returns < MAX_RETURNS

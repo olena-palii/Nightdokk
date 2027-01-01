@@ -3,7 +3,6 @@ import type { ManagerProfile, PageSkill, RunAdvice } from "@/domain/managers";
 export const DEFAULT_MANAGER_PROFILE = "Feature lead";
 
 const PAGE_SKILLS: readonly PageSkill[] = [
-  { page: "Inbox", skill: "inbox-triage", help: "Finds the items of its direction and suggests tasks" },
   { page: "Boards", skill: "task-planning", help: "Splits work into tasks and dependencies" },
   { page: "Agents", skill: "run-follow-up", help: "Reads runs, answers them or sends them back" },
   { page: "Issues", skill: "issue-patterns", help: "Finds problems that come back" },
@@ -34,7 +33,7 @@ export const MANAGER_PROFILES: readonly ManagerProfile[] = [
     agent: "docs-keeper", skills: ["repo-search", "manager-records"], routingSkill: "run-routing",
     actions: [{ what: "Start a run that fixes the docs", rule: "itself" }],
     wakes: "A pull request merges, and every Friday",
-    opensOn: [],
+    opensOn: ["Notes"],
     pageSkills: onPages("Agents", "Notes"),
   },
   {

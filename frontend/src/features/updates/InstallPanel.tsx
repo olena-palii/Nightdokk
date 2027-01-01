@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { formatAgo } from '@/domain/format';
-import { canStart, installationStep, isSilentForLong } from '@/domain/installation';
+import { canStart, installationStep } from '@/domain/installation';
 import { minutesSince } from '@/domain/remoteAccess';
 import { versionNote, type RunningVersion } from '@/domain/updates';
 import { useInstallationStore, useIsUpdating } from '@/store/installation';
@@ -57,23 +57,12 @@ function UpdateButton() {
   );
 }
 
-function LongSilence({ since }: { since: number }) {
-  const now = useNow();
-  if (!isSilentForLong(since, now)) return null;
-  return (
-    <Problem>
-      Nightdokk has not answered for more than 5 minutes. Look at its terminal on the computer. If it does not run there, start it with npm
-      start.
-    </Problem>
-  );
-}
-
 function InstallationProblem() {
-  const { installation, starting } = useInstallationStore();
-  if (installation.status === 'restarting') return <LongSilence since={installation.since} />;
+  const { installation, lastRead, starting } = useInstallationStore();
   if (installation.status === 'unavailable') return <Problem>The state of the update is unavailable: {installation.reason}</Problem>;
-  if (installation.status === 'loading' || starting) return null;
-  const { phase, problem, blocked } = installation.value;
+  const known = installation.status === 'ready' ? installation.value : lastRead;
+  if (known === null || installation.status === 'restarting' || starting) return null;
+  const { phase, problem, blocked } = known;
   const reason = problem ?? 'The reason is unknown.';
   return (
     <>

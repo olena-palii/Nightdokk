@@ -60,7 +60,7 @@ test.describe('Notes book on a landscape tablet', () => {
     expect(await page.locator('.workspace-body').evaluate((element) => element.getBoundingClientRect().bottom)).toBe(
       tabletLandscape.height,
     );
-    const manager = page.getByRole('button', { name: 'Open Statement import · Manager' });
+    const manager = page.getByRole('button', { name: 'Open Documentation · Manager' });
     await expect(manager).toBeVisible();
     await expect(page.getByRole('article').getByRole('heading', { level: 2 })).toHaveText(title ?? '');
     expect(await leaf.evaluate((element) => element.scrollTop)).toBe(scrolled);
@@ -107,7 +107,7 @@ for (const { width, height } of [laptop, tabletPortrait, phone]) {
   test(`the manager button floats at the bottom right in reading mode at ${String(width)}x${String(height)}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto(OPEN_LONG_NOTE);
-    const manager = page.getByRole('button', { name: 'Open Statement import · Manager' });
+    const manager = page.getByRole('button', { name: 'Open Documentation · Manager' });
     const inFooter = await manager.boundingBox();
     await page.getByRole('button', { name: 'Expand' }).last().click();
     await expect(page.getByRole('banner')).toBeHidden();
@@ -123,8 +123,8 @@ for (const { width, height } of [laptop, tabletPortrait, phone]) {
       if (box) expect(box.y + box.height).toBeLessThanOrEqual(floating.y);
     }
     await manager.click();
-    await expect(page.getByRole('dialog', { name: 'Statement import · Manager' })).toBeVisible();
-    await page.getByRole('button', { name: 'Close Statement import · Manager' }).click();
+    await expect(page.getByRole('dialog', { name: 'Documentation · Manager' })).toBeVisible();
+    await page.getByRole('button', { name: 'Close Documentation · Manager' }).click();
     await page.getByRole('button', { name: 'Collapse' }).last().click();
     await expect(page.getByRole('group', { name: 'Provider limits' })).toBeVisible();
     expect(await manager.boundingBox()).toEqual(inFooter);

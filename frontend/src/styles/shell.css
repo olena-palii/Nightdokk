@@ -69,32 +69,6 @@
   gap: var(--space-2);
   padding-inline-start: var(--space-6);
 }
-.mast-inbox {
-  position: relative;
-  width: clamp(12rem, 20vw, 18rem);
-}
-.mast-inbox input:not([type='file']) {
-  width: 100%;
-  height: var(--control-height);
-  text-overflow: ellipsis;
-}
-.mast-inbox [role='alert'] {
-  background: var(--color-surface);
-  padding: var(--space-1);
-}
-.post-button {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 2.25rem;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  color: var(--token-accent-text);
-}
-.post-button:disabled {
-  cursor: default;
-  color: var(--color-text-secondary);
-}
 .mast-button,
 .focus-toggle {
   display: inline-flex;
@@ -382,6 +356,12 @@
 .back-row > .focus-toggle {
   margin-block: calc(-1 * var(--space-1));
 }
+.shell-notice {
+  flex: none;
+}
+.shell-notice:not(:empty) {
+  padding: var(--space-2) var(--gutter);
+}
 .workspace-tools {
   display: flex;
   flex: none;
@@ -665,15 +645,6 @@
     justify-content: flex-end;
     min-width: 0;
     padding: 0;
-  }
-  .mast-inbox {
-    flex: 1;
-    min-width: 0;
-    width: auto;
-  }
-  .mast-inbox [role='alert'] {
-    inset-inline: 0 auto;
-    width: min(16rem, calc(100vw - 8rem));
   }
   .port-map {
     top: 100%;

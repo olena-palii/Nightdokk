@@ -3,7 +3,7 @@ import { laptop, monitor, phone, tabletPortrait } from './screens';
 import { pick } from './select';
 
 const PAGES = [
-  'Inbox',
+  'Home',
   'Designs',
   'Notes',
   'Agents',
@@ -24,7 +24,7 @@ const ONLY_ON_MAP = ['Agent setup', 'Manager setup', 'Settings'];
 for (const { width, height } of [monitor, laptop, tabletPortrait]) {
   test(`the sidebar shows every page at once at ${String(width)}px and opens each one`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await page.goto('/prototype.html#/inbox');
+    await page.goto('/prototype.html#/projects');
     const sidebar = page.getByRole('navigation', { name: 'Pages' });
     await expect(sidebar.getByRole('button')).toHaveCount(PAGES.length);
     for (const name of PAGES) {
@@ -39,8 +39,8 @@ for (const { width, height } of [monitor, laptop, tabletPortrait]) {
 
 test('on a phone the Map alone opens every page and shows the counts', async ({ page }) => {
   await page.setViewportSize(phone);
-  await page.goto('/prototype.html#/inbox');
-  await expect(page.getByRole('heading', { name: 'Inbox', level: 1 })).toBeVisible();
+  await page.goto('/prototype.html#/projects');
+  await expect(page.getByRole('heading', { name: 'Projects', level: 1 })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Pages' })).toHaveCount(0);
   const map = page.getByRole('navigation', { name: 'Main' });
   for (const name of [...PAGES, ...ONLY_ON_MAP]) {
@@ -55,7 +55,7 @@ test('on a phone the Map alone opens every page and shows the counts', async ({ 
 for (const screen of [laptop, phone]) {
   test(`a theme chosen in the Map at ${String(screen.width)}px keeps the Map open and stays after a reload`, async ({ page }) => {
     await page.setViewportSize(screen);
-    await page.goto('/prototype.html#/inbox');
+    await page.goto('/prototype.html#/projects');
     await page.getByRole('button', { name: 'Workspace map' }).click();
     const map = page.getByRole('navigation', { name: 'Main' });
     await pick(map.getByRole('combobox', { name: 'Theme' }), 'signal');

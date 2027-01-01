@@ -55,7 +55,6 @@ export const RUN_REPORT_SEEDS: Record<string, ReportSeed> = {
   'desk-7f3a': {  profile: DEFAULT_PROFILE, report: "I'm waiting for a permission in Claude Desktop before I touch the release notes script." },
   'term-91c2': {  profile: DEFAULT_PROFILE, report: 'The statement parser re-reads the file once per row. I explained it in the terminal.' },
   'desk-2c18': {  profile: DEFAULT_PROFILE, report: 'The settings export command has its new name. I updated its help text in Claude Desktop.' },
-  'mgr-inbox': {  profile: DEFAULT_PROFILE, report: "I'm triaging your inbox." },
   'mgr-boards': {  profile: DEFAULT_PROFILE, report: "I'm watching the boards." },
 };
 

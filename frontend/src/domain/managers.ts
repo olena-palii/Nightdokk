@@ -58,7 +58,7 @@ export interface ManagerAction {
   rule: ActionRule;
 }
 
-export type OwnPage = 'Prevention' | 'Experiments';
+export type OwnPage = 'Prevention' | 'Experiments' | 'Notes';
 
 export interface PageSkill {
   page: string;

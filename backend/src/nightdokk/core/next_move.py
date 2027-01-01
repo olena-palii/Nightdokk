@@ -76,6 +76,7 @@ class StartNewAgent:
     reason: ReturnReason
     is_return: bool
     refused_since: MentionRefused | None = None
+    is_settled: bool = False
 
 
 @dataclass(frozen=True)
@@ -149,7 +150,8 @@ def _after_work(facts: MoveFacts, work: WorkFacts) -> Move:
 
 def _replace_lost(remark: ReturnReason, fetch: BranchFetch) -> Move:
     if not isinstance(fetch, BranchFetchRefused):
-        return StartNewAgent(remark, is_return=False)
+        is_settled = isinstance(remark, MentionRefused)
+        return StartNewAgent(remark, is_return=False, is_settled=is_settled)
     refused = MentionRefused(fetch.report)
     if isinstance(remark, MentionRefused):
         return StartNewAgent(refused, is_return=False)

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { api } from '@/api/client';
+import { api, NoAnswerError } from '@/api/client';
 import { isSameOrUnknown } from '@/domain/updates';
 import type { UpdatesStore } from '@/store/updates';
 import { useLiveData } from './useLiveData';
@@ -10,7 +10,7 @@ type Version = UpdatesStore['version'];
 type RunningVersion = Extract<Version, { status: 'ready' }>['value'];
 
 function versionOf(data: RunningVersion | null, problem: unknown): Version {
-  if (problem !== null)
+  if (problem !== null && !(problem instanceof NoAnswerError))
     return { status: 'unavailable', reason: problem instanceof Error ? problem.message : 'The version could not be loaded.' };
   return data === null ? { status: 'loading' } : { status: 'ready', value: data };
 }
