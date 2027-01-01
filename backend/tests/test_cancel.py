@@ -35,6 +35,7 @@ from support import (
     CancelDuringLaunch,
     Lifecycle,
     after_a_restart,
+    after_the_last_look,
     before_waiting,
     cancel_now,
     log_readers,
@@ -268,9 +269,11 @@ def test_a_cancel_is_answered_at_once_while_the_container_starts(
     start = execution.start_container
     answered: list[Session] = []
 
-    def cancel_too_early(spec: ContainerSpec) -> str:
+    def cancel() -> None:
         answered.append(service.cancel(session.id))
-        return start(spec)
+
+    def cancel_too_early(spec: ContainerSpec) -> str:
+        return start(after_the_last_look(spec, cancel))
 
     monkeypatch.setattr(execution, "start_container", cancel_too_early)
     assert service.start(session, "hello").cancelling
@@ -279,6 +282,26 @@ def test_a_cancel_is_answered_at_once_while_the_container_starts(
     run_jobs(service)
     assert service.get_session(session.id).state is SessionState.CANCELLED
     assert execution.stopped == ["1"]
+
+
+@pytest.mark.parametrize("launch", [_first_start, _reply, _limit_resume])
+def test_a_cancel_before_the_last_look_starts_no_agent(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, launch: Launch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    _prepare(lifecycle, launch)
+    before = len(execution.launched)
+    start = execution.start_container
+
+    def cancel_first(spec: ContainerSpec) -> str:
+        service.cancel(session.id)
+        return start(spec)
+
+    monkeypatch.setattr(execution, "start_container", cancel_first)
+    launch(lifecycle)
+    run_jobs(service)
+    assert service.get_session(session.id).state is SessionState.CANCELLED
+    assert len(execution.launched) == before
 
 
 def _network_reports(service: SessionService, session: Session) -> int:
