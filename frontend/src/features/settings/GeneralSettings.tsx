@@ -1,4 +1,4 @@
-import { useId, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Button, Switch, TitledPanel, useSaveNotice, type SavedChange } from '@/ui';
 import { AppearancePicker } from '@/features/appearance/AppearancePicker';
 import { DesignPicker } from '@/features/appearance/DesignPicker';
@@ -56,9 +56,10 @@ function useSaving() {
 }
 
 function BackupsGroup() {
-  const { autoBackup, failure, setAutoBackup } = useBackupsStore();
+  const { autoBackup, failure, setAutoBackup, watch } = useBackupsStore();
   const { saving, save, problem } = useSaving();
   const hintId = useId();
+  useEffect(watch, [watch]);
 
   return (
     <SettingsGroup title="Backups">

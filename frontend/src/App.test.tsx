@@ -134,6 +134,17 @@ describe('the product Settings page', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('The last backup failed: The copy did not pass the check');
   });
 
+  it('shows a backup that fails while the Settings page is open', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await openSettings();
+    await screen.findByRole('switch', { name: 'Daily backups' });
+    settings['/api/settings/backup'] = { auto_backup: true, failure: 'No space left' };
+
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The last backup failed: No space left');
+  });
+
   it('shows the running version in the map and opens the missing commits from there', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     render(<App />);

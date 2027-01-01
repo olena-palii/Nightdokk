@@ -1,9 +1,11 @@
+import logging
 import re
 import shutil
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Lock
 
 from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.session_host import SessionHost
@@ -13,6 +15,7 @@ from nightdokk.core.ports import BackupFailedError, RetentionRepositoryPort
 _DAILY = re.compile(r"daily-(\d{4}-\d{2}-\d{2})\.db")
 _WEEKLY = re.compile(r"weekly-\d{4}-W\d{2}\.db")
 _WORKSPACE_TTL = timedelta(days=7)
+_logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -38,7 +41,7 @@ def read_daily_backups(backups: Path) -> DailyBackups:
 def _has_backups(backups: Path) -> bool:
     try:
         names = [path.name for path in backups.iterdir()]
-    except OSError:
+    except FileNotFoundError:
         return False
     return any(_DAILY.fullmatch(name) or _WEEKLY.fullmatch(name) for name in names)
 
@@ -70,6 +73,7 @@ class RetentionService:
         self._artifacts = host.storage.artifacts
         self._backups = policy.backups
         self._artifact_ttl = policy.artifact_ttl
+        self._switch = Lock()
 
     def run(self) -> None:
         now = self._clock.now().astimezone(UTC)
@@ -80,8 +84,10 @@ class RetentionService:
         for session in self._repository.expired_sessions(max(workspace_cutoff, artifact_cutoff)):
             self._prune(session, workspace_cutoff, artifact_cutoff)
 
-        if self._repository.auto_backup():
-            self._back_up(now)
+        with self._switch:
+            self._decide()
+            if self._repository.auto_backup():
+                self._back_up(now)
 
     def auto_backup(self) -> bool:
         return bool(self._repository.auto_backup())
@@ -90,10 +96,26 @@ class RetentionService:
         return self._repository.backup_failure()
 
     def decide_auto_backup(self) -> None:
-        if self._repository.auto_backup() is None:
-            self._repository.set_auto_backup(not _has_backups(self._backups))
+        with self._switch:
+            self._decide()
 
     def set_auto_backup(self, enabled: bool) -> None:
+        with self._switch:
+            self._change(enabled)
+
+    def _decide(self) -> None:
+        if self._repository.auto_backup() is not None:
+            return
+        try:
+            switched_off = _has_backups(self._backups)
+        except OSError as exc:
+            _logger.exception("It is not known yet whether daily backups were switched off")
+            self._repository.set_backup_failure(f"The backup folder could not be read: {exc}")
+            return
+        self._repository.set_backup_failure(None)
+        self._repository.set_auto_backup(not switched_off)
+
+    def _change(self, enabled: bool) -> None:
         if not enabled:
             self._repository.set_backup_failure(None)
         else:
