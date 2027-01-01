@@ -18,6 +18,14 @@ WITH saved AS (
            julianday(recorded_at) AS recorded
     FROM token_usage
     WHERE input_tokens + output_tokens + cache_read_tokens + cache_write_tokens > 0
+      AND NOT EXISTS (
+          SELECT 1 FROM events AS reply
+          WHERE token_usage.provider = 'claude'
+            AND reply.session_id = token_usage.session_id
+            AND reply.kind = 'user_reply'
+            AND json_extract(reply.payload_json, '$.text') IN ('/clear', '/reset', '/new')
+            AND julianday(reply.created_at) >= julianday(token_usage.recorded_at)
+      )
 ),
 latest AS (
     SELECT session_id, MAX(recorded) AS recorded FROM saved GROUP BY 1

@@ -170,3 +170,39 @@ def test_a_conversation_saved_before_the_update_goes_on_from_its_latest_report(
         )
     )
     assert _recorded(database, session) == 500 + 70 + 1000 + 250 + 100 + (300 + 180) - (250 + 100)
+
+
+def test_figures_saved_before_a_cleared_conversation_are_not_carried_into_the_new_one(
+    stored_session: tuple[Database, Session],
+) -> None:
+    database, session = stored_session
+    (migration,) = [
+        path for path in migration_files(migration_directories()) if "usage_totals" in path.name
+    ]
+    with database.write() as conn:
+        conn.execute("DROP TABLE usage_totals")
+        conn.execute("UPDATE sessions SET provider_session_id = 'c2'")
+        conn.execute(
+            "INSERT INTO token_usage (session_id, provider, model, input_tokens, recorded_at) "
+            "VALUES (?, 'claude', 'opus', 1000, '2026-12-01T00:00:00+00:00')",
+            (str(session.id),),
+        )
+        conn.execute(
+            "INSERT INTO events (session_id, kind, payload_json, created_at) "
+            "VALUES (?, 'user_reply', ?, '2026-12-02T00:00:00+00:00')",
+            (str(session.id), '{"text":"/clear","files":[]}'),
+        )
+    with database.connect() as conn:
+        conn.executescript(migration.read_text(encoding="utf-8"))
+    SqliteTokenUsageRepository(database).record_usage(
+        UsageRecord(
+            session.id,
+            "claude",
+            "default",
+            "opus",
+            TokenCounts(100, 0),
+            session.created_at,
+            ("c2", "opus"),
+        )
+    )
+    assert _recorded(database, session) == 1000 + 100
