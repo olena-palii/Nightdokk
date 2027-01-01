@@ -52,7 +52,7 @@ describe('AgentsManagerBot', () => {
     expect(screen.getByText(/Two parser tests failed on empty rows/)).toBeInTheDocument();
 
     askSuggested('Ready to merge?');
-    expect(screen.getByText(/Nothing blocks PR #218.*Merging is your decision/)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing blocks PR #218.*To merge it yourself/)).toBeInTheDocument();
 
     ask('request changes: Name the column in the error');
     expect(screen.getByText(/Sent run-103 back to Implement/)).toBeInTheDocument();

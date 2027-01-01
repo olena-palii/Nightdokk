@@ -122,7 +122,8 @@ export function pipelineTrack(run: Run) {
   const current = RUN_STAGES.indexOf(flowStage(run));
   return RUN_STAGES.map((id, index) => {
     const returns = run.loops.filter((loop) => loopGate(loop) === id).length;
-    const base = { id, ...RUN_STAGE_LABELS[id], attempt: 1, returns };
+    const labels = id === 'review' && run.verdict?.decision === 'approved' ? MANAGER_STAGE_LABEL : RUN_STAGE_LABELS[id];
+    const base = { id, ...labels, attempt: 1, returns };
     if (index > current || isBeforeWork(run)) return { ...base, state: 'not_started' as const };
     if (index === current) return { ...base, ...currentStage(run), attempt: id === 'review' ? 1 : loopsThrough(run, run.stage).length + 1 };
     const skipped = stageIds.filter((step) => STEP_STAGE[step] === id).every((step) => run.skippedStages.includes(step));
@@ -130,10 +131,15 @@ export function pipelineTrack(run: Run) {
   });
 }
 export function loopGate(loop: StageLoop): RunStageId {
-  return loop.byOwner ? 'review' : STEP_STAGE[loop.from];
+  return loop.byOwner || loop.byManager ? 'review' : STEP_STAGE[loop.from];
+}
+export const MANAGER_STAGE_LABEL = { label: 'Manager', shortLabel: 'Manager' };
+
+export function gateLabel(loop: StageLoop): string {
+  return (loop.byManager ? MANAGER_STAGE_LABEL : RUN_STAGE_LABELS[loopGate(loop)]).label;
 }
 export function returnReason(loop: StageLoop) {
-  return RUN_STAGE_LABELS[loopGate(loop)].label + ': ' + loop.reason;
+  return `${gateLabel(loop)}: ${loop.reason}`;
 }
 
 function activitySignal(run: Run) {

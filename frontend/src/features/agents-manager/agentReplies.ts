@@ -98,5 +98,5 @@ export function describeMerge(run: Run): string {
   if (reasons.length > 0) {
     return [`PR #${String(run.pr.number)} is not ready to merge:\n`, ...reasons.map((reason) => `- ${reason}`)].join('\n');
   }
-  return `Nothing blocks PR #${String(run.pr.number)}: ${String(run.pr.checks.passed)} checks passed and every criterion is met. Merging is your decision, use Approve & merge in the report.`;
+  return `Nothing blocks PR #${String(run.pr.number)}: ${String(run.pr.checks.passed)} checks passed and every criterion is met. To merge it yourself, use Approve & merge in the report.`;
 }

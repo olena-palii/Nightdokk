@@ -38,6 +38,7 @@ export interface StageLoop {
   reason: string;
   atMin: number;
   byOwner?: true;
+  byManager?: true;
   unmet?: PullRequestCondition;
 }
 
@@ -273,6 +274,12 @@ export interface RunReviewReport {
   blocks: readonly ReportBlock[];
 }
 
+export interface RunVerdict {
+  managerId: string;
+  decision: 'approved' | 'left';
+  reason: string;
+}
+
 export interface Run {
   id: string;
   archived?: true;
@@ -306,6 +313,7 @@ export interface Run {
   budget: RunBudget | null;
   proof: RunProof;
   pr: PullRequestSummary | null;
+  verdict?: RunVerdict | undefined;
   tags: string[];
   updatedMinAgo: number;
   elapsedSec: number;

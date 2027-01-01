@@ -248,7 +248,9 @@ describe('AgentsView', () => {
       </PrototypeStoreProvider>,
     );
     const merged = within(screen.getByRole('row', { name: /run-112/ }));
-    expect(merged.getByRole('cell', { name: 'Merged' })).toBeVisible();
+    expect(merged.getByRole('cell', { name: 'Approved by you' })).toBeVisible();
+    const byManager = within(screen.getByRole('row', { name: /run-096/ }));
+    expect(byManager.getByRole('cell', { name: 'Approved by Run reliability' })).toBeVisible();
     expect(merged.getByRole('cell', { name: '18:19' })).toBeVisible();
     const cancelled = within(screen.getByRole('row', { name: /run-120/ }));
     expect(cancelled.getByRole('img', { name: 'Cancelled' })).toBeVisible();
