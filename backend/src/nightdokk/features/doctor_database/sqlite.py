@@ -52,6 +52,5 @@ class SqliteDatabaseProbe:
         if pending := known - applied:
             return OutdatedDatabase(tuple(sorted(pending)))
         repository = SqliteRetentionRepository(Database(self._path))
-        return CurrentDatabase(
-            repository.auto_backup(), is_locked(self._path), repository.backup_failure()
-        )
+        auto_backup, failure = repository.backup_state()
+        return CurrentDatabase(auto_backup, is_locked(self._path), failure)

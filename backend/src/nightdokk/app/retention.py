@@ -78,11 +78,8 @@ class RetentionService:
             if self._repository.auto_backup():
                 self._back_up(now)
 
-    def auto_backup(self) -> bool:
-        return self._repository.auto_backup()
-
-    def backup_failure(self) -> str | None:
-        return self._repository.backup_failure()
+    def backup_state(self) -> tuple[bool, str | None]:
+        return self._repository.backup_state()
 
     def set_auto_backup(self, enabled: bool) -> None:
         with self._switch:

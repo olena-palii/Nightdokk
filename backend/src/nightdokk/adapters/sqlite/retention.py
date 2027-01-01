@@ -18,6 +18,7 @@ _logger = logging.getLogger(__name__)
 class SqliteRetentionRepository:
     def __init__(self, database: Database) -> None:
         self._database = database
+        self._unsaved: tuple[str | None] | None = None
 
     def prune_events_before(self, cutoff: datetime) -> None:
         with self._database.write() as conn:
@@ -79,15 +80,22 @@ class SqliteRetentionRepository:
                 "UPDATE settings SET auto_backup = ?, backup_failure = NULL WHERE id = 1",
                 (int(enabled),),
             )
+        self._unsaved = None
 
-    def backup_failure(self) -> str | None:
+    def backup_state(self) -> tuple[bool, str | None]:
         with self._database.connect() as conn:
-            row = conn.execute("SELECT backup_failure FROM settings WHERE id = 1").fetchone()
-        return row["backup_failure"]
+            row = conn.execute(
+                "SELECT auto_backup, backup_failure FROM settings WHERE id = 1"
+            ).fetchone()
+        failure = row["backup_failure"] if self._unsaved is None else self._unsaved[0]
+        return bool(row["auto_backup"]), failure
 
     def set_backup_failure(self, failure: str | None) -> None:
         try:
             with self._database.write() as conn:
                 conn.execute("UPDATE settings SET backup_failure = ? WHERE id = 1", (failure,))
         except sqlite3.Error:
+            self._unsaved = (failure,)
             _logger.exception("The result of the backup could not be saved")
+        else:
+            self._unsaved = None

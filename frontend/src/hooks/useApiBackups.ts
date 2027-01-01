@@ -25,6 +25,7 @@ export function useApiBackups(): BackupsStore {
   );
 
   const watch = useCallback(() => {
+    setBackups({ status: 'loading' });
     const fresh = keepFresh({
       read: loadBackups,
       everyMs: READ_AGAIN_MS,

@@ -1,6 +1,6 @@
 import shutil
 import sqlite3
-from contextlib import closing
+from contextlib import AbstractContextManager, closing
 from datetime import timedelta
 from pathlib import Path
 from threading import Event, Thread
@@ -220,3 +220,42 @@ def test_a_switch_off_that_cannot_be_saved_keeps_the_failure_shown(
         client.put("/api/settings/backup", json={"auto_backup": False})
 
     assert client.get("/api/settings/backup").json()["failure"] is not None
+
+
+def _read_only(database: Database) -> AbstractContextManager[sqlite3.Connection]:
+    raise sqlite3.OperationalError("database or disk is full")
+
+
+def test_a_failure_that_cannot_be_saved_is_still_shown_until_a_copy_succeeds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = _client(tmp_path)
+    client.put("/api/settings/backup", json={"auto_backup": False})
+    (tmp_path / "backups").write_text("not a folder")
+
+    with monkeypatch.context() as full:
+        full.setattr(Database, "write", _read_only)
+        assert _turn_on(client)[0] == 503
+        shown = client.get("/api/settings/backup").json()["failure"]
+
+    assert "could not be written" in shown
+    (tmp_path / "backups").unlink()
+    assert _turn_on(client)[0] == 200
+    assert client.get("/api/settings/backup").json() == {"auto_backup": True, "failure": None}
+
+
+def test_the_switch_and_the_failure_are_read_at_one_moment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = _client(tmp_path)
+    connect = Database.connect
+    opened: list[None] = []
+
+    def counted(database: Database) -> AbstractContextManager[sqlite3.Connection]:
+        opened.append(None)
+        return connect(database)
+
+    monkeypatch.setattr(Database, "connect", counted)
+    client.get("/api/settings/backup")
+
+    assert len(opened) == 1
