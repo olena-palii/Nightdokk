@@ -18,6 +18,7 @@ BROKEN_WITHOUT = {
         "no line of a log that was read to its end is missing",
     ),
     Protection.FLUSHED: (LONG_LOG, LINE_LOST),
+    Protection.FLUSHED_WHEN_OPENED: (LONG_LOG, LINE_LOST),
     Protection.OPENED_AGAIN: (LONG_LOG, HALF_A_LINE),
     Protection.LINES_BY_REQUEST: (LONG_LOG, WRITTEN_TWICE),
     Protection.TAKES_TURNS: (ARCHIVED, AFTER_THE_ARCHIVE),
