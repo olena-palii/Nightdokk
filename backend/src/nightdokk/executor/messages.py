@@ -279,6 +279,16 @@ class BranchHead(Message):
     head: Commit
 
 
+class FoundSecret(Message):
+    rule: str
+    where: str
+
+
+class SecretReport(Message):
+    head: Commit = Field(description="The commit that was searched")
+    secrets: tuple[FoundSecret, ...]
+
+
 class WorkspaceId(Message):
     workspace: Place
 
@@ -446,8 +456,10 @@ METHODS: tuple[Method[Any, Any], ...] = (
         "git.added_by_branch",
         WorkspaceBranch,
         BranchHead,
-        sends="Two lines for each text: where it is, then the text",
+        sends="Three lines for each text: where it is, its path or nothing, then the text",
     ),
+    Method("secrets.check", Nothing, Availability),
+    Method("secrets.find_in_branch", WorkspaceBranch, SecretReport),
     Method("git.remote_url", ProjectId, RemoteUrl),
     Method("git.manifest_names", ProjectId, FileNames),
     Method("git.push", BranchPushOrder, PushAnswer),

@@ -138,6 +138,10 @@ export interface components {
     FolderPath: {
       path: string;
     };
+    FoundSecret: {
+      rule: string;
+      where: string;
+    };
     FreeSpace: {
       free_bytes: number;
     };
@@ -295,6 +299,14 @@ export interface components {
       'git.added_by_branch': {
         params: components['schemas']['WorkspaceBranch'];
         result: components['schemas']['BranchHead'];
+      };
+      'secrets.check': {
+        params: components['schemas']['Nothing'];
+        result: components['schemas']['Availability'];
+      };
+      'secrets.find_in_branch': {
+        params: components['schemas']['WorkspaceBranch'];
+        result: components['schemas']['SecretReport'];
       };
       'git.remote_url': {
         params: components['schemas']['ProjectId'];
@@ -459,6 +471,10 @@ export interface components {
       result: {
         [key: string]: unknown;
       };
+    };
+    SecretReport: {
+      head: string;
+      secrets: components['schemas']['FoundSecret'][];
     };
     SessionId: {
       session: string;

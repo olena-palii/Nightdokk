@@ -310,6 +310,13 @@
       "title": "FolderPath",
       "type": "object"
     },
+    "FoundSecret": {
+      "additionalProperties": false,
+      "properties": { "rule": { "title": "Rule", "type": "string" }, "where": { "title": "Where", "type": "string" } },
+      "required": ["rule", "where"],
+      "title": "FoundSecret",
+      "type": "object"
+    },
     "FreeSpace": {
       "additionalProperties": false,
       "properties": { "free_bytes": { "maximum": 9007199254740991, "minimum": 0, "title": "Free Bytes", "type": "integer" } },
@@ -602,7 +609,19 @@
           "properties": { "params": { "$ref": "#/$defs/WorkspaceBranch" }, "result": { "$ref": "#/$defs/BranchHead" } },
           "required": ["params", "result"],
           "additionalProperties": false,
-          "description": "Sends lines. Two lines for each text: where it is, then the text"
+          "description": "Sends lines. Three lines for each text: where it is, its path or nothing, then the text"
+        },
+        "secrets.check": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/Nothing" }, "result": { "$ref": "#/$defs/Availability" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "secrets.find_in_branch": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/WorkspaceBranch" }, "result": { "$ref": "#/$defs/SecretReport" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
         },
         "git.remote_url": {
           "type": "object",
@@ -751,6 +770,8 @@
         "git.clone_commit",
         "git.fetch_branch",
         "git.added_by_branch",
+        "secrets.check",
+        "secrets.find_in_branch",
         "git.remote_url",
         "git.manifest_names",
         "git.push",
@@ -952,6 +973,16 @@
       },
       "required": ["id", "result"],
       "title": "ResultMessage",
+      "type": "object"
+    },
+    "SecretReport": {
+      "additionalProperties": false,
+      "properties": {
+        "head": { "description": "The commit that was searched", "pattern": "^[0-9a-f]{40}$", "title": "Head", "type": "string" },
+        "secrets": { "items": { "$ref": "#/$defs/FoundSecret" }, "title": "Secrets", "type": "array" }
+      },
+      "required": ["head", "secrets"],
+      "title": "SecretReport",
       "type": "object"
     },
     "SessionId": {
