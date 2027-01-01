@@ -76,7 +76,7 @@ function renderStream(frames: string[]) {
   render(createElement(EventList));
   act(() => {
     for (const data of frames) source.dispatchEvent(new MessageEvent('message', { data }));
-    vi.runAllTimers();
+    vi.advanceTimersByTime(1_000);
   });
   vi.useRealTimers();
   const texts = (name: string) =>

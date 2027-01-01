@@ -17,7 +17,7 @@ It runs on one machine for one user. The API listens on `127.0.0.1` and has no s
 
 ## 2. System
 
-- **Web UI** — React, TypeScript, Vite, and Tailwind. Talks to the Control Plane over HTTP/JSON, with live session events over SSE.
+- **Web UI** — React, TypeScript, Vite, and Tailwind. Talks to the Control Plane over HTTP/JSON, with live session events over SSE. While there is nothing to send, that stream gives a sign of life every 15 seconds, and a page that hears nothing for 45 seconds connects again and reads the events from the start, so a connection that died silently does not leave an old log on the screen.
 - **Control Plane** — a FastAPI process that starts sessions, reads their output, and keeps their state. A background thread ticks every second to resume limited sessions, fetch finished branches, advance workflows, and run the daily cleanup.
 - **SQLite** — all state. Session folders and artifacts are stored next to the database file.
 - **Session containers** — one rootless Podman container per session, running an agent CLI.
