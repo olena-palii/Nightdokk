@@ -3,7 +3,8 @@ import type { RunStep } from './types';
 
 export const loadResources = ['cpu', 'memoryGb'] as const;
 export type LoadResource = (typeof loadResources)[number];
-export type ContainerLoad = Record<LoadResource, number>;
+export type ContainerCeiling = Record<LoadResource, number>;
+export type ContainerLoad = Record<LoadResource, number | null>;
 
 export interface StepLoad {
   stepId: string;
@@ -12,12 +13,12 @@ export interface StepLoad {
 }
 
 export interface LoadPeak {
-  value: number;
-  stepId: string;
+  value: number | null;
+  stepId: string | null;
 }
 
 export interface RunLoad {
-  ceiling: ContainerLoad;
+  ceiling: ContainerCeiling;
   current: (ContainerLoad & { stepId: string }) | null;
   peak: Record<LoadResource, LoadPeak>;
 }
@@ -26,12 +27,16 @@ const UNITS: Record<LoadResource, string> = { cpu: 'CPU', memoryGb: 'GB' };
 const NEAR_CEILING = 0.9;
 
 function peakOf(resource: LoadResource, steps: readonly StepLoad[]): LoadPeak {
-  return steps
-    .map(({ stepId, peak, current }) => ({ stepId, value: Math.max(peak[resource], current?.[resource] ?? 0) }))
-    .reduce((highest, next) => (next.value > highest.value ? next : highest));
+  let highest: LoadPeak = { value: null, stepId: null };
+  for (const { stepId, peak, current } of steps) {
+    for (const value of [peak[resource], current?.[resource] ?? null]) {
+      if (value !== null && (highest.value === null || value > highest.value)) highest = { value, stepId };
+    }
+  }
+  return highest;
 }
 
-export function summarizeLoad(ceiling: ContainerLoad, steps: readonly StepLoad[]): RunLoad | null {
+export function summarizeLoad(ceiling: ContainerCeiling, steps: readonly StepLoad[]): RunLoad | null {
   if (steps.length === 0) return null;
   const working = [...steps].reverse().find((step) => step.current);
   return {
@@ -54,7 +59,8 @@ export function usageTone(share: number): 'accent' | 'warn' | 'danger' {
   return share >= 65 ? 'warn' : 'accent';
 }
 
-export function formatLoad(resource: LoadResource, value: number, ceiling: ContainerLoad): string {
+export function formatLoad(resource: LoadResource, value: number | null, ceiling: ContainerCeiling): string {
+  if (value === null) return 'Not measured';
   return `${value.toFixed(1)} of ${String(ceiling[resource])} ${UNITS[resource]}`;
 }
 

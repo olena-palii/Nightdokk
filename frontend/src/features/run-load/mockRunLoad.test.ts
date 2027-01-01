@@ -27,7 +27,7 @@ describe('seed run load', () => {
       for (const resource of loadResources) {
         const { stepId, value } = load.peak[resource];
         expect(run.steps.find((step) => step.id === stepId)?.attempts).toBeGreaterThan(0);
-        expect(value).toBeLessThanOrEqual(CONTAINER_CEILING[resource]);
+        expect(value ?? Infinity).toBeLessThanOrEqual(CONTAINER_CEILING[resource]);
       }
     }
   });
@@ -39,6 +39,6 @@ describe('seed run load', () => {
   });
 
   it('has a seed run that peaked near the memory ceiling', () => {
-    expect(loads.filter(({ load }) => isNearCeiling(load.peak.memoryGb.value, CONTAINER_CEILING.memoryGb))).not.toEqual([]);
+    expect(loads.filter(({ load }) => isNearCeiling(load.peak.memoryGb.value ?? 0, CONTAINER_CEILING.memoryGb))).not.toEqual([]);
   });
 });
