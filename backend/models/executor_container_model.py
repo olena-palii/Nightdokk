@@ -321,7 +321,7 @@ class Model:
 
     def _after_clear(self, after: State, answer: Answer) -> State:
         if answer == "done" or not self.has(Protection.CLEARED_FIRST):
-            return after._replace(launch=Place("create"))
+            return after._replace(launch=Place("create"), attempt=after.attempt + 1)
         return after if answer == "lost" else _launch_over(after)
 
     def _looks(self, s: State) -> Iterator[Step]:
