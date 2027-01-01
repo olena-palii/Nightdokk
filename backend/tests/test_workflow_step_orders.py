@@ -167,6 +167,7 @@ def test_a_run_whose_profile_cannot_be_read_does_not_stop_the_others(
 ) -> None:
     execution = LoggingNode()
     execution.checked = False
+    execution.lines = ["done"]
     direct = start_direct_run(lifecycle[0], stored_session, execution, GATED_PIPELINE)
     unreadable = parse_orchestrator_data(safe_load(GATED_PIPELINE.replace("gated", "other", 1)))
     with pytest.MonkeyPatch.context() as patch, suppress(OSError):
