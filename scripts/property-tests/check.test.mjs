@@ -103,6 +103,15 @@ test('a constructor that decides something is logic, in the frontend and in the 
     'frontend/src/main.tsx': "import './domain/limit';\n",
     'frontend/src/domain/limit.ts': limit,
     'server/src/core/limit.ts': limit,
+    'server/src/core/store.ts':
+      'export class Store {\n  value: number;\n  constructor(value: number) {\n    this.value = value > 9 ? 9 : value;\n  }\n}\n',
+    'server/src/core/wrong.ts':
+      'export class Wrong extends Error {\n  constructor(id: string) {\n    super(`No run ${id.length > 9 ? "x" : id}`);\n  }\n}\n',
   };
-  assert.deepEqual(flagged(t, files), ['frontend/src/domain/limit.ts', 'server/src/core/limit.ts']);
+  assert.deepEqual(flagged(t, files), [
+    'frontend/src/domain/limit.ts',
+    'server/src/core/limit.ts',
+    'server/src/core/store.ts',
+    'server/src/core/wrong.ts',
+  ]);
 });
