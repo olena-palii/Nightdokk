@@ -213,13 +213,18 @@ def required_checks(rules: list[_Rule]) -> frozenset[str]:
 
 def _suite_results(commit: _Commit) -> list[CheckResult]:
     contexts = [] if commit.rollup is None else commit.rollup.contexts.nodes
-    suites = [each.suite for each in contexts if isinstance(each, _CheckRun)]
-    with_jobs = {suite.run.id for suite in suites if suite.run is not None}
+    explained = {
+        each.suite.run.id
+        for each in contexts
+        if isinstance(each, _CheckRun)
+        and each.suite.run is not None
+        and each.result().outcome in (CheckOutcome.FAILED, CheckOutcome.BROKEN)
+    }
     newest = {suite.run.workflow.id: suite for suite in commit.suites.nodes if suite.run}
     return [
-        CheckResult(name=suite.run.workflow.name, outcome=CheckOutcome.BROKEN)
+        CheckResult(name=suite.run.workflow.name, outcome=CheckOutcome.BROKEN, is_workflow=True)
         for suite in newest.values()
-        if suite.run and suite.conclusion in _BROKEN and suite.run.id not in with_jobs
+        if suite.run and suite.conclusion in _BROKEN and suite.run.id not in explained
     ]
 
 

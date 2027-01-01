@@ -121,7 +121,7 @@ def test_a_run_that_waits_for_the_user_gives_its_place_to_the_queue(
     assert _state(direct, waiting) == State.RUNNING
 
 
-def test_a_run_that_waits_for_its_checks_keeps_its_place(
+def test_a_run_that_waits_for_its_checks_gives_its_place_to_the_queue(
     started: tuple[DirectRun, LoggingNode, Database],
 ) -> None:
     direct, execution, _ = started
@@ -136,16 +136,16 @@ def test_a_run_that_waits_for_its_checks_keeps_its_place(
 
     assert _state(direct, direct.run.id) == State.RUNNING
     assert _sessions(direct, direct.run.id)[-1].state in TERMINAL_STATES
-    assert _state(direct, waiting) == State.QUEUED
+    assert _state(direct, waiting) == State.RUNNING
 
 
-def test_a_step_sent_back_to_work_keeps_its_place_and_the_queue_neither_jumps_nor_stalls(
+def test_a_step_sent_back_to_work_goes_over_the_limit_and_the_queue_neither_jumps_nor_stalls(
     started: tuple[DirectRun, LoggingNode, Database],
 ) -> None:
     direct, execution, database = started
     execution.checked = True
-    _fill(direct)
-    (waiting,) = _queue(direct)
+    working = _fill(direct)
+    started_early, waiting = _queue(direct, 2)
     workspace = execution.launched[0].workspace
     git(workspace, "commit", "--allow-empty", "-m", "broken")
     broken = git(workspace, "rev-parse", "HEAD")
@@ -158,6 +158,7 @@ def test_a_step_sent_back_to_work_keeps_its_place_and_the_queue_neither_jumps_no
 
     assert len(_sessions(direct, direct.run.id)) == 2
     assert _state(direct, direct.run.id) == State.RUNNING
+    assert _state(direct, started_early) == State.RUNNING
     assert _state(direct, waiting) == State.QUEUED
 
     git(execution.launched[-1].workspace, "commit", "--allow-empty", "-m", "fixed")
@@ -169,6 +170,11 @@ def test_a_step_sent_back_to_work_keeps_its_place_and_the_queue_neither_jumps_no
     direct.runner.tick()
 
     assert _state(direct, direct.run.id) == State.COMPLETED
+    assert _state(direct, waiting) == State.QUEUED
+
+    _finish(direct, execution, working[1])
+    direct.runner.tick()
+
     assert _state(direct, waiting) == State.RUNNING
 
 

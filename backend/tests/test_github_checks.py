@@ -1,10 +1,11 @@
 import json
+from datetime import timedelta
 
 import pytest
 
 from nightdokk.adapters.github import GitHubCli
 from nightdokk.adapters.host import Completed
-from nightdokk.core.pull_request_checks import PullRequestReading
+from nightdokk.core.pull_request_checks import PullRequestReading, judge
 from nightdokk.core.pull_requests import GitHubRepository, IsStopped, RemoteError, RemoteProblem
 
 HEAD = "a" * 40
@@ -174,6 +175,25 @@ def test_a_workflow_cancelled_before_its_first_job_is_a_broken_check() -> None:
     assert [check.name for check in found] == ["tests"]
     with_job = _suite("COMPLETED", "CANCELLED", "CI")
     assert len(_read(_answer(_job("CANCELLED"), suites=(with_job,))).checks) == 1
+
+
+def test_a_workflow_cancelled_after_a_job_passed_is_a_broken_check() -> None:
+    cancelled = _suite("COMPLETED", "CANCELLED", "CI")
+
+    found = _read(_answer(_job("SUCCESS"), suites=(cancelled,))).checks
+
+    assert [(check.name, check.outcome) for check in found] == [
+        ("tests", "passed"),
+        ("CI", "broken"),
+    ]
+
+
+def test_a_broken_workflow_does_not_count_as_the_required_check_of_its_name() -> None:
+    found = _read(_answer(suites=(_suite("COMPLETED", "STARTUP_FAILURE", "tests"),)))
+
+    judged = judge(found, HEAD, timedelta())
+
+    assert (judged.verdict, judged.checks) == ("waiting", ("tests",))
 
 
 def test_the_checks_that_the_project_requires_are_read() -> None:

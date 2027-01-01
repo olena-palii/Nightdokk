@@ -81,9 +81,30 @@ def test_a_run_starts_on_its_own_branch_with_the_task_as_data(
     assert session["branch_name"] == f"nightdokk/{run['id']}"
 
 
+class BusyNode(FakeExecutionNode):
+    def __init__(self) -> None:
+        super().__init__()
+        self.finish = Event()
+
+    def stream_logs(self, container_id: str) -> Iterator[str]:
+        self.finish.wait(20)
+        yield from super().stream_logs(container_id)
+
+
+@pytest.fixture
+def busy(tmp_path: Path, repo: Path) -> Iterator[tuple[TestClient, BusyNode]]:
+    node = BusyNode()
+    with _build(tmp_path, repo, node) as client:
+        try:
+            yield client, node
+        finally:
+            node.finish.set()
+
+
 def test_a_run_over_the_limit_is_accepted_and_waits_queued_without_a_container(
-    client: TestClient, execution: FakeExecutionNode
+    busy: tuple[TestClient, BusyNode],
 ) -> None:
+    client, execution = busy
     states = [client.post("/api/runs", json={"task": f"Task {n}"}) for n in range(4)]
 
     assert [response.status_code for response in states] == [201] * 4
