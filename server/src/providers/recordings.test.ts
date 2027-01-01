@@ -39,7 +39,7 @@ const ON_PURPOSE: readonly { readonly line: string; readonly reason: string; rea
   },
   {
     line: tokens('1000.0'),
-    reason: '1000.0 is accepted as a token count',
+    reason: '1000.0 is accepted as a whole number',
     result: [
       {
         kind: 'token_usage',
@@ -72,7 +72,7 @@ const ON_PURPOSE: readonly { readonly line: string; readonly reason: string; rea
   },
   {
     line: readAt('"1784000000"'),
-    reason: 'a time takes no seconds since 1970, and Claude prints ISO 8601',
+    reason: 'a reset time of the limits is not read as seconds since 1970 in a string',
     result: null,
   },
 ];

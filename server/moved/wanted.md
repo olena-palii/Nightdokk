@@ -4,7 +4,11 @@ The TypeScript server differs from the Python one in these points, and a review 
 
 ## Reading text and numbers
 
-- **`1000.0` as a token count** is accepted, Python refuses it. No agent prints it, and JavaScript cannot tell it from `1000`.
+- **A whole number written as `1000.0`** is accepted wherever a whole number is expected, such as a token count, a status, the number of turns or a reset time. Python refuses it. No agent prints it, and JavaScript cannot tell it from `1000`.
+- **JSON nested more than about 200 levels deep** is read. Python refuses it as `non_json`. No agent prints it.
+- **The names in `modelUsage` of Claude:** a name that is a whole number comes first, and `__proto__` is left out. No model has such a name.
+- **A `resetsAt` with more than about 300 digits** gives a warning with the plain shape of the line, without "with an impossible resetsAt", because JavaScript reads it as infinite.
+- **A reset time in the answer about Claude's limits** is read only as a date with a time and a zone. Python also takes seconds since 1970 in a string, a minus sign as U+2212, and a time that is outside the years 1 to 9999 in UTC. Claude prints none of them.
 - **Half of a surrogate pair** in JSON is accepted, for Python it is not JSON. `JSON.parse` takes it, and no agent prints it.
 - **A byte order mark before a line** of an agent gives a warning with the real shape of the line instead of `non_json`, because `trim()` removes the mark.
 - **The character `\x1c`** at the end of a line stays, because `trim()` does not remove it.
