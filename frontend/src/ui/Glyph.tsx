@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 
 const ICONS = {
-  knowledge: BookOpen,
+  notes: BookOpen,
   managers: BriefcaseBusiness,
   docs: Files,
   designs: FilePen,

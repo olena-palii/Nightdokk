@@ -2,29 +2,29 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { askSuggested } from '@/test/askSuggested';
 import { PrototypeStoreProvider } from '@/prototype/store';
-import { KnowledgeManagerBot } from './KnowledgeManagerBot';
+import { NotesManagerBot } from './NotesManagerBot';
 
 function renderBot(activeNoteId: string | null) {
   render(
     <PrototypeStoreProvider>
-      <KnowledgeManagerBot activeNoteId={activeNoteId} defaultOpen />
+      <NotesManagerBot activeNoteId={activeNoteId} defaultOpen />
     </PrototypeStoreProvider>,
   );
   return screen.getByRole('log', { name: 'Conversation' });
 }
 
-describe('KnowledgeManagerBot', () => {
+describe('NotesManagerBot', () => {
   it('keeps the conversation after you leave the page and come back', () => {
     const { rerender } = render(
       <PrototypeStoreProvider>
-        <KnowledgeManagerBot activeNoteId="note-3" defaultOpen />
+        <NotesManagerBot activeNoteId="note-3" defaultOpen />
       </PrototypeStoreProvider>,
     );
     askSuggested('Summarize');
     rerender(<PrototypeStoreProvider>{null}</PrototypeStoreProvider>);
     rerender(
       <PrototypeStoreProvider>
-        <KnowledgeManagerBot activeNoteId="note-3" defaultOpen />
+        <NotesManagerBot activeNoteId="note-3" defaultOpen />
       </PrototypeStoreProvider>,
     );
     expect(screen.getByRole('log', { name: 'Conversation' })).toHaveTextContent('Give the agent a measurable goal');

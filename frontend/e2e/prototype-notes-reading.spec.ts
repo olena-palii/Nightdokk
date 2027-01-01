@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { laptop, phone, tabletLandscape, tabletPortrait } from './screens';
 
-const OPEN_LONG_NOTE = '/prototype.html#/knowledge';
+const OPEN_LONG_NOTE = '/prototype.html#/notes';
 
 async function boxes(page: Page) {
   return {
@@ -20,7 +20,7 @@ async function scrollNote(page: Page, top: number) {
   return leaf;
 }
 
-test.describe('Knowledge book on a landscape tablet', () => {
+test.describe('Notes book on a landscape tablet', () => {
   test.use({ viewport: tabletLandscape });
 
   test('keeps the title row and the book still while the note scrolls, with two leaves of one height', async ({ page }) => {
@@ -53,7 +53,7 @@ test.describe('Knowledge book on a landscape tablet', () => {
     await expect(page.getByRole('button', { name: 'Collapse' })).toBeVisible();
     await expect(page.getByRole('banner')).toBeHidden();
     await expect(page.getByRole('navigation', { name: 'Pages' })).toBeHidden();
-    await expect(page.getByRole('heading', { level: 1, name: 'Knowledge' })).toBeHidden();
+    await expect(page.getByRole('heading', { level: 1, name: 'Notes' })).toBeHidden();
     await expect(page.getByRole('region', { name: 'Contents' })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Provider limits' })).toBeHidden();
     await expect(page.getByRole('button', { name: 'GrandCapital' })).toBeHidden();
@@ -96,7 +96,7 @@ test.describe('Knowledge book on a landscape tablet', () => {
       window.location.hash = '#/boards';
     });
     await page.evaluate(() => {
-      window.location.hash = '#/knowledge';
+      window.location.hash = '#/notes';
     });
     await expect(page.getByRole('button', { name: 'Expand' })).toBeVisible();
     await expect(page.getByRole('banner')).toBeVisible();
@@ -118,7 +118,7 @@ for (const { width, height } of [laptop, tabletPortrait, phone]) {
     expect(floating.height).toBe(inFooter.height);
     expect(floating.x + floating.width).toBe(inFooter.x + inFooter.width);
     expect(height - (floating.y + floating.height)).toBeLessThan(16);
-    for (const covered of [page.getByRole('group', { name: 'Note text' }), page.getByRole('navigation', { name: 'Knowledge contents' })]) {
+    for (const covered of [page.getByRole('group', { name: 'Note text' }), page.getByRole('navigation', { name: 'Notes contents' })]) {
       const box = (await covered.isVisible()) ? await covered.boundingBox() : null;
       if (box) expect(box.y + box.height).toBeLessThanOrEqual(floating.y);
     }
@@ -131,7 +131,7 @@ for (const { width, height } of [laptop, tabletPortrait, phone]) {
   });
 }
 
-test.describe('Knowledge book on a phone', () => {
+test.describe('Notes book on a phone', () => {
   test.use({ viewport: phone });
 
   for (const reading of [false, true]) {

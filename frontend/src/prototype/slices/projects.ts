@@ -55,7 +55,6 @@ function useProjectClones({ initialProjectClones, sequences, setProjects, setSel
               key: input.key,
               repoPath: projectPath(input.folder),
               worktreesRoot: `~/Projects/worktrees/${input.folder}`,
-              vaultFolder: `Projects/${input.folder}`,
               icon: 'Folder',
               paletteId: input.paletteId,
             },

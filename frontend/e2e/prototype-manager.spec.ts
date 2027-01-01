@@ -10,7 +10,7 @@ async function pageBox(page: Page) {
 for (const { width, height } of [laptop, phone]) {
   test(`the manager is a floating window that leaves the page alone at ${String(width)}x${String(height)}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await page.goto('/prototype.html#/knowledge');
+    await page.goto('/prototype.html#/notes');
     const before = await pageBox(page);
     await page.getByRole('button', OPEN).click();
     const win = page.getByRole('dialog', { name: 'Statement import · Manager' });
@@ -43,7 +43,7 @@ for (const { width, height } of [laptop, phone]) {
 
 test('the window resizes from its corner and keeps its size when closed and opened again', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/knowledge');
+  await page.goto('/prototype.html#/notes');
   await page.getByRole('button', OPEN).click();
   const win = page.getByRole('dialog', { name: 'Statement import · Manager' });
   const before = await win.boundingBox();
@@ -63,7 +63,7 @@ test('the window resizes from its corner and keeps its size when closed and open
 
 test('the left grip changes only the width of the window', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/knowledge');
+  await page.goto('/prototype.html#/notes');
   await page.getByRole('button', OPEN).click();
   const win = page.getByRole('dialog', { name: 'Statement import · Manager' });
   const before = await win.boundingBox();
@@ -79,7 +79,7 @@ test('the left grip changes only the width of the window', async ({ page }) => {
 
 test('in reading mode the window opens from the floating launcher', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/knowledge');
+  await page.goto('/prototype.html#/notes');
   await page.getByRole('button', { name: 'Expand' }).click();
   await expect(page.locator('.shift-mast')).toBeHidden();
   await page.getByRole('button', OPEN).click();
@@ -91,7 +91,7 @@ test('in reading mode the window opens from the floating launcher', async ({ pag
 
 test('on a phone the manager expands above the page title and can shrink again', async ({ page }) => {
   await page.setViewportSize(phone);
-  await page.goto('/prototype.html#/knowledge');
+  await page.goto('/prototype.html#/notes');
   await page.getByRole('button', OPEN).click();
   const win = page.getByRole('dialog', { name: 'Statement import · Manager' });
   const grip = win.getByRole('button', { name: 'Resize height of Statement import · Manager' });

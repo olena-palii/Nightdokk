@@ -15,7 +15,7 @@ import { IssuesView } from '@/features/issues/IssuesView';
 import { LoopLinksProvider, type LoopLinks } from '@/features/loop-links/loopLinks';
 import { experimentStartingToday } from '@/domain/experiment';
 import { agents } from '@/features/definition-link/definitions';
-import { KnowledgeView } from '@/features/knowledge/KnowledgeView';
+import { NotesView } from '@/features/notes/NotesView';
 import { StatisticsView } from '@/features/statistics/StatisticsView';
 import { ManagerFullView } from '@/features/manager-details/ManagerDetails';
 import { ManagerProfilesView } from '@/features/manager-profiles/ManagerProfilesView';
@@ -58,7 +58,7 @@ function openConversion(conversion: InboxConversion, navigate: Navigation['navig
       navigate({ page: 'boards', boardId: conversion.boardId });
       return;
     case 'note':
-      navigate({ page: 'knowledge', noteId: conversion.noteId });
+      navigate({ page: 'notes', noteId: conversion.noteId });
       return;
     case 'issue':
       navigate({ page: 'issues', tab: 'issues' });
@@ -285,8 +285,8 @@ function BoardTaskPage({ route, nav }: PageProps<'task'>) {
   return <TaskPage taskId={route.taskId} backLabel={routeLabel(nav.backRoute)} onBack={nav.goBack} onOpenRun={openTaskRun(nav)} />;
 }
 
-function KnowledgePage({ route, nav: { navigate, openRunById } }: PageProps<'knowledge'>) {
-  return <KnowledgeView noteId={route.noteId} onSelectNote={(noteId) => navigate({ page: 'knowledge', noteId })} onOpenRun={openRunById} />;
+function NotesPage({ route, nav: { navigate, openRunById } }: PageProps<'notes'>) {
+  return <NotesView noteId={route.noteId} onSelectNote={(noteId) => navigate({ page: 'notes', noteId })} onOpenRun={openRunById} />;
 }
 
 function DesignsPage({ route, nav: { navigate, backRoute, goBack } }: PageProps<'designs'>) {
@@ -359,7 +359,7 @@ const PAGES: { [P in Page]: (props: PageProps<P>) => ReactNode } = {
   statistics: StatisticsRoutePage,
   boards: BoardsPage,
   task: BoardTaskPage,
-  knowledge: KnowledgePage,
+  notes: NotesPage,
   designs: DesignsPage,
   experiments: ExperimentsPage,
   issues: IssuesPage,

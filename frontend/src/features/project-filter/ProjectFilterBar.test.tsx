@@ -16,7 +16,6 @@ describe('ProjectFilterBar', () =>
             repoPath: '/r1',
             worktreesRoot: '/w1',
             icon: 'Folder',
-            vaultFolder: 'v1',
             paletteId: null,
           },
           {
@@ -26,7 +25,6 @@ describe('ProjectFilterBar', () =>
             repoPath: '/r2',
             worktreesRoot: '/w2',
             icon: 'Folder',
-            vaultFolder: 'v2',
             paletteId: 'mist',
           },
         ]}

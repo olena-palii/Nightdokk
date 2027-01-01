@@ -67,7 +67,7 @@ function setupFamily(route: PrototypeRoute): NavGroup {
 function families(route: PrototypeRoute, counts: NavCounts): NavGroup[] {
   return [
     {
-      title: 'Knowledge',
+      title: 'Notes',
       items: [
         { page: 'inbox', label: 'Inbox', route: INBOX_ROUTE, active: route.page === 'attention', count: counts.inbox },
         {
@@ -78,7 +78,7 @@ function families(route: PrototypeRoute, counts: NavCounts): NavGroup[] {
           count: counts.designs,
           tone: 'attention',
         },
-        { page: 'knowledge', label: 'Knowledge', route: { page: 'knowledge', noteId: null }, active: route.page === 'knowledge' },
+        { page: 'notes', label: 'Notes', route: { page: 'notes', noteId: null }, active: route.page === 'notes' },
       ],
     },
     {

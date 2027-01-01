@@ -9,7 +9,7 @@ import { BoardsManagerBot } from '@/features/boards-manager/BoardsManagerBot';
 import { DocsManagerBot } from '@/features/docs-manager/DocsManagerBot';
 import { GeneralManagerBot } from '@/features/general-manager/GeneralManagerBot';
 import { InboxManagerBot } from '@/features/inbox-manager/InboxManagerBot';
-import { KnowledgeManagerBot } from '@/features/knowledge-manager/KnowledgeManagerBot';
+import { NotesManagerBot } from '@/features/notes-manager/NotesManagerBot';
 import { PreventionManagerBot } from '@/features/prevention-manager/PreventionManagerBot';
 import { NotificationSounds } from '@/features/notification-sounds/NotificationSounds';
 import { ProjectFilterBar } from '@/features/project-filter/ProjectFilterBar';
@@ -58,7 +58,7 @@ function mainClass(route: PrototypeRoute): string {
   if (route.page === 'blind-tests' && route.view === 'test') {
     return 'w-full p-3 max-sm:mb-8 sm:h-full lg:p-5';
   }
-  if (route.page === 'knowledge') {
+  if (route.page === 'notes') {
     return 'mx-auto h-full w-full max-w-[1500px] p-3 lg:px-6 lg:py-4';
   }
   if (route.page === 'boards') {
@@ -177,8 +177,8 @@ function PageManagerBot({ route }: { route: PrototypeRoute }) {
       return <PreventionManagerBot />;
     case 'docs':
       return <DocsManagerBot address={route} />;
-    case 'knowledge':
-      return <KnowledgeManagerBot activeNoteId={route.noteId} />;
+    case 'notes':
+      return <NotesManagerBot activeNoteId={route.noteId} />;
     default:
       return hasOwnChat(route) ? null : <GeneralManagerBot />;
   }
