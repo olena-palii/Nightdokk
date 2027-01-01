@@ -17,9 +17,10 @@ query($owner: String!, $name: String!, $number: Int!) {
       baseRef { refUpdateRule { requiredStatusCheckContexts } }
       commits(last: 1) { nodes { commit {
         oid
-        checkSuites(first: 100) { nodes {
-          status conclusion workflowRun { databaseId workflow { name } }
-        } }
+        checkSuites(first: 100) {
+          pageInfo { hasNextPage }
+          nodes { status conclusion workflowRun { databaseId workflow { databaseId name } } }
+        }
         statusCheckRollup { contexts(first: 100) {
           pageInfo { hasNextPage }
           nodes {
@@ -47,7 +48,12 @@ _STATUSES = {
 }
 
 
+class _Page(BaseModel):
+    has_more: Annotated[bool, Field(alias="hasNextPage")]
+
+
 class _Named(BaseModel):
+    id: Annotated[int, Field(alias="databaseId")]
     name: str
 
 
@@ -63,6 +69,7 @@ class _Suite(BaseModel):
 
 
 class _Suites(BaseModel):
+    page: Annotated[_Page, Field(alias="pageInfo")]
     nodes: list[_Suite]
 
 
@@ -109,10 +116,6 @@ class _Status(BaseModel):
     def result(self) -> CheckResult:
         outcome = _STATUSES.get(self.state, CheckOutcome.PENDING)
         return CheckResult(name=self.context, outcome=outcome, url=self.url)
-
-
-class _Page(BaseModel):
-    has_more: Annotated[bool, Field(alias="hasNextPage")]
 
 
 class _Contexts(BaseModel):
@@ -212,11 +215,11 @@ def _suite_results(commit: _Commit) -> list[CheckResult]:
     contexts = [] if commit.rollup is None else commit.rollup.contexts.nodes
     suites = [each.suite for each in contexts if isinstance(each, _CheckRun)]
     with_jobs = {suite.run.id for suite in suites if suite.run is not None}
-    newest = {suite.run.workflow.name: suite for suite in commit.suites.nodes if suite.run}
+    newest = {suite.run.workflow.id: suite for suite in commit.suites.nodes if suite.run}
     return [
-        CheckResult(name=name, outcome=CheckOutcome.BROKEN)
-        for name, suite in newest.items()
-        if suite.conclusion in _BROKEN and suite.run and suite.run.id not in with_jobs
+        CheckResult(name=suite.run.workflow.name, outcome=CheckOutcome.BROKEN)
+        for suite in newest.values()
+        if suite.run and suite.conclusion in _BROKEN and suite.run.id not in with_jobs
     ]
 
 
@@ -235,6 +238,7 @@ def reading(answer: ChecksAnswer, required: frozenset[str]) -> PullRequestReadin
         has_conflict={"MERGEABLE": False, "CONFLICTING": True}.get(found.mergeable),
         checks=(*listed, *broken),
         all_listed=commit is not None
+        and not commit.suites.page.has_more
         and all(suite.status == "COMPLETED" for suite in suites)
         and (contexts is None or not contexts.page.has_more),
         required=required | found.protected_by,
