@@ -291,7 +291,7 @@ test('changes of the supervisor are reported', async (context) => {
 });
 
 const KEEPER = 'scripts/updates/keeper.mjs';
-const keptBy = (start = {}) => ({ files: { [KEEPER]: null }, startedAt: '2027-01-01T12:00:00.000Z', start });
+const keptBy = (start = {}) => ({ files: { [KEEPER]: null }, startedAt: '2027-01-01T12:00:00.000Z', start, isThere: () => true });
 
 test('a version with other scripts is left to them, and the switch stays open', async (context) => {
   const { project, installed, update, start } = world(context, { files: { 'scripts/run.mjs': 'two', [KEEPER]: 'keeper' } });
@@ -299,6 +299,14 @@ test('a version with other scripts is left to them, and the switch stays open', 
   assert.equal(await next(), null);
   assert.deepEqual(versions.takeover, { folder: installed, back: project, update: 'one', problem: undefined });
   assert.equal(update().phase, 'trying');
+});
+
+test('without its outer process a version runs under the loaded scripts, and its changed scripts need a new start', async (context) => {
+  const { installed, update, start } = world(context, { files: { 'scripts/run.mjs': 'two', [KEEPER]: 'keeper' } });
+  const { next, accept, versions } = start({ kept: { ...keptBy(), isThere: () => false } });
+  assert.equal(await next(), installed);
+  accept(installed);
+  assert.deepEqual([versions.takeover, update().phase, update().startAgain], [null, 'done', ['scripts/run.mjs', KEEPER]]);
 });
 
 test('the loaded scripts are the way back from a version that has no keeper', async (context) => {

@@ -14,6 +14,7 @@ const KEEPER = path.join(REPOSITORY, 'scripts/updates/keeper.mjs');
 const DRIVER = `
   import { Keeper } from ${JSON.stringify(KEEPER)};
   const [folder, limits, ...args] = process.argv.slice(2);
+  if (process.env.NODE_IS_GONE) process.execPath = '/gone/node';
   process.exit(await new Keeper({ env: process.env, limits: JSON.parse(limits) }).run(folder, args));
 `;
 const SCRIPTS = `
@@ -36,13 +37,13 @@ function isRunning(pid) {
 
 const nameOf = ({ event, folder }) => `${path.basename(folder)} ${event}`;
 
-function world(context, versions, { limits = {}, args = [] } = {}) {
+function world(context, versions, { limits = {}, args = [], env = {} } = {}) {
   const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'nightdokk-keeper-')));
   const folderOf = (name) => path.join(root, name);
   write(root, { 'driver.mjs': DRIVER });
   for (const [name, code] of Object.entries(versions)) write(folderOf(name), { 'scripts/run.mjs': code.replaceAll('ROOT', root) });
   const driver = [path.join(root, 'driver.mjs'), folderOf('old'), JSON.stringify(limits), ...args];
-  const keeper = spawn(process.execPath, driver, { stdio: ['ignore', 'pipe', 'ignore'] });
+  const keeper = spawn(process.execPath, driver, { stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, ...env } });
   const said = [];
   const waiting = new Map();
   createInterface({ input: keeper.stdout }).on('line', (line) => {
@@ -79,6 +80,13 @@ test('the scripts that were asked for start after the ones before have ended, an
   const [first, , last] = events();
   assert.deepEqual([first.args, last.args, last.sitePort], [['--here'], [], 5999]);
   assert.equal(last.startedAt, first.startedAt);
+});
+
+test('the scripts start also after an upgrade has removed the Node that runs the keeper', async (context) => {
+  const nodeOnPath = `${path.dirname(process.execPath)}${path.delimiter}${process.env.PATH}`;
+  const { ended, names } = world(context, { old: `${SCRIPTS} process.exit(3);` }, { env: { NODE_IS_GONE: 'yes', PATH: nodeOnPath } });
+  assert.deepEqual(await ended, [3, null]);
+  assert.deepEqual(names(), ['old begin']);
 });
 
 const FAILING = {

@@ -12,6 +12,8 @@ export const KEEPER_FILES = ['scripts/process-groups.mjs', 'scripts/updates/git-
 
 let isKept = false;
 
+const nodeProgram = () => (existsSync(process.execPath) ? process.execPath : 'node');
+
 const loaded = gitIdsOf(path.resolve(import.meta.dirname, '../..'), KEEPER_FILES);
 
 export function canBeKept(folder) {
@@ -22,7 +24,7 @@ export function takeKept() {
   const kept = process.env[KEPT];
   delete process.env[KEPT];
   isKept = Boolean(kept && process.connected);
-  return isKept ? JSON.parse(kept) : null;
+  return isKept ? { ...JSON.parse(kept), isThere: () => process.connected } : null;
 }
 
 export function tellKeeper(message) {
@@ -76,7 +78,7 @@ export class Keeper {
 
   async #runScripts(start, args) {
     const kept = JSON.stringify({ files: loaded, startedAt: this.#startedAt, start });
-    const child = spawn(process.execPath, [path.join(start.folder, 'scripts/run.mjs'), 'start', ...args], {
+    const child = spawn(nodeProgram(), [path.join(start.folder, 'scripts/run.mjs'), 'start', ...args], {
       cwd: start.folder,
       env: { ...this.#env, [KEPT]: kept },
       stdio: ['inherit', 'inherit', 'inherit', 'ipc'],

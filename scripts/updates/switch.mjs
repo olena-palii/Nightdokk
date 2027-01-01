@@ -216,8 +216,12 @@ export class VersionSwitch {
     return folder;
   }
 
+  #isKept(folder) {
+    return Boolean(this.#kept?.isThere()) && canBeKept(folder);
+  }
+
   #needsItsOwnScripts(folder) {
-    if (!this.#kept || !canBeKept(folder)) return false;
+    if (!this.#isKept(folder)) return false;
     const its = sourcesOf(folder);
     return SUPERVISOR_FILES.some((file) => its[file] !== this.#sources[file]);
   }
@@ -271,7 +275,7 @@ export class VersionSwitch {
   }
 
   #resultOf(folder) {
-    const loaded = this.#kept && canBeKept(folder) ? this.#kept.files : this.#sources;
+    const loaded = this.#isKept(folder) ? this.#kept.files : this.#sources;
     const now = gitIdsOf(folder, Object.keys(loaded));
     const startAgain = Object.keys(loaded).filter((file) => now[file] !== loaded[file]);
     return this.#failure ? { phase: 'failed', problem: this.#failure.problem, startAgain } : { phase: 'done', problem: null, startAgain };
