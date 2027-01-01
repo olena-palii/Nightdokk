@@ -115,8 +115,12 @@ pre-commit:
       run: npm run check:roadmap
 
     - name: API types
-      glob: "{backend/src/**,backend/uv.lock,frontend/src/api/schema.ts,frontend/package-lock.json,scripts/api-types.mjs}"
+      glob: "{backend/src/**,backend/uv.lock,frontend/src/api/schema.ts,frontend/package-lock.json,scripts/api-types.mjs,scripts/generated-types.mjs}"
       run: npm run check:api-types
+
+    - name: executor messages
+      glob: "{backend/src/nightdokk/executor/*,backend/src/nightdokk/core/*,backend/uv.lock,server/src/executor/messages*,frontend/package-lock.json,scripts/executor-messages.mjs,scripts/generated-types.mjs}"
+      run: npm run check:executor-messages
 
     # Draws the layer tables again and stages them, then checks the imports against the model.
     - name: architecture

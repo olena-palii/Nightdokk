@@ -4,6 +4,7 @@ model {
   nightdokk.control.api -[importsShared]-> nightdokk.control.core 'imports (shared)'
   nightdokk.control.services -[importsShared]-> nightdokk.control.core 'imports (shared)'
   nightdokk.control.adapters -[importsShared]-> nightdokk.control.core 'imports (shared)'
+  nightdokk.control.executor -[importsShared]-> nightdokk.control.core 'imports (shared)'
   nightdokk.control.checks -[importsShared]-> nightdokk.control.core 'imports (shared)'
   nightdokk.server.start -[importsShared]-> nightdokk.server.core 'imports (shared)'
   nightdokk.server.api -[importsShared]-> nightdokk.server.core 'imports (shared)'
@@ -343,6 +344,9 @@ views {
     include nightdokk.control.adapters with {
       navigateTo rules_control_adapters
     }
+    include nightdokk.control.executor with {
+      navigateTo rules_control_executor
+    }
     include nightdokk.control.checks with {
       navigateTo rules_control_checks
     }
@@ -586,7 +590,7 @@ views {
     }
     include nightdokk.server.tests -> nightdokk.server.executor with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.tests -> nightdokk.server.providers with {
       title 'imports'
@@ -602,7 +606,7 @@ views {
     }
     include nightdokk.server.tests -> nightdokk.server.libraries.childProcess with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.database -> nightdokk.server.libraries.sqlite with {
       title 'imports'
@@ -610,7 +614,7 @@ views {
     }
     include nightdokk.server.executor -> nightdokk.server.libraries.childProcess with {
       title 'imports'
-      line dashed
+      line solid
     }
     exclude * -> * where kind is uses
     exclude * -> * where kind is implements
@@ -771,8 +775,21 @@ views {
     global style layerTags
   }
 
+  view rules_control_executor {
+    title 'Layers · Control Plane · 06 executor∕'
+    description 'A process for the TypeScript server: describes their messages and answers them. The Control Plane never starts it'
+    include nightdokk.control.executor
+    include nightdokk.control.executor -> nightdokk.control.core with {
+      line solid
+    }
+    exclude * -> * where kind is uses
+    exclude * -> * where kind is implements
+    exclude * -> * where kind is importsModule
+    global style layerTags
+  }
+
   view rules_control_checks {
-    title 'Layers · Control Plane · 06 repo_checks∕'
+    title 'Layers · Control Plane · 07 repo_checks∕'
     description 'Checks CI runs on this repository: project configs and pull request labels. The Control Plane never imports it'
     include nightdokk.control.checks
     include nightdokk.control.checks -> nightdokk.control.adapters with {
@@ -919,7 +936,7 @@ views {
     include nightdokk.server.executor
     include nightdokk.server.executor -> nightdokk.server.libraries.childProcess with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.executor -> nightdokk.server.core with {
       line dashed
@@ -969,7 +986,7 @@ views {
     }
     include nightdokk.server.tests -> nightdokk.server.executor with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.tests -> nightdokk.server.providers with {
       title 'imports'
@@ -985,7 +1002,7 @@ views {
     }
     include nightdokk.server.tests -> nightdokk.server.libraries.childProcess with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.tests -> nightdokk.server.core with {
       line dashed
@@ -1212,7 +1229,7 @@ views {
   }
 
   view rules_control_features_domain {
-    title 'Layers · Control Plane · 07 features∕*∕models.py, ports.py'
+    title 'Layers · Control Plane · 08 features∕*∕models.py, ports.py'
     description 'The feature\'s data types and the interfaces its storage implements'
     include nightdokk.control.features.domain
     include nightdokk.control.features.domain -> nightdokk.control.core with {
@@ -1225,7 +1242,7 @@ views {
   }
 
   view rules_control_features_service {
-    title 'Layers · Control Plane · 08 features∕*∕service.py'
+    title 'Layers · Control Plane · 09 features∕*∕service.py'
     description 'The feature\'s use cases'
     include nightdokk.control.features.service
     include nightdokk.control.features.service -> nightdokk.control.features.domain with {
@@ -1246,7 +1263,7 @@ views {
   }
 
   view rules_control_features_storage {
-    title 'Layers · Control Plane · 09 features∕*∕sqlite.py'
+    title 'Layers · Control Plane · 10 features∕*∕sqlite.py'
     description 'The feature\'s SQLite storage'
     include nightdokk.control.features.storage
     include nightdokk.control.features.storage -> nightdokk.control.features.domain with {
@@ -1271,7 +1288,7 @@ views {
   }
 
   view rules_control_features_http {
-    title 'Layers · Control Plane · 10 features∕*∕api.py'
+    title 'Layers · Control Plane · 11 features∕*∕api.py'
     description 'The feature\'s HTTP endpoints'
     include nightdokk.control.features.http
     include nightdokk.control.features.http -> nightdokk.control.features.service with {
@@ -1304,7 +1321,7 @@ views {
   }
 
   view rules_control_features_wiring {
-    title 'Layers · Control Plane · 11 features∕*∕feature.py'
+    title 'Layers · Control Plane · 12 features∕*∕feature.py'
     description 'Creates the feature\'s parts and connects them; only bootstrap imports it'
     include nightdokk.control.features.wiring
     include nightdokk.control.features.wiring -> nightdokk.control.features.service with {
