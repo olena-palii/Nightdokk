@@ -1,0 +1,57 @@
+# Differences on purpose
+
+The TypeScript server differs from the Python one in these points, and a review does not report them. Everything else has to be the same. Only the keeper of the shared types (F2) adds a line, always with a reason.
+
+## Reading text and numbers
+
+- **`1000.0` as a token count** is accepted, Python refuses it. No agent prints it, and JavaScript cannot tell it from `1000`.
+- **Half of a surrogate pair** in JSON is accepted, for Python it is not JSON. `JSON.parse` takes it, and no agent prints it.
+- **A byte order mark before a line** of an agent gives a warning with the real shape of the line instead of `non_json`, because `trim()` removes the mark.
+- **The character `\x1c`** at the end of a line stays, because `trim()` does not remove it.
+- **`NaN` in JSON** is refused, because it is not JSON.
+- **Whole numbers over 2^53** are refused as a count, because JavaScript would round them.
+- **`\d` in a regular expression** means only 0 to 9, not the digits of other scripts.
+- **Ids** are accepted only as 8-4-4-4-12 characters with hyphens, in small or capital letters. Python also takes them without hyphens or in braces. No page writes them so.
+- **Times** have milliseconds, Python has microseconds. Nothing may depend on two events having different times: order by id. `Time` takes only the form with `T`, seconds, a zone and `:` in its offset. Python also takes a space, small letters, `+0000`, a comma or seconds since 1970. What an agent prints in another form, its parser turns into a date first and then calls `timeOf`.
+- **The text of an error about wrong data** comes from Zod, not from Pydantic. Our own rules in it, such as `stop must be the latest stop`, keep their words, and all broken rules are named, not only the first.
+- **The name in "No provider is configured as"** is printed as it is, in single quotes. Python changes the quotes for a name with a quote in it, and escapes a backslash or a line break. The API cannot send such a name.
+
+- **Two slashes at the start of a path** become one. Python keeps exactly two. They mean the same folder on macOS and Linux.
+- **`RunFacts`, `IssueFact` and `PullRequestReading`** have no rules of their own, because our code makes them. The messages of the executor check each commit, `merged_as` too, which pull request 360 adds to them.
+- **`TokenCounts`** refuses a number below 0 everywhere. In Python only the parsers do.
+
+The length of a text is not a difference: an emoji counts as one character in both. Use `countCharacters` and `textOf`, because `length` and `max` of Zod count it as two.
+
+## The database
+
+- **Starting schema:** one file without `inbox_items`, whose feature is gone, and without `sessions.pr_url`, which nothing writes. The API still answers `pr_url` with `null`, because the pages must not change during the move.
+- **No try of an update on a copy of the database**, and no refusal of a database from a newer version. There is only one schema at the start. The first later migration adds both.
+
+## The executor
+
+- **A container has no `node_id`.** An executor belongs to one node and lists only the containers of that node. One whose label names another node is left out, so its session counts as missing, as today. The cleanup of Python would also stop that container. Here it keeps running, so the executor writes it into its log. With one node this cannot happen.
+- **Times of the processor** are in microseconds instead of nanoseconds, because nanoseconds since the start can pass 2^53.
+- **A failed look at the free space** holds the queue as `disk_unchecked`, whatever the reason was. Python holds it only for an `OSError`, and the message does not say which kind it was.
+- **`create` and `start` are two calls.** A function that decides in between, such as `may_start`, cannot be sent to another process.
+- **The lines of a log come after an offset.** The executor keeps no position, so a new connection can go on.
+- **The saved log is written before the transaction**, not inside it, because a flush blocks Node for too long.
+- **The saved log is in `data/server/logs/<session>/`**, and the logs of checks are `data/server/check-logs/<run>/<commit>.log`. Both belong to the server. An agent can no longer change its own log.
+- **The retention deletes that log together with the artifacts** of the session. If the node does not answer, only the artifacts wait.
+- **The disk of the server has its own check for free space.** The check of the node no longer covers it.
+- **Half a line at the end of a saved log is removed** when the log is opened or archived, also one that another container wrote. Order: cut the line, flush the file, then remove the marker.
+- **The folder of the log is flushed** after the marker is renamed and before the line is written, and when the first line creates the log. Without this and the line above, a power cut can damage the log. Both are in [python-mistakes.md](./python-mistakes.md).
+
+## Several computers
+
+- **An executor is found by `node_id`**, although there is only one.
+- **The number of runs at once is asked for a node**, and the queue counts only the runs of that node. The answer stays 3.
+- **"Recovered" and "down" belong to a node.** One computer that does not answer must not hold up the others.
+- **The recovery judges only sessions whose node has answered.** The others would fail as missing.
+- **No call hands over a path of the executor.** It names a session, a check or a project, and a name inside the folder. Four calls keep a path, because the owner chose or sees it: `setFolder`, `lookAt`, the list of worktrees with the `worktree` of `clone`, and the folder that `look` shows.
+- **`source_ref` of the first session of a run** without a chosen source is the path of the owner's folder, as in Python, because the project has it. If it starts from the copy of a project, or a later session takes over a workspace, it is the name of the branch, where Python writes the path of the folder. A chosen source stays what was chosen. No page shows it, and nothing reads it after the start.
+
+## Overlapping work
+
+- **Taking the same lock twice fails at once.** Python has an `RLock` for the branches and for the runs, and `fetch_once` takes the first one twice through `fetch`. In TypeScript the inner function does not take the lock.
+- **A session turn inside a log turn fails at once**, and so do two turns of one kind, because they could wait for each other for ever.
+- **Spawned work that fails is logged.** In Python the thread ends, and the error is only printed.

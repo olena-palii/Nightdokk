@@ -64,9 +64,30 @@ Internal commands for running the mock UI server, individual services, linters, 
 - **Code** is in `server/src/`, one folder for each part: `core`, `app`, `database`, `executor`, `providers`, `api`, `features` and `start`. The [architecture model](./architecture/README.md) says which may import which. A folder appears with its first file.
 - **Imports** are relative and name the file, such as `../core/clock.ts`. There is no `@/`. `import()` takes its path in plain quotes, because the checks read only those. Every code file ends in `.ts`, and what Node cannot run directly, such as enums and decorators, fails.
 - **Tests** are next to the code, in `*.test.ts`. On your computer Vitest uses at most 2 workers, in CI all it can.
-- **Unused code:** knip starts from the tests, because nothing else uses the server yet. Code that no test reaches fails.
-- **A new package:** pick a version at least 7 days old and run `npm --prefix server install <package>@<version>`. Hono is installed but not used yet, so remove it from `ignoreDependencies` in `server/knip.json` with its first import.
+- **Unused code:** knip starts from the tests and from the shared types, because nothing else uses the server yet. Other code that no test reaches fails.
+- **A new package:** pick a version at least 7 days old and run `npm --prefix server install <package>@<version>`. `@hono/node-server` is installed but not used yet, so remove it from `ignoreDependencies` in `server/knip.json` with its first import.
 - **Labels:** the first feature adds `server/src/features/{feature}/**` to `features` in `projects-configs/nightdokk.yml`, and `npm run check:projects` fails until then. The first file in `server/src/database/` adds `server/src/database/**` to the area `data`, which no check asks for. A pattern that matches no file yet is refused.
+
+### Shared types and interfaces
+
+`server/src/core/`, and `sessions.ts`, `runs.ts`, `nodes.ts`, `starting.ts` and `background.ts` in `server/src/app/`, hold what several parts need from each other. A type that only one part uses belongs to that part.
+
+- **Names.** Fields of data keep their `snake_case` names, because the API, the JSON in the database and the executor use the same. Functions, methods and parameters are in `camelCase`. A value that is missing is `null`, never `undefined`.
+- **Data from outside** has a Zod schema with the name of its type, such as `Session`. Make a value with `create(Session, {...})`, which fills in the defaults, read JSON with `readJson(Session, text)`, and change a value with `change`. A session changes only with `changeSession`, which also checks the step from one state to the next. Values are frozen. Data that our own code makes has a plain type.
+- **Time** is a text from `timeOf`, always in UTC with milliseconds, so times sort as text. `Time.parse` refuses a time without a zone.
+- **Length of a text:** `textOf(1, 100)` and `countCharacters` count an emoji as one character. `length` and `max` of Zod do not.
+- **Errors** have the words of the Python ones. `NotFoundError` stands for `LookupError` and `InvalidValueError` for `ValueError`, also when data breaks a rule. `ExpectedError` stands for what Python catches as `LookupError`, `ValueError`, `OSError` or `RuntimeError`. `StoppingError`, `StartRefusedError`, `UnsavedFailedStartError` and an error of the database are not among them. The code that talks to the executor turns its `ExecutorError` into these errors, and every kind without a class of its own into `ExecutorFailedError`. Code that uses files of the server, such as `ServerDisk`, `CheckLogs` and the saved log, turns an error of `node:fs` into an `ExpectedError` too. Only the check of the free space fails with `DiskFullError`.
+- **Database calls are synchronous.** A function that decides and writes does both inside `transaction`, without `await`. A `transaction` inside another one joins it. A function that returns a promise does not compile there, and neither does an asynchronous `saveWith` or `endRun`.
+- **Calls to the executor return promises** and go through `executors.of(nodeId)`. Before a node is recovered they fail with `NodeUnavailableError`, but `isAvailable` never fails: it answers `false` then, and also when the executor is gone. Only the recovery gets `ExecutorsForRecovery`, which does not wait for that. Between the last look for a cancel and the sending of `start` there is no `await`, also not in the code behind `executors`. After a call with a signal fails, look at `signal.aborted` first.
+- **`lookAt`** answers `exists` only for a folder, not for a file.
+- **The stop** has one deadline, the one of the first `stop`, on the clock of `performance.now()`. Each `stop` returns it.
+- **`Place`** of a workspace has the id from `workspaceId(session)`. In a run that is the id of the run, because its sessions share one. `clone` creates the folder.
+- **`cancelling`, `archiving` and `ending`** of a session come from the table of waiting actions. Save them through `ActionRepositoryPort`.
+- **`mayStillRun`** answers `true` when the node does not answer, so the run waits. It fails when Podman answers but the containers cannot be listed.
+- **Locks.** `hold` of a `Lock` takes it in the same step if it is free, and otherwise waits in line. `Locks` has one for each key. The waiting line has no priorities: a stop that must let a report pass looks again when it has the turn, lets go and waits again. All parts use the one `logTurns` of `SessionHost`. The turn of a session comes before the turn of its log: the other way round, two locks of the same kind, or the same lock twice fail at once with `LockOrderError`. Work that goes on by itself starts with `spawn`, which begins it a moment later, outside an open transaction and without the locks.
+- **Background jobs** run until their signal stops them. Use `repeat` for the wait and `guarded` for each look, so that one failure does not end the job.
+
+Differences from Python on purpose are in [`wanted.md`](../server/moved/wanted.md), and mistakes that are carried over in [`python-mistakes.md`](../server/moved/python-mistakes.md).
 
 ## Doctor
 
