@@ -45,6 +45,10 @@ export class DuplicateProjectNameError extends InvalidValueError {
   }
 }
 
+export class InvalidProjectPathError extends InvalidValueError {
+  override readonly name = 'InvalidProjectPathError';
+}
+
 export class InvalidTransitionError extends InvalidValueError {
   override readonly name = 'InvalidTransitionError';
   constructor(current: string, target: string) {

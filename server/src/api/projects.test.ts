@@ -1,8 +1,11 @@
 import { expect, it } from 'vitest';
-import { ExecutorFailedError, NodeUnavailableError, VcsError } from '../core/errors.ts';
+import { DuplicateProjectNameError, ExecutorFailedError, InvalidProjectPathError, NodeUnavailableError, VcsError } from '../core/errors.ts';
+import { SqliteProjectRepository } from '../database/catalog.ts';
+import { create } from '../core/model.ts';
+import { Project } from '../core/project.ts';
 import { ID, idOf, NOW } from '../test/samples.ts';
 import { storedApi } from '../test/storedApi.ts';
-import { storedSession } from '../test/storedSession.ts';
+import { emptyDatabase, storedSession } from '../test/storedSession.ts';
 
 const PROJECT = {
   id: ID,
@@ -62,4 +65,66 @@ it('an unexpected failure is logged and not shown', async () => {
 
   expect([response.status, await response.text()]).toEqual([500, 'Internal Server Error']);
   expect(log.error).toHaveBeenCalledOnce();
+});
+
+const WANTED = { name: 'demo', repo_path: '/projects/demo' };
+
+it('a project is created from what a request names and the defaults', async () => {
+  const { post, createProject } = storedApi(emptyDatabase());
+  createProject.mockResolvedValue(create(Project, PROJECT));
+
+  expect(await post('/api/projects', WANTED)).toEqual({ status: 201, body: PROJECT });
+  expect(createProject).toHaveBeenCalledExactlyOnceWith({ ...WANTED, worktrees_root: null, default_branch: 'main', theme: {} });
+});
+
+it('a project is created with everything that a request names', async () => {
+  const { post, createProject } = storedApi(emptyDatabase());
+  const theme = { accent_color: '#3B82F6', background_style: 'tint', badge_icon: null } as const;
+  const wanted = { ...WANTED, worktrees_root: '/trees', default_branch: 'trunk', theme };
+  createProject.mockResolvedValue(create(Project, { ...PROJECT, ...wanted }));
+
+  expect(await post('/api/projects', wanted)).toEqual({ status: 201, body: { ...PROJECT, ...wanted } });
+  expect(createProject).toHaveBeenCalledExactlyOnceWith(wanted);
+});
+
+it.each([
+  { name: '' },
+  { name: 'x'.repeat(101) },
+  { repo_path: '' },
+  { default_branch: '' },
+  { theme: null },
+  { theme: { accent_color: 'red' } },
+  { theme: { more: 1 } },
+  { unexpected: true },
+])('a project with %j is refused', async (change) => {
+  const { post, createProject } = storedApi(emptyDatabase());
+
+  expect((await post('/api/projects', { ...WANTED, ...change })).status).toBe(422);
+  expect(createProject).not.toHaveBeenCalled();
+});
+
+it.each([
+  [new InvalidProjectPathError('repo_path must be an existing absolute directory: repo'), 400],
+  [new DuplicateProjectNameError('demo'), 409],
+  [new NodeUnavailableError(), 503],
+])('a project that cannot be created: %s', async (error, status) => {
+  const { post, createProject } = storedApi(emptyDatabase());
+  createProject.mockRejectedValue(error);
+
+  expect(await post('/api/projects', WANTED)).toEqual({ status, body: { detail: error.message } });
+});
+
+it('only a project without sessions is deleted', async () => {
+  const { database } = storedSession();
+  new SqliteProjectRepository(database).createProject(create(Project, { ...PROJECT, id: idOf(2), name: 'empty' }));
+  const { app, ask } = storedApi(database);
+  const remove = async (id: string) => {
+    const response = await app.request(`/api/projects/${id}`, { method: 'DELETE' });
+    return [response.status, await response.text()];
+  };
+
+  expect(await remove(idOf(2))).toEqual([204, '']);
+  expect(await remove(idOf(2))).toEqual([404, JSON.stringify({ detail: `Project not found: ${idOf(2)}` })]);
+  expect(await remove(ID)).toEqual([409, JSON.stringify({ detail: `Project has dependent records: ${ID}` })]);
+  expect(await ask('/api/projects')).toEqual({ status: 200, body: [PROJECT] });
 });
