@@ -212,4 +212,16 @@ describe('the archive of a session', () => {
     await press('Archive session');
     expect(screen.getByRole('alert')).toHaveTextContent('The session was not archived: offline');
   });
+
+  it('says that Podman does not respond, which only the list of runs knows', async () => {
+    const reason = { kind: 'node_unavailable' };
+    const listed = (state: string) =>
+      [{ kind: 'session', id: working.id, state, reason, question: null, tags: [], usage: null }] as unknown as Runs;
+    vi.mocked(api.sessionRuns).mockResolvedValue(listed('running'));
+    await open(`#/session/${working.id}`);
+    expect(screen.getByText('Podman is not responding')).toBeInTheDocument();
+    change(working.id, { state: 'completed' });
+    await settle(5_000);
+    expect(screen.queryByText('Podman is not responding')).not.toBeInTheDocument();
+  });
 });

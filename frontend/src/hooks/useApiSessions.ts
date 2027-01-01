@@ -21,7 +21,7 @@ async function loadSessions(signal: AbortSignal): Promise<readonly ListedSession
       agent: session.agent,
       branch: session.branch_name,
       state: session.state,
-      reason: sessionReason(session),
+      reason: run?.state === session.state ? run.reason : sessionReason(session),
       question: run?.question ?? null,
       tags: run?.tags ?? [],
       usage: run?.usage ?? null,
