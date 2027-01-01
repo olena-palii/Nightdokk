@@ -79,7 +79,7 @@ def returns_in_a_row(returns: Sequence[RunReturn], checks_passed: Mapping[Commit
 
 def in_one_line(returned: RunReturn) -> str:
     if returned.source == "forbidden_mention":
-        return "the commits mentioned something this repository must not mention"
+        return "the commits had a secret or something this repository must not mention"
     if returned.source == "conflict":
         return "the work had a conflict with the newest main branch"
     if returned.source == "comments":

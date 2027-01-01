@@ -15,6 +15,7 @@ class Protection(StrEnum):
     CANCEL_IS_ONE_STEP = "a cancel ends the approval and the run in one step, unless it was sent"
     MARKS_BEFORE_SENDING = "an approval is marked as sent before the request leaves"
     ENDS_WITH_THE_ROUND = "an approval ends when the work goes back"
+    GIVES_WAY = "an approval that may not be sent any more is no longer on its way"
     TRIES_AGAIN = "a merge without an answer is tried again"
 
 
@@ -36,6 +37,8 @@ class State(NamedTuple):
     requests_after_merge: int = 0
     problem: str = "none"
     may_have_problem: bool = True
+    comment: bool = False
+    may_have_comment: bool = True
     seen: str = "none"
     presses: int = 2
     cancels: int = 1
@@ -56,12 +59,15 @@ class Model:
         yield from self.by_itself(s)
         if s.may_have_problem and s.github == "open":
             yield Step("GitHub finds a problem", s._replace(problem="new", may_have_problem=False))
+        if s.may_have_comment and s.run == "ready" and s.github == "open":
+            commented = s._replace(comment=True, may_have_comment=False)
+            yield Step("somebody writes a comment", commented)
         if s.restarts:
             yield Step("Nightdokk restarts", s._replace(seen="none", restarts=s.restarts - 1))
 
     def _owner(self, s: State) -> Iterator[Step[State]]:
         may_press = s.run in {"ready", "cancelling"} and s.saved == "open"
-        may_press = may_press and s.problem != "known"
+        may_press = may_press and s.problem != "known" and not s.comment
         if s.presses and may_press and s.approval in {"none", "refused"}:
             pressed = s._replace(
                 approval="wanted",
@@ -104,13 +110,14 @@ class Model:
         yield from self._merger(s)
 
     def _work(self, s: State) -> Iterator[Step[State]]:
-        if s.problem == "known" and s.run == "ready" and s.approval != "sending":
+        has_work = s.problem == "known" or s.comment
+        if has_work and s.run == "ready" and s.approval != "sending":
             back = s._replace(run="working")
             if self.has(Protection.ENDS_WITH_THE_ROUND):
                 back = back._replace(approval="none")
             yield Step("the work goes back", back)
         if s.run == "working":
-            done = s._replace(run="ready", problem="none", round=s.round + 1)
+            done = s._replace(run="ready", problem="none", comment=False, round=s.round + 1)
             yield Step("the agent only answers", done)
             if s.head == s.commit:
                 pushed = done._replace(commit=s.commit + 1, head=s.commit + 1)
@@ -126,6 +133,9 @@ class Model:
             and s.saved == "open"
             and s.approved_commit == s.commit
         )
+        for_ever = s.comment and s.approval == "sending" and s.problem == "none"
+        if for_ever and s.github == "open" and not self.has(Protection.GIVES_WAY):
+            return
         if s.seen != "none":
             yield from self._decide(s, is_listed=is_listed)
         elif is_listed and not self.has(Protection.READS_FIRST):
@@ -144,6 +154,8 @@ class Model:
             yield Step("the approval ends", dropped)
         elif not is_listed:
             yield Step("the approval is gone", idle)
+        elif s.comment:
+            yield Step("the approval may not be sent any more", idle._replace(approval="wanted"))
         elif self.has(Protection.MARKS_BEFORE_SENDING):
             yield Step("it marks the approval", s._replace(approval="sending", seen="marked"))
         else:

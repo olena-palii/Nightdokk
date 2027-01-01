@@ -179,7 +179,8 @@ def _conflict_goes_back(facts: MoveFacts) -> bool:
     if pull_request is None or not pull_request.has_conflict:
         return False
     waits_for_you = facts.run_state == OrchestratorRunState.WAITING_INPUT
-    return pull_request.may_fix_conflict or not waits_for_you
+    is_ready = waits_for_you or work_outcome(facts.commits) == WorkOutcome.FINISH
+    return pull_request.may_fix_conflict or not is_ready
 
 
 def _after_hand_over(facts: MoveFacts, work: WorkFacts) -> Move:
@@ -206,9 +207,12 @@ def _after_hand_over(facts: MoveFacts, work: WorkFacts) -> Move:
 
 
 def _send_back(facts: MoveFacts, work: WorkFacts, reason: ReturnReason) -> Move:
-    if facts.returns >= MAX_RETURNS and source_of(reason) != "comments":
-        rounds, cause = facts.returns + 1, source_of(reason)
-        return Fail(RoundsExhaustedReason(step_id=facts.step_id, rounds=rounds, cause=cause))
+    source = source_of(reason)
+    pressed = facts.pull_request is not None and facts.pull_request.may_fix_conflict
+    you_asked = source == "comments" or (source == "conflict" and pressed)
+    if facts.returns >= MAX_RETURNS and not you_asked:
+        rounds = facts.returns + 1
+        return Fail(RoundsExhaustedReason(step_id=facts.step_id, rounds=rounds, cause=source))
     if facts.profile_error is not None:
         return Fail(ProfileUnreadableReason(error=facts.profile_error))
     if work.has_conversation:

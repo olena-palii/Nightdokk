@@ -58,6 +58,19 @@ def test_a_copy_that_was_left_half_made_or_changed_is_repaired(copy: ProjectCopy
     assert (copy.folder / "package.json").read_text() == "{}"
 
 
+@pytest.mark.parametrize("left", ["index", "HEAD", "config", "refs/heads/main"])
+def test_a_lock_of_a_git_that_was_killed_does_not_stop_the_project(
+    copy: ProjectCopy, left: str
+) -> None:
+    _refresh(copy)
+    (copy.folder / ".git" / f"{left}.lock").touch()
+    newest = _publish(copy, "feat: more")
+
+    _refresh(copy)
+
+    assert git(copy.folder, "rev-parse", "HEAD") == newest
+
+
 def test_the_branches_of_runs_survive_a_refresh_and_own_work_is_told_apart(
     copy: ProjectCopy,
 ) -> None:

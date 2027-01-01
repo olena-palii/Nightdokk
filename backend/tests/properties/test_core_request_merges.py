@@ -9,7 +9,7 @@ from nightdokk.core.pull_request_checks import (
     PullRequestReading,
     PullRequestState,
 )
-from nightdokk.core.request_merges import MergeStep, merge_step
+from nightdokk.core.request_merges import MergeStep, merge_step, why_not_merged
 
 COMMIT = "a" * 40
 READINGS = st.builds(
@@ -42,8 +42,7 @@ def test_only_the_approved_commit_without_a_conflict_or_a_failed_check_is_merged
         assert reading.has_conflict is False
         outcomes = {check.outcome for check in reading.checks}
         assert without_checks or outcomes == {CheckOutcome.PASSED}
-        complete = reading.all_listed and CheckOutcome.PENDING not in outcomes
-        assert not (complete and CheckOutcome.FAILED in outcomes)
+        assert CheckOutcome.FAILED not in outcomes
 
 
 @given(READINGS, st.booleans())
@@ -55,3 +54,11 @@ def test_an_approval_does_not_wait_for_ever_for_checks(
     step = merge_step(known, COMMIT, timedelta(hours=2), without_checks=without_checks)
 
     assert step != MergeStep.WAIT
+
+
+@given(READINGS, WAITED, st.booleans())
+def test_an_approval_that_ends_says_why_unless_there_is_a_conflict(
+    reading: PullRequestReading, waited: timedelta, without_checks: bool
+) -> None:
+    if merge_step(reading, COMMIT, waited, without_checks=without_checks) == MergeStep.LOOK_AGAIN:
+        assert (why_not_merged(reading, COMMIT) is None) == (reading.has_conflict is True)

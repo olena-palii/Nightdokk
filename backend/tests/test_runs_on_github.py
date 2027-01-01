@@ -21,6 +21,7 @@ from nightdokk.adapters.sqlite.usage import SqliteTokenUsageRepository
 from nightdokk.app.check_logs import read_check_log
 from nightdokk.app.node_watch import Heartbeat, NodeWatch
 from nightdokk.app.runs import RunService
+from nightdokk.app.sessions import SessionService
 from nightdokk.core.models import OrchestratorRun, OrchestratorRunState, Session
 from nightdokk.core.pull_request_checks import CheckOutcome, CheckResult, PullRequestState
 from nightdokk.core.pull_requests import (
@@ -116,7 +117,7 @@ class World:
     def work(self, subject: str | None) -> None:
         if subject is not None:
             git(self.node.launched[-1].workspace, "commit", "--allow-empty", "-m", subject)
-        self.node.lines = ["done"]
+        self.node.lines = ["id", "done"]
         self.direct.service.consume_logs(self.direct.runs.step_sessions(self.run().id)[-1].id)
 
     def checks(self, *outcomes: CheckOutcome) -> None:
@@ -161,7 +162,7 @@ def world(lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_pa
         github,
         remote,
         remote,
-        lambda _: "https://github.com/someone/project.git",
+        lambda _: github.origin,
         tmp_path / "copies",
     )
     node = LoggedNode()
@@ -765,6 +766,74 @@ def test_a_merge_without_checks_is_left_to_the_rules_of_github(world: World) -> 
     assert world.run().state == State.COMPLETED
 
 
+def test_a_comment_after_a_merge_that_failed_goes_to_work(world: World) -> None:
+    _ready(world)
+    world.github.fails_before = lambda call: call == "merge"
+    assert _approve(world) == 200
+    world.settle()
+    assert _merge_of(world)[0] == "sending"
+    world.github.write("owner", "Wait, please change this")
+    world.later(minutes=1)
+    world.later(minutes=1)
+    world.later(minutes=6)
+
+    assert world.github.merges == []
+    assert world.run().state == State.RUNNING
+    assert "please change this" in world.node.launched[-1].command[-1]
+
+
+def test_a_check_that_fails_while_another_is_silent_is_not_merged(world: World) -> None:
+    world.finish_work()
+    world.checks(CheckOutcome.PENDING)
+    world.later(minutes=121)
+    assert world.question() == "silent"
+    assert world.press("skip") == 200
+    world.settle()
+    assert world.run().state == State.WAITING_INPUT
+
+    world.checks(CheckOutcome.FAILED, CheckOutcome.PENDING)
+    assert _approve(world) == 200
+    world.settle()
+    assert _merge_of(world) == ("refused", "These checks failed: tests")
+    world.later(minutes=125)
+    assert world.github.merges == []
+    assert world.run().state == State.RUNNING
+
+
+def test_an_approval_that_cannot_be_used_says_why_and_can_be_checked_again(world: World) -> None:
+    _ready(world)
+    world.checks(CheckOutcome.BROKEN)
+    world.later(minutes=6)
+    world.later(minutes=6)
+    assert world.run().state == State.WAITING_INPUT
+    assert _approve(world) == 200
+    world.settle()
+    state, message = _merge_of(world)
+    assert (state, message and "give no answer" in message) == ("refused", True)
+
+    assert world.press("again") == 200
+    world.checks(CheckOutcome.PASSED)
+    world.later(minutes=1)
+    assert _approve(world) == 200
+    world.settle()
+    assert world.run().state == State.COMPLETED
+
+
+def test_checks_cannot_start_again_while_the_merge_is_on_its_way(world: World) -> None:
+    world.finish_work()
+    world.github.reading = world.github.reading.validated_copy(
+        head=world.pushed(), has_conflict=False
+    )
+    world.later(minutes=16)
+    assert world.press("skip") == 200
+    world.settle()
+    world.github.fails_before = lambda call: call == "merge"
+    assert _approve(world) == 200
+    assert world.press("again") == 409
+    world.settle()
+    assert world.press("again") == 409
+
+
 def test_a_comment_written_while_its_thread_is_resolved_is_not_lost(world: World) -> None:
     _ready(world)
     world.github.write("owner", "Why?")
@@ -782,3 +851,164 @@ def test_a_comment_written_while_its_thread_is_resolved_is_not_lost(world: World
     assert not world.github.conversations[0].resolved
     world.later(minutes=6)
     assert "And one more thing" in world.node.launched[-1].command[-1]
+
+
+def test_a_press_while_the_checks_are_read_is_not_lost(world: World) -> None:
+    world.finish_work()
+    world.checks(CheckOutcome.BROKEN)
+    world.later(minutes=1)
+    world.later(minutes=1)
+    assert (world.github.reruns, world.question()) == (1, "broken")
+    pressed: list[int] = []
+
+    def presses(call: str) -> bool:
+        if call == "read" and not pressed:
+            pressed.append(world.press("again"))
+        return False
+
+    world.github.fails_before = presses
+    world.later(minutes=5)
+
+    assert (pressed, world.github.reruns) == ([200], 2)
+
+
+def test_a_project_that_leaves_github_never_gives_its_unpushed_work(world: World) -> None:
+    for each in world.node.copies.beside:
+        each.tick(lambda: False)
+    world.github.origin = None
+    world.later(minutes=20)
+
+    assert (world.run().state, world.node.launched) == (State.QUEUED, [])
+    assert "not on GitHub any more" in world.direct.runner.queue_holds[0].message
+
+    world.github.origin = "https://github.com/someone/project.git"
+    world.later(minutes=1)
+    world.work("feat: one")
+    world.settle()
+    subjects = git(world.bare, "log", "--format=%s", world.pushed()).splitlines()
+    assert subjects == ["feat: one", "initial"]
+
+
+def test_a_run_that_goes_back_is_running_as_soon_as_its_return_is_saved(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world.finish_work()
+    world.checks(CheckOutcome.PASSED)
+    world.later(seconds=30)
+    assert world.run().state == State.WAITING_INPUT
+    continue_work = SessionService.continue_work
+
+    def stops_after_it(
+        service: SessionService, session: Session, prompt: str, save: Callable[[], None]
+    ) -> Session:
+        continue_work(service, session, prompt, save)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(SessionService, "continue_work", stops_after_it)
+    world.checks(CheckOutcome.FAILED)
+    with pytest.raises(KeyboardInterrupt):
+        world.later(minutes=5)
+
+    assert world.run().state == State.RUNNING
+
+
+def _press_fix_conflict(world: World) -> None:
+    fix = f"/api/runs/{world.run().id}/conflict/fix"
+    assert world.client.post(fix, json={"commit": world.pushed()}).status_code == 200
+    world.settle()
+    assert world.run().state == State.RUNNING
+    assert world.shown().stage == "work"
+
+
+def test_an_agent_that_leaves_a_conflict_gives_the_run_back_after_one_round(world: World) -> None:
+    _ready(world)
+    _conflict(world, CheckOutcome.PASSED)
+    world.later(minutes=5)
+    for rounds in range(2, 9):
+        _press_fix_conflict(world)
+        world.work(None)
+        world.later(minutes=10)
+        assert (world.run().state, len(world.node.launched)) == (State.WAITING_INPUT, rounds)
+
+
+def test_rounds_count_again_after_every_commit_that_passed(world: World) -> None:
+    _ready(world)
+    for _ in range(3):
+        _conflict(world, CheckOutcome.PASSED)
+        world.later(minutes=5)
+        _press_fix_conflict(world)
+        for outcome in (CheckOutcome.FAILED, CheckOutcome.PASSED):
+            world.work("fix: more")
+            world.settle()
+            world.checks(outcome)
+            world.later(minutes=1)
+        assert world.run().state == State.WAITING_INPUT
+
+    world.checks(CheckOutcome.FAILED)
+    world.later(minutes=5)
+    assert (world.run().state, len(world.node.launched)) == (State.RUNNING, 8)
+
+
+def test_a_comment_that_a_new_agent_was_told_is_answered(world: World) -> None:
+    _ready(world)
+    world.github.write("owner", "First", "T1")
+    world.later(minutes=6)
+    world.github.write("owner", "Second", "T2")
+    world.later(minutes=1)
+    world.node.lines = ["forgotten"]
+    world.direct.service.consume_logs(world.direct.runs.step_sessions(world.run().id)[-1].id)
+    world.settle()
+    assert len(world.node.launched) == 3
+    assert "Second" in world.node.launched[-1].command[-1]
+    _answer(world, "One", "Two")
+    world.work("fix: both")
+    world.settle()
+    world.github.write("owner", "Third", "T3")
+    world.later(minutes=6)
+
+    assert [(each.comment, each.text) for each in world.github.answers] == [
+        ("C0", "One"),
+        ("C1", "Two"),
+    ]
+    assert "Third" in world.node.launched[-1].command[-1]
+
+
+def test_a_comment_that_was_deleted_or_refused_does_not_hold_the_others_up(world: World) -> None:
+    _ready(world)
+    for number in range(3):
+        world.github.write("owner", "Why?", f"T{number}")
+    world.later(minutes=6)
+    _answer(world, "One", "Two", "Three")
+    world.github.conversations.pop(0)
+    world.github.problem = RemoteProblem.REFUSED
+    refused = iter([True])
+    world.github.fails_before = lambda call: call == "answer" and next(refused, False)
+    world.work(None)
+    world.later(minutes=1)
+    world.later(minutes=1)
+    world.later(minutes=1)
+
+    assert sorted(each.comment for each in world.github.answers) == ["C1", "C2"]
+    assert all(each.resolved for each in world.github.conversations)
+
+
+def test_a_thread_whose_newest_comment_got_no_answer_stays_open(world: World) -> None:
+    _ready(world)
+    world.github.write("owner", "First", "T1")
+    world.later(minutes=6)
+    _answer(world, "Done")
+    world.github.fails_before = lambda call: call == "answer"
+    world.github.write("owner", "Second", "T1")
+    world.work("fix: one")
+    world.later(minutes=6)
+    first, second = re.findall(r"^\[(\d+)\]", world.node.launched[-1].command[-1], re.MULTILINE)
+    assert first != second
+    answers = world.node.launched[-1].artifacts / "comment-answers.json"
+    answers.write_text(json.dumps({first: "Done"}))
+    world.github.fails_before = lambda _: False
+    world.work("fix: two")
+    for _ in range(4):
+        world.later(minutes=1)
+
+    assert [each.text for each in world.github.answers] == ["Done", None]
+    assert not world.github.conversations[0].resolved

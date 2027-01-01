@@ -238,7 +238,7 @@ class GitHubCli:
             try:
                 self._api(is_stopped, "--method", "POST", f"{path}/{run.id}/{how}")
             except RemoteError as exc:
-                if exc.problem != RemoteProblem.REFUSED:
+                if exc.problem not in (RemoteProblem.REFUSED, RemoteProblem.NO_RIGHT):
                     raise
                 return False
         return bool(ended)

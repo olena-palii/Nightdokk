@@ -102,6 +102,12 @@ class SqlitePullRequestRepository:
     def save_problem(self, run_id: UUID, commit: str, exc: RemoteError | VcsError) -> None:
         save_remote_problem(self._database, run_id, commit, exc)
 
+    def forget_conflict_fix(self, run_id: UUID) -> None:
+        with self._database.write() as conn:
+            conn.execute(
+                "UPDATE run_pull_requests SET conflict_fix = NULL WHERE run_id = ?", (str(run_id),)
+            )
+
     def drop_approval(self, run_id: UUID) -> None:
         with self._database.write() as conn:
             conn.execute(
@@ -133,7 +139,8 @@ class SqlitePullRequestRepository:
                 JOIN orchestrator_runs AS r ON r.id = c.run_id
                 JOIN projects AS p ON p.id = r.project_id
                 LEFT JOIN run_pull_requests AS q ON q.run_id = c.run_id
-                LEFT JOIN run_approvals AS a ON a.run_id = c.run_id
+                LEFT JOIN run_approvals AS a
+                    ON a.run_id = c.run_id AND a.commit_sha = q.wanted_commit
                 WHERE c.run_id = ?
                 """,
                 (str(run_id),),

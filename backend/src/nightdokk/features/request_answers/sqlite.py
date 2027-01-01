@@ -31,7 +31,10 @@ class SqliteRequestAnswersRepository:
             done = conn.execute(
                 f"""
                 UPDATE run_pull_requests SET recheck = COALESCE(recheck, 'wanted')
-                WHERE run_id = :run AND EXISTS ({_HAS_NO_ANSWER})
+                WHERE run_id = :run AND EXISTS ({_HAS_NO_ANSWER}) AND NOT EXISTS (
+                    SELECT 1 FROM run_approvals
+                    WHERE run_id = :run AND state IN ('wanted', 'sending')
+                )
                 """,  # noqa: S608
                 {"run": str(run_id), "commit": commit},
             )

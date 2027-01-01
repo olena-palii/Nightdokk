@@ -103,3 +103,5 @@ export {
   stageBoxStates,
   type StageBoxState,
 } from './stageStates';
+export { WidthGrip } from './widthResize';
+export { usePanelWidth } from './usePanelWidth';

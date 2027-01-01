@@ -367,13 +367,26 @@ describe('a run with a pull request', () => {
 
   it('is ready for you with one button, and can check again only what was not checked', async () => {
     const ready = { ...waits, state: 'waiting_input', stage: 'review', skipped_stages: ['checks', 'agent_review'] };
-    runs = [run('dddddddd-4', 'Show the backup time', ready), run('eeeeeeee-5', 'Green', { ...ready, skipped_stages: ['agent_review'] })];
+    const judged = (verdict: string, more = {}) => ({ ...pullRequest, judgement: { verdict, conflict: false }, ...more });
+    const merge = { state: 'sending', message: null };
+    runs = [
+      run('dddddddd-4', 'Show the backup time', { ...ready, pull_request: judged('no_checks') }),
+      run('eeeeeeee-5', 'Green', { ...ready, skipped_stages: ['agent_review'], pull_request: judged('passed') }),
+      run('ffffffff-6', 'Broke later', { ...ready, skipped_stages: ['agent_review'], pull_request: judged('broken') }),
+      run('abababab-7', 'On its way', { ...ready, pull_request: judged('no_checks', { merge }) }),
+    ];
     await open('#/agents/ready/dddddddd-4/overview');
     expect(decision()).toHaveTextContent('Pull request #281 waits for your review');
     expect(screen.getByRole('button', { name: 'Check again' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Continue without checks' })).not.toBeInTheDocument();
     await press('Green');
     expect(screen.queryByRole('button', { name: 'Check again' })).not.toBeInTheDocument();
+    await press('On its way');
+    expect(screen.queryByRole('button', { name: 'Check again' })).not.toBeInTheDocument();
+    await press('Broke later');
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Continue without checks' })).toBeEnabled();
   });
 
   it('merges a ready run with one press and says while it waits for GitHub', async () => {

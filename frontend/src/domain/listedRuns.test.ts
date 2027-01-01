@@ -39,7 +39,7 @@ describe('the status of a listed run', () => {
       'The work still failed its checks after 3 rounds',
     );
     expect(failed({ kind: 'rounds_exhausted', step_id: 'plan', rounds: 2, cause: 'forbidden_mention' })).toBe(
-      'The work still had a forbidden mention in its commits after 2 rounds',
+      'The work still had a secret or a forbidden mention in its commits after 2 rounds',
     );
     expect(failed({ kind: 'launch_failed', step_id: 'plan', error: 'disk full' })).toBe('The work could not start: disk full');
     expect(failed({ kind: 'branch_fetch_failed', step_id: 'plan', error: 'no clone' })).toBe(

@@ -50,7 +50,12 @@ class SqliteRunCopyRepository:
     def save_fetched(self, run_id: UUID, at: datetime) -> None:
         with self._database.write() as conn:
             conn.execute(
-                "INSERT INTO run_copies (run_id, fetched_at) VALUES (?, ?) "
-                "ON CONFLICT (run_id) DO UPDATE SET fetched_at = excluded.fetched_at",
-                (str(run_id), at.isoformat()),
+                """
+                INSERT INTO run_copies (run_id, fetched_at)
+                SELECT :run, :at WHERE NOT EXISTS (
+                    SELECT 1 FROM sessions WHERE orchestrator_run_id = :run
+                )
+                ON CONFLICT (run_id) DO UPDATE SET fetched_at = excluded.fetched_at
+                """,
+                {"run": str(run_id), "at": at.isoformat()},
             )

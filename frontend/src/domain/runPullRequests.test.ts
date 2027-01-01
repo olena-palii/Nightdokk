@@ -69,7 +69,7 @@ describe('a merge of a ready run', () => {
   it('says what it waits for and why it was refused', () => {
     expect(readyText(merging('wanted'))).toBe('Pull request #7 is approved. Merging it now');
     expect(readyText(merging('wanted', 'no answer'))).toBe('Pull request #7 is approved. GitHub does not answer now: no answer');
-    expect(readyText(merging('refused', 'A check is missing'))).toBe('GitHub refused to merge pull request #7: A check is missing');
+    expect(readyText(merging('refused', 'A check is missing'))).toBe('Pull request #7 was not merged: A check is missing');
   });
 
   it('says who approved it', () => {

@@ -43,15 +43,22 @@ export const approvalText = ({ merge }: RunPullRequest) => (merge?.state === 'me
 export const mayMerge = (pullRequest: RunPullRequest) =>
   pullRequest.question === null && !hasConflict(pullRequest) && !isMerging(pullRequest);
 
+const lacksAnswer = ({ judgement }: RunPullRequest) =>
+  judgement?.verdict === 'broken' || judgement?.verdict === 'no_checks' || judgement?.verdict === 'silent';
+
+export function checkChoices(pullRequest: RunPullRequest, isSkipped: boolean): { skip: boolean; again: boolean } {
+  const asks = asksAboutChecks(pullRequest);
+  const waits = pullRequest.question === null && lacksAnswer(pullRequest) && !isMerging(pullRequest);
+  return { skip: asks || (waits && !isSkipped), again: asks || waits };
+}
+
 export function readyText(pullRequest: RunPullRequest): string {
   const named = `Pull request #${String(pullRequest.number)}`;
   if (hasConflict(pullRequest)) return `${named} has a merge conflict with the main branch`;
   const { state, message } = pullRequest.merge ?? {};
   if (isMerging(pullRequest))
     return message ? `${named} is approved. GitHub does not answer now: ${message}` : `${named} is approved. Merging it now`;
-  return state === 'refused'
-    ? `GitHub refused to merge pull request #${String(pullRequest.number)}: ${message ?? 'no reason given'}`
-    : `${named} waits for your review`;
+  return state === 'refused' ? `${named} was not merged: ${message ?? 'GitHub gave no reason'}` : `${named} waits for your review`;
 }
 
 export function requestProgress(pullRequest: RunPullRequest): string {

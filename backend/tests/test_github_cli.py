@@ -156,8 +156,9 @@ def test_only_the_runs_that_did_not_pass_start_again() -> None:
     ]
 
 
-def test_runs_that_cannot_start_again_are_told() -> None:
-    refused = Completed(1, "", "gh: This workflow run cannot be retried (HTTP 422)")
+@pytest.mark.parametrize("status", [403, 422])
+def test_runs_that_cannot_start_again_are_told(status: int) -> None:
+    refused = Completed(1, "", f"gh: This workflow run cannot be retried (HTTP {status})")
 
     assert not GitHubCli(Gh(_runs())).rerun(REPOSITORY, "a" * 40, lambda: False)
     assert not GitHubCli(Gh(_runs("failure"), refused)).rerun(REPOSITORY, "a" * 40, lambda: False)

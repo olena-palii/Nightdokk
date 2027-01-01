@@ -10,6 +10,7 @@ BROKEN_WITHOUT = {
     Protection.CANCEL_IS_ONE_STEP: "a pull request was merged after its run was cancelled",
     Protection.MARKS_BEFORE_SENDING: "a pull request was merged after its run was cancelled",
     Protection.ENDS_WITH_THE_ROUND: "an approval merged the work of a later round",
+    Protection.GIVES_WAY: "an approval waits for ever",
     Protection.TRIES_AGAIN: "an approval waits for ever",
 }
 

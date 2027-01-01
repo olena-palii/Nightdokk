@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { isReadyForYou } from '@/domain/listedRuns';
-import { asksAboutChecks, hasConflict, mayMerge } from '@/domain/runPullRequests';
+import { asksAboutChecks, checkChoices, hasConflict, mayMerge } from '@/domain/runPullRequests';
 import type { RequestAnswer, RunPullRequest } from '@/domain/orchestratorRuns';
 import type { RunDetail } from '@/domain/runDetails';
 import { Button } from '@/ui';
@@ -14,8 +14,7 @@ interface RequestAnswersProps {
 }
 
 export function RequestAnswers({ run, request, sending, stop, onChoose }: RequestAnswersProps) {
-  const asks = asksAboutChecks(request);
-  const continued = request.question === null && run.skipped_stages.includes('checks');
+  const choices = checkChoices(request, run.skipped_stages.includes('checks'));
   const conflicts = request.question === null && hasConflict(request);
   return (
     <>
@@ -29,17 +28,17 @@ export function RequestAnswers({ run, request, sending, stop, onChoose }: Reques
           Fix conflict
         </Button>
       )}
-      {asks && (
+      {choices.skip && (
         <Button size="sm" variant="primary" disabled={sending} onClick={() => onChoose('checks/skip')}>
           Continue without checks
         </Button>
       )}
-      {(asks || continued) && (
+      {choices.again && (
         <Button size="sm" variant="secondary" disabled={sending} onClick={() => onChoose('checks/again')}>
           Check again
         </Button>
       )}
-      {asks && stop}
+      {asksAboutChecks(request) && stop}
     </>
   );
 }

@@ -10,7 +10,10 @@ class RequestAnswers:
 
     def approve(self, run_id: UUID, commit: str) -> None:
         if not self._repository.approve(run_id, commit, self._clock.now()):
-            raise ValueError("This commit cannot be merged now. Look at the run again")
+            raise ValueError(
+                "This commit cannot be merged now, for example because somebody has just written a "
+                "comment. Look at the run again"
+            )
 
     def continue_without_checks(self, run_id: UUID, commit: str) -> None:
         if not self._repository.continue_without_checks(run_id, commit):

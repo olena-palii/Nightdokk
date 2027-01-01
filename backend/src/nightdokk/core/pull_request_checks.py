@@ -90,6 +90,8 @@ def _unfinished(reading: PullRequestReading) -> tuple[str, ...]:
 def _while_unfinished(reading: PullRequestReading, waited: timedelta) -> Judgement:
     if not reading.checks and reading.all_listed and waited >= NO_CHECKS_AFTER:
         return Judgement(verdict=Verdict.NO_CHECKS)
+    if waited >= SILENT_AFTER and (failed := _named(reading, CheckOutcome.FAILED)):
+        return Judgement(verdict=Verdict.FAILED, checks=failed)
     if waited >= SILENT_AFTER:
         return Judgement(verdict=Verdict.SILENT, checks=_unfinished(reading))
     return Judgement(verdict=Verdict.WAITING, checks=_unfinished(reading))

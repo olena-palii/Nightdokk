@@ -12,7 +12,7 @@ from nightdokk.core.pull_requests import (
     RemoteProblem,
     repository_of,
 )
-from nightdokk.core.request_merges import MergeStep, merge_step
+from nightdokk.core.request_merges import MergeStep, merge_step, why_not_merged
 from nightdokk.features.request_merges.models import Approval
 from nightdokk.features.request_merges.ports import RequestMergesRepositoryPort
 
@@ -62,8 +62,9 @@ class RequestMerges(RepeatedLooks[Approval]):
         waited = self._clock.now() - approval.waiting_since
         step = merge_step(reading, approval.commit, waited, without_checks=approval.without_checks)
         if step == MergeStep.LOOK_AGAIN:
-            self._repository.drop(approval)
+            self._repository.end(approval, why_not_merged(reading, approval.commit))
         if step != MergeStep.MERGE or not self._repository.save_sending(approval):
+            self._repository.save_not_sent(approval)
             return
         title = f"{reading.title} (#{number})"
         merged_as = self._github.merge(remote, number, (approval.commit, title), is_stopped)

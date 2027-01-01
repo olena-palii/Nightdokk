@@ -19,9 +19,11 @@ class SqliteRequestMergesRepository:
                 JOIN run_pull_requests AS q ON q.run_id = a.run_id
                 JOIN orchestrator_runs AS r ON r.id = a.run_id
                 JOIN run_commits AS c ON c.run_id = a.run_id AND c.commit_sha = a.commit_sha
-                WHERE a.state IN ('wanted', 'sending') AND q.state = 'open'
-                  AND q.recheck IS NULL AND r.state = 'waiting_input'
-                  AND q.published_commit = a.commit_sha AND q.wanted_commit = a.commit_sha
+                WHERE (
+                    a.state IN ('wanted', 'sending') AND q.state = 'open'
+                    AND q.recheck IS NULL AND r.state = 'waiting_input'
+                    AND q.published_commit = a.commit_sha AND q.wanted_commit = a.commit_sha
+                  ) OR (a.state = 'sending' AND q.state = 'merged')
                 ORDER BY a.approved_at, a.run_id
                 """
             ).fetchall()
@@ -75,6 +77,8 @@ class SqliteRequestMergesRepository:
     ) -> None:
         run_id = str(approval.run_id)
         with self._database.write() as conn:
+            if self._is_reopening(run_id):
+                return
             conn.execute(
                 """
                 UPDATE run_approvals SET state = ?, merged_commit = ?, message = ?
@@ -95,10 +99,29 @@ class SqliteRequestMergesRepository:
                 (state, run_id),
             )
 
-    def drop(self, approval: Approval) -> None:
+    def _is_reopening(self, run_id: str) -> bool:
+        with self._database.connect() as conn:
+            found = conn.execute(
+                "SELECT 1 FROM run_pull_requests WHERE run_id = ? AND recheck = 'reopening'",
+                (run_id,),
+            )
+            return found.fetchone() is not None
+
+    def save_not_sent(self, approval: Approval) -> None:
+        with self._database.write() as conn:
+            conn.execute(
+                "UPDATE run_approvals SET state = 'wanted' "
+                "WHERE run_id = ? AND commit_sha = ? AND state = 'sending'",
+                (str(approval.run_id), approval.commit),
+            )
+
+    def end(self, approval: Approval, reason: str | None) -> None:
         run_id = str(approval.run_id)
         with self._database.write() as conn:
-            conn.execute("DELETE FROM run_approvals WHERE run_id = ?", (run_id,))
+            if reason is None:
+                conn.execute("DELETE FROM run_approvals WHERE run_id = ?", (run_id,))
+            else:
+                self.save_refused(approval, reason)
             conn.execute("UPDATE run_pull_requests SET read_at = NULL WHERE run_id = ?", (run_id,))
 
     def save_refused(self, approval: Approval, message: str) -> None:

@@ -125,6 +125,17 @@ class SqliteOrchestratorRepository:
             row = conn.execute(FACTS, {"ids": json.dumps([str(run_id)])}).fetchone()
         return RunFacts(head=None) if row is None else head_facts(row)
 
+    def checks_passed(self, run_id: UUID) -> dict[str, bool]:
+        with self._database.connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT commit_sha, COALESCE(checks_passed, unchecked) AS passed FROM run_commits
+                WHERE run_id = ? AND (checks_passed IS NOT NULL OR unchecked = 1)
+                """,
+                (str(run_id),),
+            ).fetchall()
+        return {row["commit_sha"]: bool(row["passed"]) for row in rows}
+
     def list_returns(self, run_id: UUID) -> list[RunReturn]:
         with self._database.connect() as conn:
             rows = conn.execute(

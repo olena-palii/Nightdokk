@@ -21,7 +21,7 @@ from nightdokk.core.models import (
     UsageLimitReason,
 )
 from nightdokk.core.ports import RunRecords, TokenCounts
-from nightdokk.core.run_stages import RunFacts, skipped_stages, stage
+from nightdokk.core.run_stages import RunFacts, RunStage, skipped_stages, stage
 from nightdokk.core.runs import WorkflowRun, add_counts, build_runs
 from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
 
@@ -249,7 +249,9 @@ def test_a_workflow_run_is_in_the_stage_its_facts_give(plan: Plan) -> None:
         if isinstance(run, WorkflowRun):
             finished = run.state == SessionState.COMPLETED or run.approval is not None
             facts = records.facts[run.id]
-            assert run.stage == stage(facts, finished=finished)
+            steps = [each for each in records.sessions if each.id in run.session_ids]
+            works = bool(steps) and steps[-1].state not in TERMINAL_STATES
+            assert run.stage == (RunStage.WORK if works else stage(facts, finished=finished))
             assert run.skipped_stages == skipped_stages(facts, finished=finished)
 
 

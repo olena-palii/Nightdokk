@@ -13,6 +13,7 @@ class Protection(StrEnum):
     KNOWS_WHAT_WAS_SENT = "a comment that the agent already has is not open"
     ANSWERS_AFTER_THE_WORK = "it answers only when the work of the agent is on GitHub"
     LOOKS_AFTER_RESOLVING = "it reads the thread once more after it resolved it"
+    KEEPS_WHAT_IT_TOLD = "what a new agent was told counts as sent"
     TELLS_A_NEW_AGENT = "a new agent gets the comments that have no answer yet"
 
 
@@ -49,7 +50,12 @@ class Model:
             yield Step("you write a comment", s._replace(written=written, counts=counts))
         if s.work == "working" and s.losses:
             kept = s.knows if self.has(Protection.TELLS_A_NEW_AGENT) else 0
-            yield Step("the agent is lost", s._replace(knows=kept, losses=0))
+            lost = s._replace(knows=kept, losses=0)
+            if s.open > s.given and kept:
+                lost = lost._replace(given=s.open, open=0)
+                if self.has(Protection.KEEPS_WHAT_IT_TOLD):
+                    lost = lost._replace(row=s.open, knows=s.open)
+            yield Step("the agent is lost", lost)
         if s.restarts:
             yield Step("Nightdokk restarts", s._replace(read=None, restarts=s.restarts - 1))
         yield from self.by_itself(s)

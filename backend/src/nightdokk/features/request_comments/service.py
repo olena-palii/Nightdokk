@@ -9,7 +9,13 @@ from pydantic import TypeAdapter, ValidationError
 from nightdokk.app.repeated_looks import RepeatedLooks
 from nightdokk.core.forbidden import ForbiddenPhrases
 from nightdokk.core.ports import AddedText, ClockPort
-from nightdokk.core.pull_requests import IsStopped, RemoteError, Remotes, repository_of
+from nightdokk.core.pull_requests import (
+    IsStopped,
+    RemoteError,
+    RemoteProblem,
+    Remotes,
+    repository_of,
+)
 from nightdokk.core.request_comments import (
     ANSWERS_FILE,
     AnswerStep,
@@ -17,6 +23,7 @@ from nightdokk.core.request_comments import (
     NewAnswer,
     answer_step,
     are_settled,
+    can_be_answered,
     open_comments,
 )
 from nightdokk.core.secret_search import SecretSearchPort
@@ -84,11 +91,25 @@ class RequestComments(RepeatedLooks[Watched]):
             self._repository.save_open(each.run_id, found, settled=settled)
             if self._answers.can_be_shown():
                 for sent in self._repository.to_answer(each.run_id):
-                    self._answer(each, sent, read, is_stopped)
+                    self._try_to_answer(each, sent, read, is_stopped)
         except RemoteError as exc:
             _logger.warning("The comments of run %s wait for GitHub: %s", each.run_id, exc)
         except Exception:
             _logger.exception("The comments of run %s were not read", each.run_id)
+
+    def _try_to_answer(
+        self,
+        watched: Watched,
+        sent: SentComment,
+        read: tuple[Conversation, ...],
+        is_stopped: IsStopped,
+    ) -> None:
+        try:
+            self._answer(watched, sent, read, is_stopped)
+        except RemoteError as exc:
+            if exc.problem in (RemoteProblem.UNREACHABLE, RemoteProblem.SIGNED_OUT):
+                raise
+            _logger.warning("GitHub refused the answer to comment %s: %s", sent.comment, exc)
 
     def _answer(
         self,
@@ -99,7 +120,9 @@ class RequestComments(RepeatedLooks[Watched]):
     ) -> None:
         remote, github = repository_of(watched.url), self._remotes.github
         text = self._answers.read(sent)
+        is_there = can_be_answered(read, sent.comment, sent.thread)
         step = answer_step(read, sent.comment, has_text=text is not None)
+        step = step if is_there else AnswerStep.DONE
         if step == AnswerStep.WRITE:
             new = NewAnswer(sent.comment, sent.thread, sent.url, text)
             github.answer(remote, watched.number, new, is_stopped)

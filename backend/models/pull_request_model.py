@@ -17,6 +17,7 @@ class Protection(StrEnum):
     TRIES_AGAIN = "what failed is tried again"
     KNOWS_THE_COMMIT = "what the checks said counts only for the commit they ran on"
     MARKS_ITS_CLOSE = "a close that only starts the checks again is marked before it is made"
+    KEEPS_A_PRESS = "what was read before you pressed Check again does not undo the press"
     KEEPS_READING = "an open pull request is read as long as its run goes on"
 
 
@@ -49,6 +50,7 @@ class State(NamedTuple):
     checked_again: bool = False
     recheck: str = "none"
     may_ask: bool = True
+    press_was_lost: bool = False
     closed_by_owner: bool = False
     failures: int = 0
     restarts: int = 0
@@ -120,7 +122,9 @@ class Model:
         if not is_listed or (s.run == "shown" and not self.has(Protection.KEEPS_READING)):
             return
         checks = "none" if s.branch_is_foreign else s.checks
-        if s.pull_request in ENDED or checks not in {"none", s.verdict}:
+        has_none_yet = s.may_ask and s.pull_request == "open" and not s.branch_is_foreign
+        is_new = checks != s.verdict if checks != "none" else has_none_yet
+        if s.pull_request in ENDED or is_new:
             read = Read(s.wanted, s.pull_request, checks)
             yield Step("the reader reads the pull request", s._replace(read=read))
 
@@ -145,7 +149,10 @@ class Model:
             yield Step("it saves that the checks start again", s._replace(recheck="none"))
 
     def _judged(self, s: State, read: Read) -> State:
-        done = s._replace(read=None, recheck="none")
+        if s.recheck == "wanted" and self.has(Protection.KEEPS_A_PRESS):
+            return s._replace(read=None)
+        lost = s.press_was_lost or s.recheck == "wanted"
+        done = s._replace(read=None, recheck="none", press_was_lost=lost)
         if s.saved != "open":
             return done
         if read.commit != s.wanted and self.has(Protection.KNOWS_THE_COMMIT):
@@ -252,6 +259,8 @@ def _saved(s: State) -> State:
 def broken_guarantees(s: State) -> Iterator[str]:
     if s.opened > 1:
         yield "a run opened two pull requests"
+    if s.press_was_lost:
+        yield "a press of Check again does nothing"
     if s.foreign_was_lost:
         yield "a commit of the owner was replaced"
     if s.run in GOES_ON and s.saved == "closed" and not s.closed_by_owner:

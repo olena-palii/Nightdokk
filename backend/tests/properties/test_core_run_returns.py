@@ -82,7 +82,7 @@ def test_an_earlier_return_is_named_in_one_line_without_its_report(
 
     assert "checks" in red
     assert commit is None or commit in red
-    assert "mentioned something" in refused
+    assert "had a secret or something" in refused
     assert len((red + refused).splitlines()) == 1
 
 

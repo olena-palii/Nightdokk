@@ -2,7 +2,6 @@ import hashlib
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from functools import partial
 from pathlib import Path
 from threading import RLock
 from uuid import UUID, uuid4
@@ -320,8 +319,7 @@ class OrchestratorRunner:
             self._start_queued()
 
     def _waiting_for_github(self) -> list[OrchestratorRun]:
-        waiting = self._runs.list_waiting_runs()
-        return [run for run in waiting if self._is_on_github(run.id)]
+        return [run for run in self._runs.list_waiting_runs() if self._is_on_github(run.id)]
 
     def _is_on_github(self, run_id: UUID) -> bool:
         return self._hooks.pull_requests.facts(run_id, None) is not None
@@ -384,7 +382,6 @@ class OrchestratorRunner:
         if isinstance(fetch, BranchFetchDone) and fetch.head is not None:
             handed_over = last.state == SessionState.COMPLETED
             self._runs.record_head(run.id, fetch.head, handed_over=handed_over)
-        commits = self._runs.run_facts(run.id)
         facts = replace(
             facts,
             work=WorkFacts(
@@ -393,8 +390,8 @@ class OrchestratorRunner:
                 has_conversation=last.provider_session_id is not None,
                 lost_remark=lost_remark(last, returns),
             ),
-            commits=commits,
-            returns=returns_in_a_row(returns, commits.checks_passed),
+            commits=self._runs.run_facts(run.id),
+            returns=returns_in_a_row(returns, self._runs.checks_passed(run.id)),
             is_checked=self._hooks.is_checked(run.id),
         )
         try:
@@ -462,7 +459,11 @@ class OrchestratorRunner:
         if self._may_still_run(session.id):
             return run
         step_id = run.current_step_id or WORK_STEP
-        save = partial(self._save_return, run, reason, TakenOver(session, new_agent=False))
+
+        def save() -> None:
+            self._save_return(run, reason, TakenOver(session, new_agent=False))
+            self._state(run, OrchestratorRunState.RUNNING, step_id)
+
         with self._sessions.starts.starting():
             try:
                 self._sessions.continue_work(session, self._remark(run, reason, session), save)
@@ -471,7 +472,7 @@ class OrchestratorRunner:
                     return run
                 failure = LaunchFailedReason(step_id=step_id, error=str(exc))
                 return self._state(run, OrchestratorRunState.FAILED, step_id, failure)
-            return self._state(run, OrchestratorRunState.RUNNING, step_id)
+            return self._runs.get_run(run.id)
 
     def _start_new_agent(
         self, run: OrchestratorRun, move: StartNewAgent, previous: Session
@@ -491,6 +492,8 @@ class OrchestratorRunner:
         def save_return(session: Session) -> None:
             if move.is_return:
                 self._save_return(run, move.reason, TakenOver(session, new_agent=True))
+            elif not move.is_settled:
+                self._hooks.pull_requests.sent_back(run.id)
 
         source = SharedWorkspace(previous.id, save_return)
         start = _WorkStart(prompt, str(workspace), source, previous.needs_graphics)
