@@ -53,6 +53,7 @@ Internal commands for running the mock UI server, individual services, linters, 
 | `npm run check:roadmap` | Check the roadmap's dependencies and that its waves and diagrams are up to date |
 | `npm run api-types` | Write `frontend/src/api/schema.ts` from the backend; see [API types](#api-types) |
 | `npm run check:api-types` | Fail when `schema.ts` does not match the backend |
+| `npm run check:server-api` | Compare the [endpoints](#endpoints) of the TypeScript server with the Python ones |
 | `npm run executor-messages` | Write the schema and the TypeScript types of the [messages to the executor](#messages-to-the-executor) |
 | `npm run check:executor-messages` | Fail when those two files do not match the Python models, or when a port has no fitting message |
 | `npm run recordings` | Write the [recorded results](#the-move-to-typescript) of the Python parsers |
@@ -67,7 +68,7 @@ Internal commands for running the mock UI server, individual services, linters, 
 - **Imports** are relative and name the file, such as `../core/clock.ts`. There is no `@/`. `import()` takes its path in plain quotes, because the checks read only those. Every code file ends in `.ts`, and what Node cannot run directly, such as enums and decorators, fails.
 - **Tests** are next to the code, in `*.test.ts`. On your computer Vitest uses at most 2 workers, in CI all it can.
 - **Unused code:** knip starts from the tests and from the shared types, because nothing else uses the server yet. Other code that no test reaches fails.
-- **A new package:** pick a version at least 7 days old and run `npm --prefix server install <package>@<version>`. `@hono/node-server` and `@fastify/busboy` are installed but not used yet, so remove each from `ignoreDependencies` in `server/knip.json` with its first import.
+- **A new package:** pick a version at least 7 days old and run `npm --prefix server install <package>@<version>`.
 - **Labels:** the first feature adds `server/src/features/{feature}/**` to `features` in `projects-configs/nightdokk.yml`, and `npm run check:projects` fails until then. The first file in `server/src/database/` adds `server/src/database/**` to the area `data`, which no check asks for. A pattern that matches no file yet is refused.
 
 ### Shared types and interfaces
@@ -90,6 +91,27 @@ Internal commands for running the mock UI server, individual services, linters, 
 - **Background jobs** run until their signal stops them. Use `repeat` for the wait and `guarded` for each look, so that one failure does not end the job.
 
 Differences from Python on purpose are in [`wanted.md`](../server/moved/wanted.md), and mistakes that are carried over in [`python-mistakes.md`](../server/moved/python-mistakes.md).
+
+### Endpoints
+
+The endpoints are in `server/src/api/` and in `feature.ts` of each feature. Copy the example of the kind you need:
+
+| Kind | Example |
+|---|---|
+| An answer without input | [`health.ts`](../server/src/api/health.ts) |
+| An action with a JSON body | `acknowledgeStop` in [`sessions.ts`](../server/src/api/sessions.ts) |
+| A live stream | `stream` in `sessions.ts`, with [`liveEvents.ts`](../server/src/api/liveEvents.ts) |
+| An upload | `reply` in `sessions.ts`, with [`forms.ts`](../server/src/api/forms.ts) |
+
+- **Describe** it with `createRoute` and `operation({ name, method, path })`. `name` is the name of the Python function, because the pages' types contain it. Take the input with `c.req.valid`. Add `INVALID_INPUT` to the responses when there is input.
+- **Name** each schema that Python names, with `named('Session', schema)`. [`sessionSchemas.ts`](../server/src/api/sessionSchemas.ts) does this for the types of `core/`. A schema that differs between a request and an answer needs two names, as in Python.
+- **Body:** always use `jsonBody`, which makes it required. Without that, a request without a `Content-Type` skips the check.
+- **Query and form values** arrive as text. Wrap the schema of a number in `numberFromText`. For a yes or no, put `z.preprocess` before `z.boolean()`, not `z.stringbool()`, which is described as a text.
+- **A value that may be null** in a query, or as the whole answer, is `orNull(schema)`. `.nullable()` there gives a wrong description. Inside a named schema both work.
+- **Errors:** `httpErrors([[NotFoundError, 404]], () => ...)` gives an error its status, and the first line that fits counts. The pages read `{"detail": ...}`. Any other error is logged and answers 500.
+- **Live stream:** look at the session before its events, or the last event can get lost. End when `stream.aborted` or the server stops. Each event has an id, and the browser sends the last one as `Last-Event-ID` after a lost connection.
+- **Upload:** never give the form's schema to the route, because Hono would then read the whole form into memory. Refer to it with `reference`, and read the form with `withForm`. It writes the files to a temporary folder, stops writing at the limit, and deletes the folder when your function ends.
+- **Compare with Python:** add your routes to [`apiSchema.ts`](../server/src/start/apiSchema.ts), delete their lines from [`missing-paths.txt`](../scripts/server-api/missing-paths.txt), and run `npm run check:server-api`. It fails when an endpoint or a limit of a field differs, or when the types for the pages would change. Never add a line to that list, except for a new endpoint of the Python backend.
 
 ### The database
 
@@ -690,7 +712,7 @@ Review notes, checks and screenshots go in a comment.
 - `Backend Quality & Tests` runs only when `backend/` changed. It also runs the [design models](#design-models) when they, the backend's dependencies, its settings or its Python version changed.
 - `Frontend Quality`, `Build the prototype` and the four parts of the layout tests run only when `frontend/`, `.prettierrc` or `scripts/ports.mjs` changed. The first runs `npm run check:frontend`. The second builds the prototype once, and each part downloads that build and runs its share of the Playwright layout suite, so one push reports failures of the checks and of every part. Playwright splits by the number of tests, not by their time, so the tests of `prototype-states.spec.ts` (project `page-states`, 1 part) run apart from the others (project `behavior`, 3 parts). `Layout tests` then passes only if no part failed and `Changed files` passed; the ruleset requires it, not the parts, so their number can change. They need no backend; full-stack browser tests come back with the first feature moved from the prototype. To run one part locally: `npm --prefix frontend run test:layout -- --project=behavior --shard=1/3`.
 - `Server Quality & Tests` runs only when `server/`, the Python executor, `backend/src/nightdokk/core/`, the example messages, `scripts/parser-recordings/`, the backend's dependencies, settings or Python version, `.prettierrc` or `frontend/eslint-no-comments.js` changed, with Node.js 24 and the Python executor that the tests start. It runs `npm run check:server` and `npm run test:server`.
-- `Repository checks` also runs `npm run check:architecture`, `npm run check:duplicates`, `npm run check:format`, `npm run check:hook`, `npm run check:property-tests`, `npm run check:executor-messages`, `npm run check:recordings` and `npm run check:moved`. It installs `docs/architecture` with npm's download cache and unpacks the frontend jobs' `node_modules`, whose TypeScript compiler the check uses, so every pull request is checked against the import rules and for copied code, also one whose commits skipped the hooks. Last, it runs `npm run check:security`, with the whole history checked out for gitleaks.
+- `Repository checks` also runs `npm run check:architecture`, `npm run check:duplicates`, `npm run check:format`, `npm run check:hook`, `npm run check:property-tests`, `npm run check:executor-messages`, `npm run check:server-api`, `npm run check:recordings` and `npm run check:moved`. It installs `server/` and `docs/architecture` with npm's download cache and unpacks the frontend jobs' `node_modules`, whose TypeScript compiler the check uses, so every pull request is checked against the import rules and for copied code, also one whose commits skipped the hooks. Last, it runs `npm run check:security`, with the whole history checked out for gitleaks.
 - The frontend jobs unpack `frontend/node_modules` (about 50 MB packed), and the layout jobs also the Playwright browsers, from the Actions cache, keyed by the hash of `frontend/package-lock.json`, and install only what no cache holds. A pull request can read the caches of `main`, not of other pull requests, so [`.github/workflows/cache-frontend-dependencies.yml`](../.github/workflows/cache-frontend-dependencies.yml) makes them on `main`. Nobody starts it by hand, on a schedule, or after a merge: when a pull request keeps `main`'s lock file and `main` has no cache for it, such as after a lock change or 7 days unused, `Changed files` starts it, or waits for the run already going, and the frontend jobs then unpack. A pull request that changes the lock file saves its own caches once, for its later pushes.
 - Each run of that workflow deletes the caches of closed and merged pull requests and of other branches, and keeps the 4 newest versions of each frontend cache on `main`. GitHub itself deletes a cache unused for 7 days, and the oldest ones when the repository passes 10 GB.
 - A change to `ci.yml` or the root `package.json` runs every job. A skipped job counts as passed for the required checks.
