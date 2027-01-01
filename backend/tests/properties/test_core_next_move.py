@@ -178,6 +178,7 @@ def test_each_reason_to_fail_is_named() -> None:
     red = replace(ENDED, commits=RED, rounds=MAX_WORK_ROUNDS)
     failed = WorkFacts(SessionState.FAILED, fetch=REFUSED)
     assert kind(replace(ENDED, work=failed)) == "step_failed"
+    assert kind(replace(ENDED, work=failed, profile_error="damaged")) == "profile_unreadable"
     assert kind(replace(ENDED, work=replace(failed, fetch=BROKEN))) == "branch_fetch_failed"
     assert kind(replace(ENDED, profile_error="damaged")) == "profile_unreadable"
     assert kind(replace(red, rounds=1, profile_error="damaged")) == "profile_unreadable"
