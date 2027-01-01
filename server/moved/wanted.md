@@ -51,6 +51,10 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **The disk of the server has its own check for free space.** The check of the node no longer covers it.
 - **Half a line at the end of a saved log is removed** when the log is opened or archived, also one that another container wrote. Order: cut the line, flush the file, then remove the marker.
 - **The folder of the log is flushed** after the marker is renamed and before the line is written, and when the first line creates the log. Without this and the line above, a power cut can damage the log. Both are in [python-mistakes.md](./python-mistakes.md).
+- **A log that has a marker is flushed when it is opened.** A line can be written whole while its flush failed or the server stopped before it. The next reader finds that line and the database moves past it, so without the flush a power cut could lose a saved line.
+- **The folder is flushed after the archive gets its name and before the log is deleted.** Without it, a power cut could leave neither of them.
+- **`archive_stream` always keeps an archive that is there.** Python has a second way that replaces it, which only tests use.
+- **The markers of Python are not read**, neither those with two numbers nor those with four. The logs of the new server start empty, and the marker is JSON now.
 
 ## HTTP
 
