@@ -17,7 +17,8 @@ One calm browser workspace for everything that happens around CLI agents:
 | **Boards** | Which stories are moving, and which task is mine or an agent's? |
 | **Projects** | Which repositories do I work in? |
 | **Notes** | What have I learned (Obsidian vault)? |
-| **Statistics** (Overview · Profiles · Agents & Skills · Reviews · Compare · History) | Where do time and tokens go, what happened in each project, and which setup works better? |
+| **Statistics** (Overview · Profiles · Agents & Skills · Reviews · Compare) | Where do time and tokens go, and which setup works better? |
+| **Project history** | What happened in each project, and which change do I take out of Nightdokk? |
 | **Experiments** | Did a change to how agents work help? |
 | **Stages and Blind test** | How do individual agents and orchestrators compare on the same tasks? |
 | **Issues** (Issues · Prevention) | Which failures repeat, and did an experiment stop them? |
@@ -122,8 +123,8 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 | mvp | 4 | `run-report` | – |
 | mvp | 5 | `merge-run`, `request-changes` | **report-ui:** `merge-run`, `request-changes` |
 | next | 1 | `boards`, `run-activity`, `agent-artifacts`, `saved-endings`, `run-diff`, `stage-proof`, `library`, `projects-page`, `speech-to-text`, `requests-list`, `load-test`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `review-queue`, `codex-signals`, `antigravity-signals`, `usage-page`, `provider-sign-in`, `project-limits`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue`, `migration-rollback` | **runs-ui:** `run-activity`, `stage-proof`, `stage-columns`<br>**sessions:** `run-activity`, `agent-artifacts`, `saved-endings`, `load-test`, `run-retry`, `session-caches`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `provider-sign-in`, `context-size`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types`<br>**shell:** `project-filter`, `usage-page`, `provider-sign-in`, `project-limits`<br>**runner:** `review-queue`, `project-limits` |
-| next | 2 | `task-run-link`, `saved-starts`, `run-files`, `library-versions`, `item-keys`, `task-dependencies`, `small-tasks`, `task-priority`, `task-details`, `project-history`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `issue-task-link` | **boards-ui:** `task-run-link`, `item-keys`, `task-dependencies`, `small-tasks`, `task-priority`, `task-details`, `many-boards`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
-| next | 3 | `delegate-task`, `report-page`, `run-message`, `run-pause`, `ticket-parts`, `board-timeline`, `roadmap-import`, `board-badges`, `issue-keys`, `agent-evals` | **boards-ui:** `delegate-task`, `ticket-parts`, `board-timeline`, `board-badges`<br>**sessions:** `run-message`, `run-pause` |
+| next | 2 | `task-run-link`, `saved-starts`, `run-files`, `library-versions`, `item-keys`, `task-dependencies`, `project-history`, `small-tasks`, `task-priority`, `task-details`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `issue-task-link` | **boards-ui:** `task-run-link`, `item-keys`, `task-dependencies`, `small-tasks`, `task-priority`, `task-details`, `many-boards`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
+| next | 3 | `delegate-task`, `report-page`, `run-message`, `run-pause`, `ticket-parts`, `board-timeline`, `roadmap-import`, `board-badges`, `issue-keys`, `change-rollback`, `agent-evals` | **boards-ui:** `delegate-task`, `ticket-parts`, `board-timeline`, `board-badges`<br>**sessions:** `run-message`, `run-pause` |
 | next | 4 | `task-planning`, `chat-inputs`, `ready-list`, `run-takeover`, `multi-answer` | – |
 | next | 5 | `manager-boards`, `dictation`, `plan-in-run` | – |
 | next | 6 | `project-lead`, `manager-agents`, `manager-approval` | – |
@@ -739,11 +740,12 @@ flowchart LR
 
 ### Project history
 
-Day totals add up to the project total, which matches `token_usage`. It reads existing data and adds no tables.
+Day totals add up to the project total, which matches `token_usage`. The page reads existing data and adds no tables.
 
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
-| `project-history` | What happened in a project by day, with agents and tokens | next | `projects-page` | – |
+| `project-history` | A page with what happened in a project by day, with agents and tokens ([design](./designs/project-history.md)) | next | `projects-page` | – |
+| `change-rollback` | Rollback on Project history takes one bad change out of Nightdokk without an agent: a pull request, the automatic tests and the merge ([design](./designs/project-history.md)) | next | `project-history`, `merge-run` | – |
 | `pr-insights` | The Overview tab of Statistics charts merged pull requests and the median time to merge, by day, week, or month | later | `project-history`, `merge-run` | – |
 
 <!-- generated:diagram -->
@@ -752,8 +754,11 @@ flowchart LR
   projects-page(["projects-page"]):::outside
   merge-run(["merge-run"]):::outside
   project-history["project-history"]
+  change-rollback["change-rollback"]
   pr-insights["pr-insights"]
   projects-page --> project-history
+  project-history --> change-rollback
+  merge-run --> change-rollback
   project-history --> pr-insights
   merge-run --> pr-insights
   class pr-insights later
@@ -1026,7 +1031,7 @@ Open-source projects that solve a part of the same problem, compared with this p
 - Ready fills itself: a task that nobody has started is in Ready when every task it waits for is done, and in Waiting otherwise. You cannot drag a task between the two.
 - The Control Plane stays in Python. A program on a remote node may be written in Rust or Go, because the protocol between them, the API and event types, and the SQL migrations do not depend on a language.
 - SQLite stays until `load-test` shows a limit. Storage is behind repository ports, so it can be replaced.
-- The sidebar shows the pages of daily work and Agents & Skills in one flat list without groups. The Map groups all pages into families: Notes with Designs; Agents with Sessions; Projects with Boards; Statistics with Blind test; Issues with Prevention and Experiments; Setup with Agent setup, Agents & Skills and Settings.
+- The sidebar shows the pages of daily work and Agents & Skills in one flat list without groups. The Map groups all pages into families: Notes with Designs; Agents with Sessions; Projects with Boards, Project docs and Project history; Statistics with Blind test; Issues with Prevention and Experiments; Setup with Agent setup, Agents & Skills and Settings.
 - Sessions Nightdokk started can ask for permission before a tool call; you allow or deny that one call in Nightdokk, by its id, and a denial can carry a reason the agent reads. Orchestrator steps in containers run without asking by default, because the container is the boundary.
 - Sessions Nightdokk did not start, such as Claude Desktop's, are shown read-only: Nightdokk never writes to them or answers their permissions. Taking one over is not planned.
 - Agents get rules and skills mounted read-only from a copy taken at one commit, not copied into their worktree and not passed as prompt flags (`agent-rules`).

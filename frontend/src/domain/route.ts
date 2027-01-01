@@ -4,7 +4,7 @@ const agentTabs = ['requests', 'ready', 'orchestrators', 'done'] as const;
 const sessionTabs = ['active', 'archived'] as const;
 const issueTabs = ['issues', 'tags'] as const;
 export const managerTabs = ['overview', 'plan', 'log', 'proof', 'questions', 'settings'] as const;
-const statisticsTabs = ['overview', 'profiles', 'definitions', 'reviews', 'compare', 'history'] as const;
+const statisticsTabs = ['overview', 'profiles', 'definitions', 'reviews', 'compare'] as const;
 
 export type AgentTab = (typeof agentTabs)[number];
 export type SessionTab = (typeof sessionTabs)[number];
@@ -49,6 +49,7 @@ export type PrototypeRoute =
   | { page: 'docs'; projectId: string | null; branch: string | null; path: string | null }
   | { page: 'statistics'; tab: Exclude<StatisticsTab, 'reviews'> }
   | { page: 'statistics'; tab: 'reviews'; part: ReviewsPart }
+  | { page: 'history' }
   | { page: 'boards'; boardId: string | null; taskId?: string }
   | { page: 'task'; taskId: string }
   | { page: 'notes'; noteId: string | null }
@@ -155,7 +156,12 @@ const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
       path: path.filter(Boolean).join('/') || null,
     }),
   ],
-  ['statistics', ([a, b]) => statisticsRoute(oneOf(statisticsTabs, a, 'overview'), oneOf(reviewsParts, b, 'findings'))],
+  ['history', () => ({ page: 'history' })],
+  [
+    'statistics',
+    ([a, b]) =>
+      a === 'history' ? { page: 'history' } : statisticsRoute(oneOf(statisticsTabs, a, 'overview'), oneOf(reviewsParts, b, 'findings')),
+  ],
   ['boards', ([a, b]) => ({ page: 'boards', boardId: a || null, taskId: b || undefined })],
   ['task', ([a]) => (a ? { page: 'task', taskId: a } : { page: 'boards', boardId: null })],
   ['notes', ([a]) => ({ page: 'notes', noteId: a || null })],
@@ -232,6 +238,7 @@ const routeFormatters: { [P in PrototypeRoute['page']]: (route: RouteOf<P>) => (
     return ['docs', projectId, branch ?? (path === null ? null : MAIN_BRANCH), path];
   },
   statistics: (route) => ['statistics', route.tab, route.tab === 'reviews' && route.part !== 'findings' ? route.part : null],
+  history: () => ['history'],
   boards: (route) => ['boards', route.boardId, route.taskId ?? null],
   task: (route) => ['task', route.taskId],
   notes: (route) => ['notes', route.noteId],
@@ -302,6 +309,7 @@ const PAGE_LABELS: Record<Exclude<PrototypeRoute['page'], 'issues'>, string> = {
   projects: 'Projects',
   docs: 'Project docs',
   statistics: 'Statistics',
+  history: 'Project history',
   boards: 'Boards',
   task: 'Task',
   notes: 'Notes',

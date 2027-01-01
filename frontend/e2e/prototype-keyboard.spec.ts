@@ -14,6 +14,7 @@ const STATES_WITH_FIELDS = [
   'Notes in reading mode',
   'Notes, new note',
   'Notes, new tag',
+  'Project history, what was wrong',
   'Agents, create new',
   'Agents, manager',
   'Agents, permission request',

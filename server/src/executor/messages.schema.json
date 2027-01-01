@@ -4,6 +4,35 @@
   "max_line_bytes": 8388608,
   "anyOf": [{ "$ref": "#/$defs/ToExecutor" }, { "$ref": "#/$defs/FromExecutor" }],
   "$defs": {
+    "AddedText": {
+      "additionalProperties": false,
+      "properties": {
+        "where": { "title": "Where", "type": "string" },
+        "text": { "title": "Text", "type": "string" },
+        "path": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Path" }
+      },
+      "required": ["where", "text", "path"],
+      "title": "AddedText",
+      "type": "object"
+    },
+    "AnswerOrder": {
+      "additionalProperties": false,
+      "properties": {
+        "repository": { "$ref": "#/$defs/Repository" },
+        "number": { "maximum": 9007199254740991, "minimum": 0, "title": "Number", "type": "integer" },
+        "comment": { "title": "Comment", "type": "string" },
+        "thread": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Thread" },
+        "url": { "title": "Url", "type": "string" },
+        "text": {
+          "anyOf": [{ "type": "string" }, { "type": "null" }],
+          "description": "Null when the agent gave no answer",
+          "title": "Text"
+        }
+      },
+      "required": ["repository", "number", "comment", "thread", "url", "text"],
+      "title": "AnswerOrder",
+      "type": "object"
+    },
     "ArtifactCopy": {
       "additionalProperties": false,
       "properties": {
@@ -43,10 +72,45 @@
       "title": "Availability",
       "type": "object"
     },
+    "BaseAnswer": {
+      "additionalProperties": false,
+      "properties": { "made": { "description": "False when there is nothing newer", "title": "Made", "type": "boolean" } },
+      "required": ["made"],
+      "title": "BaseAnswer",
+      "type": "object"
+    },
+    "BaseOrder": {
+      "additionalProperties": false,
+      "properties": {
+        "project": {
+          "description": "Its copy has the base",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "base": { "title": "Base", "type": "string" },
+        "known": {
+          "description": "The file has only the commits that this one lacks",
+          "pattern": "^[0-9a-f]{40}$",
+          "title": "Known",
+          "type": "string"
+        },
+        "session": {
+          "description": "The file goes into its artifacts",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "title": "Session",
+          "type": "string"
+        },
+        "name": { "title": "Name", "type": "string" }
+      },
+      "required": ["project", "base", "known", "session", "name"],
+      "title": "BaseOrder",
+      "type": "object"
+    },
     "BranchFetch": {
       "additionalProperties": false,
       "properties": {
-        "project": { "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "title": "Project", "type": "string" },
+        "project": { "$ref": "#/$defs/ProjectPlace" },
         "workspace": { "$ref": "#/$defs/Place" },
         "branch": { "title": "Branch", "type": "string" },
         "checked": { "anyOf": [{ "pattern": "^[0-9a-f]{40}$", "type": "string" }, { "type": "null" }], "title": "Checked" }
@@ -75,7 +139,7 @@
     "BranchPushOrder": {
       "additionalProperties": false,
       "properties": {
-        "project": { "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "title": "Project", "type": "string" },
+        "project": { "$ref": "#/$defs/ProjectPlace" },
         "url": { "title": "Url", "type": "string" },
         "branch": { "title": "Branch", "type": "string" },
         "commit": { "pattern": "^[0-9a-f]{40}$", "title": "Commit", "type": "string" }
@@ -137,13 +201,23 @@
       "title": "CheckInfo",
       "type": "object"
     },
+    "CheckLogRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "repository": { "$ref": "#/$defs/Repository" },
+        "url": { "description": "The page of the check", "title": "Url", "type": "string" }
+      },
+      "required": ["repository", "url"],
+      "title": "CheckLogRequest",
+      "type": "object"
+    },
     "CloneOrder": {
       "additionalProperties": false,
       "properties": {
-        "project": { "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "title": "Project", "type": "string" },
+        "project": { "$ref": "#/$defs/ProjectPlace" },
         "worktree": {
           "anyOf": [{ "type": "string" }, { "type": "null" }],
-          "description": "The path of a listed worktree, or the project itself",
+          "description": "A path on the computer of this executor, of a listed worktree of the owner",
           "title": "Worktree"
         },
         "branch": { "title": "Branch", "type": "string" },
@@ -156,7 +230,7 @@
     "CommitCloneOrder": {
       "additionalProperties": false,
       "properties": {
-        "project": { "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "title": "Project", "type": "string" },
+        "project": { "$ref": "#/$defs/ProjectPlace" },
         "commit": { "pattern": "^[0-9a-f]{40}$", "title": "Commit", "type": "string" },
         "workspace": { "$ref": "#/$defs/Place" }
       },
@@ -218,6 +292,35 @@
       "properties": { "containers": { "items": { "$ref": "#/$defs/ContainerState" }, "title": "Containers", "type": "array" } },
       "required": ["containers"],
       "title": "ContainerStates",
+      "type": "object"
+    },
+    "Conversation": {
+      "additionalProperties": false,
+      "properties": {
+        "url": { "title": "Url", "type": "string" },
+        "said": { "items": { "$ref": "#/$defs/Said" }, "title": "Said", "type": "array" },
+        "thread": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Thread" },
+        "resolved": { "title": "Resolved", "type": "boolean" },
+        "place": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Place" }
+      },
+      "required": ["url", "said", "thread", "resolved", "place"],
+      "title": "Conversation",
+      "type": "object"
+    },
+    "CopyOrder": {
+      "additionalProperties": false,
+      "properties": {
+        "project": {
+          "description": "Its copy is made or brought up to date",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "url": { "title": "Url", "type": "string" },
+        "base": { "title": "Base", "type": "string" }
+      },
+      "required": ["project", "url", "base"],
+      "title": "CopyOrder",
       "type": "object"
     },
     "Echo": {
@@ -318,6 +421,13 @@
       "title": "FoundSecret",
       "type": "object"
     },
+    "FoundSecrets": {
+      "additionalProperties": false,
+      "properties": { "secrets": { "items": { "$ref": "#/$defs/FoundSecret" }, "title": "Secrets", "type": "array" } },
+      "required": ["secrets"],
+      "title": "FoundSecrets",
+      "type": "object"
+    },
     "FreeSpace": {
       "additionalProperties": false,
       "properties": { "free_bytes": { "maximum": 9007199254740991, "minimum": 0, "title": "Free Bytes", "type": "integer" } },
@@ -338,8 +448,8 @@
       "properties": {
         "protocol": {
           "description": "Goes up with every change of a message",
-          "maximum": 1,
-          "minimum": 1,
+          "maximum": 2,
+          "minimum": 2,
           "title": "Protocol",
           "type": "integer"
         },
@@ -455,6 +565,30 @@
       "title": "LogRequest",
       "type": "object"
     },
+    "MergeAnswer": {
+      "additionalProperties": false,
+      "properties": { "commit": { "pattern": "^[0-9a-f]{40}$", "title": "Commit", "type": "string" } },
+      "required": ["commit"],
+      "title": "MergeAnswer",
+      "type": "object"
+    },
+    "MergeOrder": {
+      "additionalProperties": false,
+      "properties": {
+        "repository": { "$ref": "#/$defs/Repository" },
+        "number": { "maximum": 9007199254740991, "minimum": 0, "title": "Number", "type": "integer" },
+        "commit": {
+          "description": "GitHub refuses when the branch has another one",
+          "pattern": "^[0-9a-f]{40}$",
+          "title": "Commit",
+          "type": "string"
+        },
+        "title": { "title": "Title", "type": "string" }
+      },
+      "required": ["repository", "number", "commit", "title"],
+      "title": "MergeOrder",
+      "type": "object"
+    },
     "Methods": {
       "type": "object",
       "properties": {
@@ -563,6 +697,12 @@
           "required": ["params", "result"],
           "additionalProperties": false
         },
+        "node.read_sign_in_mark": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/ProviderName" }, "result": { "$ref": "#/$defs/SignInMark" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
         "project.set_folder": {
           "type": "object",
           "properties": { "params": { "$ref": "#/$defs/ProjectFolder" }, "result": { "$ref": "#/$defs/Nothing" } },
@@ -607,10 +747,14 @@
         },
         "git.added_by_branch": {
           "type": "object",
-          "properties": { "params": { "$ref": "#/$defs/WorkspaceBranch" }, "result": { "$ref": "#/$defs/BranchHead" } },
-          "required": ["params", "result"],
+          "properties": {
+            "params": { "$ref": "#/$defs/WorkspaceBranch" },
+            "result": { "$ref": "#/$defs/BranchHead" },
+            "line": { "$ref": "#/$defs/AddedText" }
+          },
+          "required": ["params", "result", "line"],
           "additionalProperties": false,
-          "description": "Sends lines. Two lines for each text: where it is, then the text"
+          "description": "Sends lines. One added text in each line, as JSON"
         },
         "secrets.check": {
           "type": "object",
@@ -624,15 +768,21 @@
           "required": ["params", "result"],
           "additionalProperties": false
         },
+        "secrets.find_in_texts": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/TextSearch" }, "result": { "$ref": "#/$defs/FoundSecrets" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
         "git.remote_url": {
           "type": "object",
-          "properties": { "params": { "$ref": "#/$defs/ProjectId" }, "result": { "$ref": "#/$defs/RemoteUrl" } },
+          "properties": { "params": { "$ref": "#/$defs/ProjectQuestion" }, "result": { "$ref": "#/$defs/RemoteUrl" } },
           "required": ["params", "result"],
           "additionalProperties": false
         },
         "git.manifest_names": {
           "type": "object",
-          "properties": { "params": { "$ref": "#/$defs/ProjectId" }, "result": { "$ref": "#/$defs/FileNames" } },
+          "properties": { "params": { "$ref": "#/$defs/ProjectQuestion" }, "result": { "$ref": "#/$defs/FileNames" } },
           "required": ["params", "result"],
           "additionalProperties": false
         },
@@ -645,6 +795,24 @@
         "git.new_subjects": {
           "type": "object",
           "properties": { "params": { "$ref": "#/$defs/ProjectCommit" }, "result": { "$ref": "#/$defs/Subjects" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "git.has_work": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/WorkQuestion" }, "result": { "$ref": "#/$defs/WorkAnswer" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "git.refresh_copy": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/CopyOrder" }, "result": { "$ref": "#/$defs/Nothing" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "git.write_newest_base": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/BaseOrder" }, "result": { "$ref": "#/$defs/BaseAnswer" } },
           "required": ["params", "result"],
           "additionalProperties": false
         },
@@ -669,6 +837,54 @@
         "github.close_pull_request": {
           "type": "object",
           "properties": { "params": { "$ref": "#/$defs/PullRequestNumber" }, "result": { "$ref": "#/$defs/PullRequestInfo" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "github.reopen_pull_request": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/PullRequestNumber" }, "result": { "$ref": "#/$defs/PullRequestInfo" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "github.merge_pull_request": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/MergeOrder" }, "result": { "$ref": "#/$defs/MergeAnswer" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "github.rerun_checks": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/RerunOrder" }, "result": { "$ref": "#/$defs/RerunAnswer" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "github.read_check_log": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/CheckLogRequest" }, "result": { "$ref": "#/$defs/LineCount" } },
+          "required": ["params", "result"],
+          "additionalProperties": false,
+          "description": "Sends lines. The log of the check"
+        },
+        "github.read_comments": {
+          "type": "object",
+          "properties": {
+            "params": { "$ref": "#/$defs/PullRequestNumber" },
+            "result": { "$ref": "#/$defs/LineCount" },
+            "line": { "$ref": "#/$defs/Conversation" }
+          },
+          "required": ["params", "result", "line"],
+          "additionalProperties": false,
+          "description": "Sends lines. One conversation in each line, as JSON"
+        },
+        "github.answer_comment": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/AnswerOrder" }, "result": { "$ref": "#/$defs/Nothing" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "github.set_resolved": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/ThreadOrder" }, "result": { "$ref": "#/$defs/Nothing" } },
           "required": ["params", "result"],
           "additionalProperties": false
         },
@@ -763,6 +979,7 @@
         "node.check",
         "node.has_image",
         "node.check_free_space",
+        "node.read_sign_in_mark",
         "project.set_folder",
         "folder.look",
         "git.list_worktrees",
@@ -773,14 +990,25 @@
         "git.added_by_branch",
         "secrets.check",
         "secrets.find_in_branch",
+        "secrets.find_in_texts",
         "git.remote_url",
         "git.manifest_names",
         "git.push",
         "git.new_subjects",
+        "git.has_work",
+        "git.refresh_copy",
+        "git.write_newest_base",
         "github.read_pull_request",
         "github.find_pull_request",
         "github.open_pull_request",
         "github.close_pull_request",
+        "github.reopen_pull_request",
+        "github.merge_pull_request",
+        "github.rerun_checks",
+        "github.read_check_log",
+        "github.read_comments",
+        "github.answer_comment",
+        "github.set_resolved",
         "workspace.look",
         "workspace.has_uncommitted_changes",
         "workspace.remove",
@@ -817,7 +1045,7 @@
     "ProjectCommit": {
       "additionalProperties": false,
       "properties": {
-        "project": { "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "title": "Project", "type": "string" },
+        "project": { "$ref": "#/$defs/ProjectPlace" },
         "commit": { "pattern": "^[0-9a-f]{40}$", "title": "Commit", "type": "string" }
       },
       "required": ["project", "commit"],
@@ -842,10 +1070,44 @@
     "ProjectId": {
       "additionalProperties": false,
       "properties": {
-        "project": { "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "title": "Project", "type": "string" }
+        "project": {
+          "description": "Its folder that the owner chose",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "title": "Project",
+          "type": "string"
+        }
       },
       "required": ["project"],
       "title": "ProjectId",
+      "type": "object"
+    },
+    "ProjectPlace": {
+      "additionalProperties": false,
+      "properties": {
+        "id": { "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "title": "Id", "type": "string" },
+        "folder": {
+          "description": "The folder that the owner chose, or the copy that the executor keeps",
+          "enum": ["owner", "copy"],
+          "title": "Folder",
+          "type": "string"
+        }
+      },
+      "required": ["id", "folder"],
+      "title": "ProjectPlace",
+      "type": "object"
+    },
+    "ProjectQuestion": {
+      "additionalProperties": false,
+      "properties": { "project": { "$ref": "#/$defs/ProjectPlace" } },
+      "required": ["project"],
+      "title": "ProjectQuestion",
+      "type": "object"
+    },
+    "ProviderName": {
+      "additionalProperties": false,
+      "properties": { "provider": { "title": "Provider", "type": "string" } },
+      "required": ["provider"],
+      "title": "ProviderName",
       "type": "object"
     },
     "PullRequestChecks": {
@@ -856,9 +1118,11 @@
         "has_conflict": { "anyOf": [{ "type": "boolean" }, { "type": "null" }], "title": "Has Conflict" },
         "checks": { "items": { "$ref": "#/$defs/CheckInfo" }, "title": "Checks", "type": "array" },
         "all_listed": { "title": "All Listed", "type": "boolean" },
-        "required": { "items": { "type": "string" }, "title": "Required", "type": "array" }
+        "required": { "items": { "type": "string" }, "title": "Required", "type": "array" },
+        "title": { "title": "Title", "type": "string" },
+        "merged_as": { "anyOf": [{ "pattern": "^[0-9a-f]{40}$", "type": "string" }, { "type": "null" }], "title": "Merged As" }
       },
-      "required": ["state", "head", "has_conflict", "checks", "all_listed", "required"],
+      "required": ["state", "head", "has_conflict", "checks", "all_listed", "required", "title", "merged_as"],
       "title": "PullRequestChecks",
       "type": "object"
     },
@@ -966,6 +1230,23 @@
       "title": "RequestMessage",
       "type": "object"
     },
+    "RerunAnswer": {
+      "additionalProperties": false,
+      "properties": { "started": { "title": "Started", "type": "boolean" } },
+      "required": ["started"],
+      "title": "RerunAnswer",
+      "type": "object"
+    },
+    "RerunOrder": {
+      "additionalProperties": false,
+      "properties": {
+        "repository": { "$ref": "#/$defs/Repository" },
+        "commit": { "pattern": "^[0-9a-f]{40}$", "title": "Commit", "type": "string" }
+      },
+      "required": ["repository", "commit"],
+      "title": "RerunOrder",
+      "type": "object"
+    },
     "ResultMessage": {
       "additionalProperties": false,
       "properties": {
@@ -974,6 +1255,21 @@
       },
       "required": ["id", "result"],
       "title": "ResultMessage",
+      "type": "object"
+    },
+    "Said": {
+      "additionalProperties": false,
+      "properties": {
+        "id": { "title": "Id", "type": "string" },
+        "author": { "title": "Author", "type": "string" },
+        "body": { "title": "Body", "type": "string" },
+        "at": { "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?Z$", "title": "At", "type": "string" },
+        "may_change": { "title": "May Change", "type": "boolean" },
+        "by_this_account": { "title": "By This Account", "type": "boolean" },
+        "is_draft": { "title": "Is Draft", "type": "boolean" }
+      },
+      "required": ["id", "author", "body", "at", "may_change", "by_this_account", "is_draft"],
+      "title": "Said",
       "type": "object"
     },
     "SecretReport": {
@@ -989,7 +1285,7 @@
     "SecretSearch": {
       "additionalProperties": false,
       "properties": {
-        "project": { "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "title": "Project", "type": "string" },
+        "project": { "$ref": "#/$defs/ProjectPlace" },
         "workspace": { "$ref": "#/$defs/Place" },
         "branch": { "title": "Branch", "type": "string" },
         "limit": {
@@ -1013,6 +1309,19 @@
       "title": "SessionId",
       "type": "object"
     },
+    "SignInMark": {
+      "additionalProperties": false,
+      "properties": {
+        "mark": {
+          "anyOf": [{ "type": "string" }, { "type": "null" }],
+          "description": "Without spaces around it, null when there is no file. A file that cannot be read is an error",
+          "title": "Mark"
+        }
+      },
+      "required": ["mark"],
+      "title": "SignInMark",
+      "type": "object"
+    },
     "Subjects": {
       "additionalProperties": false,
       "properties": { "subjects": { "items": { "type": "string" }, "title": "Subjects", "type": "array" } },
@@ -1020,7 +1329,39 @@
       "title": "Subjects",
       "type": "object"
     },
+    "TextSearch": {
+      "additionalProperties": false,
+      "properties": { "texts": { "items": { "$ref": "#/$defs/AddedText" }, "title": "Texts", "type": "array" } },
+      "required": ["texts"],
+      "title": "TextSearch",
+      "type": "object"
+    },
+    "ThreadOrder": {
+      "additionalProperties": false,
+      "properties": { "thread": { "title": "Thread", "type": "string" }, "resolved": { "title": "Resolved", "type": "boolean" } },
+      "required": ["thread", "resolved"],
+      "title": "ThreadOrder",
+      "type": "object"
+    },
     "ToExecutor": { "anyOf": [{ "$ref": "#/$defs/RequestMessage" }, { "$ref": "#/$defs/CancelMessage" }] },
+    "WorkAnswer": {
+      "additionalProperties": false,
+      "properties": { "has_work": { "title": "Has Work", "type": "boolean" } },
+      "required": ["has_work"],
+      "title": "WorkAnswer",
+      "type": "object"
+    },
+    "WorkQuestion": {
+      "additionalProperties": false,
+      "properties": {
+        "project": { "$ref": "#/$defs/ProjectPlace" },
+        "commit": { "pattern": "^[0-9a-f]{40}$", "title": "Commit", "type": "string" },
+        "base": { "title": "Base", "type": "string" }
+      },
+      "required": ["project", "commit", "base"],
+      "title": "WorkQuestion",
+      "type": "object"
+    },
     "WorkspaceAnswer": {
       "additionalProperties": false,
       "properties": { "problem": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Problem" } },
@@ -1031,7 +1372,7 @@
     "WorkspaceBranch": {
       "additionalProperties": false,
       "properties": {
-        "project": { "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "title": "Project", "type": "string" },
+        "project": { "$ref": "#/$defs/ProjectPlace" },
         "workspace": { "$ref": "#/$defs/Place" },
         "branch": { "title": "Branch", "type": "string" }
       },
