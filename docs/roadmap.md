@@ -104,7 +104,7 @@ The order of work. A phase is finished when its features are built; the next one
 | 3. Results | How a run returns its work: the pull request's problems sent back to Work, the coordinator's report, your feedback, and the merge | `pr-problems`, `run-report`, `request-changes`, `merge-run` | mvp |
 | 4. Run details | More tabs and information per run: activity, writing to the coordinator, proof per stage, the diff, files, the full report page, the ready list, taking a run over, numbers per step, the state of Agent review on GitHub, and what a finished run teaches | `run-activity`, `run-message`, `stage-proof`, `run-diff`, `agent-artifacts`, `run-files`, `report-page`, `ready-list`, `run-takeover`, `step-stats`, `review-status`, `run-retro` | next |
 | 5. Requests and pause | Every run that needs you in one list, and pausing runs | `requests-list`, `saved-endings`, `saved-starts`, `run-pause` | next |
-| 6. Inbox | Write down a thought from any page, find it, change its project, and turn it into an issue. Turning it into a task comes with the boards, and into a note with knowledge | `inbox`, `inbox-images`, `inbox-project`, `inbox-to-issue` | next |
+| 6. Inbox | Add pictures to a captured thought, change its project, and turn it into an issue. Turning it into a task comes with the boards, and into a note with knowledge | `inbox-images`, `inbox-project`, `inbox-to-issue` | next |
 | 7. Boards | Boards with stories and tasks, their keys, priorities, and links to runs, starting an agent on a task and planning it in its run, and the inbox turned into tasks. The boards manager, which prepares tasks with you, the inbox manager, and last the agents manager come with it. A manager you let approves finished work | `boards`, `many-boards`, `item-keys`, `task-priority`, `task-dependencies`, `roadmap-import`, `task-run-link`, `delegate-task`, `task-planning`, `plan-in-run`, `board-badges`, `inbox-to-task`, `manager-boards`, `manager-approval`, `manager-inbox`, `manager-agents` | next |
 | 8. Sessions | The Worktrees tab, renamed Sessions: the sessions of managers, of the agents of runs, and those started outside Nightdokk | `sessions-tab`, `session-mirror` | next |
 | 9. Knowledge | One new Obsidian vault, its notes in Nightdokk, each project's own docs beside them, the inbox turned into notes, and the knowledge manager | `vault-design`, `vault-notes`, `project-docs`, `note-editing`, `note-runs`, `inbox-to-note`, `manager-knowledge` | later |
@@ -124,8 +124,8 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 | mvp | 4 | `issue-triage`, `review-comments`, `orchestrator-profiles` | **runner:** `issue-triage`, `review-comments`, `orchestrator-profiles` |
 | mvp | 5 | `run-report`, `pr-problems` | – |
 | mvp | 6 | `merge-run`, `request-changes` | **report-ui:** `merge-run`, `request-changes` |
-| next | 1 | `boards`, `run-activity`, `agent-artifacts`, `saved-endings`, `inbox`, `run-diff`, `stage-proof`, `library`, `projects-page`, `speech-to-text`, `requests-list`, `load-test`, `limits-header`, `sessions-tab`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `review-queue`, `codex-signals`, `antigravity-signals`, `provider-quota`, `connection-wait`, `provider-sign-in`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue`, `migration-rollback` | **runs-ui:** `run-activity`, `stage-proof`, `sessions-tab`, `stage-columns`<br>**sessions:** `run-activity`, `agent-artifacts`, `saved-endings`, `load-test`, `run-retry`, `session-caches`, `connection-wait`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `provider-quota`, `connection-wait`, `provider-sign-in`, `context-size`<br>**shell:** `inbox`, `limits-header`, `project-filter`, `provider-sign-in`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types` |
-| next | 2 | `task-run-link`, `saved-starts`, `run-files`, `library-versions`, `item-keys`, `task-dependencies`, `inbox-images`, `task-priority`, `task-details`, `inbox-to-task`, `project-history`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `inbox-to-issue`, `inbox-project`, `issue-task-link` | **boards-ui:** `task-run-link`, `item-keys`, `task-dependencies`, `task-priority`, `task-details`, `many-boards`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
+| next | 1 | `boards`, `run-activity`, `agent-artifacts`, `saved-endings`, `run-diff`, `stage-proof`, `library`, `projects-page`, `speech-to-text`, `requests-list`, `inbox-images`, `load-test`, `limits-header`, `sessions-tab`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `review-queue`, `codex-signals`, `antigravity-signals`, `provider-quota`, `connection-wait`, `provider-sign-in`, `inbox-to-issue`, `inbox-project`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue`, `migration-rollback` | **runs-ui:** `run-activity`, `stage-proof`, `sessions-tab`, `stage-columns`<br>**sessions:** `run-activity`, `agent-artifacts`, `saved-endings`, `load-test`, `run-retry`, `session-caches`, `connection-wait`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `provider-quota`, `connection-wait`, `provider-sign-in`, `context-size`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types`<br>**shell:** `inbox-images`, `limits-header`, `project-filter`, `provider-sign-in` |
+| next | 2 | `task-run-link`, `saved-starts`, `run-files`, `library-versions`, `item-keys`, `task-dependencies`, `task-priority`, `task-details`, `inbox-to-task`, `project-history`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `issue-task-link` | **boards-ui:** `task-run-link`, `item-keys`, `task-dependencies`, `task-priority`, `task-details`, `many-boards`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
 | next | 3 | `delegate-task`, `report-page`, `run-message`, `run-pause`, `ticket-parts`, `board-timeline`, `roadmap-import`, `board-badges`, `issue-keys`, `agent-evals` | **boards-ui:** `delegate-task`, `ticket-parts`, `board-timeline`, `board-badges`<br>**sessions:** `run-message`, `run-pause` |
 | next | 4 | `task-planning`, `chat-inputs`, `ready-list`, `run-takeover`, `multi-answer` | – |
 | next | 5 | `manager-boards`, `dictation`, `plan-in-run` | – |
@@ -678,12 +678,11 @@ A converted item leaves the Inbox and links to what it became.
 
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
-| `inbox` | Write down a thought from any page and find it in the Inbox | next | – | `shell` |
-| `inbox-to-task` | Turn an item into a task | next | `inbox`, `boards` | – |
-| `inbox-to-note` | Turn an item into a new note in `Discoveries` or `Knowledge`; it comes with knowledge | later | `inbox`, `vault-notes` | – |
-| `inbox-to-issue` | Turn an item into an issue | next | `inbox` | – |
-| `inbox-images` | Paste, drop or pick pictures into the capture box; the item shows them and passes them on to the note, task or issue | next | `inbox` | `shell` |
-| `inbox-project` | Change an item's project from its card, after a hurried capture | next | `inbox` | – |
+| `inbox-to-task` | Turn an item into a task | next | `boards` | – |
+| `inbox-to-note` | Turn an item into a new note in `Discoveries` or `Knowledge`; it comes with knowledge | later | `vault-notes` | – |
+| `inbox-to-issue` | Turn an item into an issue | next | – | – |
+| `inbox-images` | Paste, drop or pick pictures into the capture box; the item shows them and passes them on to the note, task or issue | next | – | `shell` |
+| `inbox-project` | Change an item's project from its card, after a hurried capture | next | – | – |
 | `inbox-image-text` | Text in a captured picture is read on your computer, so the item can be found and titled | later | `inbox-images` | – |
 | `share-to-inbox` | Save to the Inbox from the browser or phone share menu, without opening Nightdokk | later | `inbox-images`, `remote-access` | `shell` |
 
@@ -693,7 +692,6 @@ flowchart LR
   boards(["boards"]):::outside
   vault-notes(["vault-notes"]):::outside
   remote-access(["remote-access"]):::outside
-  inbox["inbox"]
   inbox-to-task["inbox-to-task"]
   inbox-to-note["inbox-to-note"]
   inbox-to-issue["inbox-to-issue"]
@@ -701,13 +699,8 @@ flowchart LR
   inbox-project["inbox-project"]
   inbox-image-text["inbox-image-text"]
   share-to-inbox["share-to-inbox"]
-  inbox --> inbox-to-task
   boards --> inbox-to-task
-  inbox --> inbox-to-note
   vault-notes --> inbox-to-note
-  inbox --> inbox-to-issue
-  inbox --> inbox-images
-  inbox --> inbox-project
   inbox-images --> inbox-image-text
   inbox-images --> share-to-inbox
   remote-access --> share-to-inbox
