@@ -54,8 +54,14 @@ describe('BoardsManagerBot', () => {
     function EmptyBoard() {
       const { addBoard, boards } = useBoardsStore();
       const added = boards.find(({ name }) => name === 'Launch');
+      const { stories, tasks } = useBoardsStore();
+      const story = stories.find(({ boardId }) => boardId === added?.id);
+      const inStory = tasks.filter(({ parentId }) => parentId === story?.id).map(({ title }) => title);
       return added ? (
-        <BoardsManagerBot activeBoardId={added.id} defaultOpen />
+        <>
+          <BoardsManagerBot activeBoardId={added.id} defaultOpen />
+          {story && <output aria-label="New story">{`${story.title}: ${inStory.join()}`}</output>}
+        </>
       ) : (
         <button type="button" onClick={() => addBoard('nightdokk', 'Launch')}>
           Add the board
@@ -71,6 +77,7 @@ describe('BoardsManagerBot', () => {
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'add task: Write the announcement' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(screen.getByText(/Added "Write the announcement" to a new story "Launch"/)).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'New story' })).toHaveTextContent('Launch: Write the announcement');
   });
 
   it('keeps the chosen manager while you look at an archived board', () => {
