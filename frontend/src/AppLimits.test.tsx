@@ -12,7 +12,10 @@ let down: string | null;
 const node = (status: string, beatAgo = 0) => ({ transport: { kind: 'local' }, status, last_heartbeat_at: from(-beatAgo) });
 const reached = (provider: string, resetsIn: number) => ({ provider, remaining_pct: 0, resets_at: from(resetsIn) });
 
-const reply = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body)));
+let browserAhead: number;
+
+const reply = (body: unknown) =>
+  Promise.resolve(new Response(JSON.stringify(body), { headers: { date: new Date(Date.now() - browserAhead).toUTCString() } }));
 
 const footer = () => screen.getByRole('group', { name: 'Provider limits' });
 const provider = (name: string) => within(footer()).getByRole('group', { name: `${name} limits` });
@@ -25,9 +28,11 @@ async function open() {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.setSystemTime(new Date('2027-01-01T12:00:00Z'));
   nodes = [node('online')];
   limits = [];
   down = null;
+  browserAhead = 0;
   window.location.hash = '#/agents';
   vi.stubGlobal('fetch', (url: string) => {
     if (url === down) return Promise.reject(new TypeError('Failed to fetch'));
@@ -77,6 +82,27 @@ describe('the limits and the node in the product footer', () => {
     await open();
 
     expect(footer()).toHaveTextContent(known);
+  });
+
+  it('keeps a refusal until its reset while the limits cannot be read', async () => {
+    limits = [reached('codex', 2 * MINUTE)];
+    await open();
+    down = '/api/limits';
+
+    await seconds(60);
+    expect(provider('codex')).toHaveTextContent('limit reached');
+    await seconds(70);
+    expect(provider('codex')).toHaveTextContent('unknown');
+  });
+
+  it.each([3 * MINUTE, -3 * MINUTE])('judges by the time of Nightdokk, not of a browser that is off by %i ms', async (ahead) => {
+    browserAhead = ahead;
+    nodes = [node('online', ahead)];
+    limits = [reached('codex', 90 * MINUTE - ahead)];
+    await open();
+
+    expect(footer()).toHaveTextContent('Online');
+    expect(within(provider('codex')).getByTitle('Resets in 1h 30m')).toBeInTheDocument();
   });
 
   it('shows a stopped Podman at the next look', async () => {
