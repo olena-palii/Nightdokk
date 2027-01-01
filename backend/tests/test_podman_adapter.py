@@ -29,7 +29,7 @@ from nightdokk.adapters.podman_commands import (
     follow_within,
     run_within,
 )
-from nightdokk.core.connection import ConnectionNotHeldError
+from nightdokk.core.connection import StartRefusedError
 from nightdokk.core.egress import EgressPolicy
 from nightdokk.core.models import BlockedHost, NetworkBlockedPayload
 from nightdokk.core.ports import (
@@ -687,7 +687,7 @@ def test_a_container_that_may_not_start_is_removed_without_a_start(tmp_path: Pat
         asked_after.extend(call[1] for call in fake.calls)
         return False
 
-    with pytest.raises(ConnectionNotHeldError):
+    with pytest.raises(StartRefusedError):
         _node(fake).start_container(replace(_spec(tmp_path), may_start=refuse))
     assert asked_after[-1] == "create"
     network = fake.calls[0][-1]

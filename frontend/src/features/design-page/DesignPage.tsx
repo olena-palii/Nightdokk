@@ -12,6 +12,7 @@ import { BackRow, PageHeader, Panel, Tabs } from '@/ui';
 import { ApprovalPanel } from './ApprovalPanel';
 import { DesignFacts } from './DesignFacts';
 import { DesignStory } from './DesignStory';
+import { MentionedIn } from './MentionedIn';
 import { PlanTab } from './PlanTab';
 
 interface DesignPageProps {
@@ -65,6 +66,7 @@ export function DesignPage({ design, place, backLabel, onBack }: DesignPageProps
           <DesignDocument design={design} text={textOf(design)} />
           <CriteriaPanel design={design} />
           <ClosingNote design={design} />
+          <MentionedIn design={design} />
         </>
       ) : null}
     </section>

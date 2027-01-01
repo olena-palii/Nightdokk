@@ -27,7 +27,7 @@ from nightdokk.app.session_host import SessionHost, SessionStorage
 from nightdokk.app.session_requests import RequestRepositories, SessionRequests
 from nightdokk.app.sessions import SessionService
 from nightdokk.app.waiting_actions import WaitingActions
-from nightdokk.core.connection import ConnectionNotHeldError
+from nightdokk.core.connection import StartRefusedError
 from nightdokk.core.models import (
     NetworkBlockedPayload,
     Session,
@@ -90,7 +90,7 @@ class TurnPodman:
         self._containers[identifier] = created
         if not spec.may_start():
             self.discard_container(identifier)
-            raise ConnectionNotHeldError
+            raise StartRefusedError
         try:
             self._call("start")
             self._outputs[identifier] = self.next_outputs.pop(0) if self.next_outputs else FINISHED

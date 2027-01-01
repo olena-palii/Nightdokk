@@ -17,7 +17,7 @@ from nightdokk.adapters.podman_commands import (
     PodmanCommands,
     run_within,
 )
-from nightdokk.core.connection import ConnectionNotHeldError
+from nightdokk.core.connection import StartRefusedError
 from nightdokk.core.models import BlockedHost, NetworkBlockedPayload
 from nightdokk.core.ports import ContainerInfo, ContainerSpec, EmptyFolder, NodeTimeoutError
 
@@ -382,7 +382,7 @@ class LocalPodmanNode:
         try:
             container_id = self._invoke("create", *arguments).strip()
             if not may_start():
-                raise ConnectionNotHeldError
+                raise StartRefusedError
             self._invoke("start", "--", container_id)
             return container_id
         except NodeTimeoutError:

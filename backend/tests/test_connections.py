@@ -53,17 +53,16 @@ def test_a_check_without_an_answer_yet_holds_nothing(watched: Watched) -> None:
     watched.clock.offset += 10 * SECOND
     watched.connection.up = False
     watched.watch.check(["codex"])
-    assert watched.watch.is_checking("codex")
+    assert not watched.watch.check_now("codex")
     assert not watched.watch.holds("codex")
     watched.answer()
-    assert not watched.watch.is_checking("codex")
     assert not watched.watch.holds("codex")
 
 
 def test_a_check_right_now_does_not_wait_for_the_next_one(watched: Watched) -> None:
     watched.pass_time(90)
     watched.connection.up = False
-    watched.watch.check_now("codex")
+    assert watched.watch.check_now("codex")
     assert not watched.watch.holds("codex")
     assert watched.watch.broke_since("codex", watched.clock.now())
 

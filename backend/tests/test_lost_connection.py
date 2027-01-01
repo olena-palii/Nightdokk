@@ -1,10 +1,12 @@
 from collections.abc import Callable
 from datetime import timedelta
+from threading import Event
 
 import pytest
 
 from demo.fakes import NOW, FakeConnection, FakeConnections, FakeProvider
 from nightdokk.adapters.sqlite.database import Database
+from nightdokk.app.background import KeepChecking
 from nightdokk.app.connections import ConnectionWatch
 from nightdokk.app.limits import LimitScheduler
 from nightdokk.app.recovery import Hold, hold_for_connection
@@ -98,15 +100,18 @@ def test_a_brief_wake_at_night_starts_no_agent(
     watch = ConnectionWatch(connection, {"codex": FakeProvider()}, clock, lambda job: job())
     _lose(lifecycle)
     scheduler = LimitScheduler(service, clock)
-    for name in ("check", "holds", "is_down", "broke_since"):
+    for name in ("check", "check_now", "holds", "is_down", "broke_since"):
         monkeypatch.setattr(service.host.connections, name, getattr(watch, name))
+    checks = KeepChecking(service, service.host.connections)
     for _ in range(10):
         clock.offset += timedelta(minutes=20)
         for _ in range(45):
+            checks.tick()
             scheduler.tick()
             clock.offset += timedelta(seconds=1)
     assert len(execution.launched) == 1
     for _ in range(30):
+        checks.tick()
         scheduler.tick()
         clock.offset += timedelta(seconds=1)
     assert len(execution.launched) == 2
@@ -243,9 +248,10 @@ def test_a_silent_agent_waits_if_the_connection_broke(lifecycle: Lifecycle) -> N
     assert service.get_session(session.id).stop is None
 
 
-def _fails_the_next_look(connections: FakeConnections) -> Callable[[str], None]:
-    def look(_: str) -> None:
+def _fails_the_next_look(connections: FakeConnections) -> Callable[[str], bool]:
+    def look(_: str) -> bool:
         connections.broke_at, connections.steady = NOW + timedelta(hours=1), False
+        return True
 
     return look
 
@@ -334,6 +340,43 @@ def test_a_cancel_before_the_start_wins(
     assert len(execution.launched) == 1
 
 
+@pytest.mark.parametrize("closes", ["accept_cancel", "accept_archive"])
+def test_a_cancel_or_archive_during_the_last_look_starts_no_agent(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, closes: str
+) -> None:
+    service, session, execution, clock, _ = lifecycle
+    _lose(lifecycle)
+    connections = _connections(service)
+    connections.down = False
+
+    def close_meanwhile(_: str) -> bool:
+        getattr(service.executor, closes)(session.id)
+        return True
+
+    monkeypatch.setattr(connections, "check_now", close_meanwhile)
+    LimitScheduler(service, clock).tick()
+    assert service.get_session(session.id).is_closing
+    assert len(execution.launched) == 1
+
+
+def test_the_reason_changes_from_podman_to_the_connection(lifecycle: Lifecycle) -> None:
+    service, _, execution, clock, _ = lifecycle
+    _lose(lifecycle)
+    connections = _connections(service)
+    connections.down = False
+    execution.available = False
+    scheduler = LimitScheduler(service, clock)
+    scheduler.tick(node_down=True)
+    assert _problem(lifecycle) == "node_unavailable"
+    connections.down = True
+    clock.offset += MINUTE
+    scheduler.tick(node_down=True)
+    assert _problem(lifecycle) == "node_unavailable"
+    execution.available = True
+    scheduler.tick()
+    assert _problem(lifecycle) == "no_connection"
+
+
 def test_a_waiting_session_survives_a_restart_of_nightdokk(
     lifecycle: Lifecycle, stored_session: tuple[Database, Session]
 ) -> None:
@@ -362,18 +405,18 @@ def test_the_reason_is_known_while_an_agent_reconnects_by_itself(lifecycle: Life
 
 
 def test_only_providers_with_open_work_are_checked(lifecycle: Lifecycle) -> None:
-    service, session, _, clock, _ = lifecycle
+    service, session, *_ = lifecycle
     connections = _connections(service)
-    scheduler = LimitScheduler(service, clock)
-    scheduler.tick()
+    checks = KeepChecking(service, connections)
+    checks.tick()
     assert connections.checked == set()
     service.start(session, "hello")
-    scheduler.tick()
+    checks.tick()
     assert connections.checked == {"codex"}
     _read(lifecycle, "id", "lost")
     connections.checked.clear()
     connections.down = True
-    scheduler.tick()
+    checks.tick()
     assert connections.checked == {"codex"}
 
 
@@ -397,3 +440,31 @@ def test_a_failed_start_after_a_break_still_tells_the_agent_to_check(
     scheduler.tick()
     assert _state(lifecycle) is SessionState.RUNNING
     assert "cut off" in execution.launched[-1].command[-1]
+
+
+class _Stops(Event):
+    def __init__(self, ticks: int) -> None:
+        super().__init__()
+        self._ticks = ticks
+
+    def wait(self, timeout: float | None = None) -> bool:
+        assert timeout == 1
+        self._ticks -= 1
+        return self._ticks < 0
+
+
+def test_the_checks_go_on_every_second_after_one_fails(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service = lifecycle[0]
+    looks: list[set[str]] = []
+
+    def fails_once(names: set[str]) -> None:
+        looks.append(names)
+        if len(looks) == 1:
+            raise RuntimeError("no threads left")
+
+    connections = _connections(service)
+    monkeypatch.setattr(connections, "check", fails_once)
+    KeepChecking(service, connections).run(_Stops(3))
+    assert len(looks) == 3

@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -18,4 +19,12 @@ export function imageSourceHash(directory = CONTAINERS) {
     hash.update('\0');
   }
   return hash.digest('hex');
+}
+
+const podman = (args) => spawnSync('podman', args, { encoding: 'utf8' });
+
+export function removeOldImages(label = IMAGE_LABEL, run = podman) {
+  const listed = run(['image', 'ls', '--filter', 'dangling=true', '--filter', `label=${label}`, '--format', '{{.ID}}']);
+  if (listed.status !== 0) return 0;
+  return listed.stdout.split('\n').filter((id) => id && run(['image', 'rm', id]).status === 0).length;
 }

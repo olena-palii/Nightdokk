@@ -1,6 +1,7 @@
 import logging
 from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
+from dataclasses import replace
 from uuid import UUID
 
 from nightdokk.app import recovery
@@ -12,7 +13,7 @@ from nightdokk.app.session_repositories import SessionRepositories
 from nightdokk.app.session_states import SessionStates
 from nightdokk.app.session_turns import AN_END, ANYTHING, NOTHING, Turn
 from nightdokk.app.stops import Stopped, can_cancel
-from nightdokk.core.connection import ConnectionNotHeldError
+from nightdokk.core.connection import StartRefusedError
 from nightdokk.core.models import Session
 from nightdokk.core.ports import (
     ContainerInfo,
@@ -51,8 +52,8 @@ class SessionExecutor:
             if current.is_closing:
                 return current
             try:
-                new = self._execution.start_container(spec)
-            except ConnectionNotHeldError:
+                new = self._execution.start_container(self._guarded(session, spec))
+            except StartRefusedError:
                 return self.sessions.get_session(session.id)
             clean = session.recovery.validated_copy(failed_resumes=0, problem=None)
             started = session.validated_copy(container_id=new, recovery=clean, stream_line_offset=0)
@@ -61,6 +62,16 @@ class SessionExecutor:
             except Exception:
                 self.containers.stop(session.id, new)
                 raise
+
+    def _guarded(self, session: Session, spec: ContainerSpec) -> ContainerSpec:
+        def may_start() -> bool:
+            if not spec.may_start():
+                return False
+            current = self.sessions.get_session(session.id)
+            refuses = current.is_closing or current.archived_at is not None
+            return not refuses and current.state == session.state
+
+        return replace(spec, may_start=may_start)
 
     def _save_launch(self, started: Session) -> Session:
         with self.sessions.stream_transaction():

@@ -10,15 +10,21 @@ import { OpenedRun } from '@/features/orchestrator-run/OpenedRun';
 import { useOrchestratorRunsStore } from '@/store/orchestratorRuns';
 import { Button, TroubleNote } from '@/ui';
 import { OrchestratorRunList } from './OrchestratorRunList';
+import { StartRunDialog } from './StartRunDialog';
+
+export interface OpenedRunPlace {
+  runId: string | null;
+  detailTab: DetailTab;
+  open: (runId: string | null) => void;
+  showTab: (tab: DetailTab) => void;
+  openFullPage: () => void;
+}
 
 export interface OrchestratorRunsViewProps {
   tab: ListedTab;
-  runId: string | null;
-  detailTab: DetailTab;
   onTabChange: (tab: ListedTab) => void;
-  onOpenRun: (runId: string | null) => void;
-  onDetailTabChange: (tab: DetailTab) => void;
-  onOpenFullPage: () => void;
+  opened: OpenedRunPlace;
+  onStarted: (runId: string) => void;
 }
 
 function emptyText(connection: Connection, answered: boolean, tab: ListedTab, term: string): string {
@@ -26,24 +32,18 @@ function emptyText(connection: Connection, answered: boolean, tab: ListedTab, te
   return connection === 'loading' ? 'Loading…' : 'The runs could not be loaded.';
 }
 
-export function OrchestratorRunsView({
-  tab,
-  runId,
-  detailTab,
-  onTabChange,
-  onOpenRun,
-  onDetailTabChange,
-  onOpenFullPage,
-}: OrchestratorRunsViewProps) {
+export function OrchestratorRunsView({ tab, onTabChange, opened, onStarted }: OrchestratorRunsViewProps) {
+  const { runId } = opened;
   const { connection, answered, runs } = useOrchestratorRunsStore();
   const [query, setQuery] = useState('');
+  const [creating, setCreating] = useState(false);
   const term = query.trim().toLowerCase();
   const shown = runsOnTab(runs, tab, term);
   const countOn = (id: ListedTab) => (answered ? runs.filter((run) => listedTab(run) === id).length : undefined);
 
   return (
     <section aria-label="Agents" className="flex h-full min-h-0 flex-col">
-      <AgentsHeader runOpen={runId !== null} query={query} onQuery={setQuery} />
+      <AgentsHeader onCreate={() => setCreating(true)} runOpen={runId !== null} query={query} onQuery={setQuery} />
       <ListSplit
         header={
           <>
@@ -62,21 +62,21 @@ export function OrchestratorRunsView({
         listKey={tab}
         listLabel="Run list"
         emptyText={shown.length === 0 ? emptyText(connection, answered, tab, term) : null}
-        list={<OrchestratorRunList runs={shown} tab={tab} selectedId={runId ?? undefined} onSelect={onOpenRun} />}
+        list={<OrchestratorRunList runs={shown} tab={tab} selectedId={runId ?? undefined} onSelect={opened.open} />}
         resizeLabel="Resize run details"
         details={
           runId === null ? null : (
             <OpenedRun
               runId={runId}
-              tab={detailTab}
-              onTabChange={onDetailTabChange}
+              tab={opened.detailTab}
+              onTabChange={opened.showTab}
               level={2}
               actions={
                 <>
-                  <Button variant="secondary" size="sm" className="no-split:hidden" onClick={onOpenFullPage}>
+                  <Button variant="secondary" size="sm" className="no-split:hidden" onClick={opened.openFullPage}>
                     Full view
                   </Button>
-                  <Button variant="ghost" size="sm" onClick={() => onOpenRun(null)} aria-label="Close run details">
+                  <Button variant="ghost" size="sm" onClick={() => opened.open(null)} aria-label="Close run details">
                     Close
                   </Button>
                 </>
@@ -84,6 +84,14 @@ export function OrchestratorRunsView({
             />
           )
         }
+      />
+      <StartRunDialog
+        open={creating}
+        onStarted={(id) => {
+          setCreating(false);
+          onStarted(id);
+        }}
+        onClose={() => setCreating(false)}
       />
     </section>
   );

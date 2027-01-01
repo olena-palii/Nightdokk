@@ -39,6 +39,7 @@ class _Machine:
         self.git = Completed(0, "git version 2.50.0\n", "")
         self.podman = Completed(0, "true\n", "")
         self.podman_machine = Completed(0, json.dumps([{"Resources": {"Memory": 8192}}]), "")
+        self.store = Completed(0, "100000000000 20000000000\n", "")
         self.commands: list[tuple[str, ...]] = []
         label = {IMAGE_LABEL: image_source_hash(repository / "containers")}
         self.image = Completed(0, json.dumps(label), "")
@@ -58,7 +59,7 @@ class _Machine:
             case ("podman", "machine", "inspect"):
                 return self.podman_machine
             case ("podman", "info", _):
-                return self.podman
+                return self.store if "Store" in arguments[3] else self.podman
             case ("podman", "image", "inspect"):
                 return self.image
             case ("node", _, _):
@@ -136,6 +137,7 @@ def test_a_healthy_setup_passes(setup: _Setup, capsys: pytest.CaptureFixture[str
         "git",
         "podman",
         "session memory",
+        "container disk space",
         "session image",
         "database",
         "backups",
@@ -166,6 +168,43 @@ def test_podman_problems_fail(
     assert message in checks["podman"]["message"]
     assert checks["session image"]["status"] == "warn"
     assert checks["sign-ins"]["status"] == "warn"
+
+
+@pytest.mark.parametrize(("platform", "larger_disk"), [("darwin", True), ("linux", False)])
+def test_little_space_for_containers_warns_and_says_what_to_do(
+    setup: _Setup, capsys: pytest.CaptureFixture[str], platform: str, larger_disk: bool
+) -> None:
+    setup.platform = platform
+    setup.machine.store = Completed(0, "100000000000 95100000000\n", "")
+
+    code, checks = setup.doctor(capsys)
+
+    check = checks["container disk space"]
+    assert (code, check["status"]) == (0, "warn")
+    assert check["message"] == "4.9 GB free where Podman keeps containers"
+    assert "npm run image:build" in check["fix"]
+    assert ("--disk-size" in check["fix"]) == larger_disk
+
+
+def test_five_gigabytes_for_containers_are_enough(
+    setup: _Setup, capsys: pytest.CaptureFixture[str]
+) -> None:
+    setup.machine.store = Completed(0, "100000000000 95000000000\n", "")
+
+    _, checks = setup.doctor(capsys)
+
+    assert checks["container disk space"]["status"] == "ok"
+
+
+@pytest.mark.parametrize("result", [Completed(125, "", "boom"), Completed(0, "<no value> 1\n", "")])
+def test_space_that_cannot_be_read_warns(
+    setup: _Setup, capsys: pytest.CaptureFixture[str], result: Completed
+) -> None:
+    setup.machine.store = result
+
+    _, checks = setup.doctor(capsys)
+
+    assert checks["container disk space"]["status"] == "warn"
 
 
 def test_a_missing_image_fails(setup: _Setup, capsys: pytest.CaptureFixture[str]) -> None:
@@ -519,7 +558,7 @@ def test_the_text_output_has_one_line_per_check(
     feature.run(setup.machine, _Clock(), setup.doctor_setup(), as_json=False)
 
     lines = capsys.readouterr().out.splitlines()
-    assert len(lines) == 9
+    assert len(lines) == 10
     assert lines[1].startswith("FAIL  podman: Podman is not rootless — fix: ")
 
 

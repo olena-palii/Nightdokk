@@ -257,10 +257,7 @@ class SessionService:
 
     def _still_holds(self, provider: str) -> bool:
         connections = self.host.connections
-        if connections.is_checking(provider):
-            return False
-        connections.check_now(provider)
-        return connections.holds(provider)
+        return connections.check_now(provider) and connections.holds(provider)
 
     def fail_reading(self, read: Session, error: str) -> None:
         same = while_running(lambda current: current.container_id == read.container_id)

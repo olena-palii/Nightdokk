@@ -13,7 +13,6 @@ import {
 import { matchesSearch } from './keys';
 import type { TicketSource } from './designLines';
 import type { Proof, ProofEvidence } from './proofs';
-import { splitReferences } from './references';
 import type { InboxImage, StatusChange } from './types';
 
 export const designStatuses = ['idea', 'design', 'in_progress', 'implemented', 'cancelled'] as const;
@@ -145,10 +144,6 @@ export function acceptProof(design: Design, proofId: string): Design {
 export function waitsForYou(design: Design): boolean {
   if (isClosed(design) || design.status === 'idea') return false;
   return lastApproval(design) ? changesToApprove(design).length > 0 : approvalRefusal(design) === null;
-}
-
-export function mentionedIn(designs: readonly Design[], id: string): Design[] {
-  return designs.filter((design) => design.id !== id && splitReferences(textOf(design)).some(({ text }) => text === id));
 }
 
 export function updatedAt({ createdAt, workedAt, versions, approvals, closing }: Design): string {

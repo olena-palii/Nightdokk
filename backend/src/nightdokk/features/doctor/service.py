@@ -13,6 +13,8 @@ IMAGE_LABEL = "nightdokk.image_source"
 _BACKEND_COMMAND = re.compile(r" -m (nightdokk|demo\.server)( |$)")
 _FRONTEND_COMMAND = re.compile(r"node_modules/\.bin/vite( |$)")
 _SITE_COMMAND = re.compile(r"scripts/run\.mjs start$")
+_MIN_FREE_BYTES = 5_000_000_000
+_STORE_FORMAT = "{{.Store.GraphRootAllocated}} {{.Store.GraphRootUsed}}"
 
 
 class Report(BaseModel):
@@ -89,6 +91,7 @@ class DoctorService:
                 git,
                 podman,
                 self._memory(podman),
+                self._container_disk(podman),
                 image,
                 *stored,
                 *self._sign_ins(verified),
@@ -146,6 +149,28 @@ class DoctorService:
             f"stop the machine and run `podman machine set --memory {limit}`, "
             "or lower NIGHTDOKK_SESSION_MEMORY_MB"
         )
+        return Problem(name=name, status="warn", message=message, fix=fix)
+
+    def _container_disk(self, podman: Check) -> Check:
+        name = "container disk space"
+        if podman.status != "ok":
+            return _skipped(name, "Podman")
+        result = self._host.run(("podman", "info", "--format", _STORE_FORMAT))
+        try:
+            if result.exit_code != 0:
+                raise ValueError(_last_line(result))
+            allocated, used = (int(value) for value in result.stdout.split())
+        except ValueError:
+            message = "the free space for containers cannot be read"
+            return Problem(name=name, status="warn", message=message, fix="see `podman info`")
+        free = allocated - used
+        message = f"{free / 1_000_000_000:.1f} GB free where Podman keeps containers"
+        if free >= _MIN_FREE_BYTES:
+            return Passed(name=name, message=message)
+        fix = "run `npm run image:build`, which removes old images, and see `podman system df`"
+        if self._setup.platform == "darwin":
+            resize = "stop the machine and run `podman machine set --disk-size <GiB>`"
+            fix += f"; for a larger disk, {resize}"
         return Problem(name=name, status="warn", message=message, fix=fix)
 
     def _image(self, podman: Check) -> tuple[bool, Check]:

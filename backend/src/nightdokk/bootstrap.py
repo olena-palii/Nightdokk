@@ -24,7 +24,7 @@ from nightdokk.adapters import env
 from nightdokk.adapters.clock import SystemClock
 from nightdokk.adapters.code_repository import GitCodeRepository
 from nightdokk.adapters.connection import TlsConnection
-from nightdokk.adapters.host import LocalHost
+from nightdokk.adapters.host import LocalHost, SleepGuard
 from nightdokk.adapters.lan import LinkSocket, NoHomeNetworkError, home_address, when_stdin_closes
 from nightdokk.adapters.podman import LocalPodmanNode, image_is_old
 from nightdokk.adapters.providers.antigravity import AntigravityProvider
@@ -62,7 +62,7 @@ from nightdokk.api.projects import build_projects_router
 from nightdokk.api.routes import build_api_router, create_fastapi_app
 from nightdokk.api.runs import build_runs_router
 from nightdokk.api.sessions import SessionApi, build_sessions_router
-from nightdokk.app.background import BackgroundLoop, Jobs
+from nightdokk.app.background import BackgroundLoop, Jobs, KeepAwake, KeepChecking
 from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.catalog import CatalogService
 from nightdokk.app.connections import ConnectionWatch
@@ -123,6 +123,7 @@ class SessionRuntime:
     update_command: installation.UpdateCommand | None = None
     image_is_old: Callable[[], bool] = lambda: False
     page_version: PageVersionReader | None = None
+    keep_awake: Callable[[bool], None] = lambda _: None
 
 
 @dataclass(frozen=True)
@@ -146,7 +147,10 @@ _FIRST_RECOVERY_SECONDS = 10
 
 
 def _lifespan(
-    database: Database, service: SessionService, jobs: BackgroundLoop
+    database: Database,
+    service: SessionService,
+    jobs: BackgroundLoop,
+    beside: tuple[KeepAwake | KeepChecking, ...],
 ) -> Lifespan[FastAPI]:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
@@ -154,6 +158,9 @@ def _lifespan(
         stopped, tried_to_recover = Event(), Event()
         thread = Thread(target=jobs.run, args=(stopped, tried_to_recover), daemon=True)
         thread.start()
+        guards = [Thread(target=loop.run, args=(stopped,), daemon=True) for loop in beside]
+        for guard in guards:
+            guard.start()
         await asyncio.to_thread(tried_to_recover.wait, _FIRST_RECOVERY_SECONDS)
         try:
             yield
@@ -162,6 +169,8 @@ def _lifespan(
             stopped.set()
             if not await asyncio.to_thread(service.starts.wait):
                 _logger.warning("Sessions were still being prepared when the stop deadline passed")
+            for guard in guards:
+                await asyncio.to_thread(guard.join)
             database.close()
 
     return lifespan
@@ -281,7 +290,9 @@ def _compose(
         build_limits_router(catalog),
         build_nodes_router(catalog),
     ]
-    app = create_fastapi_app(__version__, routers, lifespan=_lifespan(db, service, jobs))
+    awake = KeepAwake(sessions, node, runtime.keep_awake)
+    lifespan = _lifespan(db, service, jobs, (awake, KeepChecking(service, connections)))
+    app = create_fastapi_app(__version__, routers, lifespan=lifespan)
     analytics.install(app, db)
     issues.install(app, db, clock)
     settings.install(app, db, retention)
@@ -327,18 +338,8 @@ def _database_files_from_env() -> DatabaseFiles:
     return DatabaseFiles(path, Path(backups).resolve() if backups else None)
 
 
-def _project_folder_from_env() -> Path:
-    value = os.environ.get("NIGHTDOKK_PROJECT_DIR")
-    if not value:
-        return _CODE_FOLDER
-    folder = Path(value)
-    if not folder.is_absolute() or not folder.is_dir():
-        raise RuntimeError(f"NIGHTDOKK_PROJECT_DIR must be an existing absolute folder: {value}")
-    return folder.resolve()
-
-
 def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, SessionService]:
-    home = _project_folder_from_env()
+    home = env.load_project_folder_from_env(_CODE_FOLDER)
     database = _database_files_from_env()
     git_binary = shutil.which("git")
     if git_binary is None:
@@ -384,6 +385,7 @@ def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, Se
             else None,
             image_is_old=partial(image_is_old, podman, image, doctor.image_label(_CODE_FOLDER)),
             page_version=UpdateState.reader(os.environ, _CODE_FOLDER, home),
+            keep_awake=SleepGuard(sys.platform).hold,
         ),
     )
 
@@ -431,7 +433,7 @@ def _doctor(options: list[str]) -> int:
     parser.add_argument("--frontend-port", type=int, required=True)
     parser.add_argument("--json", action="store_true")
     arguments = parser.parse_args(options)
-    _project_folder_from_env()
+    env.load_project_folder_from_env(_CODE_FOLDER)
     database = _database_files_from_env()
     setup = doctor.DoctorSetup(
         database=database.path,

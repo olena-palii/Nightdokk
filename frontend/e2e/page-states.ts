@@ -64,6 +64,8 @@ export const pageStates: PageState[] = [
   { name: 'Idea, discussion with a manager', route: 'designs/design-43', open: press('Start discussion') },
   { name: 'Design, not approved yet', route: 'designs/design-34' },
   { name: 'Design without a story', route: 'designs/design-38' },
+  { name: 'Design, mentioned in tickets and designs', route: 'designs/design-12' },
+  { name: 'Task, mentions of a design', route: 'task/tsk-13' },
   { name: 'Story with a design', route: 'boards/brd-1', open: press('Full-Page Review & Screenshot Diff') },
   { name: 'Story in full view, with a design', route: 'task/st-4' },
   { name: 'Story without a design', route: 'boards/brd-1', open: press('Modular Feature Architecture') },

@@ -2,7 +2,7 @@ from collections.abc import Collection, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from nightdokk.core.connection import ConnectionLostEvent, ConnectionNotHeldError, ReconnectingEvent
+from nightdokk.core.connection import ConnectionLostEvent, ReconnectingEvent, StartRefusedError
 from nightdokk.core.models import LimitWindow, NetworkBlockedPayload, StopKind
 from nightdokk.core.ports import (
     CompletedEvent,
@@ -71,11 +71,10 @@ class FakeConnections:
     def holds(self, name: str) -> bool:
         return self.steady and not self.down
 
-    def check_now(self, name: str) -> None:
-        self.looked.append(name)
-
-    def is_checking(self, name: str) -> bool:
-        return self.checking
+    def check_now(self, name: str) -> bool:
+        if not self.checking:
+            self.looked.append(name)
+        return not self.checking
 
     def is_down(self, name: str) -> bool:
         return self.down
@@ -121,7 +120,7 @@ class FakeExecutionNode:
             self.checks.append(spec)
             return f"{_CHECK}{len(self.checks)}"
         if not spec.may_start():
-            raise ConnectionNotHeldError
+            raise StartRefusedError
         self.launched.append(spec)
         return str(len(self.launched))
 
