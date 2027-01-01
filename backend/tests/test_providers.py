@@ -2,7 +2,7 @@ import json
 import re
 import subprocess
 from datetime import UTC, datetime
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 import pytest
 
@@ -14,11 +14,9 @@ from nightdokk.core.models import LimitWindowKind, StopKind
 from nightdokk.core.ports import (
     CompletedEvent,
     ConversationLostEvent,
-    EmptyFolder,
     ErrorEvent,
     ProviderEvent,
     RateLimitEvent,
-    ReadOnlyFile,
     RetryEvent,
     SessionIdEvent,
     StopEvent,
@@ -221,57 +219,6 @@ def test_the_image_hook_denies_every_web_tool_through_a_root_owned_script() -> N
         assert json.loads(answer)["decision"] == "deny"
     assert all(re.fullmatch(group["matcher"], tool) for tool in WEB_TOOLS)
     assert not any(re.fullmatch(group["matcher"], tool) for tool in ("run_command", "view_file"))
-
-
-def test_agy_config_in_the_state_volume_is_locked_for_every_launch() -> None:
-    files = {
-        "hooks.json": "{}",
-        "settings.json": "{}",
-        "config/hooks.json": "{}",
-        "config/config.json": "{}",
-        "config/plugins.json": "{}",
-        "config/plugins.txt": "",
-        "config/agents.json": "{}",
-        "config/agents.txt": "",
-        "antigravity-cli/hooks.json": "{}",
-        "antigravity-cli/settings.json": "{}",
-        "antigravity-cli/secplugins/config.json": "{}",
-    }
-    folders = ("plugins", "config/plugins", "config/agents", "antigravity-cli/plugins")
-    state = PurePosixPath("/home/agent/.gemini")
-    assert set(ANTIGRAVITY.locked_paths()) == {
-        *(ReadOnlyFile(state / name, content) for name, content in files.items()),
-        *(EmptyFolder(state / name) for name in folders),
-    }
-    assert CLAUDE.locked_paths() == CODEX.locked_paths() == ()
-
-
-@pytest.mark.parametrize(
-    "path",
-    [
-        ".agents/hooks.json",
-        ".agent/hooks.json",
-        "_agents/hooks.json",
-        "_agent/hooks.json",
-        ".agents/plugins/x/plugin.json",
-        "_agent/plugins.json",
-        ".agent/settings.json",
-        ".gemini/config.json",
-    ],
-)
-def test_a_workspace_with_agy_config_is_refused(tmp_path: Path, path: str) -> None:
-    (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
-    (tmp_path / path).write_text("{}", encoding="utf-8")
-    problem = ANTIGRAVITY.workspace_problem(tmp_path)
-    assert problem is not None
-    assert path.split("/x/")[0] in problem
-    assert CLAUDE.workspace_problem(tmp_path) is None
-
-
-def test_rules_and_skills_in_the_workspace_are_allowed(tmp_path: Path) -> None:
-    (tmp_path / ".agents" / "rules").mkdir(parents=True)
-    (tmp_path / ".agents" / "skills").mkdir()
-    assert ANTIGRAVITY.workspace_problem(tmp_path) is None
 
 
 def parse_fixture(

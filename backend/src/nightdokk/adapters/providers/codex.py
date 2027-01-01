@@ -1,5 +1,4 @@
 import re
-from pathlib import Path
 
 from pydantic import BaseModel
 
@@ -11,7 +10,6 @@ from nightdokk.core.ports import (
     CompletedEvent,
     ConversationLostEvent,
     ErrorEvent,
-    LockedPath,
     ProviderEvent,
     SessionIdEvent,
     TokenCounts,
@@ -126,12 +124,6 @@ class CodexProvider:
                 return _error_events(line, message)
             case _:
                 return (warning_for(line),)
-
-    def locked_paths(self) -> tuple[LockedPath, ...]:
-        return ()
-
-    def workspace_problem(self, workspace: Path) -> str | None:
-        return None
 
     def limit_question(self) -> LimitQuestion:
         return codex_limit_question(self._binary)
