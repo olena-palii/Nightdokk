@@ -255,3 +255,18 @@ it('an older explanation does not replace the one of a newer request', async () 
   expect(new Set(problems)).toEqual(new Set([SILENT]));
   fresh.stop();
 });
+
+it('a recovery that waits behind a slow one adds no second rhythm of reads, and none after the reader has left', async () => {
+  const read = vi.fn(() => new Promise<string>((resolve) => setTimeout(() => resolve('data'), 6_000)));
+  const fresh = keepFresh({ read, everyMs: 10_000, onData: () => undefined, onProblem: () => undefined });
+  readAllAgain();
+  await vi.advanceTimersByTimeAsync(5_000);
+  readAllAgain();
+  await vi.advanceTimersByTimeAsync(1_000);
+  read.mockClear();
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(read).toHaveBeenCalledTimes(3);
+  fresh.stop();
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(read).toHaveBeenCalledTimes(3);
+});

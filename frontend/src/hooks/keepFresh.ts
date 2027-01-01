@@ -92,6 +92,7 @@ export function keepFresh<T>({
 
   const ask = (recovering = false) => {
     isRecovering = recovering;
+    clearTimeout(nextTimer);
     const request = new AbortController();
     current = request;
     overdue = false;
