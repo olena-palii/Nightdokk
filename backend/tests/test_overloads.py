@@ -72,7 +72,8 @@ def test_an_agent_that_worked_before_the_overload_counts_as_starting_again(
     line: Overloads,
 ) -> None:
     line.work(*line.working)
-    line.overload(*line.working)
+    for run_id in line.working:
+        line.print(run_id, "id", "tool", "overloaded")
     line.after(minutes=2)
 
     assert len(line.running()) == 2
