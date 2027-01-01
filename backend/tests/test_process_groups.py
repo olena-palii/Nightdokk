@@ -12,18 +12,20 @@ from nightdokk.core.ports import VcsError
 from support import GIT
 
 
-def _miss_the_children_once(monkeypatch: pytest.MonkeyPatch) -> None:
+def _miss_the_children_once(monkeypatch: pytest.MonkeyPatch) -> list[bool]:
     kill_group = os.killpg
-    groups: list[int] = []
+    leader_still_owns_its_id: list[bool] = []
 
     def kill(group: int, number: signal.Signals) -> None:
-        groups.append(group)
-        if len(groups) == 1:
+        found = subprocess.run(["/bin/ps", "-o", "pid=", "-p", str(group)], capture_output=True)
+        leader_still_owns_its_id.append(bool(found.stdout.strip()))
+        if len(leader_still_owns_its_id) == 1:
             os.kill(group, number)
         else:
             kill_group(group, number)
 
     monkeypatch.setattr(os, "killpg", kill)
+    return leader_still_owns_its_id
 
 
 def _script_with_a_child(tmp_path: Path) -> tuple[Path, Path]:
@@ -38,12 +40,13 @@ def test_a_stop_ends_a_command_whose_child_missed_the_first_kill(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     script, started = _script_with_a_child(tmp_path)
-    _miss_the_children_once(monkeypatch)
+    owned = _miss_the_children_once(monkeypatch)
     began = monotonic()
 
     done = LocalHost().run_until(started.exists, (str(script),))
 
     assert done.exit_code == 130
+    assert owned == [True, True]
     assert monotonic() - began < 20
 
 

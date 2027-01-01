@@ -1,10 +1,12 @@
 import logging
 import os
+import select
 import signal
 import socket
 import subprocess
+import sys
 from collections.abc import Callable
-from contextlib import suppress
+from contextlib import closing, suppress
 from dataclasses import dataclass
 from pathlib import Path
 from time import monotonic
@@ -28,10 +30,29 @@ def _signal_group(group: int) -> None:
         os.killpg(group, signal.SIGKILL)
 
 
+def _signal_group_and_see_its_leader_end(leader: int) -> None:
+    if sys.platform == "darwin":
+        with closing(select.kqueue()) as queue:
+            end = select.kevent(
+                leader, select.KQ_FILTER_PROC, select.KQ_EV_ADD, select.KQ_NOTE_EXIT
+            )
+            try:
+                queue.control([end], 0, 0)
+            except ProcessLookupError:
+                _signal_group(leader)
+                return
+            _signal_group(leader)
+            queue.control(None, 1, None)
+    else:
+        _signal_group(leader)
+        os.waitid(os.P_PID, leader, os.WEXITED | os.WNOWAIT)
+
+
 def kill_group[T: (str, bytes)](process: subprocess.Popen[T]) -> None:
-    _signal_group(process.pid)
-    process.wait()
-    _signal_group(process.pid)
+    if process.returncode is None:
+        _signal_group_and_see_its_leader_end(process.pid)
+        _signal_group(process.pid)
+        process.wait()
 
 
 class LocalHost:
