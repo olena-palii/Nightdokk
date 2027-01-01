@@ -44,6 +44,7 @@ from nightdokk.core.models import (
     DomainEvent,
     InputRequestedPayload,
     Recovery,
+    ResumeProblem,
     Session,
     StopKind,
     ToolCallPayload,
@@ -105,7 +106,7 @@ class SessionService:
         self.starts = StartGate()
         limits = host.storage.max_events, host.storage.max_stream_bytes
         self._output = OutputLimits(repositories.events, *limits)
-        self.sign_ins = SignIns(host.storage.sign_in_marks, repositories.sign_ins, providers)
+        self.sign_ins = SignIns(host, repositories.sign_ins, providers)
         self.executor = SessionExecutor(repositories, host)
         self.containers = self.executor.containers
         self._states = self.executor.states
@@ -285,8 +286,8 @@ class SessionService:
             self.executor.change_pause(expected, hold)
         return hold is not None
 
-    def note_no_connection(self, expected: Session) -> None:
-        self.executor.note_no_connection(expected)
+    def note_problem(self, expected: Session, found: ResumeProblem) -> None:
+        self.executor.note_problem(expected, found)
 
     def _resume(
         self, session: Session, prompt: str, may_start: Callable[[], bool] = lambda: True
@@ -297,6 +298,12 @@ class SessionService:
             prompt, session.provider_session_id, session.mode
         )
         return self._launch(session, command, may_start)
+
+    def _stop_or_wait(self, session: Session, event: StopEvent) -> Session:
+        if event.stop == StopKind.SIGN_IN and session.provider_session_id is not None:
+            outcome = recovery.hold_for_sign_in(session, event.message, self._clock.now())
+            return self._states.hold(session, outcome)
+        return self._states.save_failure(session, Stopped(event.stop, event.message))
 
     def _handle(self, session: Session, event: ProviderEvent) -> Session:
         match event:
@@ -317,8 +324,8 @@ class SessionService:
                 )
             case ToolCallEvent(name=name):
                 self._states.event(session, ToolCallPayload(name=name))
-            case StopEvent(stop=kind, message=message):
-                return self._states.save_failure(session, Stopped(kind, message))
+            case StopEvent():
+                return self._stop_or_wait(session, event)
             case WaitingInputEvent(prompt=prompt):
                 asked = self._states.event(session, InputRequestedPayload(prompt=prompt))
                 ending = Ending(state=SessionState.WAITING_INPUT, question_id=asked.id)

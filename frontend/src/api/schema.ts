@@ -559,6 +559,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/sign-ins/{provider}/try-again': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['try_again_api_sign_ins__provider__try_again_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/updates': {
     parameters: {
       query?: never;
@@ -884,7 +900,7 @@ export interface components {
       works: boolean | null;
     };
     QueueHold: {
-      kind: 'disk_full' | 'disk_unchecked' | 'image_missing' | 'image_unchecked' | 'usage_limit';
+      kind: 'disk_full' | 'disk_unchecked' | 'image_missing' | 'image_unchecked' | 'usage_limit' | 'signed_out';
       message: string;
       provider: string | null;
       until: string | null;
@@ -916,7 +932,7 @@ export interface components {
     };
     ResumeProblem: {
       error: string;
-      kind: 'node_unavailable' | 'no_connection' | 'retrying';
+      kind: 'node_unavailable' | 'no_connection' | 'signed_out' | 'retrying';
     };
     RetriesExhaustedReason: {
       kind: 'retries_exhausted';
@@ -1015,6 +1031,7 @@ export interface components {
             | components['schemas']['UsageLimitReason']
             | components['schemas']['NodeUnavailableReason']
             | components['schemas']['NoConnectionReason']
+            | components['schemas']['SignedOutReason']
             | components['schemas']['RetryingReason']
           )
         | null;
@@ -1036,6 +1053,10 @@ export interface components {
     SessionUsage: {
       by_model: components['schemas']['ModelUsage'][];
       totals: components['schemas']['TokenCounts'];
+    };
+    SignedOutReason: {
+      kind: 'signed_out';
+      provider: string;
     };
     StartRun: {
       key?: string | null;
@@ -1135,6 +1156,7 @@ export interface components {
             | components['schemas']['UsageLimitReason']
             | components['schemas']['NodeUnavailableReason']
             | components['schemas']['NoConnectionReason']
+            | components['schemas']['SignedOutReason']
             | components['schemas']['RetryingReason']
           )
         | null;
@@ -2374,6 +2396,35 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['ProviderSignIn'][];
+        };
+      };
+    };
+  };
+  try_again_api_sign_ins__provider__try_again_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        provider: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProviderSignIn'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
         };
       };
     };

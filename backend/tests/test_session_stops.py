@@ -16,15 +16,15 @@ QUIET = timedelta(minutes=20)
 
 
 @pytest.mark.parametrize(
-    ("line", "kind"),
-    [("signed out", StopKind.SIGN_IN), ("overspent", StopKind.COST_LIMIT)],
+    ("lines", "kind"),
+    [(["signed out"], StopKind.SIGN_IN), (["id", "overspent"], StopKind.COST_LIMIT)],
 )
 def test_a_provider_signal_stops_the_session_with_its_reason(
-    lifecycle: Lifecycle, line: str, kind: StopKind
+    lifecycle: Lifecycle, lines: list[str], kind: StopKind
 ) -> None:
     service, session, execution, _, _ = lifecycle
     service.start(session, "hello")
-    execution.lines = ["id\n", f"{line}\n"]
+    execution.lines = lines
     stopped = service.consume_logs(session.id)
     assert stopped.state is SessionState.FAILED
     assert stopped.stop is not None
