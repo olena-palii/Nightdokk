@@ -91,7 +91,7 @@ it('an approval names the step that it approves and answers the run after it', a
 });
 
 it.each([undefined, {}, { session_id: null }, { session_id: 'latest' }, { step_id: 'plan' }, { session_id: ID, more: 1 }])(
-  'an approval with %j names no step and is refused',
+  'an approval that names no attempt is invalid: %j',
   async (body) => {
     const { post, runActions } = storedApi(storedRuns(2).database);
 
