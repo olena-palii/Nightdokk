@@ -5,11 +5,12 @@ from uuid import uuid4
 
 import pytest
 
-from demo.fakes import NOW, FakeExecutionNode
+from demo.fakes import NOW, FakeConnections, FakeExecutionNode
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.orchestrators import SqliteOrchestratorRepository
 from nightdokk.adapters.sqlite.runs import SqliteRunRepository
 from nightdokk.adapters.sqlite.sessions import SqliteActionRepository
+from nightdokk.app.limits import LimitScheduler
 from nightdokk.core.models import (
     BranchFetchDone,
     LaunchFailedReason,
@@ -19,7 +20,7 @@ from nightdokk.core.models import (
     Session,
     StepFailedReason,
 )
-from nightdokk.core.runs import CancellingReason, build_runs
+from nightdokk.core.runs import CancellingReason, NoConnectionReason, build_runs
 from nightdokk.core.state_machine import SessionState
 from support import Lifecycle, after_a_restart, run_jobs
 from test_orchestrator_runner import (
@@ -260,3 +261,35 @@ def test_a_cancelled_run_that_waited_is_being_stopped_until_its_session_is_archi
     run_jobs(direct.service)
     (run,) = build_runs(records.get_run_records(direct.run.id))
     assert (run.state, run.reason) == (SessionState.CANCELLED, None)
+
+
+@pytest.mark.parametrize("steady", [True, False])
+def test_a_cancelled_run_that_waited_for_its_connection_never_continues(
+    direct: DirectRun,
+    lifecycle: Lifecycle,
+    stored_session: tuple[Database, Session],
+    steady: bool,
+) -> None:
+    execution, connections = direct.service.host.execution, direct.service.host.connections
+    assert isinstance(execution, FakeExecutionNode) and isinstance(connections, FakeConnections)
+    execution.lines = ["id\n", "lost\n"]
+    connections.down = True
+    direct.service.consume_logs(direct.first().id)
+    direct.runner.tick()
+    records = SqliteRunRepository(stored_session[0])
+    (run,) = build_runs(records.get_run_records(direct.run.id))
+    assert run.reason == NoConnectionReason()
+
+    cancelled = direct.runner.cancel(direct.run.id)
+    connections.down, connections.steady = False, steady
+    lifecycle[3].offset += timedelta(hours=1)
+    LimitScheduler(direct.service, lifecycle[3]).tick()
+    run_jobs(direct.service)
+    LimitScheduler(direct.service, lifecycle[3]).tick()
+    direct.runner.tick()
+
+    (run,) = build_runs(records.get_run_records(direct.run.id))
+    assert (run.state, run.reason) == (SessionState.CANCELLED, None)
+    assert direct.runs.get_run(direct.run.id) == cancelled
+    assert direct.first().archived_at is not None
+    assert len(execution.launched) == 1

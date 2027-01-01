@@ -189,6 +189,12 @@ model {
             file 'backend/src/nightdokk/app/limits.py'
           }
         }
+        connections = module 'ConnectionWatch' {
+          description 'Checks whether each provider\'s AI can be reached, and since when'
+          metadata {
+            file 'backend/src/nightdokk/app/connections.py'
+          }
+        }
         reconciler = module 'StartupReconciler' {
           description 'Reconnects to containers after a restart'
           metadata {
@@ -623,6 +629,7 @@ model {
   control.services.queueGate -[uses]-> control.core.ports 'reads limits through'
   control.services.containers -[uses]-> control.core.ports 'uses'
   control.services.limits -[uses]-> control.core.ports 'uses'
+  control.services.connections -[uses]-> control.core.ports 'uses'
   control.services.retention -[uses]-> control.core.ports 'uses'
   control.services.branches -[uses]-> control.core.ports 'uses'
   control.services.workspaces -[uses]-> control.core.ports 'uses'

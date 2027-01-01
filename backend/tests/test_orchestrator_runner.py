@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
-from demo.fakes import FakeClock, FakeExecutionNode, FakeProvider
+from demo.fakes import FakeClock, FakeConnection, FakeExecutionNode, FakeProvider
 from nightdokk.adapters.sqlite.catalog import (
     SqliteProjectRepository,
     SqliteSnapshotRepository,
@@ -124,6 +124,7 @@ def runner_api(
         database=DatabaseFiles(path),
         git_binary=Path(GIT),
         runtime=SessionRuntime(
+            connection=FakeConnection(),
             execution=execution,
             providers={"claude": TestProvider()},
             storage=SessionStorage(tmp_path / "sessions", tmp_path / "artifacts", 100, 4096),

@@ -11,13 +11,21 @@ const WORKING_STATES: readonly ApiSession['state'][] = ['queued', 'provisioning'
 
 const isBeingStopped = ({ cancelling, archiving, state }: Facts) => cancelling || (archiving && WORKING_STATES.includes(state));
 
-function pauseReason({ archiving, archived_at, ending, paused_limit, recovery }: Facts): ListedReason | null {
-  if (archiving || archived_at !== null || (!ending && paused_limit === null)) return null;
+const isShut = ({ archiving, archived_at }: Facts) => archiving || archived_at !== null;
+
+const hasNoConnection = ({ state, recovery }: Facts) =>
+  (state === 'running' || state === 'paused_limit') && recovery.problem?.kind === 'no_connection';
+
+function pauseReason(session: Facts): ListedReason | null {
+  if (isShut(session)) return null;
+  if (hasNoConnection(session)) return { kind: 'no_connection' };
+  const { ending, paused_limit, recovery } = session;
+  if (!ending && paused_limit === null) return null;
   const { problem } = recovery;
   if (problem?.kind === 'node_unavailable') return { kind: problem.kind };
   if (paused_limit === null) return null;
   const { resume_at } = paused_limit;
-  return problem === null ? { kind: 'usage_limit', resume_at } : { kind: problem.kind, resume_at, error: problem.error };
+  return problem === null ? { kind: 'usage_limit', resume_at } : { kind: 'retrying', resume_at, error: problem.error };
 }
 
 export function sessionReason(session: Facts): ListedReason | null {

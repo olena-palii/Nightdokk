@@ -5,6 +5,7 @@ from hypothesis import strategies as st
 
 from json_lines import has_types, is_json_object, reported, shaped_objects
 from nightdokk.adapters.providers.codex import CodexProvider
+from nightdokk.core.connection import ReconnectingEvent
 from nightdokk.core.ports import (
     CompletedEvent,
     ErrorEvent,
@@ -134,7 +135,9 @@ def test_token_counts_keep_their_values(read: int, written: int, cached: int, wr
 @given(st.text())
 def test_a_reconnect_is_reported_and_does_not_end_the_turn(progress: str) -> None:
     line = json.dumps({"type": "error", "message": "Reconnecting... " + progress})
-    assert reported(PROVIDER.parse_stream_line(line))
+    events = PROVIDER.parse_stream_line(line)
+    assert reported(events)
+    assert events[-1] == ReconnectingEvent("Reconnecting... " + progress)
 
 
 @given(

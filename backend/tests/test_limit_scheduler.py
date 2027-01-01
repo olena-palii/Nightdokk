@@ -119,7 +119,8 @@ def test_a_session_cancelled_during_a_failing_resume_stays_cancelled(
     service, session, execution, clock, _ = lifecycle
     _pause(lifecycle, session)
 
-    def fail(_: ContainerSpec) -> str:
+    def fail(spec: ContainerSpec) -> str:
+        assert spec.may_start()
         raise RuntimeError("no such image")
 
     monkeypatch.setattr(execution, "start_container", fail)

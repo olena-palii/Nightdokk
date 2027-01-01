@@ -11,7 +11,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from demo.fakes import FakeClock, FakeExecutionNode, FakeProvider
+from demo.fakes import FakeClock, FakeConnection, FakeExecutionNode, FakeProvider
 from nightdokk import bootstrap
 from nightdokk.adapters.podman import (
     INSTANCE_LABEL,
@@ -45,6 +45,7 @@ class Dock:
             database=DatabaseFiles(self.folder / "dock.db"),
             git_binary=Path(GIT),
             runtime=SessionRuntime(
+                connection=FakeConnection(),
                 execution=execution,
                 providers={"codex": FakeProvider()},
                 storage=SessionStorage(

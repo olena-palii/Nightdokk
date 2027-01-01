@@ -11,7 +11,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from demo.fakes import FakeClock, FakeProvider
+from demo.fakes import FakeClock, FakeConnection, FakeProvider
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.orchestrators import SqliteOrchestratorRepository
 from nightdokk.app.session_host import SessionStorage
@@ -98,6 +98,7 @@ def _app(tmp_path: Path) -> FastAPI:
         database=DatabaseFiles(tmp_path / "dock.db"),
         git_binary=Path(GIT),
         runtime=SessionRuntime(
+            connection=FakeConnection(),
             execution=ScriptedNode(),
             providers={"codex": FailingProvider(), "claude": FailingProvider()},
             storage=SessionStorage(tmp_path / "sessions", tmp_path / "artifacts", 100, 4096),
@@ -352,6 +353,7 @@ def _committing_app(tmp_path: Path) -> FastAPI:
         database=DatabaseFiles(tmp_path / "dock.db"),
         git_binary=Path(GIT),
         runtime=SessionRuntime(
+            connection=FakeConnection(),
             execution=CommittingNode(),
             providers={"codex": FailingProvider(), "claude": FailingProvider()},
             storage=SessionStorage(tmp_path / "sessions", tmp_path / "artifacts", 100, 4096),

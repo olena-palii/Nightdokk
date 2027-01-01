@@ -5,6 +5,7 @@ from threading import Thread
 
 from nightdokk.app.containers_in_use import ContainersInUse
 from nightdokk.app.session_turns import SessionTurns
+from nightdokk.core.connection import ConnectionsPort
 from nightdokk.core.models import Session
 from nightdokk.core.ports import ClockPort, ExecutionNodePort, VcsPort
 
@@ -33,5 +34,6 @@ class SessionHost:
     clock: ClockPort
     storage: SessionStorage
     spawn: Spawn
+    connections: ConnectionsPort
     in_use: ContainersInUse = field(default_factory=ContainersInUse)
     turns: SessionTurns = field(default_factory=SessionTurns)
