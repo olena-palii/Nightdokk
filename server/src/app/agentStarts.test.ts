@@ -1,0 +1,126 @@
+import { expect, it, vi } from 'vitest';
+import { ExecutorFailedError, NodeTimeoutError, NodeUnavailableError } from '../core/errors.ts';
+import { StartRefusedError } from '../core/providers.ts';
+import type { Outcome } from '../test/orders.ts';
+import { PretendContainers } from '../test/pretendContainers.ts';
+import { ID } from '../test/samples.ts';
+import { AgentStarts } from './agentStarts.ts';
+
+const place = { kind: 'session', id: ID } as const;
+const order = { owner: place, workspace: place, image: 'agent', command: ['work'], provider: 'codex', hosts: [], needs_graphics: false };
+
+function aStart(answers: Record<string, Outcome[]> = {}) {
+  const podman = new PretendContainers();
+  podman.pause = (label) => Promise.resolve(answers[label]?.shift() ?? 'works');
+  const log = { info: vi.fn(), warning: vi.fn(), error: vi.fn() };
+  const pause = vi.fn(() => Promise.resolve());
+  const { containers } = podman.executors().of(ID);
+  const start = (mayStart = () => true, beforeStart = () => Promise.resolve()) =>
+    new AgentStarts(log, pause).start({ containers, order, beforeStart, mayStart });
+  return { podman, log, pause, start };
+}
+
+const ANSWERS: [string, Record<string, Outcome[]>, string, string[]][] = [
+  ['every call works', {}, 'c1', ['create', 'start c1']],
+  ['the create is lost', { create: ['lost'] }, 'c1', ['create', 'list', 'start c1']],
+  ['the create did nothing', { create: ['gone'] }, 'c1', ['create', 'list', 'create', 'start c1']],
+  ['the start is lost', { 'start c1': ['lost'] }, 'c1', ['create', 'start c1', 'list']],
+  ['the start is cut off', { 'start c1': ['cut off'] }, 'c1', ['create', 'start c1', 'list']],
+  ['the start did nothing', { 'start c1': ['gone'] }, 'c2', ['create', 'start c1', 'list', 'discard c1', 'create', 'start c2']],
+  [
+    'the look after the start fails too',
+    { 'start c1': ['gone'], list: ['gone', 'lost'], 'discard c1': ['lost'] },
+    'c2',
+    ['create', 'start c1', 'list', 'list', 'list', 'discard c1', 'discard c1', 'create', 'start c2'],
+  ],
+];
+
+it.each(ANSWERS)('one agent runs, and no container is started twice: %s', async (_, answers, expected, calls) => {
+  const { podman, start } = aStart(answers);
+  expect(await start()).toBe(expected);
+  expect(podman.calls).toEqual(calls);
+  expect(podman.running(ID)).toEqual([expected]);
+  expect([...podman.starts.values()]).toEqual([1]);
+});
+
+it('a container of an earlier launch is not taken for the one whose create is lost', async () => {
+  const { podman, start } = aStart({ create: ['gone'] });
+  podman.add(ID, { attempt: 'an earlier one', started: true });
+  expect(await start()).toBe('c2');
+});
+
+it('each new container has an attempt of its own, and a repeated create keeps it', async () => {
+  const { podman, start } = aStart({ create: ['lost', 'gone'], 'start c1': ['gone'] });
+  const attempts: (string | null)[] = [];
+  const add = podman.add.bind(podman);
+  podman.add = (session, fields) => {
+    attempts.push(fields?.attempt ?? null);
+    return add(session, fields);
+  };
+  expect(await start()).toBe('c2');
+  expect(new Set(attempts).size).toBe(2);
+  const again = aStart({ create: ['late', 'late'] });
+  const arrivals: (() => void)[] = [];
+  const answer = again.podman.pause;
+  again.podman.pause = (label, arrives) => {
+    if (label === 'create') arrivals.push(arrives);
+    return answer(label, arrives);
+  };
+  await again.start();
+  for (const arrives of arrivals.slice(0, 2)) arrives();
+  expect(new Set([...again.podman.all.values()].map(({ attempt }) => attempt)).size).toBe(1);
+  expect(again.podman.all.size).toBe(3);
+});
+
+it('an agent that may not start leaves no container', async () => {
+  const { podman, start } = aStart();
+  await expect(start(() => false)).rejects.toThrow(StartRefusedError);
+  await expect(
+    start(
+      () => true,
+      () => Promise.reject(new Error('not noted')),
+    ),
+  ).rejects.toThrow('not noted');
+  expect(podman.calls).toEqual(['create', 'discard c1', 'create', 'discard c2']);
+  expect(podman.all.size).toBe(0);
+});
+
+it('nothing comes between the last look and the sending of the start', async () => {
+  const { podman, start } = aStart();
+  const calls: string[][] = [];
+  await start(() => {
+    queueMicrotask(() => calls.push([...podman.calls]));
+    return true;
+  });
+  expect(calls).toEqual([['create', 'start c1']]);
+});
+
+it('a start that Podman refuses fails with its reason, also if the container cannot be removed', async () => {
+  const { podman, start, log } = aStart({ 'start c1': ['refused'], 'discard c1': ['refused'] });
+  await expect(start()).rejects.toThrow(new ExecutorFailedError('start c1 failed'));
+  expect(podman.calls).toEqual(['create', 'start c1', 'discard c1']);
+  expect(log.error).toHaveBeenCalledOnce();
+});
+
+it('a create that Podman refuses is not repeated', async () => {
+  const { podman, start } = aStart({ create: ['refused'] });
+  await expect(start()).rejects.toThrow('create failed');
+  expect(podman.calls).toEqual(['create']);
+});
+
+it('a node that stays away ends the start after a minute', async () => {
+  const { podman, start, pause } = aStart();
+  podman.isAvailable = false;
+  await expect(start()).rejects.toThrow(NodeUnavailableError);
+  expect(podman.calls).toEqual(['create', ...Array<string>(12).fill('list')]);
+  expect(pause).toHaveBeenCalledTimes(11);
+});
+
+it('a start that never works gives up after three containers and leaves none', async () => {
+  const { podman, start } = aStart({ 'start c1': ['gone'], 'start c2': ['gone'], 'start c3': ['gone'] });
+  await expect(start()).rejects.toThrow(NodeUnavailableError);
+  expect(podman.all.size).toBe(0);
+  const creates = aStart({ create: ['late', 'late', 'late'] });
+  await expect(creates.start()).rejects.toThrow(NodeTimeoutError);
+  expect(creates.podman.calls).toEqual(['create', 'list', 'create', 'list', 'create']);
+});

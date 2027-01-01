@@ -1,0 +1,130 @@
+import { UnsavedFailedStartError } from '../core/errors.ts';
+import type { Executors } from '../core/executor.ts';
+import type { Log } from '../core/log.ts';
+import { type ConnectionsPort, StartRefusedError } from '../core/providers.ts';
+import { changeSession, isClosing, type ResumeProblem, type Session } from '../core/session.ts';
+import type { AgentOrder, AgentStarts } from './agentStarts.ts';
+import type { SessionContainers } from './containers.ts';
+import { FailedStarts } from './failedStarts.ts';
+import { withProblem } from './recovery.ts';
+import type { SessionRecords, SessionStates } from './sessionStates.ts';
+import type { SessionStops } from './sessionStops.ts';
+import type { SessionTurns } from './sessionTurns.ts';
+
+export const NO_CONNECTION: ResumeProblem = {
+  kind: 'no_connection',
+  error: 'The connection to the provider has not held for one minute',
+};
+
+interface LaunchParts {
+  readonly records: SessionRecords;
+  readonly executors: Executors;
+  readonly connections: Pick<ConnectionsPort, 'noteStart'>;
+  readonly turns: SessionTurns;
+  readonly states: SessionStates;
+  readonly containers: SessionContainers;
+  readonly stops: SessionStops;
+  readonly starts: AgentStarts;
+  readonly log: Log;
+}
+
+export interface Launch {
+  readonly order: AgentOrder;
+  readonly beforeStart?: () => Promise<void>;
+  readonly mayStart?: () => boolean;
+  readonly saveWith?: () => undefined;
+}
+
+export class SessionLaunches {
+  readonly failedStarts: FailedStarts;
+  readonly #parts: LaunchParts;
+
+  constructor(parts: LaunchParts) {
+    this.#parts = parts;
+    this.failedStarts = new FailedStarts((id, error) => this.#saveFailedStartIfFree(id, error), parts.log);
+  }
+
+  launch(session: Session, launch: Launch): Promise<Session> {
+    return this.#parts.turns.turn(session.id, { turn: 'change', outlasts: 'nothing' }, async (isFree) => {
+      if (!isFree || !this.#isStill(session)) return this.#stored(session.id);
+      if (session.state !== 'provisioning') await this.#parts.containers.stopAll(session);
+      if (!this.#isStill(session)) return this.#stored(session.id);
+      const container = await this.#startAgent(session, launch);
+      if (container === null) return this.#stored(session.id);
+      try {
+        return this.#save(session, container, launch);
+      } catch (error) {
+        await this.#parts.containers.stop(session, container);
+        throw error;
+      }
+    });
+  }
+
+  async failStart(sessionId: string, error: string): Promise<Session> {
+    try {
+      return await this.#parts.turns.turn(sessionId, { turn: 'end', outlasts: 'anything' }, () => this.#saveFailedStart(sessionId, error));
+    } catch (reason) {
+      this.failedStarts.noteUnsaved(sessionId, error, reason);
+      throw new UnsavedFailedStartError(error, { cause: reason });
+    }
+  }
+
+  #stored(sessionId: string): Session {
+    return this.#parts.records.sessions.getSession(sessionId);
+  }
+
+  #isStill(session: Session): boolean {
+    const current = this.#stored(session.id);
+    return !isClosing(current) && current.archived_at === null && current.state === session.state;
+  }
+
+  async #startAgent(session: Session, { mayStart, ...launch }: Launch): Promise<string | null> {
+    const { starts, executors, connections } = this.#parts;
+    const { containers } = executors.of(session.node_id);
+    const mayStartNow = (): boolean => {
+      if (mayStart?.() === false || !this.#isStill(session)) return false;
+      connections.noteStart(session.provider);
+      return true;
+    };
+    try {
+      return await starts.start({ ...launch, containers, mayStart: mayStartNow });
+    } catch (error) {
+      if (!(error instanceof StartRefusedError)) throw error;
+      this.#nameProblem(session, error.problem ?? NO_CONNECTION);
+      return null;
+    }
+  }
+
+  #save(session: Session, container: string, { saveWith }: Launch): Session {
+    const recovery = { ...session.recovery, failed_resumes: 0, problem: null };
+    const started = changeSession(session, { container_id: container, recovery, stream_line_offset: 0 });
+    return this.#parts.records.sessions.transaction(() => {
+      const current = this.#stored(session.id);
+      if (isClosing(current)) return current;
+      saveWith?.();
+      return this.#parts.states.move(started, 'running');
+    });
+  }
+
+  #nameProblem(expected: Session, found: ResumeProblem): void {
+    const isNews = ({ container_id, state, recovery }: Session): boolean =>
+      container_id === expected.container_id && state === expected.state && recovery.problem?.kind !== found.kind;
+    this.#parts.stops.saveIfStill(expected.id, isNews, (session) => {
+      const named = withProblem(session, found);
+      this.#parts.records.sessions.updateSession(named);
+      return named;
+    });
+  }
+
+  #saveFailedStartIfFree(sessionId: string, error: string): Promise<Session | null> {
+    return this.#parts.turns.turnIfFree(sessionId, (isFree) => (isFree ? this.#saveFailedStart(sessionId, error) : null));
+  }
+
+  #saveFailedStart(sessionId: string, error: string): Session {
+    return this.#parts.records.sessions.transaction(() => {
+      const current = this.#stored(sessionId);
+      if (isClosing(current) || current.state !== 'provisioning') return current;
+      return this.#parts.states.move(current, 'failed', { error });
+    });
+  }
+}

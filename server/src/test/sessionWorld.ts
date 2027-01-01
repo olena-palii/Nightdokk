@@ -1,5 +1,7 @@
 import { vi } from 'vitest';
 import { SessionContainers } from '../app/containers.ts';
+import { type Launch, SessionLaunches } from '../app/sessionLaunches.ts';
+import { AgentStarts } from '../app/agentStarts.ts';
 import { SessionStates } from '../app/sessionStates.ts';
 import { SessionStops } from '../app/sessionStops.ts';
 import { SessionTurns } from '../app/sessionTurns.ts';
@@ -29,6 +31,8 @@ export class SessionWorld {
   states!: SessionStates;
   containers!: SessionContainers;
   stops!: SessionStops;
+  launches!: SessionLaunches;
+  readonly connections = { noteStart: vi.fn() };
 
   constructor(database: Database, session: Session) {
     this.database = database;
@@ -42,10 +46,11 @@ export class SessionWorld {
   }
 
   restart(): void {
-    const { records, clock, log } = this;
+    const { records, clock, log, connections } = this;
+    const executors = this.podman.executors();
     this.turns = new SessionTurns();
     this.states = new SessionStates(records, clock);
-    this.containers = new SessionContainers({ ...records, clock, log, executors: this.podman.executors() });
+    this.containers = new SessionContainers({ ...records, clock, log, executors });
     const logs = {
       compress: (id: string): Promise<void> => {
         this.compressed.push(id);
@@ -53,6 +58,9 @@ export class SessionWorld {
       },
     };
     this.stops = new SessionStops({ records, clock, log, logs, turns: this.turns, states: this.states, containers: this.containers });
+    const { turns, states, containers, stops } = this;
+    const starts = new AgentStarts(log, () => Promise.resolve());
+    this.launches = new SessionLaunches({ records, executors, connections, turns, states, containers, stops, starts, log });
   }
 
   stored(): Session {
@@ -67,6 +75,20 @@ export class SessionWorld {
 
   eventKinds(): string[] {
     return this.records.events.listEvents(this.session.id).map(({ kind }) => kind);
+  }
+
+  launch(launch: Partial<Launch> = {}, session = this.session): Promise<Session> {
+    const place = { kind: 'session', id: session.id } as const;
+    const order = {
+      owner: place,
+      workspace: place,
+      image: 'agent',
+      command: ['work'],
+      provider: 'codex',
+      hosts: [],
+      needs_graphics: false,
+    };
+    return this.launches.launch(session, { order, ...launch });
   }
 
   async cancel(): Promise<Session> {

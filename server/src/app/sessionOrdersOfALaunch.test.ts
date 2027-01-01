@@ -14,7 +14,9 @@ const PAIRS: Pair[] = [
 it.each(PAIRS)(
   'the rules hold in every order, with a failure: %s, %s and %s',
   async (before, first, second) => {
-    expect(await everyOrderOf(before, [first, second], { faults: 1 })).toBeGreaterThan(5);
+    expect(
+      await everyOrderOf(before, [first, second], { faults: 1, outcomes: ['refused', 'lost', 'late', 'gone', 'cut off'] }),
+    ).toBeGreaterThan(5);
   },
   LONGEST_MS,
 );

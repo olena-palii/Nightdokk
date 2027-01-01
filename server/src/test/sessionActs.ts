@@ -1,39 +1,19 @@
 import { expect } from 'vitest';
 import { ExpectedError } from '../core/errors.ts';
-import { changeSession, isClosing, type Session } from '../core/session.ts';
+import { isClosing, type Session } from '../core/session.ts';
 import { type Budget, everyOrder, type Play } from './orders.ts';
 import { type SessionWorld, type Situation, worldsOf } from './sessionWorld.ts';
 import { stoppedBy, whileRunning } from '../app/stops.ts';
 
 type Act = (world: SessionWorld) => Promise<unknown>;
 
-async function launchNewAgent(world: SessionWorld, session: Session): Promise<void> {
-  const { podman, containers, records, states } = world;
-  const mayGoOn = (): boolean => {
-    const current = world.stored();
-    return !isClosing(current) && current.archived_at === null && current.state === session.state;
-  };
-  if (!mayGoOn()) return;
-  if (session.state !== 'provisioning') await containers.stopAll(session);
-  const container = await podman.create(session.id);
-  if (!mayGoOn()) return containers.stopAll(session);
-  await podman.start(container);
-  records.sessions.transaction(() => {
-    if (!isClosing(world.stored())) states.move(changeSession(session, { container_id: container }), 'running');
-  });
-}
-
-const launch: Act = (world) => {
-  const { session } = world;
-  return world.turns.turn(session.id, { turn: 'change', outlasts: 'nothing' }, async (isFree) => {
-    if (!isFree) return;
-    try {
-      await launchNewAgent(world, session);
-    } catch (error) {
-      await world.containers.stopAll(session);
-      throw error;
-    }
-  });
+const launch: Act = async (world) => {
+  try {
+    await world.launch();
+  } catch (error) {
+    if (world.session.state !== 'provisioning') throw error;
+    await world.launches.failStart(world.session.id, String(error));
+  }
 };
 
 const cleanUp: Act = (world) =>
@@ -83,6 +63,7 @@ class Rules {
   #wasCancelAccepted = false;
   #wasArchiveAccepted = false;
   #wasEndSaved = false;
+  #wasStartSentLate = false;
 
   constructor(world: SessionWorld) {
     this.#world = world;
@@ -93,13 +74,21 @@ class Rules {
     this.#wasCancelAccepted ||= session.cancelling;
     this.#wasArchiveAccepted ||= session.archiving;
     this.#wasEndSaved ||= session.ending;
-    const running = this.#world.podman.running(session.id);
+    const { podman } = this.#world;
+    const running = podman.running(session.id);
+    expect(this.#wasStartSentLate, 'no start is sent after a cancel is saved').toBe(false);
+    expect(Math.max(0, ...podman.starts.values()), 'a container is started once').toBeLessThan(2);
     expect(running.length, 'two agents work at once').toBeLessThan(2);
     if (isOver(session)) expect(running, 'an agent runs after the session is over').toEqual([]);
   }
 
-  inTheEnd(before: Situation): void {
+  atACall(label: string): void {
+    this.#wasStartSentLate ||= label.startsWith('start ') && isClosing(this.#world.stored());
+  }
+
+  inTheEnd(before: Situation, wasRefused: boolean): void {
     const session = this.#world.stored();
+    if (!wasRefused) expect(session.stop === null && session.state === 'failed', 'a lost answer fails no session').toBe(false);
     const running = this.#world.podman.running(session.id);
     expect(this.#world.stops.waitingSessions(), 'an action waits for ever').not.toContain(session.id);
     expect(running, 'only the agent of a running session works').toEqual(session.state === 'running' ? [session.container_id] : []);
@@ -126,7 +115,10 @@ const suppressed = (act: Act, world: SessionWorld) => async (): Promise<void> =>
 
 async function tell(play: Play, world: SessionWorld, names: readonly ActName[], before: Situation): Promise<void> {
   const rules = new Rules(world);
-  world.podman.pause = (label, arrives) => play.pause(label, arrives);
+  world.podman.pause = (label, arrives) => {
+    rules.atACall(label);
+    return play.pause(label, arrives);
+  };
   const actions = Object.fromEntries(names.map((name) => [name, suppressed(ACTS[name], world)]));
   const restart = () => {
     world.restart();
@@ -136,7 +128,10 @@ async function tell(play: Play, world: SessionWorld, names: readonly ActName[], 
   await play.run(actions, { check: () => rules.atEveryStep(), restart });
   await settle(world);
   rules.atEveryStep();
-  rules.inTheEnd(before);
+  rules.inTheEnd(
+    before,
+    play.trace.some((step) => step.endsWith(': refused')),
+  );
 }
 
 export const everyOrderOf = (before: Situation, names: readonly ActName[], budget: Budget): Promise<number> => {
