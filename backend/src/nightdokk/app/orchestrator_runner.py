@@ -399,15 +399,15 @@ class OrchestratorRunner:
         held = self._held(run, previous, link.step_id)
         if held is not None:
             return held
+        profile = read_profile(self._snapshots, run)
         if previous.state != SessionState.COMPLETED:
             failure = StepFailedReason(step_id=link.step_id)
             return self._state(run, OrchestratorRunState.FAILED, None, failure)
-        return self._finish_work(run, attempts, approved=approved)
+        return self._finish_work(run, profile, attempts, approved=approved)
 
     def _finish_work(
-        self, run: OrchestratorRun, attempts: list[Session], *, approved: bool
+        self, run: OrchestratorRun, profile: RunProfile, attempts: list[Session], *, approved: bool
     ) -> OrchestratorRun:
-        profile = read_profile(self._snapshots, run)
         step_id = run.current_step_id or WORK_STEP
         facts = self._runs.run_facts(run.id)
         outcome = work_outcome(facts) if self._hooks.is_checked(run.id) else WorkOutcome.FINISH
