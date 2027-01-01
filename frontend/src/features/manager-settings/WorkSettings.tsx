@@ -5,6 +5,7 @@ import { Part } from '@/features/page-part/Part';
 import { EffortSelect, withModel } from '@/features/stage-config/stepEffort';
 import { useManagersStore } from '@/store/managers';
 import { Select } from '@/ui';
+import { ApproverPart } from './ApproverPart';
 import { MAX_RUNS, MaxRunsField, RUN_ASKS, RunAsksField } from './SettingField';
 
 export function WorkSettings({ manager }: { manager: Manager }) {
@@ -41,6 +42,7 @@ export function WorkSettings({ manager }: { manager: Manager }) {
       <Part title={RUN_ASKS}>
         <RunAsksField value={settings.whenRunAsks} onChange={change} />
       </Part>
+      <ApproverPart manager={manager} />
     </>
   );
 }

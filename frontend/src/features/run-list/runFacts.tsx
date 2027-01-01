@@ -6,6 +6,7 @@ import { runProvider, type Run } from '@/domain/types';
 import { modelEffortText } from '@/features/agent-identity/AgentIdentity';
 import { ProviderIcon } from '@/features/ai-limits/ProviderLabel';
 import { useBoardsStore } from '@/store/boards';
+import { useManagersStore } from '@/store/managers';
 import { Badge } from '@/ui';
 import { PullRequestMark, pullRequestLabel } from '@/features/row-parts/PullRequestState';
 import { finishClock } from '@/domain/runDays';
@@ -30,8 +31,17 @@ export function RunReason({ run }: { run: Run }) {
   return <StatusText lead={reasonVerb(run)} text={run.now} failed={run.status.state === 'failed'} />;
 }
 
+function ApprovedBy({ run }: { run: Run }) {
+  const { managers } = useManagersStore();
+  const managerId = run.verdict?.decision === 'approved' ? run.verdict.managerId : null;
+  const who = managers.find(({ id }) => id === managerId)?.name ?? 'you';
+  return <span className="block text-style-caption wrap-anywhere">{`Approved by ${who}`}</span>;
+}
+
 export function EndReason({ run }: { run: Run }) {
-  if (run.status.state === 'completed') return <StatusText lead={null} text={run.pr?.state === 'merged' ? 'Merged' : 'Done'} />;
+  if (run.status.state === 'completed') {
+    return run.pr?.state === 'merged' ? <ApprovedBy run={run} /> : <StatusText lead={null} text="Done" />;
+  }
   const { label } = runSignal(run);
   const saysState = !run.now || run.now.startsWith(label);
   return <StatusText lead={saysState ? null : label} text={run.now || label} />;
