@@ -3,11 +3,20 @@ import { expect, it } from 'vitest';
 import { INITIAL_DESIGNS } from '@/mocks/designs';
 import { INITIAL_MANAGERS } from '@/mocks/managers';
 import { INITIAL_BOARDS } from '@/mocks/mockData';
-import { designOfStory, designOfTicket, managerOfDesign, storyOfDesign, storyRefusal, ticketsOfDesign } from './designStories';
-import type { Design } from './designs';
+import {
+  designOfStory,
+  designOfTicket,
+  managerOfDesign,
+  storyOfDesign,
+  storyRefusal,
+  ticketsOfDesign,
+  withStartedWork,
+} from './designStories';
+import { designStatuses, type Design } from './designs';
 import type { Manager } from './managers';
 import { newTicket } from './tickets';
-import type { Board, Ticket, TicketType } from './types';
+import { withHistory } from './ticketHistory';
+import { boardColumns, type Board, type Ticket, type TicketType } from './types';
 
 const [seed] = INITIAL_DESIGNS as [Design, ...Design[]];
 const [seedBoard] = INITIAL_BOARDS as [Board, ...Board[]];
@@ -113,4 +122,34 @@ it('says why a design cannot be chosen', () => {
   expect(refusal({ ...free, status: 'cancelled' }, inner)).toBe('A closed design gets no new story.');
   expect(refusal({ ...taken, storyId: 'gone' }, inner)).toBeNull();
   expect(storyOfDesign(taken, tickets)).toBe(story);
+});
+
+it('puts a design in progress when a ticket of its story starts, and at no other moment', () => {
+  const AT = '2026-12-14 10:00';
+  const move = fc.record({ id: fc.constantFrom('3', '4', '5'), column: fc.constantFrom(...boardColumns) });
+  const status = fc.constantFrom(...designStatuses);
+  fc.assert(
+    fc.property(fc.array(move, { minLength: 1, maxLength: 8 }), status, status, (moves, outerStatus, innerStatus) => {
+      const start = [
+        design('outer', 'a', { storyId: '1', status: outerStatus }),
+        design('inner', 'a', { storyId: '2', status: innerStatus }),
+      ];
+      let designs: readonly Design[] = start;
+      let before = withHistory({ tickets: [], runs: [] }, { tickets, runs: [] }, AT);
+      const started = new Set<string>();
+      for (const { id, column } of moves) {
+        const from = before.find((item) => item.id === id)?.history?.at(-1)?.to;
+        const moved = before.map((item) => (item.id === id ? { ...item, work: { kind: 'human' as const, column } } : item));
+        const next = withHistory({ tickets: before, runs: [] }, { tickets: moved, runs: [] }, AT);
+        designs = withStartedWork(designs, before, next, AT);
+        if (column === 'doing' && from !== 'doing') started.add(id);
+        const expected = (current: Design['status'], ticketId: string) =>
+          current === 'design' && started.has(ticketId) ? 'in_progress' : current;
+        expect(designs.map((item) => item.status)).toEqual([expected(outerStatus, '4'), expected(innerStatus, '3')]);
+        before = next;
+      }
+      const changed = designs.filter((item, index) => item !== start[index]);
+      for (const { history } of changed) expect(history.at(-1)).toMatchObject({ from: 'design', to: 'in_progress', by: 'Nightdokk' });
+    }),
+  );
 });

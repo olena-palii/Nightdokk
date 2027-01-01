@@ -10,7 +10,7 @@ import {
   type DesignBook,
   type NewIdea,
 } from '@/domain/designs';
-import { storyRefusal } from '@/domain/designStories';
+import { storyRefusal, withStartedWork } from '@/domain/designStories';
 import { updateById } from '@/domain/lists';
 import { NOW, TODAY } from '@/domain/today';
 import { INITIAL_DESIGNS, LAST_DESIGN_NUMBER } from '@/mocks/designs';
@@ -22,6 +22,12 @@ const INITIAL_BOOK: DesignBook = { designs: INITIAL_DESIGNS, lastNumber: LAST_DE
 
 export function useMockDesigns({ boards, tickets }: Pick<BoardsStore, 'boards' | 'tickets'>) {
   const [book, setBook] = useState(INITIAL_BOOK);
+  const [seenTickets, setSeenTickets] = useState(tickets);
+  if (tickets !== seenTickets) {
+    setSeenTickets(tickets);
+    const designs = withStartedWork(book.designs, seenTickets, tickets, AT);
+    if (designs !== book.designs) setBook({ ...book, designs });
+  }
 
   const change = useCallback(
     (id: string, next: (design: Design) => Design) =>

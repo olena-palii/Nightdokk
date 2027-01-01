@@ -1,5 +1,6 @@
 import {
   approveText,
+  changesSinceApproval,
   changesToApprove,
   criteriaOf,
   lastApproval,
@@ -12,7 +13,6 @@ import {
 import { matchesSearch } from './keys';
 import type { TicketSource } from './designLines';
 import type { Proof, ProofEvidence } from './proofs';
-import { splitReferences } from './references';
 import type { InboxImage, StatusChange } from './types';
 
 export const designStatuses = ['idea', 'design', 'in_progress', 'implemented', 'cancelled'] as const;
@@ -78,11 +78,6 @@ export function approvalRefusal(design: Design): string | null {
   return missingText(design);
 }
 
-function unapproved(design: Design): string | null {
-  if (!lastApproval(design)) return 'Approve the design first.';
-  return changesToApprove(design).length > 0 ? 'Approve the changes that wait for you first.' : null;
-}
-
 function unproven(design: Design): string | null {
   const left = criteriaOf(textOf(design)).filter((criterion) => proofOf(design, criterion)?.state !== 'proven').length;
   return left === 0 ? null : `${String(left)} ${left === 1 ? 'criterion has' : 'criteria have'} no accepted proof.`;
@@ -91,8 +86,7 @@ function unproven(design: Design): string | null {
 export function moveRefusal(design: Design, status: DesignStatus): string | null {
   if (!NEXT_STATUSES[design.status].includes(status)) return 'This step is not possible now.';
   if (isClosed(design)) return status === reopenStatus(design) ? null : 'This step is not possible now.';
-  if (status === 'in_progress') return approvalRefusal(design) ?? unapproved(design);
-  if (status === 'implemented') return missingText(design) ?? unproven(design) ?? unapproved(design);
+  if (status === 'implemented') return missingText(design) ?? unproven(design);
   return null;
 }
 
@@ -120,6 +114,17 @@ export function moveDesign(design: Design, status: DesignStatus, text: string, a
   };
 }
 
+export function startedByTicket(design: Design, key: string, at: string): Design {
+  if (design.status !== 'design') return design;
+  const change = { at, from: design.status, to: 'in_progress', by: 'Nightdokk', reason: `${key} was started` } as const;
+  return { ...design, status: change.to, workedAt: at, history: [...design.history, change] };
+}
+
+export function ownDecisions(design: Design): string {
+  const own = changesSinceApproval(design).map(({ reason, author }) => `- ${reason}${author.startsWith('run-') ? ` See ${author}.` : ''}`);
+  return own.length > 0 ? own.join('\n') : 'Nothing.';
+}
+
 export function approveDesign(design: Design, version: number, at: string): Design {
   return approvalRefusal(design) === null ? approveText(design, version, at) : design;
 }
@@ -139,10 +144,6 @@ export function acceptProof(design: Design, proofId: string): Design {
 export function waitsForYou(design: Design): boolean {
   if (isClosed(design) || design.status === 'idea') return false;
   return lastApproval(design) ? changesToApprove(design).length > 0 : approvalRefusal(design) === null;
-}
-
-export function mentionedIn(designs: readonly Design[], id: string): Design[] {
-  return designs.filter((design) => design.id !== id && splitReferences(textOf(design)).some(({ text }) => text === id));
 }
 
 export function updatedAt({ createdAt, workedAt, versions, approvals, closing }: Design): string {

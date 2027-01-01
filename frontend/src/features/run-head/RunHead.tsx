@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { standingVerdict } from '@/domain/approvals';
 import { runStatus } from '@/domain/format';
 import { runCaption } from '@/domain/runReports';
 import { runTrouble } from '@/domain/runTrouble';
@@ -12,6 +13,9 @@ import { OriginBadge } from '@/features/row-parts/OriginBadge';
 import { RecordLink } from '@/features/linked-text/LinkedText';
 import { RunBottleneckBadge } from '@/features/task-bottlenecks/BottleneckBadge';
 import { PullRequestLink } from '@/features/pull-request-link/PullRequestLink';
+import { VerdictNote } from './VerdictNote';
+
+const verdictNote = (run: Run) => standingVerdict(run) && <VerdictNote run={run} />;
 
 export function RunHeadBar({ run, actions, level = 2 }: { run: Run; actions: ReactNode; level?: 1 | 2 }) {
   const rounds = run.agentOf ? null : roundSummary(run);
@@ -40,6 +44,7 @@ export function RunHeadBar({ run, actions, level = 2 }: { run: Run; actions: Rea
       }}
       trouble={runTrouble(run)}
       now={run.now}
+      note={verdictNote(run)}
     />
   );
 }

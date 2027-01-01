@@ -11,7 +11,6 @@ import {
   isClosed,
   managerOptions,
   matchesDesign,
-  mentionedIn,
   moveDesign,
   moveRefusal,
   proofOf,
@@ -42,7 +41,11 @@ const action = fc.oneof(
   fc.record({ do: fc.constant('approve' as const) }),
   fc.record({ do: fc.constant('accept' as const) }),
   fc.record({ do: fc.constant('prove' as const) }),
-  fc.record({ do: fc.constant('move' as const), status: fc.constantFrom(...designStatuses), text: fc.constantFrom('', ' ', 'Because') }),
+  fc.record({
+    do: fc.constant('move' as const),
+    status: fc.constantFrom(...designStatuses),
+    text: fc.constantFrom('', ' ', 'Because', 'Nothing.'),
+  }),
 );
 type Action = typeof action extends fc.Arbitrary<infer T> ? T : never;
 
@@ -130,33 +133,30 @@ it('never changes anything in a closed design until it is reopened', () => {
   );
 });
 
-it('is implemented only with an accepted proof of every criterion, approved text and a word on what differs', () => {
+it('is implemented only with an accepted proof of every criterion and a word on what differs', () => {
   fc.assert(
     fc.property(anyDesign, (design) => {
       if (design.status !== 'implemented') return;
       const criteria = criteriaOf(textOf(design));
       expect(criteria.length).toBeGreaterThan(0);
       expect(criteria.filter((criterion) => proofOf(design, criterion)?.state !== 'proven')).toEqual([]);
-      expect(lastApproval(design)).not.toBeNull();
-      expect(changesToApprove(design)).toEqual([]);
       expect(design.closing?.text.trim()).toBeTruthy();
     }),
   );
 });
 
-it('neither starts nor finishes a design that was never approved', () => {
-  const steps = fc.constantFrom(
-    { from: 'design' as const, to: 'in_progress' as const },
-    { from: 'in_progress' as const, to: 'implemented' as const },
-  );
+it('can go all the way to implemented without an approval', () => {
   fc.assert(
-    fc.property(fc.constantFrom(...INITIAL_DESIGNS), steps, (design, { from, to }) => {
+    fc.property(fc.constantFrom(...INITIAL_DESIGNS), (design) => {
       const written = writeSection(writeSection(textOf(design), 'Goal', 'A goal'), 'Acceptance criteria', '- One');
-      const open = withProofs({ ...design, status: from, approvals: [], versions: [{ text: written, author: 'You', reason: '', at: AT }] });
-      const proven = act(open, { do: 'accept' });
-      expect(moveRefusal(proven, to)).toBe('Approve the design first.');
-      const approved = act(proven, { do: 'approve' });
-      expect(moveRefusal({ ...approved, storyId: null }, to)).toBeNull();
+      const versions = [{ text: written, author: 'You', reason: '', at: AT }];
+      const open: Design = { ...design, status: 'design', storyId: null, approvals: [], versions };
+      const started = act(open, { do: 'move', status: 'in_progress', text: '' });
+      expect(started.status).toBe('in_progress');
+      expect(moveRefusal(withProofs(started), 'implemented')).toBe('1 criterion has no accepted proof.');
+      const proven = act(withProofs(started), { do: 'accept' });
+      const done = act(proven, { do: 'move', status: 'implemented', text: 'Nothing.' });
+      expect([done.status, lastApproval(done)]).toEqual(['implemented', null]);
     }),
   );
 });
@@ -249,13 +249,6 @@ it('gives every new idea an id of its own and puts it first', () => {
       expect(new Set(book.designs.map(({ id }) => id)).size).toBe(INITIAL_DESIGNS.length + texts.length);
     }),
   );
-});
-
-it('finds the designs that mention another one by its whole id', () => {
-  const { designs } = addIdea(BOOK, { title: 'New', projectId: 'nightdokk', text: 'Like design-123, after design-28.' }, AT);
-  const mentions = (id: string) => mentionedIn(designs, id).map((design) => design.id);
-  expect(mentions('design-28')).toEqual(['design-44']);
-  expect(mentions('design-12')).toEqual(['design-34', 'design-41']);
 });
 
 it('withdraws only an idea nobody has worked on', () => {

@@ -53,6 +53,7 @@ export function RunList({ runs, sessions, days, selectedRunId, actions }: RunLis
       rows={runs}
       nameLabel={sessions ? 'Session' : 'Run'}
       timeLabel="Time · Cost"
+      wideStatus={days}
       cells={{
         state: (run) => <RunMark run={run} />,
         id: (run) => run.id,
