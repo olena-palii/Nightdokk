@@ -482,3 +482,7 @@ class WorktreeInfo(DomainModel):
 
 class WorktreeStatus(WorktreeInfo):
     is_dirty: bool
+
+
+class DiskFullError(OSError):
+    pass

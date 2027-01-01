@@ -2,7 +2,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from nightdokk.core.models import LimitWindow, NetworkBlockedPayload, StopKind
+from nightdokk.core.models import DiskFullError, LimitWindow, NetworkBlockedPayload, StopKind
 from nightdokk.core.ports import (
     CompletedEvent,
     ContainerInfo,
@@ -62,12 +62,16 @@ class FakeExecutionNode:
         self.blocked: NetworkBlockedPayload | None = None
         self.disk_full = False
         self.available = True
+        self.image_missing = False
         self.running: bool | None = None
         self.exited: set[str] = set()
         self.interrupt = False
 
     def is_available(self) -> bool:
         return self.available
+
+    def has_image(self, image: str) -> bool:
+        return not self.image_missing
 
     def _require_podman(self) -> None:
         if not self.available:
@@ -156,7 +160,7 @@ class FakeExecutionNode:
 
     def check_disk_space_bytes(self, path: Path) -> int:
         if self.disk_full:
-            raise OSError("disk full")
+            raise DiskFullError("disk full")
         return 10**10
 
 

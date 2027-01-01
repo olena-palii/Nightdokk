@@ -164,6 +164,13 @@ class SqliteSessionRepository:
             ).fetchall()
         return [row_to_session(row) for row in rows]
 
+    def list_running_sessions(self) -> list[Session]:
+        with self._database.connect() as conn:
+            rows = conn.execute(
+                f"SELECT {SESSION_COLUMNS} FROM sessions WHERE state = 'running'"  # noqa: S608
+            ).fetchall()
+        return [row_to_session(row) for row in rows]
+
     def list_unfetched_sessions(self) -> list[Session]:
         with self._database.connect() as conn:
             rows = conn.execute(

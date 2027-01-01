@@ -1,10 +1,10 @@
-from pathlib import Path
+from datetime import timedelta
 from uuid import UUID
 
 import pytest
 from yaml import safe_load
 
-from demo.fakes import FakeExecutionNode
+from demo.fakes import FakeClock, FakeExecutionNode
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.runs import SqliteRunRepository
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
@@ -18,6 +18,7 @@ from nightdokk.core.models import (
     Session,
 )
 from nightdokk.core.orchestrator import OrchestratorSpec, parse_orchestrator_data
+from nightdokk.core.ports import ContainerSpec
 from nightdokk.core.run_capacity import MAX_WORKING_RUNS
 from nightdokk.core.run_query import RunQuery
 from nightdokk.core.runs import build_runs
@@ -32,11 +33,11 @@ State = OrchestratorRunState
 class FailingOnceNode(LoggingNode):
     fail_next_start = False
 
-    def check_disk_space_bytes(self, path: Path) -> int:
+    def start_container(self, spec: ContainerSpec) -> str:
         if self.fail_next_start:
             self.fail_next_start = False
-            raise OSError("disk full")
-        return super().check_disk_space_bytes(path)
+            raise RuntimeError("no such mount")
+        return super().start_container(spec)
 
 
 def _spec(pipeline: str) -> OrchestratorSpec:
@@ -314,7 +315,17 @@ def test_a_run_resumed_from_a_usage_limit_above_the_limit_holds_the_queue_until_
     direct.service.consume_logs(_sessions(direct, working[0])[-1].id)
     direct.runner.tick()
     assert _state(direct, working[0]) == State.PAUSED_LIMIT
+    clock = direct.service.host.clock
+    assert isinstance(clock, FakeClock)
+    clock.offset = timedelta(minutes=20)
+    later = (clock.now() + timedelta(minutes=5)).isoformat()
+    with database.write() as conn:
+        conn.execute(
+            "UPDATE sessions SET resume_at = ? WHERE id = ?",
+            (later, str(_sessions(direct, working[0])[-1].id)),
+        )
     (replacement,) = _queue(direct)
+    direct.runner.tick()
     assert _state(direct, replacement) == State.RUNNING
 
     with database.write() as conn:
