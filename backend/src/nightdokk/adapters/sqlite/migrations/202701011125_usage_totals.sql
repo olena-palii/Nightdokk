@@ -11,7 +11,7 @@ CREATE TABLE usage_totals (
 
 INSERT INTO usage_totals
 WITH saved AS (
-    SELECT session_id,
+    SELECT id, session_id,
            CASE provider WHEN 'claude' THEN 'before update: ' || COALESCE(model, '') ELSE '' END
                AS total_of,
            input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
@@ -20,7 +20,7 @@ WITH saved AS (
     WHERE input_tokens + output_tokens + cache_read_tokens + cache_write_tokens > 0
 ),
 latest AS (
-    SELECT session_id, MAX(recorded) AS recorded FROM saved GROUP BY 1
+    SELECT session_id, MAX(id) AS id, MAX(recorded) AS recorded FROM saved GROUP BY 1
 )
 SELECT saved.session_id, COALESCE(s.provider_session_id, ''), saved.total_of,
        SUM(saved.input_tokens), SUM(saved.output_tokens),
@@ -28,5 +28,8 @@ SELECT saved.session_id, COALESCE(s.provider_session_id, ''), saved.total_of,
 FROM saved
 JOIN latest USING (session_id)
 JOIN sessions AS s ON s.id = saved.session_id
-WHERE saved.recorded > latest.recorded - 1.0 / 86400
+WHERE CASE saved.total_of
+          WHEN '' THEN saved.id = latest.id
+          ELSE saved.recorded > latest.recorded - 1.0 / 86400
+      END
 GROUP BY 1, 2, 3;

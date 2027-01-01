@@ -203,3 +203,37 @@ def test_a_reply_that_clears_the_conversation_ends_the_session(
 
     assert service.get_session(session.id).state is SessionState.FAILED
     assert _recorded(stored_session[0], session) == 100
+
+
+def test_only_the_last_row_of_codex_is_taken_as_its_total(
+    stored_session: tuple[Database, Session],
+) -> None:
+    database, session = stored_session
+    (migration,) = [
+        path for path in migration_files(migration_directories()) if "usage_totals" in path.name
+    ]
+    with database.write() as conn:
+        conn.execute("DROP TABLE usage_totals")
+        conn.execute("UPDATE sessions SET provider_session_id = 'c1'")
+        conn.executemany(
+            "INSERT INTO token_usage (session_id, provider, input_tokens, recorded_at) "
+            "VALUES (?, 'codex', ?, ?)",
+            [
+                (str(session.id), 100, "2026-12-01T00:00:00+00:00"),
+                (str(session.id), 150, "2026-12-01T00:00:00.500000+00:00"),
+            ],
+        )
+    with database.connect() as conn:
+        conn.executescript(migration.read_text(encoding="utf-8"))
+    SqliteTokenUsageRepository(database).record_usage(
+        UsageRecord(
+            session.id,
+            "codex",
+            "default",
+            None,
+            TokenCounts(200, 0),
+            session.created_at,
+            ("c1", ""),
+        )
+    )
+    assert _recorded(database, session) == 100 + 150 + 50
