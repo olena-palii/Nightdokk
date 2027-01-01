@@ -14,6 +14,7 @@ type Who = Literal["reader", "old_reader"]
 class Protection(StrEnum):
     FILE_FIRST = "a line is in the log before the database moves past it"
     FLUSHED = "a line is flushed to the disk before the database is saved"
+    FLUSHED_WHEN_OPENED = "opening and archiving the log flush what an earlier write left"
     OPENED_AGAIN = "after a failure the log is opened again, and the write is not repeated"
     LINES_BY_REQUEST = "a line counts only for the request that asked for it"
     TAKES_TURNS = "opening, writing and archiving one log take turns"
@@ -70,6 +71,7 @@ class State(NamedTuple):
     handled: tuple[str, ...] = ()
     file: tuple[str, ...] = ()
     unfinished: bool = False
+    unflushed_line: bool = False
     marker: Marker | None = None
     unflushed_marker: bool = False
     earlier_marker: Marker | None = None
@@ -156,7 +158,7 @@ class Model:
         return self.has(Protection.LOOKS_FIRST) and not _is_read(s, reader)
 
     def _opens(self, s: State, who: Who, reader: Reader) -> Iterator[Step]:
-        s = self._without_half_line(s, reader.container)
+        s = self._flushed(self._without_half_line(s, reader.container))
         marker, memory = s.marker, Memory()
         if marker is not None and marker[:2] == (reader.container, s.offset):
             memory = Memory(s.offset, marker.tail_from, marker.tail_from)
@@ -177,6 +179,11 @@ class Model:
             return s
         cut = not self.has(Protection.CUT_FLUSHED)
         return s._replace(file=s.file[:-1], unfinished=False, unflushed_cut=cut)
+
+    def _flushed(self, s: State) -> State:
+        if not self.has(Protection.FLUSHED_WHEN_OPENED):
+            return s
+        return s._replace(unflushed_line=False)
 
     def _reads(self, s: State, who: Who, reader: Reader) -> Iterator[Step]:
         log, again = s.logs[reader.container], reader.opens_again()
@@ -233,8 +240,8 @@ class Model:
             fewer = s._replace(failures=s.failures - 1)
             for label, left, _ in self._cut_off(fewer, reader):
                 yield Step(f"the disk fails: {label}", _with(left, who, again))
-            whole = written._replace(failures=s.failures - 1)
-            yield Step("the disk fails: after the line", _with(whole, who, again))
+            for label, left in self._whole_but_unflushed(fewer, reader):
+                yield Step(f"the disk fails: {label}", _with(left, who, again))
 
     def _cut_off(self, s: State, reader: Reader) -> Iterator[Step]:
         yield Step("before the line", s)
@@ -247,6 +254,11 @@ class Model:
         half = s._replace(file=(*s.file, HALF), unfinished=True)
         yield Step("in the middle of the line", half)
 
+    def _whole_but_unflushed(self, s: State, reader: Reader) -> Iterator[tuple[str, State]]:
+        whole, _, _ = self._written(s, reader)
+        if whole.file != s.file:
+            yield "after the line", whole._replace(unflushed_line=True, written=s.written)
+
     def _written(self, s: State, reader: Reader) -> tuple[State, Memory, int]:
         memory, line, size = reader.memory, reader.line, len(s.file)
         offset = reader.offset if self.has(Protection.ONE_LOOK_PER_WRITE) else s.offset
@@ -258,11 +270,13 @@ class Model:
         if start is not None and self.has(Protection.WRITTEN_LINES_SKIPPED):
             for place in range(start, size):
                 if s.file[place] == line:
+                    s = s._replace(written=max(s.written, _kept(s)))
                     return s, Memory(offset, tail_from, place + 1), place
         written = s._replace(
             file=(*s.file, line),
             marker=Marker(reader.container, offset, tail_from, size),
             unfinished=False,
+            unflushed_line=False,
             unflushed_cut=False,
         )
         if not self.has(Protection.MARKER_FLUSHED):
@@ -297,6 +311,20 @@ class Model:
             handled=(*s.handled, reader.line) if is_event else s.handled,
         )
 
+    def _loses_power(self, s: State, ended: State) -> Iterator[Step]:
+        if not self.has(Protection.FLUSHED) and s.file:
+            lost = ended._replace(file=s.file[:-1], unfinished=False)
+            yield Step("the computer loses power, and the last line with it", lost, optional=True)
+        if s.unflushed_line:
+            lost = ended._replace(file=s.file[:-1], unflushed_line=False)
+            yield Step("the computer loses power, and a line with it", lost, optional=True)
+        if s.unflushed_cut:
+            back = ended._replace(file=(*s.file, HALF), unfinished=True, unflushed_cut=False)
+            yield Step("the computer loses power, and half a line is back", back, optional=True)
+        if s.unflushed_marker:
+            lost = ended._replace(marker=s.earlier_marker, unflushed_marker=False)
+            yield Step("the computer loses power, and the marker with it", lost, optional=True)
+
     def _restarts(self, s: State) -> Iterator[Step]:
         ended = s._replace(
             reader=Reader(s.container, "done" if s.is_over or s.closed else "open"),
@@ -307,19 +335,13 @@ class Model:
             restarts=s.restarts - 1,
         )
         yield Step("the server restarts", ended, optional=True)
-        if not self.has(Protection.FLUSHED) and s.file:
-            lost = ended._replace(file=s.file[:-1], unfinished=False)
-            yield Step("the computer loses power, and the last line with it", lost, optional=True)
-        if s.unflushed_cut:
-            back = ended._replace(file=(*s.file, HALF), unfinished=True, unflushed_cut=False)
-            yield Step("the computer loses power, and half a line is back", back, optional=True)
-        if s.unflushed_marker:
-            lost = ended._replace(marker=s.earlier_marker, unflushed_marker=False)
-            yield Step("the computer loses power, and the marker with it", lost, optional=True)
+        yield from self._loses_power(s, ended)
         for reader in (s.reader, s.old_reader):
             if reader is None or reader.at != "writing":
                 continue
             for label, left, _ in self._cut_off(ended, reader):
+                yield Step(f"the server restarts {label}", left, optional=True)
+            for label, left in self._whole_but_unflushed(ended, reader):
                 yield Step(f"the server restarts {label}", left, optional=True)
             if not self.has(Protection.ONE_SERVER):
                 late = ended._replace(old_server=reader.line)
@@ -354,7 +376,7 @@ class Model:
         if s.turn and self.has(Protection.TAKES_TURNS):
             return
         if self.has(Protection.ARCHIVE_REMOVES_HALF_LINE):
-            s = self._without_half_line(s, s.container)
+            s = self._flushed(self._without_half_line(s, s.container))
         unmarked = s._replace(marker=None)
         yield Step(
             "the log is compressed",

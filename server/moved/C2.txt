@@ -1,0 +1,39 @@
+backend/src/nightdokk/adapters/sqlite/usage.py | 76e16879b305 | moved to server/src/database/usage.ts
+  _known_total | replaced by the query in #addToTotal in server/src/database/usage.ts
+  _save_total | replaced by the insert in #addToTotal in server/src/database/usage.ts
+  _take_from_before_the_update | left out, because only an old database has totals from before the update
+  _add_to_total | replaced by #addToTotal in server/src/database/usage.ts
+  _MOMENT | left out, because every Time is already a text in one form
+  _UPSERT_LIMIT | replaced by the query in upsertLimit in server/src/database/usage.ts
+backend/src/nightdokk/adapters/sqlite/sign_ins.py | df8ef8524ee5 | moved to server/src/database/signIns.ts
+  SqliteSignInRepository._pace | replaced by getPace in server/src/database/signIns.ts
+backend/src/nightdokk/adapters/sqlite/retention.py | b992c5186898 | moved to server/src/database/retention.ts
+backend/src/nightdokk/app/retention.py | 2fe47738a848 | parts moved to server/src/database/backups.ts
+  _DAILY
+  _WEEKLY
+  RetentionService.backup_state | replaced by backupState of DailyBackups in server/src/database/backups.ts
+  RetentionService.set_auto_backup | replaced by setAutoBackup of DailyBackups in server/src/database/backups.ts
+  RetentionService._change | replaced by setAutoBackup of DailyBackups in server/src/database/backups.ts
+  RetentionService._back_up | replaced by #backUp of DailyBackups in server/src/database/backups.ts
+  RetentionService._rotate | replaced by #rotate of DailyBackups in server/src/database/backups.ts
+backend/tests/properties/test_adapters_sqlite_usage.py | 04d524d91a61 | moved to server/src/database/usage.property.test.ts
+backend/tests/test_usage_totals.py | a97694f6b971 | parts moved to server/src/database/usage.test.ts
+  test_a_conversation_saved_before_the_update_goes_on_from_its_latest_report | left out, because it moves old data
+  test_only_the_last_row_of_codex_is_taken_as_its_total | left out, because it moves old data
+  test_claude_keeps_its_last_report_when_retention_removed_the_start_of_the_run | left out, because it moves old data
+backend/tests/test_default_backups.py | 7438ef55e5ac | moved to server/src/database/backups.test.ts
+  test_an_older_installation_keeps_its_stored_setting | left out, because there is no older installation
+  test_an_older_installation_without_projects_is_not_taken_for_a_new_one | left out, because there is no older installation
+  test_a_first_start_that_was_interrupted_still_ends_with_backups_on | left out, because it needs an older migration. The first one is applied whole or not at all
+  test_switching_off_during_a_copy_that_fails_leaves_no_failure | replaced by the test of the same case with a longer name in server/src/database/backups.test.ts
+  test_a_copy_does_not_carry_the_failure_of_an_earlier_one | replaced by a copy is checked and does not carry the failure of an earlier one in server/src/database/retention.test.ts
+  test_the_switch_and_the_failure_are_read_at_one_moment | left out, because one synchronous query reads both
+  test_a_read_during_a_switch_off_does_not_mix_the_two_moments | left out, because one thread reads and changes both, without a wait in between
+backend/tests/test_retention.py | 0fdc77c41fb5 | parts moved to server/src/database/retention.property.test.ts, server/src/database/backups.test.ts
+  test_event_pruning_uses_strict_age_boundary | replaced by event pruning uses a strict age boundary in server/src/database/retention.property.test.ts
+  test_rotates_online_backups_by_day_and_iso_week
+backend/tests/test_sqlite_sessions.py | d17a44dd9666 | parts moved to server/src/database/usage.test.ts
+  test_limit_upsert
+  test_limits_within_one_second_are_ordered_by_time | replaced by the test of the same case in server/src/database/usage.test.ts
+  test_token_aggregation_and_artifact_round_trip | replaced by token aggregation in server/src/database/usage.test.ts and the test in server/src/database/artifacts.test.ts
+  test_upgrade_preserves_and_aggregates_token_usage | replaced by the test of usage without a model in server/src/database/usage.test.ts. The upgrade itself moves old data
