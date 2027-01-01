@@ -13,10 +13,10 @@ export function useApiInbox(shown: boolean): CapturedInboxStore {
 
   const capture = useCallback(
     async (text: string) => {
-      const saved = await api.captureToInbox({ text });
-      change((items) => items && [saved, ...items.filter(({ id }) => id !== saved.id)]);
+      await api.captureToInbox({ text });
+      readAgain();
     },
-    [change],
+    [readAgain],
   );
 
   const dismiss = useCallback(

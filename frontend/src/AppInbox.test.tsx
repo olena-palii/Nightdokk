@@ -140,4 +140,35 @@ describe('the product inbox', () => {
     expect(screen.getByText('From the phone')).toBeVisible();
     vi.useRealTimers();
   });
+
+  it('does not bring back a thought that was dismissed before its save was answered', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let listIsSlow = false;
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      const unanswered = !url.startsWith('/api/inbox') || (listIsSlow && init?.method === undefined);
+      if (unanswered) return new Promise<Response>(() => undefined);
+      if (init?.method !== 'POST') return inboxReply(url, init);
+      const saved = inboxReply(url, init);
+      return new Promise<Response>((resolve) => {
+        answer = () => resolve(saved);
+      });
+    });
+    window.location.hash = '#/inbox';
+    render(<App />);
+    await screen.findByText('Inbox is clear.');
+    write('Quickly gone');
+    fireEvent.click(save());
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    await screen.findByText('Inbox is clear.');
+
+    listIsSlow = true;
+    await act(async () => {
+      answer();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByText('Saved to inbox')).toBeInTheDocument();
+    expect(screen.queryByText('Quickly gone')).not.toBeInTheDocument();
+    vi.useRealTimers();
+  });
 });
