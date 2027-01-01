@@ -103,6 +103,8 @@ The image also sets the environment variable `CLAUDE_CODE_STARTUP_FAILURE_RESULT
 
 Each provider's login is a file in its state volume, which `npm run auth:<provider>` writes. Only the session's provider's volume is mounted. The CLI runs as the same user as every command the agent runs, so any file the CLI can read, the agent can read and send out through an [allowed host](#25-the-network). Mounting the file read-only would not hide it, and each CLI rewrites it when it refreshes its token. Hiding the token needs a broker outside the container, which Nightdokk does not have ([known issues](./docs/known-issues.md#fix-first)). So **sign each CLI in with an account used for nothing else**, and treat what it can reach as readable by every agent.
 
+**Whether a provider is signed in** is stored in `provider_sign_ins`, because only an agent can find it out. A tool call, a question, a completed answer or a usage limit shows that the sign-in works, and the stop `sign_in` that it does not. The agent that started last decides, by a number that each start of an agent gets (`agent_starts`). `npm run auth:<provider>` leaves a mark in `sign-ins/<provider>` next to the database, a new random value for each sign-in. Nightdokk reads it every second and before each start of an agent, and keeps the last one it has seen, so a sign-in counts once and is not lost while Nightdokk is off. A sign-in in the same moment as the start of an agent, or a mark that cannot be read for a while, can count as newer than that agent. If the agent is signed out, this allows one try for nothing. `GET /api/sign-ins` returns for each provider whether it `works` (`null` while no agent has shown it) and whether work of it `may_try`, which is false after a sign-out without a later sign-in. Nothing waits for a sign-in yet, so work of a signed-out provider still fails.
+
 | Provider | Login file in the volume | What an agent can read |
 |---|---|---|
 | `claude` | `/home/agent/.claude/.credentials.json` | The OAuth access and refresh tokens of your Claude account, enough to use its subscription until you sign out; `.claude.json` with the account's email and settings |
@@ -255,6 +257,8 @@ The schema is defined by the [engine migrations](./backend/src/nightdokk/adapter
 | `events` | Structured session events: state changes, tool calls, questions, replies |
 | `token_usage` | Tokens per session and model |
 | `limit_windows` | The latest 5h/7d limit per provider and account |
+| `provider_sign_ins` | What the newest agent showed about the sign-in of each provider, and your last sign-in |
+| `agent_starts` | The number of the last agent start of each session |
 | `artifacts` | Files in a session's artifacts folder |
 
 - **Engine:** WAL mode, `synchronous = FULL`, `fullfsync`, foreign keys on, a 5-second busy timeout, and incremental vacuum. Writes are serialized with `BEGIN IMMEDIATE`. Up to 4 idle connections stay open for the next query, so SQLite copies its log into the database file every 1,000 pages and when Nightdokk stops, not after every query. `FULL` syncs each commit before the next step, and `fullfsync` makes macOS keep that order on the drive, because replaying a container's log after a power cut needs the database to keep up with `stream.jsonl`.
