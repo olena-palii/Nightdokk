@@ -61,7 +61,6 @@ def skipped_stages(facts: RunFacts, *, finished: bool = False) -> tuple[RunStage
     return tuple(gate for gate, held in passed.items() if not held)
 
 
-MAX_WORK_ROUNDS = 5
 CHECK_LOG_CHARS = 12_000
 
 

@@ -159,16 +159,16 @@ def test_an_agent_that_keeps_the_mention_fails_the_run_after_the_round_cap(
 ) -> None:
     setup = _setup(lifecycle, stored_session, _environment(tmp_path))
     _commit(setup, "a.txt", "fine\n", "feat: Acme Rocket")
-    for _ in range(5):
+    for _ in range(7):
         setup.finish_last()
         setup.tick()
 
     run = setup.direct.runs.get_run(setup.direct.run.id)
     assert run.state == OrchestratorRunState.FAILED
     assert isinstance(run.failure, RoundsExhaustedReason)
-    assert run.failure.rounds == 5
+    assert run.failure.rounds == 7
     assert run.failure.cause == "forbidden_mention"
-    assert len(setup.execution.launched) == 5
+    assert len(setup.execution.launched) == 7
     assert not setup.branch_exists()
 
 

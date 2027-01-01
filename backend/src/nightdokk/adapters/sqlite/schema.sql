@@ -158,6 +158,17 @@ CREATE TABLE run_heads (
     FOREIGN KEY (run_id, commit_sha) REFERENCES run_commits (run_id, commit_sha)
 );
 
+CREATE TABLE run_returns (
+    run_id TEXT NOT NULL REFERENCES orchestrator_runs(id),
+    number INTEGER NOT NULL CHECK (number >= 1),
+    source TEXT NOT NULL CHECK (source <> ''),
+    commit_sha TEXT,
+    report TEXT,
+    session_id TEXT NOT NULL REFERENCES sessions(id),
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (run_id, number)
+);
+
 CREATE TABLE run_tags (
     run_id TEXT NOT NULL,
     tag TEXT NOT NULL,

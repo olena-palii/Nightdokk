@@ -19,6 +19,7 @@ class CloneSource:
 @dataclass(frozen=True)
 class SharedWorkspace:
     stage_artifacts: Callable[[Path], None]
+    save_taking_over: Callable[[Session], None]
 
 
 def worktree_path(vcs: VcsPort, project: Project, source_ref: str) -> Path:
