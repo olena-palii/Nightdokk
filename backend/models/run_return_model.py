@@ -1,4 +1,4 @@
-from collections import deque
+from collections import defaultdict, deque
 from collections.abc import Iterator
 from dataclasses import dataclass
 from enum import StrEnum
@@ -230,11 +230,19 @@ def broken_guarantees(s: State) -> Iterator[str]:
         yield "an agent works for a run that is over"
 
 
-def broken_at_the_end(s: State) -> Iterator[str]:
-    if s.run not in OVER:
-        yield "a run waits for ever"
-    if s.strays:
-        yield "a leftover container works for ever"
+def never_ends(s: State) -> str:
+    if s.run in OVER:
+        return "a leftover container works for ever"
+    return "a run waits for ever"
+
+
+def _can_end(ends: set[State], comes_from: dict[State, set[State]]) -> set[State]:
+    found, waiting = set(ends), deque(ends)
+    while waiting:
+        for before in comes_from[waiting.popleft()] - found:
+            found.add(before)
+            waiting.append(before)
+    return found
 
 
 class Explored(NamedTuple):
@@ -244,17 +252,20 @@ class Explored(NamedTuple):
 
 def explore(model: Model, start: State) -> Explored:
     seen, waiting, broken = {start}, deque([start]), set[str]()
+    ends, comes_from = set[State](), defaultdict[State, set[State]](set)
     while waiting:
         state = waiting.popleft()
         found = set(broken_guarantees(state))
         broken |= found
+        if found or (state.run in OVER and not state.strays):
+            ends.add(state)
         if found:
             continue
-        steps = list(model.steps(state))
-        if not any(step.comes_by_itself for step in steps):
-            broken.update(broken_at_the_end(state))
-        for state in (step.state for step in steps):
-            if state not in seen:
-                seen.add(state)
-                waiting.append(state)
+        for step in model.steps(state):
+            if step.comes_by_itself:
+                comes_from[step.state].add(state)
+            if step.state not in seen:
+                seen.add(step.state)
+                waiting.append(step.state)
+    broken |= {never_ends(state) for state in seen - _can_end(ends, comes_from)}
     return Explored(len(seen), broken)

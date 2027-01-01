@@ -26,6 +26,12 @@ def test_every_order_of_a_return_keeps_every_guarantee(start: State) -> None:
     assert explored.broken == set()
 
 
+def test_the_model_notices_a_run_that_waits_for_a_container_nobody_stops() -> None:
+    explored = explore(Model(without=Protection.TRIES_AGAIN), EVERY_FAILURE)
+
+    assert explored.broken == {"a run waits for ever", "a leftover container works for ever"}
+
+
 @pytest.mark.parametrize("protection", list(Protection))
 def test_the_model_notices_a_missing_protection(protection: Protection) -> None:
     assert BROKEN_WITHOUT[protection] in explore(Model(without=protection), EVERY_FAILURE).broken
