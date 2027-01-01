@@ -18,6 +18,8 @@ type Post<Path extends keyof paths> = Reply<paths[Path]['post']>;
 type Delete<Path extends keyof paths> = Reply<paths[Path]['delete']>;
 type Put<Path extends keyof paths> = Reply<paths[Path]['put']>;
 
+type Timed<Body> = Promise<{ body: Body; at: number }>;
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -28,7 +30,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function answered(path: string, init?: RequestInit): Promise<{ body: unknown; at: number }> {
   const response = await fetch(path, init);
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => undefined);
@@ -45,7 +47,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(response.status, message || `Request failed (HTTP ${String(response.status)})`);
   }
   const body: unknown = await response.json();
-  return body as T;
+  const sent = Date.parse(response.headers.get('date') ?? '');
+  return { body, at: Number.isNaN(sent) ? Date.now() : sent };
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  return (await answered(path, init)).body as T;
 }
 
 function sessionPath(id: string) {
@@ -152,8 +159,8 @@ export const api = {
   checkForUpdates: (signal: AbortSignal) => request<Post<'/api/updates/check'>>('/api/updates/check', { method: 'POST', signal }),
   installation: (signal: AbortSignal) => request<Get<'/api/updates/installation'>>('/api/updates/installation', { signal }),
   startUpdate: (signal: AbortSignal) => request<Post<'/api/updates/installation'>>('/api/updates/installation', { method: 'POST', signal }),
-  nodes: () => request<Get<'/api/nodes'>>('/api/nodes'),
-  limits: () => request<Get<'/api/limits'>>('/api/limits'),
+  nodes: (signal?: AbortSignal) => answered('/api/nodes', { signal: signal ?? null }) as Timed<Get<'/api/nodes'>>,
+  limits: (signal?: AbortSignal) => answered('/api/limits', { signal: signal ?? null }) as Timed<Get<'/api/limits'>>,
   projects: () => request<Get<'/api/projects'>>('/api/projects'),
   worktrees: (id: string) => request<Get<'/api/projects/{project_id}/worktrees'>>(`/api/projects/${encodeURIComponent(id)}/worktrees`),
   sessions: (filters: { project_id?: string; state?: SessionState; tag?: string } = {}) => {
