@@ -12,7 +12,7 @@ from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.queue_evidence import SqliteQueueEvidence
 from nightdokk.adapters.sqlite.usage import SqliteLimitRepository
 from nightdokk.core.models import LimitWindow, OrchestratorRunState
-from nightdokk.core.queue_holds import sign_in_hold
+from nightdokk.core.queue_holds import ProviderEvidence, sign_in_hold
 from test_queue_holds import OTHER, Line, line, parsed
 
 __all__ = ["line"]
@@ -27,8 +27,8 @@ def _set_step(line: Line, run_id: UUID, state: str, at: datetime | None = None) 
     values = (state, moment, moment if failed else None, "sign_in" if failed else None)
     with line.database.write() as conn:
         conn.execute(
-            "UPDATE sessions SET state = ?, started_at = ?, finished_at = ?, stop_kind = ? "
-            "WHERE id = ?",
+            "UPDATE sessions SET state = ?, started_at = ?, finished_at = ?, stop_kind = ?, "
+            "question_id = NULL WHERE id = ?",
             (*values, str(session.id)),
         )
 
@@ -117,6 +117,56 @@ def test_a_try_that_never_starts_does_not_hold_the_queue_for_ever(line: Line) ->
     line.runner.tick()
 
     assert line.states([second]) == [State.RUNNING]
+
+
+def _sign_out(line: Line) -> None:
+    for run_id in line.working:
+        line.print(run_id, "id", "signed out")
+
+
+def test_a_session_that_asked_still_proves_the_sign_in_after_your_answer(line: Line) -> None:
+    waiting = [line.start() for _ in range(2)]
+    _sign_out(line)
+    line.after(hours=1)
+    line.print(waiting[0], "id", "wait")
+    _set_step(line, waiting[0], "running", line.clock.now())
+
+    line.runner.tick()
+
+    assert line.states([waiting[1]]) == [State.RUNNING]
+
+
+@pytest.mark.parametrize(
+    ("minutes", "printed", "proven"), [(10, "x", True), (9, "x", False), (1, "progress", True)]
+)
+def test_a_session_that_worked_still_proves_the_sign_in_after_it_fails(
+    line: Line, minutes: int, printed: str, proven: bool
+) -> None:
+    tried = line.start()
+    _sign_out(line)
+    line.after(hours=1)
+    line.clock.offset += timedelta(minutes=minutes)
+
+    line.print(tried, "id", printed, "x" * 70)
+    line.runner.tick()
+
+    assert line.states([tried]) == [State.FAILED]
+    evidence = SqliteQueueEvidence(line.database).of_provider("codex")
+    assert evidence.worked_since is proven
+
+
+def test_the_shown_moment_is_when_the_first_running_session_proves_the_sign_in(
+    line: Line,
+) -> None:
+    now = line.clock.now()
+    evidence = ProviderEvidence(
+        signed_out_at=now - timedelta(minutes=6),
+        running=(now - timedelta(minutes=5), now - timedelta(minutes=1)),
+    )
+
+    hold = sign_in_hold("codex", evidence, now)
+
+    assert hold is not None and hold.until == now + timedelta(minutes=5)
 
 
 def test_no_problem_is_shown_once_the_last_place_is_taken(line: Line) -> None:

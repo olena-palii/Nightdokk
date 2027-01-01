@@ -65,11 +65,9 @@ def sign_in_hold(provider: str, evidence: ProviderEvidence, now: datetime) -> Qu
     signed_out_at = evidence.signed_out_at
     if signed_out_at is None or evidence.worked_since:
         return None
-    if any(begun + TRY_TIME <= now for begun in evidence.running):
-        return None
-    tries = [begun + TRY_TIME for begun in evidence.running]
-    starts = [created + SIGN_IN_WAIT for created in evidence.starting]
-    until = max([signed_out_at + SIGN_IN_WAIT, *tries, *starts])
+    until = max(moment + SIGN_IN_WAIT for moment in (signed_out_at, *evidence.starting))
+    if evidence.running:
+        until = min(evidence.running) + TRY_TIME
     if until <= now:
         return None
     message = f"{provider} was signed out in its last session. Sign in: npm run auth:{provider}"
