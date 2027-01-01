@@ -75,7 +75,7 @@ function InstallationProblem() {
   );
 }
 
-function Installing({ version }: { version: RunningVersion | null }) {
+function Installing({ version, note }: { version: RunningVersion | null; note: ReactNode }) {
   const { installation, startProblem } = useInstallationStore();
   const isBehind = version !== null && version.behind > 0;
   const isBusy = useIsUpdating();
@@ -83,6 +83,7 @@ function Installing({ version }: { version: RunningVersion | null }) {
   return (
     <div className="space-y-3 border-t border-divider px-4 py-3 empty:hidden">
       <UpdateContents version={version} canInstall={canInstall}>
+        {isBehind && !isBusy ? note : null}
         {isBehind || isBusy ? <UpdateButton /> : null}
         {startProblem === null ? null : <Problem>{startProblem}</Problem>}
         <InstallationProblem />
@@ -95,9 +96,10 @@ interface Props {
   version: RunningVersion | null;
   versionProblem: ReactNode;
   checkButton: ReactNode;
+  note: ReactNode;
 }
 
-export function InstallPanel({ version, versionProblem, checkButton }: Props) {
+export function InstallPanel({ version, versionProblem, checkButton, note }: Props) {
   const isBusy = useIsUpdating();
   return (
     <TitledPanel title="Update">
@@ -105,7 +107,7 @@ export function InstallPanel({ version, versionProblem, checkButton }: Props) {
         {version === null ? null : <Status version={version} checkButton={isBusy ? null : checkButton} />}
         {versionProblem}
       </div>
-      <Installing version={version} />
+      <Installing version={version} note={note} />
     </TitledPanel>
   );
 }
