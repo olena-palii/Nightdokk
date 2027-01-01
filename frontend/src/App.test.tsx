@@ -477,11 +477,10 @@ describe('the product Settings page', () => {
     });
 
     it('keeps the history after you leave the section right after a press and come back', async () => {
-      const answering = globalThis.fetch;
       let accept = () => {};
-      vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      vi.stubGlobal('fetch', (_: string, init?: RequestInit) => {
         if (init?.method === 'POST') return new Promise((resolve) => (accept = () => void reply(notStarted, 202).then(resolve)));
-        return /installation$|health$/.test(url) ? Promise.reject(new TypeError('Failed to fetch')) : answering(url, init);
+        return Promise.reject(new TypeError('Failed to fetch'));
       });
       await press();
       await act(async () => {

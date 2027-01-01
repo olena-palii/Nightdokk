@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, NoAnswerError } from '@/api/client';
+import { api, ApiError, NoAnswerError } from '@/api/client';
 import { keepFresh } from './keepFresh';
 import { announceAnswer, onConnection } from './silence';
 import { useApiConnection } from './useApiConnection';
@@ -119,4 +119,43 @@ describe('the connection', () => {
     expect(result.current.silentSince).toBeNull();
     leave();
   });
+
+  it.each([
+    ['data', () => Promise.resolve('data')],
+    ['an error', () => Promise.reject(new ApiError(503, 'It is busy'))],
+  ])('is back when any other request is answered with %s', async (_, read) => {
+    const health = vi.spyOn(api, 'health').mockRejectedValue(new NoAnswerError());
+    const { result } = renderHook(() => useApiConnection());
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(result.current.silentSince).not.toBeNull();
+    health.mockImplementation(never);
+    const fresh = keepFresh({ read, everyMs: null, onData: () => undefined, onProblem: () => undefined });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(result.current.silentSince).toBeNull();
+    fresh.stop();
+  });
+
+  it('asks again after 2 seconds while it is lost, also when a question hangs', async () => {
+    const health = vi.spyOn(api, 'health').mockRejectedValue(new NoAnswerError());
+    const { result } = renderHook(() => useApiConnection());
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    health.mockImplementationOnce(never).mockImplementationOnce(never).mockResolvedValue(healthy);
+    await act(() => vi.advanceTimersByTimeAsync(4_100));
+    expect(result.current.silentSince).toBeNull();
+  });
+});
+
+it('a newer refusal is not replaced by the explanation of an older request', async () => {
+  vi.spyOn(api, 'health').mockImplementation(never);
+  const problems: string[] = [];
+  const read = vi.fn(never).mockImplementationOnce(never).mockRejectedValue(new ApiError(503, 'It is busy'));
+  const fresh = keepFresh({
+    read,
+    everyMs: 5_000,
+    onData: () => undefined,
+    onProblem: (problem) => problems.push((problem as Error).message),
+  });
+  await vi.advanceTimersByTimeAsync(11_000);
+  expect(problems).toEqual([SILENT, 'It is busy']);
+  fresh.stop();
 });

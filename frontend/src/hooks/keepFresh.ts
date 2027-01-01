@@ -1,11 +1,12 @@
 import { NoAnswerError } from '@/api/client';
-import { announceSilence, nightdokkAnswers } from './silence';
+import { announceAnswer, announceSilence, nightdokkAnswers } from './silence';
 
 const ANSWER_MS = 8_000;
 
 interface Reading<T> {
   read: (signal: AbortSignal) => Promise<T>;
   everyMs: number | null;
+  answerMs?: number;
   isFinal?: ((data: T) => boolean) | undefined;
   onData: (data: T) => void;
   onProblem: (problem: unknown) => void;
@@ -23,7 +24,7 @@ export function readAllAgain() {
   for (const fresh of kept) fresh.readAgain();
 }
 
-export function keepFresh<T>({ read, everyMs, isFinal = () => false, onData, onProblem }: Reading<T>): FreshData {
+export function keepFresh<T>({ read, everyMs, answerMs = ANSWER_MS, isFinal = () => false, onData, onProblem }: Reading<T>): FreshData {
   let current: AbortController | null = null;
   let answerTimer: ReturnType<typeof setTimeout> | undefined;
   let nextTimer: ReturnType<typeof setTimeout> | undefined;
@@ -47,11 +48,20 @@ export function keepFresh<T>({ read, everyMs, isFinal = () => false, onData, onP
     onProblem(ownProblem ?? problem);
   };
 
+  const noteAnswer = () => {
+    round += 1;
+    ownProblem = null;
+    announceAnswer();
+  };
+
   const showProblem = (problem: unknown) => {
     if (problem instanceof NoAnswerError) {
       onProblem(ownProblem ?? problem);
       void explain(problem);
-    } else onProblem(problem);
+    } else {
+      noteAnswer();
+      onProblem(problem);
+    }
   };
 
   const drop = () => {
@@ -85,12 +95,11 @@ export function keepFresh<T>({ read, everyMs, isFinal = () => false, onData, onP
       const problem = new NoAnswerError();
       request.abort(problem);
       finish(() => showProblem(problem));
-    }, ANSWER_MS);
+    }, answerMs);
     read(request.signal).then(
       (data) =>
         finish(() => {
-          round += 1;
-          ownProblem = null;
+          noteAnswer();
           if (isFinal(data)) {
             clearTimeout(nextTimer);
             overdue = false;

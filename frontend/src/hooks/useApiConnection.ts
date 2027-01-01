@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { api, NoAnswerError } from '@/api/client';
+import { api } from '@/api/client';
 import type { ConnectionStore } from '@/store/connection';
 import { keepFresh, readAllAgain } from './keepFresh';
-import { announceAnswer, onConnection } from './silence';
+import { onConnection } from './silence';
 
 const POLL_MS = 5_000;
 const SILENT_POLL_MS = 2_000;
@@ -16,14 +16,9 @@ export function useApiConnection(): ConnectionStore {
     if (wasSilent.current && !isSilent) readAllAgain();
     wasSilent.current = isSilent;
     const stopListening = onConnection((silent) => setSilentSince((since) => (silent ? (since ?? Date.now()) : null)));
-    const fresh = keepFresh({
-      read: api.health,
-      everyMs: isSilent ? SILENT_POLL_MS : POLL_MS,
-      onData: announceAnswer,
-      onProblem: (error) => {
-        if (!(error instanceof NoAnswerError)) announceAnswer();
-      },
-    });
+    const everyMs = isSilent ? SILENT_POLL_MS : POLL_MS;
+    const limit = isSilent ? { answerMs: SILENT_POLL_MS } : {};
+    const fresh = keepFresh({ read: api.health, everyMs, ...limit, onData: () => undefined, onProblem: () => undefined });
     return () => {
       stopListening();
       fresh.stop();
