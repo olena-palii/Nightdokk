@@ -1,6 +1,6 @@
 import pytest
 
-from limit_wait_model import EARLY, MOVED, REOPENED, TWICE, Model, Rule, explore
+from limit_wait_model import EARLY, MOVED, REOPENED, STUCK, TWICE, Model, Rule, explore
 
 
 def test_every_order_of_waiting_and_learning_keeps_the_guarantees() -> None:
@@ -16,6 +16,7 @@ def test_every_order_of_waiting_and_learning_keeps_the_guarantees() -> None:
         (Rule.LOOK_FIRST, EARLY),
         (Rule.SAME_PAUSE, REOPENED),
         (Rule.HOURLY_ONLY, MOVED),
+        (Rule.START_DUE, STUCK),
         (Rule.STILL_TO_COME, TWICE),
     ],
 )

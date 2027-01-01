@@ -148,7 +148,7 @@ def hold_for_learned_reset(
     reset = _used_up_until(limits, session.provider, now)
     if reset is None:
         return None
-    waiting = recovery.validated_copy(limit_reset=reset, next_limit_try=None)
+    waiting = recovery.validated_copy(limit_reset=reset, next_limit_try=None, problem=None)
     return Hold(reset + RESET_MARGIN, waiting)
 
 

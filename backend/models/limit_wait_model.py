@@ -17,6 +17,7 @@ class Rule(StrEnum):
     LOOK_FIRST = "the scheduler looks for a learned reset before it starts a due agent"
     SAME_PAUSE = "a pause is moved only if it is still the one that was read"
     HOURLY_ONLY = "only the wait for the hourly try is moved"
+    START_DUE = "the scheduler starts a due agent"
     STILL_TO_COME = "only a reset that is still to come moves a pause"
 
 
@@ -90,8 +91,15 @@ class Model:
         if looks and learned and movable:
             yield replace(state, move=Move(RESET, self._pause(state)))
             return
-        if due:
+        if due and self._has(Rule.START_DUE):
             yield self._start(state)
+
+    def continues(self, state: State) -> bool:
+        for _ in range(2 * END):
+            if state.session != "paused":
+                return True
+            state = next(self._scheduler(state), replace(state, now=state.now + 1))
+        return False
 
     def _pause(self, state: State) -> tuple[str, int, bool]:
         return state.session, state.resume_at, state.hourly
@@ -131,7 +139,7 @@ def explore(model: Model) -> Explored:
         if state.broken:
             found.add(state.broken)
             continue
-        if state.session == "paused" and state.resume_at > max(RESET, state.now + HOUR):
+        if not model.continues(state):
             found.add(STUCK)
         for following in model.next_states(state):
             if following not in seen:

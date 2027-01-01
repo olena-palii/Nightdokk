@@ -88,6 +88,16 @@ def test_a_window_with_something_left_keeps_the_hourly_try(waiting: Waiting) -> 
     assert waiting.tick_after(HOUR) is SessionState.RUNNING
 
 
+def test_a_learned_reset_replaces_an_earlier_note_of_a_lost_connection(waiting: Waiting) -> None:
+    waiting.service.note_no_connection(waiting.now)
+    problem = waiting.now.recovery.problem
+    assert problem is not None and problem.kind == "no_connection"
+    waiting.learn(WEEK_ENDS)
+    waiting.tick_after(HOUR)
+    assert waiting.resumes_after() == WEEK_ENDS + MARGIN
+    assert waiting.now.recovery.problem is None
+
+
 def test_a_wait_for_something_else_is_left_alone(waiting: Waiting) -> None:
     waiting.clock.offset = HOUR
     waiting.scheduler.tick()
