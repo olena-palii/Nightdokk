@@ -123,6 +123,10 @@ pre-commit:
       run: npm run check:executor-messages
 
     # Draws the layer tables again and stages them, then checks the imports against the model.
+    - name: API of the server
+      glob: "{backend/src/**,backend/uv.lock,server/src/{api,core,features,start}/**,server/package-lock.json,frontend/src/api/schema.ts,scripts/server-api.mjs,scripts/server-api/*,scripts/generated-types.mjs}"
+      run: npm run check:server-api
+
     - name: architecture
       glob: "{frontend/src/**,server/src/**,backend/src/**,docs/architecture/*.c4,scripts/architecture/*}"
       run: node scripts/architecture/images.mjs --stage && node scripts/architecture/check.mjs

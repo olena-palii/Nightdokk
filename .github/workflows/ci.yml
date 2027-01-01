@@ -200,6 +200,15 @@ jobs:
       - name: Messages to the executor
         run: npm run check:executor-messages
 
+      # Describes the endpoints of the TypeScript server and compares them with Python's, on every
+      # pull request: a change on either side alone can make them differ.
+      - name: Install the server's dependencies
+        working-directory: server
+        run: npm ci
+
+      - name: API of the TypeScript server
+        run: npm run check:server-api
+
       - name: Install the architecture model's dependencies
         run: npm ci --prefix docs/architecture
 

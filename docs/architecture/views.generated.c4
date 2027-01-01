@@ -523,7 +523,7 @@ views {
     include nightdokk.server.libraries.childProcess
     include nightdokk.server.start -> nightdokk.server.api with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.start -> nightdokk.server.features with {
       title 'imports'
@@ -579,7 +579,7 @@ views {
     }
     include nightdokk.server.tests -> nightdokk.server.api with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.tests -> nightdokk.server.features with {
       title 'imports'
@@ -603,7 +603,7 @@ views {
     }
     include nightdokk.server.tests -> nightdokk.server.libraries.hono with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.tests -> nightdokk.server.libraries.sqlite with {
       title 'imports'
@@ -824,7 +824,7 @@ views {
     include nightdokk.server.start
     include nightdokk.server.start -> nightdokk.server.api with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.start -> nightdokk.server.features with {
       title 'imports'
@@ -872,7 +872,7 @@ views {
       line solid
     }
     include nightdokk.server.api -> nightdokk.server.core with {
-      line dashed
+      line solid
     }
     exclude * -> * where kind is uses
     exclude * -> * where kind is implements
@@ -979,7 +979,7 @@ views {
     }
     include nightdokk.server.tests -> nightdokk.server.api with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.tests -> nightdokk.server.features with {
       title 'imports'
@@ -1003,7 +1003,7 @@ views {
     }
     include nightdokk.server.tests -> nightdokk.server.libraries.hono with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.tests -> nightdokk.server.libraries.sqlite with {
       title 'imports'
