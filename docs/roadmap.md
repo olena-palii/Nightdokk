@@ -124,7 +124,7 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 | mvp | 4 | `issue-triage`, `review-comments`, `orchestrator-profiles` | **runner:** `issue-triage`, `review-comments`, `orchestrator-profiles` |
 | mvp | 5 | `run-report`, `pr-problems` | – |
 | mvp | 6 | `merge-run`, `request-changes` | **report-ui:** `merge-run`, `request-changes` |
-| next | 1 | `boards`, `run-activity`, `agent-artifacts`, `saved-endings`, `run-diff`, `stage-proof`, `library`, `projects-page`, `speech-to-text`, `requests-list`, `inbox-images`, `load-test`, `limits-header`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `review-queue`, `codex-signals`, `antigravity-signals`, `provider-quota`, `connection-wait`, `provider-sign-in`, `inbox-to-issue`, `inbox-project`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue`, `migration-rollback` | **runs-ui:** `run-activity`, `stage-proof`, `stage-columns`<br>**sessions:** `run-activity`, `agent-artifacts`, `saved-endings`, `load-test`, `run-retry`, `session-caches`, `connection-wait`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `provider-quota`, `connection-wait`, `provider-sign-in`, `context-size`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types`<br>**shell:** `inbox-images`, `limits-header`, `project-filter`, `provider-sign-in` |
+| next | 1 | `boards`, `run-activity`, `agent-artifacts`, `saved-endings`, `run-diff`, `stage-proof`, `library`, `projects-page`, `speech-to-text`, `requests-list`, `inbox-images`, `load-test`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `review-queue`, `codex-signals`, `antigravity-signals`, `provider-quota`, `connection-wait`, `provider-sign-in`, `inbox-to-issue`, `inbox-project`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue`, `migration-rollback` | **runs-ui:** `run-activity`, `stage-proof`, `stage-columns`<br>**sessions:** `run-activity`, `agent-artifacts`, `saved-endings`, `load-test`, `run-retry`, `session-caches`, `connection-wait`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `provider-quota`, `connection-wait`, `provider-sign-in`, `context-size`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types`<br>**shell:** `inbox-images`, `project-filter`, `provider-sign-in` |
 | next | 2 | `task-run-link`, `saved-starts`, `run-files`, `library-versions`, `item-keys`, `task-dependencies`, `task-priority`, `task-details`, `inbox-to-task`, `project-history`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `issue-task-link` | **boards-ui:** `task-run-link`, `item-keys`, `task-dependencies`, `task-priority`, `task-details`, `many-boards`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
 | next | 3 | `delegate-task`, `report-page`, `run-message`, `run-pause`, `ticket-parts`, `board-timeline`, `roadmap-import`, `board-badges`, `issue-keys`, `agent-evals` | **boards-ui:** `delegate-task`, `ticket-parts`, `board-timeline`, `board-badges`<br>**sessions:** `run-message`, `run-pause` |
 | next | 4 | `task-planning`, `chat-inputs`, `ready-list`, `run-takeover`, `multi-answer` | – |
@@ -283,7 +283,6 @@ flowchart LR
 |---|---|---|---|---|
 | `project-filter` | One filter in the header applies to every page | next | – | `shell` |
 | `projects-page` | Add and edit projects, with an icon and colours | next | – | – |
-| `limits-header` | Provider limits and node health in the header. The local node's heartbeat is updated, so a stopped Podman shows | next | – | `shell` |
 | `chat-inputs` | Every chat input grows with what you write, up to ten lines, then scrolls, in every browser; Enter sends and Shift+Enter starts a new line | next | `run-message` | `shell` |
 | `speech-to-text` | The Control Plane turns recorded speech into text on your computer with Whisper (`large-v3-turbo` through `faster-whisper`, on macOS, Linux, and Windows). It expects the language chosen for the managers first, still detects Ukrainian, English, or both, and a hint with the project's words keeps technical terms right. While you speak it recognises the last few seconds every second or two for a preview; when you stop, it recognises the whole recording once more for the final text. If the preview is too heavy for your laptop, a smaller model makes the preview and the large one the final text. The model downloads on first use and is unloaded after a few idle minutes; nothing is installed in containers or sent to a cloud | next | – | `api` |
 | `dictation` | Dictate in every chat with an agent or a manager. While you speak, the recognised words appear in grey a second or two behind you, and turn into normal text when you stop. Typing or Enter stops recording and keeps the text, and what you type goes after it; Esc throws away the recording and its grey text; the next dictation goes where the cursor is. Nothing is sent until you send it | next | `speech-to-text`, `run-message`, `chat-inputs` | `shell` |
@@ -297,7 +296,6 @@ flowchart LR
   run-message(["run-message"]):::outside
   project-filter["project-filter"]
   projects-page["projects-page"]
-  limits-header["limits-header"]
   chat-inputs["chat-inputs"]
   speech-to-text["speech-to-text"]
   dictation["dictation"]
@@ -578,14 +576,13 @@ Both lists are derived from run state and have no tables of their own.
 | `requests-list` | Every run that needs you, pending tool approvals among them, with a counter and a reply from the list | next | – | – |
 | `request-page` | Answer a question on a full page with the run's context | later | `requests-list`, `report-page` | `report-ui` |
 | `ready-list` | Every run whose pull request can be merged | next | `pr-status`, `report-page` | – |
-| `sounds` | One sound for a new request, a ready run, or a low limit | later | `requests-list`, `ready-list`, `limits-header` | `shell` |
+| `sounds` | One sound for a new request, a ready run, or a low limit | later | `requests-list`, `ready-list` | `shell` |
 
 <!-- generated:diagram -->
 ```mermaid
 flowchart LR
   report-page(["report-page"]):::outside
   pr-status(["pr-status"]):::outside
-  limits-header(["limits-header"]):::outside
   requests-list["requests-list"]
   request-page["request-page"]
   ready-list["ready-list"]
@@ -596,7 +593,6 @@ flowchart LR
   report-page --> ready-list
   requests-list --> sounds
   ready-list --> sounds
-  limits-header --> sounds
   class request-page,sounds later
   classDef outside stroke-dasharray: 4 4
   classDef mvp stroke-width:3px

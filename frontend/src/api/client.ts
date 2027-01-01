@@ -146,8 +146,8 @@ export const api = {
   checkForUpdates: (signal: AbortSignal) => request<Post<'/api/updates/check'>>('/api/updates/check', { method: 'POST', signal }),
   installation: (signal: AbortSignal) => request<Get<'/api/updates/installation'>>('/api/updates/installation', { signal }),
   startUpdate: (signal: AbortSignal) => request<Post<'/api/updates/installation'>>('/api/updates/installation', { method: 'POST', signal }),
-  nodes: () => request<Get<'/api/nodes'>>('/api/nodes'),
-  limits: () => request<Get<'/api/limits'>>('/api/limits'),
+  nodes: (signal?: AbortSignal) => request<Get<'/api/nodes'>>('/api/nodes', { signal: signal ?? null }),
+  limits: (signal?: AbortSignal) => request<Get<'/api/limits'>>('/api/limits', { signal: signal ?? null }),
   projects: () => request<Get<'/api/projects'>>('/api/projects'),
   worktrees: (id: string) => request<Get<'/api/projects/{project_id}/worktrees'>>(`/api/projects/${encodeURIComponent(id)}/worktrees`),
   sessions: (filters: { project_id?: string; state?: SessionState; tag?: string } = {}) => {

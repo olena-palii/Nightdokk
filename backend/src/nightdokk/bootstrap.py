@@ -256,7 +256,7 @@ def _compose(
         host=host,
         policy=RetentionPolicy(backups=database.backups),
     )
-    node = NodeWatch(execution)
+    node = NodeWatch(execution, lambda online: nodes.save_heartbeat(node_id, online, clock.now()))
 
     checks = local_checks.build(
         db,
