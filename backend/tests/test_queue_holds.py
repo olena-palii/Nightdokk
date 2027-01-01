@@ -172,6 +172,54 @@ def test_a_held_run_shows_its_reason_before_the_next_round(line: Line) -> None:
     assert line.holds() == [("disk_full", None, None), ("usage_limit", "claude", reset)]
 
 
+def test_a_later_reset_replaces_the_shown_one(line: Line) -> None:
+    line.print(line.working[0], "done")
+    line.runner.tick()
+    _use_up(line, "codex", hours=1)
+    line.start()
+    _use_up(line, "codex", hours=2)
+
+    line.start()
+
+    assert line.holds() == [("usage_limit", "codex", NOW + timedelta(hours=2, minutes=1))]
+
+
+def test_a_queued_run_waits_when_the_time_of_a_paused_run_comes_during_a_round(line: Line) -> None:
+    waiting = line.start()
+    for run_id in line.working:
+        line.print(run_id, "id", "quota")
+    line.runner.tick()
+    line.clock.offset = timedelta(minutes=5, seconds=59)
+    line.limits.tick()
+    line.clock.offset = timedelta(minutes=6)
+    line.runner.tick()
+
+    assert line.states([waiting]) == [State.QUEUED]
+    assert line.holds() == [("usage_limit", "codex", None)]
+
+    line.after(seconds=1)
+    assert line.states([*line.working, waiting]) == [State.RUNNING] * 3 + [State.QUEUED]
+
+
+def test_a_paused_run_that_fails_to_continue_lets_the_queue_go_on(
+    line: Line, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(*_: object, **__: object) -> None:
+        raise RuntimeError("Podman refused")
+
+    waiting = line.start()
+    line.print(line.working[0], "id", "quota")
+    line.runner.tick()
+    line.clock.offset = timedelta(minutes=6)
+    with monkeypatch.context() as broken:
+        broken.setattr(line.node, "start_container", refuse)
+        line.limits.tick()
+
+    line.runner.tick()
+
+    assert line.states([line.working[0], waiting]) == [State.PAUSED_LIMIT, State.RUNNING]
+
+
 @pytest.mark.parametrize("resumed", [False, True])
 def test_a_new_run_does_not_overtake_a_paused_run_between_two_rounds(
     line: Line, resumed: bool
@@ -190,14 +238,14 @@ def test_a_new_run_does_not_overtake_a_paused_run_between_two_rounds(
     assert line.states([*line.working, waiting]) == [State.RUNNING] * 3 + [State.QUEUED]
 
 
-def _use_up(line: Line, provider: str) -> None:
+def _use_up(line: Line, provider: str, hours: int = 1) -> None:
     SqliteLimitRepository(line.database).upsert_limit(
         LimitWindow(
             provider=provider,
             account_id="default",
             window_kind="5h",
             remaining_pct=0.0,
-            resets_at=NOW + timedelta(hours=1),
+            resets_at=NOW + timedelta(hours=hours),
             source="provider_telemetry",
             updated_at=NOW,
         )

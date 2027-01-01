@@ -1,5 +1,3 @@
-from datetime import datetime
-
 from nightdokk.app.session_host import SessionHost
 from nightdokk.core.orchestrator import OrchestratorSpec
 from nightdokk.core.ports import LimitRepositoryPort, SessionRepositoryPort
@@ -23,8 +21,9 @@ class QueueGate:
         self._image = image
 
     def provider_holds(self, provider: str) -> tuple[QueueHold, ...]:
-        resets = self._resets_of_sessions(provider)
-        hold = limit_hold(provider, self._limits.list_limits(), resets, self._clock.now())
+        running = self._sessions.list_sessions(state=SessionState.RUNNING)
+        sessions = (*running, *self._sessions.list_resumable_sessions())
+        hold = limit_hold(provider, self._limits.list_limits(), sessions, self._clock.now())
         return () if hold is None else (hold,)
 
     def computer_holds(self) -> tuple[QueueHold, ...]:
@@ -38,14 +37,6 @@ class QueueGate:
             message = f"The session image {self._image} is missing. Build it: npm run image:build"
             holds.append(QueueHold(kind="image_missing", message=message))
         return tuple(holds)
-
-    def _resets_of_sessions(self, provider: str) -> list[datetime]:
-        running = self._sessions.list_sessions(state=SessionState.RUNNING)
-        return [
-            session.recovery.limit_reset
-            for session in (*running, *self._sessions.list_resumable_sessions())
-            if session.provider == provider and session.recovery.limit_reset is not None
-        ]
 
 
 class QueueRound:

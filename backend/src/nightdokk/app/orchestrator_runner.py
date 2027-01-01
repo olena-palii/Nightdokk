@@ -40,7 +40,7 @@ from nightdokk.core.ports import (
     ProjectRepositoryPort,
     SnapshotRepositoryPort,
 )
-from nightdokk.core.queue_holds import QueueHold
+from nightdokk.core.queue_holds import QueueHold, one_of_each
 from nightdokk.core.run_capacity import free_places
 from nightdokk.core.run_stages import (
     MAX_WORK_ROUNDS,
@@ -166,7 +166,7 @@ class OrchestratorRunner:
     def _is_held(self, spec: OrchestratorSpec) -> bool:
         round_ = QueueRound(self._gate)
         is_held = round_.is_held(spec)
-        self.queue_holds = tuple(dict.fromkeys((*self.queue_holds, *round_.holds)))
+        self.queue_holds = one_of_each((*self.queue_holds, *round_.holds))
         return is_held
 
     def _has_paused_run(self) -> bool:
@@ -212,7 +212,7 @@ class OrchestratorRunner:
         try:
             self._launch_queued(round_)
         finally:
-            self.queue_holds = tuple(dict.fromkeys(round_.holds))
+            self.queue_holds = one_of_each(round_.holds)
 
     def _launch_queued(self, round_: QueueRound) -> None:
         queued, free = self._runs.list_queued_runs(), self._free_places()

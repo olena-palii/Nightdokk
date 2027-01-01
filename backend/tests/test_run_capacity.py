@@ -317,6 +317,12 @@ def test_a_run_resumed_from_a_usage_limit_above_the_limit_holds_the_queue_until_
     clock = direct.service.host.clock
     assert isinstance(clock, FakeClock)
     clock.offset = timedelta(minutes=20)
+    later = (clock.now() + timedelta(minutes=5)).isoformat()
+    with database.write() as conn:
+        conn.execute(
+            "UPDATE sessions SET resume_at = ? WHERE id = ?",
+            (later, str(_sessions(direct, working[0])[-1].id)),
+        )
     (replacement,) = _queue(direct)
     direct.runner.tick()
     assert _state(direct, replacement) == State.RUNNING
