@@ -1,11 +1,16 @@
 import type { Design } from '@/domain/designs';
-import { isClosed, waitsForYou } from '@/domain/designs';
+import { isClosed, openQuestions, waitsForYou } from '@/domain/designs';
 import { changesSinceApproval, lastApproval } from '@/domain/designText';
 import { Badge } from '@/ui';
 import { count } from './labels';
 
 function approvalNote(design: Design): { short: string; full: string } | null {
   if (isClosed(design)) return null;
+  const asked = openQuestions(design).length;
+  if (asked > 0) {
+    const short = count(asked, 'question');
+    return { short, full: `${short} for you` };
+  }
   if (!lastApproval(design)) return waitsForYou(design) ? { short: 'To approve', full: 'Waits for your approval' } : null;
   const changes = changesSinceApproval(design).length;
   const short = count(changes, 'change');

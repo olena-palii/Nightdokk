@@ -12,6 +12,7 @@ import {
 } from './designText';
 import { matchesSearch } from './keys';
 import type { TicketSource } from './designLines';
+import type { OpenQuestion } from './managers';
 import type { Proof, ProofEvidence } from './proofs';
 import type { StatusChange } from './types';
 
@@ -20,6 +21,17 @@ export type DesignStatus = (typeof designStatuses)[number];
 
 export interface DesignProof extends Proof {
   criterion: string;
+}
+
+export interface DesignQuestion extends OpenQuestion {
+  askedBy: string;
+}
+
+export interface DesignAnswer {
+  question: string;
+  answer: string;
+  askedBy: string;
+  at: string;
 }
 
 export interface Design extends DesignText {
@@ -36,6 +48,8 @@ export interface Design extends DesignText {
   sources: readonly TicketSource[];
   closing: { at: string; text: string } | null;
   history: readonly StatusChange<DesignStatus>[];
+  questions?: readonly DesignQuestion[];
+  answers?: readonly DesignAnswer[];
 }
 
 export interface DesignBook {
@@ -74,6 +88,7 @@ function missingText(design: Design): string | null {
 export function approvalRefusal(design: Design): string | null {
   if (isClosed(design)) return 'A closed design does not change.';
   if (design.status === 'idea') return 'An idea needs no approval.';
+  if (openQuestions(design).length > 0) return 'Answer the questions first.';
   return missingText(design);
 }
 
@@ -140,8 +155,13 @@ export function acceptProof(design: Design, proofId: string): Design {
   };
 }
 
+export function openQuestions(design: Design): readonly DesignQuestion[] {
+  return isClosed(design) || design.status === 'idea' ? [] : (design.questions ?? []);
+}
+
 export function waitsForYou(design: Design): boolean {
   if (isClosed(design) || design.status === 'idea') return false;
+  if (openQuestions(design).length > 0) return true;
   return lastApproval(design) ? changesToApprove(design).length > 0 : approvalRefusal(design) === null;
 }
 

@@ -1,0 +1,39 @@
+import { openQuestions, type Design } from '@/domain/designs';
+import { splitAnswers } from '@/domain/managers';
+import { QuestionForm } from '@/features/agent-question/QuestionForm';
+import { RecordText } from '@/features/record-text/RecordText';
+import { useDesignsStore } from '@/store/designs';
+import { useManagersStore } from '@/store/managers';
+import { SendAnswers } from './SendAnswers';
+
+const APPROVES = 'The design is approved with your answers.';
+const WAITS = 'The design waits until you answer all of them.';
+
+export function DesignQuestions({ design, onSent }: { design: Design; onSent?: (left: number) => void }) {
+  const { draftAnswer, answerQuestions } = useDesignsStore();
+  const { managers, leads } = useManagersStore();
+  const questions = openQuestions(design);
+  const { answers, open } = splitAnswers(questions);
+  const send = () => {
+    answerQuestions(design.id);
+    onSent?.(open.length);
+  };
+  return (
+    <div className="max-w-3xl space-y-6">
+      <ol className="space-y-8">
+        {questions.map((item) => {
+          const asker = [...managers, ...leads].find(({ id }) => id === item.askedBy);
+          return (
+            <QuestionForm
+              key={item.question}
+              item={item}
+              note={asker ? <RecordText manager={asker}>{item.reason}</RecordText> : item.reason}
+              onDraft={(draft) => draftAnswer(design.id, item.question, draft)}
+            />
+          );
+        })}
+      </ol>
+      <SendAnswers ready={answers.length} note={answers.length > 0 && open.length > 0 ? WAITS : APPROVES} onSend={send} />
+    </div>
+  );
+}

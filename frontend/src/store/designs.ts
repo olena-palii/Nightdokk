@@ -7,6 +7,8 @@ export interface DesignsStore {
   createIdea: (input: NewIdea) => string;
   write: (id: string, version: Omit<DesignVersion, 'at'>) => void;
   approveVersion: (id: string, version: number) => void;
+  draftAnswer: (id: string, question: string, draft: string) => void;
+  answerQuestions: (id: string) => void;
   acceptProof: (id: string, proofId: string) => void;
   chooseDesign: (storyId: string, id: string) => void;
   removeDesign: (storyId: string) => void;

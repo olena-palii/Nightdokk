@@ -1,6 +1,7 @@
 import { managerOfDesign } from '@/domain/designStories';
 import { waitsForYou } from '@/domain/designs';
 import type { Manager } from '@/domain/managers';
+import { askedIn } from '@/features/design-questions/askers';
 import { useTicketBook } from '@/features/ticket-book/useTicketBook';
 import { useBoardsStore } from '@/store/boards';
 import { useDesignsStore } from '@/store/designs';
@@ -14,7 +15,7 @@ export function useHomeLists(lead: Manager): HomeLists {
   const { seenDone } = useHomeStore();
   const { boards, tickets } = useBoardsStore();
   const { runs } = useRunsStore();
-  const { managers } = useManagersStore();
+  const { managers, leads } = useManagersStore();
   const book = useTicketBook();
   const toRead: NeedsYouItem[] = designs
     .filter((design) => design.projectId === lead.projectId && waitsForYou(design))
@@ -24,6 +25,7 @@ export function useHomeLists(lead: Manager): HomeLists {
       title: design.title,
       manager: managerOfDesign(design, { managers, tickets }) ?? lead,
       target: { kind: 'design', designId: design.id },
+      asked: askedIn(design, [...managers, ...leads]),
     }));
   const lists = homeLists({ boards, tickets, runs, managers, lead, book, seenDone });
   return { ...lists, needsYou: [...toRead, ...lists.needsYou] };

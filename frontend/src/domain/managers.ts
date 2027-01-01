@@ -158,11 +158,11 @@ export function questionText({ question, options }: OpenQuestion): string {
   return [question, ...options.map((option, index) => `${String.fromCharCode(65 + index)}) ${option}`)].join('\n');
 }
 
-export function withDraft(questions: readonly OpenQuestion[], question: string, draft: string): OpenQuestion[] {
+export function withDraft<Item extends OpenQuestion>(questions: readonly Item[], question: string, draft: string): Item[] {
   return questions.map((item) => (item.question === question ? { ...item, draft } : item));
 }
 
-export function splitAnswers(questions: readonly OpenQuestion[]): { answers: Answer[]; open: OpenQuestion[] } {
+export function splitAnswers<Item extends OpenQuestion>(questions: readonly Item[]): { answers: Answer[]; open: Item[] } {
   const answerTo = ({ draft = '' }: OpenQuestion) => draft.trim();
   return {
     answers: questions.flatMap((item) => (answerTo(item) ? [{ question: item.question, answer: answerTo(item) }] : [])),

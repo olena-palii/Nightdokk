@@ -1,5 +1,6 @@
 import { ChevronRight, CircleQuestionMark, ClipboardCheck, FileText } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
+import { countedQuestions } from '@/features/design-questions/askers';
 import { StateIcon } from '@/features/row-parts/StateIcon';
 import { useHomeStore } from '@/store/home';
 import { Button, EmptyState, Panel, Portrait, cx, focusRing } from '@/ui';
@@ -14,8 +15,8 @@ const KINDS = {
   result: { Icon: ClipboardCheck, button: 'See result' },
 } as const;
 
-function wordOf({ kind, manager }: NeedsYouItem): string {
-  if (kind === 'design') return 'Design';
+function wordOf({ kind, manager, asked }: NeedsYouItem): string {
+  if (kind === 'design') return asked ? `Design, ${countedQuestions(asked.count)}` : 'Design';
   if (kind === 'result') return 'Finished, waits for your approval';
   return manager.questions.length === 1 ? 'Question' : 'Questions';
 }
@@ -62,7 +63,8 @@ export function NeedsYou({ items, onOpen }: { items: readonly NeedsYouItem[]; on
       empty={items.length === 0 ? 'Nothing waits for you.' : null}
       row={NEEDS_YOU_TITLE}>
       {items.map((item) => {
-        const { Icon, button } = KINDS[item.kind];
+        const { Icon } = KINDS[item.kind];
+        const button = item.asked ? 'Answer' : KINDS[item.kind].button;
         const name = item.kind === 'questions' ? `${item.title} of ${item.manager.name}` : item.title;
         return (
           <li key={item.id} data-home-row={item.id} className={cx(ROW, DIVIDED)}>
@@ -72,10 +74,12 @@ export function NeedsYou({ items, onOpen }: { items: readonly NeedsYouItem[]; on
                 <p className="text-style-body text-heading">{item.title}</p>
                 <p className="flex flex-wrap items-center gap-x-1.5 text-style-caption">
                   <span>{wordOf(item)} ·</span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Portrait emoji={item.manager.emoji} small />
-                    {item.manager.name}
-                  </span>
+                  {(item.asked?.by ?? [item.manager]).map(({ id, emoji, name: who }) => (
+                    <span key={id} className="inline-flex items-center gap-1.5">
+                      <Portrait emoji={emoji} small />
+                      {who}
+                    </span>
+                  ))}
                 </p>
               </div>
             </div>

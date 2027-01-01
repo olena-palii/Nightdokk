@@ -1,72 +1,76 @@
-import { useId } from 'react';
-import { questionText, splitAnswers, type Answer, type Manager, type OpenQuestion } from '@/domain/managers';
-import { QuestionPrompt } from '@/features/agent-question/QuestionPrompt';
+import { openQuestions, type Design } from '@/domain/designs';
+import { splitAnswers, type Answer, type Manager } from '@/domain/managers';
+import { QuestionForm } from '@/features/agent-question/QuestionForm';
+import { askersOf, countedQuestions } from '@/features/design-questions/askers';
+import { DesignQuestions } from '@/features/design-questions/DesignQuestions';
+import { SendAnswers, countedAnswers } from '@/features/design-questions/SendAnswers';
+import { useDesignsAsking } from '@/features/design-questions/useDesignsAsking';
+import { RecordLink } from '@/features/linked-text/RecordLink';
 import { useChatLog } from '@/features/manager-chat/useChatLog';
 import { RecordText } from '@/features/record-text/RecordText';
 import { useManagersStore } from '@/store/managers';
-import { AutoGrowTextArea, Button, EmptyState } from '@/ui';
-import { DictationButton, appendDictation } from '@/ui/Dictation';
+import { EmptyState } from '@/ui';
 
-const counted = (count: number) => `${String(count)} ${count === 1 ? 'answer' : 'answers'}`;
 const messageOf = (answers: readonly Answer[]) => answers.map(({ question, answer }) => `${question}\n${answer}`).join('\n\n');
 
-function QuestionForm({ manager, item, onDraft }: { manager: Manager; item: OpenQuestion; onDraft: (draft: string) => void }) {
-  const promptId = useId();
-  const { question, reason, recommended, draft = '' } = item;
-  return (
-    <li className="space-y-2">
-      <QuestionPrompt
-        targetId={question}
-        question={questionText(item)}
-        promptId={promptId}
-        draft={draft}
-        onSelect={onDraft}
-        note={<RecordText manager={manager}>{reason}</RecordText>}
-        recommended={recommended}
-      />
-      <div className="flex items-center gap-2">
-        <AutoGrowTextArea
-          aria-label={`Answer to: ${question}`}
-          rows={1}
-          placeholder="Choose an answer or write your own…"
-          value={draft}
-          onChange={(event) => onDraft(event.target.value)}
-          className="min-w-0 flex-1"
-        />
-        <DictationButton onText={(text) => onDraft(appendDictation(draft, text))} />
-      </div>
-    </li>
-  );
-}
-
-export function QuestionsTab({ manager }: { manager: Manager }) {
+function OwnQuestions({ manager }: { manager: Manager }) {
   const { draftAnswer, answerQuestions } = useManagersStore();
   const { answers } = splitAnswers(manager.questions);
-  const { send } = useChatLog(manager.id, () => `Thank you. I have your ${counted(answers.length)} and look at the plan again.`);
+  const { send } = useChatLog(manager.id, () => `Thank you. I have your ${countedAnswers(answers.length)} and look at the plan again.`);
   const sendAll = () => {
     send(messageOf(answers));
     answerQuestions(manager.id);
   };
-  if (manager.archivedOn) return <EmptyState>An archived manager waits for no answers.</EmptyState>;
-  if (manager.questions.length === 0) return <EmptyState>No open questions.</EmptyState>;
   return (
     <div className="max-w-3xl space-y-6">
       <ol className="space-y-8">
         {manager.questions.map((item) => (
           <QuestionForm
             key={item.question}
-            manager={manager}
             item={item}
+            note={<RecordText manager={manager}>{item.reason}</RecordText>}
             onDraft={(draft) => draftAnswer(manager.id, item.question, draft)}
           />
         ))}
       </ol>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button variant="primary" disabled={answers.length === 0} onClick={sendAll}>
-          {answers.length === 0 ? 'Send answers' : `Send ${counted(answers.length)}`}
-        </Button>
-        <span className="text-style-caption">The manager gets them together, in one message.</span>
+      <SendAnswers ready={answers.length} note="The manager gets them together, in one message." onSend={sendAll} />
+    </div>
+  );
+}
+
+function QuestionsOfDesign({ design }: { design: Design }) {
+  const { managers, leads } = useManagersStore();
+  const askers = askersOf(design, [...managers, ...leads]).map(({ name }) => name);
+  return (
+    <section aria-label={design.title} className="space-y-3 border-t border-divider pt-4 first:border-t-0 first:pt-0">
+      <div className="[overflow-wrap:anywhere]">
+        <h2 className="text-style-subheading">
+          <RecordLink to={{ page: 'designs', designId: design.id }}>{design.title}</RecordLink>
+        </h2>
+        <p className="text-style-caption">
+          {countedQuestions(openQuestions(design).length)} of {askers.join(' and ')}
+        </p>
       </div>
+      <DesignQuestions design={design} />
+    </section>
+  );
+}
+
+export function QuestionsTab({ manager, withDesigns = false }: { manager: Manager; withDesigns?: boolean }) {
+  const asking = useDesignsAsking(manager);
+  const designs = withDesigns ? asking : [];
+  if (manager.archivedOn) return <EmptyState>An archived manager waits for no answers.</EmptyState>;
+  if (manager.questions.length === 0 && designs.length === 0) return <EmptyState>No open questions.</EmptyState>;
+  return (
+    <div className="space-y-8">
+      {manager.questions.length > 0 ? <OwnQuestions manager={manager} /> : null}
+      {designs.length > 0 ? (
+        <div className="space-y-6">
+          {designs.map((design) => (
+            <QuestionsOfDesign key={design.id} design={design} />
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

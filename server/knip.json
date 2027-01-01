@@ -2,9 +2,10 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   // Nothing starts the server yet, so the tests are the entries: code that no test reaches is unused.
   // The test of a killed server starts executorOwner.ts as a process.
-  "entry": ["src/test/executorOwner.ts"],
+  // The types and interfaces that the streams share are entries until N1 joins the parts.
+  "entry": ["src/test/executorOwner.ts", "src/core/*.ts", "src/app/{background,nodes,runs,sessions,starting}.ts", "src/api/feature.ts"],
   "project": ["src/**/*.ts"],
   "ignoreExportsUsedInFile": true,
   // Installed for the first endpoint. Remove them from here with the first import.
-  "ignoreDependencies": ["hono", "@hono/node-server", "@hono/zod-openapi"]
+  "ignoreDependencies": ["@hono/node-server"]
 }

@@ -13,6 +13,7 @@ import {
   matchesDesign,
   moveDesign,
   moveRefusal,
+  openQuestions,
   proofOf,
   reopenStatus,
   tagChoices,
@@ -207,8 +208,19 @@ it('waits for the user only while the design is open and has a goal and criteria
     fc.property(anyDesign, (design) => {
       if (waitsForYou(design)) expect(['design', 'in_progress']).toContain(design.status);
       for (const text of ['Only words', '## Goal\n\nA goal', '## Acceptance criteria\n\n- One']) {
-        expect(waitsForYou({ ...design, approvals: [], versions: [{ text, author: 'You', reason: '', at: AT }] })).toBe(false);
+        const versions = [{ text, author: 'You', reason: '', at: AT }];
+        expect(waitsForYou({ ...design, approvals: [], questions: [], versions })).toBe(false);
       }
+    }),
+  );
+});
+
+it('waits for the user and refuses the approval while a question is open', () => {
+  fc.assert(
+    fc.property(anyDesign, (design) => {
+      if (openQuestions(design).length === 0) return;
+      expect(waitsForYou(design)).toBe(true);
+      expect(approveDesign(design, currentVersion(design), AT)).toEqual(design);
     }),
   );
 });

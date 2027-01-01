@@ -1,0 +1,224 @@
+backend/src/nightdokk/core/models.py | 3bab398813f0 | moved to server/src/core/project.ts, server/src/core/session.ts, server/src/core/run.ts, server/src/core/events.ts, server/src/core/usage.ts, server/src/core/artifact.ts, server/src/core/errors.ts
+  DomainModel | replaced by model in server/src/core/model.ts
+  DomainModel.validated_copy | replaced by change in server/src/core/model.ts
+  Node._must_include_cpu | replaced by a rule of capabilities in server/src/core/project.ts
+  Project._repo_path_must_be_absolute | replaced by absolutePath in server/src/core/project.ts
+  Project._worktrees_root_must_be_absolute | replaced by absolutePath in server/src/core/project.ts
+  WorktreeInfo._path_must_be_absolute | replaced by absolutePath in server/src/core/project.ts
+  ConfigSnapshot._verify_sha256 | replaced by a rule of ConfigSnapshot in server/src/core/project.ts
+  OrchestratorRun._failure_only_after_it_failed | replaced by a rule of OrchestratorRun in server/src/core/run.ts
+  Session.validated_copy | replaced by changeSession in server/src/core/session.ts
+  Session._validate_session_invariants | replaced by the rules of Session in server/src/core/session.ts
+  StateChangedPayload | replaced by EVENT_PAYLOADS in server/src/core/events.ts
+  ToolCallPayload | replaced by EVENT_PAYLOADS in server/src/core/events.ts
+  InputRequestedPayload | replaced by EVENT_PAYLOADS in server/src/core/events.ts
+  UserReplyPayload | replaced by EVENT_PAYLOADS in server/src/core/events.ts
+  WarningPayload | replaced by EVENT_PAYLOADS in server/src/core/events.ts
+  NetworkBlockedPayload | replaced by EVENT_PAYLOADS in server/src/core/events.ts
+  EventPayload | replaced by NewEvent in server/src/core/events.ts
+  DomainEvent._payload_within_8kb | replaced by a rule of DomainEvent in server/src/core/events.ts
+  LimitWindow._rate_limit_signal_requires_zero_pct | replaced by a rule of LimitWindow in server/src/core/usage.ts
+  Artifact._validate_relative_path | replaced by a rule of Artifact in server/src/core/artifact.ts
+backend/src/nightdokk/core/ports.py | 109f758e1441 | parts moved to server/src/core/errors.ts, server/src/core/repositories.ts, server/src/core/executor.ts, server/src/core/providers.ts, server/src/core/usage.ts
+  ProjectNotFoundError
+  UnknownProviderError
+  ProjectInUseError
+  DuplicateProjectNameError
+  SnapshotNotFoundError
+  BackupFailedError
+  BranchMovedError
+  VcsError
+  NodeRepositoryPort
+  NodeRepositoryPort.list_nodes
+  NodeRepositoryPort.save_heartbeat
+  ProjectRepositoryPort
+  ProjectRepositoryPort.create_project
+  ProjectRepositoryPort.get_project
+  ProjectRepositoryPort.list_projects
+  ProjectRepositoryPort.delete_project
+  SnapshotRepositoryPort
+  SnapshotRepositoryPort.save_or_get_snapshot
+  SnapshotRepositoryPort.get_snapshot
+  RetentionRepositoryPort
+  RetentionRepositoryPort.prune_events_before
+  RetentionRepositoryPort.expired_sessions
+  RetentionRepositoryPort.is_last_in_expired_workspace
+  RetentionRepositoryPort.compact
+  RetentionRepositoryPort.backup_to | replaced by BackupPort.backupTo in server/src/core/repositories.ts
+  RetentionRepositoryPort.auto_backup
+  RetentionRepositoryPort.set_auto_backup
+  RetentionRepositoryPort.backup_state
+  RetentionRepositoryPort.set_backup_failure
+  FetchedBranch | replaced by the answer of WorkspacePort.fetchBranch in server/src/core/executor.ts
+  AddedText
+  BranchAdditions | replaced by the answer of WorkspacePort.addedByBranch in server/src/core/executor.ts
+  VcsPort | replaced by ProjectFolderPort and WorkspacePort in server/src/core/executor.ts
+  VcsPort.list_worktrees | replaced by ProjectFolderPort.listWorktrees in server/src/core/executor.ts
+  VcsPort.worktree_statuses | replaced by ProjectFolderPort.worktreeStatuses in server/src/core/executor.ts
+  VcsPort.create_isolated_clone | replaced by WorkspacePort.clone in server/src/core/executor.ts
+  VcsPort.fetch_branch | replaced by WorkspacePort.fetchBranch in server/src/core/executor.ts
+  VcsPort.added_by_branch | replaced by WorkspacePort.addedByBranch in server/src/core/executor.ts
+  VcsPort.has_uncommitted_changes | replaced by WorkspacePort.hasUncommittedChanges in server/src/core/executor.ts
+  VcsPort.clone_commit | replaced by WorkspacePort.cloneCommit in server/src/core/executor.ts
+  VcsPort.remove_workspace | replaced by WorkspacePort.remove in server/src/core/executor.ts
+  VcsPort.remote_url | replaced by ProjectFolderPort.remoteUrl in server/src/core/executor.ts
+  VcsPort.manifest_names | replaced by ProjectFolderPort.manifestNames in server/src/core/executor.ts
+  VcsPort.is_folder | replaced by ProjectFolderPort.lookAt and WorkspacePort.look in server/src/core/executor.ts
+  VcsPort.can_read_folder | replaced by ProjectFolderPort.lookAt in server/src/core/executor.ts
+  VcsPort.has_workspace | replaced by WorkspacePort.look in server/src/core/executor.ts
+  ClockPort
+  ClockPort.now
+  SessionRepositoryPort
+  SessionRepositoryPort.stream_transaction | replaced by TransactionPort.transaction in server/src/core/repositories.ts
+  SessionRepositoryPort.create_session
+  SessionRepositoryPort.get_session
+  SessionRepositoryPort.update_session
+  SessionRepositoryPort.list_sessions
+  SessionRepositoryPort.list_resumable_sessions
+  SessionRepositoryPort.list_running_sessions
+  SessionRepositoryPort.list_unfetched_sessions
+  SessionRepositoryPort.has_working_session
+  EventRepositoryPort
+  EventRepositoryPort.append_event
+  EventRepositoryPort.claim_network_report
+  EventRepositoryPort.count_events
+  EventRepositoryPort.list_events
+  TokenCounts
+  UsageRecord
+  TokenUsageRepositoryPort
+  TokenUsageRepositoryPort.record_usage
+  TokenUsageRepositoryPort.usage_by_model
+  RunRecords
+  RunRepositoryPort
+  RunRepositoryPort.list_run_records
+  RunRepositoryPort.get_run_records
+  ArtifactRepositoryPort
+  ArtifactRepositoryPort.add_artifact
+  ArtifactRepositoryPort.list_artifacts
+  ContainerSpec | replaced by ContainerOrder in server/src/core/executor.ts
+  ContainerInfo
+  NodeTimeoutError
+  NodeUnavailableError
+  ContainerNotStoppedError
+  ExecutionNodePort | replaced by NodePort and ContainerPort in server/src/core/executor.ts
+  ExecutionNodePort.workspace_problem | replaced by NodePort.workspaceProblem in server/src/core/executor.ts
+  ExecutionNodePort.start_container | replaced by ContainerPort.create and ContainerPort.start in server/src/core/executor.ts
+  ExecutionNodePort.stop_container | replaced by ContainerPort.stop in server/src/core/executor.ts
+  ExecutionNodePort.remove_container | replaced by ContainerPort.remove in server/src/core/executor.ts
+  ExecutionNodePort.discard_container | replaced by ContainerPort.discard in server/src/core/executor.ts
+  ExecutionNodePort.release_network | replaced by ContainerPort.releaseNetwork in server/src/core/executor.ts
+  ExecutionNodePort.remove_abandoned_networks | replaced by ContainerPort.removeAbandonedNetworks in server/src/core/executor.ts
+  ExecutionNodePort.inspect_container | replaced by ContainerPort.inspect in server/src/core/executor.ts
+  ExecutionNodePort.list_managed_containers | replaced by ContainerPort.list in server/src/core/executor.ts
+  ExecutionNodePort.is_available | replaced by NodePort.isAvailable in server/src/core/executor.ts
+  ExecutionNodePort.has_image | replaced by NodePort.hasImage in server/src/core/executor.ts
+  ExecutionNodePort.stream_logs | replaced by ContainerPort.readLines in server/src/core/executor.ts
+  ExecutionNodePort.read_ended_log | replaced by ContainerPort.readLines in server/src/core/executor.ts
+  ExecutionNodePort.check_disk_space_bytes | replaced by NodePort.checkFreeSpace in server/src/core/executor.ts
+  SessionIdEvent | replaced by ProviderEvent in server/src/core/providers.ts
+  ToolCallEvent | replaced by ProviderEvent in server/src/core/providers.ts
+  ToolResultEvent | replaced by ProviderEvent in server/src/core/providers.ts
+  StopEvent | replaced by ProviderEvent in server/src/core/providers.ts
+  TokenUsageEvent | replaced by ProviderEvent in server/src/core/providers.ts
+  WaitingInputEvent | replaced by ProviderEvent in server/src/core/providers.ts
+  RateLimitEvent | replaced by ProviderEvent in server/src/core/providers.ts
+  RetryEvent | replaced by ProviderEvent in server/src/core/providers.ts
+  CompletedEvent | replaced by ProviderEvent in server/src/core/providers.ts
+  ErrorEvent | replaced by ProviderEvent in server/src/core/providers.ts
+  ConversationLostEvent | replaced by ProviderEvent in server/src/core/providers.ts
+  WarningEvent | replaced by ProviderEvent in server/src/core/providers.ts
+  ProviderEvent
+  ProviderPort
+  ProviderPort.build_command
+  ProviderPort.parse_stream_line
+  ProviderPort.limit_question
+backend/src/nightdokk/core/state_machine.py | 1bafa19c7806 | moved to server/src/core/stateMachine.ts, server/src/core/errors.ts
+backend/src/nightdokk/core/endings.py | c566efd3db9c | moved to server/src/core/endings.ts
+  Ending.kind | replaced by kindOf in server/src/core/endings.ts
+backend/src/nightdokk/core/connection.py | c5fd19b5e04f | moved to server/src/core/providers.ts
+  ConnectionLostEvent | replaced by ProviderEvent in server/src/core/providers.ts
+  ReconnectingEvent | replaced by ProviderEvent in server/src/core/providers.ts
+  AwakeClockPort.now | replaced by ClockPort.now in server/src/core/providers.ts
+backend/src/nightdokk/core/run_ports.py | 7e87197c7275 | moved to server/src/core/repositories.ts
+backend/src/nightdokk/core/run_query.py | 0cdccfcf0181 | moved to server/src/core/run.ts
+backend/src/nightdokk/core/container_load.py | ecf23d962cec | moved to server/src/core/executor.ts
+  ContainerReading | replaced by ContainerLoad in server/src/core/executor.ts
+  ContainerCeiling | replaced by ContainerLoad in server/src/core/executor.ts
+  ContainerLoadPort | replaced by ContainerPort.load in server/src/core/executor.ts
+  ContainerLoadPort.ceiling | replaced by ContainerPort.load in server/src/core/executor.ts
+  ContainerLoadPort.read | replaced by ContainerPort.load in server/src/core/executor.ts
+backend/src/nightdokk/core/provider_limits.py | 4911bee08e65 | parts moved to server/src/core/providers.ts, server/src/core/repositories.ts, server/src/core/executor.ts
+  LimitReading
+  LimitQuestion
+  LimitRequest
+  LimitAskerPort | replaced by NodePort in server/src/core/executor.ts
+  LimitAskerPort.ask_limits | replaced by NodePort.askLimits in server/src/core/executor.ts
+  LimitRepositoryPort
+backend/src/nightdokk/core/run_stages.py | 145492dc395f | parts moved to server/src/core/run.ts
+  IssueFact
+  RunFacts
+backend/src/nightdokk/core/run_returns.py | 7515a03a08b5 | parts moved to server/src/core/run.ts
+  RunReturn
+backend/src/nightdokk/core/run_requests.py | ee456e252a77 | parts moved to server/src/core/pullRequests.ts
+  RequestQuestion
+  RequestMerge
+  RunPullRequest
+backend/src/nightdokk/core/pull_request_checks.py | 326458383ffc | parts moved to server/src/core/pullRequests.ts
+  PullRequestState
+  CheckOutcome
+  CheckResult
+  PullRequestReading
+  Verdict
+  Judgement
+backend/src/nightdokk/core/pull_requests.py | 44c1b6a6f8c7 | parts moved to server/src/core/pullRequests.ts, server/src/core/executor.ts
+  IsStopped | replaced by an AbortSignal
+  RemoteProblem
+  RemoteError
+  PullRequest
+  NewPullRequest
+  GitHubPort
+  BranchPush | replaced by RemoteGitPort.push in server/src/core/executor.ts
+  ProjectCopy | replaced by RemoteGitPort.refreshCopy in server/src/core/executor.ts
+  BaseCopy | replaced by RemoteGitPort.writeNewestBase in server/src/core/executor.ts
+  CopyPort.refresh | replaced by RemoteGitPort.refreshCopy in server/src/core/executor.ts
+  CopyPort.newest_base | replaced by RemoteGitPort.writeNewestBase in server/src/core/executor.ts
+  PushPort.push | replaced by RemoteGitPort.push in server/src/core/executor.ts
+  PushPort.new_subjects | replaced by RemoteGitPort.newSubjects in server/src/core/executor.ts
+  PushPort.has_work | replaced by RemoteGitPort.hasWork in server/src/core/executor.ts
+  CopyPort | replaced by RemoteGitPort in server/src/core/executor.ts
+  PushPort | replaced by RemoteGitPort in server/src/core/executor.ts
+backend/src/nightdokk/core/request_comments.py | 2d8cd6741d39 | parts moved to server/src/core/pullRequests.ts
+  Said
+  Conversation
+  NewAnswer
+backend/src/nightdokk/app/workspaces.py | 3d83d4e76232 | parts moved to server/src/core/errors.ts
+  UnknownSourceRefError
+backend/src/nightdokk/app/session_requests.py | 2d84ccafae91 | parts moved to server/src/core/errors.ts
+  NodeMismatchError
+backend/src/nightdokk/app/failed_starts.py | a31d47a77486 | parts moved to server/src/core/errors.ts
+  UnsavedFailedStartError
+backend/src/nightdokk/core/run_pull_requests.py | 615d2ce29ad4 | parts moved to server/src/core/pullRequests.ts, server/src/app/runs.ts
+  PullRequestFacts
+  RunPullRequestsPort
+backend/src/nightdokk/core/sign_ins.py | d8af7c58a5fb | parts moved to server/src/core/starts.ts
+  StartAnswer
+  SignInRepositoryPort
+backend/src/nightdokk/core/queue_holds.py | fc3581697326 | parts moved to server/src/core/starts.ts
+  QueueHold
+backend/src/nightdokk/core/session_files.py | 735bfb502289 | parts moved to server/src/core/executor.ts
+  SessionFilesPort.open_artifact | replaced by SessionFilesPort.readArtifact in server/src/core/executor.ts
+  SessionFilesPort.save_attachment | replaced by SessionFilesPort.writeAttachment in server/src/core/executor.ts
+  SessionFilesPort
+backend/src/nightdokk/core/secret_search.py | 5648211c51c0 | parts moved to server/src/core/executor.ts
+  FoundSecret
+  SecretSearchPort.find | replaced by findInBranch and findInTexts in server/src/core/executor.ts
+  SecretSearchPort
+backend/src/nightdokk/app/stopping.py | 623bb0c736a6 | parts moved to server/src/core/errors.ts
+  StoppingError
+  SessionIsClosingError
+backend/tests/test_models.py | 847896fe6b95 | moved to server/src/core/models.test.ts, server/src/core/session.test.ts
+backend/tests/test_event_payloads.py | fe42eaa5f69d | moved to server/src/core/models.test.ts
+backend/tests/properties/test_core_models.py | 106b27f30ffd | moved to server/src/core/usage.property.test.ts, server/src/core/session.property.test.ts, server/src/core/artifact.property.test.ts, server/src/core/events.property.test.ts, server/src/core/project.property.test.ts, server/src/core/run.property.test.ts
+backend/tests/test_state_machine.py | 879623d4aa53 | moved to server/src/core/stateMachine.test.ts
+backend/tests/properties/test_core_endings.py | c8f9aa856846 | moved to server/src/core/endings.property.test.ts
+backend/tests/properties/test_core_state_machine.py | 2c484f7ff45c | moved to server/src/core/stateMachine.property.test.ts
