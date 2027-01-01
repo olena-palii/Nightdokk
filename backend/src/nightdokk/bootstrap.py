@@ -72,7 +72,7 @@ from nightdokk.app.check_logs import read_check_log
 from nightdokk.app.health import HealthService
 from nightdokk.app.limits import LimitScheduler, QuotaRefresher
 from nightdokk.app.node_gate import NodeGate
-from nightdokk.app.node_watch import NodeWatch
+from nightdokk.app.node_watch import Heartbeat, NodeWatch
 from nightdokk.app.orchestrator_requests import WorkflowRequests
 from nightdokk.app.orchestrator_runner import (
     OrchestratorRepositories,
@@ -242,7 +242,7 @@ def _compose(
         host=host,
         policy=RetentionPolicy(backups=database.backups),
     )
-    node = NodeWatch(execution)
+    node = NodeWatch(execution, Heartbeat(nodes, node_id, runtime.execution, clock))
 
     checks = local_checks.build(
         db,

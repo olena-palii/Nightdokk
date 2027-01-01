@@ -6,6 +6,18 @@ export interface QuickCaptureFormProps {
   onCapture: (text: string, images: readonly File[]) => void | Promise<void>;
   placeholder?: string;
   pictures?: boolean;
+  draft?: CaptureDraft;
+}
+
+export interface CaptureDraft {
+  text: string;
+  write: (text: string) => void;
+  forget: (sent: string) => void;
+}
+
+function useDraft(kept: CaptureDraft | undefined): CaptureDraft {
+  const [text, setText] = useState('');
+  return kept ?? { text, write: setText, forget: () => setText('') };
 }
 
 const onlyImages = (files: Iterable<File>) => [...files].filter((file) => file.type.startsWith('image/'));
@@ -31,9 +43,9 @@ function PendingImages({ count, onClear }: { count: number; onClear: () => void 
 
 const notSaved = (error: unknown) => `Not saved: ${error instanceof Error ? error.message : 'the request failed.'}`;
 
-export function QuickCaptureForm({ onCapture, placeholder = 'Capture to inbox…', pictures = true }: QuickCaptureFormProps) {
+export function QuickCaptureForm({ onCapture, placeholder = 'Capture to inbox…', pictures = true, draft: kept }: QuickCaptureFormProps) {
   const [saving, setSaving] = useState(false);
-  const [draft, setDraft] = useState('');
+  const { text: draft, write, forget } = useDraft(kept);
   const [images, setImages] = useState<File[]>([]);
   const [saved, setSaved] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -59,7 +71,7 @@ export function QuickCaptureForm({ onCapture, placeholder = 'Capture to inbox…
   const showSaved = () => {
     setImages([]);
     setProblem(null);
-    setDraft('');
+    forget(draft);
     setSaved(true);
   };
   const save = () => {
@@ -91,7 +103,7 @@ export function QuickCaptureForm({ onCapture, placeholder = 'Capture to inbox…
         readOnly={saving}
         onChange={(event) => {
           setSaved(false);
-          setDraft(event.target.value);
+          write(event.target.value);
         }}
         className={cx('w-56 pl-9', images.length > 0 ? 'pr-16' : 'pr-2')}
       />

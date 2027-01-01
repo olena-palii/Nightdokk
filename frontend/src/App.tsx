@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { sessionAddress, sessionAt, sessionDetailTab } from '@/domain/sessionAddress';
 import { agentsRoute, formatRoute, INBOX_ROUTE, parseRoute, sessionsRoute, type AgentTab, type PrototypeRoute } from '@/domain/route';
 import { listedTab, shownState } from '@/domain/listedRuns';
 import { waitingItems } from '@/domain/waitingItems';
+import { AiLimitsBar } from '@/features/ai-limits/AiLimitsBar';
 import { AppShell } from '@/features/app-shell/AppShell';
 import { CapturedInboxView } from '@/features/attention/CapturedInboxView';
-import { QuickCaptureForm } from '@/features/quick-capture/QuickCaptureForm';
+import { KeptCaptureForm } from '@/features/quick-capture/KeptCaptureForm';
 import { MapLink } from '@/features/app-shell/MapLink';
 import { NotificationsGroup } from '@/features/browser-notice/NotificationsGroup';
 import { useWaitingNotice } from '@/features/browser-notice/useWaitingNotice';
@@ -24,10 +25,12 @@ import { useApiBackups } from '@/hooks/useApiBackups';
 import { useApiDefaultTheme } from '@/hooks/useApiDefaultTheme';
 import { useApiInbox } from '@/hooks/useApiInbox';
 import { useApiInstallation } from '@/hooks/useApiInstallation';
+import { useApiProviderStatus } from '@/hooks/useApiProviderStatus';
 import { useApiRemoteAccess } from '@/hooks/useApiRemoteAccess';
 import { useApiRunDetails } from '@/hooks/useApiRunDetails';
 import { useApiRunResources } from '@/hooks/useApiRunResources';
 import { useApiRuns } from '@/hooks/useApiRuns';
+import { useApiSessionFiles } from '@/hooks/useApiSessionFiles';
 import { useApiSessionLog } from '@/hooks/useApiSessionLog';
 import { useApiSessions } from '@/hooks/useApiSessions';
 import { useApiUpdates } from '@/hooks/useApiUpdates';
@@ -40,6 +43,7 @@ import { provideOrchestratorRuns, type OrchestratorRunsStore } from '@/store/orc
 import { provideRemoteAccess } from '@/store/remoteAccess';
 import { provideRunDetails } from '@/store/runDetails';
 import { provideRunResources } from '@/store/runResources';
+import { provideSessionFiles } from '@/store/sessionFiles';
 import { provideSessionLog } from '@/store/sessionLog';
 import { provideSessions } from '@/store/sessions';
 import { provideUpdates } from '@/store/updates';
@@ -218,6 +222,10 @@ function showsUpdate(hash: string) {
   return route.page === 'settings' && route.section === 'update';
 }
 
+function WithSessionFiles({ shown, children }: { shown: boolean; children: ReactNode }) {
+  return provideSessionFiles(useApiSessionFiles(shown))(children);
+}
+
 const PAGES = {
   settings: ProductSettings,
   agents: ProductAgents,
@@ -312,6 +320,7 @@ export function App() {
   const hash = place.address;
   const page = pageAt(hash);
   const runs = useApiRuns();
+  const providerStatus = useApiProviderStatus();
   const counts = countRuns(runs);
   useStartTab(history, counts);
   useWaitingNotice(useWaiting(runs));
@@ -339,7 +348,12 @@ export function App() {
             <ConnectedDevicesCount onOpen={() => openSettingsSection('remote-access')} />
           </>
         }
-        inbox={<QuickCaptureForm pictures={false} onCapture={inbox.capture} />}
+        inbox={<KeptCaptureForm pictures={false} onCapture={inbox.capture} />}
+        tools={
+          <div className="limits">
+            <AiLimitsBar {...providerStatus} missing="unknown" />
+          </div>
+        }
         groups={navGroups(page, counts, inbox.items?.length)}
         mapLinks={<MapLink href="/prototype.html">Open prototype</MapLink>}
         pages={pages.map((open) => {
@@ -348,7 +362,11 @@ export function App() {
           return {
             id: open.page,
             className: MAIN_CLASSES[name],
-            content: <Page hash={open.address} shown={open.page === place.page} history={history} />,
+            content: (
+              <WithSessionFiles shown={open.page === place.page}>
+                <Page hash={open.address} shown={open.page === place.page} history={history} />
+              </WithSessionFiles>
+            ),
           };
         })}
       />

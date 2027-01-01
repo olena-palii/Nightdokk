@@ -17,6 +17,7 @@ interface Stream {
 }
 
 const SHOW_EVERY_MS = 100;
+const SILENT_MS = 45_000;
 
 const emptyStream = (sessionId: string | null): Stream => ({ sessionId, events: [], rejected: [] });
 
@@ -39,7 +40,8 @@ export function useEventStream(sessionId: string | null, shown = true) {
 
   useEffect(() => {
     if (sessionId === null || !shown) return undefined;
-    const source = api.eventStream(sessionId);
+    let source: EventSource;
+    let silence: ReturnType<typeof setTimeout> | undefined;
     let arrived: SessionEvent[] = [];
     let timer: ReturnType<typeof setTimeout> | undefined;
     const update = (change: (stream: Stream) => Stream) =>
@@ -50,7 +52,15 @@ export function useEventStream(sessionId: string | null, shown = true) {
       timer = undefined;
       update((previous) => withEvents(previous, events));
     };
-    source.addEventListener('message', ({ data }: MessageEvent<string>) => {
+    const expectSign = () => {
+      clearTimeout(silence);
+      silence = setTimeout(() => {
+        source.close();
+        connect();
+      }, SILENT_MS);
+    };
+    const receive = ({ data }: MessageEvent<string>) => {
+      expectSign();
       const event = parseSessionEvent(data, sessionId);
       if ('problem' in event) {
         console.error(`Live event rejected: ${event.problem}`, data);
@@ -59,10 +69,22 @@ export function useEventStream(sessionId: string | null, shown = true) {
       }
       arrived.push(event);
       timer ??= setTimeout(showArrived, SHOW_EVERY_MS);
-      if (endsStream(event)) source.close();
-    });
+      if (endsStream(event)) {
+        clearTimeout(silence);
+        source.close();
+      }
+    };
+    const connect = () => {
+      source = api.eventStream(sessionId);
+      source.addEventListener('open', expectSign);
+      source.addEventListener('alive', expectSign);
+      source.addEventListener('message', receive);
+      expectSign();
+    };
+    connect();
     return () => {
       clearTimeout(timer);
+      clearTimeout(silence);
       source.close();
     };
   }, [sessionId, shown]);

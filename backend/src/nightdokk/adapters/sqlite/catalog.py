@@ -63,6 +63,13 @@ class SqliteNodeRepository:
     def __init__(self, database: Database) -> None:
         self._database = database
 
+    def save_heartbeat(self, node_id: UUID, online: bool, at: datetime) -> None:
+        with self._database.write() as conn:
+            conn.execute(
+                "UPDATE nodes SET status = ?, last_heartbeat_at = ? WHERE id = ?",
+                ("online" if online else "offline", at.isoformat(), str(node_id)),
+            )
+
     def list_nodes(self) -> list[Node]:
         with self._database.connect() as conn:
             rows = conn.execute(
