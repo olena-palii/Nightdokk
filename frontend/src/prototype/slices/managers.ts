@@ -1,3 +1,4 @@
+import { LEAD_QUESTIONS } from '@/mocks/homeRuns';
 import { useCallback, useMemo, useState } from 'react';
 import {
   splitAnswers,
@@ -74,11 +75,11 @@ function projectLead(project: Pick<PrototypeProject, 'id' | 'name'>, profile: st
     regularWork: [],
     log: [],
     proofs: [],
-    questions: [],
+    questions: LEAD_QUESTIONS[`lead-${project.id}`] ?? [],
   };
 }
 
-type LeadChange = Partial<Pick<Manager, 'emoji' | 'overrides'>>;
+type LeadChange = Partial<Pick<Manager, 'emoji' | 'overrides' | 'questions'>>;
 
 function useProjectLeads(projects: readonly PrototypeProject[], profiles: readonly ManagerProfile[]) {
   const [changes, setChanges] = useState<Readonly<Record<string, LeadChange>>>({});
@@ -159,11 +160,16 @@ export function useMockManagers({ projects, boards, setBoards, reviewWaitingRuns
         setProfiles((current) => current.map((profile) => (profile.name === name ? { ...profile, ...patch } : profile))),
       changeGoal: (id, goal) => setManagers((current) => updateById(current, id, (manager) => withGoal(manager, goal))),
       ...archive.ofManagers,
-      draftAnswer: (id, question, draft) =>
+      draftAnswer: (id, question, draft) => {
+        changeLead(id, (lead) => ({ questions: withDraft(lead.questions, question, draft) }));
         setManagers((current) =>
           updateById(current, id, (manager) => ({ ...manager, questions: withDraft(manager.questions, question, draft) })),
-        ),
-      answerQuestions: (id) => setManagers((current) => updateById(current, id, withAnswers)),
+        );
+      },
+      answerQuestions: (id) => {
+        changeLead(id, (lead) => ({ questions: withAnswers(lead).questions }));
+        setManagers((current) => updateById(current, id, withAnswers));
+      },
       acceptProof: (id, proofId) =>
         setManagers((current) =>
           updateById(current, id, (manager) => ({

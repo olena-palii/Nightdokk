@@ -1,6 +1,6 @@
 import hashlib
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
@@ -56,10 +56,9 @@ from nightdokk.core.run_profile import WORK_STEP, RunProfile
 from nightdokk.core.run_pull_requests import NoPullRequests, RunPullRequestsPort
 from nightdokk.core.run_returns import (
     ReturnReason,
-    RunReturn,
     TakenOver,
     in_one_line,
-    reason_of,
+    lost_remark,
     returns_in_a_row,
     run_return,
 )
@@ -108,13 +107,6 @@ class _WorkStart:
     session_id: UUID = field(default_factory=uuid4)
 
 
-def _lost_remark(last: Session, returns: Sequence[RunReturn]) -> ReturnReason | None:
-    if not returns or not last.recovery.conversation_lost:
-        return None
-    continued = returns[-1].session_id == last.id and not returns[-1].new_agent
-    return reason_of(returns[-1]) if continued else None
-
-
 class OrchestratorRunner:
     def __init__(
         self,
@@ -136,6 +128,7 @@ class OrchestratorRunner:
         self._clock = sessions.host.clock
         self._lock = RLock()
         self.queue_holds: tuple[QueueHold, ...] = ()
+        self.held_runs: dict[UUID, QueueHold] = {}
 
     def start(
         self,
@@ -223,13 +216,14 @@ class OrchestratorRunner:
         queued = self._runs.list_queued_runs()
         free = self._free_places() if queued else 0
         if free <= 0 or not self._execution.is_available():
-            self.queue_holds = ()
+            self.queue_holds, self.held_runs = (), {}
             return
         round_ = QueueRound(self._gate)
         try:
             self._launch_queued(round_, queued, free)
         finally:
             self.queue_holds = tuple(dict.fromkeys(round_.holds))
+            self.held_runs = round_.held_runs
 
     def _launch_queued(self, round_: QueueRound, queued: list[OrchestratorRun], free: int) -> None:
         for run in queued:
@@ -237,12 +231,12 @@ class OrchestratorRunner:
                 profile = read_profile(self._snapshots, run)
                 start = self._first_start(run, profile)
                 if isinstance(start, QueueHold):
-                    round_.holds.append(start)
+                    round_.hold(run.id, start)
                     continue
-                if round_.is_held(profile.provider, start.session_id):
+                if round_.is_held(profile.provider, start.session_id, run.id):
                     continue
                 if not self._execution.is_available():
-                    round_.holds.clear()
+                    round_.nothing_waits_for_a_hold()
                     break
                 self._launch(run, profile, start)
             except _START_ERRORS as exc:
@@ -250,7 +244,7 @@ class OrchestratorRunner:
                 continue
             free -= 1
             if free <= 0:
-                round_.holds.clear()
+                round_.nothing_waits_for_a_hold()
                 break
 
     def get_run(self, run_id: UUID) -> OrchestratorRun:
@@ -392,7 +386,7 @@ class OrchestratorRunner:
                 last.state,
                 fetch=fetch,
                 has_conversation=last.provider_session_id is not None,
-                lost_remark=_lost_remark(last, returns),
+                lost_remark=lost_remark(last, returns),
             ),
             commits=commits,
             returns=returns_in_a_row(returns, commits.checks_passed),

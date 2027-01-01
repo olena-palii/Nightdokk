@@ -60,7 +60,7 @@ def test_after_an_overload_nothing_starts_for_two_minutes_and_then_fewer_runs_at
 ) -> None:
     line.overload(*line.working)
     line.after(seconds=1)
-    assert line.holds() == [("overloaded", "codex", None)]
+    assert line.holds() == [("overloaded", "codex", NOW + timedelta(minutes=2))]
 
     line.after(seconds=118)
     assert line.running() == []
@@ -180,6 +180,15 @@ def test_an_overload_while_the_limit_is_known_to_be_used_up_takes_no_place(
     assert line.running() == line.working
 
 
+def test_an_old_number_does_not_turn_an_overload_into_a_used_up_limit(line: Overloads) -> None:
+    use_up(line, "codex", hours=100)
+    line.after(hours=2, seconds=1)
+    line.overload(*line.working)
+    line.after(minutes=2)
+
+    assert len(line.running()) == 2
+
+
 def test_an_overloaded_session_tries_after_two_five_and_then_every_fifteen_minutes(
     line: Overloads,
 ) -> None:
@@ -240,7 +249,7 @@ def test_the_queue_names_no_overload_next_to_another_problem(line: Overloads) ->
 
     line.node.disk_full = False
     line.after(seconds=1)
-    assert line.holds() == [("overloaded", "codex", None)]
+    assert line.holds() == [("overloaded", "codex", NOW + timedelta(minutes=2))]
 
 
 def test_an_overload_right_after_a_reset_is_not_shown_as_a_usage_limit(line: Overloads) -> None:

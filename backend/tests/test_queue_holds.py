@@ -499,6 +499,27 @@ def wait_for_holds(client: TestClient, node: CountingNode, expected: list[object
     pytest.fail(f"The queue shows {shown}")
 
 
+def _reason(client: TestClient, run: dict[str, object]) -> object:
+    return client.get(f"/api/runs/{run['id']}").json()["reason"]
+
+
+def test_only_the_runs_that_a_hold_keeps_waiting_are_named_while_places_are_free(
+    line: Line,
+) -> None:
+    held = line.start()
+    use_up(line, "codex", hours=3)
+    line.after(seconds=1)
+    assert line.runner.held_runs == {}
+
+    line.print(line.working[0], "done")
+    other = line.start(OTHER)
+    line.after(seconds=1)
+    [hold] = line.runner.queue_holds
+    assert line.runner.held_runs == {held: hold}
+    assert hold.until == NOW + timedelta(hours=3, minutes=1)
+    assert line.states([other]) != [State.QUEUED]
+
+
 @pytest.mark.parametrize("runner_api", [CountingNode], indirect=True)
 def test_the_api_shows_the_reason_once_and_the_run_starts_when_it_is_gone(
     runner_api: tuple[TestClient, FakeExecutionNode, Database],
@@ -512,6 +533,7 @@ def test_the_api_shows_the_reason_once_and_the_run_starts_when_it_is_gone(
     held = {"kind": "disk_full", "provider": None, "message": "disk full", "until": None}
     assert isinstance(execution, CountingNode)
     wait_for_holds(client, execution, [held])
+    assert [_reason(client, run) for run in runs] == [{"kind": "held", "hold": held}] * 2
 
     execution.lines = ["done"]
     execution.check_exit_code = 0
@@ -519,3 +541,4 @@ def test_the_api_shows_the_reason_once_and_the_run_starts_when_it_is_gone(
     for run in runs:
         wait_for(client, str(run["id"]), "waiting_input")
     assert client.get("/api/queue").json() == {"holds": []}
+    assert [_reason(client, run) for run in runs] == [None] * 2

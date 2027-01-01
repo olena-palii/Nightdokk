@@ -60,6 +60,13 @@ def reason_of(returned: RunReturn) -> ReturnReason:
     return MentionRefused(returned.report or "")
 
 
+def lost_remark(last: Session, returns: Sequence[RunReturn]) -> ReturnReason | None:
+    if not returns or not last.recovery.conversation_lost:
+        return None
+    continued = returns[-1].session_id == last.id and not returns[-1].new_agent
+    return reason_of(returns[-1]) if continued else None
+
+
 def returns_in_a_row(returns: Sequence[RunReturn], checks_passed: Mapping[CommitSha, bool]) -> int:
     count = 0
     for returned in reversed(returns):

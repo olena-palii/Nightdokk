@@ -78,6 +78,22 @@ const RUN_RELIABILITY: Manager = {
     question: "How long do we keep a worktree after a crash?", reason: "Needed for ND-27. No work waits for it yet.",
     options: ["One day", "One week", "Until you delete it"],
     recommended: { option: "B", reason: "You see a crash from Friday on Monday, and the disk does not fill up." },
+  }, {
+    question: "May old logs be deleted?", reason: "The logs of all runs take 3 GB.",
+    options: ["After 30 days", "After a year", "Never"],
+    recommended: { option: "A", reason: "The report of a run stays, and it says what happened." },
+  }, {
+    question: "How often may a run try a provider again?", reason: "Each try can cost tokens.",
+    options: ["Three times", "Until it answers"],
+    recommended: { option: "A", reason: "A provider that is down for long does not answer the tenth time either." },
+  }, {
+    question: "Should a run that failed at night start again by itself?", reason: "Needed for ND-27.",
+    options: ["Yes, once", "No, wait for me"],
+    recommended: { option: "A", reason: "Most night failures are a provider that did not answer." },
+  }, {
+    question: "Where do we keep the backups?", reason: "Needed for the backup check. No work waits for it yet.",
+    options: ["Next to the project", "In a folder that you choose"],
+    recommended: { option: "B", reason: "A copy on another disk survives when this one fails." },
   }],
 };
 

@@ -24,6 +24,7 @@ from nightdokk.core.models import (
     UsageLimitReason,
 )
 from nightdokk.core.ports import RunRecords, TokenCounts
+from nightdokk.core.queue_holds import HeldReason, QueueHold
 from nightdokk.core.run_requests import RunPullRequest, request_question
 from nightdokk.core.run_stages import RunStage, skipped_stages, stage
 from nightdokk.core.sign_ins import SignedOutReason
@@ -49,6 +50,7 @@ WorkflowReason = Annotated[
     | RoundsExhaustedReason
     | ProfileUnreadableReason
     | CancellingReason
+    | HeldReason
     | PauseReason,
     Field(discriminator="kind"),
 ]
@@ -280,6 +282,15 @@ def build_runs(records: RunRecords) -> list[SessionRun | WorkflowRun]:
             raise ValueError(f"Session {session.id} belongs to a run that was not read")
     workflows = [_workflow_run(run, steps[run.id], records) for run in records.workflows]
     return sorted([*singles, *workflows], key=lambda run: (run.created_at, run.id), reverse=True)
+
+
+def with_hold(
+    run: SessionRun | WorkflowRun, holds: Mapping[UUID, QueueHold]
+) -> SessionRun | WorkflowRun:
+    hold = holds.get(run.id)
+    if hold is None or run.state != SessionState.QUEUED:
+        return run
+    return run.validated_copy(reason=HeldReason(hold=hold))
 
 
 def without_node(run: SessionRun | WorkflowRun) -> SessionRun | WorkflowRun:

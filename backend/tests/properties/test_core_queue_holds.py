@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 from uuid import UUID
 
 from hypothesis import given
@@ -84,6 +85,23 @@ def test_a_limit_holds_until_its_last_reset_and_then_until_the_due_runs_have_con
         assert hold is not None and hold.until is None
     else:
         assert hold is None
+
+
+@given(st.integers(0, 600), st.sampled_from(["provider_telemetry", "rate_limit_signal"]))
+def test_an_old_number_never_holds_a_run_but_a_refusal_does(
+    age: int, source: Literal["provider_telemetry", "rate_limit_signal"]
+) -> None:
+    window = LimitWindow(
+        provider="claude",
+        account_id="default",
+        window_kind="7d",
+        remaining_pct=0.0,
+        resets_at=NOW + timedelta(days=3),
+        source=source,
+        updated_at=NOW - timedelta(minutes=age),
+    )
+    is_held = limit_hold("claude", [window], [], NOW) is not None
+    assert is_held == (age <= 120 or source == "rate_limit_signal")
 
 
 @given(windows, sessions)
