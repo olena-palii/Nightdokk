@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Installation } from '@/domain/installation';
 import { INSTALLED_COMMITS } from '@/mocks/installedCommits';
+import { VERSION_BEFORE_INSTALLED_AT } from '@/mocks/versionRollback';
 import type { InstallationStore } from '@/store/installation';
 
 const NOT_STARTED: Installation = {
@@ -21,11 +22,11 @@ const NOT_STARTED: Installation = {
   },
 };
 
-const ROLLED_BACK: Installation = { ...NOT_STARTED, last_update: { finished_at: new Date().toISOString(), count: 0, commits: [] } };
+const ROLLED_BACK: Installation = { ...NOT_STARTED, last_update: { finished_at: VERSION_BEFORE_INSTALLED_AT, count: 0, commits: [] } };
 
 export function useMockInstallation(rolledBack: boolean) {
-  const [pressed, setValue] = useState(NOT_STARTED);
-  const value = rolledBack && pressed === NOT_STARTED ? ROLLED_BACK : pressed;
+  const [progress, setProgress] = useState<Pick<Installation, 'phase' | 'step'>>({ phase: 'none', step: null });
+  const value = useMemo(() => ({ ...(rolledBack ? ROLLED_BACK : NOT_STARTED), ...progress }), [rolledBack, progress]);
   const store = useMemo<InstallationStore>(
     () => ({
       installation: { status: 'ready', value },
@@ -33,7 +34,7 @@ export function useMockInstallation(rolledBack: boolean) {
       starting: false,
       startProblem: null,
       startUpdate: () => {
-        setValue({ ...NOT_STARTED, phase: 'preparing', step: 'installing the dependencies' });
+        setProgress({ phase: 'preparing', step: 'installing the dependencies' });
       },
     }),
     [value],

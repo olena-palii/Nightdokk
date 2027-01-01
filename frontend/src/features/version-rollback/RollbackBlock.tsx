@@ -5,7 +5,12 @@ import { RollbackPanel } from './RollbackPanel';
 
 export function RollbackNote() {
   const rollback = useVersionRollbackStore();
-  return rollback.rolledBack ? <AfterRollback /> : <BeforeUpdate next={rollback.next} />;
+  return (
+    <>
+      {rollback.rolledBack ? <AfterRollback /> : null}
+      <BeforeUpdate next={rollback.next} />
+    </>
+  );
 }
 
 export function RollbackBlock() {

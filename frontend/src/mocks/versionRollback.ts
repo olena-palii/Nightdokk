@@ -14,10 +14,10 @@ export const ROLLBACK_EXAMPLES: readonly { title: string; warning: RollbackWarni
   },
 ];
 
-const FIVE_DAYS = 5 * 24 * 60 * 60_000;
+export const VERSION_BEFORE_INSTALLED_AT = new Date(Date.now() - 5 * 24 * 60 * 60_000).toISOString();
 
 export const mockRollback = (warning: RollbackWarning, changes: VersionRollback['changes']): VersionRollback => ({
-  installedAt: new Date(Date.now() - FIVE_DAYS).toISOString(),
+  installedAt: VERSION_BEFORE_INSTALLED_AT,
   changes,
   brings: ['page', 'code', 'migration'],
   warning,

@@ -70,5 +70,11 @@ describe('the block Rollback', () => {
     expect(panel('Rollback').getByText('You can go back one version, not further.')).toBeVisible();
     expect(screen.getByText('9 commits behind main')).toBeVisible();
     expect(screen.getByText(/You rolled back the last update/)).toBeVisible();
+    expect(screen.getByText(/^A rollback of this update needs a step at the computer:/)).toBeVisible();
+    expect(screen.getByText('4b1f0a7')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Update and reload' }));
+    expect(screen.getByText('Updated 5 days ago')).toBeVisible();
+    expect(screen.queryByText('These 6 commits were installed.')).not.toBeInTheDocument();
   });
 });

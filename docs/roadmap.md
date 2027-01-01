@@ -122,8 +122,8 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 | mvp | 3 | `issue-triage`, `orchestrator-profiles`, `pr-problems` | **runner:** `issue-triage`, `orchestrator-profiles`, `pr-problems` |
 | mvp | 4 | `run-report` | – |
 | mvp | 5 | `merge-run`, `request-changes` | **report-ui:** `merge-run`, `request-changes` |
-| next | 1 | `boards`, `run-activity`, `agent-artifacts`, `saved-endings`, `run-diff`, `stage-proof`, `library`, `projects-page`, `speech-to-text`, `requests-list`, `load-test`, `migration-rollback`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `review-queue`, `codex-signals`, `antigravity-signals`, `usage-page`, `provider-sign-in`, `project-limits`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue` | **runs-ui:** `run-activity`, `stage-proof`, `stage-columns`<br>**sessions:** `run-activity`, `agent-artifacts`, `saved-endings`, `load-test`, `run-retry`, `session-caches`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `provider-sign-in`, `context-size`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types`<br>**shell:** `project-filter`, `usage-page`, `provider-sign-in`, `project-limits`<br>**runner:** `review-queue`, `project-limits` |
-| next | 2 | `task-run-link`, `saved-starts`, `run-files`, `library-versions`, `item-keys`, `task-dependencies`, `project-history`, `small-tasks`, `task-priority`, `task-details`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `issue-task-link`, `version-rollback` | **boards-ui:** `task-run-link`, `item-keys`, `task-dependencies`, `small-tasks`, `task-priority`, `task-details`, `many-boards`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
+| next | 1 | `boards`, `run-activity`, `agent-artifacts`, `saved-endings`, `run-diff`, `stage-proof`, `library`, `projects-page`, `speech-to-text`, `requests-list`, `load-test`, `version-rollback`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `review-queue`, `codex-signals`, `antigravity-signals`, `usage-page`, `provider-sign-in`, `project-limits`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue` | **runs-ui:** `run-activity`, `stage-proof`, `stage-columns`<br>**sessions:** `run-activity`, `agent-artifacts`, `saved-endings`, `load-test`, `run-retry`, `session-caches`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `provider-sign-in`, `context-size`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types`<br>**shell:** `version-rollback`, `project-filter`, `usage-page`, `provider-sign-in`, `project-limits`<br>**runner:** `review-queue`, `project-limits` |
+| next | 2 | `task-run-link`, `saved-starts`, `run-files`, `library-versions`, `item-keys`, `task-dependencies`, `project-history`, `small-tasks`, `task-priority`, `task-details`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `issue-task-link`, `migration-rollback` | **boards-ui:** `task-run-link`, `item-keys`, `task-dependencies`, `small-tasks`, `task-priority`, `task-details`, `many-boards`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
 | next | 3 | `delegate-task`, `report-page`, `run-message`, `run-pause`, `ticket-parts`, `board-timeline`, `roadmap-import`, `board-badges`, `issue-keys`, `change-rollback`, `agent-evals` | **boards-ui:** `delegate-task`, `ticket-parts`, `board-timeline`, `board-badges`<br>**sessions:** `run-message`, `run-pause` |
 | next | 4 | `task-planning`, `chat-inputs`, `ready-list`, `run-takeover`, `multi-answer` | – |
 | next | 5 | `manager-boards`, `dictation`, `plan-in-run` | – |
@@ -873,35 +873,22 @@ Update Nightdokk while agents keep working. Their containers already survive a r
 |---|---|---|---|---|
 | `observability` | Logs and traces show what Nightdokk, each container, and each agent did, with the run and session they belong to | next | – | `sessions` |
 | `auto-continue` | After a crash or an update, a run whose container is gone continues the same session by itself | next | – | `sessions` |
-| `migration-rollback` | Every new migration has a rollback. If a new version changed the database and then does not start, Nightdokk undoes the change by itself and starts the version from before the update | next | – | – |
-| `version-rollback` | Settings, Update, returns to the version from before the last update with one press and warns about the database ([design](./designs/rollback.md)) | next | `migration-rollback` | `shell` |
+| `migration-rollback` | If a new version changed the database and then does not start, Nightdokk starts the version from before the update by itself, and the database stays as the new version left it | next | `version-rollback` | – |
+| `version-rollback` | Settings, Update, returns to the version from before the last update with one press and warns about the database ([design](./designs/rollback.md)) | next | – | `shell` |
 | `signed-changes` | Your computer signs each pull request before its merge, and an update shows a warning for a change in `main` without a valid signature | later | – | – |
 | `automatic-updates` | Simple new versions are installed by themselves. A setting turns this off, and the button **Update and reload** stays | later | `signed-changes` | `shell` |
 
-**What `version-rollback` leaves of `migration-rollback`.** The button covers a version that starts but works badly. What is left for `migration-rollback` is a new version that does not start, which can go back in the same way.
+**How the database stays.** No migration is undone, so nothing you saved is lost. The version before opens the migrated database and does not look at what is new. For that, `version-rollback` needs these rules:
 
-**When to build `migration-rollback`.** Migrations merged before it never need a rollback. Build it before you use Nightdokk every day: from then on the data matters, and you may update from a tablet, away from the computer. Until it is built, the database is [restored by hand](./development.md#restoring-the-database-after-an-update).
+- Each migration records whether the version before can open the database, and the check at start obeys it. Today an installed version ends if the database has any migration that it does not know.
+- Something old is removed only after the version that is installed now has stopped using it. Until then the new version works with it still there, and keeps filling an old column.
+- A new value in an old column counts as a change: the version that reads it is installed one update before anything writes it. A new required column needs a default.
+- CI starts the previous version on a migrated database with new data, and saves with it, for every migration that a pull request adds.
+- The agent image of the version before is kept and switched back with it.
 
-**Why a rollback and not a copy.** Putting back a copy of the whole database loses everything saved since, and gives a device you disconnected its access back. A rollback changes only what the migration changed.
+**What `version-rollback` leaves of `migration-rollback`.** The button covers a version that starts but works badly. A new version that does not start goes back in the same way, with no one at the computer. Once the new version has answered, nothing goes back by itself.
 
-**How an update uses it:**
-
-1. The update makes two equal copies of your database. It migrates one, rolls it back, and compares it with the other. If they differ, the update stops, and the real database was never touched.
-2. It migrates that copy again and tries the new version on it, as it does today.
-3. After the switch, the new version migrates the real database. If it does not start, Nightdokk stops it, runs the rollbacks of this update in reverse order in one transaction, and starts the version from before the update.
-4. The old version does not have the new migrations, so the rollbacks come from the new version. A command of their own runs them, without the code that has just failed.
-5. Once the new version has answered, nothing is rolled back by itself, because more and more new data would be lost.
-
-**Tests in CI**, for every migration that a pull request adds:
-
-1. **It has a rollback.** A missing one fails and names the file.
-2. **Nothing is lost.** Two equal databases with test data: migrate one, roll it back, and compare structure and data. Several migrations also run together, and their rollbacks in reverse order. The test data has different values in every table and column, and a test names a table or column that has none, because a loss there would stay unseen.
-3. **Data written after the migration survives.** Two empty databases: one is migrated and used by the new version, the other is used by the version in `main`. Both get the same commands, and after the rollback both hold the same data.
-4. **Values the old version does not know**, such as a new state: the new version writes them, the rollback replaces them, and the old version opens the database.
-
-**The same input for both versions in test 3.** The commands, such as create a project, start a session, or connect a device, and the recorded output of the agents are in one file. The test takes it from `main`, never from the pull request, and sets the time and the ids. Each version stores the commands with its own code. A pull request adds the commands for its new feature to the file; only its own version runs them, and the next pull request compares them too. A change in how the same input is stored goes in a pull request without a migration.
-
-**Migrations that lose data**, such as dropping a column that is in use or joining two states into one, fail test 2. Keep the old column, or show the old value under a new name in the code. If neither works, you decide about that one migration: the page then says before the update that it cannot be undone by itself. Moving to Postgres (`database-access`) needs a plan of its own.
+**When to build `migration-rollback`.** Build it before you use Nightdokk every day: you may update from a tablet, away from the computer. Until it is built, the database is [restored by hand](./development.md#restoring-the-database-after-an-update).
 
 **Ideas for `automatic-updates`.** Not decided yet.
 
@@ -913,7 +900,7 @@ Update Nightdokk while agents keep working. Their containers already survive a r
 |---|---|---|
 | Only the page | By itself | Nothing is blocked. The page offers to load the new version |
 | Other code | By itself | The page stays open and agents keep working. For a short time nothing can be sent |
-| A migration | By itself, with the value "all", if it can be undone. Otherwise only by you | The same, for longer. If the new version does not start, the wait includes the rollback |
+| A migration | By itself, with the value "all", if the version before can open the database. Otherwise only by you | The same, for longer. If the new version does not start, the wait includes the rollback |
 | Packages, the session image, or the scripts that start Nightdokk | Only by you | A notification says that a version waits, and why |
 
 - An open page is never reloaded by itself, because you may be writing. While the backend restarts, the page says so and keeps the text you typed.
@@ -936,7 +923,7 @@ flowchart LR
   version-rollback["version-rollback"]
   signed-changes["signed-changes"]
   automatic-updates["automatic-updates"]
-  migration-rollback --> version-rollback
+  version-rollback --> migration-rollback
   signed-changes --> automatic-updates
   class signed-changes,automatic-updates later
   classDef outside stroke-dasharray: 4 4
@@ -981,7 +968,7 @@ Only the features that come up first. Add the others when their turn comes.
 | `worktree-cleanup` | Tests cover a worktree with each kind of work that must be kept. A check that fails, such as Git not answering, also keeps it |
 | `task-planning` | An approval is bound to a hash of the plan and settings, so a change cancels it, and it expires. The button works only 2 seconds after it appears |
 | `auto-continue` | The agent is told to check whether its commit, push, or `gh` call already happened. More than 3 continuations in 5 minutes stop the run as `stalled`, and a planned restart does not count |
-| `migration-rollback` | The four tests run for every pull request that adds a migration, and each fails on a migration made to break it. A version that migrates a real database and then does not start is undone without anyone at the computer: the old version runs, and what was saved before the update is there. A power cut during the rollback leaves it done or not begun, and the next start finishes it. With a full disk nothing is lost, and it is tried again. A device disconnected during the update stays disconnected |
+| `migration-rollback` | A version that migrates a real database and then does not start is left without anyone at the computer: the version before runs on the same database, and what was saved before the update is there. A power cut on the way leaves it done or not begun, and the next start finishes it. A device disconnected during the update stays disconnected |
 | `context-size` | A test with a recorded session of each provider shows the number in the run, or "unavailable" where the provider reports none |
 | `golden-scenarios` | A run that passes, one that loops to its round limit, and one that stops on a usage limit and resumes pass in CI without a real CLI or a real wait |
 | `remote-access` | No port is open to the internet, only listed routes answer a remote device, and approving, starting, and merging are signed with a hardware key |
