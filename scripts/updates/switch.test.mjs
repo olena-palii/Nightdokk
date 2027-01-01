@@ -290,6 +290,53 @@ test('changes of the supervisor are reported', async (context) => {
   assert.deepEqual(update().startAgain, ['scripts/run.mjs']);
 });
 
+const KEEPER = 'scripts/updates/keeper.mjs';
+const keptBy = (start = {}) => ({ files: { [KEEPER]: null }, startedAt: '2027-01-01T12:00:00.000Z', start });
+
+test('a version with other scripts is left to them, and the switch stays open', async (context) => {
+  const { project, installed, update, start } = world(context, { files: { 'scripts/run.mjs': 'two', [KEEPER]: 'keeper' } });
+  const { next, versions } = start({ kept: keptBy() });
+  assert.equal(await next(), null);
+  assert.deepEqual(versions.takeover, { folder: installed, back: project, update: 'one', problem: undefined });
+  assert.equal(update().phase, 'trying');
+});
+
+test('the scripts of the new version go on with the switch, and only a changed keeper needs a new start', async (context) => {
+  const { installed, update, from, start } = world(context, { phase: 'trying', files: { 'scripts/run.mjs': 'two', [KEEPER]: 'keeper' } });
+  const { next, accept, versions } = start({ code: installed, kept: keptBy({ folder: installed, update: 'one' }) });
+  assert.equal(await next(), installed);
+  assert.equal(versions.takeover, null);
+  assert.deepEqual(versions.loadedScripts, { [KEEPER]: null });
+  accept(installed);
+  assert.deepEqual([update().phase, update().from, update().startAgain], ['done', from, [KEEPER]]);
+});
+
+test('scripts that did not start give way to the version before, and the result says why', async (context) => {
+  const { project, update, start } = world(context, { phase: 'trying', files: { 'scripts/run.mjs': 'two', [KEEPER]: 'keeper' } });
+  const { next, accept } = start({ kept: keptBy({ folder: project, update: 'one', problem: 'The scripts crashed' }) });
+  assert.equal(await next(), project);
+  accept(project);
+  assert.deepEqual([update().phase, update().problem], ['failed', 'The scripts crashed']);
+});
+
+test('when the new backend fails under its own scripts, the scripts of the version before take over again', async (context) => {
+  const { project, installed, start } = world(context, { phase: 'trying', files: { 'scripts/run.mjs': 'two', [KEEPER]: 'keeper' } });
+  write(project, { [KEEPER]: 'keeper' });
+  const { next, failed, versions } = start({ code: installed, kept: keptBy({ folder: installed, update: 'one' }) });
+  await next();
+  failed('It did not become healthy');
+  assert.equal(await next(), null);
+  assert.deepEqual(versions.takeover, { folder: project, back: null, update: 'one', problem: 'It did not become healthy' });
+});
+
+test('a version from before the keeper runs under the loaded scripts, and its changed scripts need a new start', async (context) => {
+  const { installed, update, start } = world(context, { files: { 'scripts/run.mjs': 'two' } });
+  const { next, accept, versions } = start({ kept: keptBy() });
+  assert.equal(await next(), installed);
+  accept(installed);
+  assert.deepEqual([versions.takeover, update().startAgain], [null, ['scripts/run.mjs']]);
+});
+
 test('a running version is asked to stop once, after the switch is saved', async (context) => {
   const { project, installed, update, disk, seconds, restarts, start } = world(context);
   const { next, accept } = start();

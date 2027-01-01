@@ -236,7 +236,7 @@ npm start -- --here
 
 This is refused while an update is not finished.
 
-- The update builds the session image if it does not fit the new version. Podman must run during every update, because the update asks it for the image. When the update changed the scripts that `npm start` runs, it asks you to stop Nightdokk and start it again.
+- The update builds the session image if it does not fit the new version. Podman must run during every update, because the update asks it for the image. Changed scripts of `npm start` are started by themselves. Only when the update changed its small outer process, `scripts/updates/keeper.mjs`, does it ask you to stop Nightdokk and start it again.
 - `npm run update -- --status` prints the versions and the progress or result of the last update.
 - The button **Update and reload** in Settings, Update, also on a connected device, starts the same update through `POST /api/updates/installation`, and `GET /api/updates/installation` reports it. It works when `npm start` runs Nightdokk.
 
