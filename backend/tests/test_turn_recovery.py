@@ -93,6 +93,22 @@ def test_an_unknown_reset_is_tried_every_hour_and_never_fails(
         assert _hit(lifecycle, line) is SessionState.PAUSED_LIMIT
 
 
+@pytest.mark.parametrize(
+    ("line", "windows"), [("quota", ["5h"]), ("week used up", ["7d"]), ("model used up", [])]
+)
+def test_a_refusal_is_saved_for_the_window_that_is_used_up(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session], line: str, windows: list[str]
+) -> None:
+    service, session, *_ = lifecycle
+    service.start(session, "hello")
+    assert _hit(lifecycle, line) is SessionState.PAUSED_LIMIT
+    assert _held_for(lifecycle) >= timedelta(minutes=6)
+    saved = SqliteLimitRepository(stored_session[0]).list_limits()
+    assert [(window.window_kind, window.remaining_pct) for window in saved] == [
+        (window, 0.0) for window in windows
+    ]
+
+
 def test_hourly_tries_end_when_the_reset_becomes_known(
     lifecycle: Lifecycle, stored_session: tuple[Database, Session]
 ) -> None:
