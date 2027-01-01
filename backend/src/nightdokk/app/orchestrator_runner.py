@@ -10,6 +10,7 @@ from uuid import UUID, uuid4
 from nightdokk.app.node_watch import require_node
 from nightdokk.app.queue_gate import QueueGate, QueueRound
 from nightdokk.app.run_profiles import ProfileUnreadableError, read_profile
+from nightdokk.app.run_remarks import RunRemarks
 from nightdokk.app.sessions import SessionService
 from nightdokk.app.step_artifacts import copy_artifacts
 from nightdokk.app.stopping import StoppingError
@@ -54,7 +55,6 @@ from nightdokk.core.run_ports import OrchestratorRepositoryPort
 from nightdokk.core.run_profile import WORK_STEP, RunProfile
 from nightdokk.core.run_pull_requests import NoPullRequests, RunPullRequestsPort
 from nightdokk.core.run_returns import (
-    ChecksFailed,
     ReturnReason,
     RunReturn,
     TakenOver,
@@ -63,8 +63,6 @@ from nightdokk.core.run_returns import (
     run_return,
 )
 from nightdokk.core.run_stages import (
-    checks_remark,
-    mention_remark,
     new_agent_prompt,
     transition_run,
 )
@@ -445,12 +443,10 @@ class OrchestratorRunner:
             self._fail_unstarted(run, exc)
             return self._runs.get_run(run.id)
 
-    def _remark(self, run: OrchestratorRun, reason: ReturnReason) -> str:
-        if not isinstance(reason, ChecksFailed):
-            return mention_remark(reason.report)
-        commit = reason.commit
-        log = None if commit is None else self._hooks.check_log(run.id, commit)
-        return checks_remark(commit, log)
+    def _remark(self, run: OrchestratorRun, reason: ReturnReason, session: Session) -> str:
+        remarks = RunRemarks(self._hooks.check_log, self._hooks.pull_requests)
+        artifacts = self._sessions.artifact_directory(session.id)
+        return remarks.write(run.id, reason, self._runs.run_facts(run.id), artifacts)
 
     def _save_return(self, run: OrchestratorRun, reason: ReturnReason, taken: TakenOver) -> None:
         number, now = len(self._runs.list_returns(run.id)) + 1, self._clock.now()
@@ -463,7 +459,7 @@ class OrchestratorRunner:
         save = partial(self._save_return, run, reason, TakenOver(session, new_agent=False))
         with self._sessions.starts.starting():
             try:
-                self._sessions.continue_work(session, self._remark(run, reason), save)
+                self._sessions.continue_work(session, self._remark(run, reason, session), save)
             except _START_ERRORS as exc:
                 if isinstance(exc, NodeUnavailableError) or not self._execution.is_available():
                     return run
@@ -477,8 +473,8 @@ class OrchestratorRunner:
         profile = read_profile(self._snapshots, run)
         returns = self._runs.list_returns(run.id)
         earlier = [in_one_line(each) for each in (returns if move.is_return else returns[:-1])]
-        reasons = [move.reason] + ([move.refused_since] if move.refused_since else [])
-        remarks = [self._remark(run, reason) for reason in reasons]
+        reasons = (move.reason, move.refused_since)
+        remarks = [self._remark(run, reason, previous) for reason in reasons if reason]
         known = self._runs.run_facts(run.id).head
         prompt = new_agent_prompt(profile.prompt, known, earlier, remarks)
         workspace = self._sessions.host.storage.workspace(previous)

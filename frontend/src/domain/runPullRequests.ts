@@ -32,11 +32,20 @@ function checksText({ judgement }: RunPullRequest): string {
     : `Waiting for the checks on GitHub: ${String(passed)} of ${String(total)} passed`;
 }
 
+const CONFLICT = 'The main branch changed in the same place, so the change does not fit anymore';
+
+export const hasConflict = ({ judgement }: RunPullRequest) => judgement?.conflict === true;
+
+export function readyText(pullRequest: RunPullRequest): string {
+  const named = `Pull request #${String(pullRequest.number)}`;
+  return hasConflict(pullRequest) ? `${named} has a merge conflict. ${CONFLICT}` : `${named} waits for your review. Merge it on GitHub`;
+}
+
 export function requestProgress(pullRequest: RunPullRequest): string {
   if (pullRequest.problem !== null)
     return `GitHub cannot be reached now. Continues by itself: ${pullRequest.message ?? pullRequest.problem}`;
   if (pullRequest.number === null) return 'Opening the pull request on GitHub';
-  if (pullRequest.judgement?.verdict === 'conflict') return 'The project changed in the same place, so the change does not fit anymore';
+  if (hasConflict(pullRequest)) return CONFLICT;
   return checksText(pullRequest);
 }
 

@@ -1,5 +1,6 @@
 import logging
 from datetime import datetime, timedelta
+from pathlib import Path
 from threading import Event
 from uuid import UUID
 
@@ -8,6 +9,7 @@ from nightdokk.core.pull_request_checks import (
     PullRequestState,
 )
 from nightdokk.core.pull_requests import (
+    BaseCopy,
     BranchPush,
     GitHubRepository,
     IsStopped,
@@ -19,8 +21,8 @@ from nightdokk.core.pull_requests import (
     body_from,
     title_from,
 )
-from nightdokk.core.run_pull_requests import PullRequestFacts
-from nightdokk.features.pull_requests.models import Publication
+from nightdokk.core.run_pull_requests import PullRequestFacts, conflict_remark
+from nightdokk.features.pull_requests.models import Publication, SavedRequest
 from nightdokk.features.pull_requests.ports import PullRequestRepositoryPort
 
 _logger = logging.getLogger(__name__)
@@ -34,6 +36,10 @@ type _Key = tuple[UUID, str, bool]
 
 def _key(publication: Publication) -> _Key:
     return publication.run_id, publication.commit, publication.cancelled
+
+
+def _has_conflict(saved: SavedRequest) -> bool:
+    return saved.judgement is not None and saved.judgement.conflict
 
 
 class PullRequests:
@@ -55,7 +61,22 @@ class PullRequests:
         if head is not None and not has_work:
             has_work = self._remotes.git.has_work(saved.folder, head, saved.base)
         state = PullRequestState(saved.state) if saved.state in PullRequestState else None
-        return PullRequestFacts(state, saved.wanted, has_work)
+        return PullRequestFacts(
+            state,
+            saved.wanted,
+            has_work,
+            has_conflict=head == saved.wanted and _has_conflict(saved),
+            may_fix_conflict=saved.may_fix_conflict,
+        )
+
+    def remarks(self, run_id: UUID, artifacts: Path) -> list[str]:
+        saved = self._repository.request_of(run_id)
+        if saved is None or saved.wanted is None or not _has_conflict(saved):
+            return []
+        name = f"newest-base-{saved.wanted[:12]}.bundle"
+        copy = BaseCopy(saved.folder, saved.base, saved.wanted)
+        self._remotes.copies.newest_base(copy, artifacts / name)
+        return [conflict_remark(saved.base, f"/artifacts/{name}")]
 
     def add(self, run_id: UUID, commit: str) -> None:
         self._repository.add(run_id, commit)

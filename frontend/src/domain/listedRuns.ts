@@ -8,6 +8,7 @@ import {
   type ListedReason,
   type ListedRun,
   type ListedState,
+  type RoundsCause,
   type RunStageId,
 } from './orchestratorRuns';
 import { OWNER_MOVE_LABELS } from './ownerMove';
@@ -78,11 +79,17 @@ export function listedStages(
   });
 }
 
+const STILL: Record<RoundsCause, string> = {
+  checks: 'failed its checks',
+  forbidden_mention: 'had a forbidden mention in its commits',
+  conflict: 'had a conflict with the main branch',
+};
+
 const WORK_FAILURES = {
   step_failed: () => 'failed',
   retries_exhausted: () => 'failed after its retries',
   rounds_exhausted: ({ cause, rounds }: Extract<ListedReason, { kind: 'rounds_exhausted' }>) =>
-    `still ${cause === 'forbidden_mention' ? 'had a forbidden mention in its commits' : 'failed its checks'} after ${String(rounds)} rounds`,
+    `still ${STILL[cause ?? 'checks']} after ${String(rounds)} rounds`,
   launch_failed: ({ error }: { error: string }) => `could not start: ${error}`,
   branch_fetch_failed: ({ error }: { error: string }) => `finished, but its commits could not be fetched: ${error}`,
 };

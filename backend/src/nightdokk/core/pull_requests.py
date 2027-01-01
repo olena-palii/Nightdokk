@@ -98,8 +98,17 @@ class ProjectCopy:
     base: str
 
 
+@dataclass(frozen=True)
+class BaseCopy:
+    folder: Path
+    base: str
+    known: str
+
+
 class CopyPort(Protocol):
     def refresh(self, copy: ProjectCopy, is_stopped: IsStopped) -> None: ...
+
+    def newest_base(self, copy: BaseCopy, target: Path) -> None: ...
 
 
 class PushPort(Protocol):

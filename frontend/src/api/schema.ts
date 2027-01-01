@@ -335,6 +335,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/runs/{run_id}/conflict/fix': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['fix_conflict_api_runs__run_id__conflict_fix_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/runs/{run_id}/issues': {
     parameters: {
       query?: never;
@@ -830,6 +846,7 @@ export interface components {
     };
     Judgement: {
       checks: string[];
+      conflict: boolean;
       passed: number;
       total: number;
       verdict: components['schemas']['Verdict'];
@@ -990,7 +1007,7 @@ export interface components {
       resume_at: string;
     };
     RoundsExhaustedReason: {
-      cause: 'checks' | 'forbidden_mention';
+      cause: 'checks' | 'forbidden_mention' | 'conflict';
       kind: 'rounds_exhausted';
       rounds: number;
       step_id: string;
@@ -1893,6 +1910,39 @@ export interface operations {
     };
   };
   continue_without_checks_api_runs__run_id__checks_skip_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AboutCommit'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AboutCommit'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  fix_conflict_api_runs__run_id__conflict_fix_post: {
     parameters: {
       query?: never;
       header?: never;

@@ -9,6 +9,7 @@ from nightdokk.core.models import OrchestratorLink, Session
 from nightdokk.core.run_returns import (
     ChecksFailed,
     MentionRefused,
+    RequestProblem,
     ReturnReason,
     TakenOver,
     in_one_line,
@@ -19,8 +20,10 @@ from nightdokk.core.state_machine import SessionState
 
 RUN = UUID(int=1)
 COMMITS = st.text(alphabet="0123456789abcdef", min_size=40, max_size=40)
-REASONS: st.SearchStrategy[ReturnReason] = st.builds(ChecksFailed, st.none() | COMMITS) | st.builds(
-    MentionRefused, st.text()
+REASONS: st.SearchStrategy[ReturnReason] = (
+    st.builds(ChecksFailed, st.none() | COMMITS)
+    | st.builds(MentionRefused, st.text())
+    | st.builds(RequestProblem, st.none() | COMMITS, st.just("conflict"))
 )
 
 
@@ -56,6 +59,8 @@ def test_a_return_keeps_its_source_and_what_was_wrong(
     assert reason_of(saved) == reason
     if isinstance(reason, ChecksFailed):
         assert (saved.source, saved.commit_sha, saved.report) == ("checks", reason.commit, None)
+    elif isinstance(reason, RequestProblem):
+        assert (saved.source, saved.commit_sha, saved.report) == ("conflict", reason.commit, None)
     else:
         expected = ("forbidden_mention", None, reason.report)
         assert (saved.source, saved.commit_sha, saved.report) == expected

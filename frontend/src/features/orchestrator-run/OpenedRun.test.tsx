@@ -349,10 +349,10 @@ describe('a run with a pull request', () => {
   });
 
   it.each([
-    ['Continue without checks', 'skip'],
-    ['Check again', 'again'],
+    ['Continue without checks', 'checks/skip'],
+    ['Check again', 'checks/again'],
   ])('sends "%s" for the commit that the page shows', async (name, choice) => {
-    const answer = vi.spyOn(api, 'answerChecks').mockImplementation(() => {
+    const answer = vi.spyOn(api, 'answerPullRequest').mockImplementation(() => {
       change('dddddddd-4', { ...waits, state: 'running' });
       return Promise.resolve({ commit });
     });
@@ -376,8 +376,19 @@ describe('a run with a pull request', () => {
     expect(screen.queryByRole('button', { name: 'Check again' })).not.toBeInTheDocument();
   });
 
+  it('offers Fix conflict for a ready run that does not fit anymore', async () => {
+    const answer = vi.spyOn(api, 'answerPullRequest').mockResolvedValue({ commit });
+    const judgement = { verdict: 'conflict', conflict: true, passed: 8, total: 8 };
+    const ready = { ...waits, state: 'waiting_input', stage: 'review', pull_request: { ...pullRequest, judgement } };
+    runs = [run('dddddddd-4', 'Show the backup time', ready)];
+    await open('#/agents/ready/dddddddd-4/overview');
+    expect(decision()).toHaveTextContent('Pull request #281 has a merge conflict');
+    await press('Fix conflict');
+    expect(answer).toHaveBeenCalledExactlyOnceWith('dddddddd-4', commit, 'conflict/fix');
+  });
+
   it('says why an answer was refused', async () => {
-    vi.spyOn(api, 'answerChecks').mockRejectedValue(new Error('The run moved on'));
+    vi.spyOn(api, 'answerPullRequest').mockRejectedValue(new Error('The run moved on'));
     runs = [run('dddddddd-4', 'Show the backup time', asks)];
     await open('#/agents/requests/dddddddd-4/overview');
     await press('Check again');

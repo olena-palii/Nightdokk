@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Protocol
 from uuid import UUID
 
@@ -11,12 +12,16 @@ class PullRequestFacts:
     state: PullRequestState | None
     wanted: CommitSha | None
     has_work: bool
+    has_conflict: bool = False
+    may_fix_conflict: bool = False
 
 
 class RunPullRequestsPort(Protocol):
     def facts(self, run_id: UUID, head: CommitSha | None) -> PullRequestFacts | None: ...
 
     def add(self, run_id: UUID, commit: CommitSha) -> None: ...
+
+    def remarks(self, run_id: UUID, artifacts: Path) -> list[str]: ...
 
 
 class NoPullRequests:
@@ -25,3 +30,19 @@ class NoPullRequests:
 
     def add(self, run_id: UUID, commit: CommitSha) -> None:
         raise ValueError(f"Run {run_id} has no pull request, so {commit} cannot be published")
+
+    def remarks(self, run_id: UUID, artifacts: Path) -> list[str]:
+        return []
+
+
+def conflict_remark(base: str, bundle: str) -> str:
+    newest = f"refs/remotes/origin/{base}"
+    return (
+        f"The branch {base} of the project changed in the same places as your work, so your work "
+        f"does not fit anymore. The newest {base} is in the file {bundle}. Take it in:\n\n"
+        f"git fetch {bundle} +{newest}:{newest}\ngit merge origin/{base}\n\n"
+        "Resolve every conflict so that both changes keep working, run the tests around them, and "
+        "commit the merge. Do not rebase, amend or reset the commits that are already there, "
+        "because they were handed over. If both sides changed the same behavior and the task does "
+        "not say which one to keep, ask."
+    )

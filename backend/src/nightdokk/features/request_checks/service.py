@@ -15,7 +15,7 @@ from nightdokk.core.pull_request_checks import (
     failed_log,
     judge,
 )
-from nightdokk.core.pull_requests import IsStopped, RemoteError, Remotes
+from nightdokk.core.pull_requests import IsStopped, ProjectCopy, RemoteError, Remotes
 from nightdokk.features.request_checks.models import Published
 from nightdokk.features.request_checks.ports import RequestChecksRepositoryPort
 
@@ -28,6 +28,8 @@ _READ_AGAIN = timedelta(minutes=5)
 
 def _next_read(published: Published) -> datetime:
     if published.read_at is None or published.judgement is None or published.recheck:
+        return published.published_at
+    if published.fixes_conflict and published.judgement.conflict:
         return published.published_at
     waits = published.judgement.verdict == Verdict.WAITING
     return published.read_at + (_READ_WAITING if waits else _READ_AGAIN)
@@ -87,6 +89,11 @@ class RequestChecks:
         if judgement.verdict == Verdict.BROKEN and not published.was_rerun:
             self._repository.want_recheck(published, Judgement(verdict=Verdict.WAITING))
             return
+        is_new = published.judgement is None or not published.judgement.conflict
+        if judgement.conflict and (is_new or published.fixes_conflict):
+            copy = ProjectCopy(published.folder, remote.url, published.base)
+            self._remotes.copies.refresh(copy, is_stopped)
+            self._repository.save_base_fetched(published.run_id)
         if judgement.verdict == Verdict.FAILED and judgement != published.judgement:
             self._save_log(published, reading, is_stopped)
         self._repository.save_judgement(published, judgement, now)
@@ -115,16 +122,3 @@ class RequestChecks:
         logs = [(check, github.log(remote, check.url or "", is_stopped)) for check in failed]
         path = check_log(self._artifacts, published.run_id, published.commit)
         write_check_log(path, (failed_log(logs),))
-
-
-class RequestAnswers:
-    def __init__(self, repository: RequestChecksRepositoryPort) -> None:
-        self._repository = repository
-
-    def continue_without_checks(self, run_id: UUID, commit: str) -> None:
-        if not self._repository.continue_without_checks(run_id, commit):
-            raise ValueError("The run does not ask about the checks of this commit any more")
-
-    def check_again(self, run_id: UUID, commit: str) -> None:
-        if not self._repository.check_again(run_id, commit):
-            raise ValueError("The checks of this commit cannot be started again now")

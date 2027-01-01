@@ -2,6 +2,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from uuid import UUID
 
+from nightdokk.core.pull_request_checks import Judgement
+
 
 @dataclass(frozen=True)
 class Publication:
@@ -20,3 +22,5 @@ class SavedRequest:
     base: str
     state: str | None
     wanted: str | None
+    judgement: Judgement | None
+    may_fix_conflict: bool

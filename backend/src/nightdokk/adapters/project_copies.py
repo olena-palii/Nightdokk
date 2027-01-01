@@ -1,9 +1,10 @@
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from nightdokk.adapters.git import Git
 from nightdokk.adapters.remote_errors import git_error
 from nightdokk.core.ports import VcsError
-from nightdokk.core.pull_requests import IsStopped, ProjectCopy
+from nightdokk.core.pull_requests import BaseCopy, IsStopped, ProjectCopy
 
 
 class GitProjectCopies:
@@ -23,6 +24,13 @@ class GitProjectCopies:
             self._on_github(copy, ["checkout", "--quiet", "--force", "--detach", newest])
         except VcsError as exc:
             raise git_error(exc) from exc
+
+    def newest_base(self, copy: BaseCopy, target: Path) -> None:
+        with TemporaryDirectory(prefix=".base-", dir=target.parent.parent) as directory:
+            made = Path(directory) / target.name
+            wanted = [f"refs/remotes/origin/{copy.base}", f"^{copy.known}"]
+            self._git.run(["bundle", "create", "--quiet", str(made), *wanted], copy.folder)
+            made.replace(target)
 
     def _on_github(self, copy: ProjectCopy, args: list[str]) -> None:
         self._git.run_on_github(args, copy.folder, lambda: False)

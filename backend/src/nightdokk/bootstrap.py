@@ -18,13 +18,11 @@ from fastapi import FastAPI
 from starlette.types import Lifespan
 
 from nightdokk import __version__
-from nightdokk.adapters import env
+from nightdokk.adapters import env, gitleaks
 from nightdokk.adapters.clock import SystemClock
 from nightdokk.adapters.code_repository import GitCodeRepository
 from nightdokk.adapters.connection import TlsConnection
 from nightdokk.adapters.env import DatabaseFiles
-from nightdokk.adapters.gitleaks import INSTALLER as GITLEAKS_INSTALLER
-from nightdokk.adapters.gitleaks import Gitleaks
 from nightdokk.adapters.host import LocalHost, SleepGuard
 from nightdokk.adapters.lan import LinkSocket, NoHomeNetworkError, home_address, when_stdin_closes
 from nightdokk.adapters.on_github import on_github
@@ -120,6 +118,7 @@ from nightdokk.features.local_checks import feature as local_checks
 from nightdokk.features.prototype_link import feature as prototype_link
 from nightdokk.features.pull_requests import feature as pull_requests
 from nightdokk.features.remote_access import feature as remote_access
+from nightdokk.features.request_answers import feature as request_answers
 from nightdokk.features.request_checks import feature as request_checks
 from nightdokk.features.resource_usage import feature as resource_usage
 from nightdokk.features.run_copies import feature as run_copies
@@ -148,7 +147,7 @@ class SessionRuntime:
     container_load: ContainerLoadPort | None = None
     limit_source: LimitSource | None = None
     remotes: Remotes | None = None
-    secrets: Gitleaks | None = None
+    secrets: gitleaks.Gitleaks | None = None
 
 
 _logger = logging.getLogger(__name__)
@@ -306,7 +305,7 @@ def _compose(
         build_limits_router(catalog),
         build_sign_ins_router(service.sign_ins),
         build_nodes_router(catalog),
-        request_checks.router(db),
+        request_answers.router(db),
     ]
     beside = (
         *copies.beside,
@@ -420,7 +419,7 @@ def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, Se
             keep_awake=SleepGuard(sys.platform).hold,
             container_load=PodmanContainerLoad(podman, instance_id, limits),
             remotes=on_github(git, database_path.parent / "projects"),
-            secrets=Gitleaks(LocalHost().run_until, _CODE_FOLDER / GITLEAKS_INSTALLER),
+            secrets=gitleaks.Gitleaks(LocalHost().run_until, _CODE_FOLDER / gitleaks.INSTALLER),
         ),
     )
 

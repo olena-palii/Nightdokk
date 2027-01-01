@@ -21,9 +21,17 @@ from nightdokk.app.node_watch import Heartbeat, NodeWatch
 from nightdokk.app.runs import RunService
 from nightdokk.core.models import OrchestratorRun, OrchestratorRunState, Session
 from nightdokk.core.pull_request_checks import CheckOutcome, CheckResult, PullRequestState
-from nightdokk.core.pull_requests import BranchPush, IsStopped, ProjectCopy, RemoteProblem, Remotes
+from nightdokk.core.pull_requests import (
+    BaseCopy,
+    BranchPush,
+    IsStopped,
+    ProjectCopy,
+    RemoteProblem,
+    Remotes,
+)
 from nightdokk.core.runs import WorkflowRun
 from nightdokk.features.pull_requests.feature import build
+from nightdokk.features.request_answers import feature as request_answers
 from nightdokk.features.request_checks import feature as request_checks
 from nightdokk.features.request_checks.service import RequestChecks
 from nightdokk.features.run_copies import feature as run_copies
@@ -41,6 +49,9 @@ class BareGitHub:
         assert copy.url == "https://github.com/someone/project.git"
         local = replace(copy, url=str(self.folder))
         GitProjectCopies(Path(GIT)).refresh(local, is_stopped)
+
+    def newest_base(self, copy: BaseCopy, target: Path) -> None:
+        GitProjectCopies(Path(GIT)).newest_base(copy, target)
 
     def has_work(self, folder: Path, commit: str, base: str) -> bool:
         return GitPush(Path(GIT)).has_work(folder, commit, base)
@@ -96,10 +107,11 @@ class World:
         self.node.lines = ["done"]
         self.direct.service.consume_logs(self.direct.runs.step_sessions(self.run().id)[-1].id)
 
-    def checks(self, outcome: CheckOutcome) -> None:
-        check = CheckResult(name="tests", outcome=outcome, url="https://x/job/2")
+    def checks(self, *outcomes: CheckOutcome) -> None:
+        url = "https://x/job/2"
+        checks = tuple(CheckResult(name="tests", outcome=each, url=url) for each in outcomes)
         self.github.reading = self.github.reading.validated_copy(
-            head=self.pushed(), has_conflict=False, checks=(check,)
+            head=self.pushed(), has_conflict=False, checks=checks
         )
 
     def shown(self) -> WorkflowRun:
@@ -147,7 +159,7 @@ def world(lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_pa
     direct = start_direct_run(base, stored_session, node, WORK)
     node.run = direct.run
     app = FastAPI()
-    app.include_router(request_checks.router(database))
+    app.include_router(request_answers.router(database))
     runs = RunService(
         SqliteRunRepository(database),
         SqliteSessionRepository(database),
@@ -360,3 +372,92 @@ def test_a_cancel_while_the_checks_start_again_still_closes_the_pull_request(
 
     states = [each.state for made in world.github.requests.values() for each in made]
     assert (world.run().state, states) == (State.CANCELLED, [PullRequestState.CLOSED])
+
+
+def _change_main(world: World) -> str:
+    writer = world.bare.parent / "writer"
+    subprocess.run([GIT, "clone", "--quiet", str(world.bare), str(writer)], check=True)
+    (writer / "shared.txt").write_text("from main\n")
+    git(writer, "add", ".")
+    git(writer, "commit", "-m", "feat: main moved on")
+    git(writer, "push", "--quiet", "origin", "HEAD")
+    return git(writer, "rev-parse", "HEAD")
+
+
+def _conflict(world: World, *outcomes: CheckOutcome) -> None:
+    world.checks(*outcomes)
+    world.github.reading = world.github.reading.validated_copy(has_conflict=True)
+
+
+def _resolve(world: World) -> None:
+    launched = world.node.launched[-1]
+    told = launched.command[-1]
+    fetch, merge = (line for line in told.splitlines() if line.startswith("git "))
+    git(launched.workspace, *fetch.replace("/artifacts", str(launched.artifacts)).split()[1:])
+    with pytest.raises(subprocess.CalledProcessError):
+        git(launched.workspace, *merge.split()[1:])
+    (launched.workspace / "shared.txt").write_text("from both\n")
+    git(launched.workspace, "add", ".")
+    git(launched.workspace, "commit", "-m", "fix: take in main")
+    world.work(None)
+
+
+def _start_with_a_shared_file(world: World) -> None:
+    world.settle()
+    (world.node.launched[-1].workspace / "shared.txt").write_text("from the agent\n")
+    git(world.node.launched[-1].workspace, "add", ".")
+    world.work("feat: one")
+    world.settle()
+
+
+def test_a_conflict_goes_back_at_once_with_the_newest_main(world: World) -> None:
+    _start_with_a_shared_file(world)
+    newest = _change_main(world)
+    _conflict(world)
+    world.later(seconds=30)
+    assert len(world.node.launched) == 2
+
+    _resolve(world)
+    world.settle()
+
+    merged = git(world.bare, "log", "-1", "--format=%P", world.pushed()).split()
+    assert merged[1] == newest
+    assert world.run().state == State.RUNNING
+
+
+def test_a_conflict_of_a_ready_run_waits_for_fix_conflict(world: World) -> None:
+    _start_with_a_shared_file(world)
+    world.checks(CheckOutcome.PASSED)
+    world.later(seconds=30)
+    commit = world.pushed()
+    fix = f"/api/runs/{world.run().id}/conflict/fix"
+    assert world.client.post(fix, json={"commit": commit}).status_code == 409
+    _change_main(world)
+    _conflict(world, CheckOutcome.PASSED)
+    world.later(minutes=5)
+    assert world.run().state == State.WAITING_INPUT
+    assert len(world.node.launched) == 1
+
+    assert world.client.post(fix, json={"commit": commit}).status_code == 200
+    world.settle()
+    assert world.run().state == State.RUNNING
+    _resolve(world)
+    world.settle()
+    assert world.run().state == State.RUNNING
+    world.checks(CheckOutcome.PASSED)
+    world.later(seconds=30)
+    assert world.run().state == State.WAITING_INPUT
+
+
+def test_a_failed_check_of_a_ready_run_brings_its_conflict_along(world: World) -> None:
+    _start_with_a_shared_file(world)
+    world.checks(CheckOutcome.PASSED)
+    world.later(seconds=30)
+    _change_main(world)
+    _conflict(world, CheckOutcome.FAILED)
+    world.later(minutes=5)
+
+    told = world.node.launched[-1].command[-1]
+    assert len(world.node.launched) == 2
+    assert "checks of your last commit" in told
+    assert "git merge origin/main" in told

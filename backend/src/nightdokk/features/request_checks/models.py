@@ -19,3 +19,4 @@ class Published:
     read_at: datetime | None
     recheck: Literal["wanted", "reopening"] | None
     was_rerun: bool
+    fixes_conflict: bool

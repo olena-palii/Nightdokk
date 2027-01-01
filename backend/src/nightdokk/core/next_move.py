@@ -18,6 +18,7 @@ from nightdokk.core.run_returns import (
     MAX_RETURNS,
     ChecksFailed,
     MentionRefused,
+    RequestProblem,
     ReturnReason,
     source_of,
 )
@@ -171,11 +172,21 @@ def _unpublished(facts: MoveFacts) -> Publish | Complete | None:
     return None if pull_request.wanted == head else Publish(head)
 
 
+def _conflict_goes_back(facts: MoveFacts) -> bool:
+    pull_request = facts.pull_request
+    if pull_request is None or not pull_request.has_conflict:
+        return False
+    waits_for_you = facts.run_state == OrchestratorRunState.WAITING_INPUT
+    return pull_request.may_fix_conflict or not waits_for_you
+
+
 def _after_hand_over(facts: MoveFacts, work: WorkFacts) -> Move:
     if facts.profile_error is not None:
         return Fail(ProfileUnreadableReason(error=facts.profile_error))
     if (unpublished := _unpublished(facts)) is not None:
         return unpublished
+    if _conflict_goes_back(facts):
+        return _send_back(facts, work, RequestProblem(facts.commits.head, "conflict"))
     on_github = facts.pull_request is not None
     is_checked = on_github or facts.is_checked
     outcome = work_outcome(facts.commits) if is_checked else WorkOutcome.FINISH

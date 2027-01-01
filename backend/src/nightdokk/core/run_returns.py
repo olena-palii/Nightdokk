@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import Literal
 from uuid import UUID
 
 from pydantic import AwareDatetime, Field
@@ -18,7 +19,13 @@ class MentionRefused:
     report: str
 
 
-type ReturnReason = ChecksFailed | MentionRefused
+@dataclass(frozen=True)
+class RequestProblem:
+    commit: CommitSha | None
+    source: Literal["conflict"]
+
+
+type ReturnReason = ChecksFailed | MentionRefused | RequestProblem
 
 
 @dataclass(frozen=True)
@@ -39,18 +46,24 @@ class RunReturn(DomainModel):
 
 
 def source_of(reason: ReturnReason) -> RoundsCause:
+    if isinstance(reason, RequestProblem):
+        return reason.source
     return "checks" if isinstance(reason, ChecksFailed) else "forbidden_mention"
 
 
 def reason_of(returned: RunReturn) -> ReturnReason:
     if returned.source == "checks":
         return ChecksFailed(returned.commit_sha)
+    if returned.source != "forbidden_mention":
+        return RequestProblem(returned.commit_sha, returned.source)
     return MentionRefused(returned.report or "")
 
 
 def in_one_line(returned: RunReturn) -> str:
     if returned.source == "forbidden_mention":
         return "the commits mentioned something this repository must not mention"
+    if returned.source == "conflict":
+        return "the work had a conflict with the newest main branch"
     named = "" if returned.commit_sha is None else f" of commit {returned.commit_sha}"
     return f"the automatic checks{named} failed"
 
@@ -65,7 +78,7 @@ def run_return(
         run_id=session.orchestrator.run_id,
         number=number,
         source=source_of(reason),
-        commit_sha=reason.commit if isinstance(reason, ChecksFailed) else None,
+        commit_sha=None if isinstance(reason, MentionRefused) else reason.commit,
         report=reason.report if isinstance(reason, MentionRefused) else None,
         session_id=session.id,
         new_agent=taken.new_agent,

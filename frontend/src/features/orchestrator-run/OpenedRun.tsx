@@ -7,6 +7,7 @@ import { questionPlace } from '@/features/answer-chat/questionPlace';
 import type { Decision } from '@/features/quick-decision/RunDecision';
 import { WorkFacts } from '@/features/run-facts/WorkFacts';
 import { RunPullRequestFact } from '@/features/run-pull-request/RunPullRequestFact';
+import { useRequestDecision } from '@/features/run-pull-request/useRequestDecision';
 import { RunPanelFrame } from '@/features/run-panel/RunPanelFrame';
 import { useRefusal, type RefusalWatch } from '@/features/sending/useRefusal';
 import { useSending } from '@/features/sending/useSending';
@@ -17,7 +18,6 @@ import { CancelOpenedRun } from './CancelOpenedRun';
 import { OpenedRunEffort } from './OpenedRunEffort';
 import { OpenedRunHead } from './OpenedRunHead';
 import { RunQuestion } from './RunQuestion';
-import { useRequestDecision } from './useRequestDecision';
 
 type OpenedTab = Extract<DetailTab, 'chat' | 'overview' | 'effort'>;
 
@@ -112,7 +112,7 @@ function FoundRun({ load: { run, steps }, tab, onTabChange, level, actions }: Om
   const active = tabs.find(({ id }) => id === tab)?.id ?? 'overview';
   const refusals = useRefusal(run.id);
   const approval = useApproval(run, run.approval, refusals);
-  const request = useRequestDecision(run, refusals);
+  const request = useRequestDecision(run, refusals, <CancelOpenedRun key={run.id} run={run} label="Stop the run" />);
   const headActions = (
     <>
       <CancelOpenedRun key={run.id} run={run} />

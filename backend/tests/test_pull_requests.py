@@ -18,6 +18,7 @@ from nightdokk.core.models import OrchestratorRun, OrchestratorRunState, Session
 from nightdokk.core.ports import VcsError
 from nightdokk.core.pull_request_checks import CheckOutcome, CheckResult, PullRequestState
 from nightdokk.core.pull_requests import (
+    BaseCopy,
     BranchPush,
     IsStopped,
     ProjectCopy,
@@ -54,6 +55,9 @@ class FakePush:
 
     def has_work(self, folder: Path, commit: str, base: str) -> bool:
         raise AssertionError("Publishing does not ask for work")
+
+    def newest_base(self, copy: BaseCopy, target: Path) -> None:
+        raise AssertionError("Publishing bundles nothing")
 
     def refresh(self, copy: ProjectCopy, is_stopped: IsStopped) -> None:
         raise AssertionError("Publishing fetches no copy")

@@ -179,6 +179,7 @@ CREATE TABLE run_pull_requests (
     read_at TEXT,
     recheck TEXT CHECK (recheck IN ('wanted', 'reopening')),
     rerun_commit TEXT,
+    conflict_fix TEXT CHECK (conflict_fix IN ('wanted', 'ready')),
     CHECK ((number IS NULL) = (url IS NULL)),
     CHECK ((problem IS NULL) = (problem_message IS NULL))
 );
