@@ -9,6 +9,7 @@ import { MANAGER_BOT_RUNS } from '@/mocks/hiddenRuns';
 import { INITIAL_RUNS } from '@/mocks/mockData';
 import { mockPlanOf } from '@/mocks/runPlans';
 import { RUN_JOURNALS } from '@/mocks/runDecisions';
+import { withHomeRuns } from '@/mocks/homeRuns';
 import { provideBackups } from '@/store/backups';
 import { provideBlindTests } from '@/store/blindTests';
 import { provideBoards } from '@/store/boards';
@@ -138,7 +139,7 @@ const MOCK_PROJECT_DOCS = { projectDocs: PROJECT_DOCS };
 const MOCK_RUN_PLANS = { planOf: mockPlanOf };
 const RUN_DECISIONS = { journals: RUN_JOURNALS };
 
-const DEFAULT_RUNS: Run[] = [...INITIAL_RUNS, ...MANAGER_BOT_RUNS, ...INITIAL_BLIND_RUNS];
+const DEFAULT_RUNS: Run[] = withHomeRuns([...INITIAL_RUNS, ...MANAGER_BOT_RUNS, ...INITIAL_BLIND_RUNS]);
 
 export function PrototypeStoreProvider({ initialRuns = DEFAULT_RUNS, initialProjectClones = [], children }: PrototypeStoreProviderProps) {
   const slices = useMockSlices(initialRuns, initialProjectClones);

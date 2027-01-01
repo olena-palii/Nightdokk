@@ -88,7 +88,7 @@ function useManagerState({
   };
   useOverlay(isOpen && !embedded, () => setOpen(false));
   useEffect(() => {
-    if (wasOpen.current && !isOpen) launcher.current?.focus();
+    if (wasOpen.current && !isOpen && document.activeElement === document.body) launcher.current?.focus();
     wasOpen.current = isOpen;
   }, [isOpen]);
   return { isOpen, setOpen, launcher };
