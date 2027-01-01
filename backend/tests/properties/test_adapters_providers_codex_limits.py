@@ -83,14 +83,22 @@ def test_only_the_limit_that_agents_use_counts() -> None:
 
 
 def test_an_account_without_limits_gives_an_empty_answer() -> None:
-    refused = {"code": -32600, "message": "codex account authentication required"}
-    assert QUESTION.read_answer(json.dumps({"id": ASKED["id"], "error": refused})) == ()
+    for account in ("chatgpt", "codex account"):
+        message = f"{account} authentication required to read rate limits"
+        refused = {"code": -32600, "message": message}
+        assert QUESTION.read_answer(json.dumps({"id": ASKED["id"], "error": refused})) == ()
     assert QUESTION.read_answer(_answer({"primary": None, "secondary": None})) == ()
 
 
-def test_limits_that_could_not_be_read_are_a_failure_not_an_empty_answer() -> None:
-    failed = {"code": -32603, "message": "failed to fetch codex rate limits"}
-    with pytest.raises(RuntimeError, match="failed to fetch"):
+@pytest.mark.parametrize(
+    ("code", "message"),
+    [(-32603, "failed to fetch codex rate limits"), (-32600, "failed to load configuration")],
+)
+def test_limits_that_could_not_be_read_are_a_failure_not_an_empty_answer(
+    code: int, message: str
+) -> None:
+    failed = {"code": code, "message": message}
+    with pytest.raises(RuntimeError, match=message):
         QUESTION.read_answer(json.dumps({"id": ASKED["id"], "error": failed}))
 
 

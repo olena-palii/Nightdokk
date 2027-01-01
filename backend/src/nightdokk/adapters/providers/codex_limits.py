@@ -6,7 +6,7 @@ from nightdokk.core.models import LimitWindowKind
 from nightdokk.core.provider_limits import LimitQuestion, LimitReading
 
 _REQUEST_ID = 1
-_SIGN_IN_NEEDED = -32600
+_SIGN_IN_NEEDED = "authentication required to read rate limits"
 _CLIENT = {"name": "nightdokk", "title": "Nightdokk", "version": "0"}
 _INPUT = (
     {"method": "initialize", "id": 0, "params": {"clientInfo": _CLIENT}},
@@ -39,7 +39,6 @@ class _Limits(BaseModel):
 
 
 class _Failure(BaseModel):
-    code: int
     message: str
 
 
@@ -73,7 +72,7 @@ def _read_answer(line: str) -> tuple[LimitReading, ...] | None:
         return None
     if reply.id != _REQUEST_ID or (reply.result is None and reply.error is None):
         return None
-    if reply.error is not None and reply.error.code != _SIGN_IN_NEEDED:
+    if reply.error is not None and not reply.error.message.endswith(_SIGN_IN_NEEDED):
         raise RuntimeError(f"Codex could not read its usage limits: {reply.error.message}")
     limit = None if reply.result is None else _agents_limit(reply.result)
     if limit is None:
