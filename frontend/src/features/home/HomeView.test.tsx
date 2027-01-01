@@ -55,7 +55,7 @@ describe('Home', () => {
     ).toEqual([
       'Read: A container sees only the folders it needs',
       'Answer: 5 questions of Run reliability',
-      'Answer: May the agent change the hover colors everywhere? of Nightdokk lead',
+      'Answer: May the agent push the review fix of the hover colors? of Nightdokk lead',
       'See result: Move the run filters into one menu',
     ]);
   });
@@ -91,7 +91,7 @@ describe('Home', () => {
     expect(screen.getByRole('heading', { name: 'Needs you · 3' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Done · 16 new' })).toBeVisible();
     expect(
-      screen.getByRole('button', { name: 'Answer: May the agent change the hover colors everywhere? of Nightdokk lead' }),
+      screen.getByRole('button', { name: 'Answer: May the agent push the review fix of the hover colors? of Nightdokk lead' }),
     ).toHaveFocus();
   });
 
@@ -107,11 +107,11 @@ describe('Home', () => {
 
   it('sends the answer to the question of the project lead and drops the row', async () => {
     render(<PrototypeApp />);
-    press('Answer: May the agent change the hover colors everywhere? of Nightdokk lead');
-    press(/Only on secondary buttons/);
+    press('Answer: May the agent push the review fix of the hover colors? of Nightdokk lead');
+    press(/Yes, push it/);
     await returnBy(() => press('Send 1 answer'));
     expect(screen.getByRole('heading', { name: 'Needs you · 3' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: /hover colors everywhere/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /review fix of the hover colors/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'See result: Move the run filters into one menu' })).toHaveFocus();
   });
 
@@ -178,20 +178,31 @@ describe('Home', () => {
   it('keeps the open report in Back history when you open a task from beside it', () => {
     window.location.hash = '#/home/report/run-075';
     render(<PrototypeApp />);
-    press('Nightdokk lead, 4 running, 2 queued, 1 failed');
-    press('Count tokens once');
+    press('Nightdokk lead, 2 queued, 1 failed');
+    press('Warn when the disk is almost full');
     expect(screen.getByRole('button', { name: '← Back to Home' })).toBeVisible();
   });
 
-  it('counts running, queued and failed tasks of a manager, and shows the state of each task in this order', () => {
+  it('counts the tasks of a manager by state, and shows the state of each task in this order', () => {
     render(<PrototypeApp />);
-    expect(list(/^Working/).getByRole('button', { name: 'Run reliability, 6 running' })).toBeVisible();
-    press('Nightdokk lead, 4 running, 2 queued, 1 failed');
+    expect(list(/^Working/).getByRole('button', { name: 'Run reliability, 2 running' })).toBeVisible();
+    press('Nightdokk lead, 2 queued, 1 failed');
     expect(
       list(/^Working/)
         .getAllByRole('img')
         .map((icon) => icon.getAttribute('aria-label')),
-    ).toEqual(['Working', 'Needs you', 'Working', 'Working', 'Queued', 'Queued', 'Failed']);
+    ).toEqual(['Queued', 'Queued', 'Failed']);
+  });
+
+  it('shows a task that asks you in Needs you, and not in Working', () => {
+    render(<PrototypeApp />);
+    expect(
+      list(/^Needs you/).getByRole('button', { name: 'Answer: May the agent push the review fix of the hover colors? of Nightdokk lead' }),
+    ).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Working · 5' })).toBeVisible();
+    press('Nightdokk lead, 2 queued, 1 failed');
+    expect(list(/^Working/).getByRole('button', { name: 'Warn when the disk is almost full' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Unify hover colors on secondary buttons' })).not.toBeInTheDocument();
   });
 
   it('links each open panel to where it comes from', () => {
@@ -239,10 +250,10 @@ describe('Home', () => {
 
   it('opens the task of work that still goes on', () => {
     render(<PrototypeApp />);
-    press('Nightdokk lead, 4 running, 2 queued, 1 failed');
-    press('Count tokens once');
-    expect(window.location.hash).toMatch(/^#\/task\/tsk-small-3/);
-    expect(screen.getByRole('heading', { name: /Count tokens once/ })).toBeVisible();
+    press('Nightdokk lead, 2 queued, 1 failed');
+    press('Warn when the disk is almost full');
+    expect(window.location.hash).toMatch(/^#\/task\/tsk-78/);
+    expect(screen.getByRole('heading', { name: /Warn when the disk is almost full/ })).toBeVisible();
   });
 
   it('calls the manager of Notes by a name that fits the page', () => {

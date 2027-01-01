@@ -86,10 +86,10 @@ export const FINISHED_TASKS: readonly BoardTask[] = [
 export const LEAD_QUESTIONS: Readonly<Record<string, readonly OpenQuestion[]>> = {
   'lead-nightdokk': [
     {
-      question: 'May the agent change the hover colors everywhere?',
+      question: 'May the agent push the review fix of the hover colors?',
       reason: 'The task “Unify hover colors on secondary buttons” waits for it.',
-      options: ['Yes, everywhere', 'Only on secondary buttons'],
-      recommended: { option: 'B', reason: 'It is what the task says.' },
+      options: ['Yes, push it', 'No, let me look first'],
+      recommended: { option: 'A', reason: 'The checks of the fix passed.' },
     },
   ],
 };
