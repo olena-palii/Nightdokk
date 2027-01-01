@@ -5,54 +5,89 @@ from enum import StrEnum
 from typing import NamedTuple
 
 PLACES = 2
-WAIT = 2
+BY_YOU = ("you sign in", "you press Try again")
 
 
 class Protection(StrEnum):
     STORED = "what an agent showed is stored, not worked out from its session"
     SAVED_WITH_THE_LINE = "it is saved together with the line of output that shows it"
     NEWEST_START_WINS = "an agent that started earlier never overrules a later one"
-    TRY_WAITS = "a try makes the next one wait, however it ends"
+    NO_TRY_WITHOUT_A_SIGN_IN = "after a sign-out nothing held starts before a sign-in"
+    ONE_TRY = "only one try runs at a time"
     TRY_SAVED_FIRST = "the try is saved before its agent starts"
-    WAIT_ENDS = "the wait ends by itself"
+    TRY_ENDS = "a try that ends without an answer makes room for the next one"
+    MARK_STAYS = "the mark of a sign-in stays until it is stored"
+    SIGN_IN_HAS_A_PLACE = "a sign-in counts against agents that started before it, not after"
+    WAITING_MAY_TRY = "a waiting session can be the try"
 
 
 class Agent(NamedTuple):
     start: int
     is_known: bool
+    is_held: bool = False
+    is_try: bool = False
     shown: str = ""
 
 
 class Known(NamedTuple):
     start: int = 0
     works: bool = True
-    wait: int = 0
+    sign_in: int = 0
 
-    def told(self, start: int, *, works: bool) -> "Known":
-        return Known(start, works, 0 if works else WAIT)
-
-    def waited(self) -> "Known":
-        return self._replace(wait=max(self.wait - 1, 0))
+    @property
+    def may_try(self) -> bool:
+        return self.works or self.sign_in > self.start
 
 
 class State(NamedTuple):
-    queue: int = 3
+    queue: int = 2
+    waiting: int = 1
     signed_in: bool = True
     agents: tuple[Agent, ...] = ()
     starts: int = 0
     stored: Known = Known()
     truth: Known = Known()
+    mark: bool = False
+    is_told: bool = False
     starting: str = ""
+    starts_as_try: bool = False
+    is_trying: bool = False
+    paused_try: bool = False
     unsaved: tuple[int, bool] | None = None
-    early: bool = False
+    unsaved_try: bool = False
+    problem: str = ""
     singles: int = 0
     sign_outs: int = 0
     crashes: int = 0
+    lost_marks: int = 0
+    pauses: int = 0
 
 
 class Step(NamedTuple):
     label: str
     state: State
+
+
+def _sorted(agents: tuple[Agent, ...]) -> tuple[Agent, ...]:
+    return tuple(sorted(agents))
+
+
+def _renumbered(s: State) -> State:
+    late = () if s.unsaved is None else (s.unsaved[0],)
+    known = (s.stored.start, s.stored.sign_in, s.truth.start, s.truth.sign_in)
+    used = {0, *known, *late, *(agent.start for agent in s.agents)}
+    place = {number: index for index, number in enumerate(sorted(used))}
+
+    def moved(known: Known) -> Known:
+        return known._replace(start=place[known.start], sign_in=place[known.sign_in])
+
+    return s._replace(
+        starts=len(place) - 1,
+        agents=tuple(agent._replace(start=place[agent.start]) for agent in s.agents),
+        stored=moved(s.stored),
+        truth=moved(s.truth),
+        unsaved=None if s.unsaved is None else (place[s.unsaved[0]], s.unsaved[1]),
+    )
 
 
 @dataclass(frozen=True)
@@ -63,68 +98,117 @@ class Model:
         return protection is not self.without
 
     def steps(self, s: State) -> Iterator[Step]:
-        yield from self._queue(s)
+        yield from self._held_work(s)
         yield from self._single(s)
         yield from self._agents(s)
-        yield from self._world(s)
+        yield from self._sign_ins(s)
+        yield from self._crash(s)
 
-    def _queue(self, s: State) -> Iterator[Step]:
-        if s.starting == "decided":
-            yield Step("the agent of a queued run starts", self._started(s))
-            lost = s._replace(starting="", queue=s.queue - 1)
-            yield Step("the start fails, and its run with it", lost)
+    def _held_work(self, s: State) -> Iterator[Step]:
+        if s.starting:
+            yield Step("the agent of the held work starts", self._started(s))
+            yield Step("the start fails, and its work with it", self._failed_start(s))
             return
-        if s.starting == "unsaved":
-            yield Step("the try is saved late", self._with_try(s)._replace(starting=""))
+        if s.unsaved_try:
+            yield Step("the try is saved late", s._replace(unsaved_try=False, is_trying=True))
             return
-        is_held = not s.stored.works and s.stored.wait > 0
-        if not s.queue or len(s.agents) >= PLACES or is_held:
+        if len(s.agents) >= PLACES:
             return
-        decided = s._replace(starting="decided", early=not s.truth.works and s.truth.wait > 0)
-        if not s.truth.works:
-            decided = decided._replace(truth=s.truth._replace(wait=WAIT))
-        if self.has(Protection.TRY_SAVED_FIRST):
-            decided = self._with_try(decided)
-        yield Step("a queued run may start", decided)
+        if s.paused_try:
+            if self._may_start(s._replace(is_trying=False)):
+                yield Step("the paused try may go on", self._decided(s, "waiting"))
+            return
+        if not self._may_start(s):
+            return
+        if s.waiting:
+            if s.stored.works or self.has(Protection.WAITING_MAY_TRY):
+                yield Step("a waiting session may start", self._decided(s, "waiting"))
+        elif s.queue:
+            yield Step("a queued run may start", self._decided(s, "queue"))
 
-    def _with_try(self, s: State) -> State:
-        if s.stored.works or not self.has(Protection.TRY_WAITS):
-            return s
-        return s._replace(stored=s.stored._replace(wait=WAIT))
+    def _may_start(self, s: State) -> bool:
+        if s.stored.works:
+            return True
+        if self.has(Protection.NO_TRY_WITHOUT_A_SIGN_IN) and not s.stored.may_try:
+            return False
+        return not (s.is_trying and self.has(Protection.ONE_TRY))
+
+    def _decided(self, s: State, work: str) -> State:
+        others = any(agent.is_try for agent in s.agents)
+        problem = ""
+        if not s.truth.may_try:
+            problem = "held work started without a sign-in"
+        elif not s.truth.works and others:
+            problem = "two tries ran at once"
+        s = s._replace(starting=work, problem=problem, paused_try=False)
+        s = s._replace(starts_as_try=not s.truth.works)
+        is_try = not s.stored.works and self.has(Protection.TRY_SAVED_FIRST)
+        return s._replace(is_trying=is_try)
+
+    def _without_work(self, s: State) -> State:
+        if s.starting == "queue":
+            return s._replace(starting="", starts_as_try=False, queue=s.queue - 1)
+        return s._replace(starting="", starts_as_try=False, waiting=s.waiting - 1)
+
+    def _failed_start(self, s: State) -> State:
+        return self._try_over(self._without_work(s))
+
+    def _try_over(self, s: State) -> State:
+        return s._replace(is_trying=False) if self.has(Protection.TRY_ENDS) else s
 
     def _started(self, s: State) -> State:
-        late = "" if self.has(Protection.TRY_SAVED_FIRST) else "unsaved"
-        return self._with_agent(s)._replace(queue=s.queue - 1, starting=late)
+        late = not s.stored.works and not self.has(Protection.TRY_SAVED_FIRST)
+        started = self._with_agent(s, is_held=True, is_try=s.starts_as_try)
+        return self._without_work(started)._replace(unsaved_try=late)
 
-    def _with_agent(self, s: State) -> State:
-        agent = Agent(s.starts + 1, s.signed_in)
-        return s._replace(starts=s.starts + 1, agents=(*s.agents, agent))
+    def _with_agent(self, s: State, *, is_held: bool, is_try: bool = False) -> State:
+        agent = Agent(s.starts + 1, s.signed_in, is_held, is_try)
+        return s._replace(starts=s.starts + 1, agents=_sorted((*s.agents, agent)))
 
     def _single(self, s: State) -> Iterator[Step]:
         if s.singles and len(s.agents) < PLACES:
-            started = self._with_agent(s)._replace(singles=s.singles - 1)
-            yield Step("an agent outside the queue starts", started)
+            started = self._with_agent(s, is_held=False)._replace(singles=s.singles - 1)
+            yield Step("an agent that is not held starts", started)
 
     def _agents(self, s: State) -> Iterator[Step]:
         for index, agent in enumerate(s.agents):
-            rest = s.agents[:index] + s.agents[index + 1 :]
+            rest = s._replace(agents=s.agents[:index] + s.agents[index + 1 :])
             if agent.shown:
-                yield self._saved(s._replace(agents=rest), agent)
+                yield self._saved(rest, agent)
                 continue
             if agent.is_known:
-                shown = (*rest, agent._replace(shown="works"))
-                yield Step("an agent shows that it works", s._replace(agents=_sorted(shown)))
+                yield Step("an agent shows that it works", self._shows(rest, agent, "works"))
             if not agent.is_known or not s.signed_in:
-                shown = (*rest, agent._replace(shown="signed out"))
-                yield Step("an agent shows a sign-out", s._replace(agents=_sorted(shown)))
-            yield Step("an agent ends and shows nothing", s._replace(agents=rest))
+                yield Step("an agent shows a sign-out", self._shows(rest, agent, "signed out"))
+            yield Step(
+                "an agent ends and shows nothing", self._try_over(rest) if agent.is_try else rest
+            )
+            if agent.is_held and s.pauses:
+                paused = rest._replace(
+                    waiting=s.waiting + 1,
+                    pauses=s.pauses - 1,
+                    paused_try=agent.is_try or s.paused_try,
+                )
+                yield Step("an agent pauses and shows nothing", paused)
+
+    def _shows(self, rest: State, agent: Agent, shown: str) -> State:
+        return rest._replace(agents=_sorted((*rest.agents, agent._replace(shown=shown))))
 
     def _saved(self, s: State, agent: Agent) -> Step:
         works = agent.shown == "works"
         if agent.start >= s.truth.start:
-            s = s._replace(truth=s.truth.told(agent.start, works=works))
+            s = s._replace(truth=s.truth._replace(start=agent.start, works=works))
         if works:
-            s = s._replace(agents=_sorted((*s.agents, agent._replace(shown=""))))
+            again = agent._replace(shown="", is_try=False)
+            s = s._replace(agents=_sorted((*s.agents, again)))
+        elif agent.is_held:
+            s = s._replace(waiting=s.waiting + 1)
+        if agent.is_try:
+            s = self._try_over(s)
+        if works and s.truth.works:
+            others = tuple(other._replace(is_try=False) for other in s.agents)
+            s = s._replace(agents=_sorted(others), is_trying=False, paused_try=False)
+            s = s._replace(starts_as_try=False)
         if not self.has(Protection.SAVED_WITH_THE_LINE):
             return Step("only the line is saved", s._replace(unsaved=(agent.start, works)))
         return Step("the line and what it shows are saved", self._told(s, agent.start, works))
@@ -132,34 +216,58 @@ class Model:
     def _told(self, s: State, start: int, works: bool) -> State:
         if start < s.stored.start and self.has(Protection.NEWEST_START_WINS):
             return s
-        return s._replace(stored=s.stored.told(start, works=works))
+        stored = s.stored._replace(start=start, works=works)
+        if not works and not self.has(Protection.SIGN_IN_HAS_A_PLACE):
+            stored = stored._replace(sign_in=0)
+        return s._replace(stored=stored)
 
-    def _world(self, s: State) -> Iterator[Step]:
+    def _sign_ins(self, s: State) -> Iterator[Step]:
         if s.unsaved is not None:
             start, works = s.unsaved
             late = self._told(s._replace(unsaved=None), start, works)
             yield Step("what the line shows is saved late", late)
-        if not s.starting and (s.stored.wait or s.truth.wait):
-            stored = s.stored.waited() if self.has(Protection.WAIT_ENDS) else s.stored
-            yield Step("time passes", s._replace(stored=stored, truth=s.truth.waited()))
-        if not s.signed_in:
-            yield Step("you sign in", s._replace(signed_in=True))
-        elif s.sign_outs:
-            out = s._replace(signed_in=False, sign_outs=s.sign_outs - 1)
+        if s.mark:
+            yield Step("the sign-in is stored", self._signed_in(s)._replace(mark=False))
+        if s.signed_in and s.sign_outs:
+            out = s._replace(signed_in=False, is_told=False, sign_outs=s.sign_outs - 1)
             yield Step("the provider signs you out", out)
-        if s.crashes:
-            stored = s.stored if self.has(Protection.STORED) else Known()
-            stopped = s._replace(crashes=s.crashes - 1, starting="", unsaved=None, stored=stored)
-            yield Step("Nightdokk restarts", stopped)
+        if not s.signed_in:
+            told = s._replace(signed_in=True, mark=True, is_told=True)
+            yield Step("you sign in", told)
+            if s.lost_marks:
+                lost = s._replace(signed_in=True, lost_marks=s.lost_marks - 1)
+                yield Step("you sign in, and Nightdokk is not told", lost)
+        if not s.stored.may_try and not s.mark:
+            pressed = self._signed_in(s)._replace(is_told=s.signed_in)
+            yield Step("you press Try again", pressed)
 
+    def _signed_in(self, s: State) -> State:
+        number = s.starts + 1
+        return s._replace(
+            starts=number,
+            stored=s.stored._replace(sign_in=number),
+            truth=s.truth._replace(sign_in=number),
+        )
 
-def _sorted(agents: tuple[Agent, ...]) -> tuple[Agent, ...]:
-    return tuple(sorted(agents))
+    def _crash(self, s: State) -> Iterator[Step]:
+        if not s.crashes:
+            return
+        stopped = s._replace(crashes=s.crashes - 1, starting="", unsaved=None, unsaved_try=False)
+        stopped = stopped._replace(starts_as_try=False)
+        if s.starting == "queue":
+            stopped = self._try_over(stopped)
+        elif s.starting == "waiting":
+            stopped = stopped._replace(paused_try=s.is_trying)
+        if not self.has(Protection.STORED):
+            stopped = stopped._replace(stored=Known(), is_trying=False, paused_try=False)
+        yield Step("Nightdokk restarts", stopped)
+        if s.mark and not self.has(Protection.MARK_STAYS):
+            yield Step("Nightdokk restarts after it took the mark", stopped._replace(mark=False))
 
 
 def broken_guarantees(s: State) -> Iterator[str]:
-    if s.early:
-        yield "a queued run started before the wait was over"
+    if s.problem:
+        yield s.problem
     settled = not (s.starting or s.unsaved)
     if settled and (s.stored.start, s.stored.works) != (s.truth.start, s.truth.works):
         yield "what is stored is not what the newest agent showed"
@@ -170,8 +278,13 @@ class Explored(NamedTuple):
     broken: dict[str, State]
 
 
+class _Edge(NamedTuple):
+    source: State
+    by_you: bool
+
+
 def explore(model: Model, start: State) -> Explored:
-    before: dict[State, list[State]] = {start: []}
+    before: dict[State, list[_Edge]] = {start: []}
     broken: dict[str, State] = {}
     waiting = deque([start])
     while waiting:
@@ -181,22 +294,36 @@ def explore(model: Model, start: State) -> Explored:
             broken.setdefault(guarantee, state)
         if found:
             continue
-        for step in model.steps(state):
-            if step.state not in before:
-                before[step.state] = []
-                waiting.append(step.state)
-            before[step.state].append(state)
-    if not broken and set(before) - _can_empty_the_queue(before):
-        broken["the queue waits for ever"] = start
+        for label, reached in model.steps(state):
+            after = _renumbered(reached)
+            if after not in before:
+                before[after] = []
+                waiting.append(after)
+            before[after].append(_Edge(state, label.startswith(BY_YOU)))
+    if not broken:
+        broken.update(_stuck(before))
     return Explored(len(before), broken)
 
 
-def _can_empty_the_queue(before: dict[State, list[State]]) -> set[State]:
-    waiting = [state for state in before if not state.queue]
+def _stuck(before: dict[State, list[_Edge]]) -> Iterator[tuple[str, State]]:
+    with_you = _can_finish(before, with_you=True)
+    alone = _can_finish(before, with_you=False)
+    for state in before:
+        if state not in with_you:
+            yield "the work waits for ever", state
+            return
+    for state in before:
+        if state.signed_in and state.is_told and state not in alone:
+            yield "after a sign-in the work waits for you", state
+            return
+
+
+def _can_finish(before: dict[State, list[_Edge]], *, with_you: bool) -> set[State]:
+    waiting = [state for state in before if not (state.queue or state.waiting)]
     reached = set(waiting)
     while waiting:
-        for state in before[waiting.pop()]:
-            if state not in reached:
-                reached.add(state)
-                waiting.append(state)
+        for edge in before[waiting.pop()]:
+            if edge.source not in reached and (with_you or not edge.by_you):
+                reached.add(edge.source)
+                waiting.append(edge.source)
     return reached
