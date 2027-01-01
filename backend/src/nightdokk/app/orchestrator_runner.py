@@ -378,7 +378,6 @@ class OrchestratorRunner:
         if isinstance(fetch, BranchFetchDone) and fetch.head is not None:
             handed_over = last.state == SessionState.COMPLETED
             self._runs.record_head(run.id, fetch.head, handed_over=handed_over)
-        commits = self._runs.run_facts(run.id)
         facts = replace(
             facts,
             work=WorkFacts(
@@ -387,8 +386,8 @@ class OrchestratorRunner:
                 has_conversation=last.provider_session_id is not None,
                 lost_remark=lost_remark(last, returns),
             ),
-            commits=commits,
-            returns=returns_in_a_row(returns, commits.checks_passed),
+            commits=self._runs.run_facts(run.id),
+            returns=returns_in_a_row(returns, self._runs.checks_passed(run.id)),
             is_checked=self._hooks.is_checked(run.id),
         )
         try:
@@ -489,6 +488,8 @@ class OrchestratorRunner:
         def save_return(session: Session) -> None:
             if move.is_return:
                 self._save_return(run, move.reason, TakenOver(session, new_agent=True))
+            elif not move.is_settled:
+                self._hooks.pull_requests.sent_back(run.id)
 
         source = SharedWorkspace(previous.id, save_return)
         start = _WorkStart(prompt, str(workspace), source, previous.needs_graphics)

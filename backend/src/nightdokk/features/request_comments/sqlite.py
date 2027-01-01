@@ -14,12 +14,12 @@ class SqliteRunComments:
         with self._database.connect() as conn:
             row = conn.execute(
                 """
-                SELECT MIN(settled) AS settled FROM run_comments
+                SELECT MAX(state = 'told') AS told, MIN(settled) AS settled FROM run_comments
                 WHERE run_id = ? AND state IN ('open', 'told')
                 """,
                 (str(run_id),),
             ).fetchone()
-        return row["settled"] == 1
+        return row["told"] == 1 or row["settled"] == 1
 
     def tell(self, run_id: UUID) -> list[ToldComment]:
         with self._database.write() as conn:

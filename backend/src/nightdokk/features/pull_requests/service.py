@@ -80,6 +80,7 @@ class PullRequests(RepeatedLooks[Publication]):
 
     def sent_back(self, run_id: UUID) -> None:
         self._comments.sent(run_id)
+        self._repository.forget_conflict_fix(run_id)
 
     def add(self, run_id: UUID, commit: str) -> None:
         self._repository.add(run_id, commit)

@@ -238,6 +238,7 @@ def _workflow_run(
     state = SessionState.WAITING_INPUT if asks else state
     ready = open_approval(run, steps)
     finished = ready is not None or run.state == OrchestratorRunState.COMPLETED
+    works = bool(steps) and steps[-1].state not in TERMINAL_STATES
     started = [step.started_at for step in steps if step.started_at is not None]
     return WorkflowRun(
         id=run.id,
@@ -257,7 +258,7 @@ def _workflow_run(
         current_step_id=run.current_step_id,
         approval=ready if request is None else None,
         pull_request=request,
-        stage=stage(facts, finished=finished),
+        stage=RunStage.WORK if works else stage(facts, finished=finished),
         skipped_stages=skipped_stages(facts, finished=finished),
         steps=tuple(
             StepEffort(

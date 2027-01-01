@@ -453,7 +453,7 @@ def test_a_new_commit_of_a_failed_agent_sends_the_run_back_to_work(
     direct.runner.tick()
     with database.write() as conn:
         conn.execute("UPDATE run_commits SET checks_passed = 1, reviewed = 1")
-    assert run_stage(database, direct.run.id) == "checks"
+    assert run_stage(database, direct.run.id) == "work"
 
     workspace = execution.launched[1].workspace
     git(workspace, "commit", "--allow-empty", "-m", "fixed badly")

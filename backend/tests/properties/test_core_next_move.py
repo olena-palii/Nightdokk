@@ -273,7 +273,8 @@ def test_a_conflict_goes_back_by_itself_only_before_the_work_is_ready(facts: Mov
         assert facts.pull_request is not None
         assert facts.pull_request.has_conflict
         assert move.reason.commit == facts.commits.head
-        assert facts.run_state != Run.WAITING_INPUT or facts.pull_request.may_fix_conflict
+        is_ready = facts.run_state == Run.WAITING_INPUT or facts.commits == GREEN
+        assert facts.pull_request.may_fix_conflict or not is_ready
 
 
 @given(ON_GITHUB)
@@ -297,13 +298,16 @@ def test_work_goes_to_github_waits_there_and_is_shown() -> None:
 
 def test_a_conflict_waits_for_you_once_the_work_is_ready() -> None:
     conflict = replace(OPEN, has_conflict=True)
-    going = replace(ENDED, commits=GREEN, pull_request=conflict)
+    going = replace(ENDED, commits=UNCHECKED, pull_request=conflict)
     back = StartNewAgent(RequestProblem(HEAD, "conflict"), is_return=True)
     assert next_move(going) == back
+    going = replace(going, commits=GREEN)
+    assert next_move(going) == AskForApproval()
     ready = replace(going, run_state=Run.WAITING_INPUT)
     assert next_move(ready) == AskForApproval()
     pressed = replace(conflict, may_fix_conflict=True)
     assert next_move(replace(ready, pull_request=pressed)) == back
+    assert next_move(replace(ready, pull_request=pressed, returns=MAX_RETURNS)) == back
     assert next_move(replace(ready, commits=RED)) == StartNewAgent(
         ChecksFailed(HEAD), is_return=True
     )

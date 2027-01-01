@@ -91,8 +91,7 @@ class RequestChecks(RepeatedLooks[Published]):
         if judgement.verdict == Verdict.BROKEN and not published.was_rerun:
             self._repository.want_recheck(published, Judgement(verdict=Verdict.WAITING))
             return
-        is_new = published.judgement is None or not published.judgement.conflict
-        if judgement.conflict and (is_new or published.fixes_conflict):
+        if judgement.conflict:
             copy = ProjectCopy(published.folder, remote.url, published.base)
             self._remotes.copies.refresh(copy, is_stopped)
             self._repository.save_base_fetched(published.run_id)

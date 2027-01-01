@@ -102,6 +102,12 @@ class SqlitePullRequestRepository:
     def save_problem(self, run_id: UUID, commit: str, exc: RemoteError | VcsError) -> None:
         save_remote_problem(self._database, run_id, commit, exc)
 
+    def forget_conflict_fix(self, run_id: UUID) -> None:
+        with self._database.write() as conn:
+            conn.execute(
+                "UPDATE run_pull_requests SET conflict_fix = NULL WHERE run_id = ?", (str(run_id),)
+            )
+
     def request_of(self, run_id: UUID) -> SavedRequest | None:
         with self._database.connect() as conn:
             row = conn.execute(

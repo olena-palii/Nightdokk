@@ -700,3 +700,105 @@ def test_a_run_that_goes_back_is_running_as_soon_as_its_return_is_saved(
         world.later(minutes=5)
 
     assert world.run().state == State.RUNNING
+
+
+def _press_fix_conflict(world: World) -> None:
+    fix = f"/api/runs/{world.run().id}/conflict/fix"
+    assert world.client.post(fix, json={"commit": world.pushed()}).status_code == 200
+    world.settle()
+    assert world.run().state == State.RUNNING
+    assert world.shown().stage == "work"
+
+
+def test_an_agent_that_leaves_a_conflict_gives_the_run_back_after_one_round(world: World) -> None:
+    _ready(world)
+    _conflict(world, CheckOutcome.PASSED)
+    world.later(minutes=5)
+    for rounds in range(2, 9):
+        _press_fix_conflict(world)
+        world.work(None)
+        world.later(minutes=10)
+        assert (world.run().state, len(world.node.launched)) == (State.WAITING_INPUT, rounds)
+
+
+def test_rounds_count_again_after_every_commit_that_passed(world: World) -> None:
+    _ready(world)
+    for _ in range(3):
+        _conflict(world, CheckOutcome.PASSED)
+        world.later(minutes=5)
+        _press_fix_conflict(world)
+        for outcome in (CheckOutcome.FAILED, CheckOutcome.PASSED):
+            world.work("fix: more")
+            world.settle()
+            world.checks(outcome)
+            world.later(minutes=1)
+        assert world.run().state == State.WAITING_INPUT
+
+    world.checks(CheckOutcome.FAILED)
+    world.later(minutes=5)
+    assert (world.run().state, len(world.node.launched)) == (State.RUNNING, 8)
+
+
+def test_a_comment_that_a_new_agent_was_told_is_answered(world: World) -> None:
+    _ready(world)
+    world.github.write("owner", "First", "T1")
+    world.later(minutes=6)
+    world.github.write("owner", "Second", "T2")
+    world.later(minutes=1)
+    world.node.lines = ["forgotten"]
+    world.direct.service.consume_logs(world.direct.runs.step_sessions(world.run().id)[-1].id)
+    world.settle()
+    assert len(world.node.launched) == 3
+    assert "Second" in world.node.launched[-1].command[-1]
+    _answer(world, "One", "Two")
+    world.work("fix: both")
+    world.settle()
+    world.github.write("owner", "Third", "T3")
+    world.later(minutes=6)
+
+    assert [(each.comment, each.text) for each in world.github.answers] == [
+        ("C0", "One"),
+        ("C1", "Two"),
+    ]
+    assert "Third" in world.node.launched[-1].command[-1]
+
+
+def test_a_comment_that_was_deleted_or_refused_does_not_hold_the_others_up(world: World) -> None:
+    _ready(world)
+    for number in range(3):
+        world.github.write("owner", "Why?", f"T{number}")
+    world.later(minutes=6)
+    _answer(world, "One", "Two", "Three")
+    world.github.conversations.pop(0)
+    world.github.problem = RemoteProblem.REFUSED
+    refused = iter([True])
+    world.github.fails_before = lambda call: call == "answer" and next(refused, False)
+    world.work(None)
+    world.later(minutes=1)
+    world.later(minutes=1)
+    world.later(minutes=1)
+
+    assert sorted(each.comment for each in world.github.answers) == ["C1", "C2"]
+    assert all(each.resolved for each in world.github.conversations)
+
+
+def test_a_thread_whose_newest_comment_got_no_answer_stays_open(world: World) -> None:
+    _ready(world)
+    world.github.write("owner", "First", "T1")
+    world.later(minutes=6)
+    _answer(world, "Done")
+    world.github.fails_before = lambda call: call == "answer"
+    world.github.write("owner", "Second", "T1")
+    world.work("fix: one")
+    world.later(minutes=6)
+    first, second = re.findall(r"^\[(\d+)\]", world.node.launched[-1].command[-1], re.MULTILINE)
+    assert first != second
+    answers = world.node.launched[-1].artifacts / "comment-answers.json"
+    answers.write_text(json.dumps({first: "Done"}))
+    world.github.fails_before = lambda _: False
+    world.work("fix: two")
+    for _ in range(4):
+        world.later(minutes=1)
+
+    assert [each.text for each in world.github.answers] == ["Done", None]
+    assert not world.github.conversations[0].resolved

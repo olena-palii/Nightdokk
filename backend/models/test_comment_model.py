@@ -9,6 +9,7 @@ BROKEN_WITHOUT = {
     Protection.KNOWS_WHAT_WAS_SENT: "a comment went to the agent again",
     Protection.ANSWERS_AFTER_THE_WORK: "a comment was answered before the agent worked on it",
     Protection.LOOKS_AFTER_RESOLVING: "a comment gets no answer",
+    Protection.KEEPS_WHAT_IT_TOLD: "a comment gets no answer",
     Protection.TELLS_A_NEW_AGENT: "a comment was answered before the agent worked on it",
 }
 

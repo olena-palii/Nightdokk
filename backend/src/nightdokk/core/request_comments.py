@@ -114,6 +114,15 @@ def are_settled(found: Iterable[OpenComment], now: datetime) -> bool:
     return all(now - comment.at >= SETTLED_AFTER for comment in found)
 
 
+def can_be_answered(
+    conversations: Iterable[Conversation], comment: str, thread: str | None
+) -> bool:
+    return any(
+        any(said.id == comment for said in each.said) if thread is None else each.thread == thread
+        for each in conversations
+    )
+
+
 class AnswerStep(StrEnum):
     WRITE = "write"
     RESOLVE = "resolve"
@@ -131,10 +140,12 @@ def answer_step(
     )
     if thread is None or thread.thread is None or not has_text:
         return AnswerStep.DONE
-    has_newer = bool(_unanswered(thread, answered(conversations)))
+    handled = answered(conversations)
+    has_newer = bool(_unanswered(thread, handled))
     if thread.resolved:
         return AnswerStep.REOPEN if has_newer else AnswerStep.DONE
-    return AnswerStep.DONE if has_newer else AnswerStep.RESOLVE
+    is_last = comment == [said.id for said in thread.said if said.id in handled][-1]
+    return AnswerStep.RESOLVE if is_last and not has_newer else AnswerStep.DONE
 
 
 def answer_text(new: NewAnswer) -> str:
