@@ -8,6 +8,7 @@ The move carries these over as they are, so that a difference always means a mis
 | The folder is not flushed after the marker is renamed, nor when the first line creates the log | `SavedLog._announce`, `SavedLog.append` | done right in E8 |
 | If the server stops after the archive of a log has its name and before the log is deleted, both stay. Every later start logs "stays uncompressed", because an existing archive is never replaced. Nothing is lost, and the retention deletes both | `archive_stream` with `keep_existing`, called by `LogArchive.compress` | kept |
 | If removing a workspace is interrupted after its `.git` is damaged, the folder stays and every later try refuses it | `GitVcsAdapter.remove_workspace` | kept |
+| If a clone is stopped while it checks out its files, the folder stays without its mark `pushurl = DISABLED`, so removing the workspace refuses it. It holds no work of an agent yet | `GitVcsAdapter._clone` | kept |
 | The error says "failure must only be set when the run failed", but a cancelled run may have one too | `OrchestratorRun` | kept |
 | The Git remote `C:\repo` gives the host `c` | `remote_host` | kept |
 | A Git remote with a line break after `https:` gives the host `https` | `remote_host` | kept |

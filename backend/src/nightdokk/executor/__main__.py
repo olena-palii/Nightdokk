@@ -3,9 +3,7 @@ import os
 import shutil
 import signal
 import sys
-from collections.abc import Callable
 from pathlib import Path
-from threading import Thread
 from types import FrameType
 from typing import Any
 from uuid import UUID
@@ -15,6 +13,7 @@ from nightdokk.executor.file_answers import file_handlers
 from nightdokk.executor.folders import DataFolder, ProjectFolders
 from nightdokk.executor.git_answers import GitAnswers
 from nightdokk.executor.messages import ECHO, Echo, LineCount
+from nightdokk.executor.running_work import RunningWork
 
 
 def _echo(params: Echo, call: Call) -> LineCount:
@@ -24,10 +23,6 @@ def _echo(params: Echo, call: Call) -> LineCount:
                 return LineCount(lines=call.lines)
             call.send_line(line)
     return LineCount(lines=call.lines)
-
-
-def _in_thread(job: Callable[[], None]) -> None:
-    Thread(target=job, daemon=True).start()
 
 
 def _until_stdin_closes(_signal: int, _frame: FrameType | None) -> None:
@@ -47,7 +42,6 @@ def _handlers(data: DataFolder) -> tuple[Handler[Any, Any], ...]:
     git = shutil.which("git")
     if git is None:
         sys.exit("The executor stops: git binary not found on PATH")
-    data.create()
     return (
         Handler(ECHO, _echo),
         *GitAnswers(Path(git), data, ProjectFolders(data)).handlers,
@@ -59,20 +53,25 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m nightdokk.executor")
     parser.add_argument("--node", type=UUID, required=True)
     parser.add_argument("--data", type=Path, required=True)
+    parser.add_argument("--finish-seconds", type=float, default=10)
     arguments = parser.parse_args()
     node: UUID = arguments.node
-    handlers = _handlers(DataFolder(arguments.data.resolve()))
+    data = DataFolder(arguments.data.resolve())
+    handlers = _handlers(data)
     for number in (signal.SIGINT, signal.SIGHUP, signal.SIGTERM):
         signal.signal(number, _until_stdin_closes)
     requests, answers = _take_over_streams()
-    channel = Channel(answers, handlers, _in_thread)
-    try:
-        with open(requests, "rb") as lines:
+    work = RunningWork()
+    channel = Channel(answers, handlers, work.begin)
+    with data.held(), open(requests, "rb") as lines:
+        try:
             channel.serve(node, lines)
-    except ServerGoneError:
-        return
-    except BadMessageError as exc:
-        sys.exit(f"The executor stops: {exc}")
+        except ServerGoneError:
+            return
+        except BadMessageError as exc:
+            sys.exit(f"The executor stops: {exc}")
+        finally:
+            work.end(arguments.finish_seconds)
 
 
 if __name__ == "__main__":

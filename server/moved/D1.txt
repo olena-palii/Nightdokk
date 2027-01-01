@@ -10,6 +10,8 @@ backend/src/nightdokk/executor/folders.py | stays
 backend/src/nightdokk/executor/git_answers.py | stays
 backend/src/nightdokk/executor/handlers.py | stays
 backend/tests/executor_process.py | stays
+backend/src/nightdokk/executor/running_work.py | stays
+backend/tests/test_executor_end.py | stays
 backend/tests/test_executor_files.py | stays
 backend/tests/test_executor_git.py | stays
 backend/tests/test_safe_git.py | stays

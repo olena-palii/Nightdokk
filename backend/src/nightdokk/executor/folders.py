@@ -1,4 +1,7 @@
+import fcntl
 import shutil
+from collections.abc import Generator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from uuid import UUID
@@ -23,11 +26,16 @@ class DataFolder:
     def uploads(self) -> Path:
         return self.root / "uploads"
 
-    def create(self) -> None:
-        if self.uploads.exists():
-            shutil.rmtree(self.uploads)
-        for folder in (self.sessions, self.artifacts, self.uploads):
-            folder.mkdir(parents=True, exist_ok=True)
+    @contextmanager
+    def held(self) -> Generator[None]:
+        self.root.mkdir(parents=True, exist_ok=True)
+        with (self.root / "executor.lock").open("w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            if self.uploads.exists():
+                shutil.rmtree(self.uploads)
+            for folder in (self.sessions, self.artifacts, self.uploads):
+                folder.mkdir(exist_ok=True)
+            yield
 
     def workspace(self, place: Place) -> Path:
         owners = self.sessions if place.kind == "session" else self.sessions / "checks"
