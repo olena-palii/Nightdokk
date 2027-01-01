@@ -22,7 +22,9 @@ const states = (value: Run) => stageTrack(value).map((item) => item.state);
 
 describe('stageTrack', () => {
   it('shows every stage empty while queued, even when one will be skipped', () =>
-    expect(new Set(states(run({ status: { state: 'queued' }, stage: 'work', skippedStages: [] })))).toEqual(new Set(['not_started'])));
+    expect(new Set(states(run({ status: { state: 'queued' }, stage: 'work', skippedStages: ['review'] })))).toEqual(
+      new Set(['not_started']),
+    ));
 
   it('shows every stage empty while the plan is made, and starts the track once the work does', () => {
     const working = run({ status: { state: 'running' }, stage: 'work' });
