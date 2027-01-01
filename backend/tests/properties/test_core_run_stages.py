@@ -240,13 +240,19 @@ def test_a_log_cannot_close_the_check_log_marker(log: str) -> None:
     assert prompt.count("</check-log>") == 1
 
 
-@given(st.text(min_size=1), st.lists(st.text(min_size=1), max_size=6), st.text(min_size=1))
+@given(
+    st.text(min_size=1),
+    st.lists(st.text(min_size=1), max_size=6),
+    st.lists(st.text(min_size=1), min_size=1, max_size=2),
+    st.none() | st.sampled_from(COMMITS),
+)
 def test_a_new_agent_gets_the_task_every_earlier_reason_and_the_latest_in_full(
-    task: str, earlier: list[str], remark: str
+    task: str, earlier: list[str], remarks: list[str], known: str | None
 ) -> None:
-    prompt = new_agent_prompt(task, earlier, remark)
+    prompt = new_agent_prompt(task, known, earlier, remarks)
 
     assert prompt.startswith(task)
-    assert prompt.endswith(remark)
+    assert prompt.endswith("\n\n".join(remarks))
+    assert (f"already has the commits up to {known}:" in prompt) == (known is not None)
     assert all(f"- {reason}\n" in prompt for reason in earlier)
     assert ("Earlier the work came back" in prompt) == bool(earlier)

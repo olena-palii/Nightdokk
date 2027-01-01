@@ -71,6 +71,7 @@ class ContinueWork:
 class StartNewAgent:
     reason: ReturnReason
     is_return: bool
+    refused_since: MentionRefused | None = None
 
 
 @dataclass(frozen=True)
@@ -125,7 +126,7 @@ def _after_work(facts: MoveFacts, work: WorkFacts) -> Move:
     if isinstance(work.fetch, BranchFetchFailed):
         return Fail(BranchFetchFailedReason(step_id=facts.step_id, error=work.fetch.error))
     if work.lost_remark is not None and facts.profile_error is None:
-        return StartNewAgent(work.lost_remark, is_return=False)
+        return _replace_lost(work.lost_remark, work.fetch)
     if work.state != SessionState.COMPLETED:
         if facts.profile_error is not None:
             return Fail(ProfileUnreadableReason(error=facts.profile_error))
@@ -133,6 +134,15 @@ def _after_work(facts: MoveFacts, work: WorkFacts) -> Move:
     if isinstance(work.fetch, BranchFetchRefused):
         return _send_back(facts, work, MentionRefused(work.fetch.report))
     return _after_hand_over(facts, work)
+
+
+def _replace_lost(remark: ReturnReason, fetch: BranchFetch) -> Move:
+    if not isinstance(fetch, BranchFetchRefused):
+        return StartNewAgent(remark, is_return=False)
+    refused = MentionRefused(fetch.report)
+    if isinstance(remark, MentionRefused):
+        return StartNewAgent(refused, is_return=False)
+    return StartNewAgent(remark, is_return=False, refused_since=refused)
 
 
 def _after_hand_over(facts: MoveFacts, work: WorkFacts) -> Move:

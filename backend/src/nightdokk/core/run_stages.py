@@ -107,7 +107,18 @@ def mention_remark(report: str) -> str:
     )
 
 
-def new_agent_prompt(task: str, earlier: Sequence[str], remark: str) -> str:
+def _may_rewrite(known: CommitSha | None) -> str:
+    if known is None:
+        return "Nightdokk has none of its commits yet, so you may rewrite them if a remark asks."
+    return (
+        f"Nightdokk already has the commits up to {known}: never amend, rebase or reset those. "
+        "You may rewrite the commits after it if a remark asks for it."
+    )
+
+
+def new_agent_prompt(
+    task: str, known: CommitSha | None, earlier: Sequence[str], remarks: Sequence[str]
+) -> str:
     before = "".join(f"- {line}\n" for line in earlier)
     history = f"Earlier the work came back for these reasons:\n{before}\n" if before else ""
     return (
@@ -115,8 +126,9 @@ def new_agent_prompt(task: str, earlier: Sequence[str], remark: str) -> str:
         "Another agent already worked on this task, and its conversation is not available. You "
         "take over its work: its commits are on the current branch, and it may have left files "
         "it did not commit. Read `git log`, `git diff` and `git status` before you change "
-        "anything. What follows was written to that agent, so read its commits as your own."
-        f"\n\n{history}{remark}"
+        f"anything. {_may_rewrite(known)} What follows was written to that agent, so read its "
+        "commits as your own.\n\n"
+        f"{history}{'\n\n'.join(remarks)}"
     )
 
 

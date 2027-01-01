@@ -447,9 +447,11 @@ class OrchestratorRunner:
     ) -> OrchestratorRun:
         profile = read_profile(self._snapshots, run)
         returns = self._runs.list_returns(run.id)
-        earlier = returns if move.is_return else returns[:-1]
-        remark = self._remark(run, move.reason)
-        prompt = new_agent_prompt(profile.prompt, [in_one_line(each) for each in earlier], remark)
+        earlier = [in_one_line(each) for each in (returns if move.is_return else returns[:-1])]
+        reasons = [move.reason] + ([move.refused_since] if move.refused_since else [])
+        remarks = [self._remark(run, reason) for reason in reasons]
+        known = self._runs.run_facts(run.id).head
+        prompt = new_agent_prompt(profile.prompt, known, earlier, remarks)
         workspace = self._sessions.host.storage.workspace(previous)
         stage = partial(copy_artifacts, self._sessions.artifact_directory(previous.id))
 

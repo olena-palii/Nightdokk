@@ -9,6 +9,8 @@ BROKEN_WITHOUT = {
     Protection.FORGETS_THE_RESULT: "a return is counted that no finished round caused",
     Protection.LOOKS_AGAIN: "a fetch of the last round stopped the agent of this one",
     Protection.REPLACES_ONCE: "one return starts two new agents",
+    Protection.REPLACES_ONCE_EACH_TIME: "one return starts two new agents",
+    Protection.SENDS_THE_WORK_BACK: "a run waits for ever",
     Protection.REMEMBERS_THE_NEW_AGENT: "one return starts two new agents",
     Protection.COUNTS_NO_REPLACEMENT: "a return is counted that no finished round caused",
 }

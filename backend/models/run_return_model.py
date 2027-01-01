@@ -16,6 +16,8 @@ class Protection(StrEnum):
     LOOKS_AGAIN = "the fetch looks again whether the session is still over"
     REPLACES_ONCE = "a new agent starts only for the session that took the last return"
     REMEMBERS_THE_NEW_AGENT = "a return remembers that a new agent already took it over"
+    REPLACES_ONCE_EACH_TIME = "that holds for every return, not only for the first"
+    SENDS_THE_WORK_BACK = "a red verdict starts the next round"
     COUNTS_NO_REPLACEMENT = "a new agent in place of a lost one is no new return"
 
 
@@ -31,7 +33,7 @@ class State(NamedTuple):
     took_the_return: bool = False
     finished_rounds: int = 0
     returns: int = 0
-    new_agents: int = 0
+    new_agents_of_this_return: int = 0
     tick: str = "idle"
     fetcher: str = "idle"
     was_stopped_by_a_fetch: bool = False
@@ -45,6 +47,7 @@ class State(NamedTuple):
 class Step(NamedTuple):
     label: str
     state: State
+    comes_by_itself: bool = True
 
 
 @dataclass(frozen=True)
@@ -61,7 +64,7 @@ class Model:
         if s.tick == "idle" and s.run == "running":
             yield from self._decides(s)
             over = s._replace(run="cancelled", works=False, strays=0)
-            yield Step("you cancel the run, and its containers stop", over)
+            yield Step("you cancel the run, and its containers stop", over, comes_by_itself=False)
         yield from self._starts_a_round(s)
         yield from self._saves_the_round(s)
         yield from self._replaces(s)
@@ -70,7 +73,8 @@ class Model:
             calm = s._replace(tick="idle", fetcher="idle", strays=strays, restarts=s.restarts - 1)
             lost = s.session == "provisioning"
             session = "failed" if lost else s.session
-            yield Step("Nightdokk restarts", calm._replace(session=session))
+            restarted = calm._replace(session=session)
+            yield Step("Nightdokk restarts", restarted, comes_by_itself=False)
 
     def _agent(self, s: State) -> Iterator[Step]:
         if not s.works:
@@ -78,7 +82,7 @@ class Model:
         done = s._replace(works=False)
         finished = done._replace(session="completed", finished_rounds=s.finished_rounds + 1)
         yield Step("the agent finishes its round", finished)
-        if s.silences:
+        if s.silences and not s.took_the_return:
             silent = finished._replace(is_silent=True, silences=s.silences - 1)
             yield Step("it finishes, and its provider never reported a conversation", silent)
         yield Step("the agent fails", done._replace(session="failed"))
@@ -111,7 +115,8 @@ class Model:
         if not s.is_fetched:
             return
         if s.session == "failed":
-            may_replace = s.took_the_return or not self.has(Protection.REPLACES_ONCE)
+            later = s.returns > 1 and not self.has(Protection.REPLACES_ONCE_EACH_TIME)
+            may_replace = s.took_the_return or later or not self.has(Protection.REPLACES_ONCE)
             if s.is_lost and may_replace:
                 yield Step("the tick wants a new agent", s._replace(tick="replace"))
             else:
@@ -120,7 +125,7 @@ class Model:
             yield Step("the tick completes the run", s._replace(run="completed"))
         elif s.verdict == "red" and s.returns >= MAX_RETURNS:
             yield Step("the rounds are used up", s._replace(run="failed"))
-        elif s.verdict == "red":
+        elif s.verdict == "red" and self.has(Protection.SENDS_THE_WORK_BACK):
             yield Step("the tick sends the work back", s._replace(tick="count"))
 
     def _starts_a_round(self, s: State) -> Iterator[Step]:
@@ -130,7 +135,9 @@ class Model:
         if s.tick == "start" and s.is_silent:
             returns = s.returns + self.has(Protection.COUNTS_TOGETHER)
             forgets = not self.has(Protection.REMEMBERS_THE_NEW_AGENT)
-            taken = _with_a_new_agent(s)._replace(returns=returns, took_the_return=forgets)
+            taken = _with_a_new_agent(s)._replace(
+                returns=returns, took_the_return=forgets, new_agents_of_this_return=1
+            )
             yield Step("the new session is saved with the return", taken)
         elif s.tick == "start":
             strays = 0 if self.has(Protection.STOPS_OTHERS) else s.strays
@@ -152,6 +159,7 @@ class Model:
             strays=s.strays - 1,
             returns=s.returns + self.has(Protection.COUNTS_TOGETHER),
             took_the_return=True,
+            new_agents_of_this_return=0,
             is_fetched=s.is_fetched and not clean,
             verdict="none" if clean else s.verdict,
         )
@@ -181,7 +189,7 @@ def _with_a_new_agent(s: State) -> State:
         is_lost=False,
         is_silent=False,
         took_the_return=False,
-        new_agents=s.new_agents + 1,
+        new_agents_of_this_return=s.new_agents_of_this_return + 1,
         tick="start the new agent",
     )
 
@@ -197,7 +205,7 @@ def broken_guarantees(s: State) -> Iterator[str]:
         yield "a return is counted that no finished round caused"
     if s.was_stopped_by_a_fetch:
         yield "a fetch of the last round stopped the agent of this one"
-    if s.new_agents > s.returns:
+    if s.new_agents_of_this_return > 1:
         yield "one return starts two new agents"
     if s.run in OVER and (s.works or s.strays):
         yield "an agent works for a run that is over"
@@ -221,10 +229,10 @@ def explore(model: Model, start: State) -> Explored:
         broken |= found
         if found:
             continue
-        following = [step.state for step in model.steps(state)]
-        if not following:
+        steps = list(model.steps(state))
+        if not any(step.comes_by_itself for step in steps):
             broken.update(broken_at_the_end(state))
-        for state in following:
+        for state in (step.state for step in steps):
             if state not in seen:
                 seen.add(state)
                 waiting.append(state)

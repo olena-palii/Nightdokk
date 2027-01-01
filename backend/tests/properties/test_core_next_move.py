@@ -122,7 +122,8 @@ def test_work_goes_on_only_for_a_reason_and_within_the_limit(facts: MoveFacts) -
     assert facts.work is not None
     assert facts.profile_error is None
     if isinstance(move, StartNewAgent) and not move.is_return:
-        assert move.reason == facts.work.lost_remark
+        refused = MentionRefused(REFUSED.report) if facts.work.fetch == REFUSED else None
+        assert (move.reason, move.refused_since) == (facts.work.lost_remark, refused)
         return
     assert facts.work.state == SessionState.COMPLETED
     assert facts.returns < MAX_RETURNS
@@ -188,6 +189,9 @@ def test_a_new_agent_takes_over_a_lost_conversation_also_in_the_last_round() -> 
     last_round = replace(ENDED, work=lost, returns=MAX_RETURNS)
     assert next_move(last_round) == StartNewAgent(LOST, is_return=False)
     assert next_move(replace(last_round, work=replace(lost, fetch=None))) == Wait()
+    again = replace(lost, fetch=REFUSED, lost_remark=MentionRefused("an older report"))
+    newest = StartNewAgent(MentionRefused(REFUSED.report), is_return=False)
+    assert next_move(replace(last_round, work=again)) == newest
     assert isinstance(next_move(replace(last_round, profile_error="damaged")), Fail)
 
 
