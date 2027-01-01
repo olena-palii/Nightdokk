@@ -201,14 +201,17 @@ jobs:
         run: npm ci --prefix docs/architecture
 
       - name: Architecture rules
+        if: ${{ !cancelled() }}
         run: npm run check:architecture
 
       # jscpd and the TypeScript compiler come from the frontend's node_modules restored above,
       # and Python's parser from the backend's environment.
       - name: Duplicate code
+        if: ${{ !cancelled() }}
         run: npm run check:duplicates
 
       - name: Property test coverage
+        if: ${{ !cancelled() }}
         run: npm run check:property-tests
 
       # No test sleeps, retries, or is skipped without a reason, unless it is on the list that only shrinks.
@@ -334,8 +337,25 @@ jobs:
         working-directory: server
         run: npm ci
 
-      - name: Format, typecheck, ESLint, knip, dpdm
-        run: npm run check:server
+      - name: Format
+        if: ${{ !cancelled() }}
+        run: npm --prefix server run format:check
+
+      - name: Typecheck
+        if: ${{ !cancelled() }}
+        run: npm --prefix server run typecheck
+
+      - name: ESLint
+        if: ${{ !cancelled() }}
+        run: npm --prefix server run lint
+
+      - name: knip
+        if: ${{ !cancelled() }}
+        run: npm --prefix server run knip
+
+      - name: dpdm
+        if: ${{ !cancelled() }}
+        run: npm --prefix server run cycles
 
       # Also when a check above failed, so one run reports both.
       - name: Vitest
