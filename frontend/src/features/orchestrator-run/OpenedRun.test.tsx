@@ -213,6 +213,33 @@ describe('an opened run', () => {
     expect(row).toHaveTextContent('Cancelled');
   });
 
+  it('shows the cancelled run from the answer itself, also when nothing can be read after it', async () => {
+    await open(`#/agents/requests/${waiting.id}/overview`);
+    vi.spyOn(api, 'cancelRun').mockImplementation(() => {
+      vi.mocked(api.run).mockRejectedValue(new Error('offline'));
+      return Promise.resolve({ ...waiting, state: 'cancelled', approval: null, finished_at: '2026-12-05T12:00:00Z' } as Run);
+    });
+    await press('Cancel');
+    await press('Cancel run');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Run status' })).toHaveTextContent('Cancelled');
+  });
+
+  it('notices later that a failed run was cancelled', async () => {
+    change(broken.id, { finished_at: '2026-12-05T11:30:00Z' });
+    await open(`#/agents/requests/${broken.id}/overview`);
+    vi.spyOn(api, 'cancelRun').mockRejectedValue(new TypeError('Failed to fetch'));
+    await press('Cancel');
+    await press('Cancel run');
+    expect(screen.getByRole('alert')).toHaveTextContent('the run may already be cancelled');
+    change(broken.id, { state: 'cancelled' });
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Run status' })).toHaveTextContent('Cancelled');
+  });
+
   it('sends one approval, however often you press', async () => {
     const approve = vi.spyOn(api, 'approve').mockReturnValue(new Promise(() => undefined));
     await open(`#/agents/requests/${waiting.id}/overview`);
