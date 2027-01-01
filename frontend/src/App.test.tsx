@@ -987,12 +987,12 @@ describe('the product Settings page', () => {
     expect(await screen.findByRole('heading', { name: 'Agents' })).toBeVisible();
   });
 
-  it('lists the Inbox and Agents once in the menu', () => {
+  it('lists each page once in the menu', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
     for (const name of ['Pages', 'Main']) {
       const items = within(screen.getByRole('navigation', { name })).getAllByRole('button');
-      expect(items.map((item) => item.textContent)).toEqual(['Inbox', 'Agents']);
+      expect(items.map((item) => item.textContent)).toEqual(['Inbox', 'Agents', 'Sessions']);
     }
   });
 

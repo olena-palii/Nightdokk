@@ -72,10 +72,13 @@ function renderStream(frames: string[]) {
       ),
     );
   }
+  vi.useFakeTimers();
   render(createElement(EventList));
   act(() => {
     for (const data of frames) source.dispatchEvent(new MessageEvent('message', { data }));
+    vi.runAllTimers();
   });
+  vi.useRealTimers();
   const texts = (name: string) =>
     within(screen.getByRole('list', { name }))
       .queryAllByRole('listitem')
@@ -140,4 +143,17 @@ test.each([
   expect(stream.rejected).toEqual([problem]);
   expect(log).toHaveBeenCalledWith(`Live event rejected: ${problem}`, data);
   log.mockRestore();
+});
+
+test('reads the runs of all sessions, also when they fill more than one page', async () => {
+  const ids = Array.from({ length: 1_000 }, (_, index) => `run-${String(index)}`);
+  const fetched = vi.fn<(url: string) => Promise<Response>>((url) => {
+    const before = new URL(url, 'http://localhost').searchParams.get('before');
+    const from = before === null ? 0 : ids.indexOf(before) + 1;
+    return Promise.resolve(new Response(JSON.stringify(ids.slice(from, from + 500).map((id) => ({ id })))));
+  });
+  vi.stubGlobal('fetch', fetched);
+  const runs = await api.sessionRuns(new AbortController().signal);
+  expect(runs.map(({ id }) => id)).toEqual(ids);
+  expect(fetched).toHaveBeenCalledTimes(3);
 });
