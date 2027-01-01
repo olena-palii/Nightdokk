@@ -105,13 +105,15 @@ class _SuiteOfRun(BaseModel):
     run: Annotated[_JobOfRun | None, Field(alias="workflowRun")]
 
 
-def _is_same_job(name: str, other: str) -> bool:
-    (start, unfilled, _), (other_start, other_unfilled, _) = (
-        each.partition(_UNFILLED) for each in (name, other)
-    )
+def _is_expanded_to(name: str, other: str) -> bool:
+    start, unfilled, _ = name.partition(_UNFILLED)
     if unfilled:
-        return other_start.startswith(start)
-    return name.startswith(other_start) if other_unfilled else name == other
+        return bool(start) and other.startswith(start)
+    return other.startswith((f"{name} (", f"{name} / "))
+
+
+def _is_same_job(name: str, other: str) -> bool:
+    return name == other or _is_expanded_to(name, other) or _is_expanded_to(other, name)
 
 
 class _CheckRun(BaseModel):
@@ -124,6 +126,8 @@ class _CheckRun(BaseModel):
     steps: _Count | None
 
     def is_repeated_by(self, later: "_CheckRun") -> bool:
+        if self.conclusion == "SKIPPED":
+            return True
         passed = self._outcome() == CheckOutcome.PASSED
         return _is_same_job(self.name, later.name) and (passed or later.conclusion != "SKIPPED")
 
