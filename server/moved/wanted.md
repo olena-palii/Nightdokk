@@ -74,5 +74,5 @@ The length of a text is not a difference: an emoji counts as one character in bo
 
 - **Taking the same lock twice fails at once.** Python has an `RLock` for the branches and for the runs, and `fetch_once` takes the first one twice through `fetch`. In TypeScript the inner function does not take the lock.
 - **A session turn inside a log turn fails at once**, and so do two turns of one kind, because they could wait for each other for ever.
-- **Turns of a session are first come, first served.** In Python any waiting thread may get the turn next. Two exceptions stay as in Python: after a cancel is asked, all others that wait give up, and a stop lets a waiting report go first. For that the stop gives the turn back and waits again at the end of the line.
+- **Turns of a session are first come, first served.** In Python any waiting thread may get the turn next. Two exceptions stay as in Python: after a cancel is asked, all others that wait give up, and a stop lets a waiting report go first. For that the stop gives the turn back, waits until the reports have ended, and then joins the end of the line.
 - **Spawned work that fails is logged.** In Python the thread ends, and the error is only printed.

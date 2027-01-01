@@ -155,3 +155,35 @@ it('a stop that sleeps until a report has ended still gives up for a cancel and 
   await report.over;
   expect(await turns.turnOfAStop(A, (isFree) => isFree)).toBe(true);
 });
+
+it('a stop that has slept for one report sleeps again for the next', async () => {
+  const turns = new SessionTurns();
+  const order: string[] = [];
+  const first = reportThatWorksOnAfterACancel(turns, () => void order.push('first report'));
+  const stop = turns.turnOfAStop(A, () => order.push('stop'));
+  await vi.advanceTimersByTimeAsync(1);
+  const holder = held(turns, 'end');
+  first.free();
+  await vi.advanceTimersByTimeAsync(1);
+  const second = turns.turnOfAReport(A, () => order.push('second report'));
+  holder.free();
+  await Promise.all([stop, second]);
+  expect(order).toEqual(['first report', 'second report', 'stop']);
+});
+
+it.each([
+  ['change', false],
+  ['end', true],
+] as const)('a stop that sleeps for a report outlasts a turn to %s: %s', async (turn, waits) => {
+  const turns = new SessionTurns();
+  const report = reportThatWorksOnAfterACancel(turns);
+  const stop = turns.turnOfAStop(A, () => 'stopped').catch((error: unknown) => error);
+  await vi.advanceTimersByTimeAsync(1);
+  const holder = held(turns, turn);
+  await vi.advanceTimersByTimeAsync(MINUTE);
+  holder.free();
+  report.free();
+  await Promise.all([holder.over, report.over]);
+  if (waits) expect(await stop).toBe('stopped');
+  else expect(await stop).toBeInstanceOf(NodeUnavailableError);
+});
