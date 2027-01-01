@@ -1,5 +1,4 @@
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ValidationError
@@ -11,8 +10,8 @@ from nightdokk.core.connection import ConnectionLostEvent
 from nightdokk.core.models import LimitWindowKind, StopKind
 from nightdokk.core.ports import (
     CompletedEvent,
+    ConversationLostEvent,
     ErrorEvent,
-    LockedPath,
     ProviderEvent,
     RateLimitEvent,
     RetryEvent,
@@ -62,7 +61,8 @@ _NOTICES = frozenset(
     }
 )
 _SIGNED_OUT = ("Failed to authenticate", "Not logged in")
-_TOO_MANY_REQUESTS = 429
+_OVERLOADED = (429, 529)
+_OVERLOADED_MESSAGE = "529 Overloaded"
 _NO_CONNECTION = "connection_failed"
 _CONVERSATION_GONE = "resume_target_not_found"
 _GONE_MESSAGE = (
@@ -177,9 +177,13 @@ def _results_closed(message: _Message | str | None) -> tuple[ProviderEvent, ...]
     return (ToolResultEvent(closed),) if closed else ()
 
 
+def _is_overload(status: int | None, text: str) -> bool:
+    return status in _OVERLOADED or (status is None and _OVERLOADED_MESSAGE in text)
+
+
 def _error_event(result: _Line) -> ProviderEvent:
     if result.startup_failure_reason == _CONVERSATION_GONE:
-        return ErrorEvent(_GONE_MESSAGE)
+        return ConversationLostEvent(_GONE_MESSAGE)
     message = "\n".join(result.errors or ()) or result.result or result.subtype
     if result.subtype == "error_max_budget_usd":
         return StopEvent(StopKind.COST_LIMIT, message or "Claude reached its cost limit")
@@ -191,8 +195,8 @@ def _error_event(result: _Line) -> ProviderEvent:
         return RetryEvent("turn_limit", text)
     if status is None and result.api_error == _NO_CONNECTION:
         return ConnectionLostEvent(text)
-    if status == _TOO_MANY_REQUESTS:
-        return RateLimitEvent(None)
+    if _is_overload(status, text):
+        return RateLimitEvent(None, overloaded=True)
     if status is not None and 500 <= status < 600:
         return RetryEvent("transient", text)
     return ErrorEvent(text)
@@ -285,12 +289,6 @@ class ClaudeProvider:
 
     def parse_stream_line(self, line: str) -> tuple[ProviderEvent, ...]:
         return parse_line(line, _Line, _events)
-
-    def locked_paths(self) -> tuple[LockedPath, ...]:
-        return ()
-
-    def workspace_problem(self, workspace: Path) -> str | None:
-        return None
 
     def limit_question(self) -> LimitQuestion:
         return claude_limit_question(self._binary)

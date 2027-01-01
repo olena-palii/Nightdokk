@@ -31,38 +31,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/inbox': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations['list_inbox_api_inbox_get'];
-    put?: never;
-    post: operations['capture_to_inbox_api_inbox_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/inbox/{item_id}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post?: never;
-    delete: operations['dismiss_inbox_item_api_inbox__item_id__delete'];
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   '/api/issues/{issue_id}/decision': {
     parameters: {
       query?: never;
@@ -759,10 +727,9 @@ export interface components {
       status: string;
       version: string;
     };
-    InboxItem: {
-      created_at: string;
-      id: string;
-      text: string;
+    HeldReason: {
+      hold: components['schemas']['QueueHold'];
+      kind: 'held';
     };
     InputRequestedPayload: {
       prompt: string;
@@ -831,9 +798,6 @@ export interface components {
       hosts: components['schemas']['BlockedHost'][];
       more_hosts: number;
     };
-    NewInboxItem: {
-      text: string;
-    };
     NewIssue: {
       details?: string;
       priority: 'P0' | 'P1' | 'P2' | 'P3' | 'P4';
@@ -868,6 +832,11 @@ export interface components {
       run_id: string;
       step_id: string;
     };
+    OverloadedReason: {
+      kind: 'overloaded';
+      provider: string;
+      resume_at: string;
+    };
     PausedLimitInfo: {
       resume_at: string;
     };
@@ -900,18 +869,20 @@ export interface components {
       works: boolean | null;
     };
     QueueHold: {
-      kind: 'disk_full' | 'disk_unchecked' | 'image_missing' | 'image_unchecked' | 'usage_limit' | 'signed_out';
+      kind: 'disk_full' | 'disk_unchecked' | 'image_missing' | 'image_unchecked' | 'usage_limit' | 'signed_out' | 'overloaded';
       message: string;
       provider: string | null;
       until: string | null;
     };
     Recovery: {
       continued: boolean;
+      conversation_lost: boolean;
       failed_resumes: number;
       limit_reset: string | null;
       lost_connections: number;
       next_limit_try: string | null;
       outside_stops: number;
+      overloads: number;
       problem: components['schemas']['ResumeProblem'] | null;
       retries: number;
     };
@@ -932,7 +903,7 @@ export interface components {
     };
     ResumeProblem: {
       error: string;
-      kind: 'node_unavailable' | 'no_connection' | 'signed_out' | 'retrying';
+      kind: 'node_unavailable' | 'no_connection' | 'signed_out' | 'overloaded' | 'retrying';
     };
     RetriesExhaustedReason: {
       kind: 'retries_exhausted';
@@ -1032,6 +1003,7 @@ export interface components {
             | components['schemas']['NodeUnavailableReason']
             | components['schemas']['NoConnectionReason']
             | components['schemas']['SignedOutReason']
+            | components['schemas']['OverloadedReason']
             | components['schemas']['RetryingReason']
           )
         | null;
@@ -1153,10 +1125,12 @@ export interface components {
             | components['schemas']['RoundsExhaustedReason']
             | components['schemas']['ProfileUnreadableReason']
             | components['schemas']['CancellingReason']
+            | components['schemas']['HeldReason']
             | components['schemas']['UsageLimitReason']
             | components['schemas']['NodeUnavailableReason']
             | components['schemas']['NoConnectionReason']
             | components['schemas']['SignedOutReason']
+            | components['schemas']['OverloadedReason']
             | components['schemas']['RetryingReason']
           )
         | null;
@@ -1230,85 +1204,6 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['HealthResponse'];
-        };
-      };
-    };
-  };
-  list_inbox_api_inbox_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['InboxItem'][];
-        };
-      };
-    };
-  };
-  capture_to_inbox_api_inbox_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['NewInboxItem'];
-      };
-    };
-    responses: {
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['InboxItem'];
-        };
-      };
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  dismiss_inbox_item_api_inbox__item_id__delete: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        item_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['InboxItem'];
-        };
-      };
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
         };
       };
     };

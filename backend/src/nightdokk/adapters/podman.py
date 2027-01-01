@@ -8,6 +8,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
+from nightdokk.adapters.agent_files import AgentFilesPort, EmptyFolder
+from nightdokk.adapters.agent_files.by_provider import AGENT_FILES
 from nightdokk.adapters.disk_space import check_free_space
 from nightdokk.adapters.podman_commands import (
     ANSWER_SECONDS,
@@ -24,7 +26,7 @@ from nightdokk.adapters.podman_egress import (
     proxy_variables,
 )
 from nightdokk.core.models import BlockedHost, NetworkBlockedPayload
-from nightdokk.core.ports import ContainerInfo, ContainerSpec, EmptyFolder
+from nightdokk.core.ports import ContainerInfo, ContainerSpec
 from nightdokk.core.provider_limits import LimitReading, LimitRequest
 
 SESSION_LABEL = "nightdokk.session_id"
@@ -34,11 +36,6 @@ PROXY_STOP_SECONDS = 5
 MIN_SESSION_MEMORY_MB = 512
 _ANSWER_TO_LIMITS_SECONDS = 30
 _AS_AGENT = "--userns=keep-id:uid=1000,gid=1000"
-_PROVIDER_STATE_MOUNTS: dict[str, tuple[str, str]] = {
-    "claude": ("nightdokk-claude-state", "/home/agent/.claude"),
-    "codex": ("nightdokk-codex-state", "/home/agent/.codex"),
-    "antigravity": ("nightdokk-antigravity-state", "/home/agent/.gemini"),
-}
 
 CONTAINER_ENVIRONMENT = frozenset(
     {"HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "http_proxy", "no_proxy", "DISPLAY"}
@@ -131,16 +128,18 @@ def _summary(network: str, last_line: str) -> NetworkBlockedPayload | None:
     return NetworkBlockedPayload(hosts=tuple(summary.refused), more_hosts=summary.more_hosts)
 
 
-def _locked_paths(spec: ContainerSpec, directory: Path) -> tuple[str, ...]:
+def _locked_paths(spec: ContainerSpec, directory: Path, *, relabel: bool) -> tuple[str, ...]:
     options: list[str] = []
-    for index, locked in enumerate(spec.locked):
+    files = _agent_files(spec.provider)
+    for index, locked in enumerate(files.locked_paths() if files is not None else ()):
         source = directory / f"{index}-{locked.path.name}"
         if isinstance(locked, EmptyFolder):
             source.mkdir(parents=True)
         else:
             directory.mkdir(parents=True, exist_ok=True)
             source.write_text(locked.content, encoding="utf-8")
-        options.extend(("--mount", f"type=bind,src={source},dst={locked.path},ro"))
+        mount = f"type=bind,src={source},dst={locked.path},ro"
+        options.extend(("--mount", f"{mount},relabel=private" if relabel else mount))
     return tuple(options)
 
 
@@ -188,9 +187,15 @@ class PodmanLimits:
 _ASKING_LIMITS = PodmanLimits(pids_limit=256, cpus=1, memory_mb=1024)
 
 
+def _agent_files(provider: str | None) -> AgentFilesPort | None:
+    return None if provider is None else AGENT_FILES.get(provider)
+
+
 def _state_mount(provider: str | None) -> tuple[str, ...]:
-    mount = None if provider is None else _PROVIDER_STATE_MOUNTS.get(provider)
-    return () if mount is None else ("--mount", f"type=volume,src={mount[0]},dst={mount[1]}")
+    files = _agent_files(provider)
+    if files is None:
+        return ()
+    return ("--mount", f"type=volume,src={files.state.name},dst={files.state.folder}")
 
 
 class LocalPodmanNode:
@@ -208,6 +213,10 @@ class LocalPodmanNode:
         self._limits = limits
         self._commands = commands
         self._egress = EgressNetworks(self._cli, self._instance_label)
+
+    def workspace_problem(self, provider: str, workspace: Path) -> str | None:
+        files = _agent_files(provider)
+        return None if files is None else files.workspace_problem(workspace)
 
     def start_container(self, spec: ContainerSpec) -> str:
         self.check_disk_space_bytes(spec.workspace)
@@ -244,7 +253,11 @@ class LocalPodmanNode:
                 "--label",
                 f"{EGRESS_LABEL}={network}",
                 *self._mounts(spec, workspace, artifacts),
-                *_locked_paths(spec, workspace.parent / "launch-files" / network),
+                *_locked_paths(
+                    spec,
+                    workspace.parent / "launch-files" / network,
+                    relabel=self._commands.selinux,
+                ),
                 "--",
                 spec.image,
                 *command,
@@ -288,11 +301,12 @@ class LocalPodmanNode:
         return found
 
     def _mounts(self, spec: ContainerSpec, workspace: Path, artifacts: Path) -> tuple[str, ...]:
+        suffix = ":Z" if self._commands.selinux else ""
         return (
             "--volume",
-            f"{workspace}:/workspace",
+            f"{workspace}:/workspace{suffix}",
             "--volume",
-            f"{artifacts}:/artifacts",
+            f"{artifacts}:/artifacts{suffix}",
             *_state_mount(spec.provider),
         )
 

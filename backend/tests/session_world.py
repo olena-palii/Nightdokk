@@ -83,6 +83,9 @@ class TurnPodman:
     def has_image(self, image: str) -> bool | None:
         return None if self._is_gone() else True
 
+    def workspace_problem(self, provider: str, workspace: Path) -> str | None:
+        return None
+
     def start_container(self, spec: ContainerSpec) -> str:
         self._call("create")
         self._created += 1

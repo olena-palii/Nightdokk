@@ -10,6 +10,12 @@ describe('PrototypeApp', () => {
     window.location.hash = '';
   });
 
+  it('leads an old link to the Inbox to the start page', () => {
+    window.location.hash = '#/inbox';
+    render(<PrototypeApp />);
+    expect(window.location.hash).toBe('#/home');
+  });
+
   it('opens a board plan at once on the Plan tab and returns to the board', async () => {
     window.location.hash = '#/boards/brd-1';
     render(<PrototypeApp />);
@@ -375,10 +381,10 @@ describe('PrototypeApp', () => {
     render(<PrototypeApp />);
 
     const boardsNav = screen.getByRole('button', { name: 'Boards' });
-    expect(boardsNav).toHaveTextContent('10');
+    expect(boardsNav).toHaveTextContent('11');
     fireEvent.click(boardsNav);
 
-    expect(screen.getByRole('tab', { name: 'Prototype Refactor' })).toHaveTextContent('1');
+    expect(screen.getByRole('tab', { name: 'Prototype Refactor' })).toHaveTextContent('2');
     const releaseTab = screen.getByRole('tab', { name: 'Release v0.2' });
     expect(releaseTab).toHaveTextContent('1');
     expect(screen.getByRole('tab', { name: 'Statement Importer' })).toHaveTextContent('4');
@@ -386,7 +392,7 @@ describe('PrototypeApp', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Open Nightdokk lead' }));
     expect(screen.getByRole('tab', { name: 'Release v0.2' })).not.toHaveTextContent('1');
-    expect(screen.getByRole('button', { name: 'Boards' })).toHaveTextContent('9');
+    expect(screen.getByRole('button', { name: 'Boards' })).toHaveTextContent('10');
 
     fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Prevention' }));
@@ -471,10 +477,10 @@ describe('PrototypeApp', () => {
     expect(statusOf('run-118')).toHaveTextContent('Cancelled');
   });
 
-  it('starts on Requests when something waits for you', () => {
+  it('starts on Home', () => {
     window.location.hash = '';
     render(<PrototypeApp />);
-    expect(screen.getByRole('tab', { name: /^Requests/, selected: true })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible();
   });
 
   it('shows the same numbers in the mast, on Agents in the sidebar and on the tabs', () => {

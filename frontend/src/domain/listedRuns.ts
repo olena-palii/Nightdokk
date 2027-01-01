@@ -8,6 +8,7 @@ import {
   type ListedReason,
   type ListedRun,
   type ListedState,
+  type QueueProblem,
   type RunStageId,
 } from './orchestratorRuns';
 import { OWNER_MOVE_LABELS } from './ownerMove';
@@ -101,12 +102,30 @@ function waitingStatus({ question }: ListedRun): ListedStatus {
   return { lead: OWNER_MOVE_LABELS.review, text: READY_LABEL };
 }
 
+function overloadedStatus(resumeAt: Date): ListedStatus {
+  const lead = resumeAt.getTime() > Date.now() ? `Next try after ${formatMoment(resumeAt)}` : null;
+  return { lead, text: 'The AI is overloaded. Continues by itself' };
+}
+
 export function pausedStatus({ reason }: Pick<ListedRun, 'reason'>): ListedStatus {
+  if (reason?.kind === 'overloaded') return overloadedStatus(new Date(reason.resume_at));
   if (reason?.kind !== 'usage_limit' && reason?.kind !== 'retrying') return { lead: null, text: STATE_LABEL.paused_limit };
   return {
     lead: `Resumes ${formatMoment(new Date(reason.resume_at))}`,
     text: reason.kind === 'retrying' ? `Will try again: ${reason.error}` : 'Waits for a usage limit to reset',
   };
+}
+
+const QUEUE_TEXTS: Partial<Record<QueueProblem, string>> = {
+  usage_limit: 'Waits for a usage limit to reset',
+  overloaded: 'The AI is overloaded. Starts by itself',
+};
+
+function queuedStatus({ reason }: ListedRun): ListedStatus {
+  if (reason?.kind !== 'held') return { lead: null, text: 'Waits for a free place' };
+  const { kind, message, until } = reason.hold;
+  if (until !== null) return { lead: `Starts after ${formatMoment(new Date(until))}`, text: QUEUE_TEXTS[kind] ?? message };
+  return { lead: null, text: kind === 'usage_limit' ? 'Paused runs continue first' : message };
 }
 
 const stateOnly = ({ state }: ListedRun): ListedStatus => ({ lead: null, text: STATE_LABEL[state] });
@@ -117,7 +136,7 @@ const workingStatus = (run: ListedRun): ListedStatus => ({
 });
 
 const STATUS_OF: Record<ListedState, (run: ListedRun) => ListedStatus> = {
-  queued: () => ({ lead: null, text: 'Waits for a free place' }),
+  queued: queuedStatus,
   provisioning: workingStatus,
   running: workingStatus,
   waiting_input: waitingStatus,
@@ -153,7 +172,9 @@ function stoppedText({ steps, reason }: { steps: readonly RunStep[]; reason: Lis
 export function listedTrouble(run: ListedRun, steps: readonly RunStep[]): RunTrouble | null {
   if (run.state === 'failed') return { tone: 'danger', text: stoppedText({ steps, reason: run.reason }) };
   const { lead, text } = listedStatus(run);
-  if (shownState(run) === 'paused_limit') return { tone: 'quiet', text: lead === null ? text : `${text}. ${lead}` };
+  if (shownState(run) === 'paused_limit' || (run.state === 'queued' && run.reason?.kind === 'held')) {
+    return { tone: 'quiet', text: lead === null ? text : `${text}. ${lead}` };
+  }
   return run.state === 'waiting_input' && !isReadyForYou(run) ? { tone: 'attention', text } : null;
 }
 

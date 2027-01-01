@@ -24,7 +24,7 @@ async function expectNoSidewaysScrollInEveryTheme(page: Page, log: Locator) {
 }
 
 async function openManager(page: Page) {
-  await page.goto('/prototype.html#/inbox');
+  await page.goto('/prototype.html#/projects');
   await page.getByRole('button', { name: /^Open .*manager/i }).click();
   return page.getByRole('dialog').getByRole('log');
 }

@@ -1,11 +1,12 @@
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
 from nightdokk.core.connection import ConnectionLostEvent, ReconnectingEvent
 from nightdokk.core.models import LimitWindow, Recovery, ResumeProblem, Session
 from nightdokk.core.ports import (
     CompletedEvent,
+    ConversationLostEvent,
     ProviderEvent,
     RateLimitEvent,
     RetryEvent,
@@ -13,7 +14,7 @@ from nightdokk.core.ports import (
     ToolResultEvent,
     WarningEvent,
 )
-from nightdokk.core.provider_limits import LimitRepositoryPort
+from nightdokk.core.provider_limits import LimitRepositoryPort, is_used_up
 
 MAX_RETRIES = 3
 RETRY_DELAY = timedelta(seconds=10)
@@ -23,10 +24,12 @@ RESUME_DELAY = timedelta(minutes=1)
 RESUME_GROWTH = 2
 MAX_CONNECTION_DELAY = timedelta(minutes=15)
 NODE_CHECK_DELAY = timedelta(seconds=30)
+OVERLOADED = "The provider is overloaded"
 UNFINISHED = "The agent stopped before it finished its answer"
 STOPPED_FROM_OUTSIDE = (130, 137, 143)
 UNKNOWN_RESET = timedelta(hours=1)
 RESET_MARGIN = timedelta(minutes=1)
+OVERLOAD_DELAYS = (timedelta(minutes=2), timedelta(minutes=5), timedelta(minutes=15))
 
 
 @dataclass(frozen=True)
@@ -97,11 +100,24 @@ def _used_up_until(limits: LimitRepositoryPort, provider: str, now: datetime) ->
         window.resets_at
         for window in limits.list_limits()
         if window.provider == provider
-        and window.remaining_pct == 0.0
+        and is_used_up(window, now)
         and window.resets_at is not None
         and window.resets_at > now
     ]
     return max(known, default=None)
+
+
+def with_known_limits(
+    limits: LimitRepositoryPort, provider: str, events: Sequence[ProviderEvent], now: datetime
+) -> list[ProviderEvent]:
+    return [
+        replace(event, overloaded=False)
+        if isinstance(event, RateLimitEvent)
+        and event.overloaded
+        and _used_up_until(limits, provider, now) is not None
+        else event
+        for event in events
+    ]
 
 
 def _known_reset(
@@ -133,10 +149,27 @@ def hold_for_limit(
     if reset is not None and tried is not None and reset <= tried:
         return Fail(f"The usage limit was reached again without progress after {tried.isoformat()}")
     if reset is not None and (next_try is None or reset > next_try):
-        waiting = recovery.validated_copy(limit_reset=reset, next_limit_try=None)
+        waiting = recovery.validated_copy(limit_reset=reset, next_limit_try=None, overloads=0)
         return Hold(reset + RESET_MARGIN, waiting)
-    next_try = now + UNKNOWN_RESET
-    return Hold(next_try, recovery.validated_copy(next_limit_try=next_try))
+    overloads = recovery.overloads + 1 if event.overloaded else 0
+    problem = ResumeProblem(kind="overloaded", error=OVERLOADED) if overloads else None
+    next_try = now + _delay_of_a_try(overloads)
+    return Hold(
+        next_try,
+        recovery.validated_copy(next_limit_try=next_try, overloads=overloads, problem=problem),
+    )
+
+
+def _delay_of_a_try(overloads: int) -> timedelta:
+    if not overloads:
+        return UNKNOWN_RESET
+    return OVERLOAD_DELAYS[min(overloads, len(OVERLOAD_DELAYS)) - 1]
+
+
+def refused_without_reset_at(recovery: Recovery) -> datetime | None:
+    if recovery.next_limit_try is None:
+        return None
+    return recovery.next_limit_try - _delay_of_a_try(recovery.overloads)
 
 
 def hold_for_learned_reset(
@@ -148,7 +181,9 @@ def hold_for_learned_reset(
     reset = _used_up_until(limits, session.provider, now)
     if reset is None:
         return None
-    waiting = recovery.validated_copy(limit_reset=reset, next_limit_try=None, problem=None)
+    waiting = recovery.validated_copy(
+        limit_reset=reset, next_limit_try=None, overloads=0, problem=None
+    )
     return Hold(reset + RESET_MARGIN, waiting)
 
 
@@ -211,9 +246,12 @@ def hold_for_event(
 
 def progressed(session: Session, event: ProviderEvent) -> Session:
     recovery = session.recovery
+    if isinstance(event, ConversationLostEvent):
+        lost = recovery.validated_copy(conversation_lost=True)
+        return session.validated_copy(recovery=lost)
     if not isinstance(event, (ToolCallEvent, ToolResultEvent, CompletedEvent)):
         return session
     fresh = recovery.validated_copy(
-        retries=0, limit_reset=None, next_limit_try=None, lost_connections=0
+        retries=0, limit_reset=None, next_limit_try=None, overloads=0, lost_connections=0
     )
     return session if fresh == recovery else session.validated_copy(recovery=fresh)

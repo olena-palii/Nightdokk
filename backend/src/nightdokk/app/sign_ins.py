@@ -4,12 +4,26 @@ from threading import Lock
 from uuid import UUID
 
 from nightdokk.app.session_host import SessionHost
-from nightdokk.core.models import Session
+from nightdokk.core.connection import StartRefusedError
+from nightdokk.core.models import ResumeProblem, Session
 from nightdokk.core.ports import ProviderEvent
 from nightdokk.core.queue_holds import QueueHold
 from nightdokk.core.sign_ins import SignIn, SignInRepositoryPort, StartAnswer, shown_sign_in
+from nightdokk.core.start_pace import shows_overload, shows_work
 
 _logger = logging.getLogger(__name__)
+_SIGNED_OUT = ResumeProblem(kind="signed_out", error="The provider is signed out")
+_OVERLOADED = ResumeProblem(kind="overloaded", error="The provider is overloaded")
+
+
+def _problem_of(answer: StartAnswer) -> ResumeProblem | None:
+    match answer:
+        case StartAnswer.MAY_START:
+            return None
+        case StartAnswer.AFTER_AN_OVERLOAD:
+            return _OVERLOADED
+        case StartAnswer.NEEDS_SIGN_IN | StartAnswer.AFTER_THE_TRY:
+            return _SIGNED_OUT
 
 
 class SignIns:
@@ -36,6 +50,9 @@ class SignIns:
     def may_start(self, provider: str, session_id: UUID | None) -> bool:
         return self._answer(provider, session_id) == StartAnswer.MAY_START
 
+    def resume_hold(self, session: Session) -> ResumeProblem | None:
+        return _problem_of(self._answer(session.provider, session.id))
+
     def queue_hold(self, provider: str, session_id: UUID | None) -> QueueHold | None:
         match self._answer(provider, session_id):
             case StartAnswer.MAY_START:
@@ -44,20 +61,35 @@ class SignIns:
                 message = f"Signed out of {provider}. Sign in: npm run auth:{provider}"
             case StartAnswer.AFTER_THE_TRY:
                 message = f"After a sign-in to {provider}, one run tries it before the others start"
+            case StartAnswer.AFTER_AN_OVERLOAD:
+                message = f"After an overload of {provider}, fewer runs start at once"
+                until = self._sign_ins.get_pace(provider).pause_ends(self._host.clock.now())
+                return QueueHold(kind="overloaded", provider=provider, message=message, until=until)
         return QueueHold(kind="signed_out", provider=provider, message=message)
 
     def _answer(self, provider: str, session_id: UUID | None) -> StartAnswer:
         return self._sign_ins.answer_start(provider, session_id, self._host.clock.now)
 
-    def note_start(self, session: Session) -> None:
+    def note_start(self, session: Session, *, is_held: bool = False) -> None:
         with self._reading:
             self._save_mark(session.provider)
-        self._sign_ins.note_start(session.id, session.provider)
+        if not is_held:
+            self._sign_ins.note_start(session.id, session.provider)
+            return
+        now = self._host.clock.now
+        answer = self._sign_ins.note_held_start(session.id, session.provider, now)
+        problem = _problem_of(answer)
+        if problem is not None:
+            raise StartRefusedError(problem)
 
     def note_output(self, session: Session, events: Sequence[ProviderEvent]) -> None:
         works = shown_sign_in(events)
         if works is not None:
             self._sign_ins.note_shown(session.id, session.provider, works)
+        if shows_work(events):
+            self._sign_ins.note_work(session.id, session.provider)
+        elif shows_overload(events):
+            self._sign_ins.note_overload(session.id, session.provider, self._host.clock.now())
 
     def read_marks(self) -> None:
         for provider in self._providers:

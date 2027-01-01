@@ -4,7 +4,6 @@ import type {
   Board,
   BoardTask,
   ExperimentRecord,
-  InboxItem,
   Note,
   PrototypeProject,
   ProviderLimit,
@@ -24,6 +23,7 @@ import { MANAGER_TASKS } from "./managerTasks";
 import { RELEASE_STORY, RELEASE_TASKS } from "./releaseTasks";
 import { PAST_RUNS } from "./pastRuns";
 import { withAgentSessions } from "./agentSessions";
+import { FINISHED_TASKS } from "./homeRuns";
 
 export const VAULT_NAME = "Nightdokk-Vault";
 
@@ -79,11 +79,6 @@ export const INITIAL_LIMITS: ProviderLimit[] = [
 ];
 
 export const INITIAL_RUNS: Run[] = withAgentSessions([...ORCHESTRATOR_RUNS, ...JOB_RUNS, ...CREATED_RUNS, ...PLANNING_RUNS, ...CONFLICT_RUNS, ...LIMIT_RUNS, ...EXTERNAL_SESSIONS, ...PAST_RUNS]).map(withSeededVerdict);
-
-export const INITIAL_INBOX: InboxItem[] = [
-  { id: "inb-1", text: "Add keyboard shortcut (Cmd+K) for quick feature-flag toggle in dev mode", projectId: "nightdokk", createdMinAgo: 25 },
-  { id: "inb-2", text: "Check if GrandCapital gallery needs a 375px mobile width preset", projectId: "grand-capital", createdMinAgo: 90 },
-];
 
 export const INITIAL_BOARDS: Board[] = [
   { id: "brd-1", key: "ND-3", projectId: "nightdokk", name: "Prototype Refactor" },
@@ -191,6 +186,7 @@ export const INITIAL_TASKS: BoardTask[] = [
   }),
   ...RELEASE_TASKS,
   ...CSV_PARSER_TASKS,
+  ...FINISHED_TASKS,
   ...SMALL_TASKS,
 ];
 

@@ -13,10 +13,15 @@ export const SKIPPED_STAGE_NOTES: Partial<Record<RunStageId, string>> = {
 export type ListedState =
   'queued' | 'provisioning' | 'running' | 'waiting_input' | 'paused_limit' | 'paused_user' | 'completed' | 'failed' | 'cancelled';
 
+export type QueueProblem =
+  'disk_full' | 'disk_unchecked' | 'image_missing' | 'image_unchecked' | 'usage_limit' | 'signed_out' | 'overloaded';
+
 export type ListedReason =
+  | { kind: 'held'; hold: { kind: QueueProblem; message: string; until: string | null } }
   | { kind: 'usage_limit'; resume_at: string }
   | { kind: 'node_unavailable' | 'no_connection' | 'cancelling' }
   | { kind: 'signed_out'; provider: string }
+  | { kind: 'overloaded'; provider: string; resume_at: string }
   | { kind: 'retrying'; resume_at: string; error: string }
   | { kind: 'session_failed'; error: string | null }
   | { kind: 'profile_unreadable'; error: string }

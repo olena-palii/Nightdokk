@@ -1,6 +1,6 @@
 # Pull request and checks of a run
 
-Status: approved on 1 January 2027. Not built yet. It is built in this order: `stage-loops`, `pr-create`, `pr-status`, `pr-problems`, then `merge-run` in the [roadmap](../roadmap.md).
+Status: approved on 1 January 2027. The first step, `stage-loops`, is built. The rest is built in this order: `pr-create`, `pr-status`, `pr-problems`, then `merge-run` in the [roadmap](../roadmap.md).
 
 ## Goal
 

@@ -45,7 +45,9 @@ class SessionExecutor:
         self.logs = LogArchive(host)
         self.failed_starts = FailedStarts(self._save_failed_start_if_free)
 
-    def launch(self, session: Session, spec: ContainerSpec) -> Session:
+    def launch(
+        self, session: Session, spec: ContainerSpec, save_with: Callable[[], None] = lambda: None
+    ) -> Session:
         with self._turns.turn(session.id, Turn.CHANGE, NOTHING) as free:
             current = self.sessions.get_session(session.id)
             refuses = current.is_closing or current.archived_at is not None
@@ -58,13 +60,13 @@ class SessionExecutor:
                 return current
             try:
                 new = self._execution.start_container(self._guarded(session, spec))
-            except StartRefusedError:
-                self._name_problem(session, NO_CONNECTION)
+            except StartRefusedError as refused:
+                self._name_problem(session, refused.problem or NO_CONNECTION)
                 return self.sessions.get_session(session.id)
             clean = session.recovery.validated_copy(failed_resumes=0, problem=None)
             started = session.validated_copy(container_id=new, recovery=clean, stream_line_offset=0)
             try:
-                return self._save_launch(started)
+                return self._save_launch(started, save_with)
             except Exception:
                 self.containers.stop(session.id, new)
                 raise
@@ -82,11 +84,12 @@ class SessionExecutor:
 
         return replace(spec, may_start=may_start)
 
-    def _save_launch(self, started: Session) -> Session:
+    def _save_launch(self, started: Session, save_with: Callable[[], None]) -> Session:
         with self.sessions.stream_transaction():
             current = self.sessions.get_session(started.id)
             if current.is_closing:
                 return current
+            save_with()
             return self.states.move(started, SessionState.RUNNING)
 
     def fail_start(self, session_id: UUID, error: str) -> Session:

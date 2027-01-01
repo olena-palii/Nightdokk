@@ -193,7 +193,7 @@ def test_the_runs_of_a_provider_keep_their_order_when_its_limit_ends_during_a_pa
     line: Line, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     older, newer = line.start(), line.start()
-    _use_up(line, "codex", hours=1)
+    use_up(line, "codex", hours=1)
     line.print(line.working[0], "done")
     line.clock.offset = timedelta(hours=1, seconds=59)
     check = line.node.check_disk_space_bytes
@@ -273,7 +273,7 @@ def test_an_unknown_reset_lets_no_new_run_start_while_the_hourly_tries_hit_the_l
     assert line.states([waiting]) == [State.RUNNING]
 
 
-def _use_up(line: Line, provider: str, hours: int = 1) -> None:
+def use_up(line: Line, provider: str, hours: int = 1) -> None:
     SqliteLimitRepository(line.database).upsert_limit(
         LimitWindow(
             provider=provider,
@@ -291,8 +291,8 @@ def test_every_reason_that_applies_is_shown_once(line: Line) -> None:
     waiting = [line.start(), line.start(OTHER), line.start(), line.start(OTHER)]
     line.print(line.working[0], "done")
     line.node.disk_full = line.node.image_missing = True
-    _use_up(line, "codex")
-    _use_up(line, "claude")
+    use_up(line, "codex")
+    use_up(line, "claude")
 
     line.runner.tick()
 
@@ -329,7 +329,7 @@ def test_a_held_queue_asks_the_computer_as_often_for_many_runs_as_for_one(
     line.start()
     line.print(line.working[0], "done")
     if problem == "usage_limit":
-        _use_up(line, "codex")
+        use_up(line, "codex")
     else:
         setattr(line.node, problem, True)
     line.runner.tick()
@@ -348,7 +348,7 @@ def test_a_run_stays_queued_when_podman_stops_answering_right_before_its_start(
     line: Line, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     held, next_up = line.start(OTHER), line.start()
-    _use_up(line, "claude")
+    use_up(line, "claude")
     line.print(line.working[0], "done")
     has_image = line.node.has_image
 
@@ -452,7 +452,7 @@ def test_limits_are_read_only_when_a_queued_run_could_start(
 
 def test_no_problem_is_shown_once_the_last_place_is_taken(line: Line) -> None:
     held, passing = line.start(OTHER), line.start()
-    _use_up(line, "claude")
+    use_up(line, "claude")
     line.print(line.working[0], "done")
 
     line.runner.tick()
@@ -499,6 +499,27 @@ def wait_for_holds(client: TestClient, node: CountingNode, expected: list[object
     pytest.fail(f"The queue shows {shown}")
 
 
+def _reason(client: TestClient, run: dict[str, object]) -> object:
+    return client.get(f"/api/runs/{run['id']}").json()["reason"]
+
+
+def test_only_the_runs_that_a_hold_keeps_waiting_are_named_while_places_are_free(
+    line: Line,
+) -> None:
+    held = line.start()
+    use_up(line, "codex", hours=3)
+    line.after(seconds=1)
+    assert line.runner.held_runs == {}
+
+    line.print(line.working[0], "done")
+    other = line.start(OTHER)
+    line.after(seconds=1)
+    [hold] = line.runner.queue_holds
+    assert line.runner.held_runs == {held: hold}
+    assert hold.until == NOW + timedelta(hours=3, minutes=1)
+    assert line.states([other]) != [State.QUEUED]
+
+
 @pytest.mark.parametrize("runner_api", [CountingNode], indirect=True)
 def test_the_api_shows_the_reason_once_and_the_run_starts_when_it_is_gone(
     runner_api: tuple[TestClient, FakeExecutionNode, Database],
@@ -512,6 +533,7 @@ def test_the_api_shows_the_reason_once_and_the_run_starts_when_it_is_gone(
     held = {"kind": "disk_full", "provider": None, "message": "disk full", "until": None}
     assert isinstance(execution, CountingNode)
     wait_for_holds(client, execution, [held])
+    assert [_reason(client, run) for run in runs] == [{"kind": "held", "hold": held}] * 2
 
     execution.lines = ["done"]
     execution.check_exit_code = 0
@@ -519,3 +541,4 @@ def test_the_api_shows_the_reason_once_and_the_run_starts_when_it_is_gone(
     for run in runs:
         wait_for(client, str(run["id"]), "waiting_input")
     assert client.get("/api/queue").json() == {"holds": []}
+    assert [_reason(client, run) for run in runs] == [None] * 2

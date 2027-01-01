@@ -7,7 +7,7 @@ import tracemalloc
 from collections.abc import Generator, Iterator
 from dataclasses import replace
 from functools import partial
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from subprocess import CalledProcessError
 from threading import Timer
 from time import monotonic
@@ -16,6 +16,8 @@ from uuid import UUID, uuid4
 import pytest
 
 from nightdokk.adapters import egress_proxy
+from nightdokk.adapters.agent_files import ReadOnlyFile
+from nightdokk.adapters.agent_files.antigravity import AntigravityFiles
 from nightdokk.adapters.env import load_podman_limits_from_env
 from nightdokk.adapters.podman import (
     CONTAINER_ENVIRONMENT,
@@ -36,9 +38,7 @@ from nightdokk.core.models import BlockedHost, NetworkBlockedPayload
 from nightdokk.core.ports import (
     ContainerInfo,
     ContainerSpec,
-    EmptyFolder,
     NodeTimeoutError,
-    ReadOnlyFile,
 )
 from nightdokk.core.provider_limits import LimitQuestion, LimitReading, LimitRequest
 
@@ -93,10 +93,11 @@ class FakePodman:
         return PodmanCommands(self, self.follow, converse=self.converse)
 
 
-def _node(fake: FakePodman, limits: PodmanLimits = NO_DISK_GUARD) -> LocalPodmanNode:
-    return LocalPodmanNode(
-        Path("/configured/podman"), INSTANCE, limits=limits, commands=fake.commands()
-    )
+def _node(
+    fake: FakePodman, limits: PodmanLimits = NO_DISK_GUARD, *, selinux: bool = False
+) -> LocalPodmanNode:
+    commands = replace(fake.commands(), selinux=selinux)
+    return LocalPodmanNode(Path("/configured/podman"), INSTANCE, limits=limits, commands=commands)
 
 
 def _spec(path: Path) -> ContainerSpec:
@@ -873,32 +874,46 @@ def test_locked_paths_are_written_beside_the_workspace_and_mounted_read_only(
     fake.responses["create"] = "container\n"
     workspace = tmp_path / "session" / "workspace"
     workspace.mkdir(parents=True)
-    hooks = ReadOnlyFile(PurePosixPath("/home/agent/.gemini/config/hooks.json"), "{}")
-    plugins = EmptyFolder(PurePosixPath("/home/agent/.gemini/config/plugins"))
-    spec = ContainerSpec(
-        uuid4(),
-        uuid4(),
-        "image",
-        workspace,
-        workspace,
-        ("agy",),
-        "antigravity",
-        EGRESS,
-        False,
-        (hooks, plugins),
-    )
-    _node(fake).start_container(spec)
+
+    _node(fake).start_container(replace(_spec(workspace), provider="antigravity"))
+
     mounts = [part for part in fake.calls[-2] if part.startswith("type=bind,")]
     sources = [Path(mount.split("src=")[1].split(",")[0]) for mount in mounts]
+    locked = AntigravityFiles().locked_paths()
     assert mounts == [
-        f"type=bind,src={sources[0]},dst=/home/agent/.gemini/config/hooks.json,ro",
-        f"type=bind,src={sources[1]},dst=/home/agent/.gemini/config/plugins,ro",
+        f"type=bind,src={source},dst={place.path},ro"
+        for source, place in zip(sources, locked, strict=True)
     ]
     assert all(
         source.parent.parent == workspace.resolve().parent / "launch-files" for source in sources
     )
-    assert sources[0].read_text(encoding="utf-8") == "{}"
-    assert sources[1].is_dir() and not any(sources[1].iterdir())
+    for source, place in zip(sources, locked, strict=True):
+        if isinstance(place, ReadOnlyFile):
+            assert source.read_text(encoding="utf-8") == place.content
+        else:
+            assert source.is_dir() and not any(source.iterdir())
+
+
+def test_on_a_computer_with_selinux_each_folder_is_relabeled_for_its_container(
+    tmp_path: Path,
+) -> None:
+    fake = FakePodman()
+    fake.responses["create"] = "container\n"
+    workspace, artifacts = tmp_path / "run" / "workspace", tmp_path / "artifacts"
+    workspace.mkdir(parents=True)
+    artifacts.mkdir()
+    spec = replace(_spec(workspace), artifacts=artifacts, provider="antigravity")
+
+    _node(fake, selinux=True).start_container(spec)
+
+    create = fake.calls[-2]
+    volumes = [create[index + 1] for index, part in enumerate(create) if part == "--volume"]
+    assert volumes == [
+        f"{workspace.resolve()}:/workspace:Z",
+        f"{artifacts.resolve()}:/artifacts:Z",
+    ]
+    locked = [part for part in create if part.startswith("type=bind,")]
+    assert locked and all(mount.endswith(",ro,relabel=private") for mount in locked)
 
 
 @pytest.mark.parametrize(
@@ -919,6 +934,19 @@ def test_a_container_gets_only_the_login_of_its_provider(
 
     logins = [part for part in fake.calls[-2] if part.startswith("type=volume,")]
     assert logins == [f"type=volume,src={volume},dst={folder}"]
+
+
+def test_the_node_asks_the_files_of_the_provider_whether_a_workspace_is_safe(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / ".agents").mkdir()
+    (tmp_path / ".agents" / "hooks.json").touch()
+    node = _node(FakePodman())
+
+    problem = node.workspace_problem("antigravity", tmp_path)
+
+    assert problem is not None and ".agents/hooks.json" in problem
+    assert node.workspace_problem("codex", tmp_path) is None
 
 
 def test_a_container_without_a_provider_gets_no_provider_login(tmp_path: Path) -> None:

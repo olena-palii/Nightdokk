@@ -2,7 +2,7 @@ import json
 import re
 import subprocess
 from datetime import UTC, datetime
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 import pytest
 
@@ -13,11 +13,10 @@ from nightdokk.core.connection import ConnectionLostEvent, ReconnectingEvent
 from nightdokk.core.models import LimitWindowKind, StopKind
 from nightdokk.core.ports import (
     CompletedEvent,
-    EmptyFolder,
+    ConversationLostEvent,
     ErrorEvent,
     ProviderEvent,
     RateLimitEvent,
-    ReadOnlyFile,
     RetryEvent,
     SessionIdEvent,
     StopEvent,
@@ -222,57 +221,6 @@ def test_the_image_hook_denies_every_web_tool_through_a_root_owned_script() -> N
     assert not any(re.fullmatch(group["matcher"], tool) for tool in ("run_command", "view_file"))
 
 
-def test_agy_config_in_the_state_volume_is_locked_for_every_launch() -> None:
-    files = {
-        "hooks.json": "{}",
-        "settings.json": "{}",
-        "config/hooks.json": "{}",
-        "config/config.json": "{}",
-        "config/plugins.json": "{}",
-        "config/plugins.txt": "",
-        "config/agents.json": "{}",
-        "config/agents.txt": "",
-        "antigravity-cli/hooks.json": "{}",
-        "antigravity-cli/settings.json": "{}",
-        "antigravity-cli/secplugins/config.json": "{}",
-    }
-    folders = ("plugins", "config/plugins", "config/agents", "antigravity-cli/plugins")
-    state = PurePosixPath("/home/agent/.gemini")
-    assert set(ANTIGRAVITY.locked_paths()) == {
-        *(ReadOnlyFile(state / name, content) for name, content in files.items()),
-        *(EmptyFolder(state / name) for name in folders),
-    }
-    assert CLAUDE.locked_paths() == CODEX.locked_paths() == ()
-
-
-@pytest.mark.parametrize(
-    "path",
-    [
-        ".agents/hooks.json",
-        ".agent/hooks.json",
-        "_agents/hooks.json",
-        "_agent/hooks.json",
-        ".agents/plugins/x/plugin.json",
-        "_agent/plugins.json",
-        ".agent/settings.json",
-        ".gemini/config.json",
-    ],
-)
-def test_a_workspace_with_agy_config_is_refused(tmp_path: Path, path: str) -> None:
-    (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
-    (tmp_path / path).write_text("{}", encoding="utf-8")
-    problem = ANTIGRAVITY.workspace_problem(tmp_path)
-    assert problem is not None
-    assert path.split("/x/")[0] in problem
-    assert CLAUDE.workspace_problem(tmp_path) is None
-
-
-def test_rules_and_skills_in_the_workspace_are_allowed(tmp_path: Path) -> None:
-    (tmp_path / ".agents" / "rules").mkdir(parents=True)
-    (tmp_path / ".agents" / "skills").mkdir()
-    assert ANTIGRAVITY.workspace_problem(tmp_path) is None
-
-
 def parse_fixture(
     provider: CodexProvider | ClaudeProvider | AntigravityProvider, name: str
 ) -> list[ProviderEvent]:
@@ -312,9 +260,46 @@ def test_claude_says_in_two_ways_that_it_is_signed_out(recording: str, message: 
     assert signed_out.message.startswith(message)
 
 
+LOST_THREAD = "no rollout found for thread id 0199"
+
+
+@pytest.mark.parametrize(
+    ("provider", "line", "message"),
+    [
+        (
+            ANTIGRAVITY,
+            json.dumps(
+                {
+                    "event": "result",
+                    "result": {"status": "ERROR", "error": 'conversation "1" not found'},
+                }
+            ),
+            'conversation "1" not found',
+        ),
+        (CODEX, f"Error: {LOST_THREAD}", f"Error: {LOST_THREAD}"),
+        (CODEX, json.dumps({"type": "error", "message": LOST_THREAD}), LOST_THREAD),
+        (
+            CODEX,
+            json.dumps({"type": "turn.failed", "error": {"message": LOST_THREAD}}),
+            LOST_THREAD,
+        ),
+    ],
+)
+def test_each_provider_says_that_a_conversation_is_lost(
+    provider: AntigravityProvider | CodexProvider, line: str, message: str
+) -> None:
+    assert provider.parse_stream_line(line) == (ConversationLostEvent(message),)
+
+
+def test_an_agent_that_reads_about_a_lost_conversation_has_not_lost_its_own() -> None:
+    item = {"type": "command_execution", "aggregated_output": LOST_THREAD}
+    line = json.dumps({"type": "item.completed", "item": item})
+    assert CODEX.parse_stream_line(line) == (ToolResultEvent(1),)
+
+
 def test_claude_explains_that_the_conversation_is_gone() -> None:
     [gone] = parse_fixture(CLAUDE, "claude/conversation-gone.jsonl")
-    assert isinstance(gone, ErrorEvent)
+    assert isinstance(gone, ConversationLostEvent)
     assert "could not find the conversation" in gone.message
     assert "files and commits are still in the session's folder" in gone.message
     assert "branch" not in gone.message
@@ -514,6 +499,39 @@ def test_a_new_claude_content_block_does_not_hide_the_others() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("message", "event"),
+    [
+        (
+            "You\u2019ve hit your usage limit. Upgrade to Pro, or try again at 3:05 PM.",
+            RateLimitEvent(None),
+        ),
+        ("You've hit your usage limit.", RateLimitEvent(None)),
+        (
+            "Selected model is at capacity. Please try a different model.",
+            RateLimitEvent(None, overloaded=True),
+        ),
+        (
+            "exceeded retry limit, last status: 429 Too Many Requests, request id: 1",
+            RateLimitEvent(None, overloaded=True),
+        ),
+        (
+            "exceeded retry limit, last status: 500",
+            ErrorEvent("exceeded retry limit, last status: 500"),
+        ),
+        ("Your workspace is out of credits.", ErrorEvent("Your workspace is out of credits.")),
+    ],
+)
+def test_codex_tells_a_used_up_limit_and_an_overload_from_other_errors(
+    message: str, event: ProviderEvent
+) -> None:
+    for line in (
+        {"type": "error", "message": message},
+        {"type": "turn.failed", "error": {"message": message}},
+    ):
+        assert CODEX.parse_stream_line(json.dumps(line)) == (event,)
+
+
 @pytest.mark.parametrize("subtype", ["permission_denied", "model_refusal_no_fallback"])
 def test_a_claude_line_that_signals_trouble_is_a_warning(subtype: str) -> None:
     line = json.dumps({"type": "system", "subtype": subtype, "message": "secret"})
@@ -525,7 +543,12 @@ def test_a_claude_line_that_signals_trouble_is_a_warning(subtype: str) -> None:
     [
         ('"subtype":"error_max_turns"', RetryEvent("turn_limit", "error_max_turns")),
         ('"subtype":"success","api_error_status":503,"result":"x"', RetryEvent("transient", "x")),
-        ('"subtype":"success","api_error_status":429', RateLimitEvent(None)),
+        ('"subtype":"success","api_error_status":429', RateLimitEvent(None, overloaded=True)),
+        ('"subtype":"success","api_error_status":529', RateLimitEvent(None, overloaded=True)),
+        (
+            '"subtype":"success","result":"API Error: Repeated 529 Overloaded errors"',
+            RateLimitEvent(None, overloaded=True),
+        ),
     ],
 )
 def test_claude_failed_turns_are_told_apart(fields: str, event: ProviderEvent) -> None:

@@ -13,7 +13,6 @@ export type ManagerTab = (typeof managerTabs)[number];
 export type StatisticsTab = (typeof statisticsTabs)[number];
 const reviewsParts = ['findings', 'cost', 'comments'] as const;
 export type ReviewsPart = (typeof reviewsParts)[number];
-export type AttentionRoute = { page: 'attention'; tab: 'inbox' };
 export type IssueDialogMode = { kind: 'create' } | { kind: 'edit'; issueId: string };
 
 const DEFAULT_DETAIL_TAB: Record<AgentTab, DetailTab> = {
@@ -23,8 +22,6 @@ const DEFAULT_DETAIL_TAB: Record<AgentTab, DetailTab> = {
   done: 'report',
 };
 
-export const INBOX_ROUTE: AttentionRoute = { page: 'attention', tab: 'inbox' };
-
 export function agentsRoute(tab: AgentTab, runId: string | null = null): Extract<PrototypeRoute, { page: 'agents' }> {
   return { page: 'agents', tab, runId, detailTab: DEFAULT_DETAIL_TAB[tab] };
 }
@@ -33,8 +30,10 @@ export function sessionsRoute(tab: SessionTab, runId: string | null = null): Ext
   return { page: 'sessions', tab, runId, detailTab: 'chat' };
 }
 
+export type HomeDetail = { kind: 'report'; runId: string } | { kind: 'questions'; managerId: string };
+
 export type PrototypeRoute =
-  | AttentionRoute
+  | { page: 'home'; detail?: HomeDetail }
   | { page: 'agents'; tab: AgentTab; runId: string | null; detailTab: DetailTab }
   | { page: 'sessions'; tab: SessionTab; runId: string | null; detailTab: DetailTab }
   | { page: 'run'; runId: string; tab: DetailTab | null }
@@ -96,8 +95,14 @@ function openedManager([tab, proofId]: RouteParts): { tab: ManagerTab; proofId?:
   return { tab: opened, proofId: opened === 'proof' && proofId ? proofId : undefined };
 }
 
+function homeDetail(kind: string | undefined, id: string | undefined): HomeDetail | undefined {
+  if (!id) return undefined;
+  if (kind === 'report') return { kind, runId: id };
+  return kind === 'questions' ? { kind, managerId: id } : undefined;
+}
+
 const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
-  ['inbox', () => INBOX_ROUTE],
+  ['home', ([kind, id]) => ({ page: 'home', detail: homeDetail(kind, id) })],
   [
     'agents',
     ([a, b, c, d]) => {
@@ -196,7 +201,10 @@ function runListParts(route: RouteOf<'agents' | 'sessions'>): (string | null)[] 
 }
 
 const routeFormatters: { [P in PrototypeRoute['page']]: (route: RouteOf<P>) => (string | null)[] } = {
-  attention: () => ['inbox'],
+  home: ({ detail }) => {
+    if (!detail) return ['home'];
+    return ['home', detail.kind, detail.kind === 'report' ? detail.runId : detail.managerId];
+  },
   agents: (route) => ['agents', ...runListParts(route)],
   sessions: (route) => ['sessions', ...runListParts(route)],
   run: (route) => ['run', route.runId, route.tab],
@@ -275,7 +283,7 @@ export function parentRoute(route: PrototypeRoute): PrototypeRoute {
 }
 
 const PAGE_LABELS: Record<Exclude<PrototypeRoute['page'], 'issues'>, string> = {
-  attention: 'Inbox',
+  home: 'Home',
   agents: 'Agents',
   sessions: 'Sessions',
   run: 'Run',

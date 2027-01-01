@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, ApiError } from '@/api/client';
+import { api, ApiError, NoAnswerError } from '@/api/client';
 import {
   afterAnswer,
   afterLeaving,
@@ -8,6 +8,7 @@ import {
   afterRefusal,
   afterSilence,
   isStarting,
+  isUnderWay,
   needsReload,
   NOTHING_READ,
   viewOf,
@@ -39,9 +40,15 @@ export function useApiInstallation(shown: boolean, version: UpdatesStore['versio
   const [lastRead, setLastRead] = useState<Installation | null>(null);
   const source = useRef<FreshData | null>(null);
   const presses = useRef(0);
+  const [otherRuns, setOtherRuns] = useState(false);
+  const goesOn = isStarting(reading) || (reading.last !== null && isUnderWay(reading.last));
+  const watched = shown || goesOn || otherRuns;
 
   useEffect(() => {
-    if (version.status === 'ready') firstCommit.current ??= version.value.commit;
+    if (version.status !== 'ready') return;
+    const { commit } = version.value;
+    firstCommit.current ??= commit;
+    setOtherRuns(!isSameOrUnknown(firstCommit.current, commit));
   }, [version]);
 
   const show = useCallback((installation: Installation) => {
@@ -52,14 +59,14 @@ export function useApiInstallation(shown: boolean, version: UpdatesStore['versio
   }, []);
 
   useEffect(() => {
-    if (!shown) return undefined;
+    if (!watched) return undefined;
     const fresh = keepFresh({
       read: api.installation,
       everyMs: POLL_MS,
       onData: show,
       onProblem: (error) => {
         const reason = error instanceof Error ? error.message : String(error);
-        setReading((last) => (error instanceof ApiError ? afterRefusal(last, reason) : afterSilence(last, reason, Date.now())));
+        setReading((last) => (error instanceof NoAnswerError ? afterSilence(last, reason) : afterRefusal(last, reason)));
       },
     });
     source.current = fresh;
@@ -68,7 +75,7 @@ export function useApiInstallation(shown: boolean, version: UpdatesStore['versio
       source.current = null;
       setReading(afterLeaving);
     };
-  }, [shown, show]);
+  }, [watched, show]);
 
   const startUpdate = useCallback(async () => {
     const press = ++presses.current;

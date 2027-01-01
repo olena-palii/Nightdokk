@@ -22,11 +22,9 @@
   --token-tracking-title: -0.02em;
   --token-tracking-heading: -0.01em;
   --token-tracking-overline: 0.08em;
-  --token-tracking-address: normal;
   --token-case-brand: none;
   --token-case-nav: none;
   --token-case-overline: uppercase;
-  --token-case-address: none;
 
   --token-line-width: 1px;
   --token-line-width-metric: 3px;

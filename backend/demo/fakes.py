@@ -8,8 +8,8 @@ from nightdokk.core.ports import (
     CompletedEvent,
     ContainerInfo,
     ContainerSpec,
+    ConversationLostEvent,
     ErrorEvent,
-    LockedPath,
     ProviderEvent,
     RateLimitEvent,
     RetryEvent,
@@ -35,10 +35,12 @@ _SIGNALS: dict[str, ProviderEvent] = {
     "flaky": RetryEvent("transient", "Overloaded"),
     "turns": RetryEvent("turn_limit", "Too many turns"),
     "unknown reset": RateLimitEvent(None),
+    "overloaded": RateLimitEvent(None, overloaded=True),
     "week used up": RateLimitEvent(NOW + timedelta(days=2), "7d"),
     "model used up": RateLimitEvent(NOW + timedelta(days=2)),
     "lost": ConnectionLostEvent("Could not connect"),
     "reconnecting": ReconnectingEvent("Reconnecting"),
+    "forgotten": ConversationLostEvent("No such conversation"),
     "broken": ErrorEvent("Something went wrong"),
 }
 
@@ -129,6 +131,9 @@ class FakeExecutionNode:
     def _require_podman(self) -> None:
         if not self.available:
             raise RuntimeError("Cannot connect to Podman")
+
+    def workspace_problem(self, provider: str, workspace: Path) -> str | None:
+        return None
 
     def start_container(self, spec: ContainerSpec) -> str:
         self._require_podman()
@@ -263,10 +268,4 @@ class FakeProvider:
                 return ()
 
     def limit_question(self) -> LimitQuestion | None:
-        return None
-
-    def locked_paths(self) -> tuple[LockedPath, ...]:
-        return ()
-
-    def workspace_problem(self, workspace: Path) -> str | None:
         return None

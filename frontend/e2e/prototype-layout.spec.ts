@@ -176,7 +176,6 @@ for (const { hash, tabs } of [
 }
 
 const MAP_ROUTES = [
-  '#/inbox',
   '#/agents/requests',
   '#/agents/ready',
   '#/projects',
@@ -213,7 +212,7 @@ for (const { width, height } of [laptop, phone]) {
       }
       return boxes;
     };
-    await page.goto('/prototype.html#/inbox');
+    await page.goto('/prototype.html#/projects');
     const reference = await shell();
     for (const hash of MAP_ROUTES) {
       await page.goto(`/prototype.html${hash}`);

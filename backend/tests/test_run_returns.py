@@ -23,7 +23,7 @@ from support import Lifecycle, session_like
 from test_orchestrator_runner import LoggingNode, start_direct_run
 
 HEAD = "a" * 40
-MIGRATION = "202701011300_run_returns.sql"
+MIGRATIONS = ["202701011300_run_returns.sql", "202701012000_returns_with_a_new_agent.sql"]
 GREEN = BranchFetchDone(kind="fetched", at=NOW, head=HEAD)
 REFUSED = BranchFetchRefused(at=NOW, report="a name")
 
@@ -131,9 +131,9 @@ def test_the_upgrade_counts_the_returns_of_older_runs(
     before = sessions.list_sessions()
     with database.write() as conn:
         conn.execute("DROP TABLE run_returns")
-        conn.execute("DELETE FROM schema_migrations WHERE name = ?", (MIGRATION,))
+        conn.executemany("DELETE FROM schema_migrations WHERE name = ?", zip(MIGRATIONS))
 
-    assert database.migrate() == [MIGRATION]
+    assert database.migrate() == MIGRATIONS
 
     expected = [
         (str(looped), 1, "checks", HEAD, None, str(attempts[1])),
@@ -143,5 +143,5 @@ def test_the_upgrade_counts_the_returns_of_older_runs(
         (str(unfetched), 3, "forbidden_mention", None, "a name", str(later[3])),
     ]
     assert _returns(database) == sorted(expected, key=lambda row: row[:2])
-    assert runs.count_returns(looped) == 2
+    assert [each.new_agent for each in runs.list_returns(looped)] == [True, True]
     assert sessions.list_sessions() == before

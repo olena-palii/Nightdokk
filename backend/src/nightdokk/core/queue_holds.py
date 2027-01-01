@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import AwareDatetime
 
 from nightdokk.core.models import DomainModel, LimitWindow, Session
+from nightdokk.core.provider_limits import is_used_up
 
 RESET_MARGIN = timedelta(minutes=1)
 
@@ -17,10 +18,16 @@ class QueueHold(DomainModel):
         "image_unchecked",
         "usage_limit",
         "signed_out",
+        "overloaded",
     ]
     provider: str | None = None
     message: str
     until: AwareDatetime | None = None
+
+
+class HeldReason(DomainModel):
+    kind: Literal["held"] = "held"
+    hold: QueueHold
 
 
 class RunQueue(DomainModel):
@@ -29,6 +36,8 @@ class RunQueue(DomainModel):
 
 def _limit_ends(session: Session) -> list[datetime]:
     recovery = session.recovery
+    if recovery.overloads:
+        return []
     return [end for end in (recovery.limit_reset, recovery.next_limit_try) if end is not None]
 
 
@@ -43,9 +52,7 @@ def limit_hold(
     used_up = [
         window.resets_at
         for window in windows
-        if window.provider == provider
-        and window.remaining_pct == 0.0
-        and window.resets_at is not None
+        if window.provider == provider and is_used_up(window, now) and window.resets_at is not None
     ]
     limited = [session for session in sessions if session.provider == provider]
     resets = [end for session in limited for end in _limit_ends(session)]

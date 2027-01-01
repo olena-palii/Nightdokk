@@ -63,7 +63,6 @@ const TESTS_TO_FIX = {
   'src/ui/AutoGrowTextArea.test.tsx': ['styles'],
   'src/ui/MermaidDiagram.mocked.test.tsx': ['testIds', 'moduleMocks'],
   'src/gallery/Gallery.test.tsx': ['testIds'],
-  'src/features/inbox-card/InboxCard.test.tsx': ['testIds'],
   'src/features/agents/AgentsView.test.tsx': ['positions'],
   'src/features/library/Library.test.tsx': ['positions'],
   'src/features/statistics/Statistics.test.tsx': ['positions'],
