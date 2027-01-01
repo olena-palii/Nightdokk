@@ -1,5 +1,5 @@
 import { HomeView } from '@/features/home/HomeView';
-import type { HomeTarget } from '@/features/home/homeLists';
+import type { HomeTarget } from '@/features/home-lists/homeLists';
 import type { ReactNode } from 'react';
 import { Library } from '@/features/library/Library';
 import { StagesView } from '@/features/stages/StagesView';
@@ -353,17 +353,22 @@ function homeRoute(target: HomeTarget): PrototypeRoute {
   switch (target.kind) {
     case 'task':
       return { page: 'task', taskId: target.taskId };
-    case 'run':
-      return { page: 'run', runId: target.runId, tab: target.tab };
     case 'design':
       return { page: 'designs', designId: target.designId };
+    case 'report':
     case 'questions':
-      return { page: 'manager', managerId: target.managerId, tab: 'questions' };
+      return { page: 'home', detail: target };
   }
 }
 
-function HomePage({ nav: { navigate } }: PageProps<'home'>) {
-  return <HomeView onOpen={(target) => navigate(homeRoute(target))} />;
+function HomePage({ route: { detail }, nav: { navigate, replace, backRoute, goBack } }: PageProps<'home'>) {
+  return (
+    <HomeView
+      detail={detail}
+      onOpen={(target) => (detail ? replace : navigate)(homeRoute(target))}
+      onClose={() => (backRoute.page === 'home' ? goBack() : replace({ page: 'home' }))}
+    />
+  );
 }
 
 function PageOf<P extends Page>({ page, route, nav }: PageProps<P> & { page: P }) {
