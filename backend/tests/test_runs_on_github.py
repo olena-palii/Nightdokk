@@ -721,7 +721,7 @@ def test_an_agent_that_leaves_a_conflict_gives_the_run_back_after_one_round(worl
         assert (world.run().state, len(world.node.launched)) == (State.WAITING_INPUT, rounds)
 
 
-def test_rounds_count_again_after_every_commit_that_passed(world: World) -> None:
+def test_rounds_count_again_after_fix_conflict_on_a_commit_that_passed(world: World) -> None:
     _ready(world)
     for _ in range(3):
         _conflict(world, CheckOutcome.PASSED)
@@ -737,6 +737,18 @@ def test_rounds_count_again_after_every_commit_that_passed(world: World) -> None
     world.checks(CheckOutcome.FAILED)
     world.later(minutes=5)
     assert (world.run().state, len(world.node.launched)) == (State.RUNNING, 8)
+
+
+def test_nobody_is_asked_about_checks_while_the_agent_works_on_a_comment(world: World) -> None:
+    world.finish_work()
+    world.github.reading = world.github.reading.validated_copy(head=world.pushed())
+    world.later(minutes=16)
+    assert world.question() == "no_checks"
+    world.github.write("owner", "Why?")
+    world.later(minutes=6)
+
+    shown = world.shown()
+    assert (shown.state, shown.stage, world.question()) == ("running", "work", None)
 
 
 def test_a_comment_that_a_new_agent_was_told_is_answered(world: World) -> None:

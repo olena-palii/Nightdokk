@@ -1,3 +1,4 @@
+from collections import defaultdict
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
@@ -11,16 +12,17 @@ from nightdokk.core.pull_requests import BaseCopy, IsStopped, ProjectCopy
 class GitProjectCopies:
     def __init__(self, git_binary: Path) -> None:
         self._git = Git(git_binary)
-        self._one_at_a_time = Lock()
+        self._one_at_a_time: defaultdict[Path, Lock] = defaultdict(Lock)
 
     def refresh(self, copy: ProjectCopy, is_stopped: IsStopped) -> None:
-        while not self._one_at_a_time.acquire(timeout=1):
+        lock = self._one_at_a_time[copy.folder]
+        while not lock.acquire(timeout=1):
             if is_stopped():
                 raise git_error(VcsError("Nightdokk is stopping"))
         try:
             self._refresh(copy, is_stopped)
         finally:
-            self._one_at_a_time.release()
+            lock.release()
 
     def _refresh(self, copy: ProjectCopy, is_stopped: IsStopped) -> None:
         copy.folder.mkdir(parents=True, exist_ok=True)
