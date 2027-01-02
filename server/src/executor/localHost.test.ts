@@ -49,9 +49,9 @@ it('a program that does not answer is ended', async () => {
       return { ended };
     },
   );
-  const running = new LocalHost(3000).run(inNode(`require('node:net').connect(${String(port)}, '127.0.0.1')`));
+  const running = new LocalHost(2000).run(['/bin/bash', '-c', `exec 3<>/dev/tcp/127.0.0.1/${String(port)}; read -r answer <&3`]);
   const { ended } = await connected;
-  expect(await running).toEqual({ exitCode: 124, stdout: '', stderr: 'no answer in 3 seconds' });
+  expect(await running).toEqual({ exitCode: 124, stdout: '', stderr: 'no answer in 2 seconds' });
   await ended;
 });
 

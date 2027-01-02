@@ -1,8 +1,9 @@
-import { chmodSync, existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, it, onTestFinished } from 'vitest';
 import { later } from '../../core/time.ts';
 import { Database, lockDatabase } from '../../database/database.ts';
+import { migrate } from '../../database/migrations.ts';
 import { sql } from '../../database/sql.ts';
 import { dailyBackup, DOCTOR_NOW, doctorWorld, examined } from '../../test/doctorWorld.ts';
 import { databaseChecks } from './databaseChecks.ts';
@@ -71,12 +72,24 @@ it('a read-only database fails', async () => {
   expect(check('database').message).toContain('cannot be read and written: attempt to write a readonly database');
 });
 
-it('an empty file has no migrations yet, and the doctor leaves no trace in a database', async () => {
+it('the doctor leaves no trace in a database, and no file beside it', async () => {
   const world = doctorWorld();
   const tables = world.stored.all(sql`SELECT name FROM sqlite_master`);
   await examined(world);
   expect(world.stored.all(sql`SELECT name FROM sqlite_master`)).toEqual(tables);
 
+  const folder = path.join(world.root, 'stopped');
+  mkdirSync(folder);
+  const file = path.join(folder, 'nightdokk.db');
+  const stopped = new Database(file);
+  migrate(stopped);
+  stopped.close();
+  expect(inspectDatabase(file)).toMatchObject({ kind: 'current', isInUse: false });
+  expect(readdirSync(folder)).toEqual(['nightdokk.db']);
+});
+
+it('an empty file has no migrations yet', async () => {
+  const world = doctorWorld();
   world.files.database = path.join(world.root, 'data/empty.db');
   writeFileSync(world.files.database, '');
   const { code, check } = await examined(world);

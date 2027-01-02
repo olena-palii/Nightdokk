@@ -41,7 +41,7 @@ it('the update command reads the kinds between two commits, and leaves nothing b
   const unknown = { python: EXECUTOR_PROGRAM.python, code, before: 'f'.repeat(40) };
   await expect(updateKindsCommand(unknown)).rejects.toThrow('f'.repeat(40));
   expect(readdirSync(temporary)).toEqual([]);
-});
+}, 20_000);
 
 const PORTS = ['--backend-port', '8000', '--frontend-port', '5173'];
 

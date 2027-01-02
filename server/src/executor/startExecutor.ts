@@ -48,7 +48,7 @@ export async function startExecutor(program: ExecutorProgram, signal?: AbortSign
   void failed.then((error) => connection.end(error));
   const giveUp = (): void => {
     connection.end(signal?.reason);
-    child.kill('SIGKILL');
+    if (child.pid !== undefined) child.kill('SIGKILL');
   };
   signal?.addEventListener('abort', giveUp, { once: true });
   try {

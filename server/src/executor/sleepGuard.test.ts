@@ -7,9 +7,12 @@ import { SleepGuard } from './sleepGuard.ts';
 
 vi.mock(import('node:child_process'), { spy: true });
 
+let nextPid: number | undefined = 41;
+
 class PretendProcess extends EventEmitter {
   exitCode: number | null = null;
   signalCode: string | null = null;
+  readonly pid = nextPid;
   readonly unref = vi.fn();
   readonly kill = vi.fn(() => {
     this.signalCode = 'SIGKILL';
@@ -24,6 +27,7 @@ let started: PretendProcess[] = [];
 
 beforeEach(() => {
   started = [];
+  nextPid = 41;
   vi.mocked(spawn)
     .mockReset()
     .mockImplementation(() => {
@@ -67,7 +71,9 @@ it('a missing caffeinate is logged once and tried again', () => {
   const guard = new SleepGuard('darwin', log);
   const missing = new Error('spawn /usr/bin/caffeinate ENOENT');
   const fail = () => {
+    nextPid = undefined;
     guard.hold(true);
+    nextPid = 41;
     started.at(-1)?.emit('error', missing);
   };
   fail();
@@ -81,6 +87,17 @@ it('a missing caffeinate is logged once and tried again', () => {
   guard.hold(false);
   fail();
   expect(log.error).toHaveBeenCalledTimes(2);
+});
+
+it('a release before a failed start is known kills nothing, because the signal would reach the server itself', () => {
+  const log = newLog();
+  const guard = new SleepGuard('darwin', log);
+  nextPid = undefined;
+  guard.hold(true);
+  guard.hold(false);
+  expect(started[0]?.kill).not.toHaveBeenCalled();
+  started[0]?.emit('error', new Error('spawn ENOENT'));
+  expect(log.error).toHaveBeenCalledOnce();
 });
 
 it('a start that throws is logged and tried again', () => {

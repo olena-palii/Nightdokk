@@ -27,7 +27,7 @@ export class SleepGuard {
   #take(): void {
     try {
       const holder = spawn(CAFFEINATE, ['-i', '-w', String(process.pid)], { stdio: ['ignore', 'inherit', 'inherit'] });
-      this.#holder = holder;
+      if (holder.pid !== undefined) this.#holder = holder;
       holder.once('spawn', () => {
         this.#isReported = false;
       });

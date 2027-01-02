@@ -13,7 +13,7 @@ const WHOLE_NUMBER = /^[+-]?\d+$/;
 
 function gigabytes(bytes: number): string {
   const size = bytes / 1_000_000_000;
-  return (size % 1 === 0.25 ? size - 0.05 : size).toFixed(1);
+  return (Math.abs(size % 1) === 0.25 ? size - Math.sign(size) * 0.05 : size).toFixed(1);
 }
 
 const Machines = z.array(z.object({ Resources: z.object({ Memory: z.int() }) })).min(1);
