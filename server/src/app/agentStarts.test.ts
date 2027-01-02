@@ -172,3 +172,9 @@ it('a start that Podman calls failed although it happened leaves no agent', asyn
   expect(podman.calls).toEqual(['create', 'start c1', 'discard c1']);
   expect(podman.all.size).toBe(0);
 });
+
+it('a cancel during the pause between two creates is seen', async () => {
+  const { podman, start, pause } = aStart({ create: ['gone'] });
+  await expect(start(undefined, undefined, () => pause.mock.calls.length === 0)).rejects.toThrow(StartRefusedError);
+  expect(podman.calls).toEqual(['create', 'list']);
+});

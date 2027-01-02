@@ -51,9 +51,10 @@ export class AgentStarts {
         if (!isWithoutAnswer(error)) throw error;
         const found = await this.#find(wanted, (container) => container.attempt === attempt);
         if (found !== undefined) return found;
-        if (number === MOST_CONTAINERS || !wanted.isWanted()) throw error;
+        if (number === MOST_CONTAINERS) throw error;
       }
       await this.#pause();
+      if (!wanted.isWanted()) throw new StartRefusedError();
     }
   }
 
