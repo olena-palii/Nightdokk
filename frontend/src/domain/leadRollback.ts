@@ -35,13 +35,13 @@ export function answerProblem(starter: RollbackStarter, proven: boolean, target:
   const cause = proven ? `“${title}” causes it, and I have proven that.` : `“${title}” may cause it, but that is not proven.`;
   if (target.state === 'stuck') return { text: `${cause} ${target.why}. Agents can repair it.` };
   if (target.state !== 'open') return { text: `${cause} ${BLOCKED[target.state]()}` };
-  if (starter === 'you') return { text: `${cause} I suggest a rollback: press Rollback beside it in Project history.` };
+  if (starter === 'you') return { text: `${cause} I suggest a rollback: press Rollback for it in Project history.` };
   if (starter === 'auto' && !proven) return { text: `${cause} Shall I roll it back? Answer yes, and I do it.`, asks: true };
   return { text: `${cause} ${done(title)}`, rollBack: true };
 }
 
 export function confirmedRollback(starter: RollbackStarter, target: RollbackTarget): ProblemAnswer {
-  if (starter === 'you') return { text: 'Only you start rollbacks now: press Rollback beside the change in Project history.' };
+  if (starter === 'you') return { text: 'Only you start rollbacks now: press Rollback for the change in Project history.' };
   if (target.state !== 'open') return { text: 'I cannot roll it back any more.' };
   return { text: done(target.title), rollBack: true };
 }
