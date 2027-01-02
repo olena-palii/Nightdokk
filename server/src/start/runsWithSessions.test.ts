@@ -4,8 +4,10 @@ import { create } from '../core/model.ts';
 import type { PullRequestFacts } from '../core/pullRequests.ts';
 import type { OrchestratorRun } from '../core/run.ts';
 import { RunProfile } from '../core/runProfile.ts';
+import { buildRuns } from '../core/runs.ts';
 import type { Session } from '../core/session.ts';
 import type { SessionState } from '../core/stateMachine.ts';
+import { SqliteRunRepository } from '../database/runs.ts';
 import { sql } from '../database/sql.ts';
 import { noPullRequests } from '../features/pull-requests/pullRequests.ts';
 import { JoinedWorld } from '../test/joinedWorld.ts';
@@ -105,11 +107,11 @@ it('a working run that you cancel stops its agent, keeps its commits and stays c
   const cancelled = await world.cancel(id);
   expect(cancelled).toMatchObject({ state: 'cancelled', failure: null });
   await world.carryOutActions();
+  expect(() => world.executor.containers.running(container)).toThrow('does not run');
   await world.sessions.fetches.fetchAll(cancelled.node_id);
   await world.tick();
 
   expect(world.run(id)).toEqual(cancelled);
-  expect(() => world.executor.containers.running(container)).toThrow('does not run');
   expect(world.steps(id)).toMatchObject([{ state: 'cancelled', branch_fetch: { kind: 'fetched' } }]);
   expect(world.step(id).archived_at).not.toBeNull();
 });
@@ -123,6 +125,8 @@ it.each(['waiting_input', 'paused_limit'] as const)(
     expect(world.shown(id)).toMatchObject({ state: 'cancelled', reason: { kind: 'cancelling' } });
     await world.carryOutActions();
     expect(world.shown(id)).toMatchObject({ state: 'cancelled', reason: null });
+    await world.carryOutActions();
+    expect(world.shown(id).reason).toBeNull();
   },
 );
 
@@ -149,6 +153,8 @@ it.each([true, false])('a cancelled run that waited for its connection never con
   await world.tick();
 
   expect(world.shown(id)).toMatchObject({ state: 'cancelled', reason: null });
+  await world.carryOutActions();
+  expect(world.shown(id).reason).toBeNull();
   expect(world.run(id)).toEqual(cancelled);
   expect(world.step(id).archived_at).not.toBeNull();
   expect(world.executor.requests.takeSent().filter((sent) => 'create' in sent)).toHaveLength(1);
@@ -224,7 +230,7 @@ it('Podman going down pauses the runs and holds the queue', async () => {
   await world.look();
   await world.tick();
   expect([world.run(id).state, world.run(waiting).state]).toEqual(['running', 'queued']);
-  expect(world.shown(id).reason).toEqual({ kind: 'node_unavailable' });
+  expect(buildRuns(new SqliteRunRepository(world.database).getRunRecords(id))).toMatchObject([{ reason: { kind: 'node_unavailable' } }]);
 
   requests.isGone = false;
   await world.look();
@@ -241,7 +247,7 @@ it('a run says that its step is being cancelled until it is', async () => {
   expect(world.shown(id)).toMatchObject({ state: 'running', reason: { kind: 'cancelling' } });
   await world.carryOutActions();
   await world.tick();
-  expect(world.shown(id).state).toBe('cancelled');
+  expect(world.shown(id)).toMatchObject({ state: 'cancelled', reason: null });
   await world.carryOutActions();
   expect(world.shown(id).reason).toBeNull();
 });
