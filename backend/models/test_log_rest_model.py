@@ -1,23 +1,33 @@
 import pytest
 
 from every_order import Explored, Guarantees, explore
-from log_rest_model import Model, Protection, State, always, in_the_end
+from log_rest_model import PRINTED, Model, Protection, State, always, in_the_end
 
-BREAKS = State(failures=2, early_ends=1)
-NEVER_ENDS = State(never_ends_live=True, failures=2)
-LOSES_LINES = State(losses=1, failures=1)
+BREAKS = State(breaks=1)
+NEVER_ENDS = State(never_ends_live=True, breaks=1)
+CANCELLED = State(cancels=1)
+SLIPS = State(slips=1)
+ENDS_EARLY = State(early_ends=1)
+FROM_BEFORE = State(is_old=True, log=PRINTED[:2], saved=("same", "warning"), breaks=1)
 
 ONCE = "every line is saved once, whole and in order"
 MISSING = "no line is missing, or Nightdokk says so"
 BROKEN_WITHOUT = {
+    Protection.OUTPUTS_APART: (BREAKS, ONCE),
+    Protection.OLD_ONES_TOGETHER: (FROM_BEFORE, ONCE),
     Protection.STILL_RUNS: (BREAKS, ONCE),
+    Protection.ASKED_AFTERWARDS: (BREAKS, ONCE),
     Protection.REST_READ: (BREAKS, MISSING),
     Protection.END_ASKED: (NEVER_ENDS, "the reading comes to an end"),
-    Protection.END_AWAITED: (BREAKS, "the reading is over only after the container has ended"),
-    Protection.LINES_COUNTED: (BREAKS, MISSING),
-    Protection.HALF_HELD_BACK: (BREAKS, ONCE),
+    Protection.END_AWAITED: (ENDS_EARLY, "the reading is over only after the container has ended"),
+    Protection.LINES_COUNTED: (BREAKS, ONCE),
+    Protection.PARTS_HELD_BACK: (BREAKS, ONCE),
     Protection.FROM_SAVED_PLACE: (BREAKS, ONCE),
-    Protection.LOSS_NOTICED: (LOSES_LINES, "a log that became shorter is noticed"),
+    Protection.COMPARED: (SLIPS, MISSING),
+    Protection.NOT_REMOVED_EARLY: (
+        BREAKS,
+        "no container is removed before its last line is read",
+    ),
 }
 
 
@@ -27,8 +37,15 @@ def _explored(model: Model, start: State) -> Explored:
 
 @pytest.mark.parametrize(
     "start",
-    [BREAKS, NEVER_ENDS, LOSES_LINES],
-    ids=["breaks", "a live reading without an end", "a log that loses lines"],
+    [BREAKS, NEVER_ENDS, CANCELLED, SLIPS, ENDS_EARLY, FROM_BEFORE],
+    ids=[
+        "breaks",
+        "a live reading without an end",
+        "cancelled",
+        "slips",
+        "ends early",
+        "from before",
+    ],
 )
 def test_every_order_of_steps_saves_every_line_once(start: State) -> None:
     explored = _explored(Model(), start)

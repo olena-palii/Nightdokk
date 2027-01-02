@@ -16,12 +16,12 @@ const FOLLOWED = { container: 'c1', after: 0, follow: true, max_bytes: null };
 const WITHOUT_END = working('echo one; echo two; exec sleep 600');
 
 function working(live: string, end = 'exec sleep 600'): string {
-  return `case "$1 $2" in 'container inspect') echo true ;; 'wait --') ${end} ;; *) ${live} ;; esac`;
+  return `case "$1 $2" in 'ps --no-trunc') echo c1 ;; 'container inspect') ;; 'wait --') ${end} ;; *) ${live} ;; esac`;
 }
 
 function endlessPodman() {
   const podman = pretendPodman('');
-  podman.write(`${podman.held}\n${WITHOUT_END}`);
+  podman.write(`[ "$1" = logs ] && ${podman.held}\n${WITHOUT_END}`);
   return { ...podman, hasEnded: podman.ended() };
 }
 
@@ -36,7 +36,7 @@ it('follows the log of a container after a number of lines, until it ends', { ti
   const whole = ['logs -- c1\n', 'warning\n', '\n', 'last ї'];
   expect(await collected(containers.readLines(FOLLOWED))).toEqual(whole);
   expect(await collected(containers.readLines({ ...FOLLOWED, after: 2 }))).toEqual(whole.slice(2));
-  await expect(collected(containers.readLines({ ...FOLLOWED, after: 9 }))).rejects.toThrow('has 4 lines, but 9 lines were read');
+  await expect(collected(containers.readLines({ ...FOLLOWED, after: 9 }))).rejects.toThrow('not the same as what was read');
 });
 
 it('reads the log of an ended container up to its limit, and leaves lines out after that', { timeout: SLOW }, async () => {

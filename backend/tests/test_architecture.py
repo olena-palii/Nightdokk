@@ -24,6 +24,7 @@ _MAY_START_PROCESSES = {
     "adapters/podman.py",
     "adapters/podman_commands.py",
     "adapters/podman_live.py",
+    "adapters/podman_running.py",
     "adapters/update_command.py",
 }
 _PROCESS_MODULES = {"multiprocessing", "pty", "subprocess"}

@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import pytest
 
-from nightdokk.adapters.podman_commands import PodmanCommands
+from nightdokk.adapters.podman_commands import Output, PodmanCommands
 from nightdokk.core.egress import EgressPolicy
 from nightdokk.core.ports import ContainerSpec, NodeTimeoutError
 from podman_program import INSTANCE, NodeOf
@@ -22,7 +22,9 @@ class StatefulPodman:
     def commands(self) -> PodmanCommands:
         return PodmanCommands(self, self.follow)
 
-    def follow(self, _: tuple[str, ...], __: float | None) -> Iterator[str]:
+    def follow(
+        self, _: tuple[str, ...], __: float | None, _output: Output = Output.TOGETHER
+    ) -> Iterator[str]:
         yield '{"listening": 3128}\n'
 
     def __call__(self, arguments: tuple[str, ...]) -> str:

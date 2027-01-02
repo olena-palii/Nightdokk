@@ -28,6 +28,7 @@ from nightdokk.adapters.podman import (
 )
 from nightdokk.adapters.podman_commands import (
     OnStop,
+    Output,
     PodmanCommands,
     answers_within,
     follow_within,
@@ -80,7 +81,9 @@ class FakePodman:
         self.calls.append(arguments)
         return self.responses[arguments[1]]
 
-    def follow(self, arguments: tuple[str, ...], seconds: float | None) -> Iterator[str]:
+    def follow(
+        self, arguments: tuple[str, ...], seconds: float | None, _output: Output = Output.TOGETHER
+    ) -> Iterator[str]:
         self.calls.append(arguments)
         yield from self.proxy_output.splitlines(keepends=True)
 
@@ -166,7 +169,9 @@ def test_a_question_that_is_stopped_goes_no_step_further_and_cleans_up(moment: s
         stop_at_its_moment(arguments)
         return fake(arguments)
 
-    def follow(arguments: tuple[str, ...], seconds: float | None) -> Iterator[str]:
+    def follow(
+        arguments: tuple[str, ...], seconds: float | None, _output: Output = Output.TOGETHER
+    ) -> Iterator[str]:
         stop_at_its_moment(arguments)
         return fake.follow(arguments, seconds)
 
@@ -374,6 +379,8 @@ def test_start_mounts_only_session_directories(node_of: NodeOf, tmp_path: Path) 
             f"nightdokk.instance_id={INSTANCE}",
             "--label",
             f"nightdokk.egress={network}",
+            "--label",
+            "nightdokk.outputs=apart",
             "--volume",
             f"{workspace.resolve()}:/workspace",
             "--volume",
@@ -467,9 +474,11 @@ def test_the_log_of_an_ended_container_is_read_whole_or_not_at_all(
     podman.chmod(0o755)
     limits: list[float | None] = []
 
-    def follow(arguments: tuple[str, ...], seconds: float | None) -> Iterator[str]:
+    def follow(
+        arguments: tuple[str, ...], seconds: float | None, output: Output = Output.TOGETHER
+    ) -> Iterator[str]:
         limits.append(seconds)
-        return follow_within(arguments, limit)
+        return follow_within(arguments, limit, output)
 
     commands = PodmanCommands(read=follow)
     node = LocalPodmanNode(podman, INSTANCE, limits=NO_DISK_GUARD, commands=commands)
@@ -479,11 +488,15 @@ def test_the_log_of_an_ended_container_is_read_whole_or_not_at_all(
     limit = 60
     podman.write_text('#!/bin/sh\necho "$@"; echo warning >&2\n')
     assert list(node.read_ended_log("one", 1000)) == ["logs -- one\n", "warning\n"]
-    assert limits == [30, 30]
+    assert limits == [30, 30, 30]
 
 
 def test_a_long_log_of_an_ended_container_is_not_kept_in_memory() -> None:
-    def follow(_: tuple[str, ...], __: float | None) -> Iterator[str]:
+    def follow(
+        arguments: tuple[str, ...], _: float | None, __: Output = Output.TOGETHER
+    ) -> Iterator[str]:
+        if arguments[1] == "container":
+            return iter(())
         return (f"{number:0>999}\n" for number in range(20_000))
 
     commands = PodmanCommands(read=follow)
@@ -507,7 +520,11 @@ def test_a_long_log_of_an_ended_container_is_not_kept_in_memory() -> None:
 def test_the_copy_of_a_log_ends_one_byte_past_the_limit(long_line: str, kept: str) -> None:
     given: list[str] = []
 
-    def follow(_: tuple[str, ...], __: float | None) -> Iterator[str]:
+    def follow(
+        arguments: tuple[str, ...], _: float | None, __: Output = Output.TOGETHER
+    ) -> Iterator[str]:
+        if arguments[1] == "container":
+            return
         for line in ("four\n", "éé\n", long_line, "more\n"):
             given.append(line)
             yield line
@@ -521,7 +538,9 @@ def test_the_copy_of_a_log_ends_one_byte_past_the_limit(long_line: str, kept: st
 
 def test_an_endless_line_of_an_ended_container_is_not_kept_in_memory(tmp_path: Path) -> None:
     podman = tmp_path / "podman"
-    podman.write_text("#!/bin/sh\necho id\nhead -c 30000000 /dev/zero | tr '\\0' x\n")
+    podman.write_text(
+        "#!/bin/sh\n[ $1 = logs ] || exit 0\necho id\nhead -c 30000000 /dev/zero | tr '\\0' x\n"
+    )
     podman.chmod(0o755)
     node = LocalPodmanNode(podman, INSTANCE, limits=NO_DISK_GUARD)
     tracemalloc.start()
@@ -606,7 +625,9 @@ def test_every_podman_command_has_a_time_limit(
         limits[arguments[1]] = seconds
         return "[]" if arguments[1] == "ps" else "answer"
 
-    def ready(_: tuple[str, ...], seconds: float | None) -> Iterator[str]:
+    def ready(
+        _: tuple[str, ...], seconds: float | None, _output: Output = Output.TOGETHER
+    ) -> Iterator[str]:
         limits["follow"] = seconds or 0
         yield READY
 

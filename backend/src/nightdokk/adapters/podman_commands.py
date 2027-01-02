@@ -4,6 +4,7 @@ import threading
 from collections.abc import Callable, Generator, Iterator
 from contextlib import suppress
 from dataclasses import dataclass
+from enum import Enum, auto
 from functools import partial
 from pathlib import Path
 from typing import IO, NamedTuple
@@ -24,7 +25,17 @@ _Controllers = TypeAdapter(list[str])
 _HAS_SELINUX = Path("/sys/fs/selinux/enforce").exists()
 
 type PodmanRunner = Callable[[tuple[str, ...]], str]
-type PodmanFollower = Callable[[tuple[str, ...], float | None], Iterator[str]]
+
+
+class Output(Enum):
+    TOGETHER = auto()
+    STDOUT = auto()
+    STDERR = auto()
+
+
+type PodmanFollower = Callable[[tuple[str, ...], float | None, Output], Iterator[str]]
+
+
 type OnStop = Callable[[Callable[[], None]], None]
 type PodmanConversation = Callable[
     [tuple[str, ...], tuple[str, ...], float, OnStop], Generator[str]
@@ -100,6 +111,7 @@ def _type(lines: tuple[str, ...], into: IO[str]) -> None:
 class Talk(NamedTuple):
     typed: tuple[str, ...] = ()
     on_stop: OnStop = never_stopped
+    longest: int = -1
 
 
 _SILENT = Talk()
@@ -118,23 +130,32 @@ def _end(process: subprocess.Popen[str], is_killed: bool) -> None:
         process.kill()
 
 
+_STDERR = {
+    Output.TOGETHER: subprocess.STDOUT,
+    Output.STDOUT: subprocess.DEVNULL,
+    Output.STDERR: subprocess.PIPE,
+}
+
+
 def follow_within(
     arguments: tuple[str, ...],
     seconds: float | None,
-    longest: int = -1,
+    output: Output = Output.TOGETHER,
     talk: Talk = _SILENT,
 ) -> Iterator[str]:
     expired, stopped = threading.Event(), threading.Event()
     with subprocess.Popen(
         arguments,
         stdin=subprocess.PIPE if talk.typed else None,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
+        stdout=subprocess.DEVNULL if output is Output.STDERR else subprocess.PIPE,
+        stderr=_STDERR[output],
         text=True,
         encoding="utf-8",
+        errors="replace",
     ) as process:
-        if process.stdout is None:
-            raise RuntimeError("podman logs started without a stdout pipe")
+        reading = process.stderr if output is Output.STDERR else process.stdout
+        if reading is None:
+            raise RuntimeError("podman logs started without a pipe")
 
         def give_up() -> None:
             expired.set()
@@ -151,7 +172,7 @@ def follow_within(
                 timer.start()
             if process.stdin is not None and not stopped.is_set():
                 _type(talk.typed, process.stdin)
-            yield from iter(partial(process.stdout.readline, longest), "")
+            yield from iter(partial(reading.readline, talk.longest), "")
             status = process.wait()
             if expired.is_set():
                 raise NodeTimeoutError
@@ -163,13 +184,13 @@ def follow_within(
             _end(process, stopped.is_set())
 
 
-_read = partial(follow_within, longest=LONGEST_PIECE)
+_read = partial(follow_within, talk=Talk(longest=LONGEST_PIECE))
 
 
 def _converse(
     arguments: tuple[str, ...], typed: tuple[str, ...], seconds: float, on_stop: OnStop
 ) -> Generator[str]:
-    yield from follow_within(arguments, seconds, _LONGEST_ANSWER, Talk(typed, on_stop))
+    yield from follow_within(arguments, seconds, talk=Talk(typed, on_stop, _LONGEST_ANSWER))
 
 
 @dataclass(frozen=True)
@@ -191,7 +212,7 @@ class PodmanCli:
         return self._commands.run((self._binary, *arguments))
 
     def follow(self, seconds: float, *arguments: str) -> Iterator[str]:
-        return self._commands.follow((self._binary, *arguments), seconds)
+        return self._commands.follow((self._binary, *arguments), seconds, Output.TOGETHER)
 
     def converse(
         self, seconds: float, typed: tuple[str, ...], on_stop: OnStop, *arguments: str

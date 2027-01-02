@@ -494,12 +494,18 @@ def test_a_check_set_needs_a_command() -> None:
 
 
 def test_a_red_command_stops_the_script_with_the_red_exit_code(tmp_path: Path) -> None:
-    script = CheckSet(commands=(("true",), ("sh", "-c", "exit 7"), ("touch", "never"))).script()
+    script = CheckSet(
+        commands=(("true",), ("sh", "-c", "echo wrong >&2; exit 7"), ("touch", "never"))
+    ).script()
 
     result = subprocess.run(["/bin/sh", "-c", script], cwd=tmp_path, capture_output=True)
 
     assert result.returncode == 1
-    assert result.stdout.decode().splitlines() == ["$ true", "$ sh -c 'exit 7'"]
+    assert result.stdout.decode().splitlines() == [
+        "$ true",
+        "$ sh -c 'echo wrong >&2; exit 7'",
+        "wrong",
+    ]
     assert not (tmp_path / "never").exists()
 
 

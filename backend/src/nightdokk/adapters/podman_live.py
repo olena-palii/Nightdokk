@@ -3,17 +3,17 @@ import os
 import select
 import subprocess
 from collections.abc import Generator, Iterator
-from contextlib import contextmanager
+from concurrent.futures import Future, InvalidStateError
+from contextlib import contextmanager, suppress
 from functools import partial
 from io import IncrementalNewlineDecoder, StringIO
-from threading import Event
 from time import monotonic
 from typing import NamedTuple
 
-from nightdokk.adapters.podman_commands import COMMAND_SECONDS, OnStop, never_stopped
+from nightdokk.adapters.podman_commands import COMMAND_SECONDS, OnStop, Output, never_stopped
+from nightdokk.adapters.podman_running import RunningContainers
 from nightdokk.core.ports import NodeTimeoutError
 
-ASK_AGAIN_SECONDS = 1.0
 _CHUNK = 1024 * 1024
 _MOST_UNCONFIRMED = 8 * _CHUNK
 
@@ -37,12 +37,17 @@ class _Pieces:
 
 
 class _LiveReading:
-    def __init__(self, live: subprocess.Popen[bytes], end: subprocess.Popen[bytes]) -> None:
+    def __init__(
+        self,
+        live: subprocess.Popen[bytes],
+        end: subprocess.Popen[bytes],
+        running: RunningContainers,
+    ) -> None:
         if live.stdout is None or end.stdout is None:
             raise RuntimeError("Podman started without a stdout pipe")
         self._live = live.stdout.fileno()
         self._end = end.stdout.fileno()
-        self._asked_at = -ASK_AGAIN_SECONDS
+        self._running = running
         self.is_closed = False
 
     def _is_ready(self, seconds: float | None) -> bool:
@@ -59,30 +64,32 @@ class _LiveReading:
             if self.is_closed:
                 break
             batch += chunk
-            left = self._asked_at + ASK_AGAIN_SECONDS - monotonic()
+            left = self._running.next_question_at - monotonic()
             if len(batch) >= _MOST_UNCONFIRMED or not self._is_ready(max(left, 0)):
                 break
-        self._asked_at = monotonic()
         return batch
 
 
 class LiveCommands(NamedTuple):
     read_log: tuple[str, ...]
     wait_for_end: tuple[str, ...]
-    is_running: tuple[str, ...]
+    container_id: str
+    output: Output = Output.TOGETHER
 
 
 class _Programs:
     def __init__(self) -> None:
         self._running: set[subprocess.Popen[bytes]] = set()
-        self._is_stopped = Event()
+        self.stopped: Future[frozenset[str]] = Future()
 
     @contextmanager
-    def run(self, command: tuple[str, ...]) -> Generator[subprocess.Popen[bytes]]:
-        with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as program:
+    def run(
+        self, command: tuple[str, ...], errors: int = subprocess.DEVNULL
+    ) -> Generator[subprocess.Popen[bytes]]:
+        with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=errors) as program:
             self._running.add(program)
             try:
-                if self._is_stopped.is_set():
+                if self.stopped.done():
                     program.kill()
                 yield program
             finally:
@@ -90,7 +97,8 @@ class _Programs:
                 self._running.discard(program)
 
     def stop(self) -> None:
-        self._is_stopped.set()
+        with suppress(InvalidStateError):
+            self.stopped.set_result(frozenset())
         for program in tuple(self._running):
             program.kill()
 
@@ -101,21 +109,24 @@ def _require_success(program: subprocess.Popen[bytes]) -> None:
 
 
 def read_while_running(
-    commands: LiveCommands, longest: int = -1, on_stop: OnStop = never_stopped
+    commands: LiveCommands,
+    running: RunningContainers,
+    longest: int = -1,
+    on_stop: OnStop = never_stopped,
 ) -> Iterator[str]:
     programs = _Programs()
     on_stop(programs.stop)
 
-    def is_running() -> bool:
-        with programs.run(commands.is_running) as asked:
-            answer, _ = asked.communicate(timeout=COMMAND_SECONDS)
-            _require_success(asked)
-        return answer.strip() == b"true"
-
+    errors = subprocess.STDOUT if commands.output is Output.TOGETHER else subprocess.DEVNULL
     try:
-        with programs.run(commands.read_log) as live, programs.run(commands.wait_for_end) as end:
-            reading, pieces = _LiveReading(live, end), _Pieces(longest)
-            while (batch := reading.next_batch()) and is_running():
+        with (
+            programs.run(commands.read_log, errors) as live,
+            programs.run(commands.wait_for_end) as end,
+        ):
+            reading, pieces = _LiveReading(live, end, running), _Pieces(longest)
+            while (batch := reading.next_batch()) and running.includes(
+                commands.container_id, programs.stopped
+            ):
                 yield from pieces.whole(batch)
             if reading.is_closed:
                 _require_success(live)

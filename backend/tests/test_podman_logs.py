@@ -1,12 +1,18 @@
+import os
 from collections.abc import Iterator
+from concurrent.futures import Future, ThreadPoolExecutor
+from functools import partial
 from pathlib import Path
+from subprocess import CalledProcessError
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from nightdokk.adapters.podman_commands import PodmanCommands
+from nightdokk.adapters.podman_commands import Output, PodmanCommands
 from nightdokk.adapters.podman_live import LiveCommands, read_while_running
 from nightdokk.adapters.podman_logs import PodmanLogs
+from nightdokk.adapters.podman_running import RunningContainers
 
 _LINES = st.lists(st.sampled_from(["", "a", "ab", "ї"]), max_size=6)
 
@@ -22,8 +28,10 @@ def test_every_line_comes_once_wherever_a_live_reading_ends_or_breaks(
 ) -> None:
     log = "".join(f"{line}\n" for line in lines) + last
 
-    def read_again(_command: tuple[str, ...], _seconds: float | None) -> Iterator[str]:
-        return iter(log.splitlines(keepends=True))
+    def read_again(
+        command: tuple[str, ...], _seconds: float | None, _output: Output = Output.TOGETHER
+    ) -> Iterator[str]:
+        return iter(log.splitlines(keepends=True) if command[1] == "logs" else ())
 
     def read_live(*_: object) -> Iterator[str]:
         return iter([f"{line}\n" for line in lines][: live_lines.pop()])
@@ -45,14 +53,58 @@ def test_a_live_reading_hands_on_whole_lines_and_asks_only_once_a_second(tmp_pat
         f"""#!/bin/sh
 case $1 in
   wait) exec sleep 3 ;;
-  inspect) echo asked >> '{asked}'; echo true ;;
+  ps) echo asked >> '{asked}'; echo one ;;
   logs) for i in 1 2 3 4 5; do {says}; done; printf half; exec sleep 600 ;;
 esac
 """
     )
     podman.chmod(0o755)
     program = str(podman)
-    commands = LiveCommands((program, "logs"), (program, "wait"), (program, "inspect"))
+    commands = LiveCommands((program, "logs"), (program, "wait"), "one")
 
-    assert list(read_while_running(commands)) == ["é\n"] * 5
+    assert list(read_while_running(commands, RunningContainers(program))) == ["é\n"] * 5
     assert 1 <= len(asked.read_text().splitlines()) <= 4
+
+
+def test_many_readings_share_one_question_that_begins_after_each_batch(tmp_path: Path) -> None:
+    podman, asked = tmp_path / "podman", tmp_path / "asked"
+    podman.write_text(f"#!/bin/sh\necho asked >> '{asked}'\necho one\necho two\n")
+    podman.chmod(0o755)
+    running, stopped = RunningContainers(str(podman)), Future[frozenset[str]]()
+    names = ["one", "two", "three"] * 4
+
+    with ThreadPoolExecutor(len(names)) as readers:
+        for _ in range(2):
+            answers = readers.map(partial(running.includes, stopped=stopped), names)
+            assert list(answers) == [True, True, False] * 4
+
+    assert asked.read_text().splitlines() == ["asked"] * 2
+
+
+def test_an_answer_of_a_question_that_began_earlier_does_not_count(tmp_path: Path) -> None:
+    podman, began, answer = (tmp_path / name for name in ("podman", "began", "answer"))
+    os.mkfifo(began)
+    os.mkfifo(answer)
+    podman.write_text(
+        f"#!/bin/sh\nmkdir '{tmp_path}/first' 2>/dev/null || exit 0\n"
+        f"echo began > '{began}'\ncat '{answer}'\n"
+    )
+    podman.chmod(0o755)
+    running, stopped = RunningContainers(str(podman)), Future[frozenset[str]]()
+
+    with ThreadPoolExecutor(1) as readers:
+        early = readers.submit(running.includes, "one", stopped)
+        assert began.read_text() == "began\n"
+        is_running_later = running.includes("one", stopped)
+        answer.write_text("one\n")
+        assert early.result()
+    assert not is_running_later
+
+
+def test_a_question_that_fails_is_no_answer(tmp_path: Path) -> None:
+    podman = tmp_path / "podman"
+    podman.write_text("#!/bin/sh\necho one\nexit 125\n")
+    podman.chmod(0o755)
+
+    with pytest.raises(CalledProcessError):
+        RunningContainers(str(podman)).includes("one", Future())
