@@ -94,6 +94,14 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A `SavedLog` refuses a line until it is opened, and again after a failed write.** Python allows both, but no code does it. The model needs the log to be opened again.
 - **A running session whose provider is no longer configured** fails with "The session log cannot be read: No provider is configured as 'codex'". Python writes only the key, "The session log cannot be read: 'codex'".
 
+## Updates
+
+- **Without the executor** a check for updates fails as `check_failed`, and the endpoints of the installation answer 503 with "Podman is not responding". The last update is shown without its commits, and the next request asks for them again. In Python, Git runs in the server itself.
+- **The running version is read once, when the executor has said `hello`.** If it cannot be read, it stays unknown until the next start, as in Python.
+- **The reason in "npm run update did not start", "The state of the update cannot be read" and "The running version of Nightdokk is unknown"** has the words of Node or of the executor, such as `spawn node ENOENT` or `the command ended with exit code 1`.
+- **An update counts as begun with the first characters that its command prints.** Python waits for the whole line, also longer than the 20 seconds.
+- **A state of the update that is not valid UTF-8** counts as something else than a state, so the answer is 503. Python answers with a plain 500.
+
 ## HTTP
 
 - **Wrong input** is answered with 422 and a list with `type`, `loc`, `msg` and `input`, as in Python, but `type` and `msg` come from Zod, and there is no `ctx`. Only one part of the request is named (query, then path, then body), because the library stops at the first wrong one. The pages show only `msg`.

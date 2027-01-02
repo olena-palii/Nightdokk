@@ -3,6 +3,16 @@ from typing import Any, Literal
 
 from pydantic import Field
 
+from nightdokk.executor.code_messages import (
+    CodeCommit,
+    CodeFolder,
+    CodeRemote,
+    CodeVersion,
+    FilesAnswer,
+    FilesQuestion,
+    MainAnswer,
+    MainQuestion,
+)
 from nightdokk.executor.fields import (
     Content,
     Count,
@@ -388,6 +398,12 @@ METHODS: tuple[Method[Any, Any], ...] = (
     ),
     Method("github.answer_comment", AnswerOrder, Nothing),
     Method("github.set_resolved", ThreadOrder, Nothing),
+    Method("code.commit", CodeFolder, CodeCommit),
+    Method("code.read_version", CodeFolder, CodeVersion),
+    Method("code.has_remote", CodeFolder, CodeRemote),
+    Method("code.fetch_main", CodeFolder, CodeCommit),
+    Method("code.compare_with_main", MainQuestion, MainAnswer),
+    Method("code.has_files", FilesQuestion, FilesAnswer),
     Method("workspace.look", WorkspaceId, WorkspaceFolder),
     Method("workspace.has_uncommitted_changes", WorkspaceId, ChangesAnswer),
     Method("workspace.remove", WorkspaceId, Nothing),

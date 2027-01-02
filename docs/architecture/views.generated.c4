@@ -475,6 +475,10 @@ views {
       title 'imports'
       line solid
     }
+    include nightdokk.control.checks -> nightdokk.control.features.service with {
+      title 'imports'
+      line solid
+    }
     include nightdokk.control.checks -> nightdokk.control.libraries.subprocess with {
       title 'imports'
       line solid
@@ -810,6 +814,10 @@ views {
       line solid
     }
     include nightdokk.control.checks -> nightdokk.control.executor with {
+      title 'imports'
+      line solid
+    }
+    include nightdokk.control.checks -> nightdokk.control.features.service with {
       title 'imports'
       line solid
     }

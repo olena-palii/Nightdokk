@@ -91,6 +91,19 @@ export interface components {
       branch: string;
       workspace: components['schemas']['Place'];
     };
+    CodeCommit: {
+      commit: string;
+    };
+    CodeFolder: {
+      folder: string;
+    };
+    CodeRemote: {
+      found: boolean;
+    };
+    CodeVersion: {
+      commit: string;
+      changed: boolean;
+    };
     CommitCloneOrder: {
       project: components['schemas']['ProjectPlace'];
       commit: string;
@@ -150,6 +163,10 @@ export interface components {
       | 'not_supported'
       | 'not_ready'
       | 'failed';
+    ExpectedFile: {
+      path: string;
+      git_id: string | null;
+    };
     Failure: {
       kind: components['schemas']['ErrorKind'];
       message: string;
@@ -172,6 +189,14 @@ export interface components {
       path: string;
       offset: number;
       size: number;
+    };
+    FilesAnswer: {
+      same: boolean;
+    };
+    FilesQuestion: {
+      folder: string;
+      commit: string;
+      files: components['schemas']['ExpectedFile'][];
     };
     FolderAnswer: {
       exists: boolean;
@@ -249,6 +274,18 @@ export interface components {
       after: number;
       follow: boolean;
       max_bytes: number | null;
+    };
+    MainAnswer: {
+      ahead: number;
+      behind: number;
+      missing: components['schemas']['TitledCommit'][];
+      changed_files: string[];
+    };
+    MainQuestion: {
+      folder: string;
+      commit: string;
+      latest: string;
+      limit: number;
     };
     MergeAnswer: {
       commit: string;
@@ -458,6 +495,30 @@ export interface components {
         params: components['schemas']['ThreadOrder'];
         result: components['schemas']['Nothing'];
       };
+      'code.commit': {
+        params: components['schemas']['CodeFolder'];
+        result: components['schemas']['CodeCommit'];
+      };
+      'code.read_version': {
+        params: components['schemas']['CodeFolder'];
+        result: components['schemas']['CodeVersion'];
+      };
+      'code.has_remote': {
+        params: components['schemas']['CodeFolder'];
+        result: components['schemas']['CodeRemote'];
+      };
+      'code.fetch_main': {
+        params: components['schemas']['CodeFolder'];
+        result: components['schemas']['CodeCommit'];
+      };
+      'code.compare_with_main': {
+        params: components['schemas']['MainQuestion'];
+        result: components['schemas']['MainAnswer'];
+      };
+      'code.has_files': {
+        params: components['schemas']['FilesQuestion'];
+        result: components['schemas']['FilesAnswer'];
+      };
       'workspace.look': {
         params: components['schemas']['WorkspaceId'];
         result: components['schemas']['WorkspaceFolder'];
@@ -643,6 +704,10 @@ export interface components {
     ThreadOrder: {
       thread: string;
       resolved: boolean;
+    };
+    TitledCommit: {
+      commit: string;
+      title: string;
     };
     ToExecutor: components['schemas']['RequestMessage'] | components['schemas']['CancelMessage'];
     WorkAnswer: {

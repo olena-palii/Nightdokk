@@ -15,6 +15,7 @@ from nightdokk.adapters.env import podman_limits
 from nightdokk.adapters.podman import LocalPodmanNode, PodmanLimits
 from nightdokk.adapters.podman_stats import PodmanContainerLoad
 from nightdokk.executor.channel import BadMessageError, Call, Channel, Handler, ServerGoneError
+from nightdokk.executor.code_answers import CodeAnswers
 from nightdokk.executor.container_answers import ContainerAnswers
 from nightdokk.executor.file_answers import file_handlers
 from nightdokk.executor.folders import DataFolder, ProjectFolders
@@ -79,6 +80,7 @@ def _handlers(data: DataFolder) -> tuple[Handler[Any, Any], ...]:
     return (
         Handler(ECHO, _echo),
         *GitAnswers(Path(git), data, ProjectFolders(data)).handlers,
+        *CodeAnswers(Path(git)).handlers,
         *file_handlers(data),
     )
 

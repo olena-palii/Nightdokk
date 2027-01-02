@@ -64,6 +64,10 @@ export class VcsError extends ExpectedError {
   override readonly name = 'VcsError';
 }
 
+export class UpdateCommandError extends ExpectedError {
+  override readonly name = 'UpdateCommandError';
+}
+
 export class DiskFullError extends ExpectedError {
   override readonly name = 'DiskFullError';
 }

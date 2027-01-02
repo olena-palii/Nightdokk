@@ -1,6 +1,8 @@
 import { NodeUnavailableError } from '../core/errors.ts';
 import type { ContainerPort, Executor } from '../core/executor.ts';
+import type { CodeRepository } from '../core/updates.ts';
 import type { Ask } from './ask.ts';
+import { codeRepository } from './codeRepository.ts';
 import type { Connection } from './connection.ts';
 import { containers } from './containers.ts';
 import { nodeOf } from './node.ts';
@@ -9,7 +11,10 @@ import { projectFolders } from './projectFolders.ts';
 import { sessionFiles } from './sessionFiles.ts';
 import { workspaces } from './workspaces.ts';
 
-type AnsweredPorts = Pick<Executor, 'node' | 'projects' | 'workspaces' | 'files'> & { containers: Omit<ContainerPort, 'readLines'> };
+type AnsweredPorts = Pick<Executor, 'node' | 'projects' | 'workspaces' | 'files'> & {
+  containers: Omit<ContainerPort, 'readLines'>;
+  codeIn: (folder: string) => CodeRepository;
+};
 
 export class NodeExecutors {
   readonly #connections = new Map<string, Connection>();
@@ -51,6 +56,7 @@ export class NodeExecutors {
       projects: projectFolders(askAlways),
       workspaces: workspaces(askAlways),
       files: sessionFiles(askAlways),
+      codeIn: (folder) => codeRepository(askAlways, folder),
     };
   }
 }
