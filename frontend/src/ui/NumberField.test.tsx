@@ -5,7 +5,7 @@ import { NumberField, formatNumber } from './NumberField';
 
 const SPACE = '\u00A0';
 
-function Field({ initial = 2_000_000, step = 100_000, min = 10_000, onValue = vi.fn() }) {
+function Field({ initial = 2_000_000, step = 100_000, min = 10_000, blankZero = false, onValue = vi.fn() }) {
   const [value, setValue] = useState(initial);
   return (
     <>
@@ -17,6 +17,7 @@ function Field({ initial = 2_000_000, step = 100_000, min = 10_000, onValue = vi
         min={min}
         step={step}
         suffix="tokens"
+        blankZero={blankZero}
         onChange={(next) => {
           setValue(next);
           onValue(next);
@@ -27,6 +28,19 @@ function Field({ initial = 2_000_000, step = 100_000, min = 10_000, onValue = vi
 }
 
 describe('NumberField', () => {
+  it('stays empty at zero where zero means none, and goes back to empty when you clear it', () => {
+    const onValue = vi.fn();
+    render(<Field initial={0} min={0} blankZero onValue={onValue} />);
+    const field = screen.getByRole('spinbutton', { name: 'Tokens per run' });
+    expect(field).toHaveValue('');
+    fireEvent.change(field, { target: { value: '500' } });
+    fireEvent.blur(field);
+    fireEvent.change(field, { target: { value: '' } });
+    fireEvent.blur(field);
+    expect(onValue.mock.calls).toEqual([[500], [0]]);
+    expect(field).toHaveValue('');
+  });
+
   it('groups thousands with a space and drops trailing zeros after the point', () => {
     expect(formatNumber(2_000_000)).toBe(`2${SPACE}000${SPACE}000`);
     expect(formatNumber(2.5, 1)).toBe('2.5');

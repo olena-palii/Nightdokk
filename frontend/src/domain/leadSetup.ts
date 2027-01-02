@@ -1,11 +1,6 @@
 import type { EffortLevel } from './effort';
 import type { ModelChoice } from './models';
 
-export interface HelperLimits {
-  maxMinutes?: number;
-  maxTokens?: number;
-}
-
 export interface HelperAgent {
   id: string;
   name: string;
@@ -16,7 +11,6 @@ export interface HelperAgent {
   model: ModelChoice;
   effort: EffortLevel;
   agent: string;
-  limits: HelperLimits;
   skills: string[];
 }
 

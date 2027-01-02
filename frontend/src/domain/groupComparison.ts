@@ -40,7 +40,7 @@ function withinBudget(run: Run): boolean {
   const { budget } = run;
   if (!budget) return false;
   const totals = runTotals(run);
-  return (budget.unit === 'usd' ? totals.costUsd : totals.tokens) <= budget.max;
+  return totals.tokens <= budget.tokens && totals.minutes <= budget.minutes;
 }
 
 export const COMPARISON_AXES: Record<ComparisonAxisId, AxisRule> = {
@@ -51,8 +51,8 @@ export const COMPARISON_AXES: Record<ComparisonAxisId, AxisRule> = {
     good: (run) => !run.events.some((event) => event.kind === 'ask'),
   },
   budget: {
-    short: 'In budget',
-    label: 'Finished inside its budget',
+    short: 'In limits',
+    label: 'Finished inside its limits',
     counts: (run) => isFinishedRun(run) && run.budget !== null,
     good: withinBudget,
   },

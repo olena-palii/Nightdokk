@@ -50,7 +50,7 @@ export const RUN_REPORT_SEEDS: Record<string, ReportSeed> = {
   'run-117': {  profile: DOUBLE_REVIEW,
     report: "A refund split into three payments still doesn't match. Verify sent my work back, and I'm out of rounds.",
   },
-  'run-118': {  profile: DEFAULT_PROFILE, report: 'The history groups by day. I stopped at the $5.00 budget while checking the grouped list.' },
+  'run-118': {  profile: DEFAULT_PROFILE, report: 'The history groups by day. I stopped at the limit of 3M tokens while checking the grouped list.' },
   'run-119': {  profile: DEFAULT_PROFILE, report: 'The backup time shows in Settings and the pull request is open. CI cannot start until the minutes reset.' },
   'run-121': { profile: DEFAULT_PROFILE, report: "I'm reading the code before I ask you about the plan." },
   'run-122': { profile: DEFAULT_PROFILE, report: 'I need an answer from you before I can write the plan.' },

@@ -8,7 +8,7 @@ from collections.abc import Callable, Generator, Iterator
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
-from subprocess import CalledProcessError
+from subprocess import STDOUT, CalledProcessError
 from threading import Timer
 from time import monotonic
 from uuid import uuid4
@@ -27,6 +27,7 @@ from nightdokk.adapters.podman import (
     container_environment,
 )
 from nightdokk.adapters.podman_commands import (
+    Errors,
     OnStop,
     PodmanCommands,
     answers_within,
@@ -80,7 +81,9 @@ class FakePodman:
         self.calls.append(arguments)
         return self.responses[arguments[1]]
 
-    def follow(self, arguments: tuple[str, ...], seconds: float | None) -> Iterator[str]:
+    def follow(
+        self, arguments: tuple[str, ...], seconds: float | None, _errors: Errors = STDOUT
+    ) -> Iterator[str]:
         self.calls.append(arguments)
         yield from self.proxy_output.splitlines(keepends=True)
 
@@ -137,6 +140,7 @@ def test_limits_are_asked_behind_a_proxy_with_only_the_sign_in(node_of: NodeOf) 
     assert fake.typed == [("limits?",)]
     options = {name: value for name, value in itertools.pairwise(asked) if name.startswith("--")}
     assert options["--network"] == network
+    assert options["--log-driver"] == "k8s-file"
     assert {"--interactive", "--rm", "--cap-drop=ALL", "--read-only", "no-new-privileges"} <= set(
         asked
     )
@@ -165,7 +169,9 @@ def test_a_question_that_is_stopped_goes_no_step_further_and_cleans_up(moment: s
         stop_at_its_moment(arguments)
         return fake(arguments)
 
-    def follow(arguments: tuple[str, ...], seconds: float | None) -> Iterator[str]:
+    def follow(
+        arguments: tuple[str, ...], seconds: float | None, _errors: Errors = STDOUT
+    ) -> Iterator[str]:
         stop_at_its_moment(arguments)
         return fake.follow(arguments, seconds)
 
@@ -288,6 +294,8 @@ def test_start_mounts_only_session_directories(node_of: NodeOf, tmp_path: Path) 
             "--read-only",
             "--read-only-tmpfs=false",
             "--http-proxy=false",
+            "--log-driver",
+            "k8s-file",
             "--pids-limit",
             "64",
             "--cpus",
@@ -327,6 +335,8 @@ def test_start_mounts_only_session_directories(node_of: NodeOf, tmp_path: Path) 
             "--read-only",
             "--read-only-tmpfs=false",
             "--http-proxy=false",
+            "--log-driver",
+            "k8s-file",
             "--mount",
             "type=tmpfs,dst=/home/agent,tmpfs-size=2048m,U=true,nosuid,nodev",
             "--mount",
@@ -369,6 +379,8 @@ def test_start_mounts_only_session_directories(node_of: NodeOf, tmp_path: Path) 
             f"nightdokk.instance_id={INSTANCE}",
             "--label",
             f"nightdokk.egress={network}",
+            "--label",
+            "nightdokk.outputs=apart",
             "--volume",
             f"{workspace.resolve()}:/workspace",
             "--volume",
@@ -462,9 +474,11 @@ def test_the_log_of_an_ended_container_is_read_whole_or_not_at_all(
     podman.chmod(0o755)
     limits: list[float | None] = []
 
-    def follow(arguments: tuple[str, ...], seconds: float | None) -> Iterator[str]:
+    def follow(
+        arguments: tuple[str, ...], seconds: float | None, errors: Errors = STDOUT
+    ) -> Iterator[str]:
         limits.append(seconds)
-        return follow_within(arguments, limit)
+        return follow_within(arguments, limit, errors)
 
     commands = PodmanCommands(read=follow)
     node = LocalPodmanNode(podman, INSTANCE, limits=NO_DISK_GUARD, commands=commands)
@@ -474,11 +488,13 @@ def test_the_log_of_an_ended_container_is_read_whole_or_not_at_all(
     limit = 60
     podman.write_text('#!/bin/sh\necho "$@"; echo warning >&2\n')
     assert list(node.read_ended_log("one", 1000)) == ["logs -- one\n", "warning\n"]
-    assert limits == [30, 30]
+    assert limits == [30, 30, 30]
 
 
 def test_a_long_log_of_an_ended_container_is_not_kept_in_memory() -> None:
-    def follow(_: tuple[str, ...], __: float | None) -> Iterator[str]:
+    def follow(arguments: tuple[str, ...], _: float | None, __: Errors = STDOUT) -> Iterator[str]:
+        if arguments[1] == "container":
+            return iter(())
         return (f"{number:0>999}\n" for number in range(20_000))
 
     commands = PodmanCommands(read=follow)
@@ -502,7 +518,9 @@ def test_a_long_log_of_an_ended_container_is_not_kept_in_memory() -> None:
 def test_the_copy_of_a_log_ends_one_byte_past_the_limit(long_line: str, kept: str) -> None:
     given: list[str] = []
 
-    def follow(_: tuple[str, ...], __: float | None) -> Iterator[str]:
+    def follow(arguments: tuple[str, ...], _: float | None, __: Errors = STDOUT) -> Iterator[str]:
+        if arguments[1] == "container":
+            return
         for line in ("four\n", "éé\n", long_line, "more\n"):
             given.append(line)
             yield line
@@ -516,7 +534,9 @@ def test_the_copy_of_a_log_ends_one_byte_past_the_limit(long_line: str, kept: st
 
 def test_an_endless_line_of_an_ended_container_is_not_kept_in_memory(tmp_path: Path) -> None:
     podman = tmp_path / "podman"
-    podman.write_text("#!/bin/sh\necho id\nhead -c 30000000 /dev/zero | tr '\\0' x\n")
+    podman.write_text(
+        "#!/bin/sh\n[ $1 = logs ] || exit 0\necho id\nhead -c 30000000 /dev/zero | tr '\\0' x\n"
+    )
     podman.chmod(0o755)
     node = LocalPodmanNode(podman, INSTANCE, limits=NO_DISK_GUARD)
     tracemalloc.start()
@@ -540,6 +560,22 @@ def test_a_proxy_whose_log_hangs_is_given_up(tmp_path: Path) -> None:
     assert monotonic() - begun < 30
 
 
+def test_a_long_log_is_read_as_long_as_it_goes_on(tmp_path: Path) -> None:
+    podman = tmp_path / "podman"
+    podman.write_text("#!/bin/sh\nfor i in 1 2 3 4 5 6; do echo $i; sleep 0.5; done\n")
+    podman.chmod(0o755)
+    lines = list(follow_within((str(podman), "logs"), 2))
+    assert lines == [f"{number}\n" for number in range(1, 7)]
+
+
+def test_a_program_that_answers_a_question_has_a_limit_for_all_its_lines(tmp_path: Path) -> None:
+    podman = tmp_path / "podman"
+    podman.write_text("#!/bin/sh\nwhile echo more; do sleep 0.1; done\n")
+    podman.chmod(0o755)
+    with pytest.raises(NodeTimeoutError):
+        list(PodmanCommands().converse((str(podman), "run"), ("?",), 1, never_stopped))
+
+
 def test_a_log_program_ends_when_its_time_limit_cannot_start(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -554,6 +590,24 @@ def test_a_log_program_ends_when_its_time_limit_cannot_start(
     with pytest.raises(RuntimeError, match="can't start new thread"):
         list(follow_within((str(podman), "logs"), 60))
     assert monotonic() - begun < 30
+
+
+@pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")
+def test_a_log_program_ends_when_its_time_limit_cannot_start_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    start, starts = Timer.start, iter((True,))
+
+    def start_once(timer: Timer) -> None:
+        if not next(starts, False):
+            raise RuntimeError("can't start new thread")
+        start(timer)
+
+    monkeypatch.setattr(Timer, "start", start_once)
+    begun = monotonic()
+    with pytest.raises(NodeTimeoutError):
+        list(follow_within(("/bin/sh", "-c", "sleep 0.1; echo one; exec sleep 20"), 0.5))
+    assert monotonic() - begun < 10
 
 
 def test_a_log_program_that_ignores_the_request_to_end_is_killed(
@@ -601,7 +655,7 @@ def test_every_podman_command_has_a_time_limit(
         limits[arguments[1]] = seconds
         return "[]" if arguments[1] == "ps" else "answer"
 
-    def ready(_: tuple[str, ...], seconds: float | None) -> Iterator[str]:
+    def ready(_: tuple[str, ...], seconds: float | None, _errors: Errors = STDOUT) -> Iterator[str]:
         limits["follow"] = seconds or 0
         yield READY
 

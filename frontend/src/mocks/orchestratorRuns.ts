@@ -29,7 +29,7 @@ export const ORCHESTRATOR_RUNS: Run[] = [
       { atMin: 14, kind: "ask", label: "Asked which rounding strategy to use" },
     ],
     maxRounds: 7,
-    budget: { unit: "usd", max: 5 },
+    budget: { tokens: 3_000_000, minutes: 180 },
     proof: {
       reproduce: {
         command: "npm run test -- statement-export",
@@ -132,7 +132,7 @@ export const ORCHESTRATOR_RUNS: Run[] = [
       { atMin: 10, kind: "ask", label: "Asked which cleanup policy to enforce" },
     ],
     maxRounds: 7,
-    budget: { unit: "tokens", max: 250_000 },
+    budget: { tokens: 250_000, minutes: 180 },
     proof: { reproduce: null, verify: null },
     worktreeRemoved: false,
     diffTruncated: false,
@@ -197,7 +197,7 @@ export const ORCHESTRATOR_RUNS: Run[] = [
       { atMin: 61, kind: "ask", label: "Asked where the component gallery should open" },
     ],
     maxRounds: 7,
-    budget: { unit: "usd", max: 5 },
+    budget: { tokens: 3_000_000, minutes: 180 },
     proof: { reproduce: null, verify: null },
     worktreeRemoved: false,
     diffTruncated: true,
@@ -333,7 +333,7 @@ export const ORCHESTRATOR_RUNS: Run[] = [
       { atMin: 41, kind: "pr", label: "PR #218 opened" },
     ],
     maxRounds: 7,
-    budget: { unit: "tokens", max: 250_000 },
+    budget: { tokens: 250_000, minutes: 180 },
     proof: {
       reproduce: {
         command: "npm run test -- csv-import",

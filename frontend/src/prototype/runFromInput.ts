@@ -1,6 +1,6 @@
 import { effortLabel } from '@/domain/effort';
 import { startingBudget } from '@/domain/limits';
-import { runModels, runProvider, type Run, type RunModelId } from '@/domain/types';
+import { runModels, type Run, type RunModelId } from '@/domain/types';
 import { profilePlan } from '@/features/orchestrator-profiles/profiles';
 import { createRun } from '@/mocks/createRun';
 import type { NewRunInput } from '@/features/new-run/newRunTypes';
@@ -42,7 +42,7 @@ export function runFromInput(input: NewRunInput, id: string, defaultModel: RunMo
     branch: `${input.kind === 'job' ? 'nightdokk' : 'run'}/${id}`,
     base: input.base,
     maxRounds: input.limits.maxRounds,
-    budget: startingBudget(input.limits, runProvider(pipeline)),
+    budget: startingBudget(input.limits),
     stream: [{ stage: pipeline.stage, minutesAgo: 0, at, kind: 'message', text, files: input.files, delivery: 'queued' }],
     review: { summary: `Started with ${worker}`, criteria: [], blocks: [] },
   });

@@ -20,7 +20,8 @@ export class CheckSet {
 
   script(): string {
     const lines = this.#commands.map(shellLine);
-    return lines.map((line) => `printf '%s\\n' ${quoted(`$ ${line}`)} && ${line} || exit ${String(RED_EXIT_CODE)}`).join('\n');
+    const steps = lines.map((line) => `printf '%s\\n' ${quoted(`$ ${line}`)} && ${line} || exit ${String(RED_EXIT_CODE)}`);
+    return ['exec 2>&1', ...steps].join('\n');
   }
 }
 

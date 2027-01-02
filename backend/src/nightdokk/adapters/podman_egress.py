@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from nightdokk.adapters import egress_proxy
 from nightdokk.adapters.podman_commands import PodmanCli
+from nightdokk.adapters.podman_logs import LOG_OPTIONS
 from nightdokk.core.connection import StartRefusedError
 from nightdokk.core.ports import NodeTimeoutError
 
@@ -78,6 +79,7 @@ class EgressNetworks:
             "--network",
             network,
             *ISOLATION_OPTIONS,
+            *LOG_OPTIONS,
             *_PROXY_LIMITS,
             "--",
             image,

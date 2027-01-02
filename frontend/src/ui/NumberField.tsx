@@ -62,6 +62,7 @@ export interface NumberFieldProps extends Omit<
   step?: number;
   prefix?: string;
   suffix?: string;
+  blankZero?: boolean;
 }
 
 type KeyAction = { steps: number } | { to: number } | 'save' | 'revert' | null;
@@ -83,16 +84,18 @@ interface DraftOptions {
   min: number;
   max: number;
   step: number;
+  blankZero: boolean;
 }
 
-function useNumberDraft({ value, onChange, min, max, step }: DraftOptions) {
+function useNumberDraft({ value, onChange, min, max, step, blankZero }: DraftOptions) {
   const decimals = decimalsOf(step);
   const inputRef = useRef<HTMLInputElement>(null);
   const pendingCaret = useRef<number | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
   const clean = draft === null ? null : cleanTyped(draft, decimals);
   const typed = clean === null ? value : Number(clean);
-  const invalid = clean !== null && (clean === '' || typed < min || typed > max);
+  const invalid = clean !== null && ((clean === '' && !blankZero) || typed < min || typed > max);
+  const saved = blankZero && value === 0 ? '' : formatNumber(value, decimals);
 
   useLayoutEffect(() => {
     if (pendingCaret.current === null || !inputRef.current) return;
@@ -120,7 +123,7 @@ function useNumberDraft({ value, onChange, min, max, step }: DraftOptions) {
     decimals,
     invalid,
     changed: draft !== null,
-    shown: draft ?? formatNumber(value, decimals),
+    shown: draft ?? saved,
     type,
     commit,
     save,
@@ -190,12 +193,13 @@ export function NumberField({
   step = 1,
   prefix,
   suffix,
+  blankZero = false,
   className,
   onBlur,
   onKeyDown,
   ...rest
 }: NumberFieldProps) {
-  const field = useNumberDraft({ value, onChange, min, max, step });
+  const field = useNumberDraft({ value, onChange, min, max, step, blankZero });
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     onKeyDown?.(event);
     const action = event.defaultPrevented ? null : keyAction(event.key, event.shiftKey, min, max);

@@ -43,7 +43,7 @@ function stageKey(stage: StageDefinition): string {
   const steps = activeSteps(stage);
   if (steps.length === 0) return 'off';
   const version = mainVersion(stage);
-  return JSON.stringify([version.instructions, limitsKey(version.limits), steps.map(stepKey)]);
+  return JSON.stringify([version.instructions, steps.map(stepKey)]);
 }
 
 function profileKey(profile: OrchestratorProfile): string {
@@ -141,10 +141,10 @@ export function tokenCeilingText(variants: readonly BlindVariantConfig[], rounds
   }
   const agents = variants.filter((variant) => variant.kind === 'job');
   const orchestratorRuns = (variants.length - agents.length) * rounds;
-  if (agents.length === 0) return 'No token ceiling for the whole test: runs with a run profile follow the limits of their profile.';
+  if (agents.length === 0) return 'No token ceiling for the whole test: runs with a run profile follow the run limits in Settings.';
   const ceiling = formatTokens(agents.reduce((sum, variant) => sum + (variant.limits?.maxTokens ?? 0) * rounds, 0));
   if (orchestratorRuns > 0) {
-    return `Single agents can use at most ${ceiling} tokens. The ${String(orchestratorRuns)} runs with a run profile come on top, within the limits of their profile.`;
+    return `Single agents can use at most ${ceiling} tokens. The ${String(orchestratorRuns)} runs with a run profile come on top, within the run limits in Settings.`;
   }
   return `The whole test can use at most ${ceiling} tokens, over ${String(variants.length * rounds)} runs.`;
 }

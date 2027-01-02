@@ -35,10 +35,3 @@ it('names the review step that was turned off', () => {
   const next = withStep(step.id, (item) => ({ ...item, enabled: false }));
   expect(profileChanges(base, next)).toEqual(['Agent review › Visual & UX review pass: turned off']);
 });
-
-it('reports a changed run limit as the run limits of the profile', () => {
-  const stages = base.stages.map((stage) =>
-    stage.id === 'work' ? { ...stage, versions: stage.versions.map((version) => ({ ...version, limits: { maxRounds: 5 } })) } : stage,
-  );
-  expect(profileChanges(base, { name: 'edits', stages })).toEqual(['Run limits: 7 rounds · 90m · 500k tok → 5 rounds']);
-});

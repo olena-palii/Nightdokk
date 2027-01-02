@@ -126,7 +126,7 @@
           "command": [
             "/bin/sh",
             "-c",
-            "printf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1\nprintf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1\nprintf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1\nprintf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1"
+            "exec 2>&1\nprintf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1\nprintf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1\nprintf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1\nprintf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1"
           ],
           "needs_graphics": false,
           "owner": {
@@ -337,7 +337,7 @@
           "command": [
             "/bin/sh",
             "-c",
-            "printf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1\nprintf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1\nprintf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1\nprintf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1"
+            "exec 2>&1\nprintf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1\nprintf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1\nprintf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1\nprintf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1"
           ],
           "needs_graphics": false,
           "owner": {
@@ -437,7 +437,7 @@
           "command": [
             "/bin/sh",
             "-c",
-            "printf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1\nprintf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1\nprintf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1\nprintf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1"
+            "exec 2>&1\nprintf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1\nprintf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1\nprintf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1\nprintf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1"
           ],
           "needs_graphics": false,
           "owner": {
@@ -537,7 +537,7 @@
           "command": [
             "/bin/sh",
             "-c",
-            "printf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1\nprintf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1\nprintf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1\nprintf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1"
+            "exec 2>&1\nprintf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1\nprintf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1\nprintf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1\nprintf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1"
           ],
           "needs_graphics": false,
           "owner": {
@@ -637,7 +637,7 @@
           "command": [
             "/bin/sh",
             "-c",
-            "printf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1\nprintf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1\nprintf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1\nprintf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1"
+            "exec 2>&1\nprintf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1\nprintf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1\nprintf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1\nprintf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1"
           ],
           "needs_graphics": false,
           "owner": {
@@ -737,7 +737,7 @@
           "command": [
             "/bin/sh",
             "-c",
-            "printf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1\nprintf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1\nprintf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1\nprintf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1"
+            "exec 2>&1\nprintf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1\nprintf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1\nprintf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1\nprintf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1"
           ],
           "needs_graphics": false,
           "owner": {
@@ -837,7 +837,7 @@
           "command": [
             "/bin/sh",
             "-c",
-            "printf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1\nprintf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1\nprintf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1\nprintf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1"
+            "exec 2>&1\nprintf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1\nprintf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1\nprintf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1\nprintf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1"
           ],
           "needs_graphics": false,
           "owner": {

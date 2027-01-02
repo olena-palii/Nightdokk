@@ -37,10 +37,14 @@ export function ReviewAgentDetail({
         </div>
         <div className="space-y-2 border-t border-divider pt-4">
           <h2 className="text-style-heading">Limits</h2>
+          <p className="text-style-caption text-text-muted">
+            Empty fields mean that only the limits of the run count. What this agent uses counts for the run too. At a limit of its own only
+            this agent stops: the run agent gets what it found so far, and the run says that the review was cut off.
+          </p>
           <LimitsEditor
             labelPrefix={step.name}
             limits={step.limits}
-            fields={['maxStarts', 'maxMinutes', 'maxTokens']}
+            fields={['maxRounds', 'maxTokens', 'maxMinutes']}
             onChange={(limits) => onChange({ ...step, limits })}
           />
         </div>

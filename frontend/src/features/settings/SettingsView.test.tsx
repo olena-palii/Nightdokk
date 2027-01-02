@@ -32,16 +32,16 @@ describe('SettingsView', () => {
     renderSettingsView();
     fireEvent.click(screen.getByRole('tab', { name: 'Run Limits' }));
     expect(screen.getByRole('heading', { name: 'Run limits' })).toBeInTheDocument();
-    const rounds = screen.getByRole('spinbutton', { name: /Rounds per run/ });
+    const rounds = screen.getByRole('spinbutton', { name: /Max rounds/ });
     expect(rounds).toHaveAttribute('aria-valuenow', '7');
-    expect(screen.getByRole('spinbutton', { name: /Tokens per run/ })).toHaveValue('2\u00A0000\u00A0000');
+    expect(screen.getByRole('spinbutton', { name: /Max tokens/ })).toHaveValue('3\u00A0000\u00A0000');
     expect(screen.getByRole('button', { name: 'Reset to defaults' })).toBeDisabled();
 
     fireEvent.change(rounds, { target: { value: '12' } });
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
     fireEvent.blur(rounds);
     expect(rounds).toHaveAttribute('aria-valuenow', '12');
-    expect(screen.getByRole('status')).toHaveTextContent('Rounds per run saved: 12 rounds');
+    expect(screen.getByRole('status')).toHaveTextContent('Max rounds saved: 12 rounds');
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(rounds).toHaveAttribute('aria-valuenow', '7');
@@ -51,12 +51,12 @@ describe('SettingsView', () => {
   it("resets the limits to their defaults from the panel's last row", () => {
     renderSettingsView();
     fireEvent.click(screen.getByRole('tab', { name: 'Run Limits' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Increase Budget per run' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Budget per run saved: $5.5');
+    fireEvent.click(screen.getByRole('button', { name: 'Increase Max time' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Max time saved: 4 hours');
     fireEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }));
-    expect(screen.getByRole('spinbutton', { name: /Budget per run/ })).toHaveAttribute('aria-valuenow', '5');
+    expect(screen.getByRole('spinbutton', { name: /Max time/ })).toHaveAttribute('aria-valuenow', '3');
     expect(screen.getByRole('status')).toHaveTextContent('Run limits reset to defaults');
-    expect(screen.getByText('Defaults: 7 rounds, $5, 2 000 000 tokens, 30 min')).toBeInTheDocument();
+    expect(screen.getByText('Defaults: 7 rounds, 3 000 000 tokens, 3 hours, 30 min')).toBeInTheDocument();
   });
 
   it('tells you the sounds were saved', () => {

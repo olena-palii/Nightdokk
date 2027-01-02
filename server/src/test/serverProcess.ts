@@ -49,6 +49,7 @@ case "$1 $2" in
     echo agent ;;
   'logs --follow') case "$*" in *egress*) echo '{"listening": 3128}' ;; *) exec sleep 60 ;; esac ;;
   'container inspect') echo 10.89.0.2 ;;
+  'wait '*) exec sleep 60 ;;
   'start --') case "$3" in agent) touch "$here/preparing"; while [ -e "$here/podman" ] && [ ! -e "$here/release" ]; do sleep 0.02; done ;; esac ;;
 esac
 `;

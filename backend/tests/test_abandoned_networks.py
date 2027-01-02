@@ -2,11 +2,12 @@ import json
 from collections.abc import Callable, Iterator
 from itertools import pairwise
 from pathlib import Path
+from subprocess import STDOUT
 from uuid import uuid4
 
 import pytest
 
-from nightdokk.adapters.podman_commands import PodmanCommands
+from nightdokk.adapters.podman_commands import Errors, PodmanCommands
 from nightdokk.core.egress import EgressPolicy
 from nightdokk.core.ports import ContainerSpec, NodeTimeoutError
 from podman_program import INSTANCE, NodeOf
@@ -22,7 +23,9 @@ class StatefulPodman:
     def commands(self) -> PodmanCommands:
         return PodmanCommands(self, self.follow)
 
-    def follow(self, _: tuple[str, ...], __: float | None) -> Iterator[str]:
+    def follow(
+        self, _: tuple[str, ...], __: float | None, _errors: Errors = STDOUT
+    ) -> Iterator[str]:
         yield '{"listening": 3128}\n'
 
     def __call__(self, arguments: tuple[str, ...]) -> str:

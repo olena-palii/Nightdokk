@@ -15,7 +15,7 @@ const WAITING_LABELS: Record<WaitingReason, string> = {
   permission: `${STATE_LABEL.waiting_input} · permission`,
   auth: `${STATE_LABEL.waiting_input} · sign in`,
   rate_limit: `${STATE_LABEL.waiting_input} · rate limit`,
-  cost_limit: `${STATE_LABEL.waiting_input} · budget limit`,
+  cost_limit: `${STATE_LABEL.waiting_input} · token limit`,
   time_limit: `${STATE_LABEL.waiting_input} · time limit`,
   round_limit: `${STATE_LABEL.waiting_input} · round limit`,
   checks_minutes: `${STATE_LABEL.waiting_input} · CI minutes`,
@@ -152,6 +152,7 @@ export interface RunTotals {
   tokens: number;
   costUsd: number;
   costComplete: boolean;
+  minutes: number;
 }
 
 export function runTotals(run: Run): RunTotals {
@@ -160,6 +161,7 @@ export function runTotals(run: Run): RunTotals {
     tokens: reached.reduce((sum, step) => sum + step.tokens, 0),
     costUsd: reached.reduce((sum, step) => sum + (step.costUsd ?? 0), 0),
     costComplete: reached.every((step) => step.costUsd !== null),
+    minutes: reached.reduce((sum, step) => sum + step.minutes, 0),
   };
 }
 
@@ -171,18 +173,30 @@ export function formatStepUsage(step: RunStep): string {
   return step.costUsd === null ? `${formatTokens(step.tokens)} tokens` : `${formatTokens(step.tokens)} · ${formatUsd(step.costUsd)}`;
 }
 
-export function budgetUsage(run: Run): { pct: number; used: string; max: string } | null {
-  if (!run.budget) return null;
+export function formatLimitTime(minutes: number): string {
+  return minutes >= 60 && minutes % 60 === 0 ? `${String(minutes / 60)}h` : formatMinutes(minutes);
+}
+
+export interface LimitUsage {
+  name: 'Tokens' | 'Time';
+  used: string;
+  max: string;
+  pct: number;
+}
+
+export function limitUsage(run: Run): LimitUsage[] {
+  if (!run.budget) return [];
   const totals = runTotals(run);
-  const [used, format] =
-    run.budget.unit === 'usd'
-      ? ([totals.costUsd, formatUsd] as const)
-      : ([totals.tokens, (value: number) => `${formatTokens(value)} tokens`] as const);
-  return {
-    pct: Math.round((used / run.budget.max) * 100),
+  const part = (name: LimitUsage['name'], used: number, max: number, format: (value: number) => string): LimitUsage => ({
+    name,
     used: format(used),
-    max: format(run.budget.max),
-  };
+    max: format(max),
+    pct: Math.round((used / max) * 100),
+  });
+  return [
+    { ...part('Tokens', totals.tokens, run.budget.tokens, formatTokens), max: `${formatTokens(run.budget.tokens)} tokens` },
+    part('Time', totals.minutes, run.budget.minutes, formatLimitTime),
+  ];
 }
 
 export interface TimelineEvent {

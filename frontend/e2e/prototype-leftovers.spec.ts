@@ -212,11 +212,7 @@ const TOUCH: { name: string; hash: string; prepare?: (page: Page) => Promise<unk
     prepare: (page) => page.getByRole('button', { name: 'Create new' }).click(),
     controls: (page) => {
       const dialog = page.getByRole('dialog');
-      return [
-        dialog.getByRole('button', { name: 'Close dialog' }),
-        dialog.getByRole('button', { name: /^(Increase|Decrease) / }),
-        dialog.getByRole('combobox'),
-      ];
+      return [dialog.getByRole('button', { name: 'Close dialog' }), dialog.getByRole('combobox')];
     },
   },
   {
@@ -271,6 +267,7 @@ test.describe('on a touch screen', () => {
     '#/issues/issues',
     '#/issues/tags',
     '#/library',
+    '#/settings/models',
   ]) {
     test(`neighbouring hit areas on ${hash} do not overlap`, async ({ page }) => {
       await open(page, hash);

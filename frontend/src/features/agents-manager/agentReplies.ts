@@ -1,7 +1,7 @@
 import { isBlocking } from '@/domain/priority';
 import {
   askCount,
-  budgetUsage,
+  limitUsage,
   byAttention,
   formatElapsed,
   formatTokens,
@@ -56,8 +56,8 @@ export function describeCosts(runs: readonly Run[]): string {
     ...(byTokens.every((item) => item.costComplete) ? [] : ['Codex reports tokens only, so the real total is higher.']),
     `Most tokens: ${named(top.run)} with ${formatTokens(top.tokens)}.`,
     ...runs.flatMap((run) => {
-      const budget = budgetUsage(run);
-      return budget && budget.pct >= 65 ? [`Close to its limit: ${named(run)}, ${budget.used} of ${budget.max}.`] : [];
+      const closest = limitUsage(run).sort((a, b) => b.pct - a.pct)[0];
+      return closest && closest.pct >= 65 ? [`Close to its limit: ${named(run)}, ${closest.used} of ${closest.max}.`] : [];
     }),
   ].join('\n\n');
 }

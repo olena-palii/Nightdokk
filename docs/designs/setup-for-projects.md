@@ -12,7 +12,7 @@ Another project can need completely different rules, such as other review steps 
 
 ## Words
 
-- **Profile:** a saved setup of a run: its run agent, review steps and limits.
+- **Profile:** a saved setup of a run: its run agent and review steps.
 - **Default:** the profile that a run gets when nobody chooses another one.
 - **General default:** the default of every project without one of its own.
 

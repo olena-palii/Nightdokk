@@ -21,7 +21,7 @@ export const JOB_RUNS: Run[] = [
     question: null,
     events: [],
     maxRounds: 7,
-    budget: { unit: "usd", max: 0.6 },
+    budget: { tokens: 100_000, minutes: 180 },
     proof: { reproduce: null, verify: null },
     worktreeRemoved: false,
     diffTruncated: false,
@@ -90,7 +90,7 @@ export const JOB_RUNS: Run[] = [
       { atMin: 76, kind: "limit", label: "Codex 5h limit reached, resumes 19:40" },
     ],
     maxRounds: 7,
-    budget: { unit: "tokens", max: 120_000 },
+    budget: { tokens: 120_000, minutes: 180 },
     proof: {
       reproduce: {
         command: "npm run test -- chime-envelope",

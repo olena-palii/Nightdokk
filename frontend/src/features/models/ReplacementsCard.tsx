@@ -5,6 +5,7 @@ import { newId } from '@/domain/newId';
 import { useModelsStore } from '@/store/models';
 import { Button, Panel } from '@/ui';
 import { ModelChips } from './ModelChips';
+import { SlimButton } from './SlimButton';
 import { useDropSort } from './useDropSort';
 
 export function ReplacementsCard() {
@@ -26,9 +27,9 @@ export function ReplacementsCard() {
           const name = `row ${String(index + 1)}`;
           return (
             <Panel as="li" key={row.id} padding="sm" {...sort.item(index)} className="flex items-center gap-2 data-over:bg-highlight">
-              <Button size="sm" variant="ghost" aria-label={`Move ${name}`} className="cursor-grab touch-none" {...sort.handle(index)}>
+              <SlimButton aria-label={`Move ${name}`} className="cursor-grab touch-none" {...sort.handle(index)}>
                 <GripVertical size={14} aria-hidden />
-              </Button>
+              </SlimButton>
               <div className="min-w-0 flex-1">
                 <ModelChips
                   name={name}
@@ -36,13 +37,9 @@ export function ReplacementsCard() {
                   onChange={(models) => setRows(rows.map((item) => (item.id === row.id ? { ...item, models } : item)))}
                 />
               </div>
-              <Button
-                size="sm"
-                variant="ghost"
-                aria-label={`Remove ${name}`}
-                onClick={() => setRows(rows.filter((item) => item.id !== row.id))}>
+              <SlimButton aria-label={`Remove ${name}`} onClick={() => setRows(rows.filter((item) => item.id !== row.id))}>
                 <Trash2 size={14} aria-hidden />
-              </Button>
+              </SlimButton>
             </Panel>
           );
         })}

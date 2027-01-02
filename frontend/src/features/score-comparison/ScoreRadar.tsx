@@ -6,7 +6,7 @@ export const AXIS_WORDS: Record<ComparisonAxisId, string> = {
   agent_review: 'Agent review',
   owner: 'Your review',
   no_ask: 'No asks',
-  budget: 'Budget',
+  budget: 'Limits',
 };
 
 export interface RadarSeries {

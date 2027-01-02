@@ -30,9 +30,10 @@ const LOOP_FROM: Record<Gate, Pick<StageLoop, "from"> & Partial<StageLoop>> = {
   you: { from: "review", byOwner: true },
 };
 
-const priced = (model: RunModelId) => runModels[model].provider === "claude";
 const SEEDS = PAST_SEEDS;
 const VERSIONS: Readonly<Record<RunModelId, string>> = { ...CURRENT_VERSIONS, "claude-opus": "5.5", "claude-sonnet": "5.5" };
+
+const CUT_OFF: Readonly<Record<string, Readonly<Record<number, RunStep["cutOff"]>>>> = { "run-072": { 2: "tokens" } };
 
 function findings(seed: PastSeed): ReviewFinding[] {
   return (seed.issues ?? []).map(([priority, title, tags, status], index) => ({
@@ -63,6 +64,7 @@ function steps(seed: PastSeed): RunStep[] {
     agent,
     reviewer: REVIEWER_OF[agent],
     fallbackFor: FALLBACKS[seed.id]?.[index],
+    cutOff: CUT_OFF[seed.id]?.[index],
     state: seed.failed && index === seed.steps.length - 1 ? "failed" : "done",
     attempts: 1 + (seed.back?.length ?? 0),
     minutes,
@@ -78,7 +80,10 @@ function events(seed: PastSeed): Run["events"] {
   const end: Run["events"] = seed.failed
     ? [{ atMin: minutesOf(seed), kind: "fail", label: seed.failed[1] }]
     : [{ atMin: minutesOf(seed) - 2, kind: "pr", label: `PR #${String(seed.pr)} opened` }];
-  return [...asked, ...end];
+  const cut: Run["events"] = CUT_OFF[seed.id]
+    ? [{ atMin: minutesOf(seed) - 3, kind: "limit", label: "Security review was cut off at its token limit. Its findings went to the run agent" }]
+    : [];
+  return [...asked, ...cut, ...end];
 }
 
 function pastRun(seed: PastSeed): Run {
@@ -103,7 +108,7 @@ function pastRun(seed: PastSeed): Run {
     events: events(seed),
     stream: failed ? [{ stage: failed[0], minutesAgo: finishedMinAgo(seed), at: `${seed.time}:00`, kind: "error", text: failed[1] }] : [],
     maxRounds: seed.maxRounds ?? 7,
-    budget: priced(model) ? { unit: "usd", max: seed.budget } : { unit: "tokens", max: seed.budget },
+    budget: { tokens: 3_000_000, minutes: 180 },
     steps: steps(seed),
     files: [{ path, added, removed, uncommitted: false }],
     findings: findings(seed),

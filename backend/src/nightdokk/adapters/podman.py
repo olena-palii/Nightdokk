@@ -2,6 +2,7 @@ import subprocess
 from collections.abc import Generator, Iterator, Mapping
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from threading import Event
 from uuid import UUID
@@ -27,7 +28,9 @@ from nightdokk.adapters.podman_egress import (
     EgressNetworks,
     proxy_variables,
 )
-from nightdokk.adapters.podman_logs import PodmanLogs
+from nightdokk.adapters.podman_live import read_while_running
+from nightdokk.adapters.podman_logs import LOG_OPTIONS, OUTPUTS_APART, PodmanLogs
+from nightdokk.adapters.podman_running import RunningContainers
 from nightdokk.core.models import BlockedHost, NetworkBlockedPayload
 from nightdokk.core.ports import ContainerInfo, ContainerSpec
 from nightdokk.core.provider_limits import LimitReading, LimitRequest
@@ -229,7 +232,11 @@ class LocalPodmanNode:
         self._instance_label = f"{INSTANCE_LABEL}={instance_id}"
         self._limits = limits
         self._commands = commands
-        self._logs = PodmanLogs(self._binary, commands)
+        self._logs = PodmanLogs(
+            self._binary,
+            commands,
+            partial(read_while_running, running=RunningContainers(self._binary)),
+        )
         self._egress = EgressNetworks(self._cli, self._instance_label)
 
     def workspace_problem(self, provider: str, workspace: Path) -> str | None:
@@ -270,6 +277,7 @@ class LocalPodmanNode:
             yield (
                 _AS_AGENT,
                 *ISOLATION_OPTIONS,
+                *LOG_OPTIONS,
                 *self._limits.tmpfs_options(),
                 *self._limits.run_options(),
                 "--network",
@@ -285,6 +293,7 @@ class LocalPodmanNode:
                 self._instance_label,
                 "--label",
                 f"{EGRESS_LABEL}={network}",
+                *OUTPUTS_APART,
                 *more_labels,
                 *self._mounts(spec, workspace, artifacts),
                 *_locked_paths(
@@ -318,6 +327,7 @@ class LocalPodmanNode:
                 "--pull=never",
                 _AS_AGENT,
                 *ISOLATION_OPTIONS,
+                *LOG_OPTIONS,
                 *_ASKING_LIMITS.tmpfs_options(),
                 *_ASKING_LIMITS.run_options(),
                 "--network",

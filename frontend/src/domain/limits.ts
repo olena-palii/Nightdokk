@@ -1,18 +1,21 @@
-import { formatTokens, formatUsd, runTotals } from './format';
-import type { ProviderId, Run, RunBudget, RunLimits } from './types';
+import { formatLimitTime, formatTokens, runTotals } from './format';
+import type { Run, RunBudget, RunLimits } from './types';
 
-export const DEFAULT_RUN_LIMITS: RunLimits = { maxRounds: 7, maxBudgetUsd: 5, maxTokens: 2_000_000, fallbackWaitMin: 30 };
+export const DEFAULT_RUN_LIMITS: RunLimits = { maxRounds: 7, maxTokens: 3_000_000, maxHours: 3, fallbackWaitMin: 30 };
 
-const PRICED_PROVIDERS: ReadonlySet<ProviderId> = new Set(['claude']);
-
-export function startingBudget(limits: RunLimits, provider: ProviderId): RunBudget {
-  return PRICED_PROVIDERS.has(provider) ? { unit: 'usd', max: limits.maxBudgetUsd } : { unit: 'tokens', max: limits.maxTokens };
+export function startingBudget(limits: RunLimits): RunBudget {
+  return { tokens: limits.maxTokens, minutes: limits.maxHours * 60 };
 }
 
-const formatBudget = (budget: RunBudget, value: number) => (budget.unit === 'usd' ? formatUsd(value) : `${formatTokens(value)} tokens`);
+const BUDGETS = {
+  cost_limit: { key: 'tokens', name: 'Token limit', shown: (value: number) => `${formatTokens(value)} tokens` },
+  time_limit: { key: 'minutes', name: 'Time limit', shown: formatLimitTime },
+} as const;
 
-function raisedBudget(budget: RunBudget): RunBudget {
-  return { ...budget, max: budget.max * 2 };
+function reachedBudget(run: Run) {
+  if (run.status.state !== 'waiting_input' || !run.budget) return null;
+  const { reason } = run.status;
+  return reason === 'cost_limit' || reason === 'time_limit' ? { ...BUDGETS[reason], budget: run.budget } : null;
 }
 
 export interface LimitPrompt {
@@ -28,12 +31,13 @@ export function limitPrompt(run: Run): LimitPrompt | null {
       continueLabel: 'Continue with one more round',
     };
   }
-  if (run.status.reason === 'cost_limit' && run.budget) {
-    const { tokens, costUsd } = runTotals(run);
-    const spent = run.budget.unit === 'usd' ? costUsd : tokens;
+  const reached = reachedBudget(run);
+  if (reached) {
+    const { key, name, shown, budget } = reached;
+    const used = runTotals(run)[key];
     return {
-      summary: `Budget reached: ${formatBudget(run.budget, spent)} of ${formatBudget(run.budget, run.budget.max)} used. Raise the limit and continue?`,
-      continueLabel: `Raise to ${formatBudget(run.budget, raisedBudget(run.budget).max)} and continue`,
+      summary: `${name} reached: ${shown(used)} of ${shown(budget[key])} used. Raise the limit and continue?`,
+      continueLabel: `Raise to ${shown(budget[key] * 2)} and continue`,
     };
   }
   if (run.status.reason === 'checks_minutes' && run.pr) {
@@ -62,13 +66,14 @@ function withoutChecks(run: Run): Run {
 export function continuePastLimit(run: Run): Run {
   if (!limitPrompt(run)) return run;
   if (run.status.state === 'waiting_input' && run.status.reason === 'checks_minutes') return withoutChecks(run);
+  const reached = reachedBudget(run);
   const rounds = run.status.state === 'waiting_input' && run.status.reason === 'round_limit';
   return {
     ...run,
     status: { state: 'running' },
     maxRounds: rounds ? run.maxRounds + 1 : run.maxRounds,
-    budget: !rounds && run.budget ? raisedBudget(run.budget) : run.budget,
-    now: rounds ? 'Continuing with one more round' : 'Continuing with a higher budget',
+    budget: reached ? { ...reached.budget, [reached.key]: reached.budget[reached.key] * 2 } : run.budget,
+    now: rounds ? 'Continuing with one more round' : 'Continuing with a higher limit',
     updatedMinAgo: 0,
     steps: run.steps.map((step) => (step.state === 'waiting' ? { ...step, state: 'running' } : step)),
   };

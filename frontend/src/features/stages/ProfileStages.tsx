@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { RUN_STAGE_LABELS, RUN_STAGES, type RunStageId } from '@/domain/orchestratorRuns';
 import { STEP_STAGE } from '@/domain/stages';
-import { RunLimits, StageCard } from '@/features/stage-cards/StageCard';
+import { StageCard } from '@/features/stage-cards/StageCard';
 import { ReviewAgentsOfStage } from '@/features/review-agents/ReviewAgentsOfStage';
 import { PullRequestConditions } from '@/features/stage-cards/PullRequestConditions';
 import { ProfileChooser } from '@/features/orchestrator-profiles/ProfileChooser';
@@ -42,7 +42,6 @@ function Block({ order, title, note, children }: { order?: number; title: string
 export function ProfileStages({ onSelectStage }: { onSelectStage: (key: string) => void }) {
   const { current, draft, update } = useProfilesStore();
   const { stages } = current;
-  const work = stages.find((item) => item.kind === 'work');
   const title = `Profile: ${profileTitle({ current, draft })}`;
 
   return (
@@ -50,11 +49,6 @@ export function ProfileStages({ onSelectStage }: { onSelectStage: (key: string) 
       <Panel padding="md">
         <ProfileChooser />
       </Panel>
-      {work ? (
-        <Block title="Run limits" note="For the whole run. Code stops a run that reaches one.">
-          <RunLimits work={work} update={update} />
-        </Block>
-      ) : null}
       {RUN_STAGES.map((id, step) => {
         const group = stages.filter((item) => STEP_STAGE[item.id] === id);
         return (

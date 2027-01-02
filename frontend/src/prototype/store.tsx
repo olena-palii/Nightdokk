@@ -140,7 +140,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[],
   const versionRollback = useMockVersionRollback(rollbacks.rollbacks);
   const updates = useMockUpdates(versionRollback.rolledBack);
   const installation = useMockInstallation(versionRollback.rolledBack);
-  const blindTests = useMockBlindTests(setRuns, runs.nextSessionId, models.settings);
+  const blindTests = useMockBlindTests(setRuns, runs.nextSessionId, models.settings, limits.store.runLimits);
   const library = useMockLibrary();
   const demo = useMockDemo(blindTests.completeBlindRounds);
 

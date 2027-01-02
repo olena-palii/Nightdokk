@@ -3,7 +3,6 @@ import { withMember } from '@/domain/lists';
 import { DefinitionLink } from '@/features/definition-link/DefinitionLink';
 import { agents, skills } from '@/features/definition-texts/definitions';
 import { useModelChoices } from '@/features/model-options/useModelOptions';
-import { LimitsEditor } from '@/features/stage-config/LimitsEditor';
 import { EffortSelect, withModel } from '@/features/stage-config/stepEffort';
 import { ChipsField } from '@/features/step-conditions/ChipsField';
 import { Panel, Select, Switch, type SelectOption } from '@/ui';
@@ -76,12 +75,6 @@ export function HelperCard({
           </label>
           <DefinitionLink name={helper.agent} label="View agent" aria-label={`View agent: ${helper.agent}`} />
         </span>
-        <LimitsEditor
-          labelPrefix={helper.name}
-          fields={['maxMinutes', 'maxTokens']}
-          limits={helper.limits}
-          onChange={(limits) => onChange({ ...helper, limits })}
-        />
       </div>
       <ChipsField
         title="Skills"

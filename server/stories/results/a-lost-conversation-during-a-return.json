@@ -25,7 +25,7 @@
    {"release_network": "container-1"},
    {"remove": "container-1"},
    {"clone_commit": {"check": "<id 5>", "commit": "<commit 1>"}},
-   {"create": {"command": ["/bin/sh", "-c", "printf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1\nprintf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1\nprintf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1\nprintf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1"], "needs_graphics": false, "owner": {"id": "<id 5>", "kind": "check"}, "provider": null}},
+   {"create": {"command": ["/bin/sh", "-c", "exec 2>&1\nprintf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1\nprintf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1\nprintf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1\nprintf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1"], "needs_graphics": false, "owner": {"id": "<id 5>", "kind": "check"}, "provider": null}},
    {"start": "container-2"}
   ]
  },
@@ -81,7 +81,7 @@
   "requests": [
    {"fetch": {"branch": "nightdokk/<id 1>", "workspace": "<id 1>"}},
    {"clone_commit": {"check": "<id 7>", "commit": "<commit 2>"}},
-   {"create": {"command": ["/bin/sh", "-c", "printf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1\nprintf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1\nprintf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1\nprintf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1"], "needs_graphics": false, "owner": {"id": "<id 7>", "kind": "check"}, "provider": null}},
+   {"create": {"command": ["/bin/sh", "-c", "exec 2>&1\nprintf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1\nprintf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1\nprintf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1\nprintf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1"], "needs_graphics": false, "owner": {"id": "<id 7>", "kind": "check"}, "provider": null}},
    {"start": "container-5"}
   ]
  },
@@ -114,7 +114,7 @@
   "requests": [
    {"fetch": {"branch": "nightdokk/<id 1>", "workspace": "<id 1>"}},
    {"clone_commit": {"check": "<id 8>", "commit": "<commit 3>"}},
-   {"create": {"command": ["/bin/sh", "-c", "printf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1\nprintf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1\nprintf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1\nprintf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1"], "needs_graphics": false, "owner": {"id": "<id 8>", "kind": "check"}, "provider": null}},
+   {"create": {"command": ["/bin/sh", "-c", "exec 2>&1\nprintf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1\nprintf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1\nprintf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1\nprintf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1"], "needs_graphics": false, "owner": {"id": "<id 8>", "kind": "check"}, "provider": null}},
    {"start": "container-7"}
   ]
  },
@@ -147,7 +147,7 @@
   "requests": [
    {"fetch": {"branch": "nightdokk/<id 1>", "workspace": "<id 1>"}},
    {"clone_commit": {"check": "<id 9>", "commit": "<commit 4>"}},
-   {"create": {"command": ["/bin/sh", "-c", "printf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1\nprintf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1\nprintf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1\nprintf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1"], "needs_graphics": false, "owner": {"id": "<id 9>", "kind": "check"}, "provider": null}},
+   {"create": {"command": ["/bin/sh", "-c", "exec 2>&1\nprintf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1\nprintf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1\nprintf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1\nprintf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1"], "needs_graphics": false, "owner": {"id": "<id 9>", "kind": "check"}, "provider": null}},
    {"start": "container-9"}
   ]
  },
@@ -180,7 +180,7 @@
   "requests": [
    {"fetch": {"branch": "nightdokk/<id 1>", "workspace": "<id 1>"}},
    {"clone_commit": {"check": "<id 10>", "commit": "<commit 5>"}},
-   {"create": {"command": ["/bin/sh", "-c", "printf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1\nprintf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1\nprintf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1\nprintf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1"], "needs_graphics": false, "owner": {"id": "<id 10>", "kind": "check"}, "provider": null}},
+   {"create": {"command": ["/bin/sh", "-c", "exec 2>&1\nprintf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1\nprintf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1\nprintf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1\nprintf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1"], "needs_graphics": false, "owner": {"id": "<id 10>", "kind": "check"}, "provider": null}},
    {"start": "container-11"}
   ]
  },
@@ -213,7 +213,7 @@
   "requests": [
    {"fetch": {"branch": "nightdokk/<id 1>", "workspace": "<id 1>"}},
    {"clone_commit": {"check": "<id 11>", "commit": "<commit 6>"}},
-   {"create": {"command": ["/bin/sh", "-c", "printf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1\nprintf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1\nprintf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1\nprintf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1"], "needs_graphics": false, "owner": {"id": "<id 11>", "kind": "check"}, "provider": null}},
+   {"create": {"command": ["/bin/sh", "-c", "exec 2>&1\nprintf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1\nprintf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1\nprintf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1\nprintf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1"], "needs_graphics": false, "owner": {"id": "<id 11>", "kind": "check"}, "provider": null}},
    {"start": "container-13"}
   ]
  },
@@ -246,7 +246,7 @@
   "requests": [
    {"fetch": {"branch": "nightdokk/<id 1>", "workspace": "<id 1>"}},
    {"clone_commit": {"check": "<id 12>", "commit": "<commit 7>"}},
-   {"create": {"command": ["/bin/sh", "-c", "printf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1\nprintf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1\nprintf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1\nprintf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1"], "needs_graphics": false, "owner": {"id": "<id 12>", "kind": "check"}, "provider": null}},
+   {"create": {"command": ["/bin/sh", "-c", "exec 2>&1\nprintf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1\nprintf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1\nprintf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1\nprintf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1"], "needs_graphics": false, "owner": {"id": "<id 12>", "kind": "check"}, "provider": null}},
    {"start": "container-15"}
   ]
  },

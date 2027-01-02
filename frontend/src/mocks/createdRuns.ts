@@ -20,7 +20,7 @@ export const CREATED_RUNS: Run[] = [
       { atMin: 31, kind: "pr", label: "PR #219 opened" },
     ],
     maxRounds: 7,
-    budget: { unit: "usd", max: 2 },
+    budget: { tokens: 3_000_000, minutes: 180 },
     proof: {
       reproduce: null,
       verify: {
@@ -77,7 +77,7 @@ export const CREATED_RUNS: Run[] = [
       { atMin: 31, kind: "fail", label: "Container stopped: out of memory" },
     ],
     maxRounds: 7,
-    budget: { unit: "tokens", max: 250_000 },
+    budget: { tokens: 250_000, minutes: 180 },
     proof: {
       reproduce: {
         command: "npm run test -- notification-burst",
@@ -133,7 +133,7 @@ export const CREATED_RUNS: Run[] = [
       { atMin: 18, kind: "pr", label: "PR #220 opened" },
     ],
     maxRounds: 7,
-    budget: { unit: "usd", max: 2 },
+    budget: { tokens: 3_000_000, minutes: 180 },
     proof: {
       reproduce: null,
       verify: {
@@ -190,7 +190,7 @@ export const CREATED_RUNS: Run[] = [
       { atMin: 58, kind: "pr", label: "PR #212 opened" },
     ],
     maxRounds: 7,
-    budget: { unit: "usd", max: 5 },
+    budget: { tokens: 3_000_000, minutes: 180 },
     proof: { reproduce: null, verify: null },
     worktreeRemoved: true,
     diffTruncated: false,
@@ -251,7 +251,7 @@ export const CREATED_RUNS: Run[] = [
       { atMin: 39, kind: "pr", label: "PR #214 opened" },
     ],
     maxRounds: 7,
-    budget: { unit: "usd", max: 2 },
+    budget: { tokens: 3_000_000, minutes: 180 },
     proof: { reproduce: null, verify: null },
     worktreeRemoved: true,
     diffTruncated: false,
@@ -310,7 +310,7 @@ export const CREATED_RUNS: Run[] = [
       { atMin: 45, kind: "pr", label: "PR #216 opened" },
     ],
     maxRounds: 7,
-    budget: { unit: "usd", max: 2 },
+    budget: { tokens: 3_000_000, minutes: 180 },
     proof: { reproduce: null, verify: null },
     worktreeRemoved: true,
     diffTruncated: false,
@@ -366,7 +366,7 @@ export const CREATED_RUNS: Run[] = [
     now: "Merging main and answering 2 review comments",
     events: [{ atMin: 38, kind: "pr", label: "PR #222 opened" }],
     maxRounds: 7,
-    budget: { unit: "usd", max: 5 },
+    budget: { tokens: 3_000_000, minutes: 180 },
     proof: {
       reproduce: {
         command: "npm run test -- reimport",
@@ -427,7 +427,7 @@ export const CREATED_RUNS: Run[] = [
       { atMin: 12, kind: "pr", label: "PR #225 opened" },
       { atMin: 24, kind: "cancel", label: "Cancelled by you" },
     ],
-    budget: { unit: "usd", max: 2 },
+    budget: { tokens: 3_000_000, minutes: 180 },
     worktreeRemoved: true,
     stream: MERCHANT_GROUPS_CHAT,
     branch: "feat/merchant-groups",

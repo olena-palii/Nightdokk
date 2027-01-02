@@ -88,10 +88,13 @@ describe('StagesView', () => {
     expect(screen.getByText('Profile: Low cost, unsaved edits')).toBeVisible();
   });
 
-  it('keeps run limits on the profile and off the run agent', () => {
+  it('sets no limits of a run in the profile, and none for a whole review', () => {
     renderStages(null);
-    fireEvent.click(screen.getByRole('button', { name: 'Increase Run max rounds' }));
-    expect(screen.getByRole('region', { name: 'Unsaved edits' })).toHaveTextContent('Run limits: 7 rounds · 90m · 500k tok → 8 rounds');
+    expect(screen.queryByRole('spinbutton', { name: /max / })).not.toBeInTheDocument();
+    cleanup();
+    renderStages('review');
+    expect(screen.getByRole('button', { name: 'Add review step' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Limits' })).not.toBeInTheDocument();
   });
 
   it('shows the run agent with instructions, one agent, and no limits or list of steps', () => {
@@ -100,7 +103,7 @@ describe('StagesView', () => {
     expect(screen.getByRole('heading', { name: 'Instructions' })).toBeVisible();
     expect(screen.getAllByRole('combobox', { name: /(model|agent)$/ })).toHaveLength(2);
     expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Add |starts per run$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Add |max rounds$/ })).not.toBeInTheDocument();
     cleanup();
     renderStages('review');
     expect(screen.getByRole('button', { name: 'Add review step' })).toBeVisible();
@@ -125,14 +128,16 @@ describe('StagesView', () => {
     expect(table.queryByRole('link', { name: /review v/ })).not.toBeInTheDocument();
   });
 
-  it('shows on the overview how many times each review step may start in a run', () => {
-    renderStages(null);
-    expect(screen.getByText('· 3 starts · 15m · 60k tok')).toBeVisible();
+  it('starts a review step with no limits of its own, and says that only those of the run count', () => {
+    renderStages('rev-diff');
+    expect(screen.getByRole('spinbutton', { name: 'Diff & risk summary max rounds' })).toHaveValue('');
+    expect(screen.getByText(/only the limits of the run count/)).toBeVisible();
   });
 
-  it('sets the starts per run of a review step', () => {
+  it('limits a review step to a number of rounds', () => {
     renderStages('rev-diff');
-    expect(screen.getByRole('button', { name: 'Increase Diff & risk summary starts per run' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Increase Diff & risk summary max rounds' }));
+    expect(screen.getByRole('spinbutton', { name: 'Diff & risk summary max rounds' })).toHaveValue('1');
   });
 
   it('limits a review step to areas, keeps them after a reload and lists them as a change', () => {

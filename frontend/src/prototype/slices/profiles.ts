@@ -42,8 +42,7 @@ function limits(value: unknown) {
     value === undefined ||
     (record(value) &&
       Object.entries(value).every(
-        ([key, n]) =>
-          ['maxMinutes', 'maxRounds', 'maxStarts', 'maxTokens'].includes(key) && typeof n === 'number' && Number.isFinite(n) && n > 0,
+        ([key, n]) => ['maxMinutes', 'maxRounds', 'maxTokens'].includes(key) && typeof n === 'number' && Number.isFinite(n) && n > 0,
       ))
   );
 }
@@ -89,7 +88,6 @@ function validVersion(value: unknown, oneAgent: boolean) {
   return (
     record(value) &&
     typeof value.instructions === 'string' &&
-    limits(value.limits) &&
     Array.isArray(value.steps) &&
     (!oneAgent || value.steps.length === 1) &&
     value.steps.every(validStep)

@@ -88,7 +88,7 @@ describe('NewRunForm', () => {
       profile: { name: 'Standard' },
       prompt: 'Fix the export',
       base: 'main',
-      limits: { maxRounds: 7, maxBudgetUsd: 5 },
+      limits: { maxRounds: 7, maxTokens: 3_000_000, maxHours: 3 },
     });
     expect(screen.queryByText(/skip/i)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Agent' })).not.toBeInTheDocument();
@@ -102,7 +102,6 @@ describe('NewRunForm', () => {
     expect(screen.getByLabelText('Model')).toHaveAttribute('data-value', 'gpt-sol');
     expect(screen.getByLabelText('Effort')).toHaveAttribute('data-value', 'medium');
     expect(openList(screen.getByLabelText('Effort')).queryByRole('option', { name: 'Max' })).toBeNull();
-    expect(screen.getByLabelText('Tokens')).toBeVisible();
     fireEvent.change(task(), { target: { value: 'Add a test' } });
     fireEvent.click(screen.getByRole('button', { name: 'Start agent' }));
     expect(onCreate.mock.calls[0]?.[0]).toMatchObject({
