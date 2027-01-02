@@ -218,6 +218,12 @@ describe('Home', () => {
     expect(screen.getByRole('heading', { name: 'Nightdokk lead' })).toBeVisible();
   });
 
+  it('says No review instead of rounds of review for a run that no step read', () => {
+    window.location.hash = '#/home/report/run-116';
+    render(<PrototypeApp />);
+    expect(screen.getByText('Report · checks passed · No review')).toBeVisible();
+  });
+
   it('offers on the page of a project lead only what works for a lead', () => {
     window.location.hash = '#/manager/lead-nightdokk/settings';
     render(<PrototypeApp />);
