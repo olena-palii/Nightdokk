@@ -4,7 +4,7 @@ import { Lock } from '../../core/lock.ts';
 import type { Log } from '../../core/log.ts';
 import type { ClockPort } from '../../core/providers.ts';
 import { later, type Time } from '../../core/time.ts';
-import type { CodeRepository, FileIds, MainComparison, PageVersionReader, RunningCode } from '../../core/updates.ts';
+import type { CodeRepository, FileIds, MainComparison, PageVersionReader } from '../../core/updates.ts';
 import { type ChangeKind, kindsOf, listed, shortCommit, type UpdateState, type UpdateStatus } from './models.ts';
 
 const CHECK_INTERVAL_MS = 30 * 60_000;
@@ -14,7 +14,7 @@ const LISTED_COMMITS = 100;
 
 export interface UpdateParts {
   readonly code: CodeRepository | null;
-  readonly ready: Promise<unknown>;
+  readonly commit: string | null;
   readonly clock: ClockPort;
   readonly log: Log;
   readonly startScripts: FileIds | null;
@@ -40,17 +40,11 @@ function stateOf({ ahead, behind }: MainComparison, isChanged: boolean): UpdateS
   return isChanged ? 'local_changes' : 'up_to_date';
 }
 
-const aborted = (signal: AbortSignal): Promise<void> =>
-  new Promise((resolve) => {
-    if (signal.aborted) resolve();
-    else signal.addEventListener('abort', () => resolve(), { once: true });
-  });
-
-const atStartup = (running: RunningCode | null): UpdateStatus => ({
-  state: running === null ? 'unknown_version' : 'checking',
-  commit: running?.commit ?? null,
-  short_commit: running === null ? null : shortCommit(running.commit),
-  has_local_changes: running?.changed ?? false,
+const atStartup = (commit: string | null): UpdateStatus => ({
+  state: commit === null ? 'unknown_version' : 'checking',
+  commit,
+  short_commit: commit === null ? null : shortCommit(commit),
+  has_local_changes: false,
   ahead: 0,
   behind: 0,
   missing: [],
@@ -61,15 +55,16 @@ const atStartup = (running: RunningCode | null): UpdateStatus => ({
 
 export class Updates implements BackgroundJob {
   readonly #parts: UpdateParts;
-  readonly versionRead: Promise<void>;
   readonly #checking = new Lock('other');
-  #startup = atStartup(null);
-  #status: UpdateStatus = this.#startup;
+  #startup: UpdateStatus;
+  #status: UpdateStatus;
+  #knowsLocalChanges = false;
   #nextCheck: Time | null = null;
 
   constructor(parts: UpdateParts) {
     this.#parts = parts;
-    this.versionRead = this.#readVersion();
+    this.#startup = atStartup(parts.commit);
+    this.#status = this.#startup;
   }
 
   get backendCommit(): string | null {
@@ -83,7 +78,6 @@ export class Updates implements BackgroundJob {
   }
 
   async run(stopped: AbortSignal): Promise<void> {
-    await endsSoonAfter(stopped, this.versionRead);
     const look = (): Promise<void> => endsSoonAfter(stopped, this.checkIfDue());
     if (stopped.aborted) return;
     await look();
@@ -102,17 +96,13 @@ export class Updates implements BackgroundJob {
     });
   }
 
-  async #readVersion(): Promise<void> {
-    const { code, ready, log } = this.#parts;
-    if (code === null) return;
-    await Promise.race([ready, aborted(this.#parts.stopping)]);
-    if (this.#parts.stopping.aborted) return;
-    try {
-      this.#startup = atStartup(await code.runningCode());
-      this.#status = this.#startup;
-    } catch (error) {
-      log.warning(`The running version of Nightdokk is unknown: ${(error as Error).message}`);
-    }
+  async #readLocalChanges(code: CodeRepository): Promise<void> {
+    if (this.#knowsLocalChanges) return;
+    const { commit, changed } = await code.runningCode();
+    this.#knowsLocalChanges = true;
+    if (commit !== this.#startup.commit) return;
+    this.#startup = { ...this.#startup, has_local_changes: changed };
+    if (this.#status.commit === commit) this.#status = { ...this.#status, has_local_changes: changed };
   }
 
   async #checkMain({ onlyIfDue }: { onlyIfDue: boolean }): Promise<void> {
@@ -137,6 +127,7 @@ export class Updates implements BackgroundJob {
 
   async #check(code: CodeRepository, commit: string): Promise<boolean> {
     try {
+      await this.#readLocalChanges(code);
       if (!(await code.hasRemote())) {
         this.#status = { ...this.#status, state: 'no_remote' };
         return true;

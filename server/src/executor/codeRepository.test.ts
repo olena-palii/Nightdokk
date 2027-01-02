@@ -224,9 +224,10 @@ it('reading the version never fetches missing files', async () => {
   expect(missing()).toContain(`?${tree}`);
 
   const { updates, log } = await updatesOf(codeIn(folder));
+  await updates.checkIfDue();
 
-  expect(updates.status().state).toBe('unknown_version');
-  expect(log.warning).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^The running version of Nightdokk is unknown: git /));
+  expect(updates.status()).toMatchObject({ state: 'check_failed', commit: second });
+  expect(log.warning).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^Nightdokk could not check for updates: git /));
   expect(missing()).toContain(`?${tree}`);
 });
 

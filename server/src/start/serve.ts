@@ -11,6 +11,7 @@ import type { ProviderPort } from '../core/providers.ts';
 import { SqliteProjectRepository } from '../database/catalog.ts';
 import { NewerDatabaseError, UnknownDatabaseError } from '../database/migrations.ts';
 import { openDatabase } from '../database/openDatabase.ts';
+import { commitAtStart } from '../executor/commitAtStart.ts';
 import { keepExecutor } from '../executor/keptExecutor.ts';
 import { NodeExecutors } from '../executor/nodeExecutors.ts';
 import { SleepGuard } from '../executor/sleepGuard.ts';
@@ -129,6 +130,7 @@ function partsFrom(env: Environment, code: string, log: ConsoleLog): Omit<Server
     data,
     home,
     code,
+    commit: commitAtStart(code, log),
     flags,
     image,
     startId: env['NIGHTDOKK_START'] ?? '',

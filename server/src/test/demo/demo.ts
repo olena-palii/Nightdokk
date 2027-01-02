@@ -1,4 +1,4 @@
-import { pretendCodeIn } from '../pretendCode.ts';
+import { PRETEND_COMMIT, pretendCodeIn } from '../pretendCode.ts';
 import { Buffer } from 'node:buffer';
 import { statSync } from 'node:fs';
 import { ServerStartGate } from '../../app/startGate.ts';
@@ -141,6 +141,7 @@ export async function startDemo(folder: string, { port, startId = '' }: { port: 
     data: folder,
     home,
     code: folder,
+    commit: PRETEND_COMMIT,
     flags: { audio_notifications: false },
     image: 'demo',
     startId,

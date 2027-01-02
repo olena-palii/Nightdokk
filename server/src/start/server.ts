@@ -39,6 +39,7 @@ export interface ServerParts extends Pick<SessionNeeds, GivenToSessions> {
   readonly backups: string;
   readonly home: string;
   readonly code: string;
+  readonly commit: string | null;
   readonly flags: FeatureFlags;
   readonly startId: string;
   readonly spawn?: Spawn;
@@ -71,7 +72,7 @@ export function joinServer(parts: ServerParts & { readonly stopping: AbortSignal
   const { loop, beside } = joinJobs({ ...needs, database, repository, backups, joined: sessions, runs, holdAwake: parts.holdAwake });
   const homeProject = new HomeProject({ projects, home, log });
   const pageVersion = pageVersionReader(parts.environment, { code: parts.code, project: home }, log);
-  const updates = joinUpdates({ ...parts, executors, codeIn, ready, nodeId, pageVersion });
+  const updates = joinUpdates({ ...parts, executors, codeIn, nodeId, pageVersion });
   const api = createApi({
     startId: parts.startId,
     log,
@@ -126,7 +127,7 @@ export async function startServer(parts: ServerParts, stop: StopRequest, address
         return kept;
       },
     });
-  await endsWithin(Promise.race([Promise.all([loop.firstLook, registered, updates.versionRead]), ended, stop.asked]), FIRST_LOOK_MS);
+  await endsWithin(Promise.race([Promise.all([loop.firstLook, registered]), ended, stop.asked]), FIRST_LOOK_MS);
   try {
     const listening = await listen(api, address.port, address.host);
     log.info(`Nightdokk serves on http://${address.host.includes(':') ? `[${address.host}]` : address.host}:${String(listening.port)}`);

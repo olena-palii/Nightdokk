@@ -1,7 +1,7 @@
 import { setImmediate as nextRound } from 'node:timers/promises';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import type { OpenAPIHono } from '@hono/zod-openapi';
-import { VcsError } from '../../core/errors.ts';
+import { NodeUnavailableError, VcsError } from '../../core/errors.ts';
 import type { CodeRepository, PageVersion } from '../../core/updates.ts';
 import { askAt, MINUTE_MS, newLog } from '../../test/devices.ts';
 import { updatesOf } from '../../test/updates.ts';
@@ -9,7 +9,7 @@ import { createApi } from '../../api/app.ts';
 import { listen } from '../../api/listen.ts';
 import { repeat } from '../../app/background.ts';
 import { installUpdates, updateRoutes } from './feature.ts';
-import { CheckStoppedError, Updates } from './updates.ts';
+import { CheckStoppedError } from './updates.ts';
 
 const [FIRST, NEWER, NEWEST] = ['a', 'b', 'c'].map((digit) => digit.repeat(40)) as [string, string, string];
 const HISTORY = [FIRST, NEWER, NEWEST];
@@ -97,15 +97,12 @@ it('a failed check keeps the commits known to be missing', async () => {
 
 it('Nightdokk starts when the version cannot be read', async () => {
   const { code } = pretendCode();
-  code.runningCode.mockRejectedValue(new Error('No space left on device'));
   for (const given of [code, null]) {
-    const { updates, log } = await updatesOf(given);
+    const { updates } = await updatesOf(given, { commit: null });
     await updates.checkIfDue();
     expect(updates.status()).toMatchObject({ state: 'unknown_version', commit: null });
     expect(updates.backendCommit).toBeNull();
     expect((await updates.checkNow()).state).toBe('unknown_version');
-    const warnings = given === null ? [] : [['The running version of Nightdokk is unknown: No space left on device']];
-    expect(log.warning.mock.calls).toEqual(warnings);
     const shown = await askAt(await apiOf(updateRoutes(updates)), '/api/updates');
     expect(JSON.parse(shown.text)).toMatchObject({ state: 'unknown_version', commit: null, short_commit: null, checked_at: null });
   }
@@ -242,9 +239,8 @@ it('a check that a stop interrupts does not answer with the last result', async 
 it('only a check fetches, and a page of another site cannot ask for one', async () => {
   const { world, code } = pretendCode();
   const { clock, log, stopping } = await updatesOf(null);
-  const parts = { code, ready: Promise.resolve(), clock, log, startScripts: {}, pageVersion: null, stopping: stopping.signal };
+  const parts = { code, commit: FIRST, clock, log, startScripts: {}, pageVersion: null, stopping: stopping.signal };
   const { routes, jobs, updates } = installUpdates(parts);
-  await updates.versionRead;
   expect(jobs).toEqual([updates]);
   const port = await apiOf(routes);
   world.main = NEWER;
@@ -326,46 +322,31 @@ it('older scripts of npm start do not change what the update command will do', a
   expect(updates.status()).toMatchObject({ brings: ['page'], keeps_running: false });
 });
 
-it('the version is unknown until the executor answers, and is then read and compared', async () => {
-  const { world, code } = pretendCode();
-  const executor = Promise.withResolvers<undefined>();
-  const { clock, log, stopping } = await updatesOf(null);
-  world.main = NEWER;
-  const updates = new Updates({
-    code,
-    ready: executor.promise,
-    clock,
-    log,
-    startScripts: {},
-    pageVersion: null,
-    stopping: stopping.signal,
-  });
-  const running = updates.run(stopping.signal);
-  expect((await updates.checkNow()).state).toBe('unknown_version');
-  expect(code.runningCode).not.toHaveBeenCalled();
-  expect(updates.backendCommit).toBeNull();
+it('the version that runs stays the one of the start, also when the executor answers late and the folder has newer code', async () => {
+  const { code } = pretendCode();
+  const { updates, clock, log } = await updatesOf(code);
+  code.runningCode.mockRejectedValueOnce(new NodeUnavailableError()).mockResolvedValue({ commit: NEWER, changed: true });
 
-  executor.resolve(undefined);
-  await updates.versionRead;
-
-  expect(updates.backendCommit).toBe(FIRST);
   await updates.checkIfDue();
-  expect(updates.status()).toMatchObject({ state: 'behind', commit: FIRST });
-  stopping.abort();
-  await running;
+  expect(updates.status()).toMatchObject({ state: 'check_failed', commit: FIRST });
+  expect(log.warning).toHaveBeenCalledOnce();
+
+  clock.passedMs += 5 * MINUTE_MS;
+  await updates.checkIfDue();
+  expect(updates.status()).toMatchObject({ state: 'up_to_date', commit: FIRST, has_local_changes: false });
+  expect(updates.backendCommit).toBe(FIRST);
 });
 
-it('a stop does not wait for an executor that never answers, and reads no version', async () => {
+it('local changes are known after the first check', async () => {
   const { code } = pretendCode();
-  const { clock, log, stopping } = await updatesOf(null);
-  const never = new Promise(() => undefined);
-  const updates = new Updates({ code, ready: never, clock, log, startScripts: {}, pageVersion: null, stopping: stopping.signal });
-  const running = updates.run(stopping.signal);
-  stopping.abort();
-  await running;
-  await updates.versionRead;
-  expect(code.runningCode).not.toHaveBeenCalled();
-  expect(log.warning).not.toHaveBeenCalled();
+  const { updates, clock } = await updatesOf(code);
+  code.runningCode.mockResolvedValue({ commit: FIRST, changed: true });
+  for (let check = 0; check < 2; check += 1) {
+    await updates.checkIfDue();
+    expect(updates.status()).toMatchObject({ state: 'local_changes', has_local_changes: true });
+    clock.passedMs += 30 * MINUTE_MS;
+  }
+  expect(code.runningCode).toHaveBeenCalledOnce();
 });
 
 it('a stop waits 10 seconds for a check that does not end', async () => {

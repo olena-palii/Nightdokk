@@ -10,7 +10,7 @@ import type { Log } from '../../core/log.ts';
 import type { Database } from '../../database/database.ts';
 import { openDatabase } from '../../database/openDatabase.ts';
 import { joinServer } from '../../start/server.ts';
-import { pretendCodeIn } from '../pretendCode.ts';
+import { PRETEND_COMMIT, pretendCodeIn } from '../pretendCode.ts';
 import type { PretendParts, StoryServer } from './playStory.ts';
 import type { PretendClock } from './pretendParts.ts';
 
@@ -115,6 +115,7 @@ function partsOf({ folder, home, clock, connection, providers }: PretendParts, e
     data: folder,
     home,
     code: folder,
+    commit: PRETEND_COMMIT,
     flags: flagsFromEnv({}),
     image: 'story-image',
     startId: '',
@@ -191,5 +192,5 @@ export async function startNewServer(given: PretendParts) {
       return Promise.resolve();
     },
   };
-  return { ...server, starts: parts.starts, database: parts.open.database, log: parts.log };
+  return { ...server, api, starts: parts.starts, database: parts.open.database, log: parts.log };
 }

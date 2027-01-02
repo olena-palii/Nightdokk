@@ -53,7 +53,7 @@ esac
 `;
 const GIT = `#!/bin/sh
 here=$(dirname "$0")
-if [ -e "$here/git-waits" ]; then
+if [ -e "$here/git-waits" ] && [ "$6" != 'HEAD^{commit}' ]; then
   touch "$here/git-asked"
   while [ -e "$here/podman" ] && [ ! -e "$here/git-goes-on" ]; do sleep 0.02; done
 fi

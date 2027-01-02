@@ -5,7 +5,7 @@ import { createApi } from '../api/app.ts';
 import type { Executor } from '../core/executor.ts';
 import { IMAGE_LABEL, imageLabel } from '../features/doctor/imageLabel.ts';
 import { newLog, pretendClock } from '../test/devices.ts';
-import { pretendCodeIn } from '../test/pretendCode.ts';
+import { PRETEND_COMMIT, pretendCodeIn } from '../test/pretendCode.ts';
 import { temporaryFolder } from '../test/storedSession.ts';
 import { joinUpdates } from './updates.ts';
 
@@ -28,7 +28,7 @@ async function pageOf({ code, home, built, updates = 'on' }: { code: string; hom
   const joined = joinUpdates({
     executors: { of: () => ({ node: { isImageOld } }) as unknown as Executor },
     codeIn: pretendCodeIn,
-    ready: Promise.resolve(),
+    commit: PRETEND_COMMIT,
     nodeId: 'node',
     environment: { NIGHTDOKK_UPDATES: updates },
     code,
@@ -39,7 +39,6 @@ async function pageOf({ code, home, built, updates = 'on' }: { code: string; hom
     log: newLog(),
     stopping: new AbortController().signal,
   });
-  await joined.versionRead;
   writeFileSync(path.join(code, 'containers/Containerfile'), 'FROM another, after a git pull\n');
   const api = createApi({ startId: '', log: newLog(), routes: joined.routes });
   const answer = await api.fetch(new Request('http://127.0.0.1/api/updates/installation'));

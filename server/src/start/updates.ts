@@ -10,7 +10,7 @@ import { installUpdates } from '../features/updates/feature.ts';
 import type { UpdateParts } from '../features/updates/updates.ts';
 import { type Environment, startScripts } from './settings.ts';
 
-interface UpdateNeeds extends Pick<UpdateParts, 'ready' | 'clock' | 'log' | 'stopping'> {
+interface UpdateNeeds extends Pick<UpdateParts, 'commit' | 'clock' | 'log' | 'stopping'> {
   readonly executors: Executors;
   readonly codeIn: (folder: string) => CodeRepository;
   readonly nodeId: string;
@@ -24,7 +24,6 @@ interface UpdateNeeds extends Pick<UpdateParts, 'ready' | 'clock' | 'log' | 'sto
 interface JoinedUpdates {
   readonly routes: readonly OpenAPIHono[];
   readonly jobs: readonly BackgroundJob[];
-  readonly versionRead: Promise<void>;
 }
 
 export function joinUpdates(needs: UpdateNeeds): JoinedUpdates {
@@ -34,9 +33,7 @@ export function joinUpdates(needs: UpdateNeeds): JoinedUpdates {
   const label = imageLabel(folder);
   const installations = new Installations({
     command: environment['NIGHTDOKK_UPDATES'] === 'on' ? new NodeUpdateCommand({ node: 'node', code: folder }) : null,
-    get commit() {
-      return updates.backendCommit;
-    },
+    commit: needs.commit,
     commitOfFolder: () => code.commit(),
     version: () => updates.status(),
     isImageOld: () => executors.of(nodeId).node.isImageOld(image, label),
@@ -46,6 +43,5 @@ export function joinUpdates(needs: UpdateNeeds): JoinedUpdates {
   return {
     routes: [...(routes === null ? [] : [routes]), installationRoutes(installations)],
     jobs,
-    versionRead: updates.versionRead,
   };
 }

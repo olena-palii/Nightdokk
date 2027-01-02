@@ -81,7 +81,7 @@ backend/src/nightdokk/features/updates/service.py | 6b6cd67d7794 | parts moved t
   UpdateService.keep_checking | replaced by run of Updates in server/src/features/updates/updates.ts
   UpdateService._is_stopped | replaced by the signal `stopping` in server/src/features/updates/updates.ts
   UpdateService._at_startup | replaced by atStartup in server/src/features/updates/updates.ts
-  UpdateService._running_code | replaced by Updates.#readVersion in server/src/features/updates/updates.ts
+  UpdateService._running_code | replaced by commitAtStart in server/src/executor/commitAtStart.ts and Updates.#readLocalChanges in server/src/features/updates/updates.ts
 backend/tests/test_updates.py | 0332f8cd61a9 | moved to server/src/executor/codeRepository.test.ts, server/src/features/updates/updates.test.ts
   test_the_version_stays_the_one_read_at_startup | moved to server/src/executor/codeRepository.test.ts the version stays the one read at the start
   test_a_detached_checkout_of_a_main_commit_is_compared_as_usual | moved to server/src/executor/codeRepository.test.ts a detached checkout of a commit of main is compared as usual
