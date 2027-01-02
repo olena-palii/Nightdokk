@@ -10,7 +10,7 @@ export function useTicketType(ticket: Ticket) {
   return {
     type: ticketType(ticket),
     title: ticket.title,
-    fixedReason: design ? `Remove ${design.id} first to change the type.` : undefined,
+    fixedReason: design ? 'A story with a design stays a story.' : undefined,
     onChange: (type: TicketType) => setTicketType(ticket.id, type),
   };
 }

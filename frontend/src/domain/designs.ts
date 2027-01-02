@@ -8,6 +8,7 @@ import {
   textOf,
   type DesignText,
   type DesignVersion,
+  sectionsOf,
 } from './designText';
 import { matchesSearch } from './keys';
 import type { TicketSource } from './designLines';
@@ -58,6 +59,29 @@ function missingText(design: Design): string | null {
   return criteriaOf(text).length === 0 ? 'Done when has no points yet.' : null;
 }
 
+export const TALK_SECTIONS = ['Goal', 'Design', 'Done when', 'Out of scope'] as const;
+export type TalkSection = (typeof TALK_SECTIONS)[number];
+
+export const talkReason = (section: TalkSection) => `Your answer about: ${section}`;
+
+function hasLook({ versions }: Design): boolean {
+  const written = sectionsOf(versions[0]?.text ?? '').some(({ title, body }) => title === 'Design' && body !== '');
+  return written || versions.some(({ reason }) => reason === talkReason('Design'));
+}
+
+function isTold(design: Design, section: TalkSection): boolean {
+  const text = textOf(design);
+  if (section === 'Done when') return criteriaOf(text).length > 0;
+  return sectionBody(text, section) !== '' && (section !== 'Design' || hasLook(design));
+}
+
+export const startedAsIdea = ({ versions }: Design) => versions[0]?.reason === 'The idea';
+
+export const untoldSections = (design: Design) => TALK_SECTIONS.filter((section) => !isTold(design, section));
+
+export const isUnfinishedIdea = (design: Design) =>
+  startedAsIdea(design) && design.approvals.length === 0 && untoldSections(design).length > 0;
+
 const FINISHED = 'The story is done, so its design does not change.';
 
 export function approvalRefusal(design: Design, finished: boolean): string | null {
@@ -86,7 +110,7 @@ export function waitsForYou(design: Design, finished: boolean): boolean {
 
 export function designState(design: Design, finished: boolean): DesignState {
   if (waitsForYou(design, finished)) return 'waiting';
-  return lastApproval(design) ? 'approved' : 'draft';
+  return lastApproval(design) && changesToApprove(design).length === 0 ? 'approved' : 'draft';
 }
 
 export function updatedAt({ createdAt, workedAt, versions, approvals }: Design): string {

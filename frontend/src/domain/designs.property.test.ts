@@ -154,7 +154,7 @@ it('waits for the user and refuses the approval while a question is open', () =>
 it('says one state: it waits for the user, or else it is approved or a draft', () => {
   fc.assert(
     fc.property(anyWorld, ({ design, finished }) => {
-      const approvedOrDraft = lastApproval(design) ? 'approved' : 'draft';
+      const approvedOrDraft = lastApproval(design) && changesToApprove(design).length === 0 ? 'approved' : 'draft';
       expect(designState(design, finished)).toBe(waitsForYou(design, finished) ? 'waiting' : approvedOrDraft);
     }),
   );

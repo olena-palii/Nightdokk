@@ -1,6 +1,6 @@
 import { partsRefusal } from '@/domain/designParts';
-import type { Design } from '@/domain/designs';
-import { criteriaOf, sectionBody, sectionsOf, textOf, writeSection, type DesignSection, type DesignVersion } from '@/domain/designText';
+import { isUnfinishedIdea, startedAsIdea, talkReason, untoldSections, type Design, type TalkSection } from '@/domain/designs';
+import { sectionBody, textOf, writeSection, type DesignSection, type DesignVersion } from '@/domain/designText';
 import { firstReply, mentions, readPrompt, type Prompt } from '@/features/manager-chat/replyRules';
 
 export interface TalkContext {
@@ -10,17 +10,12 @@ export interface TalkContext {
   write: (version: Omit<DesignVersion, 'at'>) => void;
 }
 
-interface Question {
-  section: DesignSection;
-  ask: string;
-}
-
-const QUESTIONS: readonly Question[] = [
-  { section: 'Goal', ask: 'What should be different for you when this is done?' },
-  { section: 'Design', ask: 'What do you see and do, step by step?' },
-  { section: 'Done when', ask: 'How will we know that it works? Name what I should prove to you.' },
-  { section: 'Out of scope', ask: 'What should we leave out for now?' },
-];
+const QUESTIONS: Readonly<Record<TalkSection, string>> = {
+  Goal: 'What should be different for you when this is done?',
+  Design: 'What do you see and do, step by step?',
+  'Done when': 'How will we know that it works? Name what I should prove to you.',
+  'Out of scope': 'What should we leave out for now?',
+};
 
 const HINTS: readonly (readonly [DesignSection, readonly string[]])[] = [
   ['Out of scope', ['out of scope', 'leave out', 'not now', 'поза межами', 'поки не', 'не роби']],
@@ -50,33 +45,12 @@ const STORY_STEPS = [
   'це готово',
 ];
 
-function isAnswered(design: Design, section: DesignSection): boolean {
-  const text = textOf(design);
-  if (section === 'Done when') return criteriaOf(text).length > 0;
-  return sectionBody(text, section) !== '' && (section !== 'Design' || hasLook(design));
-}
-
-const openQuestions = (design: Design) => QUESTIONS.filter(({ section }) => !isAnswered(design, section));
-
-function hasLook({ versions }: Design): boolean {
-  const written = sectionsOf(versions[0]?.text ?? '').some(({ title, body }) => title === 'Design' && body !== '');
-  return written || versions.some(({ reason }) => reason === reasonFor('Design'));
-}
-
-const startedAsIdea = ({ versions }: Design) => versions[0]?.reason === 'The idea';
-
-const isIdea = (design: Design) => startedAsIdea(design) && design.approvals.length === 0 && openQuestions(design).length > 0;
-
-function reasonFor(section: DesignSection): string {
-  return `Your answer about: ${section}`;
-}
-
 export function greeting(design: Design, finished: boolean): string {
   if (finished) return `The story is done, so “${design.title}” does not change any more.`;
   const [idea] = design.versions;
-  const [first] = idea && startedAsIdea(design) ? openQuestions({ ...design, versions: [idea] }) : [];
+  const [first] = idea && startedAsIdea(design) ? untoldSections({ ...design, versions: [idea] }) : [];
   return first
-    ? `I read your idea. I will ask a few questions, write the design from your answers and show it to you. ${first.ask}`
+    ? `I read your idea. I will ask a few questions, write the design from your answers and show it to you. ${QUESTIONS[first]}`
     : `We talk about “${design.title}” here. Tell me what to change, and I will write it into the design.`;
 }
 
@@ -101,8 +75,8 @@ function withAnswer(text: string, section: DesignSection, answer: string): strin
 
 function wordlessReply({ text }: Prompt, { design }: TalkContext): string | null {
   if (/[\p{L}\p{N}]/u.test(text)) return null;
-  const [next] = isIdea(design) ? openQuestions(design) : [];
-  return `I can read only words here, so I changed nothing. ${next ? next.ask : 'What should I change?'}`;
+  const [next] = isUnfinishedIdea(design) ? untoldSections(design) : [];
+  return `I can read only words here, so I changed nothing. ${next ? QUESTIONS[next] : 'What should I change?'}`;
 }
 
 function finishedReply(_: Prompt, { design, finished }: TalkContext): string | null {
@@ -114,10 +88,10 @@ function storyReply(prompt: Prompt): string | null {
 }
 
 function answerReply(prompt: Prompt, { design, manager, write }: TalkContext): string | null {
-  const [asked, next] = isIdea(design) ? openQuestions(design) : [];
+  const [asked, next] = isUnfinishedIdea(design) ? untoldSections(design) : [];
   if (!asked) return null;
-  write({ text: withAnswer(textOf(design), asked.section, prompt.text), author: manager, reason: reasonFor(asked.section) });
-  if (next) return `I wrote that down. ${next.ask}`;
+  write({ text: withAnswer(textOf(design), asked, prompt.text), author: manager, reason: talkReason(asked) });
+  if (next) return `I wrote that down. ${QUESTIONS[next]}`;
   return `I have what I need. Read the text of ${design.id} when it suits you, and tell me what to change.`;
 }
 

@@ -1,4 +1,13 @@
-import { approvalRefusal, approveDesign, openQuestions, writeDesign, type Design, type DesignAnswer, type DesignQuestion } from './designs';
+import {
+  approvalRefusal,
+  approveDesign,
+  openQuestions,
+  writeDesign,
+  type Design,
+  type DesignAnswer,
+  type DesignQuestion,
+  isUnfinishedIdea,
+} from './designs';
 import type { DesignApprover } from './leadSetup';
 import { changesToApprove, currentVersion, lastApproval, sectionBody, textOf, writeSection } from './designText';
 import { splitAnswers, withDraft } from './managers';
@@ -59,7 +68,7 @@ export interface ApprovalBy {
 }
 
 export function leadApproval(design: Design, { approver, lead }: ApprovalBy, at: string, finished: boolean): Design {
-  if (approver === 'you' || finished) return design;
+  if (approver === 'you' || finished || isUnfinishedIdea(design)) return design;
   if (approver === 'auto' && openQuestions(design, finished).length > 0) return design;
   const decided = decidedByLead(design, lead, at);
   if (approvalRefusal(decided, finished) !== null || (lastApproval(decided) && changesToApprove(decided).length === 0)) return design;

@@ -59,10 +59,17 @@ function ApprovalRequest({ design, onCompare }: ApprovalPanelProps) {
   );
 }
 
-function Approved({ approval, current = false }: { approval: NonNullable<ReturnType<typeof lastApproval>>; current?: boolean }) {
+interface ApprovedProps {
+  approval: NonNullable<ReturnType<typeof lastApproval>>;
+  current?: boolean;
+  earlier?: boolean;
+}
+
+function Approved({ approval, current = false, earlier = false }: ApprovedProps) {
   return (
     <p className="text-style-caption">
-      {approval.by ?? 'You'} approved this text: {momentLabel(approval.at)}.{current ? ' No changes since then.' : null}
+      {approval.by ?? 'You'} approved {earlier ? 'an earlier version' : 'this text'}: {momentLabel(approval.at)}.
+      {current ? ' No changes since then.' : null}
       {current && approval.by ? ' You can still object: tell the lead, and it makes a task.' : null}
     </p>
   );
@@ -72,7 +79,7 @@ export function ApprovalPanel(props: ApprovalPanelProps) {
   const { design } = props;
   const finished = useDesignFinished()(design);
   const approval = lastApproval(design);
-  if (finished) return approval ? <Approved approval={approval} /> : null;
+  if (finished) return approval ? <Approved approval={approval} earlier={changesToApprove(design).length > 0} /> : null;
   if (openQuestions(design, finished).length > 0) return null;
   const refusal = approvalRefusal(design, finished);
   if (!approval && refusal !== null) return <p className="text-style-caption">Not approved yet. {refusal}</p>;

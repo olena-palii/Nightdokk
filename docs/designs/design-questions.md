@@ -58,7 +58,7 @@ The design is a tab of its story and opens on **Text** ([the page of a design](.
 
 | Who approves designs | What happens |
 | --- | --- |
-| Auto | The design is approved with your answers, and work starts |
+| Auto | The design is approved with your answers |
 | Always you | **Approve** appears once the answers are in the design |
 
 The writer puts the answers into the design. If an answer changes more than its own point, the design reviewer checks it again. You hear about it only when a new doubt comes up.
