@@ -21,6 +21,34 @@ it('keeps the newest log of each commit of a run', async () => {
   expect(fs.readdirSync(path.join(folder, ID)).sort()).toEqual([`${COMMIT}.log`, `${'b'.repeat(40)}.log`]);
 });
 
+it('a log of very long lines is written whole', async () => {
+  const folder = temporaryFolder();
+  const lines = ['first', '\u{1F600}'.repeat(700_000), '', 'x'.repeat(1_500_000), 'the end'];
+  await new CheckLogFiles(folder).write(ID, COMMIT, lines);
+  expect(fs.readFileSync(path.join(folder, ID, `${COMMIT}.log`), 'utf-8') === `${lines.join('\n')}\n`).toBe(true);
+  await new CheckLogFiles(folder).write(ID, COMMIT, ['', 'second']);
+  expect(fs.readFileSync(path.join(folder, ID, `${COMMIT}.log`), 'utf-8')).toBe('\nsecond\n');
+  await new CheckLogFiles(folder).write(ID, COMMIT, []);
+  expect(fs.readFileSync(path.join(folder, ID, `${COMMIT}.log`), 'utf-8')).toBe('\n');
+});
+
+it('the old log stays whole until the new one is complete', async () => {
+  const folder = temporaryFolder();
+  const logs = new CheckLogFiles(folder);
+  await logs.write(ID, COMMIT, ['old']);
+  const shown: string[] = [];
+  function* lines(): Generator<string> {
+    yield 'x'.repeat(2_000_000);
+    shown.push(fs.readFileSync(path.join(folder, ID, `${COMMIT}.log`), 'utf-8'));
+    throw new Error('cut off');
+  }
+  await expect(logs.write(ID, COMMIT, lines())).rejects.toThrow('cut off');
+  expect([...shown, await logs.read(ID, COMMIT)]).toEqual(['old\n', 'old\n']);
+  await logs.write(ID, COMMIT, ['new']);
+  expect(await logs.read(ID, COMMIT)).toBe('new\n');
+  expect(fs.readdirSync(path.join(folder, ID))).toEqual([`${COMMIT}.log`]);
+});
+
 it('reads line ends of every kind and broken bytes', async () => {
   const folder = temporaryFolder();
   fs.mkdirSync(path.join(folder, ID));

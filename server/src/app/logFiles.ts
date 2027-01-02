@@ -59,7 +59,7 @@ export async function withFile<T>(file: string, flags: number, work: (handle: fs
 
 export const flush = (fileOrFolder: string): Promise<void> => withFile(fileOrFolder, O_RDONLY, (handle) => handle.sync());
 
-export const writeFlushed = (file: string, flags: number, content: Uint8Array): Promise<void> =>
+export const writeFlushed = (file: string, flags: number, content: Uint8Array | Iterable<string>): Promise<void> =>
   withFile(file, O_WRONLY | flags, async (handle) => {
     await handle.writeFile(content);
     await handle.sync();
@@ -73,12 +73,15 @@ export async function removeIfThere(file: string): Promise<void> {
   await unlessMissing(fs.unlink(file));
 }
 
-export async function writeMarker({ folder, marker }: LogFiles, content: LogMarker): Promise<void> {
-  const temporary = `${marker}.tmp`;
-  await writeFlushed(temporary, O_CREAT | O_TRUNC, Buffer.from(JSON.stringify(content)));
-  await fs.rename(temporary, marker);
-  await flush(folder);
+export async function replaceFile(file: string, content: Uint8Array | Iterable<string>): Promise<void> {
+  const temporary = `${file}.tmp`;
+  await writeFlushed(temporary, O_CREAT | O_TRUNC, content);
+  await fs.rename(temporary, file);
+  await flush(path.dirname(file));
 }
+
+export const writeMarker = ({ marker }: LogFiles, content: LogMarker): Promise<void> =>
+  replaceFile(marker, Buffer.from(JSON.stringify(content)));
 
 export async function removeHalfLine({ stream, marker }: LogFiles): Promise<LogMarker | null> {
   const text = await unlessMissing(withFile(marker, O_RDONLY, (handle) => handle.readFile('utf-8')));
