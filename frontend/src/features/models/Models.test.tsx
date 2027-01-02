@@ -95,3 +95,29 @@ it('says nothing of waiting runs while another model can take over', () => {
   open('/?claude=no-limit#/home');
   expect(screen.queryByRole('link', { name: 'Add a fallback' })).not.toBeInTheDocument();
 });
+
+it('says in the settings of a manager who works instead, and that a new conversation starts', () => {
+  open('/#/settings/models');
+  press('Add a model to Managers, all projects');
+  press(/^Gemini Neon/);
+  goTo('#/settings/accounts');
+  const antigravity = () => within(screen.getByRole('listitem', { name: 'Antigravity' }));
+  fireEvent.click(antigravity().getByRole('button', { name: 'Sign in' }));
+  fireEvent.change(antigravity().getByRole('textbox', { name: 'Code or address' }), { target: { value: 'abc' } });
+  fireEvent.click(antigravity().getByRole('button', { name: 'Continue' }));
+  fireEvent.click(screen.getByRole('switch', { name: 'Use Claude' }));
+  goTo('#/managers/run-reliability/settings');
+  expect(
+    screen.getByText('Gemini Neon works instead of Opus, because Claude is off. A new conversation starts in this chat.'),
+  ).toBeVisible();
+});
+
+it('keeps the effort shown as one that the new default has', () => {
+  open('/#/stages/work');
+  fireEvent.click(screen.getByRole('combobox', { name: 'Run agent effort' }));
+  fireEvent.click(screen.getByRole('option', { name: 'Max' }));
+  goTo('#/settings/models');
+  press('Remove Opus from Runs, all projects');
+  goTo('#/stages/work');
+  expect(screen.getByRole('combobox', { name: 'Run agent effort' })).toHaveTextContent('Extra high');
+});

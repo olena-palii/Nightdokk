@@ -1,5 +1,5 @@
 import { COMPANY_NAMES, companyState, type CompanyAccount, type CompanyState } from './companies';
-import { fallbackModels, minutesUntil, nearestEffort, resolveModel, type ModelSettings } from './models';
+import { fallbackModels, minutesUntil, nearestEffort, resolveModel, type ModelBlock, type ModelSettings } from './models';
 import { runModels, type ProviderId, type ProviderLimit, type Run, type RunModelId, type RunStep } from './types';
 
 const isCurrent = ({ state }: RunStep) => state === 'running' || state === 'waiting';
@@ -143,6 +143,25 @@ export function withCompanyReasons(runs: readonly Run[], companies: Companies, r
     if (from.state === 'signedOut') return signedOut(run, from.name);
     return canBeMoved(run) && isStopped(run, from) ? cannotWork(run, from, rules, companies) : run;
   });
+}
+
+export interface StandIn {
+  model: RunModelId;
+  insteadOf: RunModelId;
+  why: 'off' | 'limit';
+}
+
+export function standInFor(
+  { block, projectId }: { block: ModelBlock; projectId?: string | undefined },
+  companies: Companies,
+  { models, waitMin }: ModelRules,
+): StandIn | null {
+  const insteadOf = resolveModel('default', models, block, projectId);
+  const from = standingOf(insteadOf, companies);
+  if (from.state !== 'off' && (from.state !== 'noLimit' || from.minutes <= waitMin)) return null;
+  const others = fallbackModels('default', models, block, projectId);
+  const model = others.find((candidate) => standingOf(candidate, companies).state === 'works');
+  return model ? { model, insteadOf, why: from.state === 'off' ? 'off' : 'limit' } : null;
 }
 
 export function runsWaitingForALimit(runs: readonly Run[], companies: Companies, rules: ModelRules): Run[] {

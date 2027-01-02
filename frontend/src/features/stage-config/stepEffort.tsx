@@ -1,5 +1,5 @@
 import { effortLabel, type EffortLevel } from '@/domain/effort';
-import type { ModelChoice } from '@/domain/models';
+import { nearestEffort, type ModelChoice } from '@/domain/models';
 import { runModels, type RunModelId } from '@/domain/types';
 import { Select, type SelectOption } from '@/ui';
 
@@ -32,7 +32,7 @@ export function EffortSelect({
       <Select
         variant={compact ? 'quiet' : 'field'}
         aria-label={label}
-        value={step.effort}
+        value={nearestEffort(step.effort, runModels[step.model].efforts)}
         options={effortOptions(step.model)}
         onChange={onChange}
       />

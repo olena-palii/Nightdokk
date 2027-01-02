@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { effortLabel, type EffortLevel } from '@/domain/effort';
 import { withMember } from '@/domain/lists';
-import type { ModelBlock } from '@/domain/models';
+import { nearestEffort, type ModelBlock } from '@/domain/models';
 import { runModels, type RunModelId } from '@/domain/types';
 import { ProviderLabel } from '@/features/ai-limits/ProviderLabel';
 import { DefinitionLink } from '@/features/definition-link/DefinitionLink';
@@ -35,7 +35,7 @@ export function StepIdentity({ step, block, projectId }: { step: StepSettings } 
       <span aria-hidden>·</span>
       {step.effort ? (
         <>
-          <span>{effortLabel(step.effort)}</span>
+          <span>{effortLabel(nearestEffort(step.effort, runModels[resolve(step.model)].efforts))}</span>
           <span aria-hidden>·</span>
         </>
       ) : null}

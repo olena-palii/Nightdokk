@@ -1,6 +1,6 @@
 import { settingsOf, type Manager, type ManagerSettings } from '@/domain/managers';
 import { RecordLink } from '@/features/linked-text/RecordLink';
-import { useModelChoices } from '@/features/model-options/useModelOptions';
+import { useWorkingModel } from '@/features/models/useWorkingModel';
 import { Part } from '@/features/page-part/Part';
 import { EffortSelect } from '@/features/stage-config/stepEffort';
 import { useLeadSetupStore } from '@/store/leadSetup';
@@ -29,10 +29,9 @@ function EffortPart({
   projectId: string | undefined;
   change: (patch: Partial<ManagerSettings>) => void;
 }) {
-  const { resolve } = useModelChoices('managers', projectId);
-  const model = resolve('default');
+  const { model, note } = useWorkingModel('managers', projectId);
   return (
-    <Part title="Effort" note={`It uses ${runModels[model].name}, set in Settings, Models.`}>
+    <Part title="Effort" note={note ?? `It uses ${runModels[model].name}, set in Settings, Models.`}>
       <EffortSelect label="Effort" step={{ model, effort: settings.effort }} onChange={(effort) => change({ effort })} />
     </Part>
   );

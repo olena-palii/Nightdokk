@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { INITIAL_RUNS } from '@/mocks/mockData';
 import type { CompanyAccount } from './companies';
-import { agentsAtWork, runsWaitingForALimit, withCompanyReasons, withDefaultModels } from './companyRuns';
+import { agentsAtWork, runsWaitingForALimit, standInFor, withCompanyReasons, withDefaultModels } from './companyRuns';
 import type { ModelSettings } from './models';
 import type { ProviderId, ProviderLimit, Run, RunStatus, RunStep } from './types';
 
@@ -155,4 +155,13 @@ it('counts the agents of Nightdokk that work with a company, by the model of the
   const runs = [run(running), run(waiting), run(running, { archived: true }), onCodex];
   expect(agentsAtWork(runs, 'claude')).toBe(1);
   expect(agentsAtWork(runs, 'codex')).toBe(1);
+});
+
+it('names who works instead of a default that cannot work, and nobody while it waits or works', () => {
+  const rules = rulesWith(['claude-opus', 'gpt-sol']);
+  const lead = { block: 'lead' as const };
+  expect(standInFor(lead, { accounts: off, limits: [] }, rules)).toEqual({ model: 'gpt-sol', insteadOf: 'claude-opus', why: 'off' });
+  expect(standInFor(lead, { accounts: on, limits: [noLimit('claude', '9h', '06:00')] }, rules)?.why).toBe('limit');
+  expect(standInFor(lead, { accounts: on, limits: [noLimit('claude', '10m', '19:40')] }, rules)).toBeNull();
+  expect(standInFor(lead, { accounts: on, limits: [] }, rules)).toBeNull();
 });
