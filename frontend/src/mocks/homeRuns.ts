@@ -34,7 +34,7 @@ const HOME_REPORTS: Readonly<Record<string, RunReviewReport>> = {
   'run-080': report('A git fetch that hangs is stopped after two minutes.', [tested('The run goes on after it', 'A stopped fetch does not fail the run.', 'the run goes on after it')]),
   'run-081': report('The run store is split into four slices.', [tested('No page changed', 'Every page test passes as before.', 'no page changed')], notChecked('A run with 10,000 events.')),
   'run-083': report('A session state has the same name on the page and in the API.', [tested('Old links still work', 'A link with the old name opens the same page.', 'old links still work')]),
-  'run-096': report('Two workers that write at once no longer fail.', [tested('No link in the docs is broken', 'All 412 links in the docs of three projects open.', 'opens every link in the docs', { log: true }), tested('A busy database is waited for', 'A second writer waits instead of failing.', 'a busy database is waited for')]),
+  'run-096': report('Two workers that write at once no longer fail.', [tested('No link in the docs is broken', 'All 412 links in the docs of three projects open.', 'opens every link in the docs'), tested('A busy database is waited for', 'A second writer waits instead of failing.', 'a busy database is waited for')]),
 };
 
 const WAITING_RUN = 'run-075';

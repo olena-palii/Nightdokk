@@ -265,7 +265,7 @@ export const CREATED_RUNS: Run[] = [
       summary: "The acceptance checklist now shows the result and supporting evidence for each requirement.",
       criteria: [
         pictured('Every criterion shows its mark and its proof', 'Each line of the report has a mark and its proof.', 'table', { design: 'design-31' }),
-        tested('The most serious findings are at the top', 'A finding of the highest level comes first.', 'orders the findings by how serious they are', { design: 'design-31', log: true }),
+        tested('The most serious findings are at the top', 'A finding of the highest level comes first.', 'orders the findings by how serious they are', { design: 'design-31' }),
         pictured('The report reads well on a phone', 'At 375 pixels nothing runs past the edge.', 'dialog', { design: 'design-31' }),
       ],
       blocks: [{ kind: "criteria" }],
@@ -324,7 +324,7 @@ export const CREATED_RUNS: Run[] = [
       summary: "Agents can now receive an answer directly from the pending question.",
       criteria: [
         pictured('The question and the reply box show on the Requests tab', 'A waiting run shows its question and a reply box.', 'dialog', { design: 'design-12' }),
-        tested('The run continues after the answer', 'A test answers a waiting run and sees it continue.', 'continues the run after an answer', { design: 'design-12', log: true }),
+        tested('The run continues after the answer', 'A test answers a waiting run and sees it continue.', 'continues the run after an answer', { design: 'design-12' }),
       ],
       blocks: [
         { kind: "text", title: "Keyboard behavior", body: "Enter sends the answer. Shift+Enter starts a new line." },

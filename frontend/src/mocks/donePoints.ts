@@ -29,18 +29,18 @@ export const unproven = (text: string, why?: string, design?: string): DonePoint
 
 export const PAST_POINTS: Readonly<Record<string, DonePoint[]>> = {
   'run-061': [
-    tested('A second import of the same file adds no rows', 'A test imports one file twice and compares the rows.', 'adds no rows on a second import', { design: 'design-23', log: true }),
+    tested('A second import of the same file adds no rows', 'A test imports one file twice and compares the rows.', 'adds no rows on a second import', { design: 'design-23' }),
   ],
-  'run-064': [tested('Amounts keep every cent', 'A test compares 5 000 amounts with the file.', 'keeps every cent of 5 000 amounts', { design: 'design-23', log: true })],
+  'run-064': [tested('Amounts keep every cent', 'A test compares 5 000 amounts with the file.', 'keeps every cent of 5 000 amounts', { design: 'design-23' })],
   'run-070': [
-    tested('Every refund points to its purchase', 'Partial refunds match their purchase too.', 'matches partial refunds with their purchase', { log: true }),
+    tested('Every refund points to its purchase', 'Partial refunds match their purchase too.', 'matches partial refunds with their purchase'),
   ],
   'run-082': [
     tabled(
       'A file with 10,000 rows does not freeze the page',
       'The page stays usable while a large statement imports.',
       { columns: ['Rows', 'Import', 'Longest pause'], rows: [['10,000', '0.8 s', '6 ms'], ['40,000', '3.1 s', '18 ms']] },
-      { design: 'design-28', log: true },
+      { design: 'design-28' },
     ),
   ],
 };

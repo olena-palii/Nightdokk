@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ScreenKind } from '@/domain/types';
 import { MockShot } from '@/features/mock-shot/MockShot';
-import { cx, Dialog, focusRing, SwipeCompare } from '@/ui';
+import { cx, Dialog, focusRing, SwipeCompare, TableScroll } from '@/ui';
 
 type Device = 'computer' | 'phone';
 
@@ -37,11 +37,11 @@ function Opened(pictures: Pictures) {
     <div className="flex flex-col gap-4">
       <section aria-label="Computer" className="space-y-1.5">
         <h3 className="text-style-label">Computer</h3>
-        <div className="overflow-x-auto">
+        <TableScroll label="Computer comparison">
           <div className="max-sm:w-xl">
             <Pair {...pictures} device="computer" scrolls />
           </div>
-        </div>
+        </TableScroll>
       </section>
       <section aria-label="Phone" className="mx-auto w-full max-w-64 space-y-1.5 max-sm:order-first">
         <h3 className="text-style-label">Phone</h3>

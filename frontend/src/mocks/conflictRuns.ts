@@ -54,7 +54,7 @@ export const CONFLICT_RUNS: Run[] = [
     review: {
       summary: "Every transfer now shows the names of both accounts instead of their numbers.",
       criteria: [
-        tabled('Transfers show the names of both accounts, or the IBAN when there is no name', 'The list shows names instead of IBANs. 14 of 14 test transfers.', { columns: ['Title', 'Before', 'After'], rows: [['Rent', 'DE44 … 49 31', 'Main account'], ['Savings', 'DE44 … 49 32', 'Savings'], ['Refund', 'FR76 … 78 90', 'Card account']] }, { design: 'design-28', log: true }),
+        tabled('Transfers show the names of both accounts, or the IBAN when there is no name', 'The list shows names instead of IBANs. 14 of 14 test transfers.', { columns: ['Title', 'Before', 'After'], rows: [['Rent', 'DE44 … 49 31', 'Main account'], ['Savings', 'DE44 … 49 32', 'Savings'], ['Refund', 'FR76 … 78 90', 'Card account']] }, { design: 'design-28' }),
       ],
       blocks: [
         {
