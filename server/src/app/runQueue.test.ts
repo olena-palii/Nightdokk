@@ -211,6 +211,26 @@ it('a place that is taken while the queue waits for an answer is not given away 
   expect(world.statesOf([key])).toEqual(['running']);
 });
 
+it('a run that goes on after a limit while the queue waits for an answer keeps its place', async () => {
+  const { world, working } = await fullWorld();
+  const [paused = '', finished = ''] = working;
+  world.pause(paused, later(NOW, 25 * MINUTE), { overloads: 1 });
+  await world.tick();
+  const [next] = await world.startMany(1);
+  const key = next ?? '';
+  expect(world.statesOf([paused, key])).toEqual(['paused_limit', 'queued']);
+  world.computer.during = (call) => {
+    if (call === 'hasImage' && world.step(paused).state === 'paused_limit') world.goOn(paused);
+  };
+  await world.tick();
+  expect(world.step(paused).state).toBe('running');
+  expect(world.statesOf([paused, key])).toEqual(['paused_limit', 'queued']);
+
+  world.finish(finished);
+  await world.tick();
+  expect(world.statesOf([paused, key])).toEqual(['running', 'running']);
+});
+
 it('a run whose project is still being fetched waits alone and says why', async () => {
   const world = new RunWorld();
   const fetching = create(QueueHold, { kind: 'github', message: 'Fetching the project' });

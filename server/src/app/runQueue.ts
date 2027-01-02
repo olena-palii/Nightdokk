@@ -5,10 +5,11 @@ import { create } from '../core/model.ts';
 import { ConfigSnapshot, sha256Of } from '../core/project.ts';
 import type { ClockPort } from '../core/providers.ts';
 import type { OrchestratorRepositoryPort, ProjectRepositoryPort, SnapshotRepositoryPort } from '../core/repositories.ts';
-import { OrchestratorRun } from '../core/run.ts';
-import { freePlaces } from '../core/runCapacity.ts';
+import { OrchestratorRun, type OrchestratorRunState } from '../core/run.ts';
+import { freePlaces, type RunLoad } from '../core/runCapacity.ts';
 import { type RunProfile, WORK_STEP } from '../core/runProfile.ts';
 import type { QueueHold } from '../core/starts.ts';
+import { type SessionState, WORKING_STATES } from '../core/stateMachine.ts';
 import type { NodeStates } from './nodes.ts';
 import { type QueueGate, QueueRound, type ShownHolds } from './queueGate.ts';
 import type { RunLaunches } from './runLaunches.ts';
@@ -41,6 +42,11 @@ export interface NewRun {
 }
 
 type Outcome = 'started' | 'held' | 'node_is_away' | 'not_taken';
+
+function loadOf(run: OrchestratorRunState, step: SessionState | null): RunLoad {
+  const goesOnAgain = run === 'paused_limit' && step !== null && WORKING_STATES.has(step);
+  return [goesOnAgain ? 'running' : run, step];
+}
 
 export class RunQueue {
   readonly #parts: QueueParts;
@@ -186,7 +192,7 @@ export class RunQueue {
 
   #freePlaces(nodeId: string): number {
     const { runs, nodes } = this.#parts;
-    const loads = this.#running(nodeId).map(({ id, state }) => [state, runs.stepSessions(id).at(-1)?.state ?? null] as const);
+    const loads = this.#running(nodeId).map(({ id, state }) => loadOf(state, runs.stepSessions(id).at(-1)?.state ?? null));
     return freePlaces(nodes.runsAtOnce(nodeId), loads);
   }
 
