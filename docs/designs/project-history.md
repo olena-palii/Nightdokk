@@ -1,6 +1,6 @@
 # Project history with rollback of one change
 
-Status: approved on 2027-01-01. The page, the rollback button and the chat of the lead are built in the prototype, not in the product (`project-history` and `change-rollback` in the [roadmap](../roadmap.md)). Who starts rollbacks, in [When the lead does it](#when-the-lead-does-it), is not built.
+Status: approved on 2027-01-01. The page, the rollback button and the chat of the lead are built in the prototype, not in the product (`project-history` and `change-rollback` in the [roadmap](../roadmap.md)). Who starts rollbacks, in [When the lead does it](#when-the-lead-does-it), is built in the prototype too (`lead-rollback`).
 
 ## Goal
 

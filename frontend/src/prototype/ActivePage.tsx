@@ -1,4 +1,6 @@
 import { HomeView } from '@/features/home/HomeView';
+import { useHomeLead } from '@/features/home/useHomeLead';
+import { LeadSetupView } from '@/features/lead-setup/LeadSetupView';
 import type { HomeTarget } from '@/features/home-lists/homeLists';
 import { useEffect, type ReactNode } from 'react';
 import { Library } from '@/features/library/Library';
@@ -186,7 +188,7 @@ function StagesPage({ route, nav: { navigate, replace, backRoute, goBack, origin
       profile={route.stageKey === null ? route.profile : undefined}
       backLabel={routeLabel(backRoute)}
       onBack={goBack}
-      onSelectStage={(stageKey) => navigate({ page: 'stages', stageKey })}
+      onSelectStage={(stageKey, version) => navigate({ page: 'stages', stageKey, version })}
       onSetupTab={(tab) => navigate(setupRoute(tab))}
       onPreview={(stageKey, version) => replace({ page: 'stages', stageKey, version })}
       onTrackExperiment={(id, name, version) => {
@@ -336,6 +338,7 @@ const PAGES: { [P in Page]: (props: PageProps<P>) => ReactNode } = {
   stages: StagesPage,
   managers: ManagersPage,
   'manager-setup': ManagerSetupPage,
+  'lead-setup': LeadSetupPage,
   manager: ManagerPage,
   library: LibraryPage,
   projects: () => <ProjectsView />,
@@ -373,10 +376,16 @@ function homeRoute(target: HomeTarget): PrototypeRoute {
   }
 }
 
+function LeadSetupPage({ route, nav: { origin } }: PageProps<'lead-setup'>) {
+  const { lead } = useHomeLead();
+  return <LeadSetupView back={backTo(['home', 'manager'], origin)} projectId={route.projectId ?? lead.projectId ?? ''} />;
+}
+
 function HomePage({ route: { detail }, nav: { navigate, replace, backRoute, goBack } }: PageProps<'home'>) {
   return (
     <HomeView
       detail={detail}
+      onOpenSetup={(projectId) => navigate({ page: 'lead-setup', projectId })}
       onOpen={(target) => {
         const next = homeRoute(target);
         (detail && next.page === 'home' ? replace : navigate)(next);

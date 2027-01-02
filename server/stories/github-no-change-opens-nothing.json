@@ -1,0 +1,11 @@
+{
+  "about": "A run whose agent changed nothing is done without a pull request.",
+  "steps": [
+    {"origin": "GitHub"},
+    {"call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run"},
+    {"pass_seconds": 20},
+    {"container": 1, "says": ["id", "done"], "exits": 0},
+    {"pass_seconds": 30},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"}
+  ]
+}

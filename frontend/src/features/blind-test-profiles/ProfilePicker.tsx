@@ -36,7 +36,14 @@ export function ProfileSummary({
               {steps.length === 0 ? <p>Skipped</p> : null}
               {steps.map((step) => (
                 <p key={step.id}>
-                  {[step.name, modelName(step.model, versions[step.model]), step.agent, ...step.skills, formatStageLimits(step.limits)]
+                  {[
+                    step.name,
+                    modelName(step.model, versions[step.model]),
+                    step.fallback && `fallback ${modelName(step.fallback.model, versions[step.fallback.model])}`,
+                    step.agent,
+                    ...step.skills,
+                    formatStageLimits(step.limits),
+                  ]
                     .filter(Boolean)
                     .join(' · ')}
                 </p>

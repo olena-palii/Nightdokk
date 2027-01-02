@@ -33,6 +33,10 @@ const attachFiles = async (page: Page) => {
     input.dispatchEvent(new Event('change', { bubbles: true }));
   }, PICTURE);
 };
+const chooseFallback = (agent: string) => async (page: Page) => {
+  await page.getByRole('combobox', { name: `${agent} fallback`, exact: true }).click();
+  await page.getByRole('option', { name: /GPT Sol/ }).click();
+};
 const editDescription = async (page: Page) => {
   await page.getByRole('button', { name: 'Edit description' }).press('Enter');
 };
@@ -53,7 +57,7 @@ export const pageStates: PageState[] = [
   { name: 'Home, a report to approve', route: 'home/report/run-075' },
   { name: 'Home, the questions of a manager', route: 'home/questions/run-reliability' },
   { name: 'Home, a design with questions', route: 'home/design/design-34' },
-  { name: 'Home, a design to read', route: 'home/design/design-38' },
+  { name: 'Home, a design to read', route: 'home/design/design-28' },
   { name: 'Home, the work of the project lead', route: 'home', open: press('Nightdokk lead, 2 queued, 1 failed') },
   { name: 'Designs', route: 'designs' },
   { name: 'Designs, new idea', route: 'designs', open: press('New idea'), modal: true },
@@ -168,6 +172,14 @@ export const pageStates: PageState[] = [
   { name: 'Stages, opened from a profile link', route: 'stages/profile/Low%20cost' },
   { name: 'Stage, work', route: 'stages/work' },
   { name: 'Stage, review', route: 'stages/review' },
+  { name: 'Review agent', route: 'stages/rev-design' },
+  { name: 'Stage, work with a fallback', route: 'stages/work', open: chooseFallback('Run agent') },
+  { name: 'Review agent with a fallback', route: 'stages/rev-diff', open: chooseFallback('Diff & risk summary') },
+  { name: 'Run with a working fallback', route: 'run/run-126/overview' },
+  { name: 'Run with a working fallback, effort', route: 'run/run-126/effort' },
+  { name: 'Run waiting for the first model', route: 'run/run-127/overview' },
+  { name: 'Run waiting for the limit that is full first', route: 'run/run-128/chat' },
+  { name: 'Finished run with a fallback review', route: 'run/run-080/report' },
   { name: 'Agents & Skills', route: 'library' },
   { name: 'Skill', route: 'library/design-review' },
   { name: 'Skill, editing instructions', route: 'library/code-review', open: press('Edit instructions') },
@@ -311,6 +323,18 @@ export const pageStates: PageState[] = [
   { name: 'Manager setup, permanent manager', route: 'manager-setup/Prevention' },
   { name: 'Manager with regular work, plan', route: 'managers/documentation/plan' },
   { name: 'Manager plan', route: 'managers/run-reliability/plan' },
+  { name: 'Lead setup', route: 'lead-setup/nightdokk' },
+  { name: 'Lead setup, adding a helper agent', route: 'lead-setup/nightdokk', open: press('Add helper agent') },
+  {
+    name: 'Lead setup, change of company',
+    route: 'lead-setup/nightdokk',
+    open: async (page: Page) => {
+      await page.getByRole('combobox', { name: 'Project lead model' }).click();
+      await page.getByRole('option', { name: /^GPT Sol/ }).click();
+    },
+    modal: true,
+  },
+  { name: 'Lead setup, unknown project', route: 'lead-setup/unknown' },
   { name: 'Projects', route: 'projects' },
   { name: 'Project docs', route: 'docs' },
   { name: 'Project docs, a branch', route: 'docs/grand-capital/fix%2Fstatement-rounding' },

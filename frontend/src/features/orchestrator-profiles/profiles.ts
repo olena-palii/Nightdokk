@@ -39,6 +39,7 @@ export function profilePlan(profile: OrchestratorProfile, skipped: readonly Stag
         modelVersion: null,
         effort: step.effort,
         agent: step.agent,
+        reviewer: stage.id === 'review' ? step.id : undefined,
         state: 'pending',
         attempts: 0,
         minutes: 0,

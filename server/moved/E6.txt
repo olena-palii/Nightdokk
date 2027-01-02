@@ -73,7 +73,7 @@ backend/tests/test_limits.py | 9da9f497cd4d | parts moved to server/src/app/limi
   test_nothing_is_asked_while_podman_does_not_answer
   test_a_refusal_without_a_reset_is_followed_by_one_question | replaced by 'a refusal without a reset is followed by one question: %s' in server/src/app/limitReader.test.ts
   test_an_answer_that_names_a_window_twice_is_a_failure
-  test_podman_is_checked_on_the_thread_of_the_question | replaced by 'podman is checked when the question begins, not when it is planned' in server/src/app/limitReader.test.ts
+  test_podman_is_checked_on_the_thread_of_the_question | left out, because the question is no longer planned for another thread: the job checks Podman and asks in one go
   test_a_window_the_provider_no_longer_reports_is_forgotten
   test_a_question_that_takes_long_is_not_asked_twice
   test_a_provider_that_fails_neither_stops_the_others_nor_is_asked_at_once_again

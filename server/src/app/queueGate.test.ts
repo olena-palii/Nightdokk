@@ -5,10 +5,12 @@ import { create } from '../core/model.ts';
 import { QueueHold } from '../core/starts.ts';
 import { later } from '../core/time.ts';
 import { SqliteActionRepository } from '../database/actions.ts';
+import { serverDisk } from './serverDisk.ts';
 import { fullWorld, MINUTE, notAllowed, OTHER, repeated, RunWorld } from '../test/runWorld.ts';
 import { ID, NOW } from '../test/samples.ts';
 
 const HOUR = 60 * MINUTE;
+const lostDisk = () => serverDisk('/no-such-folder').checkFreeSpace();
 const SIGNED_OUT = create(QueueHold, { kind: 'signed_out', provider: 'codex', message: 'Signed out of codex' });
 
 it.each(['diskFull', 'imageMissing'] as const)(
@@ -211,6 +213,43 @@ it.each([
   await world.tick();
   expect(world.statesOf(waiting)).toEqual(['running', 'running']);
   expect(world.shownHolds()).toEqual([]);
+});
+
+it('a disk of the server that cannot be read holds the queue and shows why', async () => {
+  const { world, working } = await fullWorld();
+  const waiting = await world.start();
+  world.finish(...working);
+  world.computer.during = (call) => (call === 'serverDisk' ? lostDisk() : undefined);
+  await world.tick();
+  expect(world.statesOf([waiting])).toEqual(['queued']);
+  const message = expect.stringContaining('The free disk space could not be checked: ENOENT') as string;
+  expect(world.queue.queueHolds(ID)).toEqual([{ kind: 'disk_unchecked', provider: null, message, until: null }]);
+
+  world.computer.during = () => undefined;
+  await world.tick();
+  expect(world.statesOf([waiting])).toEqual(['running']);
+});
+
+it('a new run waits in the queue when the disk of the server cannot be read', async () => {
+  const world = new RunWorld();
+  world.computer.during = (call) => (call === 'serverDisk' ? lostDisk() : undefined);
+  const waiting = await world.start();
+  expect(world.statesOf([waiting])).toEqual(['queued']);
+  expect(world.launched).toEqual([]);
+});
+
+it('a run fails with the reason when the disk of the server is lost just before its start', async () => {
+  const { world, working } = await fullWorld();
+  const waiting = await world.start();
+  world.finish(...working);
+  let looks = 0;
+  world.computer.during = (call) => (call === 'serverDisk' && ++looks === 2 ? lostDisk() : undefined);
+  await world.tick();
+  expect(world.runs.getRun(waiting)).toMatchObject({
+    state: 'failed',
+    failure: { kind: 'launch_failed', error: expect.stringContaining('ENOENT') as string },
+  });
+  expect(world.runs.stepSessions(waiting)).toEqual([]);
 });
 
 it.each([

@@ -1,17 +1,19 @@
 import { effortLabel, type EffortLevel } from '@/domain/effort';
 import { runModels } from '@/domain/types';
 import { Select, type SelectOption } from '@/ui';
-import type { StageModelId } from './stageData';
+import type { ModelPick, StageModelId } from './stageData';
 
 export function effortOptions(model: StageModelId): readonly SelectOption<EffortLevel>[] {
   return runModels[model].efforts.map((level) => ({ value: level, label: effortLabel(level) }));
 }
 
-export function withModel<T extends { model: StageModelId; effort?: EffortLevel }>(step: T, model: StageModelId): T {
+export function withModel<T extends { model: StageModelId; effort?: EffortLevel; fallback?: ModelPick }>(step: T, model: StageModelId): T {
+  const fallback = step.fallback && runModels[step.fallback.model].provider === runModels[model].provider ? undefined : step.fallback;
   const { efforts, defaultEffort } = runModels[model];
-  if (step.effort === undefined) return { ...step, model };
+  const kept = fallback === step.fallback ? step : { ...step, fallback };
+  if (step.effort === undefined) return { ...kept, model };
   const effort = (efforts as readonly EffortLevel[]).includes(step.effort) ? step.effort : defaultEffort;
-  return { ...step, model, effort };
+  return { ...kept, model, effort };
 }
 
 export function EffortSelect({

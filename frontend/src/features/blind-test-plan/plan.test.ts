@@ -67,6 +67,16 @@ describe('setup weaknesses of a blind test', () => {
     expect(setupWeaknesses([orchestrator(base), orchestrator({ name: 'every size', stages: everySize })], 6)).toEqual([]);
   });
 
+  it('tells two profiles apart by the fallback of a step', () => {
+    const base = profile('Standard');
+    const withFallback = structuredClone(base.stages);
+    for (const step of withFallback.flatMap((stage) => stage.versions).flatMap((version) => version.steps)) {
+      step.fallback = { model: 'gpt-sol', effort: 'medium' };
+    }
+    const weaknesses = setupWeaknesses([orchestrator(base), orchestrator({ name: 'with fallback', stages: withFallback })], 6);
+    expect(weaknesses.join(' ')).not.toContain('same setup');
+  });
+
   it('counts the stages in which two profiles differ when there is more than one', () => {
     expect(setupWeaknesses([orchestrator(profile('Standard')), orchestrator(profile('Low cost'))], 6)).toEqual([
       'Profiles Standard and Low cost differ in 2 stages, so a win will not say which one caused it.',

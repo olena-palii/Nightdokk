@@ -9,6 +9,7 @@ import { cohortColours, cohortNames } from '@/features/cohort-filter/cohortName'
 import { CohortSelector } from '@/features/cohort-filter/CohortSelector';
 import type { CohortFilter } from '@/features/cohort-filter/cohortTypes';
 import { filterCohort } from '@/features/cohort-filter/filterCohort';
+import { fittingPart } from '@/domain/modelWork';
 import { ExtendedStatistics, type StatisticRow } from './ExtendedStatistics';
 
 interface CohortComparisonProps {
@@ -51,8 +52,14 @@ export function CohortComparison({ runs, skillInvocations, filterA, filterB, onC
   const tags = [...new Set(runs.flatMap((r) => r.tags))].sort();
   const cohortA = filterCohort(runs, filterA, skillInvocations);
   const cohortB = filterCohort(runs, filterB, skillInvocations);
-  const summaryA = runAverages(cohortA);
-  const summaryB = runAverages(cohortB);
+  const summaryA = runAverages(
+    cohortA,
+    cohortA.map((run) => fittingPart(run, filterA)),
+  );
+  const summaryB = runAverages(
+    cohortB,
+    cohortB.map((run) => fittingPart(run, filterB)),
+  );
   const [nameA, nameB] = cohortNames(filterA, filterB);
   const [colourA, colourB] = cohortColours(filterA, filterB);
   const [cardA] = scoreCards(cohortA, () => nameA, [nameA]);

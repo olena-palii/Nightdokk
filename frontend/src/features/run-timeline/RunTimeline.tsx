@@ -6,7 +6,7 @@ import { ModelEffort } from '@/features/agent-identity/AgentIdentity';
 import { STAGE_LABELS } from '@/domain/stages';
 import { sessionOfStep } from '@/domain/agentSessions';
 import { RecordLink } from '@/features/linked-text/RecordLink';
-import type { Run } from '@/domain/types';
+import { runModels, type Run } from '@/domain/types';
 import { EmptyState, cx } from '@/ui';
 import { lookOf, quotaLook, StepsChart, type ChartStep, type StepLook } from './StepsChart';
 
@@ -43,6 +43,7 @@ function StepFacts({ run, step }: { run: Run; step: Step }) {
   return (
     <>
       <ModelEffort step={step} />
+      {step.fallbackFor && <span>· fallback for {runModels[step.fallbackFor].name}</span>}
       {step.agent && (
         <span>· {step.state === 'pending' ? <DefinitionLink name={step.agent} /> : <StepAgent name={step.agent} runId={run.id} />}</span>
       )}

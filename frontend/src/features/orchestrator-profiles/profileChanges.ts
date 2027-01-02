@@ -5,6 +5,7 @@ import { mainVersion, type OrchestratorProfile } from './profiles';
 const stepSettings = (step: StageStepConfig) => [
   runModels[step.model].name,
   `${step.effort} effort`,
+  step.fallback ? `fallback ${runModels[step.fallback.model].name} ${step.fallback.effort}` : 'no fallback',
   step.agent,
   [...step.skills].sort().join(' + ') || 'no skills',
   formatStageLimits(step.limits) ?? 'no limit',

@@ -6,8 +6,8 @@ const cwd = fileURLToPath(new URL('.', import.meta.url));
 const parserOptions = { projectService: { allowDefaultProject: ['planted.ts'] } };
 const eslint = new ESLint({ cwd, overrideConfig: { languageOptions: { parserOptions } } });
 
-const rulesOf = async (code) => {
-  const [result] = await eslint.lintText(code, { filePath: 'planted.ts' });
+const rulesOf = async (code, filePath = 'planted.ts') => {
+  const [result] = await eslint.lintText(code, { filePath });
   return result.messages.map(({ ruleId }) => ruleId);
 };
 
@@ -44,3 +44,45 @@ it('accepts an import that names the file', async () => {
   expect(rules).not.toContain('no-restricted-imports');
   expect(rules).not.toContain('no-restricted-syntax');
 }, 30_000);
+
+const SESSIONS = 'src/app/sessionHolds.ts';
+const IMPORTS = 'no-restricted-imports';
+const SYNTAX = 'no-restricted-syntax';
+
+it.each([
+  ['app', "import fs from 'node:fs/promises';\nexport const read = fs.readFile;\n", SESSIONS, IMPORTS],
+  ['core', "export { existsSync } from 'node:fs';\n", 'src/core/session.ts', IMPORTS],
+  ['the local checks', "import { statSync } from 'fs';\nexport const look = statSync;\n", 'src/features/local-checks/models.ts', IMPORTS],
+  ['app', 'export const end = (id: string) => parts.containers.stop(id);\n', SESSIONS, SYNTAX],
+  ['app', 'export const end = (id: string) => this.#parts.containers.discard(id);\n', SESSIONS, SYNTAX],
+  ['a feature', 'export const end = (id: string) => containers.releaseNetwork(id);\n', 'src/features/analytics/service.ts', SYNTAX],
+  ['app', "export const disk = (): Promise<unknown> => import('node:fs');\n", SESSIONS, SYNTAX],
+  ['app', 'export const end = (id: string) => portOf().discard(id);\n', SESSIONS, SYNTAX],
+  ['app', 'export const end = (id: string) => containers.stop(id);\n', SESSIONS, SYNTAX],
+  ['app', 'export const end = (id: string) => sessionContainers.closeNetwork(id);\n', SESSIONS, SYNTAX],
+  ['app', 'export const end = (id: string) => sessionContainers.stopAll(id);\n', SESSIONS, SYNTAX],
+  ['the cleanup', 'export const end = (id: string) => containers.stopAll(id);\n', 'src/app/containerCleanup.ts', SYNTAX],
+  ['app', 'const port = executor.containers;\nexport const end = (id: string) => port.stop(id);\n', SESSIONS, SYNTAX],
+  ['app', 'export const end = ({ containers: port }: Executor) => port.stop();\n', SESSIONS, SYNTAX],
+])(
+  'keeps the disk and the containers out of %s: %s',
+  async (_, code, file, rule) => {
+    expect(await rulesOf(code, file)).toContain(rule);
+  },
+  30_000,
+);
+
+it.each([
+  ["export { readFile } from 'node:fs/promises';\n", 'src/app/savedLog.ts', IMPORTS],
+  ["export { statSync } from 'node:fs';\n", 'src/features/doctor/imageLabel.ts', IMPORTS],
+  ["export { join } from 'node:path';\n", SESSIONS, IMPORTS],
+  ['export const end = (id: string) => containers.stop(id);\n', 'src/app/containers.ts', SYNTAX],
+  ['export const look = (id: string) => containers.inspect(id);\n', SESSIONS, SYNTAX],
+  ['export const end = (id: string) => containers.stopAll(id);\n', 'src/app/sessionStops.ts', SYNTAX],
+])(
+  'leaves the disk and the containers to the files that need them: %s in %s',
+  async (code, file, rule) => {
+    expect(await rulesOf(code, file)).not.toContain(rule);
+  },
+  30_000,
+);

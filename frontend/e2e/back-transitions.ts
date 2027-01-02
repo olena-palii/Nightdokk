@@ -15,6 +15,7 @@ export const backTransitions: Transition[] = [
     to: 'task',
     back: 'Home',
   },
+  { from: 'home', leave: exactButton('Setup'), to: 'lead-setup', back: 'Home' },
   { from: 'home/design/design-34', leave: link('Open page'), to: 'designs', back: 'Home' },
   { from: 'home/report/run-075', leave: link('Open run'), to: 'run', back: 'Home' },
   { from: 'home/questions/run-reliability', leave: link('Open manager'), to: 'manager', back: 'Home' },
@@ -80,6 +81,7 @@ export const backTransitions: Transition[] = [
   },
   { from: 'stages', leave: button(/^Run agent/), to: 'stages', back: SETUP },
   { from: 'stages', leave: link('coder'), to: 'library', back: SETUP },
+  { from: 'stages', leave: button('Edit Diff & risk summary'), to: 'stages', back: SETUP },
   { from: 'stages/profile/Low%20cost', leave: button(/^Run agent/), to: 'stages', back: SETUP },
   {
     from: 'notes/note-7',

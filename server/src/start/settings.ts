@@ -1,4 +1,4 @@
-import { realpathSync, statSync } from 'node:fs';
+import { accessSync, constants, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { InvalidValueError } from '../core/errors.ts';
@@ -6,6 +6,7 @@ import { readJson } from '../core/model.ts';
 import type { FileIds } from '../core/updates.ts';
 import { realFile } from '../database/database.ts';
 
+const OWN_BACKUPS = 'server';
 const MIN_SESSION_MEMORY_MB = 512;
 const DEFAULT_LIMITS = { cpus: 2, memoryMb: 4096 };
 const StartScripts = z.record(z.string(), z.string().nullable());
@@ -26,7 +27,8 @@ export function required(env: Environment, name: string): string {
 export function databaseFiles(env: Environment): { database: string; backups: string } {
   const database = realFile(path.resolve(required(env, 'NIGHTDOKK_DB_PATH')));
   const { NIGHTDOKK_BACKUP_DIR: backups } = env;
-  const folder = backups === undefined || backups === '' ? path.join(path.dirname(database), 'backups') : path.resolve(backups);
+  const folder =
+    backups === undefined || backups === '' ? path.join(path.dirname(database), 'backups') : path.resolve(backups, OWN_BACKUPS);
   return { database, backups: folder };
 }
 
@@ -38,6 +40,22 @@ export function projectFolder({ NIGHTDOKK_PROJECT_DIR: folder }: Environment, co
   }
   return realpathSync(folder);
   /* eslint-enable security/detect-non-literal-fs-filename */
+}
+
+function isProgram(file: string): boolean {
+  try {
+    accessSync(file, constants.X_OK);
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- the folders come from our own PATH
+    return statSync(file).isFile();
+  } catch {
+    return false;
+  }
+}
+
+export function requireGit({ PATH: folders = '' }: Environment): void {
+  if (!folders.split(path.delimiter).some((folder) => isProgram(path.join(folder, 'git')))) {
+    throw new InvalidValueError('git binary not found on PATH');
+  }
 }
 
 export const startScripts = ({ NIGHTDOKK_START_SCRIPTS: scripts }: Environment): FileIds | null =>

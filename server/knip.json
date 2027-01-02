@@ -1,15 +1,16 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  // Nothing starts the server yet, so the tests are the entries: code that no test reaches is unused.
-  // Some tests start executorOwner.ts, databaseOwner.ts, prototypeOwner.ts and updateOwner.ts as processes.
+  // npm start does not start this server yet, so the tests are entries too: code that no test reaches is unused.
+  // Some tests start executorOwner.ts, databaseOwner.ts, prototypeOwner.ts, serverOwner.ts and updateOwner.ts as processes.
   // The types and interfaces that the streams share are entries until N1 joins the parts.
   "entry": [
-    "src/test/{databaseOwner,executorOwner,prototypeOwner,updateOwner}.ts",
-    "src/test/trial/executorTrial.ts",
+    "src/test/{databaseOwner,executorOwner,prototypeOwner,serverOwner,updateOwner}.ts",
+    "src/test/demo/main.ts",
+    "src/test/trial/{executorTrial,serverTrial,trialServer}.ts",
     "src/core/*.ts",
     "src/app/{background,nodes,runs,sessions,starting}.ts",
     "src/api/feature.ts",
-    "src/start/apiSchema.ts"
+    "src/start/{apiSchema,main}.ts"
   ],
   "project": ["src/**/*.ts"],
   "ignoreExportsUsedInFile": true

@@ -125,6 +125,7 @@ export class RunWorld {
       return work();
     },
     stop: () => ({ deadline: 0 }),
+    holdStop: () => () => undefined,
     allStartsEnded: () => Promise.resolve(true),
   };
   readonly states = new RunStates({
@@ -277,6 +278,7 @@ export class RunWorld {
   async #start(launched: Launched): Promise<Session> {
     const { session, options } = launched;
     if (!this.providers.has(session.provider)) throw new UnknownProviderError(session.provider);
+    await this.computer.answer('serverDisk', () => undefined);
     if (this.computer.diskFull) throw new DiskFullError('disk full');
     this.sessions.transaction(() => {
       this.sessions.createSession(session);

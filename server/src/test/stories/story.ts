@@ -1,21 +1,49 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
+import { PullRequestState } from '../../core/pullRequests.ts';
 
 const FOLDER = path.join(import.meta.dirname, '../../../stories');
 export const ROUND_SECONDS = 10;
 
-const RequestName = z.enum(['clone', 'clone_commit', 'create', 'start', 'stop', 'remove', 'discard', 'release_network', 'fetch']);
+const PodmanRequest = z.enum(['clone', 'clone_commit', 'create', 'start', 'stop', 'remove', 'discard', 'release_network', 'fetch']);
+export type PodmanRequest = z.infer<typeof PodmanRequest>;
+const LOOKS_AT_GITHUB = ['find', 'read', 'comments', 'log'] as const;
+const CHANGES_ON_GITHUB = ['refresh_copy', 'push', 'open', 'close', 'reopen', 'merge', 'rerun', 'answer', 'resolve'] as const;
+const GitHubRequest = z.enum([...LOOKS_AT_GITHUB, ...CHANGES_ON_GITHUB]);
+export type GitHubRequest = z.infer<typeof GitHubRequest>;
+const RequestName = z.union([PodmanRequest, GitHubRequest]);
 export type RequestName = z.infer<typeof RequestName>;
-const Trouble = z.enum(['refused', 'no answer']);
-export type Trouble = z.infer<typeof Trouble>;
+const GitHubTrouble = z.enum(['refused', 'no answer', 'signed out', 'unreachable']);
+export type GitHubTrouble = z.infer<typeof GitHubTrouble>;
 
 const Call = z.strictObject({
   call: z.string().regex(/^(GET|POST|PUT|DELETE) \/api\//),
   body: z.json().optional(),
+  form: z.record(z.string(), z.string()).optional(),
+  files: z.array(z.strictObject({ name: z.string(), type: z.string(), content: z.string() })).optional(),
   save_as: z.string().optional(),
 });
 export type Call = z.infer<typeof Call>;
+
+const PullRequestChange = z.strictObject({
+  pull_request: z.int().min(7),
+  checks: z.record(z.string(), z.enum(['passed', 'failed', 'broken', 'pending'])).optional(),
+  logs: z.record(z.string(), z.string()).optional(),
+  has_conflict: z.boolean().optional(),
+  can_rerun: z.boolean().optional(),
+  comment: z
+    .strictObject({
+      says: z.string(),
+      thread: z.string().optional(),
+      by: z.enum(['owner', 'stranger']).optional(),
+      is_draft: z.boolean().optional(),
+    })
+    .optional(),
+  threads: z.record(z.string(), z.enum(['open', 'resolved', 'deleted'])).optional(),
+  becomes: PullRequestState.optional(),
+});
+export type PullRequestChange = z.infer<typeof PullRequestChange>;
 
 const Step = z.union([
   Call,
@@ -23,13 +51,18 @@ const Step = z.union([
   z.strictObject({
     container: z.int().min(1),
     commits: z.string().optional(),
+    answers: z.array(z.string()).optional(),
     says: z.array(z.string()).optional(),
     exits: z.int().optional(),
   }),
   z.strictObject({ pass_seconds: z.int().min(ROUND_SECONDS).multipleOf(ROUND_SECONDS) }),
   z.strictObject({ hold: RequestName }),
   z.strictObject({ let_go: RequestName }),
-  z.strictObject({ next: RequestName, gets: Trouble }),
+  z.strictObject({ next: PodmanRequest, gets: GitHubTrouble.extract(['refused', 'no answer']) }),
+  z.strictObject({ next: GitHubRequest, gets: GitHubTrouble }),
+  z.strictObject({ origin: z.enum(['GitHub', 'elsewhere']) }),
+  z.strictObject({ main_moves_on: z.string() }),
+  PullRequestChange,
   z.strictObject({ podman: z.enum(['gone', 'back']) }),
   z.strictObject({ restart: z.literal(true) }),
 ]);

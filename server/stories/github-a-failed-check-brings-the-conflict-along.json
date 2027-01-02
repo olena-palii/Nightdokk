@@ -1,0 +1,17 @@
+{
+  "about": "A failed check of a ready run sends its conflict to the agent too.",
+  "steps": [
+    {"origin": "GitHub"},
+    {"call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run"},
+    {"pass_seconds": 20},
+    {"container": 1, "commits": "feat: one", "says": ["id", "done"], "exits": 0},
+    {"pass_seconds": 20},
+    {"pull_request": 7, "checks": {"tests": "passed"}},
+    {"pass_seconds": 30},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"main_moves_on": "feat: main moved on"},
+    {"pull_request": 7, "checks": {"tests": "failed"}, "has_conflict": true},
+    {"pass_seconds": 310},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"}
+  ]
+}
