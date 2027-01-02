@@ -44,13 +44,16 @@ export class NodeWatch implements NodeStates {
 
   async look(nodeId: string): Promise<void> {
     const { nodes, clock, log } = this.#parts;
-    if (!this.isRecovered(nodeId)) await guarded(log, () => this.#recover(nodeId), 'The sessions could not be recovered');
+    if (!this.isRecovered(nodeId)) await this.#recover(nodeId);
     const check = async (): Promise<void> => {
       if (await this.#answers(nodeId)) this.#answering.add(nodeId);
       else this.#answering.delete(nodeId);
     };
     await guarded(log, check, 'Podman check failed');
-    const save = (): void => nodes.saveHeartbeat(nodeId, this.#answering.has(nodeId), clock.now());
+    const save = async (): Promise<void> => {
+      const answers = !this.isDown(nodeId) || (await this.#answers(nodeId));
+      nodes.saveHeartbeat(nodeId, answers, clock.now());
+    };
     await guarded(log, save, "The node's heartbeat could not be saved");
   }
 
@@ -59,15 +62,16 @@ export class NodeWatch implements NodeStates {
   }
 
   async #recover(nodeId: string): Promise<void> {
+    const { recovery, log } = this.#parts;
     try {
-      await this.#parts.recovery.recover(nodeId);
+      await recovery.recover(nodeId);
       this.#recovered.add(nodeId);
     } catch (error) {
-      if (!(error instanceof NodeUnavailableError)) throw error;
-      if (!this.#reported.has(nodeId)) {
-        this.#parts.log.warning('Podman does not answer, so the sessions wait to be recovered');
+      if (!(error instanceof NodeUnavailableError)) log.error('The sessions could not be recovered', error);
+      else if (!this.#reported.has(nodeId)) {
+        log.warning('Podman does not answer, so the sessions wait to be recovered');
+        this.#reported.add(nodeId);
       }
-      this.#reported.add(nodeId);
     }
   }
 }

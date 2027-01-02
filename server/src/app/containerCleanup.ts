@@ -36,6 +36,8 @@ interface OfNode {
   missedReports: ReadonlyMap<string, number>;
 }
 
+const shown = (milliseconds: number): string => new Date(milliseconds).toISOString().slice(12, 19);
+
 const isLive = ({ running, network_open, started }: ContainerInfo): boolean => running || network_open || !started;
 
 export class ContainerCleanup {
@@ -115,7 +117,7 @@ export class ContainerCleanup {
       const wait = TRY_AGAIN_MS[count] ?? LONGEST_WAIT_MS;
       own.failures = new Map([...own.failures, [key, { count: count + 1, notBefore: later(clock.now(), wait) }]]);
       const what = key === NETWORKS ? 'An abandoned network' : `A container of ${key}`;
-      log.error(`${what} is not removed yet, next try in ${String(wait / 1000)} seconds`, error);
+      log.error(`${what} is not removed yet, next try in ${shown(wait)}`, error);
     }
   }
 

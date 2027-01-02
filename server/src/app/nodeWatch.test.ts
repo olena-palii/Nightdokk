@@ -28,6 +28,7 @@ it('the sessions wait for Podman, which is written down once, and are recovered 
   for (let time = 0; time < 3; time += 1) await look(own);
   expect(stateOf(own)).toEqual([false, true]);
   expect(own.session.state).toBe('provisioning');
+  expect(nodeOf(own)).toMatchObject({ status: 'offline', last_heartbeat_at: own.world.now });
   expect(own.world.log.warning).toHaveBeenCalledTimes(1);
   expect(own.world.log.error).not.toHaveBeenCalled();
   own.podman.isAvailable = true;
@@ -49,12 +50,22 @@ it('a recovery that fails is tried again, and the node stays closed although it 
   expect(stateOf(own)).toEqual([true, false]);
 });
 
-it('a stop ends a recovery without an error', async () => {
-  const own = aRecovery('running');
-  vi.spyOn(own.recovery, 'recover').mockRejectedValue(new StoppingError());
+it('a stop during the recovery leaves the node closed and is logged', async () => {
+  const own = aRecovery('waiting_input');
+  own.podman.add(own.session.id, { running: true, started: true });
+  own.world.starts.stop(1);
   await look(own);
-  expect(own.world.log.error).not.toHaveBeenCalled();
+  expect(own.world.log.error).toHaveBeenCalledWith('The sessions could not be recovered', expect.any(StoppingError));
   expect(own.watch.isRecovered(own.node)).toBe(false);
+});
+
+it('the heartbeat asks again before it says that the node is offline', async () => {
+  const own = aRecovery('running');
+  await look(own);
+  const answers = [false, true];
+  own.podman.isThere = () => answers.shift() ?? false;
+  await look(own);
+  expect([nodeOf(own)?.status, ...stateOf(own)]).toEqual(['online', true, true]);
 });
 
 it('a node is recovered once, and each look saves whether it answers', async () => {

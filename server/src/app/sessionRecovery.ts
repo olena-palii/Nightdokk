@@ -1,4 +1,4 @@
-import { NodeUnavailableError, NotFoundError } from '../core/errors.ts';
+import { InvalidValueError, NodeUnavailableError, NotFoundError } from '../core/errors.ts';
 import type { ContainerInfo, ExecutorsForRecovery } from '../core/executor.ts';
 import type { SessionRepositoryPort } from '../core/repositories.ts';
 import { changeSession, isClosing, isFinishing, type Session } from '../core/session.ts';
@@ -85,7 +85,7 @@ export class SessionRecovery {
       const { node_id, archived_at } = this.#parts.sessions.getSession(folder);
       return node_id === nodeId && archived_at !== null;
     } catch (error) {
-      if (error instanceof NotFoundError) return false;
+      if (error instanceof NotFoundError || error instanceof InvalidValueError) return false;
       throw error;
     }
   }

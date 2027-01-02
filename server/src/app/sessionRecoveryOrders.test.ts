@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { ExpectedError, StoppingError } from '../core/errors.ts';
 import { isClosing, type Session } from '../core/session.ts';
+import { stoppedBy, whileRunning } from './stops.ts';
 import { later } from '../core/time.ts';
 import { type Budget, everyOrder, type Play } from '../test/orders.ts';
 import { RecoveryWorld } from '../test/recoveryWorld.ts';
@@ -28,6 +29,14 @@ const ACTS = {
   cancel: close('cancel'),
   archive: close('archive'),
   'finished answer': ({ world }) => world.report('completed'),
+  question: ({ world }) => world.report('waiting_input'),
+  stall: ({ world }) =>
+    world.stops.end(
+      world.session.id,
+      stoppedBy('stalled'),
+      whileRunning(() => true),
+    ),
+  resume: ({ service, session }) => service.service.resumeLimit(session.id),
 } as const satisfies Record<string, Act>;
 type ActName = keyof typeof ACTS;
 
@@ -101,6 +110,25 @@ const SETS: [Situation, ActName[], Budget, string[]][] = [
   ['waiting_input', ['reply'], { restarts: 1 }, ['cancelled', 'running']],
   ['running', ['finished answer'], { restarts: 1 }, ['cancelled', 'completed']],
   ['running', ['archive'], { restarts: 1 }, ['cancelled']],
+  ['running', ['question'], { restarts: 1 }, ['cancelled', 'waiting_input']],
+  ['running', ['stall'], { restarts: 1 }, ['cancelled', 'failed']],
+  ['waiting_input', ['archive'], { restarts: 1 }, ['cancelled', 'waiting_input']],
+  ['paused_limit', ['archive'], { restarts: 1 }, ['cancelled', 'paused_limit']],
+  ['paused_limit', ['resume'], { restarts: 1 }, ['cancelled', 'running']],
+  ['provisioning', ['launch', 'cancel'], { restarts: 1 }, ['cancelled', 'failed']],
+  ['provisioning', ['launch', 'archive'], { restarts: 1 }, ['cancelled', 'failed']],
+  ['waiting_input', ['reply', 'cancel'], { restarts: 1 }, ['cancelled']],
+  ['waiting_input', ['reply', 'archive'], { restarts: 1 }, ['cancelled', 'waiting_input']],
+  ['waiting_input', ['cancel', 'archive'], { restarts: 1 }, ['cancelled', 'waiting_input']],
+  ['paused_limit', ['resume', 'cancel'], { restarts: 1 }, ['cancelled']],
+  ['paused_limit', ['resume', 'archive'], { restarts: 1 }, ['cancelled', 'paused_limit']],
+  ['running', ['finished answer', 'cancel'], { restarts: 1 }, ['cancelled', 'completed']],
+  ['running', ['finished answer', 'archive'], { restarts: 1 }, ['cancelled', 'completed']],
+  ['running', ['question', 'cancel'], { restarts: 1 }, ['cancelled']],
+  ['running', ['question', 'archive'], { restarts: 1 }, ['cancelled', 'waiting_input']],
+  ['running', ['stall', 'cancel'], { restarts: 1 }, ['cancelled', 'failed']],
+  ['running', ['stall', 'question'], { restarts: 1 }, ['failed', 'waiting_input']],
+  ['running', ['cancel', 'archive'], { restarts: 1 }, ['cancelled']],
   ['running', ['cancel'], { restarts: 1, faults: 1, outcomes: ['refused', 'cut off'] }, ['cancelled']],
   ['waiting_input', ['reply'], { restarts: 1, faults: 1, outcomes: ['refused', 'cut off'] }, ['running', 'waiting_input']],
   ['provisioning', ['launch'], { restarts: 1, faults: 1, outcomes: ['refused', 'cut off'] }, ['failed', 'running']],
@@ -114,7 +142,7 @@ it.each(SETS)(
     const reached = new Set<string>();
     const orders = await everyOrder(
       budget,
-      async (play) => void reached.add(await tell(play, newWorld(situation), names, budget.faults === undefined)),
+      async (play) => void reached.add(await tell(play, newWorld(situation), names, names.length === 1 && budget.faults === undefined)),
     );
     expect(orders).toBeGreaterThan(20);
     expect([...reached].sort()).toEqual(ends);

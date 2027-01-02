@@ -59,11 +59,15 @@ it('the wait between tries grows to five minutes, and starts again after a succe
     return Promise.resolve('refused');
   };
   let seconds = 0;
-  for (; seconds < 750; seconds += 10) {
+  for (; seconds < 750; seconds += 1) {
     await stopUnneeded(own);
-    pass(own, 10);
+    pass(own, 1);
   }
   expect(tries).toEqual([0, 10, 40, 100, 400, 700]);
+  const waits = ['0:00:10', '0:00:30', '0:01:00', '0:05:00', '0:05:00', '0:05:00'];
+  expect(own.world.log.error.mock.calls.map(([text]) => String(text))).toEqual(
+    waits.map((wait) => `A container of ${own.session.id} is not removed yet, next try in ${wait}`),
+  );
   expect(own.world.cleanup.hasStopped(own.node, own.session.id)).toBe(false);
   own.answer();
   pass(own, 300);
@@ -101,6 +105,40 @@ it.each([
   });
   await stopUnneeded(own);
   expect(callsOf(own, 'discard', 'stop', 'remove')).toEqual([`discard ${check}`]);
+});
+
+it('a container without a session whose discard is refused during the recovery is tried again after 10 seconds', async () => {
+  const own = aRecovery('running');
+  const check = own.podman.add(CHECK, AGENT);
+  own.refuse('discard');
+  await own.recoverAfterARestart();
+  own.answer();
+  pass(own, 9);
+  await stopUnneeded(own);
+  expect(own.podman.all.has(check)).toBe(true);
+  pass(own, 1);
+  await stopUnneeded(own);
+  expect(own.podman.all.has(check)).toBe(false);
+  expect(callsOf(own, 'stop')).toEqual([]);
+});
+
+it('a container that was neither saved nor stopped does not stay', async () => {
+  const own = aRecovery('provisioning');
+  const { launches, log } = own.world;
+  const update = vi.spyOn(own.records.sessions, 'updateSession').mockImplementation(() => {
+    throw new Error('database is locked');
+  });
+  own.refuse('stop');
+  await expect(own.world.launch()).rejects.toThrow();
+  await expect(launches.failStart(own.session.id, 'cannot be saved')).rejects.toThrow();
+  expect([own.session.state, own.running]).toEqual(['provisioning', ['c1']]);
+  update.mockRestore();
+  own.answer();
+  await launches.failedStarts.saveAgain();
+  pass(own, 10);
+  await stopUnneeded(own);
+  expect([own.session.state, own.running]).toEqual(['failed', []]);
+  expect(log.error).toHaveBeenCalled();
 });
 
 it('a check that begins while the containers are listed is left alone', async () => {
@@ -211,6 +249,9 @@ it('a container started while the removal looks around keeps its log', async () 
   await removeFinished(own);
   expect(own.session.container_id).toBe('c2');
   expect(own.podman.all.has('c2')).toBe(true);
+  expect((await own.service.reading.read('id', 'done')).state).toBe('completed');
+  await removeFinished(own);
+  expect(own.podman.all.has('c2')).toBe(false);
 });
 
 it('a report that the database refuses is saved before its container is removed', async () => {

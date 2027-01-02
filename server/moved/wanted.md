@@ -137,7 +137,7 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **An executor is found by `node_id`**, although there is only one.
 - **The number of runs at once is asked for a node**, and the queue counts only the runs of that node. The answer stays 3. The pace after an overload gets it as a parameter.
 - **"Recovered" and "down" belong to a node.** One computer that does not answer must not hold up the others.
-- **A node counts as down from the start of the server until its sessions are recovered.** In Python it counts as up before the first look, and also while it answers but its sessions could not be recovered.
+- **A node counts as down from the start of the server until its sessions are recovered.** In Python it counts as up until the first look.
 - **The recovery judges only sessions whose node has answered.** The others would fail as missing.
 - **No call hands over a path of the executor.** It names a session, a check or a project, and a name inside the folder. Four calls keep a path, because the owner chose or sees it: `setFolder`, `lookAt`, the list of worktrees with the `worktree` of `clone`, and the folder that `look` shows.
 - **`source_ref` of the first session of a run** without a chosen source is the path of the owner's folder, as in Python, because the project has it. If it starts from the copy of a project, or a later session takes over a workspace, it is the name of the branch, where Python writes the path of the folder. A chosen source stays what was chosen. No page shows it, and nothing reads it after the start.

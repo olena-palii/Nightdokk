@@ -5,11 +5,22 @@ import { later } from '../core/time.ts';
 import { anEndedStep, aRecovery, type LeftLog, type RecoveryWorld } from '../test/recoveryWorld.ts';
 import { idOf } from '../test/samples.ts';
 import { anotherSession } from '../test/storedSession.ts';
+import { sql } from '../database/sql.ts';
 
 const AGENT = { running: true, started: true };
 const ENDED = { running: false, started: true, network_open: false, exit_code: 0 };
 const MISSING = 'Managed container is missing';
 const LOG = 'id\ndone\n';
+
+async function cleanUpForHours(own: RecoveryWorld): Promise<void> {
+  for (let round = 0; round < 40; round += 1) {
+    own.world.now = later(own.world.now, 360_000);
+    await own.world.cleanup.stopUnneeded(own.node);
+    await own.world.cleanup.removeFinished(own.node);
+    await own.service.reading.readers.startMissing();
+  }
+  expect(own.service.reading.jobs, 'no reader follows the session').toEqual([]);
+}
 
 const withoutContainers = (own: RecoveryWorld): RecoveryWorld => {
   own.podman.all.clear();
@@ -75,6 +86,8 @@ it.each(['acceptCancel', 'acceptArchive'] as const)(
       ['running', false],
       ['provisioning', true],
       ['provisioning', false],
+      ['paused_limit', true],
+      ['waiting_input', true],
     ] as const) {
       const own = withoutContainers(aRecovery(situation));
       if (isThere)
@@ -82,11 +95,13 @@ it.each(['acceptCancel', 'acceptArchive'] as const)(
       own.world.stops[accept](own.session.id);
       const before = own.session;
       await own.recoverAfterARestart();
-      await own.world.cleanup.removeFinished(own.node);
+      await cleanUpForHours(own);
       expect(own.session).toEqual(before);
       expect(own.podman.calls.filter((call) => call !== 'list')).toEqual([]);
       await own.carryOutWaiting();
-      expect([own.session.state, own.running]).toEqual(['cancelled', []]);
+      const isCancelled = accept === 'acceptCancel' || situation === 'running' || situation === 'provisioning';
+      expect([own.session.state, own.running]).toEqual([isCancelled ? 'cancelled' : situation, []]);
+      expect(own.session.archived_at !== null).toBe(accept === 'acceptArchive');
     }
   },
 );
@@ -99,8 +114,11 @@ it.each([true, false])('the recovery leaves a session to its saved end, containe
   if (!isThere) own.podman.all.clear();
   const before = own.session;
   expect(before.ending).toBe(true);
+  const stops = own.podman.calls.length;
   await own.recoverAfterARestart();
+  await cleanUpForHours(own);
   expect(own.session).toEqual(before);
+  expect(own.podman.calls.slice(stops).filter((call) => call !== 'list')).toEqual([]);
   await own.carryOutWaiting();
   expect([own.session.state, own.running]).toEqual(['completed', []]);
 });
@@ -184,13 +202,19 @@ it('a log waits for a recovery that Podman answers to its end', async () => {
   own.podman.onNetworks = () => void (own.podman.isAvailable = false);
   await expect(own.recoverAfterARestart()).rejects.toThrow(NodeUnavailableError);
   expect(own.compressions).toEqual([]);
+  own.podman.isAvailable = true;
+  own.podman.networksProblem = null;
+  own.podman.onNetworks = () => undefined;
+  await own.recoverAfterARestart();
+  expect(own.compressions).toHaveLength(1);
 });
 
 it('only the logs of archived sessions of this node are compressed', async () => {
-  const { own } = await withLeftoverLog({ isArchived: false });
-  for (const name of ['notes', idOf(901)]) own.writeLog(name, LOG);
+  const { own, log } = await withLeftoverLog({ isArchived: false });
+  const others = ['notes', idOf(901)].map((name) => own.writeLog(name, LOG));
   await own.recoverAfterARestart();
   expect(own.compressions).toEqual([]);
+  expect([log, ...others].map((each) => each.text())).toEqual([LOG, LOG, LOG]);
   await own.world.archive();
   await own.recovery.recover(idOf(77));
   expect(own.compressions).toEqual([]);
@@ -202,6 +226,21 @@ it('a session that is archived during the recovery is left to the next start', a
   await own.recover();
   expect(own.session.archived_at).not.toBeNull();
   expect(own.compressions).toEqual([]);
+  await own.recoverAfterARestart();
+  expect(own.compressions).toHaveLength(1);
+});
+
+it('an archived session whose row is damaged does not hold up the recovery of the others', async () => {
+  const { own } = await withLeftoverLog({ isArchived: true });
+  const damaged = anotherSession(9, { state: 'completed', archived_at: own.world.now });
+  own.records.sessions.createSession(damaged);
+  own.writeLog(damaged.id, LOG);
+  own.world.database.run(sql`UPDATE sessions SET recovery_json = 'damaged' WHERE id = ${damaged.id}`);
+  expect(() => own.records.sessions.getSession(damaged.id)).toThrow();
+  await own.recoverAfterARestart();
+  await own.compressions[0]?.();
+  expect(own.compressions).toHaveLength(1);
+  expect(own.session.archived_at).not.toBeNull();
 });
 
 it('work that comes back waits for a container that outlives a restart, and goes on once it has stopped', async () => {
@@ -221,6 +260,22 @@ it('work that comes back waits for a container that outlives a restart, and goes
   await sendBack();
   expect(own.session.state).toBe('running');
   expect(own.running).toHaveLength(1);
+});
+
+it('a cancel waits for a container that outlives a restart, and no agent follows it', async () => {
+  const own = aRecovery('waiting_input');
+  const left = own.podman.add(own.session.id, AGENT);
+  own.refuse('stop');
+  await own.recoverAfterARestart();
+  own.service.service.cancel(own.session.id);
+  await own.service.runJobs();
+  expect([own.session.state, own.session.cancelling, own.running]).toEqual(['waiting_input', true, [left]]);
+  await expect(own.service.reply('go on', [], 1)).rejects.toThrow();
+  expect(own.running).toEqual([left]);
+  own.answer();
+  await own.recoverAfterARestart();
+  await own.carryOutWaiting();
+  expect([own.session.state, own.running]).toEqual(['cancelled', []]);
 });
 
 it('two sessions are recovered in one look, each for itself', async () => {
@@ -249,26 +304,68 @@ it.each([true, false])('a log is read on where it was after a restart, and no li
   expect([own.session.state, own.session.stream_line_offset]).toEqual(['completed', 3]);
   expect(reading.savedText()).toBe('id\nprogress\ndone\n');
   expect(own.world.eventKinds().filter((kind) => kind === 'tool_call')).toHaveLength(1);
+  const counted = reading.records.usage.usageByModel(own.session.id);
+  expect([...counted.values()]).toMatchObject([{ input_tokens: 7, output_tokens: 4 }]);
 });
 
-it.each([true, false])('an outage before the agent names its conversation loses no output, container running: %s', async (running) => {
+interface Output {
+  readonly lines: readonly string[];
+  readonly exitCode?: number;
+}
+
+async function endAfterAnOutage({ lines, exitCode = 0 }: Output, running: boolean, answers: number | null): Promise<unknown[]> {
   const own = aRecovery('running');
   const { reading } = own.service;
-  reading.lines = ['id\n', 'done\n'];
+  reading.lines = lines.map((line) => `${line}\n`);
+  reading.exitCode = exitCode;
   own.records.sessions.updateSession(changeSession(own.session, { provider_session_id: null }));
-  own.podman.set('c1', running ? AGENT : ENDED);
+  own.podman.set('c1', running ? AGENT : { ...ENDED, exit_code: exitCode });
   await own.recoverAfterARestart();
-  await reading.readers.startMissing();
-  own.podman.isAvailable = false;
-  await reading.runJobs();
-  await reading.readers.startMissing();
-  expect([own.session.state, reading.jobs]).toEqual(['running', []]);
+  let left = answers ?? Infinity;
+  const answersStill = (): boolean => {
+    left -= 1;
+    return left >= 0;
+  };
+  own.podman.isThere = answersStill;
+  own.podman.pause = () => {
+    if (!answersStill()) own.podman.isAvailable = false;
+    return Promise.resolve(own.podman.isAvailable ? 'works' : 'refused');
+  };
+  const work = async (): Promise<void> => {
+    await reading.readers.startMissing();
+    await reading.runJobs();
+  };
+  await work();
   own.podman.isAvailable = true;
-  await reading.readers.startMissing();
-  await reading.runJobs();
-  expect(own.session.state).toBe('completed');
-  expect(reading.savedText()).toBe('id\ndone\n');
-});
+  own.podman.isThere = () => true;
+  own.answer();
+  own.world.now = later(own.world.now, 60_000);
+  await own.carryOutWaiting();
+  await work();
+  return [own.session.state, own.session.error_message, reading.savedText(), own.podman.orders.length];
+}
+
+it.each([
+  ['completed', { lines: ['id', 'done'] }],
+  ['waiting_input', { lines: ['id', 'wait'] }],
+  ['waiting_input', { lines: ['new kind', 'id', 'wait'] }],
+  ['failed', { lines: ['id'], exitCode: 1 }],
+  ['failed', { lines: [], exitCode: 1 }],
+  ['failed', { lines: [] }],
+] as const)(
+  'an outage changes nothing for an ended container, nor before the agent names its conversation: %s after %j',
+  async (state, output) => {
+    const lines: readonly string[] = output.lines;
+    for (const running of [true, false]) {
+      const undisturbed = await endAfterAnOutage(output, running, null);
+      expect(undisturbed[0]).toBe(state);
+      const untilItIsNamed = lines.includes('id') ? lines.indexOf('id') + 2 : 12;
+      for (let answers = 0; answers < (running ? untilItIsNamed : 12); answers += 1) {
+        expect(await endAfterAnOutage(output, running, answers), `${String(answers)} answers`).toEqual(undisturbed);
+      }
+    }
+  },
+);
 
 it('a question that waited for its container can be answered after a restart', async () => {
   const own = aRecovery('running');
@@ -293,7 +390,7 @@ it('a cancel removes a container that a cut-off reply left', async () => {
 
 it('a recovery is over only if Podman answered to its end', async () => {
   const recovered: boolean[] = [];
-  for (let answers = 0; answers < 8; answers += 1) {
+  for (let answers = 0; answers < 14; answers += 1) {
     const own = aRecovery('running');
     own.podman.add(own.session.id, AGENT);
     let left = answers;
@@ -302,9 +399,16 @@ it('a recovery is over only if Podman answered to its end', async () => {
       left -= 1;
       return Promise.resolve('works');
     };
+    const gone = anotherSession(9, { state: 'failed', archived_at: own.world.now });
+    own.records.sessions.createSession(gone);
+    own.podman.add(gone.id, AGENT);
+    own.writeLog(gone.id, LOG);
     await own.watch.look(own.node);
-    recovered.push(own.watch.isRecovered(own.node));
-    expect(own.watch.isRecovered(own.node)).toBe(own.podman.isAvailable);
+    const isRecovered = own.watch.isRecovered(own.node);
+    recovered.push(isRecovered);
+    expect(isRecovered).toBe(own.podman.isAvailable);
+    expect(own.compressions).toHaveLength(isRecovered ? 1 : 0);
+    if (isRecovered) expect([own.running, own.podman.running(gone.id)]).toEqual([['c1'], []]);
   }
   expect([recovered[0], recovered.at(-1)]).toEqual([false, true]);
 });
