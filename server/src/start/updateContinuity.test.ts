@@ -20,15 +20,17 @@ const NEWER: Migration = {
 
 function installedCode(): { readonly code: string; readonly environment: Record<string, string> } {
   const versions = temporaryFolder();
+  const ownList = { NIGHTDOKK_FORBIDDEN_PHRASES: path.join(versions, 'no-phrases.txt') };
   const code = path.join(versions, 'version');
   const pages = path.join(code, 'frontend/dist');
   mkdirSync(pages, { recursive: true });
   writeFileSync(path.join(pages, 'index.html'), 'the product');
-  return { code, environment: { NIGHTDOKK_UPDATE_STATE: path.join(versions, 'state.db') } };
+  return { code, environment: { ...ownList, NIGHTDOKK_UPDATE_STATE: path.join(versions, 'state.db') } };
 }
 
 async function startVersion(given: PretendParts) {
   const parts = serverPartsOf(given);
+  onTestFinished(() => parts.open.close());
   const network = { homeAddress: () => Promise.resolve('127.0.0.1'), usualPort: 0 };
   const stop = new StopRequest(parts.starts, 20_000);
   const server = await startServer({ ...parts, ...installedCode(), network }, stop, { host: '127.0.0.1', port: 0 });
@@ -58,12 +60,12 @@ function addMigration(): void {
   onTestFinished(() => void known.splice(known.indexOf(NEWER), 1));
 }
 
-async function eventsUntil(visitor: Visitor, session: string, text: string): Promise<string> {
+async function eventsUntil(visitor: Visitor, session: string, text: string, times = 1): Promise<string> {
   const { body } = await visitor.fetch(`${session}/events/stream`);
   let read = '';
   for await (const part of body?.pipeThrough(new TextDecoderStream()) ?? []) {
     read += part;
-    if (read.includes(text)) return read;
+    if (read.split(text).length > times) return read;
   }
   throw new Error(`The events ended without '${text}': ${read}`);
 }
@@ -88,7 +90,9 @@ it('a working agent and a connected device are kept by a version with a new migr
   await opened;
   expect(await (await after.visitor.fetch('/api/remote-access')).json()).toMatchObject({ available: true });
   expect(await (await device.fetch('/')).text()).toBe('the product');
-  containers.says('container-1', ['progress', 'done']);
+  containers.says('container-1', ['progress']);
+  await eventsUntil(device, session, 'tool_call', 2);
+  containers.says('container-1', ['done']);
   containers.exits('container-1', 0);
   const events = await eventsUntil(device, session, 'event: over');
   expect(events.match(/tool_call/g)).toHaveLength(2);
