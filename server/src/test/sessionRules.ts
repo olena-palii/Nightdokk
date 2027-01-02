@@ -142,8 +142,10 @@ class Trial {
     const { situation, actions, output = FINISHED, isQuickRound = false } = this.#case;
     const { prepare, state }: Situation = SITUATIONS[situation];
     world.outputs.push(output);
+    const untilAllIsDue = isQuickRound ? 0 : HOUR;
+    world.pass(-untilAllIsDue);
     await world.workInBackground();
-    if (!isQuickRound) world.pass(HOUR);
+    world.pass(untilAllIsDue);
     await prepare(world);
     this.#state = world.state;
     expect(this.#state).toBe(state);
