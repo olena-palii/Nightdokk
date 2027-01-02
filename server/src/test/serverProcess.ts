@@ -185,6 +185,13 @@ export class ServerPlace {
     renameSync(old, this.#code);
   }
 
+  installPages(): { readonly NIGHTDOKK_UPDATE_STATE: string } {
+    const site = path.join(this.#code, 'frontend/dist');
+    mkdirSync(site);
+    writeFileSync(path.join(site, 'index.html'), 'installed');
+    return { NIGHTDOKK_UPDATE_STATE: path.join(this.folder, 'state.db') };
+  }
+
   silenceExecutor(): void {
     const backend = path.join(this.#code, 'backend');
     rmSync(backend);
@@ -287,6 +294,10 @@ export class ServerPlace {
 
   memoryPeaks(): unknown[] {
     return readOnce(this.database, sql`SELECT memory_peak_bytes AS peak FROM session_resource_usage`).map(({ peak }) => peak);
+  }
+
+  addressForDevices(): unknown {
+    return readOnce(this.database, sql`SELECT address FROM remote_access`)[0]?.address;
   }
 
   states(): unknown[] {

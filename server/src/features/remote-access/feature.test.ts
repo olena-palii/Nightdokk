@@ -403,7 +403,9 @@ it('a change that waits at the limit of the stop is still made', async () => {
   await computer.state();
   const stopped = computer.stop(0);
   built.resolve(undefined);
-  await Promise.all([stopped, turnedOn, turnedOff]);
+  const answers = await Promise.all([turnedOn, turnedOff]);
+  await stopped;
+  expect(answers.map(({ status }) => status)).toEqual([200, 200]);
   expect(computer.database.all(sql`SELECT id FROM remote_access`)).toEqual([]);
 });
 

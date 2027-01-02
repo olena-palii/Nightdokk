@@ -250,6 +250,22 @@ describe('a stop', () => {
     expect(performance.now() - asked).toBeLessThan(5000);
   }, 30_000);
 
+  it('during the start opens no port for devices, so those of the last address stay', async () => {
+    const place = new ServerPlace();
+    const env = place.installPages();
+    const before = openDatabase(place.database);
+    before.database.run(sql`INSERT INTO remote_access (id, address, port) VALUES (1, '192.168.1.9', 5180)`);
+    before.close();
+    place.mark('git-waits');
+    const server = place.launch(env);
+    await place.untilMarked('git-asked');
+    server.child.kill('SIGTERM');
+    await server.untilSaid('serves on');
+    place.mark('git-goes-on');
+    expect(await server.ended()).toBe('SIGTERM');
+    expect(place.addressForDevices()).toBe('192.168.1.9');
+  }, 30_000);
+
   it('waits for a background job that is at work', async () => {
     const place = new ServerPlace();
     place.mark('git-waits');
