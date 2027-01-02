@@ -467,6 +467,7 @@ From then on, use `npm start` and `npm run update` as before.
 |---|---|
 | `git pull` fails, because the folder is on another branch or has changes | Nothing has changed. Commit your changes, run `git switch main`, and do step 4 again |
 | The command names runs, sessions or containers that are not finished | Nothing has moved. Run `npm run move-server -- --old`, finish or cancel them in the old version, stop it, and run `npm run move-server` again |
+| The command names sessions whose commits are not in your project yet | Nothing has moved. Do the same as in the row above, and leave the old version running for a minute. If it does not help, or you do not need the commits, run `npm run move-server -- --leave-commits`. Their folders stay in `data/sessions/` |
 | Podman does not answer, or the packages cannot be installed | Nothing has moved. Repair what the message names and run `npm run move-server` again |
 | `npm start` says that your data is still that of the old server | The change is not finished. Run `npm run move-server` |
 | The new server does not start | Your old data is untouched. Run `npm run doctor`. To work with the old version meanwhile, run `npm run move-server -- --old` |

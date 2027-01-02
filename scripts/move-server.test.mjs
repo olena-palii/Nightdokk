@@ -55,7 +55,7 @@ function world(context) {
   const tools = {
     podman: (args) => {
       asked.push(args.join(' '));
-      return { status: 0, stdout: '' };
+      return { status: 0, stdout: '[{"State": "exited"}, {"State": "created"}]' };
     },
     install: (folder) => steps.push(`install ${folder}`),
     start: async (folder, args, env) => {
@@ -98,8 +98,7 @@ test('the move copies the old data, leaves it in place and starts the new server
   assert.match(startProblem(env, project), /npm run move-server$/);
   assert.equal(await run(), 0);
 
-  const states = '--filter status=running --filter status=paused --filter status=stopping';
-  assert.deepEqual(asked, [`ps --quiet --filter label=nightdokk.instance_id=${instanceOf(databasePath)} ${states}`]);
+  assert.deepEqual(asked, [`ps --all --filter label=nightdokk.instance_id=${instanceOf(databasePath)} --format json`]);
   assert.deepEqual(steps, [`install ${project}`, `${project} start ${newPath}`]);
   assert.deepEqual(readFileSync(databasePath), before);
   const backups = path.join(project, 'data/backups');
@@ -159,6 +158,10 @@ test('work that is over but not fetched stops the move, and each thing is named 
   assert.equal(await other.run(), 1);
   assert.match(other.text(), /commits of these sessions are not in your project yet:\n- Commits\nStart the old version, wait a minute/);
   isUntouched(other);
+  addSession(other.databasePath, { title: 'Refused', state: 'completed', branch_fetch_json: '{"kind": "failed"}' });
+  assert.equal(await other.run('--leave-commits'), 0);
+  const folder = path.join(other.project, 'data/sessions');
+  assert.ok(other.text().includes(`Their folders stay in ${folder}:\n- Commits\n- Refused`));
 });
 
 test('a database from before sessions could be put away can be moved', async (context) => {
@@ -170,7 +173,11 @@ test('a database from before sessions could be put away can be moved', async (co
 });
 
 for (const [name, prepare, reason] of [
-  ['containers run', ({ tools }) => (tools.podman = () => ({ status: 0, stdout: 'a1\nb2\n' })), /2 running container/],
+  ...['running', 'paused', 'stopping'].map((state) => [
+    `a container is ${state}`,
+    ({ tools }) => (tools.podman = () => ({ status: 0, stdout: JSON.stringify([{ State: state }, { State: 'exited' }]) })),
+    /1 running container/,
+  ]),
   ['Podman does not answer', ({ tools }) => (tools.podman = () => ({ status: 125, stdout: '' })), /Podman does not answer/],
   ['Podman is missing', ({ tools }) => (tools.podman = () => ({ status: null, stdout: null })), /Podman does not answer/],
   ['Node is too old', ({ tools }) => (tools.node = '24.9.1'), /needs Node 24\.12\.0 or newer, and this is 24\.9\.1/],
@@ -289,6 +296,9 @@ test('the old version starts again with the old data, and the move is open again
   const { databasePath, newPath, steps, text, run, isOpen } = found;
   assert.equal(await run('--old'), 1);
   assert.match(text(), /No installed version is left to start\. What to do: docs/);
+  assert.equal(await run(), 0);
+  assert.equal(await run('--old'), 1);
+  assert.ok(isOpen());
 
   const folder = installOldVersion(found);
   assert.equal(await run('--old'), 0);
@@ -302,6 +312,7 @@ test('the old version starts again with the old data, and the move is open again
   assert.equal(await run('--old'), 0);
   assert.equal(steps.at(-1), `${folder} start ${databasePath}`);
   assert.ok(isOpen());
+  assert.ok(text().includes(`What happened in the new server stays in ${newPath}. An agent that still works`));
 
   rmSync(folder, { recursive: true });
   assert.equal(await run('--old'), 1);
@@ -323,12 +334,15 @@ test('with a database path of its own the setting names the old file until the m
   const other = path.join(project, 'data/other/new.db');
   const link = path.join(project, 'link.db');
   symlinkSync(databasePath, link);
+  const foreign = path.join(project, 'foreign.db');
+  write(project, { 'foreign.db': '' });
   for (const [args, reason] of [
     [[], /name a new file: npm run move-server -- --to <new file>/],
     [['--to'], /Name the new file/],
     [['--to', '--old'], /Name the new file/],
     [['--to', databasePath], /holds data of the old server/],
     [['--to', link], /holds data of the old server/],
+    [['--to', foreign], /exists already and is not a database of the new server/],
   ]) {
     assert.equal(await run(...args), 1);
     assert.match(text(), reason);
@@ -339,6 +353,8 @@ test('with a database path of its own the setting names the old file until the m
   assert.equal(await run('--to', other), 0);
   assert.equal(steps.at(-1), `${project} start ${other}`);
   assert.ok(text().endsWith(`From now on set NIGHTDOKK_DB_PATH to ${other}`));
+  assert.equal(await run('--to', `${other}2`), 1);
+  assert.ok(text().includes(`moved already, to ${other}. Leave out --to`));
   assert.equal(startProblem(env, project), `NIGHTDOKK_DB_PATH still names your old data. Set it to ${other}`);
 
   env.NIGHTDOKK_DB_PATH = other;
@@ -350,6 +366,16 @@ test('with a database path of its own the setting names the old file until the m
   env.NIGHTDOKK_DB_PATH = databasePath;
   assert.equal(await run('--old'), 0);
   assert.equal(steps.at(-1), `${folder} start ${databasePath}`);
+
+  mkdirSync(path.dirname(other), { recursive: true });
+  change(other, (database) =>
+    database.exec("CREATE TABLE schema_migrations (name TEXT); INSERT INTO schema_migrations VALUES ('001_start.sql')"),
+  );
+  assert.equal(await run('--to', other), 0);
+  assert.equal(steps.at(-1), `${project} start ${other}`);
+  env.NIGHTDOKK_DB_PATH = other;
+  assert.equal(await run('--to', other), 0);
+  assert.equal(steps.at(-1), `${project} start ${other}`);
 });
 
 test('a setting that names no old data is refused together with a new file', async (context) => {
@@ -373,7 +399,7 @@ test('the command as a program asks Podman, installs and starts', (context) => {
   const bin = path.join(project, 'bin');
   mkdirSync(bin);
   write(project, {
-    'bin/podman': '#!/bin/sh\necho "podman $1" >> calls\nexit "${PODMAN_ENDS:-0}"\n',
+    'bin/podman': '#!/bin/sh\necho "podman $1" >> calls\necho "[]"\nexit "${PODMAN_ENDS:-0}"\n',
     'scripts/run.mjs': `
       import { appendFileSync } from 'node:fs';
       appendFileSync('calls', process.argv.slice(2).join(' ') + ' ' + process.env.NIGHTDOKK_DB_PATH + '\\n');
@@ -400,4 +426,39 @@ test('the command as a program asks Podman, installs and starts', (context) => {
 
   const moved = run();
   assert.deepEqual([moved.status, moved.calls], [0, `podman ps\nsetup undefined\nstart ${newPath}\n`]);
+});
+
+test('after the move the place of the project folder can change, and a record that is cut counts as no move', async (context) => {
+  const found = world(context);
+  const { project, databasePath, run, isOpen, env } = found;
+  assert.equal(await run(), 0);
+  const marker = path.join(versionsFolder(databasePath), 'moved.json');
+  write(path.dirname(marker), { 'moved.json': JSON.stringify({ to: '/before/data/server/nightdokk.db' }) });
+  assert.equal(placesOf(env, project).newPath, found.newPath);
+  write(path.dirname(marker), { 'moved.json': '' });
+  assert.ok(isOpen());
+  assert.match(startProblem(env, project), /npm run move-server$/);
+  assert.equal(await run(), 0);
+  assert.ok(!isOpen());
+});
+
+test('the way back works when the place of the new data is gone', async (context) => {
+  const found = world(context);
+  const { databasePath, env, run, steps } = found;
+  const folder = installOldVersion(found);
+  env.NIGHTDOKK_DB_PATH = databasePath;
+  write(versionsFolder(databasePath), { 'moved.json': JSON.stringify({ to: '/dev/null/gone/new.db' }) });
+  assert.equal(await run('--old'), 0);
+  assert.deepEqual(steps, [`${folder} start ${databasePath}`]);
+});
+
+test('a new file in a place that cannot be used is not remembered', async (context) => {
+  const found = world(context);
+  found.env.NIGHTDOKK_DB_PATH = found.databasePath;
+  assert.equal(await found.run('--to', '/dev/null/new.db'), 1);
+  assert.match(found.text(), /mkdir '\/dev\/null'/);
+  assert.ok(found.isOpen());
+  const good = path.join(found.project, 'data/new/new.db');
+  assert.equal(await found.run('--to', good), 0);
+  assert.equal(found.steps.at(-1), `${found.project} start ${good}`);
 });
