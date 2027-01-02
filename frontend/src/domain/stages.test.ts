@@ -50,6 +50,25 @@ describe('stageTrack', () => {
     expect(pipelineTrack(sentBack).map((item) => item.state)).toEqual(['working', 'not_started', 'not_started', 'not_started']);
   });
 
+  it('says No review where no review step fitted', () => {
+    const pr = {
+      number: 7,
+      state: 'open',
+      review: 'awaiting_you',
+      checks: { passed: 1, failed: 0, pending: 0 },
+      conflict: false,
+      title: 'Sort',
+      unresolvedComments: 0,
+      unavailableReason: null,
+    } as const;
+    const unread = run({ status: { state: 'completed' }, stage: 'review', skippedStages: ['review'], pr });
+    expect(pipelineTrack(unread).find((item) => item.id === 'agent_review')).toMatchObject({
+      state: 'skipped',
+      shortLabel: 'No review',
+      note: 'No review',
+    });
+  });
+
   it('counts on each pipeline gate how often it sent the work back', () => {
     const loop = { to: 'work', reason: '', atMin: 3 } as const;
     const returned = run({
