@@ -62,7 +62,7 @@ it('keeps a run for the owner, leaves it with a reason, or approves it, as the p
   choose('Always the manager');
   expect(runNamed('run-103').pr).toMatchObject({ state: 'merged', review: 'approved' });
   expect(note('Approved by the manager')).toHaveTextContent(
-    /^Statement import approved this on 13 Dec, \d\d:\d\d: every check passed and every criterion is met\.$/,
+    /^Statement import approved this on 13 Dec, \d\d:\d\d: every check passed and every point of Done when is proven\.$/,
   );
   expect(lastStage(runNamed('run-103'))).toBe('Manager');
   expect(ticketOf('run-103')?.history?.at(-1)).toMatchObject({ to: 'done', by: 'Manager', reason: 'Merged' });

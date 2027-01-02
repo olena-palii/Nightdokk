@@ -27,7 +27,7 @@ export interface MovedPlace extends DesignPlace {
   changedIn: number;
 }
 
-const COVERED: readonly DesignSection[] = ['Design', 'Guarantees', 'Acceptance criteria'];
+const COVERED: readonly DesignSection[] = ['Design', 'Guarantees', 'Done when'];
 
 interface SectionLine {
   section: string;

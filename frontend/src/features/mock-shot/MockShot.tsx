@@ -7,6 +7,7 @@ export interface MockShotProps {
   version: number;
   final: boolean;
   label: string;
+  phone?: boolean;
 }
 
 const BAR_X = [84, 120, 156, 192, 228, 264];
@@ -86,19 +87,48 @@ function ChartScreen({ changed, final }: ScreenProps) {
   );
 }
 
+function SettingsScreen({ final }: ScreenProps) {
+  return (
+    <>
+      <rect x="70" y="48" width="236" height={final ? 118 : 74} fill="var(--color-surface-elevated)" stroke="var(--color-border)" />
+      <text x="82" y="68" fontSize="12" fontWeight="600" fill="var(--color-heading)">
+        Backups
+      </text>
+      <rect x="70" y="78" width="236" height="1" fill="var(--color-border)" />
+      <text x="82" y="96" fontSize="11" fill="var(--color-text)">
+        Daily backups
+      </text>
+      <rect x="82" y="104" width="24" height="12" rx="6" fill="var(--color-accent)" />
+      <circle cx="100" cy="110" r="4" fill="var(--color-on-primary)" />
+      {final && (
+        <>
+          <rect x="70" y="124" width="236" height="1" fill="var(--color-border)" />
+          <text x="82" y="148" fontSize="11" fill="var(--color-text)">
+            Last backup
+          </text>
+          <text x="294" y="148" fontSize="11" textAnchor="end" fill="var(--color-text)">
+            Today at 03:00
+          </text>
+        </>
+      )}
+    </>
+  );
+}
+
 const SCREENS: Record<ScreenKind, (props: ScreenProps) => ReactNode> = {
   table: TableScreen,
   dialog: DialogScreen,
   chart: ChartScreen,
+  settings: SettingsScreen,
 };
 
-export function MockShot({ kind, version, final, label }: MockShotProps) {
+export function MockShot({ kind, version, final, label, phone = false }: MockShotProps) {
   const Screen = SCREENS[kind];
   return (
-    <Panel as="svg" className="block w-full" viewBox="0 0 320 200" role="img" aria-label={label}>
-      <rect width="320" height="18" fill="var(--color-surface-subtle)" />
+    <Panel as="svg" className="block w-full" viewBox={phone ? '64 0 248 320' : '0 0 320 200'} role="img" aria-label={label}>
+      <rect x={phone ? 64 : 0} width="320" height="18" fill="var(--color-surface-subtle)" />
       {[10, 20, 30].map((cx) => (
-        <circle key={cx} cx={cx} cy="9" r="3" fill="var(--color-border-strong)" />
+        <circle key={cx} cx={phone ? cx + 64 : cx} cy="9" r="3" fill="var(--color-border-strong)" />
       ))}
       <rect y="18" width="56" height="182" fill="var(--color-surface-muted)" />
       {[32, 46, 60, 74].map((y) => (

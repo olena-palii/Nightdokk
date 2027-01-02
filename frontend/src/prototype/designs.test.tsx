@@ -190,7 +190,7 @@ const titles = () => screen.getAllByRole('heading', { level: 2 }).map((title) =>
 
 it('reads as one document that ends with the criteria, and shows the plan on its own tab', () => {
   open('#/designs/design-34');
-  expect(titles()).toEqual(['Goal', 'Design', 'Guarantees', 'Out of scope', 'Accepted limits', 'Acceptance criteria']);
+  expect(titles()).toEqual(['Goal', 'Design', 'Guarantees', 'Out of scope', 'Accepted limits', 'Done when']);
   expect(within(region('Design')).getByRole('slider', { name: 'Folders, before and after' })).toBeVisible();
   openTab(/^Plan$/);
   expect(titles()).toEqual(['In progress', 'Can start', 'Done']);
@@ -227,7 +227,7 @@ describe('approval', () => {
     click('Show the text');
     expect(region('Goal')).toHaveTextContent('A statement in euros, dollars or crowns');
     expect(region('Design')).not.toHaveTextContent('copied to the clipboard');
-    expect(region('Acceptance criteria')).toHaveTextContent('Transfers show the names of both accounts');
+    expect(region('Done when')).toHaveTextContent('Transfers show the names of both accounts');
 
     click('Show changes');
     expect(screen.getByRole('heading', { name: 'Version 8' })).toBeVisible();
@@ -333,18 +333,18 @@ describe('the discussion of an idea', () => {
   const TALK = {
     Goal: { ask: /What should be different for you/, answer: 'Keep imports fast.' },
     Design: { ask: /What do you see and do/, answer: 'I see a list.' },
-    'Acceptance criteria': { ask: /How will we know that it works/, answer: 'It opens quickly.' },
+    'Done when': { ask: /How will we know that it works/, answer: 'It opens quickly.' },
     'Out of scope': { ask: /What should we leave out/, answer: 'Old files.' },
   };
 
   it.each<{ has: string; text: string; missing: (keyof typeof TALK)[] }>([
-    { has: 'a goal', text: '## Goal\n\nFast', missing: ['Design', 'Acceptance criteria', 'Out of scope'] },
-    { has: 'a goal and a design', text: '## Goal\n\nFast\n\n## Design\n\nA list', missing: ['Acceptance criteria', 'Out of scope'] },
-    { has: 'criteria', text: '## Acceptance criteria\n\n- Fast', missing: ['Goal', 'Design', 'Out of scope'] },
+    { has: 'a goal', text: '## Goal\n\nFast', missing: ['Design', 'Done when', 'Out of scope'] },
+    { has: 'a goal and a design', text: '## Goal\n\nFast\n\n## Design\n\nA list', missing: ['Done when', 'Out of scope'] },
+    { has: 'criteria', text: '## Done when\n\n- Fast', missing: ['Goal', 'Design', 'Out of scope'] },
     {
       has: 'criteria that are not a list',
-      text: '## Acceptance criteria\n\nFast',
-      missing: ['Goal', 'Design', 'Acceptance criteria', 'Out of scope'],
+      text: '## Done when\n\nFast',
+      missing: ['Goal', 'Design', 'Done when', 'Out of scope'],
     },
   ])('asks only for what is missing when an idea already has $has, and writes every answer into its place', ({ text, missing }) => {
     discuss(text);
@@ -364,7 +364,7 @@ describe('the discussion of an idea', () => {
   });
 
   describe('of an idea that already has every section', () => {
-    const FULL = '## Goal\n\nFast\n\n## Design\n\nA list\n\n## Out of scope\n\n- Old files\n\n## Acceptance criteria\n\n- Fast';
+    const FULL = '## Goal\n\nFast\n\n## Design\n\nA list\n\n## Out of scope\n\n- Old files\n\n## Done when\n\n- Fast';
 
     it('writes the first message as a change', () => {
       discuss(FULL);
@@ -391,7 +391,7 @@ describe('the discussion of an idea', () => {
     tell('- ');
     expect(chat.getByText(/^I can read only words here.*How will we know that it works/)).toBeVisible();
     tell('The note comes on the third day.');
-    expect(region('Acceptance criteria')).toHaveTextContent('The note comes on the third day.');
+    expect(region('Done when')).toHaveTextContent('The note comes on the third day.');
 
     tell('We do not need it');
     tell('...');
@@ -419,54 +419,45 @@ describe('the discussion of an idea', () => {
 });
 
 describe('the proofs of a design', () => {
-  const criteria = () => within(region('Acceptance criteria'));
+  const points = () => within(region('Done when'));
+  const point = (text: RegExp) => within(points().getByText(text).closest('li') as HTMLElement);
+  const approveRun103 = async () => {
+    fireEvent.click(point(/A row with two currencies/).getByRole('link', { name: 'run-103' }));
+    click('Request changes');
+    click('Approve & merge');
+    await pressBack(/^← Back/);
+  };
 
-  it('shows a proof that waits under its criterion, and merges its run when it is accepted', () => {
+  it('shows under each point the proof of its run, and whether it is accepted', () => {
     open('#/designs/design-28');
-    const card = within(region('Mixed currencies'));
-    fireEvent.click(card.getByRole('button', { name: 'Accept proof-5' }));
-    expect(card.getByText('Proven')).toBeVisible();
-    openTab(/^Plan$/);
-    expect(row('GC-5').getByRole('img', { name: 'Done' })).toBeVisible();
-    expect(region('In progress')).not.toHaveTextContent('GC-5');
+    const large = point(/A file with 10,000 rows/);
+    expect(large.getByRole('table')).toHaveTextContent('40,000');
+    expect(large.getByRole('link', { name: 'run-082' })).toBeVisible();
+    expect(large.getByText('Accepted')).toBeVisible();
+    expect(point(/Transfers show the names/).getByText('Waits for the manager')).toBeVisible();
+    expect(point(/The page works on a phone/).queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Accept/ })).toBeNull();
   });
 
-  it('does not merge a run with a conflict', () => {
+  it('accepts a proof when its run is approved', async () => {
     open('#/designs/design-28');
-    const card = within(region('Account names in transfers'));
-    expect(card.getByRole('slider', { name: 'Transfers, before and after' })).toBeVisible();
-    expect(card.getByText('run-115 has a conflict')).toBeVisible();
-    expect(card.queryByRole('button', { name: 'Accept proof-1' })).not.toBeInTheDocument();
-    openTab(/^Plan$/);
-    expect(row('GC-8').getByRole('img', { name: 'Needs you' })).toBeVisible();
+    expect(point(/A row with two currencies/).getByText('Waits for the manager')).toBeVisible();
+    await approveRun103();
+    expect(point(/A row with two currencies/).getByText('Accepted')).toBeVisible();
   });
 
-  it('keeps an accepted proof one click away', () => {
+  it('counts the missing proofs again after a run is approved', async () => {
     open('#/designs/design-28');
-    expect(screen.queryByRole('region', { name: 'Large statement' })).not.toBeInTheDocument();
-    fireEvent.click(criteria().getByRole('button', { name: /^Done:\s*A file with 10,000 rows/ }));
-    expect(region('Large statement')).toBeVisible();
-    expect(within(region('Large statement')).getByRole('link', { name: 'GC-12' })).toBeVisible();
+    click('Mark as implemented');
+    expect(screen.getByRole('alert')).toHaveTextContent('Not yet. 5 points have no accepted proof.');
+    await approveRun103();
+    click('Mark as implemented');
+    expect(screen.getByRole('alert')).toHaveTextContent('Not yet. 4 points have no accepted proof.');
   });
 
-  it('folds a proof that waits for you, and lets a criterion without a proof stay plain text', () => {
-    open('#/designs/design-28');
-    const waits = criteria().getByRole('button', { name: /^Ready for your review:\s*Transfers show the names/ });
-    expect(waits).toHaveAttribute('aria-expanded', 'true');
-    fireEvent.click(waits);
-    expect(screen.queryByRole('region', { name: 'Account names in transfers' })).not.toBeInTheDocument();
-    expect(criteria().queryByRole('button', { name: /The page works on a phone/ })).toBeNull();
-  });
-
-  it('lets the manager finish only after every proof is accepted, and open the design again', () => {
+  it('lets the manager finish once every point has an accepted proof, and open the design again', () => {
     open('#/designs/design-31');
     click('Continue discussion');
-    tell('It is done');
-    expect(screen.getByText('Not yet. 2 criteria have no accepted proof.')).toBeVisible();
-    expect(region('Serious findings first')).toHaveTextContent('Already merged');
-    expect(region('Report on a phone')).toHaveTextContent('Already merged');
-    click('Accept proof-2');
-    click('Accept proof-3');
     tell('It is done');
     expect(region('What turned out differently')).toHaveTextContent('The run asked what counts as long');
 
@@ -577,15 +568,10 @@ describe('the status of a design', () => {
     expect(screen.getByText(/ND-27 was started/)).toBeVisible();
   });
 
-  it('counts the missing proofs again after you accept one, and is implemented after the last', () => {
+  it('is implemented with the button once every point has an accepted proof', () => {
     open('#/designs/design-31');
     click('Mark as implemented');
-    expect(screen.getByRole('alert')).toHaveTextContent('Not yet. 2 criteria have no accepted proof.');
-    click('Accept proof-2');
-    expect(screen.getByRole('alert')).toHaveTextContent('Not yet. 1 criterion has no accepted proof.');
-    click('Accept proof-3');
     expect(screen.queryByRole('alert')).toBeNull();
-    click('Mark as implemented');
     expect(status('Implemented')).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'Mark as implemented' })).toBeNull();
   });

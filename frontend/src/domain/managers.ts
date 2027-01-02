@@ -1,6 +1,6 @@
 import type { TicketSignal } from './ticketSignal';
 import type { EffortLevel } from './effort';
-import type { Proof } from './proofs';
+import type { ManagerProof, ShownProof } from './proofs';
 import type { RunModelId } from './types';
 
 export type LogKind = 'decision' | 'yours' | 'blocker' | 'proof' | 'event';
@@ -99,7 +99,7 @@ export interface Manager {
   outOfScope: readonly string[];
   regularWork: readonly RegularWork[];
   log: readonly LogEntry[];
-  proofs: readonly Proof[];
+  proofs: readonly ManagerProof[];
   archivedOn?: string;
   lead?: true;
   questions: readonly OpenQuestion[];
@@ -120,7 +120,7 @@ export function managerState(tickets: readonly Pick<TicketSignal, 'state'>[]): M
   return states.has('working') ? 'working' : 'waiting';
 }
 
-export function criterionDone(criterion: DoneCriterion, proofs: readonly Proof[]): boolean {
+export function criterionDone(criterion: DoneCriterion, proofs: readonly ShownProof[]): boolean {
   return criterion.done === true || proofs.some((proof) => proof.id === criterion.proofId && proof.state === 'proven');
 }
 
@@ -136,9 +136,9 @@ export function withOwnModel(manager: Manager, profiles: readonly ManagerProfile
   return { ...manager, overrides: { model, effort, ...manager.overrides } };
 }
 
-const PROOF_ORDER: Record<Proof['state'], number> = { review: 0, missing: 1, proven: 2 };
+const PROOF_ORDER: Record<ShownProof['state'], number> = { review: 0, missing: 1, proven: 2 };
 
-export function reviewFirst(proofs: readonly Proof[]): Proof[] {
+export function reviewFirst(proofs: readonly ShownProof[]): ShownProof[] {
   return [...proofs].sort((a, b) => PROOF_ORDER[a.state] - PROOF_ORDER[b.state]);
 }
 

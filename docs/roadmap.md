@@ -121,7 +121,7 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 | mvp | 2 | `issue-triage`, `orchestrator-profiles`, `limit-settings`, `review-comments` | **runner:** `issue-triage`, `orchestrator-profiles`, `limit-settings`, `review-comments`<br>**shell:** `orchestrator-profiles`, `limit-settings` |
 | mvp | 3 | `run-report`, `pr-problems` | – |
 | mvp | 4 | `merge-run`, `request-changes` | **report-ui:** `merge-run`, `request-changes` |
-| next | 1 | `boards`, `run-activity`, `agent-artifacts`, `saved-endings`, `projects-page`, `run-diff`, `stage-proof`, `library`, `speech-to-text`, `requests-list`, `load-test`, `version-rollback`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `codex-signals`, `antigravity-signals`, `usage-page`, `model-fallback`, `provider-sign-in`, `project-limits`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue` | **runs-ui:** `run-activity`, `stage-proof`, `stage-columns`<br>**sessions:** `run-activity`, `agent-artifacts`, `saved-endings`, `load-test`, `run-retry`, `session-caches`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `model-fallback`, `provider-sign-in`, `context-size`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types`<br>**shell:** `version-rollback`, `project-filter`, `usage-page`, `model-fallback`, `provider-sign-in`, `project-limits`<br>**runner:** `model-fallback`, `project-limits` |
+| next | 1 | `boards`, `run-activity`, `saved-endings`, `agent-artifacts`, `projects-page`, `library`, `run-diff`, `stage-proof`, `speech-to-text`, `requests-list`, `load-test`, `version-rollback`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `codex-signals`, `antigravity-signals`, `usage-page`, `model-fallback`, `provider-sign-in`, `project-limits`, `report-pictures`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue` | **runs-ui:** `run-activity`, `stage-proof`, `stage-columns`<br>**sessions:** `run-activity`, `saved-endings`, `agent-artifacts`, `load-test`, `run-retry`, `session-caches`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `model-fallback`, `provider-sign-in`, `context-size`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types`<br>**shell:** `version-rollback`, `project-filter`, `usage-page`, `model-fallback`, `provider-sign-in`, `project-limits`<br>**runner:** `model-fallback`, `project-limits`, `report-pictures` |
 | next | 2 | `task-run-link`, `saved-starts`, `run-files`, `library-versions`, `small-tasks`, `project-history`, `item-keys`, `task-dependencies`, `task-priority`, `task-details`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `issue-task-link`, `migration-rollback` | **boards-ui:** `task-run-link`, `small-tasks`, `item-keys`, `task-dependencies`, `task-priority`, `task-details`, `many-boards`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
 | next | 3 | `delegate-task`, `report-page`, `run-message`, `change-rollback`, `run-pause`, `ticket-parts`, `board-timeline`, `roadmap-import`, `board-badges`, `issue-keys`, `agent-evals` | **boards-ui:** `delegate-task`, `ticket-parts`, `board-timeline`, `board-badges`<br>**sessions:** `run-message`, `run-pause` |
 | next | 4 | `task-planning`, `chat-inputs`, `ready-list`, `run-takeover`, `multi-answer`, `rollback-statistics` | – |
@@ -130,7 +130,7 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 | next | 7 | `home-page` | – |
 | next | 8 | `lead-setup` | – |
 | next | 9 | `design-approval`, `lead-rollback` | – |
-| later | 1 | `experiments`, `vault-design`, `coordinator`, `skill-usage`, `pr-labels`, `signed-changes`, `node-protocol`, `storage-usage`, `remote-access`, `dictation-settings`, `change-size`, `report-comparison`, `report-choices`, `report-charts`, `read-gateway`, `request-page`, `sounds`, `friction-issues`, `library-editing`, `pr-insights` | **lab-ui:** `experiments`, `friction-issues`<br>**sessions:** `coordinator`, `read-gateway`<br>**shell:** `storage-usage`, `dictation-settings`, `sounds`<br>**report-ui:** `report-comparison`, `report-choices`, `report-charts`, `request-page` |
+| later | 1 | `experiments`, `vault-design`, `coordinator`, `skill-usage`, `pr-labels`, `signed-changes`, `node-protocol`, `storage-usage`, `remote-access`, `dictation-settings`, `change-size`, `report-choices`, `report-charts`, `read-gateway`, `request-page`, `sounds`, `friction-issues`, `library-editing`, `pr-insights` | **lab-ui:** `experiments`, `friction-issues`<br>**sessions:** `coordinator`, `read-gateway`<br>**shell:** `storage-usage`, `dictation-settings`, `sounds`<br>**report-ui:** `report-choices`, `report-charts`, `request-page` |
 | later | 2 | `vault-notes`, `experiment-reports`, `prevention`, `library-stats`, `label-stats`, `workflow-choice`, `run-decisions`, `parallel-work-agents`, `skill-expectations`, `automatic-updates` | **lab-ui:** `experiment-reports`, `prevention`<br>**library-ui:** `library-stats`, `skill-expectations`<br>**runner:** `workflow-choice`, `parallel-work-agents`<br>**runs-ui:** `run-decisions`, `skill-expectations` |
 | later | 3 | `prevention-reports`, `issue-discovery`, `project-docs`, `note-editing`, `note-runs`, `manager-experiments`, `manager-knowledge` | **lab-ui:** `prevention-reports`, `manager-experiments` |
 | later | 4 | `manager-prevention` | – |
@@ -464,12 +464,12 @@ The control plane talks to GitHub, never the container. Approving merges the pul
 
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
-| `run-report` | The run agent writes the run's report in the form that suits the task, with pictures or structured text: what was done, the proof, what differs from the plan, and last Found but not fixed, which Nightdokk writes itself: the issues left unfixed, each with its reason | mvp | `issue-triage` | `report-ui` |
-| `report-page` | A full page with the run agent's report, criteria, proof, issues, effort, diff, and files | next | `run-report`, `run-files`, `run-diff`, `stage-proof` | `report-ui` |
+| `run-report` | The run agent writes the run's report in the form that suits the task, with pictures or structured text: what was done, each point of Done when with its proof or why it is not proven, what differs from the plan, and last Found but not fixed, which Nightdokk writes itself: the issues left unfixed, each with its reason ([design](./designs/report-proof.md)) | mvp | `issue-triage` | `report-ui` |
+| `report-page` | A full page with the run agent's report and its proofs, issues, effort, diff, and files | next | `run-report`, `run-files`, `run-diff`, `stage-proof` | `report-ui` |
 | `merge-run` | Approve & merge stands on the page of a run. What is left: it moves into the report, where you see what you approve | mvp | `run-report` | `report-ui` |
 | `request-changes` | Your feedback on the report starts a new round, in which the run agent continues its own session and gets your feedback. The run agent asks you what is unclear, decides what to do, and logs issues that say why the run did not get it right the first time | mvp | `run-report` | `report-ui`, `runner` |
 | `pr-problems` | Failed checks, conflicts and comments already send a run back to Work. What is left: each comment becomes an issue that the run agent decides, and its decision is the answer. If you reopen a thread of Agent review or write in it, its issue goes back to Work. Comments of review bots that the project names start work too | mvp | `review-comments` | `runner` |
-| `report-comparison` | Before and after screenshots in the report | later | `report-page` | `report-ui` |
+| `report-pictures` | A script of each project starts its program with made-up data and takes a picture of a page, without the change and with it, for the proofs in the report ([design](./designs/report-proof.md#who-takes-them)) | next | `run-report` | `report-ui`, `runner` |
 | `report-choices` | Choose between visual proposals in the report | later | `report-page` | `report-ui` |
 | `report-charts` | Measured results before and after a change | later | `report-page` | `report-ui` |
 | `read-gateway` | An agent reads GitHub and CI through typed tools of Nightdokk, without a token, and what they return is marked as data, never as instructions | later | – | `sessions` |
@@ -487,7 +487,7 @@ flowchart LR
   merge-run["merge-run"]
   request-changes["request-changes"]
   pr-problems["pr-problems"]
-  report-comparison["report-comparison"]
+  report-pictures["report-pictures"]
   report-choices["report-choices"]
   report-charts["report-charts"]
   read-gateway["read-gateway"]
@@ -499,11 +499,11 @@ flowchart LR
   run-report --> merge-run
   run-report --> request-changes
   review-comments --> pr-problems
-  report-page --> report-comparison
+  run-report --> report-pictures
   report-page --> report-choices
   report-page --> report-charts
   class run-report,merge-run,request-changes,pr-problems mvp
-  class report-comparison,report-choices,report-charts,read-gateway later
+  class report-choices,report-charts,read-gateway later
   classDef outside stroke-dasharray: 4 4
   classDef mvp stroke-width:3px
   classDef later color:#888
@@ -967,6 +967,7 @@ Only the features that come up first. Add the others when their turn comes.
 | `review-status` | The status belongs to one commit, so a new commit starts yellow. Nightdokk sets it from its own records and never reads it: a green status set by someone else opens nothing. Checks do not wait for it. The GitHub token check before a push includes the permission to write statuses |
 | `step-stats` | Every number comes from Nightdokk's database, never from the text of comments. Whether an issue was fixed and whether it was useful are two numbers. Verdicts returned for a wrong form are counted per step and model |
 | `pr-problems` | Each comment has one issue and one answer, also when the run agent decides not to change anything. Nightdokk's own comments never start work, and neither does a bot that the project does not name. After Fix conflict the run comes back to you with a summary of what changed since your review |
+| `report-pictures` | Both pictures of a page come from the project's script, in a container without internet, with the same data and size. A new page has only After. A project without a script has no pictures |
 | `merge-run` | The report shows the change, its checks and its review next to the button, and the button names the commit that the report is about. A merged commit that is not the reviewed one is shown as such |
 | `run-takeover` | Commits you add are in the branch the gates read, and no agent writes while the run is yours |
 | `run-message` | A message is saved before it is passed on, and you can change or withdraw it until then. A pause keeps the messages that wait, and continuing passes them on in order. When the run is cancelled or ends, they stay in the chat, marked as not delivered |

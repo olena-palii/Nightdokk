@@ -73,43 +73,41 @@ describe('managers', () => {
     expect(names()).toEqual(['Notification chimes']);
   });
 
-  it('marks a part of the goal as done after its proof is accepted', () => {
-    open('#/managers/statement-import/proof');
-    press('Accept proof-5');
+  it('marks a part of the goal as done after the run behind its proof is approved', async () => {
+    open('#/managers/statement-import/overview');
+    const part = () =>
+      within(details())
+        .getByText(/^A row with two currencies is rejected/)
+        .closest('li');
+    expect(part()).toHaveTextContent(/^Waits for the manager:/);
+    fireEvent.click(screen.getByRole('tab', { name: 'Proof of work' }));
+    fireEvent.click(within(screen.getByRole('region', { name: 'Mixed currencies' })).getByRole('link', { name: 'run-103' }));
+    press('Request changes');
+    press('Approve & merge');
+    await pressBack(/^← Back/);
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
-    expect(screen.getByText(/A row with two currencies/).closest('li')).toHaveTextContent(/^Done:/);
-    expect(screen.getByText(/Totals match the bank/).closest('li')).toHaveTextContent(/^Not done:/);
-  });
-
-  it('merges the run behind a proof when you accept it', () => {
-    open('#/managers/statement-import/proof');
-    expect(screen.getByRole('button', { name: 'Accept proof-5' })).toHaveTextContent('Accept and merge');
-    expect(screen.getByText('run-115 has a conflict')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Accept proof-1' })).toBeNull();
-    press('Accept proof-5');
-    fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
-    const status = (ticket: string) =>
-      within(within(details()).getByRole('row', { name: (name) => name.includes(ticket) })).queryByRole('img', { name: 'Done' });
-    expect(status('GC-5')).toBeVisible();
-    expect(status('GC-8')).toBeNull();
+    expect(part()).toHaveTextContent(/^Done:/);
+    expect(
+      within(details())
+        .getByText(/Totals match the bank/)
+        .closest('li'),
+    ).toHaveTextContent(/^Not done:/);
   });
 
   it('shows only proofs of the chosen state', () => {
     open('#/managers/statement-import/proof');
-    press('No proof yet');
+    press('Not proven');
     expect(screen.getByRole('region', { name: 'Totals match the bank' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Large statement' })).toBeNull();
   });
 
   it('shows every proof when a link opens one of them, and then filters from there', () => {
     open('#/managers/statement-import/proof');
-    press('Ready for your review');
+    press('Waits for the manager');
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
     fireEvent.click(within(details()).getByRole('link', { name: 'proof-3' }));
     expect(details().querySelector('#proof-3')).toBeInTheDocument();
-    press('Ready for your review');
-    expect(details().querySelector('#proof-3')).toBeNull();
-    press('Accept proof-5');
+    press('Waits for the manager');
     expect(details().querySelector('#proof-3')).toBeNull();
   });
 
@@ -148,13 +146,6 @@ describe('managers', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Log' }));
     expect(screen.getByRole('button', { name: 'Blocker' })).toHaveAttribute('aria-pressed', 'true');
     expect(details()).not.toHaveTextContent('Started GC-5, GC-7 and GC-8.');
-  });
-
-  it('writes an accepted proof to the log', () => {
-    open('#/managers/statement-import/proof');
-    press('Accept proof-5');
-    fireEvent.click(screen.getByRole('tab', { name: 'Log' }));
-    expect(details()).toHaveTextContent('Accepted proof-5.');
   });
 
   it('lists the designs of a manager with their status, and each design leads back to its manager', () => {
@@ -294,16 +285,6 @@ describe('managers', () => {
     expect(screen.queryByRole('tab', { name: 'Statement Importer' })).toBeNull();
   });
 
-  it('accepts no proofs of an archived manager', () => {
-    open('#/managers/statement-import/proof');
-    expect(screen.getByRole('button', { name: 'Accept proof-5' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
-    press('Archive the manager');
-    fireEvent.click(screen.getByRole('tab', { name: 'Proof of work' }));
-    expect(details()).toHaveTextContent('proof-5');
-    expect(screen.queryByRole('button', { name: /^Accept/ })).toBeNull();
-  });
-
   it('restores an archived manager with its board', () => {
     open('#/managers/statement-import/settings');
     press('Archive the manager');
@@ -384,7 +365,7 @@ describe('managers', () => {
 
   it('keeps the linked proof in full view, also when a filter would hide it', () => {
     open('#/managers/statement-import/proof');
-    press('Ready for your review');
+    press('Waits for the manager');
     expect(details().querySelector('#proof-3')).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
     fireEvent.click(screen.getByRole('link', { name: 'proof-3' }));

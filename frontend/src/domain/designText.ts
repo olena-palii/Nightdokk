@@ -1,4 +1,4 @@
-export const designSections = ['Goal', 'Design', 'Guarantees', 'Out of scope', 'Accepted limits', 'Acceptance criteria'] as const;
+export const designSections = ['Goal', 'Design', 'Guarantees', 'Out of scope', 'Accepted limits', 'Done when'] as const;
 export type DesignSection = (typeof designSections)[number];
 
 export interface DesignVersion {
@@ -78,7 +78,7 @@ export function writeSection(text: string, section: DesignSection, body: string)
 }
 
 export function criteriaOf(text: string): string[] {
-  return sectionBody(text, 'Acceptance criteria')
+  return sectionBody(text, 'Done when')
     .split('\n')
     .flatMap((line) => (line.startsWith('- ') ? [line.slice(2).trim()] : []));
 }

@@ -1,5 +1,4 @@
 import type { Design } from "@/domain/designs";
-import { STATEMENT_PROOFS } from "./managerProofs";
 
 const FIRST = `## Goal
 
@@ -39,7 +38,7 @@ My bank puts euros, dollars and crowns into one file. Now I fix them by hand.
 
 - A file with more than 50,000 rows is rejected.
 
-## Acceptance criteria
+## Done when
 
 - A row with two currencies is rejected with its row number
 - Totals match the bank's totals to the cent
@@ -57,13 +56,6 @@ const NO_PROGRESS = PARTS.replace("\n- Files with more than 1,000 rows show thei
 const NAMES = "Transfers show the names of both accounts, or the IBAN when there is no name";
 const IBAN = NO_PROGRESS.replace("Transfers show the names of both accounts\n- A file", `${NAMES}\n- A file`);
 const RATES = IBAN.replace("from the file.\n", "from the file.\n- A rate from another day is never used for a row.\n");
-
-const CRITERIA: Readonly<Record<string, string>> = {
-  "proof-1": NAMES,
-  "proof-3": "A file with 10,000 rows does not freeze the page",
-  "proof-4": "Totals match the bank's totals to the cent",
-  "proof-5": "A row with two currencies is rejected with its row number",
-};
 
 function fromFirst(...starts: string[]) {
   const lines = FIRST.split("\n");
@@ -84,10 +76,6 @@ export const MULTI_CURRENCY: Design = {
     { text: RATES, author: "run-105", reason: "The rounding differences came from yesterday's rate.", at: "2026-12-13 11:30" },
   ],
   approvals: [{ version: 1, at: "2026-12-01 20:00" }, { version: 2, at: "2026-12-02 10:20" }],
-  proofs: STATEMENT_PROOFS.flatMap((proof) => {
-    const criterion = CRITERIA[proof.id];
-    return criterion ? [{ ...proof, criterion }] : [];
-  }),
   sources: [
     { ticket: "GC-5", ...fromFirst("- Rows with a problem", "- A row with two currencies") },
     { ticket: "GC-6", ...fromFirst("- Totals match") },

@@ -229,20 +229,25 @@ export interface RunProof {
   } | null;
 }
 
-export type ScreenKind = 'table' | 'dialog' | 'chart';
+export type ScreenKind = 'table' | 'dialog' | 'chart' | 'settings';
 
-export interface ReviewScreen {
-  id: string;
-  title: string;
-  caption: string;
-  kind: ScreenKind;
-  change: 'new' | 'changed' | 'unchanged';
+export type ProofEvidence =
+  | { kind: 'pictures'; screen: ScreenKind; added?: true }
+  | { kind: 'test'; name: string }
+  | { kind: 'table'; columns: readonly string[]; rows: readonly (readonly string[])[] }
+  | { kind: 'place'; file: string; text: string; was?: string };
+
+export interface PointProof {
+  claim: string;
+  evidence: ProofEvidence;
+  log?: true;
 }
 
-export interface AcceptanceCriterion {
+export interface DonePoint {
   text: string;
-  met: boolean;
-  evidence: string;
+  design?: string;
+  proof: PointProof | null;
+  why?: string;
 }
 
 export const choiceKeys = ['A', 'B', 'C', 'D'] as const;
@@ -258,7 +263,6 @@ export type ReportBlock =
   | { kind: 'criteria' }
   | { kind: 'deviations'; items: readonly PlanDeviation[] }
   | { kind: 'omissions'; items: readonly PlanOmission[] }
-  | { kind: 'comparison'; screens: readonly [ReviewScreen, ...ReviewScreen[]] }
   | { kind: 'choices'; title: string; options: Record<ChoiceKey, ReportOption>; selected: ChoiceKey | null }
   | {
       kind: 'chart';
@@ -272,7 +276,7 @@ export type ReportBlock =
 
 export interface RunReviewReport {
   summary: string;
-  criteria: AcceptanceCriterion[];
+  criteria: DonePoint[];
   blocks: readonly ReportBlock[];
 }
 
