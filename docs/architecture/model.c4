@@ -119,9 +119,9 @@ model {
       }
     }
 
-    control = container 'Control Plane' {
-      technology 'Python, FastAPI'
-      description 'Starts sessions, follows their output and keeps their state'
+    control = container 'Python code' {
+      technology 'Python'
+      description 'Only executor/ runs, with the adapters it uses: Podman, Git, GitHub and the files of agents. The rest is the old Control Plane, which no longer runs'
 
       bootstrap = module 'bootstrap' {
         #closed
@@ -610,9 +610,9 @@ model {
       }
     }
 
-    server = container 'Server' {
+    server = container 'Control Plane' {
       technology 'TypeScript, Node.js'
-      description 'The Control Plane that runs: starts sessions, follows their output and keeps their state'
+      description 'The server in server/: starts sessions, follows their output and keeps their state'
 
       start = module 'start/' {
         #closed
@@ -725,11 +725,11 @@ model {
 
   // Runtime
   you -[uses]-> web 'uses'
-  web.client -[uses]-> control.api 'calls' {
+  web.client -[uses]-> server.api 'calls' {
     technology 'HTTP/JSON, server-sent events'
   }
-  control.adapters.sqlite -[uses]-> db 'reads and writes'
-  control.services.sessions -[uses]-> files 'writes output'
+  server.database -[uses]-> db 'reads and writes'
+  server.services -[uses]-> files 'writes output'
   control.adapters.session_files -[uses]-> files 'creates, opens, copies and deletes'
   control.adapters.git -[uses]-> repos 'lists worktrees, clones from, fetches session branches into'
   control.adapters.git -[uses]-> files 'creates a clone per session'
@@ -743,8 +743,9 @@ model {
   server.executor -[uses]-> control.executor 'starts and asks' {
     technology 'JSON lines over standard input and output'
   }
+  control.executor -[uses]-> control.adapters 'answers with'
 
-  // Control Plane layers
+  // Python code
   control.bootstrap -[uses]-> control.api 'adds routes'
   control.bootstrap -[uses]-> control.services 'creates'
   control.bootstrap -[uses]-> control.adapters 'creates'
