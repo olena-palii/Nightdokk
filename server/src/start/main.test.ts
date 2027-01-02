@@ -1,10 +1,12 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { git } from '../test/realExecutor.ts';
+import { EXECUTOR_PROGRAM } from '../test/executorProgram.ts';
+import { git, withoutOwnGitSettings } from '../test/realExecutor.ts';
 import { temporaryFolder } from '../test/storedSession.ts';
+import { commitFile } from '../test/updates.ts';
 import { runCommand } from './commands.ts';
 import { prototypeLinkCommand } from './prototypeLink.ts';
 
@@ -37,12 +39,25 @@ it.each([
   expect(ended.stderr).toContain(said);
 });
 
-it('the kinds of an update are read in the folder of the code', () => {
-  const commit = git(import.meta.dirname, 'rev-parse', 'HEAD').trim();
-  const { status, stdout } = nightdokk(['update-kinds', commit]);
-  expect(status).toBe(0);
-  expect(stdout).toBe('\n');
-}, 30_000);
+it('the kinds of an update are read in the folder of the code', async () => {
+  withoutOwnGitSettings();
+  const log = vi.spyOn(console, 'log').mockReturnValue(undefined);
+  const exitCode = process.exitCode;
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+    process.exitCode = exitCode;
+  });
+  const code = temporaryFolder();
+  git(code, 'init', '--quiet', '-b', 'main');
+  const before = commitFile(code, 'docs/old.md', 'text');
+  commitFile(code, 'frontend/src/new.tsx', 'page');
+  symlinkSync(EXECUTOR_PROGRAM.folder, path.join(code, 'backend'));
+
+  await runCommand(['update-kinds', before], {}, code);
+
+  expect(process.exitCode).toBe(0);
+  expect(log).toHaveBeenCalledExactlyOnceWith('page');
+}, 20_000);
 
 it.each(
   [ADDRESS, ['doctor', ...PORTS]].flatMap((command) => ['relative', '/missing-nightdokk-project'].map((wrong) => ({ command, wrong }))),
