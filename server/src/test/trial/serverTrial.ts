@@ -9,7 +9,7 @@ import type { Session } from '../../core/session.ts';
 import { TERMINAL_STATES } from '../../core/stateMachine.ts';
 import { onPath } from '../onPath.ts';
 import { GuardedPodman } from './guardedPodman.ts';
-import { dataIn, endProcesses, ownFolder, processesWith } from './ownFolder.ts';
+import { dataIn, endProcesses, newLogFile, ownFolder, processesWith } from './ownFolder.ts';
 import { OwnPodman } from './ownPodman.ts';
 import { lineOf, type Work } from './pretendAgent.ts';
 import { Report } from './report.ts';
@@ -17,9 +17,8 @@ import { TrialEnd } from './trialEnd.ts';
 import { ServerProcess } from './trialProcess.ts';
 import { DONE, promptOf } from './trialProvider.ts';
 
-const QUIET: Work = { lines: 600, seconds: 300, size: 100, exitCode: 0 };
-const LOUD: Work = { lines: 30_000, seconds: 300, size: 1000, exitCode: 0 };
-const STUBBORN: Work = { ...QUIET, isStubborn: true };
+const BUSY: Work = { lines: 231, seconds: 301, size: 1000, atOnce: 7, exitCode: 0 };
+const STUBBORN: Work = { ...BUSY, isStubborn: true };
 const STARTING_AT_ONCE = 4;
 const STOP_SECONDS = 20;
 const GRACE_SECONDS = 5;
@@ -38,7 +37,7 @@ class ServerTrial {
   readonly #folder = ownFolder();
   readonly #data = dataIn(this.#folder, 'server');
   readonly #home = path.join(this.#folder, 'project');
-  readonly #logFile = path.join(this.#folder, 'server.log');
+  readonly #logFile = newLogFile();
   readonly #own = new OwnPodman(this.#data);
   readonly #podman = new GuardedPodman(this.#folder);
   readonly #server = new ServerProcess({
@@ -89,8 +88,7 @@ class ServerTrial {
       return this.#project !== '';
     });
     const count = Number(options.agents);
-    const loud = Array<Work>(Math.ceil(count / 5)).fill(LOUD);
-    const working = await this.#begin([...loud, ...Array<Work>(count - loud.length).fill(QUIET)]);
+    const working = await this.#begin(Array<Work>(count).fill(BUSY));
     await this.#cancelWhileStarting();
     await this.#killServer(working);
     await this.#killDuringCancel(working);
@@ -124,7 +122,7 @@ class ServerTrial {
     this.#report.say('Cancelling four sessions in the middle of their start');
     const cancelled = await Promise.all(
       [0, 500, 1500, 4000].map(async (pause) => {
-        const session = await this.#create(QUIET);
+        const session = await this.#create(BUSY);
         await wait(pause);
         await this.#cancel(session);
         return session;
@@ -163,7 +161,7 @@ class ServerTrial {
   }
 
   async #stopWhilePodmanHangs(working: readonly Started[]): Promise<void> {
-    const [session] = await this.#begin([QUIET]);
+    const [session] = await this.#begin([BUSY]);
     if (session === undefined) throw new Error('There is no session');
     this.#report.say('Podman hangs. Cancelling a session and stopping the server meanwhile');
     this.#podman.hang();
@@ -304,8 +302,10 @@ class ServerTrial {
     this.#report.say(`${String(same)} of ${String(this.#others.length)} containers of others are still there`);
     this.#report.say(this.#trialEnd.leastFree);
     for (const complaint of this.#server.complaints) this.#report.say(`The server logged ${complaint.slice(0, 250)}`);
+    const different = this.#server.complaints.filter((each) => each.includes('is not the same as what was read from it before'));
+    this.#report.check(different.length === 0, 'no log differs from what was read live', different.join('; '));
     if (this.#isComplete) rmSync(this.#folder, { recursive: true, force: true });
-    else this.#report.say(`The server's log stays in ${this.#logFile}`);
+    this.#report.say(`The server's log stays in ${this.#logFile}`);
   }
 }
 

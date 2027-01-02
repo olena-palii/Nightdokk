@@ -9,6 +9,12 @@ const DATA = { executor: 'data', server: 'server-data' } as const;
 
 export const dataIn = (folder: string, trial: keyof typeof DATA): string => path.join(folder, DATA[trial]);
 
+export function newLogFile(): string {
+  const folder = path.join(realpathSync(tmpdir()), 'nightdokk-trial-logs', new Date().toISOString().replaceAll(':', '-'));
+  mkdirSync(folder, { recursive: true });
+  return path.join(folder, 'server.log');
+}
+
 export function isRunning(pid: number | undefined): boolean {
   if (pid === undefined) return false;
   try {
