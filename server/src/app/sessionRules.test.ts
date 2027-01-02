@@ -9,7 +9,6 @@ vi.mock('./forbiddenList.ts', () => ({
   readForbiddenPhrases: () => Promise.resolve(ForbiddenPhrases.from(null)),
   readForbiddenMessage: () => Promise.resolve(''),
 }));
-vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
 
 const LONGEST_MS = 120_000;
 const { numRuns = 100 } = fc.readConfigureGlobal();

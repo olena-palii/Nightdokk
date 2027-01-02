@@ -6,7 +6,7 @@ import { OutputEvents } from '../app/outputEvents.ts';
 import { type OpenLog, OutputLimits } from '../app/outputLimits.ts';
 import { OutputReader } from '../app/outputReader.ts';
 import { SessionHolds } from '../app/sessionHolds.ts';
-import { NodeUnavailableError, NotFoundError } from '../core/errors.ts';
+import { ExecutorFailedError, NodeUnavailableError, NotFoundError } from '../core/errors.ts';
 import { type ContainerInfo, type Executor, type Executors, type LogRequest, NoSuchContainerError } from '../core/executor.ts';
 import type { Providers } from '../core/providers.ts';
 import { isClosing, type Session } from '../core/session.ts';
@@ -33,6 +33,7 @@ export const FINISHED: Output = { lines: ['id', 'done'], exitCode: 0 };
 
 const NOT_STARTED: ReadonlySet<Outcome> = new Set<Outcome>(['refused', 'gone']);
 const ANSWERS_LATER = /^(create|start|list|stop|discard)/;
+const NOTHING: Output = { lines: [], exitCode: 0 };
 const NO_LOGS = { foldersWithLog: () => Promise.resolve([]), compressLeftOver: () => undefined };
 
 let template: Uint8Array | null = null;
@@ -82,6 +83,7 @@ export class RulesWorld {
   readonly #outputs = new Map<string, Output>();
   readonly #printed = new Map<string, number>();
   readonly #log: string[] = [];
+  readonly #logsToRead: (() => Promise<void>)[] = [];
 
   constructor(database: Database, turns: Turns) {
     this.turns = turns;
@@ -90,6 +92,7 @@ export class RulesWorld {
     this.limits = new LimitWorld(this.inner);
     this.limits.answers = () => this.#answers();
     this.#countTransactions();
+    this.#letOtherCallsFail();
     const { podman } = this;
     podman.isThere = () => this.#answers();
     podman.pause = (label) => this.#callPodman(label.replace(/ c\d+$/, ''), label);
@@ -104,6 +107,7 @@ export class RulesWorld {
   }
 
   startNightdokk(): void {
+    this.#logsToRead.length = 0;
     this.limits.restart();
     this.recovery = new RecoveryWorld(this.inner, NO_LOGS);
   }
@@ -174,11 +178,25 @@ export class RulesWorld {
     world.now = later(world.now, milliseconds);
   }
 
+  finishAgents(): void {
+    for (const container of this.running) {
+      const { lines, exitCode } = this.#outputs.get(container) ?? NOTHING;
+      this.#printed.set(container, lines.length);
+      this.podman.set(container, { running: false, exit_code: exitCode });
+    }
+  }
+
+  keepLogsToRead(): void {
+    this.#logsToRead.push(...this.inner.reading.jobs.splice(0));
+  }
+
   async runJobs(): Promise<void> {
     const { jobs, reading } = this.inner;
-    while (jobs.length + reading.jobs.length > 0) {
-      await this.inner.runJobs();
-      await this.#loggingErrors(() => reading.jobs.shift()?.());
+    for (;;) {
+      if (jobs.length > 0) await this.inner.runJobs();
+      const read = this.#logsToRead.shift() ?? reading.jobs.shift();
+      if (read !== undefined) await this.#loggingErrors(read);
+      else if (jobs.length === 0) return;
     }
   }
 
@@ -205,6 +223,19 @@ export class RulesWorld {
 
   async #loggingErrors(work: () => void | Promise<void>): Promise<void> {
     await guarded(this.inner.world.log, work, 'Failed');
+  }
+
+  #letOtherCallsFail(): void {
+    const { turns } = this;
+    const { serverDisk, computer } = this.inner;
+    this.limits.duringMark = () => turns.pause('the mark of the sign-in answers');
+    serverDisk.checkFreeSpace.mockImplementation(async () => {
+      if ((await turns.call('disk of the server')) !== 'works') throw new NodeUnavailableError();
+    });
+    Object.defineProperty(computer, 'isFull', { get: () => turns.outcomeOf('disk of the node') !== 'works' });
+    this.podman.onNetworks = () => {
+      if (turns.outcomeOf('networks') !== 'works') throw new ExecutorFailedError('networks failed');
+    };
   }
 
   #answers(): boolean {
@@ -259,7 +290,7 @@ export class RulesWorld {
       logTurns,
       savedLog: () => savedLog(this.#log),
       events: new OutputEvents(records, states, clock),
-      limits: new OutputLimits(records.events, { maxEvents: 30, maxBytes: 64 }),
+      limits: new OutputLimits(records.events, { maxEvents: 30, maxBytes: 128 }),
     });
     const spawn = (work: () => Promise<void>): void => void jobs.push(work);
     const wait = (): Promise<unknown> => this.turns.call('wait to read again');
@@ -282,20 +313,29 @@ export class RulesWorld {
     return container;
   }
 
-  async *#readLines({ container, after }: LogRequest): AsyncGenerator<string> {
+  async *#readLines(request: LogRequest): AsyncGenerator<string> {
+    try {
+      yield* this.#readAgent(request);
+    } catch (error) {
+      yield 'Error: x\n';
+      throw error;
+    }
+  }
+
+  async *#readAgent({ container, after }: LogRequest): AsyncGenerator<string> {
     const { podman } = this;
     const look = (): Promise<boolean> => podman.call('read a line', () => this.#found(container).running);
-    const output = this.#outputs.get(container);
-    if (output === undefined) throw new NodeUnavailableError();
+    const output = this.#outputs.get(container) ?? NOTHING;
     for (const [index, line] of output.lines.entries()) {
-      if (index < after) continue;
       const isRunning = await look();
       if (index >= (this.#printed.get(container) ?? 0)) {
         if (!isRunning) return;
         this.#printed.set(container, index + 1);
       }
+      if (index < after) continue;
+      await this.turns.pause('a line arrives');
       yield `${line}\n`;
     }
-    if (await look()) podman.set(container, { running: false, exit_code: output.exitCode });
+    if ((await look()) || output === NOTHING) podman.set(container, { running: false, exit_code: output.exitCode });
   }
 }

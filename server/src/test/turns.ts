@@ -1,4 +1,4 @@
-import { AsyncLocalStorage } from 'node:async_hooks';
+import { AsyncLocalStorage, AsyncResource } from 'node:async_hooks';
 import { setImmediate } from 'node:timers/promises';
 import { inNewContext } from '../core/lock.ts';
 import type { Outcome } from './orders.ts';
@@ -18,6 +18,11 @@ export interface Plan {
   readonly switches?: readonly number[];
   readonly failures?: readonly Failure[];
   readonly stopAt?: number | null;
+}
+
+export interface TimedWait {
+  readonly isLate: () => boolean;
+  readonly giveUp: () => void;
 }
 
 interface Waiting {
@@ -46,6 +51,7 @@ export class Turns {
   hasStopped = false;
   readonly #me = new AsyncLocalStorage<Worker>();
   readonly #plan: Plan;
+  readonly #newWaits = new Set<TimedWait>();
   readonly #counted = new Map<string, number>();
   #order: Worker[] = [];
   #current: Worker | null = null;
@@ -99,6 +105,16 @@ export class Turns {
     return outcome;
   }
 
+  startWaiting(giveUp: () => void): TimedWait {
+    const wait = { isLate: AsyncResource.bind(() => this.outcomeOf('wait') !== 'works'), giveUp };
+    this.#newWaits.add(wait);
+    return wait;
+  }
+
+  endWaiting(wait: TimedWait): void {
+    this.#newWaits.delete(wait);
+  }
+
   write(call: string): void {
     if (this.#me.getStore() === undefined) return;
     if (this.hasStopped || this.#stopsNow(call)) throw new NightdokkStoppedError();
@@ -127,6 +143,9 @@ export class Turns {
     worker.waits = null;
     this.#current = worker;
     waits.go();
+    await setImmediate();
+    for (const wait of this.#newWaits) if (wait.isLate()) wait.giveUp();
+    this.#newWaits.clear();
     await setImmediate();
     if (this.#plan.switches?.includes(this.steps)) this.#order = [...this.#order.filter((each) => each !== worker), worker];
   }

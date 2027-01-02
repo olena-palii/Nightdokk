@@ -15,7 +15,7 @@ import type { SessionState } from '../core/stateMachine.ts';
 import type { Database } from '../database/database.ts';
 import { HOUR, MINUTE } from './limitWorld.ts';
 import { FINISHED, type Output, RulesWorld } from './rulesWorld.ts';
-import { DatabaseIsLockedError, type Failure, type Plan, Turns, type Worker } from './turns.ts';
+import { type Failure, type Plan, type TimedWait, Turns, type Worker, DatabaseIsLockedError } from './turns.ts';
 
 const ENDED: readonly (SessionState | null)[] = ['completed', 'failed', 'cancelled'];
 const FROM_A_PAUSE: readonly (SessionState | null)[] = ['running', 'failed', 'cancelled'];
@@ -112,7 +112,7 @@ export interface Case extends Plan {
   readonly actions: readonly Action[];
   readonly output?: Output;
   readonly failures?: readonly Failure[];
-  readonly minutes?: readonly number[];
+  readonly agentsFinishMeanwhile?: boolean;
 }
 
 const isRefused = (error: unknown): boolean =>
@@ -138,16 +138,16 @@ class Trial {
 
   async run(): Promise<void> {
     const { world, turns } = this;
-    const { situation, actions, output = FINISHED, minutes = [] } = this.#case;
+    const { situation, actions, output = FINISHED } = this.#case;
     const { prepare, state }: Situation = SITUATIONS[situation];
     world.outputs.push(output);
     await world.workInBackground();
     await prepare(world);
     this.#state = world.state;
     expect(this.#state).toBe(state);
+    world.keepLogsToRead();
     this.#workers = actions.map((name) => turns.add(name, () => this.#act(name)));
     await turns.run(() => {
-      if (minutes.includes(turns.steps)) vi.advanceTimersByTime(MINUTE);
       world.addJobs();
       this.#check();
     });
@@ -211,6 +211,7 @@ class Trial {
   async #restart(answers: number): Promise<void> {
     const { world } = this;
     const [before, kept] = [this.#state, world.kept];
+    if (this.#case.agentsFinishMeanwhile) world.finishAgents();
     world.answersLeft = answers;
     world.startNightdokk();
     await world.workInBackground();
@@ -268,8 +269,8 @@ class Trial {
   }
 
   #isUndisturbed(): boolean {
-    const { output = FINISHED, failures = [], minutes = [] } = this.#case;
-    return output === FINISHED && failures.length === 0 && minutes.length === 0 && !this.turns.hasStopped;
+    const { output = FINISHED, failures = [] } = this.#case;
+    return output === FINISHED && failures.length === 0 && !this.turns.hasStopped;
   }
 
   #isClosed(): boolean {
@@ -297,7 +298,11 @@ class Trial {
       refused.map(({ name }) => `${name} was refused`),
       'healthy work is accepted',
     ).toEqual([]);
-    if (this.#isClosed() || situation === 'stalled') return;
+    if (this.#isClosed()) return;
+    if (situation === 'stalled') {
+      if (!actions.includes('read log')) expect(this.#state, 'a stalled session is stopped').toBe('failed');
+      return;
+    }
     const isUnanswered = situation === 'waiting' && !actions.includes('reply');
     expect(this.#state, 'a healthy session ends well').toBe(isUnanswered ? 'waiting_input' : 'completed');
   }
@@ -306,13 +311,15 @@ class Trial {
 export async function tryCase(tried: Case, newDatabase: () => Database): Promise<Turns> {
   const database = newDatabase();
   const trial = new Trial(tried, database);
+  vi.stubGlobal('setInterval', (giveUp: () => void) => trial.turns.startWaiting(giveUp));
+  vi.stubGlobal('clearInterval', (wait: TimedWait) => trial.turns.endWaiting(wait));
   try {
     await trial.run();
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(`${message}\n${JSON.stringify(tried)}\n${trial.turns.trace.join('\n')}`, { cause: error });
   } finally {
-    vi.clearAllTimers();
+    vi.unstubAllGlobals();
     database.close();
   }
   return trial.turns;

@@ -9,7 +9,6 @@ vi.mock('./forbiddenList.ts', () => ({
   readForbiddenPhrases: () => Promise.resolve(ForbiddenPhrases.from(null)),
   readForbiddenMessage: () => Promise.resolve(''),
 }));
-vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
 
 const printing = (...lines: string[]): Output => ({ lines, exitCode: 0 });
 const OUTPUTS: readonly Output[] = [
@@ -20,7 +19,7 @@ const OUTPUTS: readonly Output[] = [
   printing('id', 'flaky'),
   printing('signed out'),
   printing('id', 'signed out'),
-  printing('x'.repeat(70)),
+  printing('x'.repeat(140)),
   { lines: ['id'], exitCode: 1 },
   { lines: ['id'], exitCode: 137 },
   { lines: [], exitCode: 1 },
@@ -52,8 +51,8 @@ const stories: fc.Arbitrary<Case> = fc.constantFrom(...SITUATION_NAMES).chain((s
     output: fc.constantFrom(...OUTPUTS),
     switches: stepsUpTo(6),
     failures,
+    agentsFinishMeanwhile: fc.boolean(),
     stopAt: fc.option(fc.integer({ min: 1, max: 60 })),
-    minutes: stepsUpTo(1),
   }),
 );
 
@@ -64,6 +63,6 @@ it('the rules hold in longer stories', { timeout: 1_200_000 }, async () => {
     fc.asyncProperty(stories, async (story) => {
       await tryCase(story, newDatabase);
     }),
-    { numRuns: 2 * numRuns, ...(numRuns > 100 ? {} : { seed: 20_270_102 }) },
+    { ...(numRuns > 100 ? { numRuns: 5 * numRuns } : { numRuns: 2 * numRuns, seed: 20_270_102 }) },
   );
 });

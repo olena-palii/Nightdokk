@@ -8,7 +8,8 @@ import { SqliteSessionRepository } from '../database/sessions.ts';
 import { PretendContainers } from '../test/pretendContainers.ts';
 import { pretendProvider } from '../test/pretendProvider.ts';
 import { emptyDatabases } from '../test/rulesWorld.ts';
-import { everyStop, everySwitch, everyTwoFailures, everyTwoSwitches, type Sweep } from '../test/ruleSweeps.ts';
+import { everyCutOffLog, everyStop, everySwitch, everyTwoFailures, everyTwoSwitches, type Sweep } from '../test/ruleSweeps.ts';
+import { aSession } from '../test/samples.ts';
 import type { Case } from '../test/sessionRules.ts';
 import { ContainerCleanup } from './containerCleanup.ts';
 import { SessionContainers } from './containers.ts';
@@ -24,7 +25,6 @@ vi.mock('./forbiddenList.ts', () => ({
   readForbiddenPhrases: () => Promise.resolve(ForbiddenPhrases.from(null)),
   readForbiddenMessage: () => Promise.resolve(''),
 }));
-vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
 afterEach(() => void vi.restoreAllMocks());
 
 interface Break {
@@ -83,6 +83,13 @@ const waitForNobody = (kind: LockKind) => (): void =>
 function missTheLimit(): void {
   const parse = pretendProvider.parseStreamLine.bind(pretendProvider);
   vi.spyOn(pretendProvider, 'parseStreamLine').mockImplementation((line) => parse(line).filter(({ kind }) => kind !== 'rate_limit'));
+}
+
+function countAnErrorAsOutput(): void {
+  const parse = pretendProvider.parseStreamLine.bind(pretendProvider);
+  vi.spyOn(pretendProvider, 'parseStreamLine').mockImplementation((line) =>
+    line.startsWith('Error:') ? [{ kind: 'tool_result', count: 1 }] : parse(line),
+  );
 }
 
 const callEveryContainerStarted = (): void =>
@@ -228,10 +235,10 @@ const BREAKS: readonly Break[] = [
   },
   {
     name: 'a pause has no end',
-    change: () => vi.spyOn(SessionService.prototype, 'resumeLimit').mockImplementation(() => new Promise(nothing)),
+    change: () => vi.spyOn(SessionService.prototype, 'resumeLimit').mockResolvedValue(aSession()),
     sweep: everySwitch,
     tried: { situation: 'paused', actions: ['background work'] },
-    found: 'All wait for ever',
+    found: 'a session stays for ever',
   },
   {
     name: 'a limit is missed',
@@ -239,6 +246,13 @@ const BREAKS: readonly Break[] = [
     sweep: everyStop,
     tried: { ...START, output: { lines: ['id', 'quota'], exitCode: 0 } },
     found: 'a limit of the agent was lost',
+  },
+  {
+    name: 'an error of Podman counts as output',
+    change: countAnErrorAsOutput,
+    sweep: everyCutOffLog,
+    tried: { ...START, output: { lines: ['id', 'wait'], exitCode: 0 } },
+    found: 'a question of the agent was lost',
   },
   {
     name: 'a restart does not look for sessions',
@@ -266,7 +280,7 @@ const BREAKS: readonly Break[] = [
     change: callEveryContainerStarted,
     sweep: everyStop,
     tried: START,
-    found: 'a session stays for ever',
+    found: 'a session that never ran stopped at work',
   },
 ];
 

@@ -32,9 +32,14 @@ export const PAIRS: Case[] = SITUATION_NAMES.flatMap((situation) =>
   ),
 );
 
+const refused = ({ call, number }: Call): Failure => ({ call, number, outcome: 'refused' });
+
 export const everySwitch: Sweep = async (tried, newDatabase, { every, from } = ALL) => {
   for (let point = 1 + (from % every); ; point += every) {
-    const { steps } = await tryCase({ ...tried, switches: [point] }, newDatabase);
+    const { steps, calls } = await tryCase({ ...tried, switches: [point] }, newDatabase);
+    for (const wait of calls.filter(({ call }) => call === 'wait')) {
+      await tryCase({ ...tried, switches: [point], failures: [refused(wait)] }, newDatabase);
+    }
     if (steps <= point) return;
   }
 };
@@ -53,11 +58,13 @@ export const everyTwoSwitches: Sweep = async (tried, newDatabase) => {
 export const everyStop: Sweep = async (tried, newDatabase, { every, from } = ALL) => {
   for (let stopAt = 1 + (from % every); ; stopAt += every) {
     const { hasStopped } = await tryCase({ ...tried, stopAt }, newDatabase);
+    await tryCase({ ...tried, stopAt, agentsFinishMeanwhile: true }, newDatabase);
     if (!hasStopped) return;
   }
 };
 
-const refused = ({ call, number }: Call): Failure => ({ call, number, outcome: 'refused' });
+const failuresOf = (call: Call): Failure[] =>
+  call.call === 'start' ? [refused(call), { ...call, outcome: 'done but refused' }] : [refused(call)];
 const manyFrom = (call: string, first: number, count: number): Failure[] =>
   Array.from({ length: count }, (_, more) => refused({ call, number: first + more }));
 
@@ -66,11 +73,11 @@ export const everyTwoFailures: Sweep = async (tried, newDatabase, share = ALL) =
   for (const call of new Set(calls.map((each) => each.call))) {
     await tryCase({ ...tried, failures: manyFrom(call, 1, OUTAGE) }, newDatabase);
   }
-  for (const first of partOf(calls, share)) {
-    const after = await tryCase({ ...tried, failures: [refused(first)] }, newDatabase);
+  for (const first of partOf(calls.flatMap(failuresOf), share)) {
+    const after = await tryCase({ ...tried, failures: [first] }, newDatabase);
     const place = after.calls.findIndex(({ call, number }) => call === first.call && number === first.number);
-    for (const second of partOf(after.calls.slice(place + 1), share)) {
-      await tryCase({ ...tried, failures: [refused(first), refused(second)] }, newDatabase);
+    for (const second of partOf(after.calls.slice(place + 1).flatMap(failuresOf), share)) {
+      await tryCase({ ...tried, failures: [first, second] }, newDatabase);
     }
   }
 };
@@ -100,5 +107,9 @@ export const CALLS = [
   'fetch',
   'write',
   'commit',
+  'wait',
+  'networks',
+  'disk of the server',
+  'disk of the node',
 ] as const;
 export const OUTCOMES: readonly Outcome[] = ['refused', 'done but refused', 'lost', 'gone', 'cut off'];
