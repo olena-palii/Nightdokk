@@ -137,6 +137,7 @@ def test_limits_are_asked_behind_a_proxy_with_only_the_sign_in(node_of: NodeOf) 
     assert fake.typed == [("limits?",)]
     options = {name: value for name, value in itertools.pairwise(asked) if name.startswith("--")}
     assert options["--network"] == network
+    assert options["--log-driver"] == "k8s-file"
     assert {"--interactive", "--rm", "--cap-drop=ALL", "--read-only", "no-new-privileges"} <= set(
         asked
     )
@@ -288,6 +289,8 @@ def test_start_mounts_only_session_directories(node_of: NodeOf, tmp_path: Path) 
             "--read-only",
             "--read-only-tmpfs=false",
             "--http-proxy=false",
+            "--log-driver",
+            "k8s-file",
             "--pids-limit",
             "64",
             "--cpus",
@@ -327,6 +330,8 @@ def test_start_mounts_only_session_directories(node_of: NodeOf, tmp_path: Path) 
             "--read-only",
             "--read-only-tmpfs=false",
             "--http-proxy=false",
+            "--log-driver",
+            "k8s-file",
             "--mount",
             "type=tmpfs,dst=/home/agent,tmpfs-size=2048m,U=true,nosuid,nodev",
             "--mount",

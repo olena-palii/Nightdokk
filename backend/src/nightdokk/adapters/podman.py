@@ -27,7 +27,7 @@ from nightdokk.adapters.podman_egress import (
     EgressNetworks,
     proxy_variables,
 )
-from nightdokk.adapters.podman_logs import PodmanLogs
+from nightdokk.adapters.podman_logs import LOG_OPTIONS, PodmanLogs
 from nightdokk.core.models import BlockedHost, NetworkBlockedPayload
 from nightdokk.core.ports import ContainerInfo, ContainerSpec
 from nightdokk.core.provider_limits import LimitReading, LimitRequest
@@ -270,6 +270,7 @@ class LocalPodmanNode:
             yield (
                 _AS_AGENT,
                 *ISOLATION_OPTIONS,
+                *LOG_OPTIONS,
                 *self._limits.tmpfs_options(),
                 *self._limits.run_options(),
                 "--network",
@@ -318,6 +319,7 @@ class LocalPodmanNode:
                 "--pull=never",
                 _AS_AGENT,
                 *ISOLATION_OPTIONS,
+                *LOG_OPTIONS,
                 *_ASKING_LIMITS.tmpfs_options(),
                 *_ASKING_LIMITS.run_options(),
                 "--network",

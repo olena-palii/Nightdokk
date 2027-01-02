@@ -13,7 +13,11 @@ import { NodeExecutors } from './nodeExecutors.ts';
 
 const SLOW = 60_000;
 const FOLLOWED = { container: 'c1', after: 0, follow: true, max_bytes: null };
-const WITHOUT_END = 'echo one; echo two; exec sleep 600';
+const WITHOUT_END = working('echo one; echo two; exec sleep 600');
+
+function working(live: string, end = 'exec sleep 600'): string {
+  return `case "$1 $2" in 'container inspect') echo true ;; 'wait --') ${end} ;; *) ${live} ;; esac`;
+}
 
 function endlessPodman() {
   const podman = pretendPodman('');
@@ -29,10 +33,10 @@ async function collected(lines: AsyncIterable<string>, into: string[] = []): Pro
 it('follows the log of a container after a number of lines, until it ends', { timeout: SLOW }, async () => {
   pretendPodman(`echo "$@"; echo warning >&2; echo; printf 'last ї'`);
   const { containers } = await startedNode();
-  const whole = ['logs --follow -- c1\n', 'warning\n', '\n', 'last ї'];
+  const whole = ['logs -- c1\n', 'warning\n', '\n', 'last ї'];
   expect(await collected(containers.readLines(FOLLOWED))).toEqual(whole);
   expect(await collected(containers.readLines({ ...FOLLOWED, after: 2 }))).toEqual(whole.slice(2));
-  expect(await collected(containers.readLines({ ...FOLLOWED, after: 9 }))).toEqual([]);
+  await expect(collected(containers.readLines({ ...FOLLOWED, after: 9 }))).rejects.toThrow('has 4 lines, but 9 lines were read');
 });
 
 it('reads the log of an ended container up to its limit, and leaves lines out after that', { timeout: SLOW }, async () => {
@@ -44,7 +48,7 @@ it('reads the log of an ended container up to its limit, and leaves lines out af
 });
 
 it('gives the lines before it reports that Podman failed', { timeout: SLOW }, async () => {
-  pretendPodman('echo one; echo "no such container" >&2; exit 125');
+  pretendPodman(working('echo one; echo "no such container" >&2; exit 125'));
   const { containers } = await startedNode();
   const read: string[] = [];
   await expect(collected(containers.readLines(FOLLOWED), read)).rejects.toBeInstanceOf(ExecutorFailedError);
@@ -97,7 +101,7 @@ it('ends Podman soon after the server lets the executor go', { timeout: SLOW }, 
 });
 
 it('goes on after its last line with a new executor', { timeout: SLOW }, async () => {
-  const podman = pretendPodman('echo one; echo two; i=0; while [ $i -lt 60 ]; do sleep 1; echo; i=$((i + 1)); done');
+  const podman = pretendPodman(working('echo one; echo two; i=0; while [ $i -lt 60 ]; do sleep 1; echo; i=$((i + 1)); done'));
   const executors = new NodeExecutors(() => true);
   const first = await startedNode(idOf(1), executors);
   const lines = first.containers.readLines(FOLLOWED)[Symbol.asyncIterator]();
@@ -113,7 +117,9 @@ it('goes on after its last line with a new executor', { timeout: SLOW }, async (
 
 it('pauses a container that prints more than the server reads, until it reads on', { timeout: SLOW }, async () => {
   const done = path.join(temporaryFolder(), 'done');
-  pretendPodman(`yes '${'x'.repeat(1000)}' | head -n 40000; echo done > '${done}'`);
+  pretendPodman(
+    working(`yes '${'x'.repeat(1000)}' | head -n 40000; echo done > '${done}'`, `while [ ! -e '${done}' ]; do sleep 0.1; done`),
+  );
   const { containers, connection } = await startedNode();
   const lines = containers.readLines(FOLLOWED)[Symbol.asyncIterator]();
   await lines.next();

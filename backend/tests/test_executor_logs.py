@@ -9,7 +9,7 @@ from contextlib import contextmanager, suppress
 from pathlib import Path
 from threading import Thread
 from time import monotonic
-from typing import Any
+from typing import Any, NamedTuple
 from uuid import UUID
 
 import pytest
@@ -23,6 +23,22 @@ from nightdokk.executor.messages import LineCount, LogRequest
 _NODE = UUID("3f2b8c1e-6a4d-4e0b-9a57-1c2d3e4f5a6b")
 _FOLLOW = {"container": "one", "after": 0, "follow": True, "max_bytes": None}
 _ENDED = {"container": "one", "after": 0, "follow": False, "max_bytes": 1000}
+
+
+class _Says(NamedTuple):
+    live: str
+    log: str = "true"
+    end: str = "sleep 0.3; echo 0"
+    runs: str = "echo true"
+
+
+def _container(folder: Path, says: _Says) -> Path:
+    cases = f'"wait --") {says.end};; "logs --follow") {says.live};; "logs --") {says.log};;'
+    return _podman(folder, f'case "$1 $2" in {cases} "container inspect") {says.runs};; esac')
+
+
+def _working(folder: Path, live: str) -> Path:
+    return _container(folder, _Says(live, end="exec sleep 600"))
 
 
 def _podman(folder: Path, script: str) -> Path:
@@ -104,7 +120,7 @@ def test_the_process_reads_a_log_after_a_number_of_lines(
     monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
     with running_executor(tmp_path / "data") as executor:
         result, lines = executor.ask("container.read_lines", **_FOLLOW)
-        assert lines == ["logs --follow -- one\n", "ї\n", "\n", "last"]
+        assert lines == ["logs -- one\n", "ї\n", "\n", "last"]
         assert result == {"lines": 4}
         assert executor.ask("container.read_lines", **{**_FOLLOW, "after": 2}) == (
             {"lines": 2},
@@ -130,7 +146,8 @@ def test_a_cancel_ends_podman_also_when_it_ignores_the_request_to_end(
     wait = "i=0; while [ $i -lt 40 ]; do sleep 1; i=$((i + 1)); done"
     ready = tmp_path / "ready"
     os.mkfifo(ready)
-    podman = _podman(tmp_path, f"trap '' TERM\necho ready > '{ready}'\n{wait}")
+    say_ready = f"[ $1 = wait ] || echo ready > '{ready}'"
+    podman = _podman(tmp_path, f"trap '' TERM\n{say_ready}\n{wait}")
     with _talking(podman) as talk:
         talk.ask(**question)
         assert ready.read_text(encoding="utf-8") == "ready\n"
@@ -141,7 +158,7 @@ def test_a_cancel_ends_podman_also_when_it_ignores_the_request_to_end(
 
 
 def test_a_paused_log_sends_nothing_until_it_goes_on(tmp_path: Path) -> None:
-    with _talking(_podman(tmp_path, "exec yes one")) as talk:
+    with _talking(_working(tmp_path, "exec yes one")) as talk:
         talk.ask(**_FOLLOW)
         assert talk.read()["line"]["text"] == "one\n"
         talk.send(pause=1)
@@ -157,7 +174,7 @@ def test_a_paused_log_sends_nothing_until_it_goes_on(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("way", ["cancel", "the server is gone"])
 def test_a_paused_log_can_be_ended(tmp_path: Path, way: str) -> None:
-    with _talking(_podman(tmp_path, "exec yes one")) as talk:
+    with _talking(_working(tmp_path, "exec yes one")) as talk:
         talk.ask(**_FOLLOW)
         talk.read()
         talk.send(pause=1)
@@ -212,7 +229,7 @@ def test_work_that_is_ended_before_its_program_starts_ends_the_program_and_never
 
 
 def test_a_log_that_the_executor_ends_by_itself_never_looks_finished(tmp_path: Path) -> None:
-    with _talking(_podman(tmp_path, "echo one; exec sleep 600")) as talk:
+    with _talking(_working(tmp_path, "echo one; exec sleep 600")) as talk:
         talk.ask(**_FOLLOW)
         assert talk.read()["line"]["text"] == "one\n"
         talk.send(wrong="message")
@@ -235,9 +252,91 @@ def test_an_endless_line_of_a_running_container_comes_in_parts(
 def test_a_cancel_in_the_middle_of_a_character_is_no_error(tmp_path: Path) -> None:
     ready = tmp_path / "ready"
     os.mkfifo(ready)
-    podman = _podman(tmp_path, f"printf '\\303'\necho ready > '{ready}'\nexec sleep 600")
+    podman = _podman(
+        tmp_path,
+        f"[ $1 = wait ] && exec sleep 600\nprintf '\\303'\necho ready > '{ready}'\nexec sleep 600",
+    )
     with _talking(podman) as talk:
         talk.ask(**_FOLLOW)
         assert ready.read_text(encoding="utf-8") == "ready\n"
         talk.send(cancel=1)
         assert talk.read() == {"id": 1, "result": {"lines": 0}}
+
+
+def _lines_and_answer(talk: Conversation) -> tuple[list[str], dict[str, Any]]:
+    lines: list[str] = []
+    while "line" in (message := talk.read()):
+        lines.append(message["line"]["text"])
+    return lines, message
+
+
+_HALF = "printf 'same\\nsa'"
+
+
+@pytest.mark.parametrize("live", [_HALF, f"{_HALF}; exec sleep 600"], ids=["short", "endless"])
+@pytest.mark.parametrize("runs", ["echo true", "echo false"], ids=["runs", "has ended"])
+@pytest.mark.parametrize("after", [0, 1, 2])
+def test_lines_that_a_live_reading_leaves_out_are_read_at_the_end(
+    tmp_path: Path, live: str, runs: str, after: int
+) -> None:
+    podman = _container(
+        tmp_path, _Says(live=live, log="printf 'same\\nsame\\nsame\\nlast'", runs=runs)
+    )
+    with _talking(podman) as talk:
+        talk.ask(**{**_FOLLOW, "after": after})
+        lines, answer = _lines_and_answer(talk)
+    assert lines == ["same\n", "same\n", "same\n", "last"][after:]
+    assert answer == {"id": 1, "result": {"lines": 4 - after}}
+
+
+def test_what_a_live_reading_says_after_the_end_of_the_container_does_not_count(
+    tmp_path: Path,
+) -> None:
+    podman = _container(
+        tmp_path,
+        _Says(
+            live="echo one; echo 7three", log="echo one; echo two; echo three", runs="echo false"
+        ),
+    )
+    with _talking(podman) as talk:
+        talk.ask(**_FOLLOW)
+        assert _lines_and_answer(talk)[0] == ["one\n", "two\n", "three\n"]
+
+
+def test_the_rest_of_a_log_is_read_only_after_the_container_has_ended(tmp_path: Path) -> None:
+    ending, log = tmp_path / "ending", tmp_path / "log"
+    os.mkfifo(ending)
+    podman = _container(tmp_path, _Says(live="echo one", log=f"cat '{log}'", end=f"cat '{ending}'"))
+    with _talking(podman) as talk:
+        talk.ask(**_FOLLOW)
+        assert talk.read()["line"]["text"] == "one\n"
+        log.write_text("one\ntwo\n", encoding="utf-8")
+        ending.write_text("0\n", encoding="utf-8")
+        assert _lines_and_answer(talk) == (["two\n"], {"id": 1, "result": {"lines": 2}})
+
+
+@pytest.mark.parametrize(("after", "read"), [(0, 2), (5, 5)])
+def test_a_log_that_lost_lines_is_an_error(tmp_path: Path, after: int, read: int) -> None:
+    podman = _container(
+        tmp_path, _Says(live="echo one; echo two", log="echo one", runs="echo true")
+    )
+    with _talking(podman) as talk:
+        talk.ask(**{**_FOLLOW, "after": after})
+        _, answer = _lines_and_answer(talk)
+    assert f"has 1 lines, but {read} lines were read" in answer["error"]["message"]
+
+
+@pytest.mark.parametrize(
+    ("live", "end"),
+    [("echo one", "sleep 0.3; exit 125"), ("echo one; exit 125", "exec sleep 600")],
+    ids=["the wait fails", "the reading fails"],
+)
+def test_a_log_is_not_finished_when_podman_fails(tmp_path: Path, live: str, end: str) -> None:
+    podman = _container(tmp_path, _Says(live, "echo one", end))
+    begun = monotonic()
+    with _talking(podman) as talk:
+        talk.ask(**_FOLLOW)
+        lines, answer = _lines_and_answer(talk)
+    assert monotonic() - begun < 20
+    assert lines == ["one\n"]
+    assert "error" in answer

@@ -1,0 +1,44 @@
+import pytest
+
+from every_order import Explored, Guarantees, explore
+from log_rest_model import Model, Protection, State, always, in_the_end
+
+BREAKS = State(failures=2, early_ends=1)
+NEVER_ENDS = State(never_ends_live=True, failures=2)
+LOSES_LINES = State(losses=1, failures=1)
+
+ONCE = "every line is saved once, whole and in order"
+MISSING = "no line is missing, or Nightdokk says so"
+BROKEN_WITHOUT = {
+    Protection.STILL_RUNS: (BREAKS, ONCE),
+    Protection.REST_READ: (BREAKS, MISSING),
+    Protection.END_ASKED: (NEVER_ENDS, "the reading comes to an end"),
+    Protection.END_AWAITED: (BREAKS, "the reading is over only after the container has ended"),
+    Protection.LINES_COUNTED: (BREAKS, MISSING),
+    Protection.HALF_HELD_BACK: (BREAKS, ONCE),
+    Protection.FROM_SAVED_PLACE: (BREAKS, ONCE),
+    Protection.LOSS_NOTICED: (LOSES_LINES, "a log that became shorter is noticed"),
+}
+
+
+def _explored(model: Model, start: State) -> Explored:
+    return explore(model, start, Guarantees(always, in_the_end))
+
+
+@pytest.mark.parametrize(
+    "start",
+    [BREAKS, NEVER_ENDS, LOSES_LINES],
+    ids=["breaks", "a live reading without an end", "a log that loses lines"],
+)
+def test_every_order_of_steps_saves_every_line_once(start: State) -> None:
+    explored = _explored(Model(), start)
+
+    assert explored.states > 300
+    assert explored.broken == {}
+
+
+@pytest.mark.parametrize("protection", list(Protection))
+def test_the_model_notices_a_missing_protection(protection: Protection) -> None:
+    start, guarantee = BROKEN_WITHOUT[protection]
+
+    assert guarantee in _explored(Model(without=protection), start).broken

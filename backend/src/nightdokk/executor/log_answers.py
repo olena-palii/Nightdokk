@@ -5,6 +5,7 @@ from typing import Any
 
 from nightdokk.adapters.podman import LocalPodmanNode
 from nightdokk.adapters.podman_commands import LONGEST_PIECE, PodmanCommands, Talk, follow_within
+from nightdokk.adapters.podman_live import read_while_running
 from nightdokk.adapters.podman_logs import PodmanLogs
 from nightdokk.executor.channel import Call, Handler, ServerGoneError
 from nightdokk.executor.handlers import sending
@@ -20,16 +21,17 @@ def _send_lines(podman: Path, params: LogRequest, call: Call) -> None:
         follow=partial(follow_within, longest=_LONGEST_LINE, talk=talk),
         read=partial(follow_within, longest=LONGEST_PIECE, talk=talk),
     )
-    logs = PodmanLogs(str(podman), commands)
+    live = partial(read_while_running, longest=_LONGEST_LINE, on_stop=call.on_stop)
+    logs = PodmanLogs(str(podman), commands, live, _LONGEST_LINE)
     match params:
         case LogRequest(follow=True, max_bytes=None):
-            lines = logs.stream(params.container)
+            lines = logs.stream(params.container, params.after)
         case LogRequest(follow=False, max_bytes=int(max_bytes)):
-            lines = logs.read_ended(params.container, max_bytes)
+            lines = islice(logs.read_ended(params.container, max_bytes), params.after, None)
         case _:
             raise ValueError("Only the log of an ended container has a limit, and it needs one")
     try:
-        for line in islice(lines, params.after, None):
+        for line in lines:
             if call.is_stopped():
                 break
             call.send_line(line)
