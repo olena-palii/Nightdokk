@@ -5,6 +5,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { text } from 'node:stream/consumers';
 import { linesOf, strip } from '../core/lines.ts';
+import { isMissing } from './localHost.ts';
 
 const WAIT_MS = 120_000;
 const STOPPING = 'Nightdokk is stopping';
@@ -15,8 +16,6 @@ interface PageProgram {
   readonly stopping: AbortSignal;
   readonly waitMs?: number;
 }
-
-const isMissing = (error: unknown): boolean => error instanceof Error && 'code' in error && error.code === 'ENOENT';
 
 function killGroup({ pid }: ChildProcess): void {
   try {

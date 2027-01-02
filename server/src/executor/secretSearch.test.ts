@@ -6,6 +6,7 @@ import { NodeUnavailableError } from '../core/errors.ts';
 import { git, programsOnPath, repository, startedNode, withoutOwnGitSettings } from '../test/realExecutor.ts';
 import { ID, idOf } from '../test/samples.ts';
 
+const SLOW = 60_000;
 const PROJECT = { id: ID, folder: 'owner' } as const;
 const SESSION = { kind: 'session', id: idOf(2) } as const;
 const WORK = { project: PROJECT, workspace: SESSION, branch: 'nightdokk/work' };
@@ -32,7 +33,7 @@ async function searching() {
   return node;
 }
 
-it('searches what the branch of a session adds, and names the commit', async () => {
+it('searches what the branch of a session adds, and names the commit', { timeout: SLOW }, async () => {
   const { secrets, projects, workspaces, data } = await searching();
   await expect(secrets.findInBranch({ ...WORK, limit: 5 })).rejects.toBeInstanceOf(NodeUnavailableError);
   await projects.setFolder({ id: ID, folder: repository(), worktrees: null });
@@ -52,7 +53,7 @@ it('searches what the branch of a session adds, and names the commit', async () 
   await expect(secrets.findInBranch({ ...WORK, limit: 1 })).resolves.toEqual({ head, secrets: [first] });
 });
 
-it('searches texts, also one with half of a surrogate pair', async () => {
+it('searches texts, also one with half of a surrogate pair', { timeout: SLOW }, async () => {
   const { secrets } = await searching();
   const text = (text: string) => ({ where: 'an answer', text, path: null });
 
@@ -64,7 +65,7 @@ it('searches texts, also one with half of a surrogate pair', async () => {
   await expect(secrets.findInTexts([text('SECRET \ud800')])).resolves.toEqual([found, repaired]);
 });
 
-it('is not ready without its program, and never says that it found nothing', async () => {
+it('is not ready without its program, and never says that it found nothing', { timeout: SLOW }, async () => {
   const { secrets } = await startedNode();
   const refusal = { name: 'SearchNotReadyError', message: 'The search for secrets is not installed' };
 

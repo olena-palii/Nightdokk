@@ -310,8 +310,10 @@ TABLE = Table(
             "AwakeClockPort",
             "Beside",
             "ClockPort",
+            "CommandResult",
             "ConnectionPort",
             "ConnectionsPort",
+            "HostProbe",
             "LinkRequests",
             "NetworkSite",
             "ProviderPort",
@@ -322,7 +324,6 @@ TABLE = Table(
         ),
         "It only holds other ports": ("CheckHost", "CommentsHost", "CommentsRuntime"),
         "It is inside the executor": ("AgentFilesPort",),
-        "No message yet, it comes with the move of the doctor": ("CommandResult", "HostProbe"),
     },
 )
 

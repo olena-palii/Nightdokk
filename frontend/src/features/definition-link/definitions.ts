@@ -272,7 +272,9 @@ The first rule that fits wins.
 2. The task changes only the frontend: \`Double review\`.
 3. The task changes only texts, docs or one small file: \`Low cost\`.
 
-When no rule fits, take the default profile.
+When no rule fits, take the default profile of the project.
+
+Use only a profile that the project can use. If a rule names another one, take the default of the project and say so in the run.
 
 ## Afterwards
 
