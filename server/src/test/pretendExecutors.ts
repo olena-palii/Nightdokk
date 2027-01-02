@@ -10,6 +10,8 @@ interface PretendExecutor extends StartedExecutor {
   end: () => void;
 }
 
+const RESULTS: Partial<Record<string, object>> = { 'project.set_folder': {}, 'executor.echo': { lines: 0 } };
+
 export function pretendExecutor(node: string, answers: () => Promise<unknown> = () => Promise.resolve()): PretendExecutor {
   const [input, output] = [new PassThrough(), new PassThrough()];
   const connection = new Connection(input, output);
@@ -22,9 +24,14 @@ export function pretendExecutor(node: string, answers: () => Promise<unknown> = 
   };
   const answer = async ({ id, method, params }: components['schemas']['RequestMessage']): Promise<void> => {
     asked.push(method);
-    await answers();
+    try {
+      await answers();
+    } catch (error) {
+      send({ id, error: { kind: 'failed', message: String(error), problem: null } });
+      return;
+    }
     if (method === 'project.set_folder') folders.set(String(params.project), String(params.folder));
-    send({ id, result: method === 'project.set_folder' ? {} : { exists: true, readable: true } });
+    send({ id, result: RESULTS[method] ?? { exists: true, readable: true } });
   };
   output.on(
     'data',
@@ -36,5 +43,5 @@ export function pretendExecutor(node: string, answers: () => Promise<unknown> = 
     end();
     return Promise.resolve();
   };
-  return { connection, pid: undefined, stop, folders, asked, end };
+  return { connection, pid: undefined, stop, kill: end, folders, asked, end };
 }

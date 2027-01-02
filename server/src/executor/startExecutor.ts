@@ -1,4 +1,5 @@
 import { type ChildProcessByStdio, spawn } from 'node:child_process';
+import { kill } from 'node:process';
 import type { Readable, Writable } from 'node:stream';
 import { Connection } from './connection.ts';
 import { notResponding } from './executorError.ts';
@@ -7,6 +8,7 @@ export interface StartedExecutor {
   connection: Connection;
   pid: number | undefined;
   stop: () => Promise<void>;
+  kill: () => void;
 }
 
 interface ExecutorProgram {
@@ -28,6 +30,15 @@ function launch({ python, folder, data, node, gitleaksInstaller }: ExecutorProgr
     });
   } catch (error) {
     throw notResponding(error);
+  }
+}
+
+function stopItsPrograms({ pid, exitCode, signalCode }: Child): void {
+  if (pid === undefined || exitCode !== null || signalCode !== null) return;
+  try {
+    kill(-pid, 'SIGTERM');
+  } catch {
+    return;
   }
 }
 
@@ -68,6 +79,10 @@ export async function startExecutor(program: ExecutorProgram, signal?: AbortSign
     stop: () => {
       connection.end(new Error('The server stopped the executor'));
       return closed;
+    },
+    kill: () => {
+      stopItsPrograms(child);
+      child.kill('SIGKILL');
     },
   };
 }
