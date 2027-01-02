@@ -61,6 +61,7 @@ import { useMockRemoteAccess } from './slices/remoteAccess';
 import { MOCK_RUN_LOAD } from './slices/runLoad';
 import { useMockRollbacks } from './slices/rollbacks';
 import { useMockRuns } from './slices/runs';
+import { useQueuedRuns } from './useQueuedRuns';
 import { useMockInstallation } from './slices/installation';
 import { useMockUpdates } from './slices/updates';
 import { useMockVersionRollback } from './slices/versionRollback';
@@ -114,6 +115,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[],
   });
   const boardsStore = useMemo(() => ({ ...boards.store, ...managers.boardArchive }), [boards.store, managers.boardArchive]);
   const issues = useMockIssues({ ...boards.store, runs: runs.store.runs, nextKey });
+  const runsStore = useQueuedRuns(runs.store, tickets, limits.store);
   const experiments = useMockExperiments();
   const chats = useMockChats();
   const sounds = useMockSounds();
@@ -132,7 +134,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[],
     provideProjects(projects.store),
     provideHome(home.store),
     provideProjectDocs(MOCK_PROJECT_DOCS),
-    provideRuns(runs.store),
+    provideRuns(runsStore),
     provideLimits(limits.store),
     provideProfiles(profiles),
     provideNotes(notes.store),
