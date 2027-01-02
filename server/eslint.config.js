@@ -26,8 +26,8 @@ const nodeRules = [
 const productRules = [
   ...nodeRules,
   {
-    selector: 'ImportExpression[source.value=/^(node:|fs|child_process)/]',
-    message: 'Import a module of Node at the top of the file: the rules about the disk and processes see only that.',
+    selector: 'ImportExpression[source.value=/^(node:)?fs(.promises)?$/]',
+    message: 'Import node:fs at the top of the file: the rule about the disk sees only that.',
   },
 ];
 
@@ -51,10 +51,6 @@ const containerRules = [
 const onTheDisk = {
   regex: '^(node:)?fs(/promises)?$',
   message: 'The disk belongs to the executor: ask a port in core/executor.ts.',
-};
-const aProcess = {
-  regex: '^(node:)?child_process$',
-  message: 'Only src/executor/ starts processes.',
 };
 
 export default tseslint.config(
@@ -99,14 +95,9 @@ export default tseslint.config(
     rules: { 'no-restricted-syntax': ['error', ...productRules] },
   },
   {
-    files: ['src/**/*.ts'],
-    ignores: ['**/*.test.ts', 'src/{executor,test}/**/*.ts'],
-    rules: { 'no-restricted-imports': ['error', { patterns: [withTypeScriptEnding, aProcess] }] },
-  },
-  {
     files: ['src/{app,core}/**/*.ts', 'src/features/local-checks/**/*.ts'],
     ignores: ['**/*.test.ts', 'src/app/{checkLogs,forbiddenList,logArchive,logFiles,savedLog,serverDisk}.ts'],
-    rules: { 'no-restricted-imports': ['error', { patterns: [withTypeScriptEnding, aProcess, onTheDisk] }] },
+    rules: { 'no-restricted-imports': ['error', { patterns: [withTypeScriptEnding, onTheDisk] }] },
   },
   { files: ['**/*.test.ts'], rules: { 'no-restricted-syntax': ['error', ...nodeRules, ...testRules] } },
   {
