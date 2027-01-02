@@ -78,6 +78,11 @@ function serverBefore(databasePath, running) {
   return applied.some(({ name }) => name === FIRST_OF_NODE) ? NODE : PYTHON;
 }
 
+export function hasPythonData(databasePath) {
+  const applied = appliedMigrations(databasePath);
+  return applied.length > 0 && applied.every(({ name }) => name !== FIRST_OF_NODE);
+}
+
 export function otherServer(databasePath, folder, running = folder) {
   const before = serverBefore(databasePath, running);
   const server = serverOf(folder) ?? PYTHON;
