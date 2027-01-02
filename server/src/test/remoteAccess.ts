@@ -92,6 +92,7 @@ export interface World {
   newerPages: string | null;
   builtSite: string | null;
   usualPort: number;
+  passedMs: number;
 }
 
 const USUAL: World = {
@@ -102,6 +103,7 @@ const USUAL: World = {
   newerPages: null,
   builtSite: null,
   usualPort: 0,
+  passedMs: 0,
 };
 
 export function writePages(folder: string, pages: Readonly<Record<string, string>>): string {
@@ -142,6 +144,7 @@ function thisComputer(port: number) {
 export async function startComputer(given: Partial<World> = {}, database = emptyDatabase()) {
   const world = { ...USUAL, ...given };
   const clock = pretendClock();
+  clock.passedMs = world.passedMs;
   const log = newLog();
   const builds: string[] = [];
   const started = arrivals<true>();

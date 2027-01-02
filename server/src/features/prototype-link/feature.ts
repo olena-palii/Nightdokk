@@ -3,7 +3,7 @@ import type { Log } from '../../core/log.ts';
 import type { ClockPort } from '../../core/providers.ts';
 import { DeviceRegistry } from '../connected-devices/registry.ts';
 import { CLOSE_MS, openDoor } from '../device-gate/door.ts';
-import { pagesIn } from '../network-site/pages.ts';
+import { pagesIn, requireFolder } from '../network-site/pages.ts';
 
 const END_SIGNALS = ['SIGINT', 'SIGTERM'] as const;
 const NOT_SHARED = 'The prototype is not shared. Run npm run prototype:share first.';
@@ -51,7 +51,7 @@ export async function sharePrototype(share: PrototypeShare, links: LinkRequests,
   }
   const { promise: stopped, resolve } = Promise.withResolvers<undefined>();
   const stop = (): void => resolve(undefined);
-  for (const signal of END_SIGNALS) process.once(signal, stop);
+  for (const signal of END_SIGNALS) process.on(signal, stop);
   try {
     await serveUntil(stopped, share, links, () => whenParentStops(stop));
   } finally {
@@ -66,7 +66,9 @@ async function serveUntil(
   links: LinkRequests,
   onOpen: () => void,
 ): Promise<void> {
+  requireFolder(site);
   const door = await openDoor(address, 0);
+  let requests: { close(): void } | null = null;
   try {
     const gate = door.letIn({
       site: { fetch: pagesIn(() => [site]) },
@@ -76,16 +78,15 @@ async function serveUntil(
       log,
     });
     const newLink = (): string => `http://${address}:${String(door.port)}${gate.newLink()}`;
-    const requests = await links.open(newLink);
-    try {
-      onOpen();
-      console.log(sharing(newLink()));
-      await stopped;
-    } finally {
+    requests = await links.open(newLink);
+    onOpen();
+    console.log(sharing(newLink()));
+    await stopped;
+  } finally {
+    await door.close(CLOSE_MS);
+    if (requests !== null) {
       requests.close();
       links.remove();
     }
-  } finally {
-    await door.close(CLOSE_MS);
   }
 }

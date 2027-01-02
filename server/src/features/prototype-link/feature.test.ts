@@ -133,6 +133,16 @@ it('a share that cannot answer link requests closes its port and fails', async (
   await expect(visitorAt(url).get('/')).rejects.toMatchObject(REFUSED_CONNECTION);
 });
 
+it('a prototype whose folder is gone is not shared', async () => {
+  const { links } = linkRequests();
+  const site = path.join(temporaryFolder(), 'gone');
+
+  const shared = sharePrototype({ site, address: '127.0.0.1', clock: pretendClock(), log: newLog() }, links, () => undefined);
+
+  await expect(shared).rejects.toThrow('not there');
+  expect(console.log).not.toHaveBeenCalled();
+});
+
 const SHARE = `
 import { sharePrototype } from ${JSON.stringify(new URL('feature.ts', import.meta.url).href)};
 const links = { ask: async () => null, open: async () => ({ close() {} }), remove: () => console.log('links removed') };

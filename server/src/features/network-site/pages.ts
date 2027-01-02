@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
+import { statSync } from 'node:fs';
 import { readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { getMimeType } from 'hono/utils/mime';
@@ -8,6 +9,11 @@ export type Folders = () => readonly string[] | Promise<readonly string[]>;
 
 const READING: ReadonlySet<string> = new Set(['GET', 'HEAD']);
 const NO_SUCH_FILE: ReadonlySet<unknown> = new Set(['ENOENT', 'ENOTDIR', 'EISDIR', 'ENAMETOOLONG', 'ERR_INVALID_ARG_VALUE']);
+
+export function requireFolder(folder: string): void {
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- our own folder
+  if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`The folder of the pages is not there: ${folder}`);
+}
 
 function nameOf(url: string): string | null {
   try {

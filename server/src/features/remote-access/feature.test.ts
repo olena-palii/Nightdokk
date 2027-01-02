@@ -103,6 +103,18 @@ it('a site that is already built is served from its own folder and stays there',
   expect(computer.pagesLeft()).toEqual(['index.html']);
 });
 
+it('an installed site whose folder is gone is not opened', async () => {
+  const builtSite = path.join(temporaryFolder(), 'gone');
+  const computer = await startComputer({ builtSite });
+
+  expect((await computer.change(true)).status).toBe(500);
+
+  expect((await computer.state()).enabled).toBe(false);
+  writePages(builtSite, { 'index.html': 'installed' });
+  await computer.turnOn();
+  expect(await pageOf(await computer.connect())).toBe('installed');
+});
+
 it('an unused link expires after ten minutes', async () => {
   const computer = await startComputer();
   await computer.turnOn();

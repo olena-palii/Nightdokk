@@ -58,9 +58,8 @@ it.each(ENDINGS)('a device stays connected after a restart: %s', async (ending) 
 
 it('the thirty days do not start over', async () => {
   const { first, tablet } = await connected();
-  const second = await startAgain(await end(first));
+  const second = await startAgain(await end(first), { passedMs: 29 * DAY_MS });
   await second.untilOpen();
-  second.clock.passedMs = 29 * DAY_MS;
   expect(await isLetIn(tablet)).toBe(true);
 
   second.clock.passedMs = 30 * DAY_MS;
@@ -196,6 +195,23 @@ it('nightdokk starts and stops while the site is not open', async () => {
   const third = await startAgain(second.database, { network: null });
   expect(await third.untilItFails()).toMatchObject({ enabled: true });
   expect([second.openings.count(), second.builds]).toEqual([1, []]);
+});
+
+it('a stop while the access is being opened leaves nothing open and keeps it on', async () => {
+  const { first, tablet } = await connected();
+  const built = Promise.withResolvers<undefined>();
+  const second = await startAgain(await end(first), { building: built.promise });
+  await second.untilBuilds(1);
+  expect(await second.state()).toMatchObject({ enabled: true, available: false, problem: null });
+
+  const stopped = second.stop();
+  built.resolve(undefined);
+  await stopped;
+  await Promise.allSettled(second.openings.running);
+
+  expect(second.buildsLeft()).toEqual([]);
+  await expect(tablet.get('/')).rejects.toMatchObject(REFUSED_CONNECTION);
+  expect(savedAccess(second.database)).toBe(1);
 });
 
 it('access turned off while it waits is not opened later', async () => {

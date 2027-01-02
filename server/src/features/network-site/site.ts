@@ -8,7 +8,7 @@ import type { NetworkAddress } from '../connected-devices/models.ts';
 import type { DeviceRegistry } from '../connected-devices/registry.ts';
 import { CLOSE_MS, type Door, openDoor } from '../device-gate/door.ts';
 import type { GateParts } from '../device-gate/gate.ts';
-import { pagesIn } from './pages.ts';
+import { pagesIn, requireFolder } from './pages.ts';
 
 const ENDS = 'you disconnect it or turn remote access off';
 
@@ -70,7 +70,9 @@ export class HomeNetworkSite {
     const host = await this.#homeAddress();
     const previous = this.#listening;
     if (previous?.host === host) return;
-    const door = await listenOn(host, kept, this.#parts.network.usualPort);
+    const { builtSite, usualPort } = this.#parts.network;
+    if (builtSite !== null) requireFolder(builtSite);
+    const door = await listenOn(host, kept, usualPort);
     try {
       save({ host, port: door.port });
     } catch (error) {
