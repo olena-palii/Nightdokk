@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { timeOf } from '../core/time.ts';
+import { LimitWorld } from '../test/limitWorld.ts';
+import { RecoveryWorld } from '../test/recoveryWorld.ts';
+import { ID } from '../test/samples.ts';
 import { NodeLoop } from './nodeLoop.ts';
 
 const SECOND = 1000;
@@ -154,4 +157,75 @@ it.each(['sessions', 'database', ...WITH_PODMAN.slice(0, 3), 'unneeded'])('no jo
   during.set(name, () => stopping.abort());
   await loop.runDue(stopping.signal);
   expect(began.at(-1)).toBe(name);
+});
+
+function aLoopWithSessions(world = new LimitWorld()) {
+  const { inner } = world;
+  const { podman, clock, log, cleanup } = inner.world;
+  const { watch, fetches } = new RecoveryWorld(inner);
+  const loop = new NodeLoop({
+    nodeId: ID,
+    nodes: watch,
+    scheduler: world.scheduler,
+    retention: { run: () => Promise.resolve({ isComplete: true }) },
+    fetches,
+    moveRuns: () => Promise.resolve(),
+    localChecks: { tick: () => Promise.resolve() },
+    waitingActions: inner.waitingActions,
+    cleanup,
+    clock,
+    log,
+  });
+  const round = (): Promise<void> => loop.runDue(new AbortController().signal);
+  const pass = async (milliseconds: number, each: number): Promise<void> => {
+    for (let passed = 0; passed < milliseconds; passed += each) {
+      world.pass(each);
+      await round();
+    }
+  };
+  return { world, podman, round, pass };
+}
+
+it.each([2, 18, 45])('an outage of %i minutes does not count as silence', async (outage) => {
+  const { world, podman, pass } = aLoopWithSessions();
+  await world.start();
+  await pass(MINUTE, 30 * SECOND);
+  podman.isAvailable = false;
+  await pass(outage * MINUTE, 30 * SECOND);
+  podman.isAvailable = true;
+  await pass(19 * MINUTE, 30 * SECOND);
+  expect(world.session.state).toBe('running');
+  await pass(2 * MINUTE, 30 * SECOND);
+  expect(world.session.state).toBe('failed');
+});
+
+it('a cancel that did not work is tried again at every look, also by the next server, until the agent is stopped', async () => {
+  const { world, podman, round } = aLoopWithSessions();
+  const { inner } = world;
+  await world.start();
+  const ofAgent = (): boolean => podman.running(world.session.id).length > 0;
+  podman.isAvailable = false;
+  inner.requests.cancel(world.session.id);
+  await inner.runJobs();
+  await round();
+  expect(world.session).toMatchObject({ state: 'running', cancelling: true });
+
+  world.restart();
+  const next = aLoopWithSessions(world);
+  const stop = vi.spyOn(inner.world.stops, 'carryOut');
+  const tries = async (): Promise<number> => {
+    await next.pass(10 * SECOND, SECOND);
+    await inner.runJobs();
+    return stop.mock.calls.length;
+  };
+  expect(await tries()).toBe(0);
+  podman.isAvailable = true;
+  stop.mockRejectedValue(new Error('the stop failed'));
+  const first = await tries();
+  expect(first).toBeGreaterThan(0);
+  expect(await tries()).toBe(first + 1);
+  expect([world.session.state, ofAgent()]).toEqual(['running', true]);
+  stop.mockRestore();
+  await tries();
+  expect([world.session.state, ofAgent()]).toEqual(['cancelled', false]);
 });

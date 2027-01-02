@@ -19,7 +19,11 @@ echo "$*" >> "$here/asked"
 [ -e "$here/down" ] && { echo 'Cannot connect to Podman' >&2; exit 125; }
 case "$1 $2" in
   'ps --quiet') ;;
-  'ps '*) echo '[]' ;;
+  'ps '*)
+    case "$*" in
+      *status=running*) touch "$here/measuring"; while [ -e "$here/podman" ] && [ ! -e "$here/measured" ]; do sleep 0.02; done ;;
+    esac
+    echo '[]' ;;
   'image inspect') echo source=one ;;
   'create --name') echo proxy ;;
   'create '*) echo agent ;;
@@ -143,11 +147,15 @@ export class ServerPlace {
     return existsSync(path.dirname(this.database));
   }
 
-  mark(name: 'down' | 'hangs' | 'release' | 'git-waits' | 'git-goes-on'): void {
+  mark(name: 'down' | 'hangs' | 'release' | 'git-waits' | 'git-goes-on' | 'measured'): void {
     writeFileSync(path.join(this.#programs, name), '');
   }
 
-  async untilMarked(name: 'asked' | 'preparing' | 'git-asked' | 'executor-asked'): Promise<void> {
+  unmark(name: 'down' | 'hangs'): void {
+    rmSync(path.join(this.#programs, name));
+  }
+
+  async untilMarked(name: 'asked' | 'preparing' | 'git-asked' | 'executor-asked' | 'measuring'): Promise<void> {
     while (!existsSync(path.join(this.#programs, name))) await once(this.#changes, 'change');
   }
 
