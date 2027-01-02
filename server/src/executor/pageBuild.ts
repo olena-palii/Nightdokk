@@ -50,7 +50,6 @@ async function problemOf({ npm, stopping, waitMs = WAIT_MS }: PageProgram, args:
       await killWithChildren(child);
       return ended;
     }
-    if (stopping.aborted) return STOPPING;
     return ended[0] === 0 ? null : (linesOf(strip(await errors)).at(-1) ?? 'no output');
   } catch (error) {
     if (isMissing(error)) return `${npm} is not installed`;

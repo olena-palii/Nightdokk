@@ -120,7 +120,7 @@ it('a silent command does not hold the request, and may still begin', async () =
 it('a state that does not come is given up, and its command is ended', async () => {
   const folder = temporaryFolder();
   const pid = path.join(folder, 'pid');
-  const command = shellCommand(folder, `echo $$ > '${pid}'; exec sleep 60`, 3000);
+  const command = shellCommand(folder, `trap '' TERM; echo $$ > '${pid}'; exec sleep 60`, 3000);
 
   await expect(command.status()).rejects.toThrow('The state of the update cannot be read: no answer in 3 seconds');
 

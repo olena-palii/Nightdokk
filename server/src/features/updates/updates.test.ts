@@ -118,7 +118,7 @@ it('no fetch starts after a stop', async () => {
     asked.resolve(undefined);
     return answer.promise;
   });
-  const { updates } = await updatesOf(code);
+  const { updates, clock } = await updatesOf(code);
   const running = updates.run(new AbortController().signal);
   await asked.promise;
 
@@ -127,6 +127,7 @@ it('no fetch starts after a stop', async () => {
   await running;
 
   expect(code.fetchMain).not.toHaveBeenCalled();
+  clock.passedMs += 30 * MINUTE_MS;
   await updates.run(new AbortController().signal);
   expect(code.hasRemote).toHaveBeenCalledOnce();
 });
@@ -297,6 +298,14 @@ it('nothing is promised where every update restarts Nightdokk', async () => {
   const { updates } = await updatesOf(code, { startScripts: {} });
   await updates.checkIfDue();
   expect(updates.status()).toMatchObject({ brings: ['page'], keeps_running: false });
+});
+
+it('a version with commits of its own brings nothing, also when only its page differs', async () => {
+  const { code } = pretendCode();
+  code.compareWithMain.mockResolvedValue({ ahead: 1, behind: 0, missing: [], changed_files: ['frontend/page.tsx'] });
+  const { updates } = await updatesOf(code, { startScripts: null, pageVersion: () => null });
+  await updates.checkIfDue();
+  expect(updates.status()).toMatchObject({ state: 'diverged', brings: [], keeps_running: false });
 });
 
 it('older scripts of npm start do not change what the update command will do', async () => {
