@@ -36,7 +36,7 @@ Internal commands for running the mock UI server, individual services, linters, 
 | `npm run check:format` | Check the format of `scripts/` and the root JS and JSON files; `check:frontend` checks `frontend/`, `check:server` checks `server/` and `check:backend` checks Python |
 | `npm run check:frontend` | Run the Prettier check, the TypeScript typecheck, ESLint, knip (dead code, and code that only the gallery uses), dpdm (circular imports), Vitest, and Vite build |
 | `npm run check:server` / `npm run test:server` | Check [the TypeScript server](#the-typescript-server): format, types, ESLint, knip and dpdm / run its tests |
-| `npm run trial:executor` | Load the real executor and real Podman with pretend agents; see [trials](#trials-with-real-podman) |
+| `npm run trial:executor` / `npm run trial:server` | Load the executor alone / the whole TypeScript server with pretend agents in real Podman; see [trials](#trials-with-real-podman) |
 | `npm run check:features` | Check that every feature has its own small folder and that folders do not depend on each other in circles |
 | `npm run test:layout` | Run fast frontend-only Playwright layout & navigation regression tests against a build of the prototype; CI runs it [in four parts](#ci) |
 | `npm run architecture` | Start a live viewer for the architecture diagrams |
@@ -305,6 +305,9 @@ cd server && PROPERTY_PROFILE=deep npx vitest run src/app/sessionRules src/app/s
 A trial loads the real parts with pretend agents, looks for mistakes that fast tests cannot show, and says in plain words what it found and how long the requests took. It takes some minutes, so neither `npm run check` nor CI runs it. It needs the [session image](#session-image), but no sign-in and no internet.
 
 - `npm run trial:executor` loads the executor alone. It starts agents, cancels them while they work and while they start, kills and freezes the executor, and checks that every line arrived and that nothing is left.
+- `npm run trial:server` loads the whole server, without GitHub and without access from other devices. It cancels sessions in the middle of their start, kills the server while agents work and while it ends three agents, and stops it while agents work and while Podman hangs. Meanwhile it asks for pages all the time and measures how long they take.
+
+The server accepts only sessions of real AI programs, and the executor gives those the volume with your sign-in. So the trial takes the provider out of every order, and its own `podman` on the `PATH` refuses a command that names such a volume. The same program lets Podman hang for the trial alone.
 
 `-- --agents 20` changes the number of agents from 10. Starting a container costs Podman more memory the more containers run: 20 agents use up a Podman machine with 4 GB. A trial stops itself when less than 1,000 MB are free. It removes only what carries the label of its own data folder, also after Ctrl-C, and the next start removes what a killed trial left.
 
