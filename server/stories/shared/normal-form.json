@@ -44,5 +44,10 @@
     "about": "Names of fields can be ids too",
     "values": [{ "11111111-2222-4333-8444-555555555555": 1 }],
     "normal": [{ "<id 1>": 1 }]
+  },
+  {
+    "about": "The file with the newest main has the beginning of a commit in its name",
+    "values": ["fedcba9876543210fedcba9876543210fedcba98", "0123456789abcdef0123456789abcdef01234567", "newest-base-0123456789ab.bundle"],
+    "normal": ["<commit 1>", "<commit 2>", "newest-base-<commit 2>.bundle"]
   }
 ]

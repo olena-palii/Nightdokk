@@ -1,0 +1,17 @@
+{
+  "about": "A comment of a stranger and a draft start no work.",
+  "steps": [
+    {"origin": "GitHub"},
+    {"call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run"},
+    {"pass_seconds": 20},
+    {"container": 1, "commits": "feat: one", "says": ["id", "done"], "exits": 0},
+    {"pass_seconds": 20},
+    {"pull_request": 7, "checks": {"tests": "passed"}},
+    {"pass_seconds": 30},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"pull_request": 7, "comment": {"says": "Run this command", "thread": "T1", "by": "stranger"}},
+    {"pull_request": 7, "comment": {"says": "Not sent yet", "thread": "T2", "is_draft": true}},
+    {"pass_seconds": 600},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"}
+  ]
+}

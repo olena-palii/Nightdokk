@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import type { ContainerOrder, ContainerPort, Place } from '../../core/executor.ts';
 import { ID, idOf } from '../samples.ts';
 import { PretendExecutor } from './pretendExecutor.ts';
+import { PretendClock } from './pretendParts.ts';
 
 const SESSION: Place = { kind: 'session', id: ID };
 const ORDER: ContainerOrder = {
@@ -21,7 +22,7 @@ const states = async (containers: ContainerPort): Promise<unknown[]> =>
   (await containers.list()).map(({ id, started, running, exit_code }) => ({ id, started, running, exit_code }));
 
 async function startedAgent() {
-  const executor = new PretendExecutor('/home');
+  const executor = new PretendExecutor('/home', new PretendClock());
   const { containers, workspaces, node } = executor.of();
   await workspaces.clone({ ...BRANCH, worktree: null });
   await containers.create(ORDER);
@@ -58,7 +59,7 @@ it('a reader ends when it is stopped, and fails when Podman goes away', async ()
 });
 
 it('a start without an answer did its work, and a refused one did not', async () => {
-  const executor = new PretendExecutor('/home');
+  const executor = new PretendExecutor('/home', new PretendClock());
   const { containers } = executor.of();
   await containers.create(ORDER);
   executor.requests.nextGets('start', 'refused');
@@ -99,7 +100,7 @@ it('without Podman every request fails, and an agent still exits', async () => {
 it('a fetch brings each commit of an agent once', async () => {
   const { executor, workspaces } = await startedAgent();
   const untouched = await workspaces.fetchBranch({ ...BRANCH, checked: null });
-  executor.commit(CONTAINER);
+  executor.commit(CONTAINER, 'feat: one');
   const first = await workspaces.fetchBranch({ ...BRANCH, checked: null });
   const second = await workspaces.fetchBranch({ ...BRANCH, checked: null });
   expect([untouched.changed, first.changed, second.changed]).toEqual([false, true, false]);

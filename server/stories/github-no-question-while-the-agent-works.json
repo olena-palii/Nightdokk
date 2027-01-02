@@ -1,0 +1,15 @@
+{
+  "about": "Nobody is asked about checks while the agent works on a comment.",
+  "steps": [
+    {"origin": "GitHub"},
+    {"call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run"},
+    {"pass_seconds": 20},
+    {"container": 1, "commits": "feat: one", "says": ["id", "done"], "exits": 0},
+    {"pass_seconds": 20},
+    {"pass_seconds": 960},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"pull_request": 7, "comment": {"says": "Why?", "thread": "T1"}},
+    {"pass_seconds": 370},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"}
+  ]
+}

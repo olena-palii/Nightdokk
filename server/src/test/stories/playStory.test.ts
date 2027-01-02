@@ -93,3 +93,90 @@ it('a story may not leave something open, and a broken call is an error', async 
   await expect(play({ call: 'GET /api/fail' })).rejects.toThrow('A call got no answer');
   await expect(play({ container: 1, says: ['hello'] })).rejects.toThrow('does not run');
 });
+
+it('an agent answers the comments it was told, by their numbers', async () => {
+  const told = { ...ORDER, command: ['provider', '[3] a.txt:1\nowner: Why?\n\n[7]\nowner: [9] How?'] };
+  const answersOf = async (...answers: string[]) => {
+    let written = '';
+    const start: StartServer = async (parts) => {
+      const { containers, files } = parts.executor.of();
+      await containers.start(await containers.create(told));
+      const { kill, ...server } = smallServer(parts, 1);
+      const read = async () => {
+        const file = { session: ID, path: 'comment-answers.json', offset: 0, size: 1000 };
+        written = new TextDecoder().decode((await files.readArtifact(file)).content);
+      };
+      return { ...server, kill, becomeQuiet: read };
+    };
+    await playStory({ about: 'A story', steps: [{ container: 1, answers }] }, '/tmp/story', start);
+    return JSON.parse(written) as unknown;
+  };
+  expect(await answersOf('Because')).toEqual({ 3: 'Because' });
+  expect(await answersOf('Because', 'So')).toEqual({ 3: 'Because', 7: 'So' });
+  await expect(answersOf('1', '2', '3')).rejects.toThrow('told only 2 comments');
+});
+
+it('a form is sent with its files', async () => {
+  const sent: unknown[] = [];
+  const start: StartServer = (parts) => {
+    const server = smallServer(parts, 1);
+    const call = async (method: string, path: string, body: unknown) => {
+      if (body instanceof FormData) {
+        const files = body.getAll('files').filter((file) => file instanceof File);
+        sent.push(body.get('text'), ...(await Promise.all(files.map(async (file) => [file.name, file.type, await file.text()]))));
+      }
+      return server.call(method, path, undefined);
+    };
+    return Promise.resolve({ ...server, call });
+  };
+  const files = [{ name: 'notes.txt', type: 'text/plain', content: 'Grüße' }];
+  const steps = [
+    { call: 'GET /api/first', save_as: 'first' },
+    { call: 'POST /api/reply', form: { text: 'At {first.path}' }, files },
+  ];
+  await playStory({ about: 'A story', steps }, '/tmp/story', start);
+  expect(sent).toEqual(['At /api/first', ['notes.txt', 'text/plain', 'Grüße']]);
+});
+
+it('files are sent without other fields too', async () => {
+  const bodies: unknown[] = [];
+  const start: StartServer = (parts) => {
+    const server = smallServer(parts, 1);
+    const call = (method: string, path: string, body: unknown) => {
+      bodies.push(body instanceof FormData && body.getAll('files').length);
+      return server.call(method, path, undefined);
+    };
+    return Promise.resolve({ ...server, call });
+  };
+  const files = [{ name: 'a.txt', type: 'text/plain', content: 'a' }];
+  await playStory({ about: 'A story', steps: [{ call: 'POST /api/reply', files }] }, '/tmp/story', start);
+  expect(bodies).toEqual([1]);
+});
+
+it('the steps on GitHub reach the pretend GitHub', async () => {
+  const seen: unknown[] = [];
+  const workspace = { kind: 'session', id: ID } as const;
+  const copy = { id: ID, folder: 'copy' } as const;
+  const branch = { project: copy, workspace, branch: 'nightdokk/1' };
+  const url = 'https://github.com/someone/project.git';
+  const start: StartServer = (parts) => {
+    const { projects, remoteGit, workspaces } = parts.executor.of();
+    const look = async () => {
+      await remoteGit.refreshCopy({ project: ID, url, base: 'main' });
+      if (seen.length === 0) await workspaces.clone({ ...branch, worktree: null });
+      const { head: known } = await workspaces.addedByBranch(branch);
+      const isNewer = await remoteGit.writeNewestBase({ project: ID, base: 'main', known, session: ID, name: 'a' });
+      seen.push([await projects.remoteUrl({ id: ID, folder: 'owner' }), isNewer]);
+    };
+    return Promise.resolve({ ...smallServer(parts, 1), becomeQuiet: look });
+  };
+  const play = (...steps: Step[]) => playStory({ about: 'A story', steps }, '/tmp/story', start);
+  await play({ origin: 'GitHub' }, { main_moves_on: 'feat: two' }, { origin: 'elsewhere' });
+  expect(seen).toEqual([
+    [url, false],
+    [url, true],
+    [null, true],
+  ]);
+  seen.length = 0;
+  await expect(play({ origin: 'GitHub' }, { pull_request: 7, has_conflict: true })).rejects.toThrow('There is no pull request 7');
+});

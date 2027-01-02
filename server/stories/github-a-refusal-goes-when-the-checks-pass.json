@@ -1,0 +1,23 @@
+{
+  "about": "A refused approval goes away when the checks pass by themselves.",
+  "steps": [
+    {"origin": "GitHub"},
+    {"call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run"},
+    {"pass_seconds": 20},
+    {"container": 1, "commits": "feat: one", "says": ["id", "done"], "exits": 0},
+    {"pass_seconds": 20},
+    {"pull_request": 7, "checks": {"tests": "passed"}},
+    {"pass_seconds": 30},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"pull_request": 7, "checks": {"tests": "broken"}},
+    {"pass_seconds": 360},
+    {"pass_seconds": 360},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"call": "POST /api/runs/{run.id}/merge", "body": {"commit": "{shown.pull_request.commit}"}},
+    {"pass_seconds": 20},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"pull_request": 7, "checks": {"tests": "passed"}},
+    {"pass_seconds": 370},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"}
+  ]
+}

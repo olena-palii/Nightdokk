@@ -1,0 +1,17 @@
+{
+  "about": "A conflict goes back to the agent at once, together with the newest main.",
+  "steps": [
+    {"origin": "GitHub"},
+    {"call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run"},
+    {"pass_seconds": 20},
+    {"container": 1, "commits": "feat: one", "says": ["id", "done"], "exits": 0},
+    {"pass_seconds": 20},
+    {"main_moves_on": "feat: main moved on"},
+    {"pull_request": 7, "has_conflict": true},
+    {"pass_seconds": 40},
+    {"container": 2, "commits": "fix: take in main", "says": ["id", "done"], "exits": 0},
+    {"pull_request": 7, "has_conflict": false},
+    {"pass_seconds": 20},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"}
+  ]
+}

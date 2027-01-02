@@ -21,7 +21,9 @@ from nightdokk.app.session_host import SessionStorage
 from nightdokk.app.sessions import SessionService
 from nightdokk.core.flags import FeatureFlags
 from story_answers import Json, events_of
+from story_github import StoryGitHub
 from story_podman import StoryGit, StoryPodman
+from story_requests import StoryRequests
 from story_turns import StoryLock, StoryTurns, spawned_by
 from support import GIT
 from turns import TurnCondition
@@ -38,6 +40,15 @@ LOCKS = (
 class Answer:
     status: int
     body: Json
+
+
+@dataclass(frozen=True)
+class Asked:
+    method: str
+    path: str
+    body: Json
+    form: dict[str, str] | None
+    files: list[tuple[str, tuple[str, bytes, str]]] | None
 
 
 def _body_of(response: httpx.Response) -> Json:
@@ -75,7 +86,9 @@ class StoryWorld:
         self._create_home()
         self.clock = FakeClock()
         self.turns = StoryTurns(self.clock)
-        self.podman = StoryPodman(self.turns)
+        self.requests = StoryRequests(self.turns)
+        self.podman = StoryPodman(self.requests)
+        self.github = StoryGitHub(folder, self.home.resolve(), self.requests, self.clock.now)
         self._server = self._start()
 
     def _keep_this_computer_out(self) -> None:
@@ -111,10 +124,11 @@ class StoryWorld:
             return work(*args, **options)
 
         spawn = spawned_by(turns)
+        story_git = partial(StoryGit, podman=self.podman, home=self.home)
         self._patch.setattr("fastapi.routing.run_in_threadpool", at_once)
         self._patch.setattr(bootstrap, "lifespan_of", lifespan_of)
         self._patch.setattr(bootstrap, "in_thread", spawn)
-        self._patch.setattr(bootstrap, "GitVcsAdapter", partial(StoryGit, podman=self.podman))
+        self._patch.setattr(bootstrap, "GitVcsAdapter", story_git)
         self._patch.setattr("nightdokk.app.session_turns.Condition", lambda: TurnCondition(turns))
         for name in LOCKS:
             self._patch.setattr(name, lambda: StoryLock(turns))
@@ -132,6 +146,7 @@ class StoryWorld:
                 image="story-image",
                 clock=self.clock,
                 home=self.home,
+                remotes=self.github.remotes(),
             ),
         )
         ((database, service, jobs, beside),) = built
@@ -145,24 +160,26 @@ class StoryWorld:
     def restart(self) -> None:
         self.close()
         self.turns = StoryTurns(self.clock)
-        self.podman.turns = self.turns
+        self.requests.turns = self.turns
         self._server = self._start()
 
     def close(self) -> None:
         self.turns.end()
         self._server.database.close()
 
-    def call(self, method: str, path: str, body: Json, answered: Callable[[Answer], None]) -> None:
+    def call(self, asked: Asked, answered: Callable[[Answer], None]) -> None:
         async def ask() -> httpx.Response:
             transport = httpx.ASGITransport(app=self._server.app, raise_app_exceptions=False)
             async with httpx.AsyncClient(transport=transport, base_url="http://story") as client:
-                return await client.request(method, path, json=body)
+                return await client.request(
+                    asked.method, asked.path, json=asked.body, data=asked.form, files=asked.files
+                )
 
         def work() -> None:
             response = asyncio.run(ask())
             answered(Answer(response.status_code, _body_of(response)))
 
-        self.turns.add(f"{method} {path}", work)
+        self.turns.add(f"{asked.method} {asked.path}", work)
 
     def work_in_background(self) -> None:
         self._once("background", self._server.jobs.run_due)
