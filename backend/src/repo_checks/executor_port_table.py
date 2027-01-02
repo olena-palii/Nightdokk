@@ -220,7 +220,6 @@ TABLE = Table(
     structures={
         (ContainerInfo, ContainerState): Differs(
             renamed={"session_id": "session"},
-            added={"attempt": "It finds the container again after a lost answer"},
         ),
         (ContainerReading, LoadReading): Differs(
             renamed={

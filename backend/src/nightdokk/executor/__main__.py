@@ -9,13 +9,18 @@ from io import BufferedReader
 from pathlib import Path
 from types import FrameType
 from typing import Any
-from uuid import UUID
+from uuid import NAMESPACE_URL, UUID, uuid5
 
+from nightdokk.adapters.env import podman_limits
+from nightdokk.adapters.podman import LocalPodmanNode, PodmanLimits
+from nightdokk.adapters.podman_stats import PodmanContainerLoad
 from nightdokk.executor.channel import BadMessageError, Call, Channel, Handler, ServerGoneError
+from nightdokk.executor.container_answers import ContainerAnswers
 from nightdokk.executor.file_answers import file_handlers
 from nightdokk.executor.folders import DataFolder, ProjectFolders
 from nightdokk.executor.git_answers import GitAnswers
 from nightdokk.executor.messages import ECHO, Echo, LineCount
+from nightdokk.executor.node_answers import NodeAnswers
 from nightdokk.executor.running_work import RunningWork, lead_own_group
 
 
@@ -49,6 +54,24 @@ def _wait_for_server(lines: BufferedReader, seconds: float) -> None:
     raise ServerGoneError
 
 
+def _podman_limits(min_free_bytes: int) -> PodmanLimits:
+    try:
+        return podman_limits(min_free_bytes)
+    except ValueError as exc:
+        sys.exit(f"The executor stops: {exc}")
+
+
+def _podman_handlers(
+    node_id: UUID, data: DataFolder, limits: PodmanLimits
+) -> tuple[Handler[Any, Any], ...]:
+    podman = Path(shutil.which("podman") or "podman")
+    instance = uuid5(NAMESPACE_URL, data.root.as_uri())
+    node = LocalPodmanNode(podman, instance, limits=limits)
+    load = PodmanContainerLoad(podman, instance, limits)
+    containers = ContainerAnswers(node_id, node, load, data)
+    return (*containers.handlers, *NodeAnswers(node, data).handlers)
+
+
 def _handlers(data: DataFolder) -> tuple[Handler[Any, Any], ...]:
     git = shutil.which("git")
     if git is None:
@@ -65,10 +88,12 @@ def main() -> None:
     parser.add_argument("--node", type=UUID, required=True)
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--finish-seconds", type=float, default=10)
+    parser.add_argument("--min-free-bytes", type=int, default=PodmanLimits().min_free_bytes)
     arguments = parser.parse_args()
     node: UUID = arguments.node
     data = DataFolder(arguments.data.resolve())
-    handlers = _handlers(data)
+    limits = _podman_limits(arguments.min_free_bytes)
+    handlers = (*_handlers(data), *_podman_handlers(node, data, limits))
     for number in (signal.SIGINT, signal.SIGHUP, signal.SIGTERM):
         signal.signal(number, _until_stdin_closes)
     requests, answers = _take_over_streams()

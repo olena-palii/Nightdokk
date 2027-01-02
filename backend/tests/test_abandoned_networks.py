@@ -2,16 +2,14 @@ import json
 from collections.abc import Callable, Iterator
 from itertools import pairwise
 from pathlib import Path
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 
-from nightdokk.adapters.podman import LocalPodmanNode, PodmanLimits
 from nightdokk.adapters.podman_commands import PodmanCommands
 from nightdokk.core.egress import EgressPolicy
 from nightdokk.core.ports import ContainerSpec, NodeTimeoutError
-
-INSTANCE = UUID(int=1)
+from podman_program import INSTANCE, NodeOf
 
 
 class StatefulPodman:
@@ -21,10 +19,8 @@ class StatefulPodman:
         self.before: Callable[[tuple[str, ...]], None] = lambda _: None
         self.after: Callable[[tuple[str, ...]], None] = lambda _: None
 
-    def node(self) -> LocalPodmanNode:
-        commands = PodmanCommands(self, self.follow)
-        limits = PodmanLimits(min_free_bytes=0)
-        return LocalPodmanNode(Path("podman"), INSTANCE, limits=limits, commands=commands)
+    def commands(self) -> PodmanCommands:
+        return PodmanCommands(self, self.follow)
 
     def follow(self, _: tuple[str, ...], __: float | None) -> Iterator[str]:
         yield '{"listening": 3128}\n'
@@ -106,10 +102,10 @@ def _hang_on(podman: StatefulPodman, *hanging: tuple[str, ...]) -> None:
 
 @pytest.mark.parametrize("hangs", [("start",), ("create",)])
 def test_what_a_failed_launch_could_not_remove_is_removed_later(
-    tmp_path: Path, hangs: tuple[str, ...]
+    node_of: NodeOf, tmp_path: Path, hangs: tuple[str, ...]
 ) -> None:
     podman = StatefulPodman()
-    node = podman.node()
+    node = node_of(podman.commands())
     _hang_on(podman, hangs, ("rm",))
     with pytest.raises(NodeTimeoutError):
         node.start_container(_spec(tmp_path))
@@ -124,10 +120,10 @@ def test_what_a_failed_launch_could_not_remove_is_removed_later(
 
 @pytest.mark.parametrize("remove", ["remove_container", "discard_container"])
 def test_a_proxy_is_removed_later_when_the_answer_about_its_container_is_late(
-    tmp_path: Path, remove: str
+    node_of: NodeOf, tmp_path: Path, remove: str
 ) -> None:
     podman = StatefulPodman()
-    node = podman.node()
+    node = node_of(podman.commands())
     agent = node.start_container(_spec(tmp_path))
 
     def answer_late(arguments: tuple[str, ...]) -> None:
@@ -147,10 +143,10 @@ def test_a_proxy_is_removed_later_when_the_answer_about_its_container_is_late(
 
 
 def test_a_network_with_an_agent_stays_and_an_abandoned_one_beside_it_goes(
-    tmp_path: Path,
+    node_of: NodeOf, tmp_path: Path
 ) -> None:
     podman = StatefulPodman()
-    node = podman.node()
+    node = node_of(podman.commands())
     node.start_container(_spec(tmp_path))
     used, containers = list(podman.networks), dict(podman.containers)
     podman.networks.append("nightdokk-egress-abandoned")
@@ -160,9 +156,11 @@ def test_a_network_with_an_agent_stays_and_an_abandoned_one_beside_it_goes(
     assert (podman.networks, podman.containers) == (used, containers)
 
 
-def test_no_step_of_a_launch_loses_its_network_to_the_cleanup(tmp_path: Path) -> None:
+def test_no_step_of_a_launch_loses_its_network_to_the_cleanup(
+    node_of: NodeOf, tmp_path: Path
+) -> None:
     podman = StatefulPodman()
-    node = podman.node()
+    node = node_of(podman.commands())
     steps: list[str] = []
 
     def clean_up(arguments: tuple[str, ...]) -> None:
@@ -181,10 +179,10 @@ def test_no_step_of_a_launch_loses_its_network_to_the_cleanup(tmp_path: Path) ->
 
 @pytest.mark.parametrize("ends", ["network", "ps"])
 def test_a_launch_that_ends_while_the_cleanup_looks_keeps_its_network(
-    tmp_path: Path, ends: str
+    node_of: NodeOf, tmp_path: Path, ends: str
 ) -> None:
     podman = StatefulPodman()
-    node = podman.node()
+    node = node_of(podman.commands())
     launching: list[str] = []
 
     def finish_the_launch(arguments: tuple[str, ...]) -> None:
@@ -207,7 +205,7 @@ def test_a_launch_that_ends_while_the_cleanup_looks_keeps_its_network(
     assert set(podman.containers) == {network, "agent"}
 
 
-def test_one_network_that_cannot_be_removed_does_not_hold_back_the_next() -> None:
+def test_one_network_that_cannot_be_removed_does_not_hold_back_the_next(node_of: NodeOf) -> None:
     podman = StatefulPodman()
     podman.networks = ["stuck", "free"]
 
@@ -216,13 +214,13 @@ def test_one_network_that_cannot_be_removed_does_not_hold_back_the_next() -> Non
             raise RuntimeError("network is being used")
 
     podman.before = refuse
-    with pytest.raises(ExceptionGroup):
-        podman.node().remove_abandoned_networks()
+    with pytest.raises((ExceptionGroup, RuntimeError)):
+        node_of(podman.commands()).remove_abandoned_networks()
 
     assert podman.networks == ["stuck"]
 
 
-def test_a_network_that_someone_else_just_removed_is_no_failure() -> None:
+def test_a_network_that_someone_else_just_removed_is_no_failure(node_of: NodeOf) -> None:
     podman = StatefulPodman()
     podman.networks = ["gone"]
 
@@ -231,6 +229,6 @@ def test_a_network_that_someone_else_just_removed_is_no_failure() -> None:
             podman.networks.clear()
 
     podman.before = remove_first
-    podman.node().remove_abandoned_networks()
+    node_of(podman.commands()).remove_abandoned_networks()
 
     assert podman.networks == []

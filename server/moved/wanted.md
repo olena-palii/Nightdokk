@@ -53,6 +53,10 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A failed look at the free space** holds the queue as `disk_unchecked`, whatever the reason was. Python holds it only for an `OSError`, and the message does not say which kind it was.
 - **`create` and `start` are two calls.** A function that decides in between, such as `may_start`, cannot be sent to another process.
 - **A start whose answer is lost** is not sent again. The server looks at the container. If it has started, the server keeps it and the run goes on. If not, it removes the container first and only then creates another one. Python discards the container and the run fails. The story is `lost-answer-to-a-start.json`.
+- **A failed `create` removes everything again, and a failed `start` removes nothing.** The server looks at the container first, because Podman can report a failure and start the agent all the same. Python removes the container after both.
+- **A call to Podman that fails while Podman does not respond** fails with "Podman is not responding". Python tells the error of the command. The kind of the error has to say whether the container can still be looked at.
+- **The containers belong to the data folder**, because their instance id is made from its path. Python makes it from the path of the database, so neither server sees the containers of the other.
+- **Without Podman on `PATH`** the executor starts, and the node counts as not responding. Python refuses to start.
 - **The lines of a log come after an offset.** The executor keeps no position, so a new connection can go on.
 - **The saved log is written before the transaction**, not inside it, because a flush blocks Node for too long.
 - **The saved log is in `data/server/logs/<session>/`**, and the logs of checks are `data/server/check-logs/<run>/<commit>.log`. Both belong to the server. An agent can no longer change its own log.

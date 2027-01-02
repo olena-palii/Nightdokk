@@ -53,6 +53,14 @@ class DataFolder:
         owners = self.sessions if place.kind == "session" else self.sessions / "checks"
         return owners / str(place.id) / "workspace"
 
+    def artifacts_of(self, place: Place) -> Path:
+        if place.kind == "session":
+            return self.artifacts / str(place.id)
+        return self.sessions / "checks" / str(place.id) / "artifacts"
+
+    def sign_in_mark(self, provider: str) -> Path:
+        return self.root / "sign-ins" / provider
+
     def project_copy(self, project: UUID) -> Path:
         return self.root / "projects" / str(project)
 
