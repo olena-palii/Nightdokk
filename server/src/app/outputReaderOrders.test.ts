@@ -83,8 +83,10 @@ async function tell(play: Play, world: SessionWorld, names: readonly ActName[], 
   world.podman.pause = (label, arrives) => play.pause(label, arrives);
   const acts = names.map((name): [string, () => Promise<void>] => [name, calm(() => ACTS[name](reading, log))]);
   const actions = { reader: () => reading.follow('c1'), ...Object.fromEntries(acts) };
+  const cancelling = new Set<string>();
   const check = (): void => {
     const session = world.stored();
+    if (session.cancelling) cancelling.add(session.id);
     const isOver = session.state !== 'running' || session.ending;
     if (!isOver) expect(log.lines.length, 'the database is past the log').toBeGreaterThanOrEqual(session.stream_line_offset);
     if (log.linesWhenCompressed !== null) expect(log.lines.length, 'a line is written after the compressing').toBe(log.linesWhenCompressed);
@@ -102,7 +104,7 @@ async function tell(play: Play, world: SessionWorld, names: readonly ActName[], 
   expect(calls).toBeLessThanOrEqual(written);
   if (session.stop?.kind === 'stalled') expect(calls, 'a stall check overlooks a line').toBe(written);
   if (session.state === 'waiting_input') expect(log.lines).toEqual(reading.lines);
-  if (names.includes('cancel')) expect(session.state, 'a cancel is lost').toBe('cancelled');
+  if (cancelling.size > 0) expect(session.state, 'a cancel is lost').toBe('cancelled');
   if (session.stop?.kind === 'stalled')
     expect(session, 'a working agent is stopped').toMatchObject({ state: 'failed', open_tool_calls: 0 });
   expect(reading.waits, 'the reader failed').toEqual([]);
@@ -114,6 +116,9 @@ async function tell(play: Play, world: SessionWorld, names: readonly ActName[], 
 
 const SETS: [ActName[], string[], string[]][] = [
   [['cancel'], ['id', 'tool', 'wait'], ['cancelled']],
+  [['cancel'], ['id', 'quota'], ['cancelled']],
+  [['cancel'], ['id', 'done'], ['cancelled', 'completed']],
+  [['cancel'], ['id'], ['cancelled', 'failed']],
   [['archive'], ['id', 'tool', 'wait'], ['archived']],
   [['stall'], ['id', 'tool', 'tool done', 'wait'], ['failed', 'waiting_input']],
   [['next container'], ['id', 'wait'], ['running', 'waiting_input']],
