@@ -28,7 +28,7 @@ export function SessionChat({ session }: { session: ListedSession }) {
   const { log } = useSessionLogStore();
   const { answer } = useSessionsStore();
   const follow = useFollowLatest(log.length);
-  const author = session.step ? 'Agent' : 'Session agent';
+  const author = session.step ? 'Run agent' : 'Session agent';
   const question = takesAnswer(session) ? session.question : null;
   const { refusal, watch } = useRefusal(session.id);
   const refused = refusal && refusal.about !== (question && questionPlace(question)) ? refusal.text : null;

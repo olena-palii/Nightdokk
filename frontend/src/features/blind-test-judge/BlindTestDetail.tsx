@@ -45,7 +45,7 @@ function RunningProgress({ test, onComplete }: { test: BlindTest; onComplete?: (
         ))}
       </Panel>
       <p className="text-style-caption">
-        To inspect the {test.variants.length * test.totalRounds} runs live, enable Blind tests under Agents → Sources.
+        To inspect the {test.variants.length * test.totalRounds} runs live, choose Blind tests on Sessions.
       </p>
     </Panel>
   );
