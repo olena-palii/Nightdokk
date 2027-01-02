@@ -161,6 +161,14 @@ def test_a_log_is_given_up_once_podman_writes_nothing_more(tmp_path: Path) -> No
         list(follow_within(command, 0.3, errors))
 
 
+@pytest.mark.parametrize("amount", [1, 1_000_000])
+def test_error_output_that_cannot_be_kept_is_an_error(amount: int, tmp_path: Path) -> None:
+    command = ("/bin/sh", "-c", f"head -c {amount} /dev/zero >&2; echo done")
+    (tmp_path / "errors").touch()
+    with (tmp_path / "errors").open("rb") as errors, pytest.raises(OSError, match="write"):
+        list(follow_within(command, 20, errors))
+
+
 def test_a_question_that_fails_at_the_very_end_is_no_error(tmp_path: Path) -> None:
     looks = iter((False, False))
     running = RunningContainers(str(tmp_path / "missing"), patience=0)

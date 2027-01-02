@@ -124,11 +124,9 @@ _SILENT = Talk()
 
 
 class _Patience:
-    def __init__(self, seconds: float | None, give_up: Callable[[], None], errors: Errors) -> None:
+    def __init__(self, seconds: float | None, give_up: Callable[[], None]) -> None:
         self._seconds = inf if seconds is None else seconds
         self._give_up = give_up
-        self._errors = errors
-        self._errors_seen = self._errors_written()
         self._lock = threading.Lock()
         self._is_over = False
         self._timer: threading.Timer | None = None
@@ -137,16 +135,10 @@ class _Patience:
     def renew(self) -> None:
         self._until = monotonic() + self._seconds
 
-    def _errors_written(self) -> int:
-        return 0 if isinstance(self._errors, int) else os.fstat(self._errors.fileno()).st_size
-
     def start(self) -> None:
         with self._lock:
             if self._is_over:
                 return
-            if (written := self._errors_written()) != self._errors_seen:
-                self._errors_seen = written
-                self.renew()
             left = self._until - monotonic()
             if left <= 0:
                 self._give_up()
@@ -176,6 +168,38 @@ class _Watched(RawIOBase):
         return count
 
 
+class _ErrorOutput:
+    def __init__(
+        self, process: subprocess.Popen[bytes], into: Errors, on_read: Callable[[], None]
+    ) -> None:
+        self._process = process
+        self._into = into
+        self._on_read = on_read
+        self._problem: OSError | None = None
+        self._copying = threading.Thread(target=self._copy, daemon=True)
+        self._copying.start()
+
+    def _copy(self) -> None:
+        if isinstance(self._into, int) or self._process.stderr is None:
+            return
+        pipe = self._process.stderr.fileno()
+        try:
+            while piece := os.read(pipe, LONGEST_PIECE):
+                self._on_read()
+                self._into.write(piece)
+            self._into.flush()
+        except OSError as exc:
+            self._problem = exc
+            self._process.kill()
+
+    def wait(self, seconds: float | None = None) -> None:
+        self._copying.join(seconds)
+
+    def require_kept(self) -> None:
+        if self._problem is not None:
+            raise self._problem
+
+
 def _end(process: subprocess.Popen[bytes], is_killed: bool) -> None:
     if is_killed and process.stdin is not None:
         with suppress(BrokenPipeError):
@@ -200,7 +224,7 @@ def follow_within(
         arguments,
         stdin=subprocess.PIPE if talk.typed else None,
         stdout=subprocess.PIPE,
-        stderr=errors,
+        stderr=errors if isinstance(errors, int) else subprocess.PIPE,
     ) as process:
         if not isinstance(process.stdout, BufferedIOBase):
             raise RuntimeError("podman logs started without a pipe")
@@ -213,8 +237,9 @@ def follow_within(
             stopped.set()
             process.kill()
 
-        patience = _Patience(seconds, give_up, errors)
+        patience = _Patience(seconds, give_up)
         on_read = patience.renew if talk.is_renewed_by_output else _nothing
+        error_output = _ErrorOutput(process, errors, on_read)
         output = TextIOWrapper(
             BufferedReader(_Watched(process.stdout, on_read)),
             encoding="utf-8",
@@ -226,14 +251,17 @@ def follow_within(
             if process.stdin is not None and not stopped.is_set():
                 _type(talk.typed, process.stdin)
             yield from iter(partial(output.readline, talk.longest), "")
+            error_output.wait()
             status = process.wait()
             if expired.is_set():
                 raise NodeTimeoutError
+            error_output.require_kept()
             if status and not stopped.is_set():
                 raise subprocess.CalledProcessError(status, arguments)
         finally:
             patience.cancel()
             _end(process, stopped.is_set())
+            error_output.wait(TERMINATE_SECONDS)
 
 
 _read = partial(follow_within, talk=Talk(longest=LONGEST_PIECE))
