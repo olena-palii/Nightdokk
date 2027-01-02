@@ -24,7 +24,7 @@ const MEMORY = '/proc/meminfo';
 
 async function readMemory(): Promise<string> {
   if (platform === 'linux') return await readFile(MEMORY, 'utf8');
-  return (await promisify(execFile)(onPath('podman'), ['machine', 'ssh', `cat ${MEMORY}`])).stdout;
+  return (await promisify(execFile)(onPath('podman'), ['machine', 'ssh', `cat ${MEMORY}`], { timeout: 10_000 })).stdout;
 }
 
 export async function freeMemoryMb(): Promise<number> {
@@ -44,6 +44,10 @@ export class OwnPodman {
     return podman('ps', '--all', '--filter', this.#mine, '--format', '{{.Names}} ({{.State}})');
   }
 
+  ids(): string[] {
+    return podman('ps', '--all', '--filter', this.#mine, '--quiet', '--no-trunc');
+  }
+
   containersOf(session: string): string[] {
     return podman('ps', '--filter', this.#mine, '--filter', `label=nightdokk.session_id=${session}`, '--quiet');
   }
@@ -53,6 +57,17 @@ export class OwnPodman {
   }
 
   remove(): void {
+    for (let tries = 1; ; tries += 1) {
+      try {
+        this.#removeOnce();
+        return;
+      } catch (error) {
+        if (tries === 3) throw error;
+      }
+    }
+  }
+
+  #removeOnce(): void {
     podman('rm', '--force', '--time', '0', '--filter', this.#mine);
     for (const network of this.networks()) podman('network', 'rm', '--', network);
   }

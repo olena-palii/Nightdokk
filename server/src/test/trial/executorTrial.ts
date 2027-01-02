@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, rmSync } from 'node:fs';
-import path from 'node:path';
 import process, { env, kill } from 'node:process';
 import { setTimeout as wait } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
@@ -10,18 +9,18 @@ import { startExecutor, type StartedExecutor } from '../../executor/startExecuto
 import { WatchedExecutors } from '../connections.ts';
 import { EXECUTOR_PROGRAM } from '../executorProgram.ts';
 import { type Agent, Agents } from './agents.ts';
-import { isRunning, ownFolder } from './ownFolder.ts';
-import { freeMemoryMb, OwnPodman } from './ownPodman.ts';
+import { dataIn, isRunning, ownFolder } from './ownFolder.ts';
+import { OwnPodman } from './ownPodman.ts';
 import type { Work } from './pretendAgent.ts';
 import { Report } from './report.ts';
+import { TrialEnd, within } from './trialEnd.ts';
 
 const QUIET: Work = { lines: 600, seconds: 300, size: 100, exitCode: 0 };
-const LOUD: Work = { lines: 6000, seconds: 300, size: 1000, exitCode: 3 };
+const LOUD: Work = { lines: 30_000, seconds: 300, size: 1000, exitCode: 3 };
 const STUBBORN: Work = { ...QUIET, isStubborn: true };
 const BURST: Work = { lines: 80_000, seconds: 0, size: 100, exitCode: 0 };
 const FEWEST = 5;
 const STARTING_AT_ONCE = 4;
-const LEAST_FREE_MB = 1000;
 
 function worksOf(agents: number): Work[] {
   if (!Number.isInteger(agents) || agents < FEWEST) throw new Error(`The trial needs at least ${String(FEWEST)} agents`);
@@ -36,35 +35,33 @@ const WORKS = worksOf(Number(options.agents));
 class ExecutorTrial {
   readonly #report = new Report();
   readonly #folder = ownFolder();
-  readonly #data = path.join(this.#folder, 'data');
+  readonly #data = dataIn(this.#folder, 'executor');
   readonly #podman = new OwnPodman(this.#data);
   readonly #executors = new WatchedExecutors(() => true);
   readonly #ports = this.#executors.of(EXECUTOR_PROGRAM.node);
   readonly #agents = new Agents(this.#ports, this.#data, this.#report);
   readonly #started: StartedExecutor[] = [];
   readonly #stop = new AbortController();
-  readonly #enough = new AbortController();
+  readonly #trialEnd = new TrialEnd();
   #isComplete = false;
-  #leastFree = Number.POSITIVE_INFINITY;
-  readonly #broken = Promise.withResolvers<never>();
+  #isRestarting = false;
+  #unanswered = 0;
 
   async run(): Promise<boolean> {
     const others = this.#podman.othersRunning();
-    this.#clearEarlier();
-    process.once('SIGINT', () => this.#broken.reject(new Error('You stopped it')));
+    mkdirSync(this.#data);
     const kept = this.#keep();
+    let looking: Promise<unknown> = Promise.resolve();
     try {
-      await this.#executors.connected(1);
-      const looking = this.#lookAllTheTime();
-      await Promise.race([this.#scenes(), this.#broken.promise]);
+      await this.#trialEnd.whole(within(60, 'the executor answers', this.#executors.connected(1)));
+      looking = this.#lookAllTheTime();
+      await this.#trialEnd.whole(this.#scenes());
       this.#isComplete = true;
-      this.#enough.abort();
-      await looking;
     } catch (error) {
       this.#report.check(false, '', `the trial could not go on: ${String(error)}`);
       console.error(error);
     } finally {
-      this.#enough.abort();
+      await this.#trialEnd.stopLooking(looking);
       await this.#end(kept);
     }
     const now = new Set(this.#podman.othersRunning());
@@ -72,14 +69,6 @@ class ExecutorTrial {
       `${String(others.filter((id) => now.has(id)).length)} of ${String(others.length)} containers of others are still there`,
     );
     return this.#report.end();
-  }
-
-  #clearEarlier(): void {
-    const left = [...this.#podman.containers(), ...this.#podman.networks()];
-    if (left.length > 0) this.#report.say(`An earlier trial was cut off. Removing its ${String(left.length)} containers and networks`);
-    this.#podman.remove();
-    rmSync(this.#data, { recursive: true, force: true });
-    mkdirSync(this.#data);
   }
 
   #keep(): Promise<void> {
@@ -95,11 +84,13 @@ class ExecutorTrial {
   }
 
   async #lookAllTheTime(): Promise<void> {
-    const { signal } = this.#enough;
+    const { signal } = this.#trialEnd;
     const { containers, projects } = this.#ports;
     const often = async (kind: string, pause: number, ask: () => Promise<unknown>): Promise<void> => {
       while (!signal.aborted) {
-        await this.#report.timed(kind, ask).catch(() => undefined);
+        await this.#report.timed(kind, ask).catch(() => {
+          if (!this.#isRestarting) this.#unanswered += 1;
+        });
         await wait(pause);
       }
     };
@@ -107,17 +98,8 @@ class ExecutorTrial {
       often('look at a folder', 200, () => projects.lookAt(this.#data)),
       often('list the containers', 2000, () => containers.list()),
       often('measure the load', 10_000, () => containers.load()),
-      this.#guardMemory(),
+      this.#trialEnd.guardMemory(),
     ]);
-  }
-
-  async #guardMemory(): Promise<void> {
-    while (!this.#enough.signal.aborted) {
-      const free = await freeMemoryMb();
-      this.#leastFree = Math.min(this.#leastFree, free);
-      if (free < LEAST_FREE_MB) this.#broken.reject(new Error(`only ${String(free)} MB of memory are free for containers`));
-      await wait(1000);
-    }
   }
 
   async #begin(works: readonly Work[]): Promise<Agent[]> {
@@ -136,8 +118,10 @@ class ExecutorTrial {
     await this.#checkRunning(agents, 'after the start');
     const cancels = agents.map(() => new AbortController());
     const reading = agents.map((agent, index) =>
-      this.#agents.follow(agent, AbortSignal.any([this.#enough.signal, ...(cancels[index] ? [cancels[index].signal] : [])])),
+      this.#agents.follow(agent, AbortSignal.any([this.#trialEnd.signal, ...(cancels[index] ? [cancels[index].signal] : [])])),
     );
+    const allRead = Promise.all(reading);
+    allRead.catch((error: unknown) => this.#trialEnd.break(error));
     await wait(5000);
     const cancelled = [LOUD, STUBBORN, QUIET]
       .map((work) => WORKS.indexOf(work))
@@ -148,7 +132,7 @@ class ExecutorTrial {
     await this.#killExecutor(left);
     await this.#freezeExecutor(left);
     report.say('Waiting until the agents have finished');
-    await Promise.all(reading);
+    await within(600, 'the agents have finished', allRead);
     await this.#checkFinished(left);
     for (const { container } of left) await report.timed('discard a container', () => this.#agents.containers.discard(container));
     await this.#printMuchAtOnce();
@@ -177,9 +161,9 @@ class ExecutorTrial {
     this.#report.say('One agent prints 80,000 lines at once, next to a quiet one');
     const short: Work = { ...QUIET, lines: 20, seconds: 20 };
     const agents = await this.#begin([short, BURST]);
-    const signal = AbortSignal.any([this.#enough.signal, AbortSignal.timeout(60_000)]);
+    const signal = AbortSignal.any([this.#trialEnd.signal, AbortSignal.timeout(60_000)]);
     const isOver = await Promise.all(agents.map((agent) => this.#agents.follow(agent, signal).then(() => !signal.aborted)));
-    if (this.#enough.signal.aborted) return;
+    if (this.#trialEnd.signal.aborted) return;
     const endless = isOver.filter((each) => !each).length;
     this.#report.check(endless === 0, 'the reading of both ended', `${String(endless)} readings did not end within a minute`);
     const lost = agents.filter(({ work, seen, mistakes }) => seen !== work.lines || mistakes.length > 0);
@@ -258,8 +242,11 @@ class ExecutorTrial {
     const before = this.#executors.count;
     const pid = this.#started.at(-1)?.pid;
     if (pid === undefined) throw new Error('The executor has no process');
+    this.#isRestarting = true;
     kill(pid, signal);
-    await this.#report.timed(`work again after ${what}`, () => this.#executors.connected(before + 1));
+    const again = (): Promise<void> => within(180, `work again after ${what}`, this.#executors.connected(before + 1));
+    await this.#report.timed(`work again after ${what}`, again);
+    this.#isRestarting = false;
     this.#report.check(!isRunning(pid), 'the old executor has ended', `the old executor ${String(pid)} still runs`);
   }
 
@@ -292,7 +279,9 @@ class ExecutorTrial {
     const left = [...this.#podman.containers(), ...this.#podman.networks()];
     if (this.#isComplete) this.#report.check(left.length === 0, 'no container and no network is left', `left over: ${left.join(', ')}`);
     else this.#report.say(`Removing the ${String(left.length)} containers and networks of the broken trial`);
-    this.#report.say(`At least ${String(this.#leastFree)} MB of memory were free for containers`);
+    const unanswered = `${String(this.#unanswered)} requests had no good answer`;
+    if (this.#isComplete) this.#report.check(this.#unanswered === 0, 'the executor answered every look', unanswered);
+    this.#report.say(this.#trialEnd.leastFree);
     this.#podman.remove();
     rmSync(this.#folder, { recursive: true, force: true });
   }

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { NodeUnavailableError } from '../../core/errors.ts';
 import type { ContainerPort, Executor } from '../../core/executor.ts';
-import { commandOf, numberIn, type Work } from './pretendAgent.ts';
+import { commandOf, lineOf, type Work } from './pretendAgent.ts';
 import type { Report } from './report.ts';
 
 export const IMAGE = 'localhost/nightdokk-session:dev';
@@ -65,9 +65,8 @@ export class Agents {
   async #read(agent: Agent, signal: AbortSignal): Promise<void> {
     const request = { container: agent.container, after: agent.seen, follow: true, max_bytes: null };
     for await (const line of this.containers.readLines(request, signal)) {
-      const number = numberIn(line);
       agent.arrived += 1;
-      if (number === agent.seen + 1) agent.seen = number;
+      if (line === lineOf(agent.seen + 1, agent.work)) agent.seen += 1;
       else agent.mistakes.push(`after line ${String(agent.seen)} came ${JSON.stringify(line.slice(0, 80))}`);
     }
   }

@@ -309,7 +309,7 @@ A trial loads the real parts with pretend agents, looks for mistakes that fast t
 
 The server accepts only sessions of real AI programs, and the executor gives those the volume with your sign-in. So the trial takes the provider out of every order, and its own `podman` on the `PATH` refuses a command that names such a volume. The same program lets Podman hang for the trial alone.
 
-`-- --agents 20` changes the number of agents from 10. Starting a container costs Podman more memory the more containers run: 20 agents use up a Podman machine with 4 GB. A trial stops itself when less than 1,000 MB are free. It removes only what carries the label of its own data folder, also after Ctrl-C, and the next start removes what a killed trial left.
+`-- --agents 20` changes the number of agents from 10. Starting a container costs Podman more memory the more containers run: 20 agents use up a Podman machine with 4 GB. A trial stops itself when less than 1,000 MB are free. It ends and removes only what belongs to its own folder, also after Ctrl-C, which takes up to a minute. If the trial itself was killed, the next start of either trial does that first.
 
 ## Property tests
 

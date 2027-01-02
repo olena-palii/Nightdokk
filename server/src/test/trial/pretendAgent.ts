@@ -29,4 +29,6 @@ export const commandOf = ({ lines, seconds, size, exitCode, isStubborn = false, 
   lastWords,
 ];
 
+export const lineOf = (number: number, { size }: Work): string => `${String(number)} ${'x'.repeat(size)}\n`;
+
 export const numberIn = (line: string): number => Number(/^(\d+) x*\n$/.exec(line)?.[1] ?? Number.NaN);

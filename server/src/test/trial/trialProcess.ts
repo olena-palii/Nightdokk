@@ -23,6 +23,7 @@ export class ServerProcess {
   #child: ChildProcess | null = null;
   #ended: Promise<unknown> = Promise.resolve();
   #address: string | null = null;
+  #isClosed = false;
 
   constructor(places: ServerPlaces) {
     this.#places = places;
@@ -37,6 +38,7 @@ export class ServerProcess {
   }
 
   async start(): Promise<void> {
+    if (this.#isClosed) throw new Error('The trial is over, so the server does not start again');
     const { data, home, logFile, stopSeconds, podman } = this.#places;
     const env = { ...process.env, PATH: `${podman.folder}${path.delimiter}${process.env['PATH'] ?? ''}` };
     const child = spawn(process.execPath, [PROGRAM, data, home, String(stopSeconds)], {
@@ -64,6 +66,11 @@ export class ServerProcess {
     this.#child?.kill(signal);
     await this.#ended;
     return this.#child?.exitCode ?? null;
+  }
+
+  async close(): Promise<void> {
+    this.#isClosed = true;
+    await this.kill('SIGKILL');
   }
 
   async ask<T>(method: string, url: string, body?: unknown): Promise<T> {

@@ -9,27 +9,24 @@ import type { Session } from '../../core/session.ts';
 import { TERMINAL_STATES } from '../../core/stateMachine.ts';
 import { onPath } from '../onPath.ts';
 import { GuardedPodman } from './guardedPodman.ts';
-import { ownFolder } from './ownFolder.ts';
-import { freeMemoryMb, OwnPodman } from './ownPodman.ts';
-import { numberIn, type Work } from './pretendAgent.ts';
+import { dataIn, endProcesses, ownFolder, processesWith } from './ownFolder.ts';
+import { OwnPodman } from './ownPodman.ts';
+import { lineOf, type Work } from './pretendAgent.ts';
 import { Report } from './report.ts';
+import { TrialEnd } from './trialEnd.ts';
 import { ServerProcess } from './trialProcess.ts';
-import { promptOf } from './trialProvider.ts';
+import { DONE, promptOf } from './trialProvider.ts';
 
 const QUIET: Work = { lines: 600, seconds: 300, size: 100, exitCode: 0 };
-const LOUD: Work = { lines: 6000, seconds: 300, size: 1000, exitCode: 0 };
+const LOUD: Work = { lines: 30_000, seconds: 300, size: 1000, exitCode: 0 };
 const STUBBORN: Work = { ...QUIET, isStubborn: true };
 const STARTING_AT_ONCE = 4;
-const LEAST_FREE_MB = 1000;
 const STOP_SECONDS = 20;
 const GRACE_SECONDS = 5;
 
 const { values: options } = parseArgs({ options: { agents: { type: 'string', default: '10' } } });
 
-function processesWith(folder: string): string[] {
-  const all = execFileSync('/bin/ps', ['-axo', 'pid=,command='], { encoding: 'utf8' }).split('\n');
-  return all.filter((line) => line.includes(folder)).map((line) => line.trim().slice(0, 150));
-}
+const wholeLog = (work: Work): string => Array.from({ length: work.lines }, (_, index) => lineOf(index + 1, work)).join('') + `${DONE}\n`;
 
 interface Started {
   readonly id: string;
@@ -39,7 +36,7 @@ interface Started {
 class ServerTrial {
   readonly #report = new Report();
   readonly #folder = ownFolder();
-  readonly #data = path.join(this.#folder, 'server-data');
+  readonly #data = dataIn(this.#folder, 'server');
   readonly #home = path.join(this.#folder, 'project');
   readonly #logFile = path.join(this.#folder, 'server.log');
   readonly #own = new OwnPodman(this.#data);
@@ -51,35 +48,29 @@ class ServerTrial {
     stopSeconds: STOP_SECONDS,
     podman: this.#podman,
   });
-  readonly #enough = new AbortController();
-  readonly #broken = Promise.withResolvers<never>();
+  readonly #trialEnd = new TrialEnd();
   readonly #others = this.#own.othersRunning();
   #project = '';
   #looked = '';
   #unanswered = 0;
-  #leastFree = Number.POSITIVE_INFINITY;
   #isComplete = false;
 
   async run(): Promise<boolean> {
     this.#prepare();
-    process.once('SIGINT', () => this.#broken.reject(new Error('You stopped it')));
     const looking = this.#lookAllTheTime();
     try {
-      await Promise.race([this.#scenes(), this.#broken.promise]);
+      await this.#trialEnd.whole(this.#scenes());
       this.#isComplete = true;
     } catch (error) {
       this.#report.check(false, '', `the trial could not go on: ${String(error)}`);
     } finally {
-      this.#enough.abort();
-      await looking;
+      await this.#trialEnd.stopLooking(looking);
       await this.#end();
     }
     return this.#report.end();
   }
 
   #prepare(): void {
-    this.#own.remove();
-    for (const old of [this.#data, this.#home, this.#logFile]) rmSync(old, { recursive: true, force: true });
     mkdirSync(this.#data);
     mkdirSync(this.#home);
     const git = (...args: string[]): void =>
@@ -166,7 +157,7 @@ class ServerTrial {
 
   async #stopInOrder(working: readonly Started[]): Promise<void> {
     this.#report.say('Stopping the server in order while the agents work');
-    await this.#stop('a stop while agents work');
+    await this.#stop('a stop while agents work', [0]);
     await this.#server.start();
     await this.#checkWorking(working, 'after a stop in order');
   }
@@ -178,7 +169,7 @@ class ServerTrial {
     this.#podman.hang();
     await this.#cancel(session);
     await wait(1000);
-    await this.#stop('a stop while Podman hangs');
+    await this.#stop('a stop while Podman hangs', [0, 3]);
     await this.#server.start();
     this.#report.say('The server runs again, and Podman still hangs');
     await wait(5000);
@@ -197,23 +188,22 @@ class ServerTrial {
     this.#report.check(other.length === 0, `all ${String(states.length)} sessions are completed`, `other endings: ${other.join(', ')}`);
     await wait(5000);
     const wrong = working.flatMap(({ id, work }) => {
-      const lines = this.#savedLines(id);
-      const isRight = lines.length === work.lines && lines.every((line, index) => line === index + 1);
-      return isRight ? [] : [`${String(lines.length)} of ${String(work.lines)}`];
+      const saved = this.#savedLog(id);
+      return saved === wholeLog(work) ? [] : [`${id} has ${String(saved.split('\n').length - 1)} lines for ${String(work.lines + 1)}`];
     });
     const all = working.reduce((sum, { work }) => sum + work.lines, 0);
     this.#report.check(wrong.length === 0, `all ${String(all)} lines are saved once and in order`, `wrong saved logs: ${wrong.join(', ')}`);
   }
 
-  async #stop(kind: string): Promise<void> {
+  async #stop(kind: string, codes: readonly (number | null)[]): Promise<void> {
     const from = performance.now();
     const code = await this.#server.kill('SIGTERM');
     const seconds = (performance.now() - from) / 1000;
     const limit = STOP_SECONDS + GRACE_SECONDS + 1;
     this.#report.check(
-      seconds <= limit,
+      seconds <= limit && codes.includes(code),
       `${kind} took ${seconds.toFixed(1)} s of at most ${String(limit)} s, exit code ${String(code)}`,
-      `${kind} took ${seconds.toFixed(1)} s, more than ${String(limit)} s`,
+      `${kind} took ${seconds.toFixed(1)} s of at most ${String(limit)} s, with the wrong exit code ${String(code)}, or too long`,
     );
   }
 
@@ -257,13 +247,9 @@ class ServerTrial {
     return sessions.map(({ id }) => found.get(id) ?? 'failed');
   }
 
-  #savedLines(session: string): number[] {
+  #savedLog(session: string): string {
     const file = path.join(this.#data, 'logs', session, 'stream.jsonl');
-    const text = existsSync(file) ? readFileSync(file, 'utf8') : gunzipSync(readFileSync(`${file}.gz`)).toString();
-    return text
-      .split('\n')
-      .map((line) => numberIn(`${line}\n`))
-      .filter((number) => !Number.isNaN(number));
+    return existsSync(file) ? readFileSync(file, 'utf8') : gunzipSync(readFileSync(`${file}.gz`)).toString();
   }
 
   async #until(what: string, seconds: number, isSo: () => Promise<boolean>): Promise<void> {
@@ -275,7 +261,7 @@ class ServerTrial {
   }
 
   async #lookAllTheTime(): Promise<void> {
-    const { signal } = this.#enough;
+    const { signal } = this.#trialEnd;
     const often = async (kind: string, pause: number, url: () => string): Promise<void> => {
       while (!signal.aborted) {
         await wait(pause);
@@ -287,40 +273,36 @@ class ServerTrial {
           });
       }
     };
-    const guard = async (): Promise<void> => {
-      while (!signal.aborted) {
-        await wait(1000);
-        const free = await freeMemoryMb();
-        this.#leastFree = Math.min(this.#leastFree, free);
-        if (free < LEAST_FREE_MB) this.#broken.reject(new Error(`only ${String(free)} MB of memory are free for containers`));
-      }
-    };
     await Promise.all([
       often('page: sessions', 200, () => '/api/sessions'),
       often('page: runs', 500, () => '/api/runs'),
       often('page: one session', 300, () => (this.#looked === '' ? '/api/health' : `/api/sessions/${this.#looked}`)),
-      guard(),
+      this.#trialEnd.guardMemory(),
     ]);
   }
 
   async #end(): Promise<void> {
     this.#podman.goOn();
-    await this.#server.kill('SIGKILL');
-    await wait(5000);
+    await this.#server.close();
+    const words = [this.#folder, ...this.#own.ids()];
+    const isLeft = (): Promise<boolean> => Promise.resolve(processesWith(words).length === 0);
+    await this.#until('', 30, isLeft).catch(() => undefined);
+    const processes = endProcesses(words).map(({ command }) => command);
     const all = this.#own.containers();
     const running = all.filter((each) => each.endsWith('(running)'));
     if (this.#isComplete) {
       this.#report.check(running.length === 0, 'no container runs any more', `still running: ${running.join(', ')}`);
       this.#report.say(`${String(all.length)} stopped containers waited for the regular clean-up. Removing them`);
     } else this.#report.say(`Removing the ${String(all.length)} containers of the broken trial`);
-    const processes = processesWith(this.#folder);
     this.#report.check(processes.length === 0, 'no process of the trial is left', `left processes: ${processes.join('; ')}`);
     this.#own.remove();
+    const networks = this.#own.networks();
+    this.#report.check(networks.length === 0, 'no network of the trial is left', `left networks: ${networks.join(', ')}`);
     this.#report.check(this.#unanswered === 0, 'the server answered every page', `${String(this.#unanswered)} requests had no good answer`);
     const now = new Set(this.#own.othersRunning());
     const same = this.#others.filter((id) => now.has(id)).length;
     this.#report.say(`${String(same)} of ${String(this.#others.length)} containers of others are still there`);
-    this.#report.say(`At least ${String(this.#leastFree)} MB of memory were free for containers`);
+    this.#report.say(this.#trialEnd.leastFree);
     for (const complaint of this.#server.complaints) this.#report.say(`The server logged ${complaint.slice(0, 250)}`);
     if (this.#isComplete) rmSync(this.#folder, { recursive: true, force: true });
     else this.#report.say(`The server's log stays in ${this.#logFile}`);
