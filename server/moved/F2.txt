@@ -19,7 +19,7 @@ backend/src/nightdokk/core/models.py | 3bab398813f0 | moved to server/src/core/p
   DomainEvent._payload_within_8kb | replaced by a rule of DomainEvent in server/src/core/events.ts
   LimitWindow._rate_limit_signal_requires_zero_pct | replaced by a rule of LimitWindow in server/src/core/usage.ts
   Artifact._validate_relative_path | replaced by a rule of Artifact in server/src/core/artifact.ts
-backend/src/nightdokk/core/ports.py | 109f758e1441 | parts moved to server/src/core/errors.ts, server/src/core/repositories.ts, server/src/core/executor.ts, server/src/core/providers.ts, server/src/core/usage.ts
+backend/src/nightdokk/core/ports.py | b5fadc6a35d3 | parts moved to server/src/core/errors.ts, server/src/core/repositories.ts, server/src/core/executor.ts, server/src/core/providers.ts, server/src/core/usage.ts
   ProjectNotFoundError
   UnknownProviderError
   ProjectInUseError
