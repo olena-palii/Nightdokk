@@ -20,6 +20,7 @@ const podman = (...args: string[]): string[] =>
     .split('\n')
     .filter((line) => line !== '');
 
+const ALIVE = ['running', 'paused', 'stopping'].flatMap((state) => ['--filter', `status=${state}`]);
 const MEMORY = '/proc/meminfo';
 
 async function readMemory(): Promise<string> {
@@ -48,8 +49,16 @@ export class OwnPodman {
     return podman('ps', '--all', '--filter', this.#mine, '--quiet', '--no-trunc');
   }
 
-  containersOf(session: string): string[] {
-    return podman('ps', '--filter', this.#mine, '--filter', `label=nightdokk.session_id=${session}`, '--quiet');
+  livingOf(session: string): string[] {
+    return podman('ps', '--all', ...ALIVE, '--filter', this.#mine, '--filter', `label=nightdokk.session_id=${session}`, '--quiet');
+  }
+
+  living(): string[] {
+    return podman('ps', '--all', ...ALIVE, '--filter', this.#mine, '--format', '{{.Names}} ({{.State}})');
+  }
+
+  networksWithoutContainer(): string[] {
+    return this.networks().filter((name) => podman('ps', '--all', '--filter', `network=${name}`, '--quiet').length === 0);
   }
 
   networks(): string[] {

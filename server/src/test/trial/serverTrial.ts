@@ -25,6 +25,9 @@ const GRACE_SECONDS = 5;
 
 const { values: options } = parseArgs({ options: { agents: { type: 'string', default: '10' } } });
 
+const AGENTS = Number(options.agents);
+if (!Number.isInteger(AGENTS) || AGENTS < 1) throw new Error('The trial needs at least one agent');
+
 const wholeLog = (work: Work): string => Array.from({ length: work.lines }, (_, index) => lineOf(index + 1, work)).join('') + `${DONE}\n`;
 
 interface Started {
@@ -87,8 +90,7 @@ class ServerTrial {
       this.#project = (await this.#server.ask<{ id: string }[]>('GET', '/api/projects'))[0]?.id ?? '';
       return this.#project !== '';
     });
-    const count = Number(options.agents);
-    const working = await this.#begin(Array<Work>(count).fill(BUSY));
+    const working = await this.#begin(Array<Work>(AGENTS).fill(BUSY));
     await this.#cancelWhileStarting();
     await this.#killServer(working);
     await this.#killDuringCancel(working);
@@ -147,7 +149,11 @@ class ServerTrial {
     await this.#server.kill('SIGKILL');
     await wait(500);
     const left = this.#agentsOf(stubborn);
-    this.#report.say(`${String(left)} of the three agents still worked when the server was dead`);
+    this.#report.check(
+      left > 0,
+      `${String(left)} of the three agents still worked when the server was dead`,
+      'no agent worked any more when the server was killed',
+    );
     await this.#server.start();
     await this.#checkCancelled(stubborn, 'after the restart the cancelled agents were ended');
     await this.#checkWorking(working, 'after a kill during a cancel');
@@ -210,7 +216,7 @@ class ServerTrial {
   }
 
   #agentsOf(sessions: readonly Started[]): number {
-    return sessions.reduce((sum, { id }) => sum + this.#own.containersOf(id).length, 0);
+    return sessions.reduce((sum, { id }) => sum + this.#own.livingOf(id).length, 0);
   }
 
   async #checkCancelled(sessions: readonly Started[], right: string): Promise<void> {
@@ -232,7 +238,7 @@ class ServerTrial {
 
   async #checkWorking(sessions: readonly Started[], when: string): Promise<void> {
     const states = await this.#statesOf(sessions);
-    const other = states.filter((state) => state !== 'running' && state !== 'completed');
+    const other = states.filter((state) => state !== 'running');
     this.#report.check(
       other.length === 0,
       `all ${String(states.length)} sessions go on ${when}`,
@@ -282,24 +288,23 @@ class ServerTrial {
   async #end(): Promise<void> {
     this.#podman.goOn();
     await this.#server.close();
-    const words = [this.#folder, ...this.#own.ids()];
+    const words = [`${this.#folder}/`, ...this.#own.ids()];
+    const all = this.#own.containers();
+    const living = this.#own.living();
+    if (!this.#isComplete) this.#own.remove();
     const isLeft = (): Promise<boolean> => Promise.resolve(processesWith(words).length === 0);
     await this.#until('', 30, isLeft).catch(() => undefined);
     const processes = endProcesses(words).map(({ command }) => command);
-    const all = this.#own.containers();
-    const running = all.filter((each) => each.endsWith('(running)'));
     if (this.#isComplete) {
-      this.#report.check(running.length === 0, 'no container runs any more', `still running: ${running.join(', ')}`);
+      this.#report.check(living.length === 0, 'no container runs any more', `still running: ${living.join(', ')}`);
       this.#report.say(`${String(all.length)} stopped containers waited for the regular clean-up. Removing them`);
-    } else this.#report.say(`Removing the ${String(all.length)} containers of the broken trial`);
+      const networks = this.#own.networksWithoutContainer();
+      this.#report.check(networks.length === 0, 'no network is left without its container', `left networks: ${networks.join(', ')}`);
+    } else this.#report.say(`Removed the ${String(all.length)} containers of the broken trial`);
     this.#report.check(processes.length === 0, 'no process of the trial is left', `left processes: ${processes.join('; ')}`);
     this.#own.remove();
-    const networks = this.#own.networks();
-    this.#report.check(networks.length === 0, 'no network of the trial is left', `left networks: ${networks.join(', ')}`);
     this.#report.check(this.#unanswered.length === 0, 'the server answered every page', `no good answer: ${this.#unanswered.join('; ')}`);
-    const now = new Set(this.#own.othersRunning());
-    const same = this.#others.filter((id) => now.has(id)).length;
-    this.#report.say(`${String(same)} of ${String(this.#others.length)} containers of others are still there`);
+    this.#report.others(this.#others, this.#own.othersRunning());
     this.#report.say(this.#trialEnd.leastFree);
     for (const complaint of this.#server.complaints) this.#report.say(`The server logged ${complaint.slice(0, 250)}`);
     const different = this.#server.complaints.filter((each) => each.includes('is not the same as what was read from it before'));

@@ -61,7 +61,7 @@ export function ownFolder(): string {
   const owner = path.join(folder, 'pid');
   const earlier = earlierOwner(owner);
   if (isRunning(earlier)) throw new Error(`Another trial runs already, as process ${String(earlier)}`);
-  while (endProcesses([folder]).length > 0) execFileSync('/bin/sleep', ['0.2']);
+  while (endProcesses([`${folder}/`]).length > 0) execFileSync('/bin/sleep', ['0.2']);
   for (const trial of ['executor', 'server'] as const) new OwnPodman(dataIn(folder, trial)).remove();
   rmSync(folder, { recursive: true, force: true });
   mkdirSync(folder, { recursive: true });

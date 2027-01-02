@@ -15,6 +15,13 @@ export class Report {
     return text;
   }
 
+  others(before: readonly string[], after: readonly string[]): void {
+    const now = new Set(after);
+    const missing = before.filter((id) => !now.has(id));
+    if (missing.length === 0) this.say(`All ${String(before.length)} containers of others are still there`);
+    else this.say(`LOOK     ${String(missing.length)} containers of others are gone. Did they end by themselves? ${missing.join(', ')}`);
+  }
+
   check(isRight: boolean, right: string, wrong: string): void {
     this.say(isRight ? `OK       ${right}` : `PROBLEM  ${wrong}`);
     if (!isRight) this.#problems.push(wrong);

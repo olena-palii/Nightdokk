@@ -316,8 +316,8 @@ The log of the server stays in a folder of its own for each trial, in `nightdokk
 The trials ran on macOS. On a new computer with Linux, such as Fedora, run them once before the first real session, after `npm run setup` and with the session image:
 
 1. `podman info --format '{{.Version.Version}} {{.Host.LogDriver}}'`, and note the answer: the order in which logs are read was checked with Podman 6.2.1.
-2. `npm run trial:executor`. Its last scene, 80,000 lines at once, shows whether a log is read whole.
-3. `npm run trial:server`.
+2. `TMPDIR=/var/tmp npm run trial:executor`. On Fedora, `/tmp` is in memory and often too small: a container starts only with 5 GB of free space. The last scene, 80,000 lines at once, shows whether a log is read whole.
+3. `TMPDIR=/var/tmp npm run trial:server`.
 
 Each has to end with "The trial found no problem." Podman has no machine there, so the free memory is that of the computer.
 

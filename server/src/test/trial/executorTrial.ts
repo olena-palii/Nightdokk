@@ -64,10 +64,7 @@ class ExecutorTrial {
       await this.#trialEnd.stopLooking(looking);
       await this.#end(kept);
     }
-    const now = new Set(this.#podman.othersRunning());
-    this.#report.say(
-      `${String(others.filter((id) => now.has(id)).length)} of ${String(others.length)} containers of others are still there`,
-    );
+    this.#report.others(others, this.#podman.othersRunning());
     return this.#report.end();
   }
 
@@ -289,4 +286,4 @@ class ExecutorTrial {
 
 env.NIGHTDOKK_SESSION_CPUS = '1';
 env.NIGHTDOKK_SESSION_MEMORY_MB = '512';
-process.exitCode = (await new ExecutorTrial().run()) ? 0 : 1;
+process.exit((await new ExecutorTrial().run()) ? 0 : 1);
