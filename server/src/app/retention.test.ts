@@ -137,7 +137,8 @@ it('a run keeps its clone while the commits of its last session are not fetched'
   world.add(aStep(12, 7, { ...archived, branch_fetch: FETCHED }));
   world.add(aStep(13, 7, archived));
   world.clones.problem = 'no repository';
-  expect((await world.keptAfter(0, idOf(7))).clone).toBe(true);
+  await expect(world.retention.run()).resolves.toEqual({ isComplete: true });
+  expect(world.clones.all.has(idOf(7))).toBe(true);
   world.clones.problem = null;
   expect((await world.keptAfter(0, idOf(7))).clone).toBe(false);
 });
@@ -205,7 +206,7 @@ it('before the recovery old files go, and only a clone that is not fetched waits
   const fetched = world.archived(5, 31, { branch_fetch: FETCHED });
   const unfetched = world.archived(6, 31);
   world.unrecovered.add(ID);
-  await expect(world.retention.run()).resolves.toEqual({ isComplete: true });
+  await expect(world.retention.run()).resolves.toEqual({ isComplete: false });
   expect(world.kept(fetched)).toEqual(NONE);
   expect(world.kept(unfetched)).toEqual({ clone: true, artifacts: false, log: false });
   expect(world.world.podman.calls).toEqual([]);
@@ -279,7 +280,8 @@ it('the database is backed up, and a clone that is not fetched stays while podma
   world.repository.setAutoBackup(true);
   const id = world.archived(5, 8);
   world.world.podman.isAvailable = false;
-  expect((await world.keptAfter(0, id)).clone).toBe(true);
+  await expect(world.retention.run()).resolves.toEqual({ isComplete: false });
+  expect(world.kept(id).clone).toBe(true);
   expect(world.world.podman.calls).toEqual([]);
   expect(readdirSync(path.join(world.folder, 'backups')).sort()).toEqual(['daily-2026-12-11.db', 'weekly-2026-W50.db']);
 });

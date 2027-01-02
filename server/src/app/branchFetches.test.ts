@@ -190,6 +190,24 @@ it('a container that cannot be stopped is tried in two rounds before the fetch f
   await expect(world.branches.fetch(world.session.id)).resolves.toMatchObject({ kind: 'fetched' });
 });
 
+it('an outage during a stop is not one of the two rounds', async () => {
+  const world = ended();
+  const container = comesBackToLife(world);
+  const { podman } = world.world;
+  podman.pause = (label) => {
+    if (label === `stop ${container}`) podman.isAvailable = false;
+    return Promise.resolve('works');
+  };
+  await world.tick();
+  expect(podman.isAvailable).toBe(false);
+  podman.isAvailable = true;
+  podman.pause = (label) => Promise.resolve(label === `stop ${container}` ? 'refused' : 'works');
+  await world.tick();
+  expect(world.session.branch_fetch).toBeNull();
+  await world.tick();
+  expect(world.session.branch_fetch?.kind).toBe('failed');
+});
+
 it('a container that stops in the second round does not fail the fetch', async () => {
   const world = ended();
   const container = comesBackToLife(world);

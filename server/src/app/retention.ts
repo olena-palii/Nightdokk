@@ -3,7 +3,7 @@ import type { Executor, Executors } from '../core/executor.ts';
 import type { Log } from '../core/log.ts';
 import type { ClockPort } from '../core/providers.ts';
 import type { RetentionRepositoryPort, SessionRepositoryPort } from '../core/repositories.ts';
-import { type Session, workspaceId } from '../core/session.ts';
+import { type BranchFetch, type Session, workspaceId } from '../core/session.ts';
 import { later, type Time } from '../core/time.ts';
 import type { BranchFetches } from './branchFetches.ts';
 import type { LogArchive } from './logArchive.ts';
@@ -29,9 +29,11 @@ interface Cutoffs {
   readonly files: Time;
 }
 
+const isSafe = (fetch: BranchFetch | null): boolean => fetch?.kind === 'fetched' || fetch?.kind === 'up_to_date';
+
 export class Retention {
   readonly #parts: RetentionParts;
-  #waiting: ReadonlySet<string> = new Set();
+  #away = new Set<string>();
 
   constructor(parts: RetentionParts) {
     this.#parts = parts;
@@ -43,50 +45,57 @@ export class Retention {
     repository.pruneEventsBefore(later(now, -EVENTS_KEPT));
     await backups.compact();
     const cutoffs = { workspace: later(now, -WORKSPACE_KEPT), files: later(now, -FILES_KEPT) };
-    const waiting = new Set<string>();
+    const away = new Set<string>();
+    let isComplete = true;
     for (const session of repository.expiredSessions(cutoffs.workspace)) {
-      if (!(await this.#prune(session, cutoffs))) waiting.add(session.node_id);
+      if (!(await this.#prune(session, cutoffs, away))) isComplete = false;
     }
-    this.#report(waiting);
+    this.#report(away);
     await backups.backUpIfOn(now);
-    return { isComplete: waiting.size === 0 };
+    return { isComplete };
   }
 
-  #report(waiting: ReadonlySet<string>): void {
-    for (const nodeId of waiting) {
-      if (!this.#waiting.has(nodeId)) this.#parts.log.warning(`Old files of sessions stay until node ${nodeId} answers`);
+  #report(away: Set<string>): void {
+    for (const nodeId of away) {
+      if (!this.#away.has(nodeId)) this.#parts.log.warning(`Old files of sessions stay until node ${nodeId} answers`);
     }
-    this.#waiting = waiting;
+    this.#away = away;
   }
 
-  async #prune(session: Session, cutoffs: Cutoffs): Promise<boolean> {
+  async #prune(session: Session, cutoffs: Cutoffs, away: Set<string>): Promise<boolean> {
     const { sessions, logs } = this.#parts;
-    const isPruned = await this.#onNode(session, (executor) => this.#removeWorkspace(session, executor, cutoffs.workspace));
+    const onNode = (work: (executor: Executor) => Promise<boolean>): Promise<boolean> => this.#onNode(session.node_id, away, work);
+    const isPruned = await onNode((executor) => this.#removeWorkspace(session, executor, cutoffs.workspace));
     const { archived_at, pinned } = sessions.getSession(session.id);
     if (archived_at === null || archived_at >= cutoffs.files || pinned) return isPruned;
     await logs.delete(session.id);
-    return (await this.#onNode(session, ({ files }) => files.deleteArtifacts(session.id))) && isPruned;
+    const isDeleted = await onNode(async ({ files }) => {
+      await files.deleteArtifacts(session.id);
+      return true;
+    });
+    return isPruned && isDeleted;
   }
 
-  async #onNode({ node_id }: Session, work: (executor: Executor) => Promise<void>): Promise<boolean> {
+  async #onNode(nodeId: string, away: Set<string>, work: (executor: Executor) => Promise<boolean>): Promise<boolean> {
     try {
-      await work(this.#parts.executors.of(node_id));
-      return true;
+      return await work(this.#parts.executors.of(nodeId));
     } catch (error) {
-      if (error instanceof NodeUnavailableError) return false;
-      throw error;
+      if (!(error instanceof NodeUnavailableError)) throw error;
+      away.add(nodeId);
+      return false;
     }
   }
 
-  async #removeWorkspace(session: Session, { workspaces }: Executor, cutoff: Time): Promise<void> {
+  async #removeWorkspace(session: Session, { workspaces }: Executor, cutoff: Time): Promise<boolean> {
     const workspace = { kind: 'session', id: workspaceId(session) } as const;
-    if (!(await workspaces.look(workspace)).exists) return;
-    if (!this.#parts.repository.isLastInExpiredWorkspace(session.id, cutoff)) return;
-    if (await this.#commitsAreSafe(session)) await workspaces.remove(workspace);
+    if (!(await workspaces.look(workspace)).exists) return true;
+    if (!this.#parts.repository.isLastInExpiredWorkspace(session.id, cutoff)) return true;
+    const fetch = await this.#fetchOf(session);
+    if (isSafe(fetch)) await workspaces.remove(workspace);
+    return fetch !== null;
   }
 
-  async #commitsAreSafe({ id, branch_fetch }: Session): Promise<boolean> {
-    const isSafe = (kind: string | undefined): boolean => kind === 'fetched' || kind === 'up_to_date';
-    return isSafe(branch_fetch?.kind) || isSafe((await this.#parts.branches.fetch(id))?.kind);
+  async #fetchOf({ id, branch_fetch }: Session): Promise<BranchFetch | null> {
+    return isSafe(branch_fetch) ? branch_fetch : this.#parts.branches.fetch(id);
   }
 }
