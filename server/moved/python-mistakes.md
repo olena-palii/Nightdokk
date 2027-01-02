@@ -40,3 +40,4 @@ The move carries these over as they are, so that a difference always means a mis
 | One project whose folder cannot be read stops the fetches of the runs after it in the queue | `RunCopies._fetch` | kept |
 | If the owner changes `origin` or the default branch of a project, a run that waits can still start from the copy fetched before, for up to 10 minutes. Once the copy is fetched anew, its work goes to the new address | `RunCopies.source` | kept |
 | An approval that is looked at late, because another merge took long, can end or refuse a newer approval of the same run. The owner has to approve again | `SqliteRequestMergesRepository.end`, `.save_refused` | kept |
+| The statistics cannot be asked for a tag with a comma, because the list of tags is split at commas | `tag_analytics` | kept |
