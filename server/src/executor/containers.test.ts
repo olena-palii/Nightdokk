@@ -146,22 +146,25 @@ it('removes the network of a question about the limits before it says that the q
   expect(removals(podman.calls())).toHaveLength(1);
 
   const stop = new AbortController();
-  for await (const line of node.askLimits(QUESTION, stop.signal)) if (line === 'two\n') stop.abort();
+  const cancelAtTwo = async (): Promise<void> => {
+    for await (const line of node.askLimits(QUESTION, stop.signal)) if (line === 'two\n') stop.abort();
+  };
+  await expect(cancelAtTwo()).rejects.toThrow('aborted');
   expect(removals(podman.calls())).toHaveLength(2);
   expect(Date.now() - begun).toBeLessThan(15_000);
 
-  for await (const line of node.askLimits(QUESTION, stop.signal)) throw new Error(`Nobody may ask any more: ${line}`);
+  await expect(cancelAtTwo()).rejects.toThrow('aborted');
   expect(removals(podman.calls())).toHaveLength(2);
 });
 
-it('ends quietly when a question with input is cancelled before its program starts', async () => {
+it('starts no program for a question with input that is cancelled before', async () => {
   const { podman, node } = await nodeWithPodman();
   podman.keepSilent();
   const stop = new AbortController();
   const lines = node.askLimits({ ...QUESTION, input_lines: ['limits?'] }, stop.signal)[Symbol.asyncIterator]();
   const first = lines.next();
   stop.abort();
-  await expect(first).resolves.toMatchObject({ done: true });
+  await expect(first).rejects.toThrow('aborted');
   expect(podman.calls().filter((call) => call.startsWith('run '))).toEqual([]);
   expect(removals(podman.calls())).toHaveLength(1);
 });

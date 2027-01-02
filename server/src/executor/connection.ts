@@ -7,26 +7,29 @@ import { type components, MAX_LINE_BYTES } from './messages.ts';
 
 type Schemas = components['schemas'];
 
-interface CallOptions {
-  onLine?: (line: string) => void;
+export interface CallOptions {
+  onLine?: (line: string) => unknown;
   signal?: AbortSignal;
 }
 
 interface Waiting {
   succeed: (result: unknown) => void;
   fail: (reason: unknown) => void;
-  onLine: (line: string) => void;
+  onLine: (line: string) => unknown;
   pieces: string[];
   lines: number;
+  holds: number;
   brokenBy?: { error: unknown };
 }
 
 export class Connection {
   readonly hello: Promise<Schemas['Hello']>;
+  readonly ended: Promise<ExecutorError>;
   readonly #input: Readable;
   readonly #output: Writable;
   readonly #waiting = new Map<number, Waiting>();
   readonly #greeting = Promise.withResolvers<Schemas['Hello']>();
+  readonly #ending = Promise.withResolvers<ExecutorError>();
   #isGreeted = false;
   #nextId = 0;
   #ended: ExecutorError | null = null;
@@ -36,6 +39,7 @@ export class Connection {
     this.#output = output;
     this.hello = this.#greeting.promise;
     this.hello.catch(() => undefined);
+    this.ended = this.#ending.promise;
     const split = lineSplitter(MAX_LINE_BYTES, (line) => {
       if (this.#ended === null) this.#receive(readMessage(line));
     });
@@ -48,6 +52,10 @@ export class Connection {
     });
     for (const stream of [input, output]) stream.on('error', (error) => this.end(error));
     for (const event of ['end', 'close']) input.on(event, () => this.end(new Error('The executor has ended')));
+  }
+
+  get isOpen(): boolean {
+    return this.#ended === null;
   }
 
   async call<M extends keyof Methods>(
@@ -63,7 +71,7 @@ export class Connection {
       throw new ExecutorError({ kind: 'invalid_request', message: 'The request is too long', problem: null });
     }
     const { promise, resolve, reject } = Promise.withResolvers<unknown>();
-    this.#waiting.set(id, { succeed: resolve, fail: reject, onLine, pieces: [], lines: 0 });
+    this.#waiting.set(id, { succeed: resolve, fail: reject, onLine, pieces: [], lines: 0, holds: 0 });
     const cancel = (): void => this.#cancel(id);
     signal?.addEventListener('abort', cancel, { once: true });
     this.#output.write(`${line}\n`);
@@ -77,6 +85,7 @@ export class Connection {
   end(cause: unknown): void {
     if (this.#ended !== null) return;
     this.#ended = notResponding(cause);
+    this.#ending.resolve(this.#ended);
     this.#greeting.reject(this.#ended);
     for (const { fail } of this.#waiting.values()) fail(this.#ended);
     this.#waiting.clear();
@@ -94,8 +103,12 @@ export class Connection {
   }
 
   #cancel(id: number): void {
+    this.#tell(id, { cancel: id });
+  }
+
+  #tell(id: number, message: Schemas['CancelMessage'] | Schemas['PauseMessage'] | Schemas['ResumeMessage']): void {
     if (this.#ended !== null || !this.#waiting.has(id)) return;
-    this.#output.write(`${JSON.stringify({ cancel: id } satisfies Schemas['CancelMessage'])}\n`);
+    this.#output.write(`${JSON.stringify(message)}\n`);
   }
 
   #receive(message: FromExecutor): void {
@@ -126,10 +139,27 @@ export class Connection {
     waiting.lines += 1;
     if (waiting.brokenBy !== undefined) return;
     try {
-      waiting.onLine(line);
+      const room = waiting.onLine(line);
+      if (room instanceof Promise) void this.#pauseUntil(id, waiting, room);
     } catch (error) {
-      waiting.brokenBy = { error };
-      this.#cancel(id);
+      this.#break(id, waiting, error);
     }
+  }
+
+  async #pauseUntil(id: number, waiting: Waiting, room: Promise<unknown>): Promise<void> {
+    waiting.holds += 1;
+    if (waiting.holds === 1) this.#tell(id, { pause: id });
+    try {
+      await room;
+    } catch (error) {
+      this.#break(id, waiting, error);
+    }
+    waiting.holds -= 1;
+    if (waiting.holds === 0) this.#tell(id, { resume: id });
+  }
+
+  #break(id: number, waiting: Waiting, error: unknown): void {
+    waiting.brokenBy ??= { error };
+    this.#cancel(id);
   }
 }

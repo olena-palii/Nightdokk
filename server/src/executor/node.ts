@@ -1,7 +1,7 @@
 import { NodeUnavailableError } from '../core/errors.ts';
 import type { NodePort } from '../core/executor.ts';
 import type { Ask } from './ask.ts';
-import { linesOf } from './lines.ts';
+import { linesOf } from './lineStream.ts';
 
 async function unlessGone<T>(answer: Promise<T>, whenGone: T): Promise<T> {
   try {
