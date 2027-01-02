@@ -101,6 +101,14 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **The reason in "npm run update did not start", "The state of the update cannot be read" and "The running version of Nightdokk is unknown"** has the words of Node or of the executor, such as `spawn node ENOENT` or `the command ended with exit code 1`.
 - **An update counts as begun with the first characters that its command prints.** Python waits for the whole line, also longer than the 20 seconds.
 - **A state of the update that is not valid UTF-8** is read with "�" in place of the broken bytes. If it is no valid state then, the answer is 503. Python answers with a plain 500 for each of them.
+- **While `npm start` or an update writes its state**, reading the version of the page stops the whole server for up to a second. In Python only the request that asks waits. Node has one thread, and the state is written in a moment.
+- **A commit in the saved state that has not 40 small hex digits** makes the endpoints of the installation answer 500, because the messages of the executor check each commit. Python lists the commits, or shows the last update without them if Git does not know the commit. A checkout with SHA-256 ids has no known version. `npm run update` saves only full ids, and this project uses SHA-1.
+- **`true` and `false` in the state of the update** have to be written so. Python also takes `1` or `"true"`.
+- **The path in `NIGHTDOKK_UPDATE_STATE`** may be relative or have `..` in it. Python does not start with a relative or empty one, and compares paths as they are written. `npm start` always gives a full path.
+- **A file whose name ends in a line break, or in `.test.` and a letter outside a to z**, counts as code or page. Python gives the first no kind if it ends in `.md`, and the second none.
+- **A symbolic link that leads to itself** in place of `index.html` or `node_modules` is an error. Python takes it as missing.
+- **A build of the pages is done when `npm` has ended and its error output is closed.** Python also waits for a child process that only holds the standard output.
+- **The socket of a shared prototype** may have a longer path than the 103 bytes that Python allows on macOS.
 
 ## HTTP
 

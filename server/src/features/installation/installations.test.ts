@@ -459,7 +459,7 @@ it('the request cannot choose what is installed', async () => {
   const chosen = { to: NEW, remote: 'https://example.com/other.git' };
   const headers = { 'Content-Type': 'application/json' };
 
-  const pressed = await page.ask('POST', `${INSTALL}?to=${NEW}`, { headers, body: JSON.stringify(chosen) });
+  const pressed = await page.ask('POST', `${INSTALL}?${new URLSearchParams(chosen).toString()}`, { headers, body: JSON.stringify(chosen) });
 
   expect(pressed.status).toBe(202);
   const command = 'scripts/run.mjs update --here';

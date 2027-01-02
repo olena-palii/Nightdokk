@@ -106,6 +106,8 @@ it('Nightdokk starts when the version cannot be read', async () => {
     expect((await updates.checkNow()).state).toBe('unknown_version');
     const warnings = given === null ? [] : [['The running version of Nightdokk is unknown: No space left on device']];
     expect(log.warning.mock.calls).toEqual(warnings);
+    const shown = await askAt(await apiOf(updateRoutes(updates)), '/api/updates');
+    expect(JSON.parse(shown.text)).toMatchObject({ state: 'unknown_version', commit: null, short_commit: null, checked_at: null });
   }
   expect(code.hasRemote).not.toHaveBeenCalled();
 });

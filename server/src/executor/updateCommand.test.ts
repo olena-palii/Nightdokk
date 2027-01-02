@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from 'node:child_process';
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type Socket } from 'node:net';
@@ -10,7 +10,8 @@ import { expect, it, onTestFinished, vi } from 'vitest';
 import { UpdateCommandError } from '../core/errors.ts';
 import { readJson } from '../core/model.ts';
 import { CommandStatus } from '../features/installation/models.ts';
-import { git, run } from '../test/realExecutor.ts';
+import { EXECUTOR_PROGRAM } from '../test/executorProgram.ts';
+import { git } from '../test/realExecutor.ts';
 import { temporaryFolder } from '../test/storedSession.ts';
 import { shellCommand } from '../test/updateCommand.ts';
 import { NodeUpdateCommand } from './updateCommand.ts';
@@ -54,9 +55,10 @@ it('the update runs in a session of its own, with the code and commit that run',
   const [pid = '', ...rest] = readFileSync(said, 'utf8').trim().split(' ');
   onTestFinished(() => void process.kill(-Number(pid), 'SIGKILL'));
   expect(rest).toEqual([folder, '1', 'scripts/run.mjs', 'update', '--here', '--running', OLD]);
-  const groupOf = (id: string | number): string => run(folder, 'ps', '-o', 'pgid=', '-p', String(id));
-  expect(groupOf(pid)).toBe(pid);
-  expect(groupOf(process.pid)).not.toBe(pid);
+  const sessionOf = execFileSync(EXECUTOR_PROGRAM.python, ['-c', 'import os, sys; print(os.getsid(int(sys.argv[1])))', pid], {
+    encoding: 'utf8',
+  });
+  expect(sessionOf.trim()).toBe(pid);
 });
 
 it('the update goes on after the server that started it has ended', async () => {
