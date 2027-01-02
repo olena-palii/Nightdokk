@@ -1,12 +1,13 @@
 import logging
 import os
+import select
 import subprocess
 import threading
 from collections.abc import Buffer, Callable, Generator, Iterator
 from contextlib import suppress
 from dataclasses import dataclass
 from functools import partial
-from io import BufferedIOBase, BufferedReader, RawIOBase, TextIOWrapper
+from io import BufferedReader, RawIOBase, TextIOWrapper
 from math import inf
 from pathlib import Path
 from time import monotonic
@@ -20,6 +21,7 @@ from nightdokk.core.ports import NodeTimeoutError
 ANSWER_SECONDS = 5
 COMMAND_SECONDS = 30
 TERMINATE_SECONDS = 5
+_LOOK_SECONDS = 0.2
 LONGEST_PIECE = 64 * 1024
 _LONGEST_ANSWER = 1024 * 1024
 _LONGER_LIMITS = {"create": 300, "start": 60}
@@ -154,50 +156,48 @@ class _Patience:
                 self._timer.cancel()
 
 
-class _Watched(RawIOBase):
-    def __init__(self, pipe: BufferedIOBase, on_read: Callable[[], None]) -> None:
-        self._pipe = pipe
+class _Outputs(RawIOBase):
+    def __init__(
+        self,
+        process: subprocess.Popen[bytes],
+        errors: Errors,
+        on_read: Callable[[], None],
+        is_over: Callable[[], bool],
+    ) -> None:
+        if process.stdout is None:
+            raise RuntimeError("podman logs started without a pipe")
+        self._stdout = process.stdout.fileno()
+        self._open = {self._stdout}
+        self._errors = errors
+        if process.stderr is not None:
+            self._open.add(process.stderr.fileno())
         self._on_read = on_read
+        self._is_over = is_over
 
     def readable(self) -> bool:
         return True
 
     def readinto(self, buffer: Buffer, /) -> int:
-        count = self._pipe.readinto1(buffer)
-        self._on_read()
-        return count
+        while self._open:
+            ready, _, _ = select.select(self._open, [], [], _LOOK_SECONDS)
+            if not ready and self._is_over():
+                break
+            for errors in set(ready) - {self._stdout}:
+                self._keep_errors(errors)
+            if self._stdout in ready:
+                if count := os.readv(self._stdout, [buffer]):
+                    self._on_read()
+                    return count
+                self._open.remove(self._stdout)
+        return 0
 
-
-class _ErrorOutput:
-    def __init__(
-        self, process: subprocess.Popen[bytes], into: Errors, on_read: Callable[[], None]
-    ) -> None:
-        self._process = process
-        self._into = into
-        self._on_read = on_read
-        self._problem: OSError | None = None
-        self._copying = threading.Thread(target=self._copy, daemon=True)
-        self._copying.start()
-
-    def _copy(self) -> None:
-        if isinstance(self._into, int) or self._process.stderr is None:
-            return
-        pipe = self._process.stderr.fileno()
-        try:
-            while piece := os.read(pipe, LONGEST_PIECE):
-                self._on_read()
-                self._into.write(piece)
-            self._into.flush()
-        except OSError as exc:
-            self._problem = exc
-            self._process.kill()
-
-    def wait(self, seconds: float | None = None) -> None:
-        self._copying.join(seconds)
-
-    def require_kept(self) -> None:
-        if self._problem is not None:
-            raise self._problem
+    def _keep_errors(self, pipe: int) -> None:
+        piece = os.read(pipe, LONGEST_PIECE)
+        if not piece:
+            self._open.remove(pipe)
+        elif not isinstance(self._errors, int):
+            self._on_read()
+            self._errors.write(piece)
 
 
 def _end(process: subprocess.Popen[bytes], is_killed: bool) -> None:
@@ -226,8 +226,6 @@ def follow_within(
         stdout=subprocess.PIPE,
         stderr=errors if isinstance(errors, int) else subprocess.PIPE,
     ) as process:
-        if not isinstance(process.stdout, BufferedIOBase):
-            raise RuntimeError("podman logs started without a pipe")
 
         def give_up() -> None:
             expired.set()
@@ -239,29 +237,22 @@ def follow_within(
 
         patience = _Patience(seconds, give_up)
         on_read = patience.renew if talk.is_renewed_by_output else _nothing
-        error_output = _ErrorOutput(process, errors, on_read)
-        output = TextIOWrapper(
-            BufferedReader(_Watched(process.stdout, on_read)),
-            encoding="utf-8",
-            errors="replace",
-        )
+        outputs = _Outputs(process, errors, on_read, lambda: expired.is_set() or stopped.is_set())
+        output = TextIOWrapper(BufferedReader(outputs), encoding="utf-8", errors="replace")
         try:
             talk.on_stop(stop)
             patience.start()
             if process.stdin is not None and not stopped.is_set():
                 _type(talk.typed, process.stdin)
             yield from iter(partial(output.readline, talk.longest), "")
-            error_output.wait()
             status = process.wait()
             if expired.is_set():
                 raise NodeTimeoutError
-            error_output.require_kept()
             if status and not stopped.is_set():
                 raise subprocess.CalledProcessError(status, arguments)
         finally:
             patience.cancel()
             _end(process, stopped.is_set())
-            error_output.wait(TERMINATE_SECONDS)
 
 
 _read = partial(follow_within, talk=Talk(longest=LONGEST_PIECE))

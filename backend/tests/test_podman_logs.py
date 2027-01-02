@@ -5,6 +5,7 @@ from functools import partial
 from pathlib import Path
 from subprocess import STDOUT, CalledProcessError
 from threading import Thread
+from time import monotonic
 
 import pytest
 from hypothesis import given
@@ -159,6 +160,17 @@ def test_a_log_is_given_up_once_podman_writes_nothing_more(tmp_path: Path) -> No
     command = ("/bin/sh", "-c", "echo 1 >&2; exec sleep 20")
     with (tmp_path / "errors").open("w+b") as errors, pytest.raises(NodeTimeoutError):
         list(follow_within(command, 0.3, errors))
+
+
+@pytest.mark.parametrize("kept_open", ["sleep 8 >/dev/null", "sleep 8 2>/dev/null"])
+def test_a_child_that_keeps_an_output_open_does_not_hold_up_the_limit(
+    kept_open: str, tmp_path: Path
+) -> None:
+    command = ("/bin/sh", "-c", f"{kept_open} & echo done")
+    begun = monotonic()
+    with (tmp_path / "errors").open("w+b") as errors, pytest.raises(NodeTimeoutError):
+        list(follow_within(command, 0.3, errors))
+    assert monotonic() - begun < 5
 
 
 @pytest.mark.parametrize("amount", [1, 1_000_000])
