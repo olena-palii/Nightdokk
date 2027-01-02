@@ -1,10 +1,17 @@
 import { expect, it } from 'vitest';
-import { DuplicateProjectNameError, ExecutorFailedError, InvalidProjectPathError, NodeUnavailableError, VcsError } from '../core/errors.ts';
+import {
+  DuplicateProjectNameError,
+  ExecutorFailedError,
+  InvalidProjectPathError,
+  InvalidValueError,
+  NodeUnavailableError,
+  VcsError,
+} from '../core/errors.ts';
 import { SqliteProjectRepository } from '../database/catalog.ts';
 import { create } from '../core/model.ts';
 import { Project } from '../core/project.ts';
 import { ID, idOf, NOW } from '../test/samples.ts';
-import { storedApi } from '../test/storedApi.ts';
+import { asJson, storedApi } from '../test/storedApi.ts';
 import { emptyDatabase, storedSession } from '../test/storedSession.ts';
 
 const PROJECT = {
@@ -114,6 +121,16 @@ it.each([
   createProject.mockRejectedValue(error);
 
   expect(await post('/api/projects', WANTED)).toEqual({ status, body: { detail: error.message } });
+});
+
+it('only mistakes in a project request are client errors', async () => {
+  const { app, createProject, log } = storedApi(emptyDatabase());
+  createProject.mockRejectedValue(new InvalidValueError('a bug in Nightdokk'));
+
+  const response = await app.request('/api/projects', { method: 'POST', ...asJson(WANTED) });
+
+  expect([response.status, await response.text()]).toEqual([500, 'Internal Server Error']);
+  expect(log.error).toHaveBeenCalledOnce();
 });
 
 it('only a project without sessions is deleted', async () => {
