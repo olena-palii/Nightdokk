@@ -23,9 +23,17 @@ const optionNames = () =>
     .getAllByRole('option')
     .map((option) => option.textContent);
 
-function store(marks: { default: string; deprecated: string[] }) {
+function store(marks: {
+  default: string;
+  deprecated: string[];
+  projects?: Record<string, string[]>;
+  projectDefaults?: Record<string, string>;
+}) {
   const saved = ['steady', 'thrifty'].map((name) => ({ name, stages: INITIAL_STAGE_DEFINITIONS }));
-  window.localStorage.setItem('nightdokk.prototype.orchestrator-profiles', JSON.stringify({ saved, draft: null, ...marks }));
+  window.localStorage.setItem(
+    'nightdokk.prototype.orchestrator-profiles',
+    JSON.stringify({ saved, draft: null, projects: {}, projectDefaults: {}, ...marks }),
+  );
 }
 
 describe('NewRunForm', () => {
@@ -35,7 +43,7 @@ describe('NewRunForm', () => {
     store({ default: 'thrifty', deprecated: [] });
     setup();
     expect(screen.getByLabelText('Profile')).toHaveAttribute('data-value', 'thrifty');
-    expect(optionNames().slice(0, 2)).toEqual(['thriftyDefault', 'steady']);
+    expect(optionNames().slice(0, 2)).toEqual(['thriftyDefault for Nightdokk', 'steady']);
   });
 
   it('does not offer a deprecated profile', () => {
@@ -43,8 +51,28 @@ describe('NewRunForm', () => {
     setup();
     expect(screen.getByLabelText('Profile')).toHaveAttribute('data-value', 'thrifty');
     const offered = optionNames();
-    expect(offered).toContain('thriftyDefault');
+    expect(offered).toContain('thriftyDefault for Nightdokk');
     expect(offered).not.toContain('steady');
+  });
+
+  it('follows the default of the project, and keeps a profile you picked while the new project can use it', () => {
+    store({ default: 'thrifty', deprecated: [], projects: { steady: ['grand-capital'] }, projectDefaults: { 'grand-capital': 'steady' } });
+    setup();
+    const trigger = screen.getByLabelText('Profile');
+    const profile = () => trigger.getAttribute('data-value');
+    expect(optionNames()).not.toContain('steady');
+    fireEvent.click(trigger);
+    chooseValue(screen.getByLabelText('Project'), 'grand-capital');
+    expect(profile()).toBe('steady');
+    chooseValue(screen.getByLabelText('Profile'), 'Low cost');
+    chooseValue(screen.getByLabelText('Project'), 'nightdokk');
+    expect(profile()).toBe('Low cost');
+    chooseValue(screen.getByLabelText('Project'), 'grand-capital');
+    chooseValue(screen.getByLabelText('Profile'), 'steady');
+    chooseValue(screen.getByLabelText('Project'), 'nightdokk');
+    expect(profile()).toBe('thrifty');
+    chooseValue(screen.getByLabelText('Project'), 'grand-capital');
+    expect(profile()).toBe('steady');
   });
 
   it('starts a run on the default profile with Settings limits and main as base', () => {
