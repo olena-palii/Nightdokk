@@ -148,8 +148,9 @@ def test_a_cancel_ends_podman_also_when_it_ignores_the_request_to_end(
     wait = "i=0; while [ $i -lt 40 ]; do sleep 1; i=$((i + 1)); done"
     ready = tmp_path / "ready"
     os.mkfifo(ready)
+    answers = 'case "$1" in container | ps) exit 0;; esac'
     say_ready = f"[ $1 = wait ] || echo ready > '{ready}'"
-    podman = _podman(tmp_path, f"trap '' TERM\n{say_ready}\n{wait}")
+    podman = _podman(tmp_path, f"{answers}\ntrap '' TERM\n{say_ready}\n{wait}")
     with _talking(podman) as talk:
         talk.ask(**question)
         assert ready.read_text(encoding="utf-8") == "ready\n"
@@ -256,11 +257,8 @@ def test_an_endless_line_of_a_running_container_comes_in_parts(
 def test_a_cancel_in_the_middle_of_a_character_is_no_error(tmp_path: Path) -> None:
     ready = tmp_path / "ready"
     os.mkfifo(ready)
-    podman = _podman(
-        tmp_path,
-        f"[ $1 = wait ] && exec sleep 600\nprintf '\\303'\necho ready > '{ready}'\nexec sleep 600",
-    )
-    with _talking(podman) as talk:
+    says = f"printf '\\303'; echo ready > '{ready}'; exec sleep 600"
+    with _talking(_working(tmp_path, says)) as talk:
         talk.ask(**_FOLLOW)
         assert ready.read_text(encoding="utf-8") == "ready\n"
         talk.send(cancel=1)
