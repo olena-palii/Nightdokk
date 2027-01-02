@@ -41,8 +41,9 @@ export function PictureScreen({ picture, rows, framed = false, aside }: ScreenPr
                   <td
                     key={column}
                     className={cx(
-                      'wrap-anywhere border-y-2 border-transparent border-b-divider px-1.5 py-1 text-text',
-                      marked && 'border-y-attention! first:border-l-2 first:border-l-attention last:border-r-2 last:border-r-attention',
+                      'wrap-anywhere border-y-(length:--token-line-width-quote) border-transparent border-b-divider px-1.5 py-1 text-text',
+                      marked &&
+                        'border-y-attention! first:border-l-(length:--token-line-width-quote) first:border-l-attention last:border-r-(length:--token-line-width-quote) last:border-r-attention',
                     )}>
                     {marked && column === 0 ? <span className="sr-only">New: </span> : null}
                     {cell}
