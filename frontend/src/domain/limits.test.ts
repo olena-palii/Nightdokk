@@ -19,9 +19,8 @@ const run = (seed: Partial<Run>): Run =>
   });
 
 describe('run limits', () => {
-  it('starts runs with a dollar budget where the provider has prices, else with tokens', () => {
-    expect(startingBudget(DEFAULT_RUN_LIMITS, 'claude')).toEqual({ unit: 'usd', max: 5 });
-    expect(startingBudget(DEFAULT_RUN_LIMITS, 'codex')).toEqual({ unit: 'tokens', max: 2_000_000 });
+  it('starts every run with the tokens and the time of Settings', () => {
+    expect(startingBudget(DEFAULT_RUN_LIMITS)).toEqual({ tokens: 3_000_000, minutes: 180 });
   });
 
   it('asks for one more round at the round limit, and gives it', () => {
@@ -33,27 +32,32 @@ describe('run limits', () => {
     expect(continuePastLimit(stopped)).toMatchObject({ status: { state: 'running' }, maxRounds: 3 });
   });
 
-  it('offers a budget one step higher at the budget limit', () => {
-    const steps = [
-      {
-        id: 's1',
-        stage: 'work',
-        label: 'Build',
-        model: 'claude-sonnet',
-        modelVersion: null,
-        effort: 'medium',
-        agent: 'coder',
-        state: 'done',
-        attempts: 1,
-        minutes: 9,
-        tokens: 900_000,
-        costUsd: 5.1,
-      },
-    ] as const;
-    const stopped = run({ status: { state: 'waiting_input', reason: 'cost_limit' }, budget: { unit: 'usd', max: 5 }, steps: [...steps] });
-    expect(limitPrompt(stopped)?.summary).toBe('Budget reached: $5.10 of $5.00 used. Raise the limit and continue?');
-    expect(limitPrompt(stopped)?.continueLabel).toBe('Raise to $10.00 and continue');
-    expect(continuePastLimit(stopped).budget).toEqual({ unit: 'usd', max: 10 });
+  it.each([
+    [
+      'cost_limit',
+      'Token limit reached: 900k tokens of 800k tokens used.',
+      'Raise to 1.60M tokens and continue',
+      { tokens: 1_600_000, minutes: 60 },
+    ],
+    ['time_limit', 'Time limit reached: 1h 5m of 1h used.', 'Raise to 2h and continue', { tokens: 800_000, minutes: 120 }],
+  ] as const)('doubles the limit that stopped a run: %s', (reason, reached, continueLabel, raised) => {
+    const step = {
+      id: 's1',
+      stage: 'work',
+      label: 'Build',
+      model: 'claude-sonnet',
+      modelVersion: null,
+      effort: 'medium',
+      agent: 'coder',
+      state: 'done',
+      attempts: 1,
+      minutes: 65,
+      tokens: 900_000,
+      costUsd: 5.1,
+    } as const;
+    const stopped = run({ status: { state: 'waiting_input', reason }, budget: { tokens: 800_000, minutes: 60 }, steps: [step] });
+    expect(limitPrompt(stopped)).toEqual({ summary: `${reached} Raise the limit and continue?`, continueLabel });
+    expect(continuePastLimit(stopped).budget).toEqual(raised);
   });
 
   it('leaves runs that did not stop at a limit alone', () => {

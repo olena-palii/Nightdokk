@@ -44,7 +44,7 @@ it('gives the sessions of a new blind test and a new agent numbers that no sessi
       model: 'claude-sonnet',
       effort: 'medium',
       profile: { name: 'Standard' } as never,
-      limits: { maxRounds: 7, maxBudgetUsd: 5, maxTokens: 100_000, fallbackWaitMin: 30 },
+      limits: { maxRounds: 7, maxTokens: 100_000, maxHours: 3, fallbackWaitMin: 30 },
     });
   });
   const all = [...made, started];

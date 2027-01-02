@@ -36,7 +36,6 @@ export function ProfileSummary({
               <span className="font-medium text-heading">
                 {stage.name} v{stage.main}
               </span>
-              <span> · {formatStageLimits(entry.limits) ?? 'No limits'}</span>
               {steps.length === 0 ? <p>Skipped</p> : null}
               {steps.map((step) => (
                 <p key={step.id}>

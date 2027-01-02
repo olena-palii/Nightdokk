@@ -58,7 +58,7 @@ export const INITIAL_STAGE_DEFINITIONS: StageDefinition[] = [
     versions: versioned(
       "Check that the task has enough input and ask the owner when it does not. Write a short plan. Change the code, then fix each finding of the review or write why not. Write the report.",
       "For a bug, write a failing test first. Ask only what you cannot find out yourself.",
-      { maxRounds: 7, maxMinutes: 90, maxTokens: 500_000 },
+      {},
       { v1: [workStep("claude-sonnet", "medium")], v2: [workStep("default", "medium")] },
     ),
   },
@@ -72,7 +72,7 @@ export const INITIAL_STAGE_DEFINITIONS: StageDefinition[] = [
     versions: versioned(
       "Read the whole diff and the list of decided issues. Report each issue with its place and its reason. Change no file.",
       "Report only what the run agent can act on.",
-      { maxRounds: 2, maxMinutes: 30, maxTokens: 120_000 },
+      {},
       {
         v1: [
           step("rev-diff", "Diff & risk summary", "Read the diff and name the risky layers.", { model: "claude-opus", effort: "high", agent: "reviewer", skills: ["code-review"], limits: { maxStarts: 3, maxMinutes: 15, maxTokens: 60_000 } }),

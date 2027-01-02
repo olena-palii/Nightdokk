@@ -16,7 +16,7 @@ function run(group: string, overrides: Partial<Run> = {}): Run {
     stage: 'review',
     now: 'Done',
     branch: 'feat/launch',
-    budget: { unit: 'usd', max: 2 },
+    budget: { tokens: 2_000_000, minutes: 180 },
     ...overrides,
   });
 }

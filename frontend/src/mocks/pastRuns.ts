@@ -30,7 +30,6 @@ const LOOP_FROM: Record<Gate, Pick<StageLoop, "from"> & Partial<StageLoop>> = {
   you: { from: "review", byOwner: true },
 };
 
-const priced = (model: RunModelId) => runModels[model].provider === "claude";
 const SEEDS = PAST_SEEDS;
 const VERSIONS: Readonly<Record<RunModelId, string>> = { ...CURRENT_VERSIONS, "claude-opus": "5.5", "claude-sonnet": "5.5" };
 
@@ -103,7 +102,7 @@ function pastRun(seed: PastSeed): Run {
     events: events(seed),
     stream: failed ? [{ stage: failed[0], minutesAgo: finishedMinAgo(seed), at: `${seed.time}:00`, kind: "error", text: failed[1] }] : [],
     maxRounds: seed.maxRounds ?? 7,
-    budget: priced(model) ? { unit: "usd", max: seed.budget } : { unit: "tokens", max: seed.budget },
+    budget: { tokens: seed.maxTokens ?? 3_000_000, minutes: 180 },
     steps: steps(seed),
     files: [{ path, added, removed, uncommitted: false }],
     findings: findings(seed),

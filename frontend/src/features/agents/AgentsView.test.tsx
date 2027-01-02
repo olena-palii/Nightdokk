@@ -367,7 +367,7 @@ describe('AgentsView', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Effort' }));
     expect(screen.getByText('Not reported, tokens only')).toBeInTheDocument();
     expect(screen.getByText('of 120k tokens')).toBeInTheDocument();
-    expect(screen.getByRole('meter', { name: 'Budget usage' })).toHaveAttribute('aria-valuenow', '79');
+    expect(screen.getByRole('meter', { name: 'Tokens used' })).toHaveAttribute('aria-valuenow', '79');
   });
 
   it('shows what Verify did not check', () => {

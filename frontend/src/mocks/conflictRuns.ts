@@ -16,7 +16,7 @@ export const CONFLICT_RUNS: Run[] = [
     now: "main changed the same lines after the checks passed",
     branch: "feat/transfer-account-names",
     events: [{ atMin: 22, kind: "pr", label: "PR #221 opened" }],
-    budget: { unit: "usd", max: 2 },
+    budget: { tokens: 3_000_000, minutes: 180 },
     proof: {
       reproduce: null,
       verify: {
@@ -89,7 +89,7 @@ export const CONFLICT_RUNS: Run[] = [
     branch: "feat/account-order",
     events: [{ atMin: 18, kind: "pr", label: "PR #223 opened" }],
     loops: [{ from: "review", to: "work", reason: "Merge main and resolve the conflict", atMin: 21, byOwner: true }],
-    budget: { unit: "usd", max: 2 },
+    budget: { tokens: 3_000_000, minutes: 180 },
     commits: [
       { sha: "a90c4e1", message: "feat: sort accounts by last activity" },
       { sha: "3fd7b52", message: "merge: main into feat/account-order" },

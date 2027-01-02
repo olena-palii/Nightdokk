@@ -2,7 +2,7 @@ import type { HelperAgent, LeadProfile } from '@/domain/leadSetup';
 
 export const DEFAULT_LEAD_PROFILE = 'Coding';
 
-const HELPER = { enabled: true, effort: 'medium', limits: { maxMinutes: 10, maxTokens: 30_000 } } as const;
+const HELPER = { enabled: true, effort: 'medium' } as const;
 
 const HELPERS: readonly HelperAgent[] = [
   {

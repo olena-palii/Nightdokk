@@ -88,10 +88,13 @@ describe('StagesView', () => {
     expect(screen.getByText('Profile: Low cost, unsaved edits')).toBeVisible();
   });
 
-  it('keeps run limits on the profile and off the run agent', () => {
+  it('sets no limits of a run in the profile, and none for a whole review', () => {
     renderStages(null);
-    fireEvent.click(screen.getByRole('button', { name: 'Increase Run max rounds' }));
-    expect(screen.getByRole('region', { name: 'Unsaved edits' })).toHaveTextContent('Run limits: 7 rounds · 90m · 500k tok → 8 rounds');
+    expect(screen.queryByRole('spinbutton', { name: /max / })).not.toBeInTheDocument();
+    cleanup();
+    renderStages('review');
+    expect(screen.getByRole('button', { name: 'Add review step' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Limits' })).not.toBeInTheDocument();
   });
 
   it('shows the run agent with instructions, one agent, and no limits or list of steps', () => {

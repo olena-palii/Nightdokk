@@ -18,7 +18,6 @@ const newHelper = (agent: keyof typeof agents, model: RunModelId): HelperAgent =
   model: 'default',
   effort: runModels[model].defaultEffort,
   agent,
-  limits: { maxMinutes: 10, maxTokens: 30_000 },
   skills: [],
 });
 

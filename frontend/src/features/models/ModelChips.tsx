@@ -4,6 +4,7 @@ import { movedItem } from '@/domain/models';
 import { runModelIds, runModels, type RunModelId } from '@/domain/types';
 import { useModelOptions } from '@/features/model-options/useModelOptions';
 import { Button, Panel, Popover } from '@/ui';
+import { SlimButton } from './SlimButton';
 import { useDropSort } from './useDropSort';
 
 function AddModel({ label, taken, onAdd }: { label: string; taken: readonly RunModelId[]; onAdd: (model: RunModelId) => void }) {
@@ -50,7 +51,7 @@ export function ModelChips({ name, models, keepOne = false, onChange }: ModelChi
   const options = useModelOptions();
   const sort = useDropSort(useId(), (from, to) => onChange(movedItem(models, from, to)));
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-2">
       <ol aria-label={`Models of ${name}`} className="contents">
         {models.map((model, index) => {
           const title = runModels[model].name;
@@ -59,11 +60,11 @@ export function ModelChips({ name, models, keepOne = false, onChange }: ModelChi
               as="li"
               key={model}
               {...sort.item(index)}
-              className="inline-flex items-center gap-1 py-0.5 pr-1 pl-2 data-over:bg-highlight">
+              className="inline-flex items-center gap-0.5 py-0.5 pr-0.5 pl-1.5 data-over:bg-highlight">
               <button
                 type="button"
                 aria-label={`Move ${title} in ${name}`}
-                className="inline-flex min-h-9 cursor-grab touch-none items-center gap-1.5 text-style-label text-heading focus-visible:focus-outline"
+                className="touch-target inline-flex min-h-7 cursor-grab touch-none items-center gap-1 text-style-caption text-heading focus-visible:focus-outline"
                 {...sort.handle(index)}>
                 {options.find((option) => option.value === model)?.icon}
                 {title}
@@ -71,13 +72,9 @@ export function ModelChips({ name, models, keepOne = false, onChange }: ModelChi
               {keepOne && models.length === 1 ? (
                 <span className="w-1" />
               ) : (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-label={`Remove ${title} from ${name}`}
-                  onClick={() => onChange(models.filter((item) => item !== model))}>
+                <SlimButton aria-label={`Remove ${title} from ${name}`} onClick={() => onChange(models.filter((item) => item !== model))}>
                   <X size={14} aria-hidden />
-                </Button>
+                </SlimButton>
               )}
             </Panel>
           );

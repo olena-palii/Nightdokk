@@ -136,6 +136,7 @@ const migrated = INITIAL_STAGE_DEFINITIONS.map((stage) =>
         ...stage,
         versions: stage.versions.map((version) => ({
           ...version,
+          limits: RUN_LIMITS,
           steps: version.steps.map((step) => ({ ...step, model: 'claude-sonnet' })),
         })),
       }
@@ -156,7 +157,11 @@ it('leaves out the skill of a run agent that was turned off', () => {
   const migrated = migrateLibrary(library(oldProfile({ model: 'claude-haiku', effort: 'low', refactor: false }))) as {
     saved: { stages: Stages }[];
   };
-  expect(migrated.saved[0]?.stages[0]).toEqual(lowCost?.stages[0]);
+  const work = lowCost?.stages[0];
+  expect(migrated.saved[0]?.stages[0]).toEqual({
+    ...work,
+    versions: work?.versions.map((version) => ({ ...version, limits: RUN_LIMITS })),
+  });
 });
 
 it('keeps the run limits, the instructions and the added skills that you wrote', () => {

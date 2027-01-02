@@ -9,7 +9,7 @@ const common = {
   prompt: 'Fix it\nmore',
   files: [],
   base: 'develop',
-  limits: { maxRounds: 3, maxBudgetUsd: 2, maxTokens: 1000, fallbackWaitMin: 30 },
+  limits: { maxRounds: 3, maxTokens: 1000, maxHours: 2, fallbackWaitMin: 30 },
 };
 
 describe('runFromInput', () => {
@@ -20,7 +20,7 @@ describe('runFromInput', () => {
       base: 'develop',
       effort: 'high',
       maxRounds: 3,
-      budget: { unit: 'usd', max: 2 },
+      budget: { tokens: 1000, minutes: 120 },
       status: { state: 'queued' },
     });
     expect(run.stream[0]).toMatchObject({ kind: 'message', text: 'Fix it\nmore' });

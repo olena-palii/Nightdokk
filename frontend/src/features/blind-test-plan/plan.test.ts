@@ -108,13 +108,13 @@ describe('token ceiling of a blind test', () => {
 
   it('leaves runs with a run profile out of the ceiling and says so', () => {
     expect(tokenCeilingText([agent(), orchestrator(profile('Standard'))], 3)).toBe(
-      'Single agents can use at most 300k tokens. The 3 runs with a run profile come on top, within the limits of their profile.',
+      'Single agents can use at most 300k tokens. The 3 runs with a run profile come on top, within the run limits in Settings.',
     );
   });
 
   it('gives no number when every version is a run', () => {
     expect(tokenCeilingText([orchestrator(profile('Standard')), orchestrator(profile('Low cost'))], 3)).toBe(
-      'No token ceiling for the whole test: runs with a run profile follow the limits of their profile.',
+      'No token ceiling for the whole test: runs with a run profile follow the run limits in Settings.',
     );
   });
 });

@@ -173,12 +173,15 @@ export interface PullRequestSummary {
   unavailableReason: string | null;
 }
 
-export type RunBudget = { unit: 'usd'; max: number } | { unit: 'tokens'; max: number };
+export interface RunBudget {
+  tokens: number;
+  minutes: number;
+}
 
 export interface RunLimits {
   maxRounds: number;
-  maxBudgetUsd: number;
   maxTokens: number;
+  maxHours: number;
   fallbackWaitMin: number;
 }
 
