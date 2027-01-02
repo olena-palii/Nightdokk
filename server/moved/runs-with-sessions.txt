@@ -26,3 +26,5 @@ backend/src/nightdokk/app/session_repositories.py | 7b37eadc2b18 | parts moved t
 backend/src/nightdokk/app/session_host.py | 4b7fb28fd471 | parts moved to server/src/start/sessions.ts
   SessionStorage | replaced by SessionNeeds in server/src/start/sessions.ts, whose folder data holds the saved output
   SessionStorage.sign_in_marks | left out, because only the executor knows the folder, and the server asks it for signInMark
+backend/tests/session_world.py | 385f341862eb | moved to server/src/test/rulesWorld.ts
+backend/tests/turns.py | 8feb0f7a5211 | moved to server/src/test/turns.ts
