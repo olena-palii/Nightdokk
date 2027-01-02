@@ -26,6 +26,8 @@ NIGHTDOKK_CHECKS = CheckSet(
     commands=(
         ("npm", "ci", "--prefix", "frontend"),
         ("npm", "run", "check:frontend"),
+        ("npm", "ci", "--prefix", "server"),
+        ("npm", "run", "check:server"),
     )
 )
 

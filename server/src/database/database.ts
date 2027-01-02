@@ -2,6 +2,7 @@ import { existsSync, lstatSync, mkdirSync, readlinkSync, realpathSync, statSync,
 import path from 'node:path';
 import { backup, DatabaseSync, type SQLOutputValue, type StatementSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
+import { ExpectedError } from '../core/errors.ts';
 import type { SynchronousWork, TransactionPort } from '../core/repositories.ts';
 import type { Sql } from './sql.ts';
 
@@ -111,7 +112,7 @@ export class Database implements TransactionPort {
   }
 
   close(): void {
-    this.#connection.close();
+    if (this.#connection.isOpen) this.#connection.close();
   }
 
   #requireWholeTransaction(): void {
@@ -178,7 +179,7 @@ export function lockDatabase(database: string): DatabaseLock {
     lock.exec('BEGIN EXCLUSIVE');
   } catch (error) {
     lock.close();
-    if (hasResult(error, BUSY)) throw new Error(`Another Nightdokk is already using ${database}`, { cause: error });
+    if (hasResult(error, BUSY)) throw new ExpectedError(`Another Nightdokk is already using ${database}`, { cause: error });
     throw error;
   }
   heldLocks.add(lock);
