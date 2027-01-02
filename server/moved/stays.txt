@@ -1,0 +1,20 @@
+backend/tests/test_labels.py | stays
+backend/tests/test_project_configs.py | stays
+backend/tests/test_comments.py | stays
+backend/tests/test_dead_code.py | stays
+backend/tests/conftest.py | stays
+backend/tests/support.py | stays
+backend/tests/test_architecture.py | 043de56cdeff | parts moved to server/eslint.config.js
+  test_models_are_never_copied_without_validation | left out, because it checks the Python code that stays with the executor
+  test_every_way_to_start_a_process_is_noticed | left out, because it checks the Python code that stays with the executor
+  test_every_way_to_name_git_is_noticed | left out, because it checks the Python code that stays with the executor
+  test_only_the_git_wrapper_and_podman_start_processes | left out, because it checks the Python code that stays with the executor
+  test_a_fixed_path_to_git_is_noticed | left out, because it checks the Python code that stays with the executor
+  test_tests_use_the_git_on_path | left out, because it checks the Python code that stays with the executor
+  test_the_podman_adapter_never_starts_git | left out, because it checks the Python code that stays with the executor
+  test_only_the_executor_changes_the_containers_of_a_session | replaced by 'keeps the disk and the containers out of %s: %s' in server/eslint.config.test.js
+  test_a_name_of_the_state_of_a_cli_is_noticed | left out, because it checks the Python code that stays with the executor
+  test_only_the_agent_files_know_where_a_cli_keeps_its_state | left out, because it checks the Python code that stays with the executor
+  test_every_way_to_touch_the_disk_is_noticed | replaced by 'keeps the disk and the containers out of %s: %s' in server/eslint.config.test.js
+  test_the_decisions_leave_the_disk_to_the_executor | replaced by 'keeps the disk and the containers out of %s: %s' in server/eslint.config.test.js
+  test_the_messages_to_the_executor_use_no_other_code_of_nightdokk | left out, because it checks the Python code that stays with the executor

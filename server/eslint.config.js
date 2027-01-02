@@ -30,6 +30,17 @@ const testRules = [
   },
 ];
 
+const CONTAINER_CHANGES = 'create|start|stop|stopAll|stopUnneeded|remove|discard|releaseNetwork|closeNetwork';
+const containerRules = ['object.name', 'object.property.name'].map((place) => ({
+  selector: `MemberExpression[${place}="containers"][property.name=/^(${CONTAINER_CHANGES})$/]`,
+  message: 'Only the files of the start, the stop and the cleanup change a container. Ask SessionStops or SessionLaunches.',
+}));
+
+const onTheDisk = {
+  regex: '^(node:)?fs(/promises)?$',
+  message: 'The disk belongs to the executor: ask a port in core/executor.ts.',
+};
+
 export default tseslint.config(
   { files: ['**/*.{ts,js}'], plugins: { local }, rules: { 'local/no-comments': 'error' } },
   {
@@ -58,6 +69,19 @@ export default tseslint.config(
     files: ['src/**/*.ts'],
     ignores: ['**/*.test.ts'],
     rules: { 'max-lines-per-function': ['error', { max: 100, skipBlankLines: true, skipComments: true }] },
+  },
+  {
+    files: ['src/{app,features}/**/*.ts'],
+    ignores: [
+      'src/app/{agentStarts,containerCleanup,containers,sessionLaunches,sessionStops}.ts',
+      'src/features/local-checks/localChecks.ts',
+    ],
+    rules: { 'no-restricted-syntax': ['error', ...nodeRules, ...containerRules] },
+  },
+  {
+    files: ['src/{app,core}/**/*.ts', 'src/features/local-checks/**/*.ts'],
+    ignores: ['**/*.test.ts', 'src/app/{checkLogs,forbiddenList,logArchive,logFiles,savedLog,serverDisk}.ts'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [withTypeScriptEnding, onTheDisk] }] },
   },
   { files: ['**/*.test.ts'], rules: { 'no-restricted-syntax': ['error', ...nodeRules, ...testRules] } },
   {

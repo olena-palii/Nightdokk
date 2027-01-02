@@ -6,8 +6,8 @@ const cwd = fileURLToPath(new URL('.', import.meta.url));
 const parserOptions = { projectService: { allowDefaultProject: ['planted.ts'] } };
 const eslint = new ESLint({ cwd, overrideConfig: { languageOptions: { parserOptions } } });
 
-const rulesOf = async (code) => {
-  const [result] = await eslint.lintText(code, { filePath: 'planted.ts' });
+const rulesOf = async (code, filePath = 'planted.ts') => {
+  const [result] = await eslint.lintText(code, { filePath });
   return result.messages.map(({ ruleId }) => ruleId);
 };
 
@@ -44,3 +44,36 @@ it('accepts an import that names the file', async () => {
   expect(rules).not.toContain('no-restricted-imports');
   expect(rules).not.toContain('no-restricted-syntax');
 }, 30_000);
+
+const SESSIONS = 'src/app/sessionHolds.ts';
+const DISK = 'no-restricted-imports';
+const CONTAINERS = 'no-restricted-syntax';
+
+it.each([
+  ['app', "import fs from 'node:fs/promises';\nexport const read = fs.readFile;\n", SESSIONS, DISK],
+  ['core', "export { existsSync } from 'node:fs';\n", 'src/core/session.ts', DISK],
+  ['the local checks', "import { statSync } from 'fs';\nexport const look = statSync;\n", 'src/features/local-checks/models.ts', DISK],
+  ['app', 'export const end = (id: string) => parts.containers.stop(id);\n', SESSIONS, CONTAINERS],
+  ['app', 'export const end = (id: string) => this.#parts.containers.discard(id);\n', SESSIONS, CONTAINERS],
+  ['a feature', 'export const end = (id: string) => containers.releaseNetwork(id);\n', 'src/features/analytics/service.ts', CONTAINERS],
+])(
+  'keeps the disk and the containers out of %s: %s',
+  async (_, code, file, rule) => {
+    expect(await rulesOf(code, file)).toContain(rule);
+  },
+  30_000,
+);
+
+it.each([
+  ["export { readFile } from 'node:fs/promises';\n", 'src/app/savedLog.ts', DISK],
+  ["export { statSync } from 'node:fs';\n", 'src/features/doctor/imageLabel.ts', DISK],
+  ["export { join } from 'node:path';\n", SESSIONS, DISK],
+  ['export const end = (id: string) => containers.stop(id);\n', 'src/app/containers.ts', CONTAINERS],
+  ['export const look = (id: string) => containers.inspect(id);\n', SESSIONS, CONTAINERS],
+])(
+  'leaves the disk and the containers to the files that need them: %s in %s',
+  async (code, file, rule) => {
+    expect(await rulesOf(code, file)).not.toContain(rule);
+  },
+  30_000,
+);
