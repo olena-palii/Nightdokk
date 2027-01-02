@@ -32,30 +32,30 @@ const sol = agent({ model: 'gpt-sol' });
 
 describe('setup weaknesses of a blind test', () => {
   it('finds none when two agents differ only in model and the rounds are enough', () => {
-    expect(setupWeaknesses([agent(), sol], 6)).toEqual([]);
+    expect(setupWeaknesses([agent(), sol], 6, 'claude-opus')).toEqual([]);
   });
 
   it('says how many rounds a clear win needs when there are too few', () => {
-    expect(setupWeaknesses([agent(), sol], 3)).toEqual([
+    expect(setupWeaknesses([agent(), sol], 3, 'claude-opus')).toEqual([
       '3 rounds cannot give a clear win between 2 versions: even winning all of them happens by luck about 1 time in 4. Use at least 6 rounds.',
     ]);
   });
 
   it('names what else differs when agents differ in more than one thing', () => {
-    expect(setupWeaknesses([agent(), agent({ model: 'gpt-sol', effort: 'high' })], 6)).toEqual([
+    expect(setupWeaknesses([agent(), agent({ model: 'gpt-sol', effort: 'high' })], 6, 'claude-opus')).toEqual([
       'The agent versions differ in model and effort, so a win will not say which change caused it. Change only one of them.',
     ]);
   });
 
   it('names the versions that are the same setup, also among different ones', () => {
-    expect(setupWeaknesses([agent(), sol, agent({ skills: ['test-suite'] })], 6)).toEqual([
+    expect(setupWeaknesses([agent(), sol, agent({ skills: ['test-suite'] })], 6, 'claude-opus')).toEqual([
       'Version 1 and Version 3 are the same setup, so picking between them is only luck. Change one of them.',
     ]);
   });
 
   it('treats two profiles with the same settings as the same setup', () => {
     const copy = { ...profile('Standard'), name: 'copy' };
-    expect(setupWeaknesses([orchestrator(profile('Standard')), orchestrator(copy)], 6)).toEqual([
+    expect(setupWeaknesses([orchestrator(profile('Standard')), orchestrator(copy)], 6, 'claude-opus')).toEqual([
       'Version 1 and Version 2 are the same setup, so picking between them is only luck. Change one of them.',
     ]);
   });
@@ -64,21 +64,11 @@ describe('setup weaknesses of a blind test', () => {
     const base = profile('Double review');
     const everySize = structuredClone(base.stages);
     for (const step of everySize.flatMap((stage) => stage.versions).flatMap((version) => version.steps)) delete step.sizes;
-    expect(setupWeaknesses([orchestrator(base), orchestrator({ name: 'every size', stages: everySize })], 6)).toEqual([]);
-  });
-
-  it('tells two profiles apart by the fallback of a step', () => {
-    const base = profile('Standard');
-    const withFallback = structuredClone(base.stages);
-    for (const step of withFallback.flatMap((stage) => stage.versions).flatMap((version) => version.steps)) {
-      step.fallback = { model: 'gpt-sol', effort: 'medium' };
-    }
-    const weaknesses = setupWeaknesses([orchestrator(base), orchestrator({ name: 'with fallback', stages: withFallback })], 6);
-    expect(weaknesses.join(' ')).not.toContain('same setup');
+    expect(setupWeaknesses([orchestrator(base), orchestrator({ name: 'every size', stages: everySize })], 6, 'claude-opus')).toEqual([]);
   });
 
   it('counts the stages in which two profiles differ when there is more than one', () => {
-    expect(setupWeaknesses([orchestrator(profile('Standard')), orchestrator(profile('Low cost'))], 6)).toEqual([
+    expect(setupWeaknesses([orchestrator(profile('Standard')), orchestrator(profile('Low cost'))], 6, 'claude-opus')).toEqual([
       'Profiles Standard and Low cost differ in 2 stages, so a win will not say which one caused it.',
     ]);
   });
@@ -87,11 +77,11 @@ describe('setup weaknesses of a blind test', () => {
     const base = profile('Standard');
     const review = profile('Double review').stages.find((stage) => stage.id === 'review');
     const stricter = { name: 'stricter', stages: base.stages.map((stage) => (review && stage.id === review.id ? review : stage)) };
-    expect(setupWeaknesses([orchestrator(base), orchestrator(stricter)], 6)).toEqual([]);
+    expect(setupWeaknesses([orchestrator(base), orchestrator(stricter)], 6, 'claude-opus')).toEqual([]);
   });
 
   it('warns when a single agent runs a model that the profile does not use', () => {
-    expect(setupWeaknesses([agent({ model: 'claude-haiku' }), orchestrator(profile('Standard'))], 6)).toEqual([
+    expect(setupWeaknesses([agent({ model: 'claude-haiku' }), orchestrator(profile('Standard'))], 6, 'claude-opus')).toEqual([
       'Version 1 runs Haiku, which profile Standard does not use, so a win will not say whether the stages or the model caused it.',
     ]);
   });

@@ -40,7 +40,9 @@ import { provideUpdates } from '@/store/updates';
 import { provideVersionRollback } from '@/store/versionRollback';
 import { provideSounds } from '@/store/sounds';
 import { provideAccounts } from '@/store/accounts';
+import { provideModels } from '@/store/models';
 import { useMockAccounts } from './slices/accounts';
+import { useMockModels } from './slices/models';
 import { useMockBackups } from './slices/backups';
 import { INITIAL_BLIND_RUNS, useMockBlindTests } from './slices/blindTests';
 import { useMockBoards } from './slices/boards';
@@ -82,7 +84,8 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[],
   const projects = useMockProjects(initialProjectClones);
   const { nextKey } = projects;
   const { projects: projectList } = projects.store;
-  const runs = useMockRuns(initialRuns);
+  const models = useMockModels();
+  const runs = useMockRuns(initialRuns, models.settings);
   const { setRuns } = runs;
   const accounts = useMockAccounts();
   const limits = useMockLimits(accounts.store.accounts);
@@ -123,7 +126,8 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[],
     load: limits.store,
     accounts: accounts.store.accounts,
     limits: limits.store.limits,
-    profiles: profiles.choices,
+    models: models.settings,
+    waitMin: limits.store.runLimits.fallbackWaitMin,
     setRuns,
   });
   const experiments = useMockExperiments();
@@ -136,7 +140,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[],
   const versionRollback = useMockVersionRollback(rollbacks.rollbacks);
   const updates = useMockUpdates(versionRollback.rolledBack);
   const installation = useMockInstallation(versionRollback.rolledBack);
-  const blindTests = useMockBlindTests(setRuns, runs.nextSessionId);
+  const blindTests = useMockBlindTests(setRuns, runs.nextSessionId, models.settings);
   const library = useMockLibrary();
   const demo = useMockDemo(blindTests.completeBlindRounds);
 
@@ -170,6 +174,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[],
     provideDemoControls(demo.store),
     provideManagers(managers.store),
     provideLeadSetup(leadSetup),
+    provideModels(models),
   ];
 }
 

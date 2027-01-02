@@ -1,19 +1,65 @@
-import { COMPANY_NAMES, companyState, type CompanyAccount } from './companies';
-import { runModels, type ProviderId, type ProviderLimit, type Run, type RunModelId } from './types';
+import { COMPANY_NAMES, companyState, type CompanyAccount, type CompanyState } from './companies';
+import { fallbackModels, minutesUntil, nearestEffort, resolveModel, type ModelSettings } from './models';
+import { runModels, type ProviderId, type ProviderLimit, type Run, type RunModelId, type RunStep } from './types';
+
+const isCurrent = ({ state }: RunStep) => state === 'running' || state === 'waiting';
 
 export function companyOfRun(run: Run): ProviderId {
-  const step = run.steps.find(({ state }) => state === 'running' || state === 'waiting');
-  return runModels[step?.model ?? run.model].provider;
+  return runModels[run.steps.find(isCurrent)?.model ?? run.model].provider;
 }
 
 const inNightdokk = (run: Run) => !run.origin && !run.archived;
+
+const canBeMoved = (run: Run) => inNightdokk(run) && run.category !== 'blind_test';
 
 export const agentsAtWork = (runs: readonly Run[], provider: ProviderId) =>
   runs.filter(
     (run) => inNightdokk(run) && (run.status.state === 'running' || run.status.state === 'provisioning') && companyOfRun(run) === provider,
   ).length;
 
-export type FallbackOf = (run: Run) => RunModelId | undefined;
+export interface Companies {
+  accounts: readonly CompanyAccount[];
+  limits: readonly ProviderLimit[];
+}
+
+export interface ModelRules {
+  models: ModelSettings;
+  waitMin: number;
+}
+
+export function withDefaultModels(runs: readonly Run[], { models }: Pick<ModelRules, 'models'>): Run[] {
+  return runs.map((run) => {
+    if (!canBeMoved(run) || !run.steps.some((step) => step.onDefault && step.state === 'pending')) return run;
+    const now = resolveModel('default', models, 'runs', run.projectId);
+    const steps = run.steps.map((step) =>
+      step.onDefault && step.state === 'pending'
+        ? { ...step, model: now, modelVersion: null, effort: nearestEffort(step.effort, runModels[now].efforts) }
+        : step,
+    );
+    const started = run.steps.some((step) => step.state !== 'pending');
+    return { ...run, steps, ...(!started && steps[0]?.onDefault ? { model: now, effort: steps[0].effort } : {}) };
+  });
+}
+
+interface Standing {
+  state: CompanyState;
+  name: string;
+  until: string | undefined;
+  minutes: number;
+}
+
+function standingOf(model: RunModelId, { accounts, limits }: Companies): Standing {
+  const { provider } = runModels[model];
+  const account = accounts.find((item) => item.provider === provider);
+  const limit = limits.find((item) => item.provider === provider);
+  const resets = limit?.reachedResetsIn;
+  return {
+    state: account ? companyState(account, limit) : 'works',
+    name: COMPANY_NAMES[provider],
+    until: limit?.reachedUntil,
+    minutes: (resets === undefined ? undefined : minutesUntil(resets)) ?? Number.POSITIVE_INFINITY,
+  };
+}
 
 const signedOut = (run: Run, name: string): Run => ({
   ...run,
@@ -21,40 +67,91 @@ const signedOut = (run: Run, name: string): Run => ({
   now: `${name} is signed out. Continues after you sign in`,
 });
 
-export interface Companies {
-  accounts: readonly CompanyAccount[];
-  limits: readonly ProviderLimit[];
+function wantedBy(run: Run) {
+  const step = run.steps.find(isCurrent);
+  const model = step?.model ?? run.model;
+  return { model, choice: step?.onDefault ? ('default' as const) : model };
 }
 
-function takenOver(run: Run, model: RunModelId, now: string): Run {
+interface TakeOver {
+  from: RunModelId;
+  to: RunModelId;
+  why: 'off' | 'limit';
+}
+
+function takenOver(run: Run, { from, to, why }: TakeOver, now: string): Run {
+  const { efforts } = runModels[to];
   const steps = run.steps.map((step) =>
-    step.state === 'waiting' || step.state === 'running' ? { ...step, model, modelVersion: null, state: 'running' as const } : step,
+    isCurrent(step)
+      ? {
+          ...step,
+          model: to,
+          modelVersion: null,
+          effort: nearestEffort(step.effort, efforts),
+          state: 'running' as const,
+          fallbackFor: step.fallbackFor ?? from,
+          fallbackWhy: why,
+        }
+      : step,
   );
-  return { ...run, model, modelVersion: null, steps, status: { state: 'running' }, now };
+  const effort = nearestEffort(run.effort, efforts);
+  return { ...run, model: to, modelVersion: null, effort, steps, status: { state: 'running' }, now };
 }
 
-function switchedOff(run: Run, name: string, next: RunModelId | undefined, { accounts, limits }: Companies): Run {
-  const waits = { ...run, now: `${name} is off. Waits until you switch it on` };
-  const provider = next && runModels[next].provider;
-  const account = accounts.find((item) => item.provider === provider);
-  if (!next || !provider || !account) return waits;
-  const limit = limits.find((item) => item.provider === provider);
-  const state = companyState(account, limit);
-  if (state === 'works') return takenOver(run, next, `${name} is off, so ${runModels[next].name} goes on with the step`);
-  const until = limit?.reachedUntil;
-  if (state !== 'noLimit' || !until) return waits;
-  return { ...run, status: { state: 'paused_limit', resumeAt: until }, now: `${name} is off. ${runModels[next].name} goes on at ${until}` };
+const takeOverText = (from: Standing, to: RunModelId) => {
+  const name = runModels[to].name;
+  if (from.state === 'off') return `${from.name} is off, so ${name} goes on with the step`;
+  return `${from.name} has no limit left${from.until ? ` until ${from.until}` : ''}, so ${name} goes on with the step`;
+};
+
+const pausedUntil = (run: Run, resumeAt: string, now: string): Run => ({ ...run, status: { state: 'paused_limit', resumeAt }, now });
+
+function waitingFor(run: Run, from: Standing, candidates: readonly RunModelId[], companies: Companies): Run {
+  const first = candidates
+    .map((candidate) => ({ candidate, standing: standingOf(candidate, companies) }))
+    .filter(({ standing }) => standing.state === 'noLimit' && standing.until !== undefined)
+    .sort((a, b) => a.standing.minutes - b.standing.minutes)[0];
+  const off = from.state === 'off';
+  if (!first?.standing.until) {
+    return off ? { ...run, now: `${from.name} is off. Waits until you switch it on` } : run;
+  }
+  const { until } = first.standing;
+  const why = off ? `${from.name} is off.` : `${from.name} has no limit left.`;
+  return pausedUntil(run, until, `${why} ${runModels[first.candidate].name} goes on at ${until}`);
 }
 
-export function withCompanyReasons(runs: readonly Run[], companies: Companies, fallbackOf: FallbackOf): Run[] {
+function cannotWork(run: Run, from: Standing, { models, waitMin }: ModelRules, companies: Companies): Run {
+  if (from.state === 'noLimit' && from.minutes <= waitMin) return run;
+  const { model, choice } = wantedBy(run);
+  const others = fallbackModels(choice, models, 'runs', run.projectId);
+  const next = others.find((candidate) => standingOf(candidate, companies).state === 'works');
+  if (next) return takenOver(run, { from: model, to: next, why: from.state === 'off' ? 'off' : 'limit' }, takeOverText(from, next));
+  return waitingFor(run, from, [model, ...others], companies);
+}
+
+function isStopped(run: Run, from: Standing): boolean {
+  const { state } = run.status;
+  if (from.state === 'off') return state === 'paused_limit';
+  return from.state === 'noLimit' && (state === 'paused_limit' || state === 'running' || state === 'provisioning');
+}
+
+export function withCompanyReasons(runs: readonly Run[], companies: Companies, rules: ModelRules): Run[] {
   return runs.map((run) => {
-    const provider = companyOfRun(run);
-    const account = companies.accounts.find((item) => item.provider === provider);
     const { state } = run.status;
-    const waits = state === 'paused_limit';
-    if (!account || !inNightdokk(run) || (!waits && state !== 'running' && state !== 'provisioning')) return run;
-    const name = COMPANY_NAMES[provider];
-    if (!account.on) return waits ? switchedOff(run, name, fallbackOf(run), companies) : run;
-    return account.signedIn ? run : signedOut(run, name);
+    if (!inNightdokk(run) || (state !== 'paused_limit' && state !== 'running' && state !== 'provisioning')) return run;
+    const from = standingOf(wantedBy(run).model, companies);
+    if (from.state === 'signedOut') return signedOut(run, from.name);
+    return canBeMoved(run) && isStopped(run, from) ? cannotWork(run, from, rules, companies) : run;
+  });
+}
+
+export function runsWaitingForALimit(runs: readonly Run[], companies: Companies, rules: ModelRules): Run[] {
+  return runs.filter((run) => {
+    if (!canBeMoved(run) || run.status.state !== 'paused_limit') return false;
+    const { model, choice } = wantedBy(run);
+    const from = standingOf(model, companies);
+    if (from.state !== 'noLimit' || from.minutes <= rules.waitMin) return false;
+    const others = fallbackModels(choice, rules.models, 'runs', run.projectId).map((candidate) => standingOf(candidate, companies));
+    return !others.some(({ state, minutes }) => state === 'works' || (state === 'noLimit' && minutes <= rules.waitMin));
   });
 }

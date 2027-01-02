@@ -1,9 +1,9 @@
 import { chanceOfLuck, oddsText, roundsForClearSweep } from '@/domain/blindConfidence';
 import { effortLabel } from '@/domain/effort';
 import { formatTokens } from '@/domain/format';
-import { runModels } from '@/domain/types';
+import { runModels, type RunModelId } from '@/domain/types';
 import type { AgentVariant, BlindVariantConfig } from '@/features/blind-test-data/blindTestTypes';
-import { mainVersion, workSettings, type OrchestratorProfile } from '@/features/orchestrator-profiles/profiles';
+import { frozenProfile, mainVersion, workSettings, type OrchestratorProfile } from '@/features/orchestrator-profiles/profiles';
 import type { StageDefinition, StageLimits, StageStepConfig } from '@/features/stage-config/stageData';
 
 type OrchestratorVariant = Extract<BlindVariantConfig, { kind: 'orchestrator' }>;
@@ -30,18 +30,8 @@ const FIELDS: readonly { name: string; value: (variant: AgentVariant) => string 
 ];
 
 function stepKey(step: StageStepConfig): string {
-  const { model, effort, fallback, agent, skills, limits, areas, sizes } = step;
-  return [
-    model,
-    effort,
-    fallback?.model,
-    fallback?.effort,
-    agent,
-    [...skills].sort().join(','),
-    limitsKey(limits),
-    areas?.join(','),
-    sizes?.join(','),
-  ].join('|');
+  const { model, effort, agent, skills, limits, areas, sizes } = step;
+  return [model, effort, agent, [...skills].sort().join(','), limitsKey(limits), areas?.join(','), sizes?.join(',')].join('|');
 }
 
 function activeSteps(stage: StageDefinition): StageStepConfig[] {
@@ -100,15 +90,20 @@ function mixedProfileChanges(orchestrators: readonly OrchestratorVariant[]): str
   return [`Profiles ${names} differ in ${String(differing.length)} stages, so a win will not say which one caused it.`];
 }
 
-function modelsOf(profile: OrchestratorProfile): Set<string> {
-  const steps = profile.stages.flatMap(activeSteps);
-  return new Set([workSettings(profile).model, ...steps.map((step) => step.model)]);
+function modelsOf(profile: OrchestratorProfile, defaultModel: RunModelId): Set<string> {
+  const resolved = frozenProfile(profile, defaultModel);
+  const steps = resolved.stages.flatMap(activeSteps);
+  return new Set([workSettings(resolved).model, ...steps.map((step) => step.model)]);
 }
 
-function foreignModels(variants: readonly BlindVariantConfig[], orchestrators: readonly OrchestratorVariant[]): string[] {
+function foreignModels(
+  variants: readonly BlindVariantConfig[],
+  orchestrators: readonly OrchestratorVariant[],
+  defaultModel: RunModelId,
+): string[] {
   return variants.flatMap((variant, index) => {
     if (variant.kind !== 'job') return [];
-    const other = orchestrators.find(({ profile }) => !modelsOf(profile).has(variant.model));
+    const other = orchestrators.find(({ profile }) => !modelsOf(profile, defaultModel).has(variant.model));
     if (!other) return [];
     const model = runModels[variant.model].name;
     return [
@@ -127,14 +122,14 @@ function tooFewRounds(versions: number, rounds: number): string[] {
   ];
 }
 
-export function setupWeaknesses(variants: readonly BlindVariantConfig[], rounds: number): string[] {
+export function setupWeaknesses(variants: readonly BlindVariantConfig[], rounds: number, defaultModel: RunModelId): string[] {
   const agents = variants.filter((variant) => variant.kind === 'job');
   const orchestrators = variants.filter((variant) => variant.kind === 'orchestrator');
   return [
     ...repeatedSetups(variants),
     ...mixedAgentChanges(agents),
     ...mixedProfileChanges(orchestrators),
-    ...foreignModels(variants, orchestrators),
+    ...foreignModels(variants, orchestrators, defaultModel),
     ...tooFewRounds(variants.length, rounds),
   ];
 }

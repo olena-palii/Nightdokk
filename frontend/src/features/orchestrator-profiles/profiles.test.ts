@@ -9,15 +9,16 @@ const withoutReview = INITIAL_STAGE_DEFINITIONS.map((stage) =>
 );
 
 it('skips a stage whose profile has no steps', () => {
-  const plan = profilePlan({ ...profile, stages: withoutReview }, []);
+  const plan = profilePlan({ ...profile, stages: withoutReview }, [], 'claude-opus');
   expect(plan.skippedStages).toContain('review');
   expect(plan.steps.some((step) => step.stage === 'review')).toBe(false);
 });
 
 it('plans no agent step for the checks and does not skip them', () => {
-  const plan = profilePlan(profile, []);
+  const plan = profilePlan(profile, [], 'claude-opus');
   expect(plan.steps.some((step) => step.stage === 'verify' || step.stage === 'ci')).toBe(false);
   expect(plan.skippedStages).toEqual([]);
 });
 
-it("carries the run agent's effort into the plan", () => expect(profilePlan(profile, []).effort).toBe(workSettings(profile).effort));
+it("carries the run agent's effort into the plan", () =>
+  expect(profilePlan(profile, [], 'claude-opus').effort).toBe(workSettings(profile).effort));

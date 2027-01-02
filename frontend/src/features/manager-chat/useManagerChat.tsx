@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { settingsOf } from '@/domain/managers';
+import { settingsOf, type Manager } from '@/domain/managers';
 import { useLeadRollback } from '@/features/lead-rollback/useLeadRollback';
+import { useModelChoices } from '@/features/model-options/useModelOptions';
 import { useShownProofs } from '@/features/proof-card/useShownProofs';
 import { usePlanOf } from '@/features/manager-plan/usePlan';
 import { EffortSelect } from '@/features/stage-config/stepEffort';
@@ -13,11 +14,16 @@ import { useChatLog } from './useChatLog';
 const DIRECTION_ACTIONS = [{ label: 'Plan', prompt: 'Where are we?' }];
 const LEAD_REPLY = 'Noted. Boards and managers are not built yet, so I only answer here.';
 
+function useChatModel(manager: Manager) {
+  return useModelChoices(manager.lead ? 'lead' : 'managers', manager.projectId ?? undefined).resolve('default');
+}
+
 export function useManagerChat(startsOpen: boolean, pageReply?: (prompt: string) => string | null, leadChoice?: LeadChoice) {
   const { profiles, chosen: kept, chatOpen, setChatOpen, changeGoal, changeSettings } = useManagersStore();
   const [ownOpen, setOwnOpen] = useState(startsOpen);
   const planOf = usePlanOf();
   const chosen = leadChoice?.lead ?? kept;
+  const model = useChatModel(chosen);
   const proofs = useShownProofs(chosen.proofs);
   const rollback = useLeadRollback(chosen);
   const profile = profiles.find((item) => item.name === chosen.profile);
@@ -49,7 +55,7 @@ export function useManagerChat(startsOpen: boolean, pageReply?: (prompt: string)
       <EffortSelect
         compact
         label={`Effort of ${chosen.name}`}
-        step={settings}
+        step={{ model, effort: settings.effort }}
         onChange={(effort) => changeSettings(chosen.id, { effort })}
       />
     ),

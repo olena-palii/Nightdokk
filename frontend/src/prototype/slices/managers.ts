@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import {
   splitAnswers,
   withDraft,
-  withOwnModel,
+  withOwnEffort,
   type LogEntry,
   type Manager,
   type ManagerLanguage,
@@ -101,9 +101,9 @@ function useProjectLeads(
     () =>
       projects.map((project) => {
         const lead = projectLead(project, DEFAULT_MANAGER_PROFILE);
-        const { model, effort } = profileOf(project.id);
+        const { effort } = profileOf(project.id);
         const changed = { ...lead, ...changes[lead.id] };
-        return withOwnModel({ ...changed, overrides: { ...changed.overrides, model, effort } }, profiles);
+        return withOwnEffort({ ...changed, overrides: { ...changed.overrides, effort } }, profiles);
       }),
     [projects, profiles, changes, profileOf],
   );
@@ -115,11 +115,11 @@ function useProjectLeads(
     [leads],
   );
   const changeLeadSettings = useCallback(
-    (id: string, { model, effort, ...own }: Partial<ManagerSettings>) => {
+    (id: string, { effort, ...own }: Partial<ManagerSettings>) => {
       const projectId = leads.find((lead) => lead.id === id)?.projectId;
       if (!projectId) return;
-      if (model !== undefined || effort !== undefined) {
-        update(profileOf(projectId).name, { ...(model && { model }), ...(effort && { effort }) });
+      if (effort !== undefined) {
+        update(profileOf(projectId).name, { effort });
       }
       changeLead(id, (lead) => ({ overrides: { ...lead.overrides, ...own } }));
     },
@@ -137,7 +137,7 @@ type ManagerSources = Pick<ArchiveSources, 'setBoards'> & {
 
 export function useMockManagers({ projects, boards, setBoards, reviewWaitingRuns, leadSetup }: ManagerSources) {
   const [managers, setManagers] = useState<readonly Manager[]>(() =>
-    INITIAL_MANAGERS.map((manager) => withOwnModel({ ...manager, follows: ADDED_FOLLOWS[manager.id] ?? [] }, MANAGER_PROFILES)),
+    INITIAL_MANAGERS.map((manager) => withOwnEffort({ ...manager, follows: ADDED_FOLLOWS[manager.id] ?? [] }, MANAGER_PROFILES)),
   );
   const [profiles, setProfiles] = useState<readonly ManagerProfile[]>(MANAGER_PROFILES);
   const [chosenId, setChosenId] = useState(INITIAL_MANAGERS[0]?.id);
@@ -165,7 +165,7 @@ export function useMockManagers({ projects, boards, setBoards, reviewWaitingRuns
         const board = boards.find(({ id }) => id === input.boardId);
         const refusal = board ? leadRefusal(managers, board) : null;
         if (refusal) throw new Error(refusal);
-        const manager = withOwnModel(startManager(input, managers), profiles);
+        const manager = withOwnEffort(startManager(input, managers), profiles);
         setManagers((current) => [...current, manager]);
         setChosenId(manager.id);
         return manager.id;

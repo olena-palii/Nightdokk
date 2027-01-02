@@ -1,10 +1,11 @@
 import { ArrowDown, ArrowUp, Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 import type { EffortLevel } from '@/domain/effort';
+import type { ModelChoice } from '@/domain/models';
 import { runModels } from '@/domain/types';
 import { SkillLinks } from '@/features/definition-link/SkillLinks';
-import { useModelOptions } from '@/features/model-options/useModelOptions';
-import { formatStageLimits, type StageModelId, type StageStepConfig } from '@/features/stage-config/stageData';
+import { useModelChoices } from '@/features/model-options/useModelOptions';
+import { formatStageLimits, type StageStepConfig } from '@/features/stage-config/stageData';
 import { EffortSelect, withModel } from '@/features/stage-config/stepEffort';
 import { AGENT_OPTIONS, StepIdentity } from '@/features/stage-steps/StageStepList';
 import { StepConditions } from '@/features/step-conditions/StepConditions';
@@ -72,10 +73,10 @@ function ReviewAgentBlock({
 }
 
 function AddStepForm({ onAdd, onClose }: { onAdd: (step: StageStepConfig) => void; onClose: () => void }) {
-  const modelOptions = useModelOptions();
   const [name, setName] = useState('');
-  const [model, setModel] = useState<StageModelId>('claude-sonnet');
-  const [effort, setEffort] = useState<EffortLevel>(runModels['claude-sonnet'].defaultEffort);
+  const [model, setModel] = useState<ModelChoice>('default');
+  const { resolve, choices } = useModelChoices();
+  const [effort, setEffort] = useState<EffortLevel>(runModels[resolve('default')].defaultEffort);
   const [agent, setAgent] = useState('reviewer');
   const trimmed = name.trim();
 
@@ -91,14 +92,14 @@ function AddStepForm({ onAdd, onClose }: { onAdd: (step: StageStepConfig) => voi
       <Select
         aria-label="New step model"
         value={model}
-        options={modelOptions}
+        options={choices}
         onChange={(next) => {
-          const updated = withModel({ model, effort }, next);
+          const updated = withModel({ model, effort }, next, resolve(next));
           setModel(updated.model);
           setEffort(updated.effort);
         }}
       />
-      <EffortSelect label="New step effort" step={{ model, effort }} onChange={setEffort} />
+      <EffortSelect label="New step effort" step={{ model: resolve(model), effort }} onChange={setEffort} />
       <Select aria-label="New step agent" value={agent} options={AGENT_OPTIONS} onChange={setAgent} />
       <Button
         size="sm"
