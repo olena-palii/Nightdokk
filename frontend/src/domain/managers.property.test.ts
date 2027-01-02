@@ -51,10 +51,10 @@ describe('the settings of a manager', () => {
     const levels = fc.constantFrom('low' as const, 'high' as const);
     fc.assert(
       fc.property(levels, levels, runs, runs, (before, after, fewRuns, manyRuns) => {
-        const profile = { name: 'Lead', effort: before, whenRunAsks: 'answer', maxRuns: fewRuns } as ManagerProfile;
+        const profile = { name: 'Lead', effort: before, maxRuns: fewRuns } as ManagerProfile;
         const manager = withOwnEffort({ profile: 'Lead', overrides: {} } as Manager, [profile]);
-        const changed: ManagerProfile = { ...profile, effort: after, maxRuns: manyRuns, whenRunAsks: 'leave' };
-        expect(settingsOf(manager, changed)).toEqual({ effort: before, maxRuns: manyRuns, whenRunAsks: 'leave' });
+        const changed: ManagerProfile = { ...profile, effort: after, maxRuns: manyRuns };
+        expect(settingsOf(manager, changed)).toEqual({ effort: before, maxRuns: manyRuns });
         const own = withOwnEffort({ profile: 'Lead', overrides: { effort: after } } as Manager, [profile]);
         expect(settingsOf(own, changed).effort).toBe(after);
       }),
@@ -65,9 +65,8 @@ describe('the settings of a manager', () => {
     const settings = fc.record({
       effort: fc.constantFrom('low' as const, 'high' as const),
       maxRuns: fc.integer({ min: 1, max: 20 }),
-      whenRunAsks: fc.constantFrom('answer' as const, 'leave' as const),
     });
-    const keys = fc.uniqueArray(fc.constantFrom('effort' as const, 'maxRuns' as const, 'whenRunAsks' as const));
+    const keys = fc.uniqueArray(fc.constantFrom('effort' as const, 'maxRuns' as const));
     fc.assert(
       fc.property(settings, settings, keys, (profile, own, chosen) => {
         const overrides = Object.fromEntries(chosen.map((key) => [key, own[key]]));

@@ -6,7 +6,7 @@ import { QuestionForm } from '@/features/agent-question/QuestionForm';
 import { RecordText } from '@/features/record-text/RecordText';
 import { useDesignFinished } from '@/features/design-parts/useDesignState';
 import { useDesignsStore } from '@/store/designs';
-import { useLeadSetupStore } from '@/store/leadSetup';
+import { useProjectSetupStore } from '@/store/projectSetup';
 import { useManagersStore } from '@/store/managers';
 import { cx, focusRing } from '@/ui';
 import { SendAnswers } from './SendAnswers';
@@ -38,8 +38,8 @@ function PartLink({ design, item, onPart }: { design: Design; item: DesignQuesti
 export function DesignQuestions({ design, onSent, onPart }: DesignQuestionsProps) {
   const { draftAnswer, answerQuestions } = useDesignsStore();
   const { managers, leads } = useManagersStore();
-  const { profileOf } = useLeadSetupStore();
-  const done = profileOf(design.projectId).approver === 'you' ? ASKS_APPROVAL : APPROVES;
+  const { setupOf } = useProjectSetupStore();
+  const done = setupOf(design.projectId).decides === 'you' ? ASKS_APPROVAL : APPROVES;
   const questions = openQuestions(design, useDesignFinished()(design));
   const { answers, open } = splitAnswers(questions);
   const send = () => {

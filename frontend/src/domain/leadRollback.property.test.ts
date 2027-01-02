@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { describe, it } from 'vitest';
 import { answerProblem, confirmedRollback, problemIn, saysYes, type RollbackTarget } from './leadRollback';
 
-const starter = fc.constantFrom('you' as const, 'auto' as const, 'lead' as const);
+const starter = fc.constantFrom('you' as const, 'auto' as const, 'agents' as const);
 const target: fc.Arbitrary<RollbackTarget> = fc.oneof(
   fc.record({ title: fc.string(), state: fc.constantFrom('open' as const, 'gone' as const, 'old' as const) }),
   fc.record({ title: fc.string(), state: fc.constant('stuck' as const), why: fc.string() }),
@@ -13,7 +13,7 @@ describe('the lead and a reported problem', () => {
     fc.assert(
       fc.property(starter, fc.boolean(), target, (who, proven, change) => {
         const { rollBack, asks } = answerProblem(who, proven, change);
-        const may = change.state === 'open' && (who === 'lead' || (who === 'auto' && proven));
+        const may = change.state === 'open' && (who === 'agents' || (who === 'auto' && proven));
         return (rollBack === true) === may && (asks === true) === (change.state === 'open' && who === 'auto' && !proven);
       }),
     );

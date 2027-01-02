@@ -5,7 +5,7 @@ import { PrototypeApp } from './PrototypeShell';
 
 function open(hash: string) {
   window.history.replaceState(null, '', hash);
-  render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
+  render(<PrototypeApp setups={ALWAYS_YOU} />);
 }
 
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));

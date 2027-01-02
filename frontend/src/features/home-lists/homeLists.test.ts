@@ -24,7 +24,6 @@ const lead: Manager = {
   goal: '',
   profile: 'Feature lead',
   overrides: {},
-  approver: 'auto',
   criteria: [],
   outOfScope: [],
   regularWork: [],

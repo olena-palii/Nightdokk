@@ -17,7 +17,7 @@ export interface ManagersViewProps {
   tab: ManagerTab;
   proofId?: string;
   onOpen: (managerId: string | null, tab: ManagerTab) => void;
-  onOpenSetup: () => void;
+  onOpenSetup: (projectId: string | null) => void;
   onOpenFullView: (managerId: string, tab: ManagerTab, proofId: string | undefined) => void;
 }
 
@@ -74,7 +74,7 @@ export function ManagersView({ back, managerId, tab, proofId, onOpen, onOpenSetu
             actionsClassName="flex-nowrap"
             actions={
               <>
-                <SetupButton onClick={onOpenSetup} />
+                <SetupButton onClick={() => onOpenSetup(shown?.projectId ?? null)} />
                 <Button size="sm" variant="primary" aria-haspopup="dialog" onClick={() => setCreating(true)}>
                   <Plus size={14} aria-hidden /> Create new
                 </Button>

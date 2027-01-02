@@ -16,7 +16,6 @@ function renderStages(initial: string | null = null, profile?: string) {
         backLabel="Statistics"
         onBack={onBack}
         onSelectStage={onSelectStage}
-        onSetupTab={vi.fn()}
         onPreview={vi.fn()}
         onTrackExperiment={onTrackExperiment}
       />

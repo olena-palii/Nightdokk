@@ -10,7 +10,8 @@ import {
 } from '@/domain/newProject';
 
 import type { ThemePaletteId } from '@/styles/theme';
-import { Button, CodeTag, Input, PalettePicker } from '@/ui';
+import { Button, CodeTag, Input, PalettePicker, Select } from '@/ui';
+import { useProjectSetupStore } from '@/store/projectSetup';
 import { useProjectsStore } from '@/store/projects';
 
 type Field = keyof NewProjectProblems;
@@ -70,6 +71,25 @@ function TextField({
   );
 }
 
+const STANDARD = '';
+
+function StartLike({ value, onChange }: { value: string; onChange: (projectId: string) => void }) {
+  const { projects } = useProjectsStore();
+  return (
+    <div className="min-w-0 space-y-1">
+      <span className="text-style-label block">Start like</span>
+      <Select
+        aria-label="Start like"
+        className="w-full"
+        value={value}
+        options={[{ value: STANDARD, label: 'Standard setup' }, ...projects.map(({ id, name }) => ({ value: id, label: name }))]}
+        onChange={onChange}
+      />
+      <p className="text-style-caption">Copies its setup once</p>
+    </div>
+  );
+}
+
 function CloneFooter({ folder }: { folder: string }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-divider pt-3 sm:col-span-2 xl:col-span-4">
@@ -86,6 +106,8 @@ function CloneFooter({ folder }: { folder: string }) {
 
 export function NewProjectForm() {
   const { projects, projectClones, cloneProject } = useProjectsStore();
+  const { startLike } = useProjectSetupStore();
+  const [like, setLike] = useState(STANDARD);
   const [remote, setRemote] = useState('');
   const [folderEdit, setFolderEdit] = useState<string | null>(null);
   const [keyEdit, setKeyEdit] = useState<string | null>(null);
@@ -114,7 +136,9 @@ export function NewProjectForm() {
           setShown(new Set(['remote', 'folder', 'key']));
           return;
         }
+        startLike(input.folder, like || null);
         cloneProject(input);
+        setLike(STANDARD);
         setRemote('');
         setFolderEdit(null);
         setKeyEdit(null);
@@ -162,6 +186,8 @@ export function NewProjectForm() {
         <span className="text-style-label block">Project color</span>
         <PalettePicker value={paletteId} onChange={setPaletteId} label="New project color" />
       </div>
+
+      <StartLike value={like} onChange={setLike} />
 
       <CloneFooter folder={folder} />
     </form>

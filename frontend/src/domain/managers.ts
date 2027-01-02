@@ -40,30 +40,12 @@ export interface Answer {
   answer: string;
 }
 
-export type RunQuestionRule = 'answer' | 'leave';
-
 export interface ManagerSettings {
   effort: EffortLevel;
   maxRuns: number;
-  whenRunAsks: RunQuestionRule;
-}
-
-export type Approver = 'you' | 'auto' | 'manager';
-
-export type ActionRule = 'itself' | 'asks';
-
-export interface ManagerAction {
-  what: string;
-  rule: ActionRule;
 }
 
 export type OwnPage = 'Prevention' | 'Experiments' | 'Notes';
-
-export interface PageSkill {
-  page: string;
-  skill: string | null;
-  help: string;
-}
 
 export type ManagerLanguage = 'en' | 'uk';
 
@@ -74,14 +56,8 @@ export const MANAGER_LANGUAGES: Readonly<Record<ManagerLanguage, { label: string
 
 export interface ManagerProfile extends ManagerSettings {
   name: string;
-  about: string;
-  wakes: string;
   opensOn: readonly (OwnPage | 'Its own board')[];
-  pageSkills: readonly PageSkill[];
-  agent: string;
-  skills: string[];
-  routingSkill: string | null;
-  actions: readonly ManagerAction[];
+  routingSkill: string;
 }
 
 export interface Manager {
@@ -93,7 +69,6 @@ export interface Manager {
   goal: string;
   profile: string;
   overrides: Partial<ManagerSettings>;
-  approver: Approver;
   criteria: readonly DoneCriterion[];
   outOfScope: readonly string[];
   regularWork: readonly RegularWork[];
@@ -125,8 +100,8 @@ export function criterionDone(criterion: DoneCriterion, proofs: readonly ShownPr
 }
 
 export function settingsOf(manager: Pick<Manager, 'overrides'>, profile: ManagerSettings): ManagerSettings {
-  const { effort, maxRuns, whenRunAsks } = profile;
-  return { effort, maxRuns, whenRunAsks, ...manager.overrides };
+  const { effort, maxRuns } = profile;
+  return { effort, maxRuns, ...manager.overrides };
 }
 
 export function withOwnEffort(manager: Manager, profiles: readonly ManagerProfile[]): Manager {

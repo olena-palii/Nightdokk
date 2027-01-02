@@ -133,15 +133,6 @@ describe('the chat with a manager', () => {
     expect(screen.getAllByRole('button', { name: /Write the plan and what is out of scope/ })).not.toHaveLength(0);
   });
 
-  it('uses a changed skill of the profile in every manager that did not change it', () => {
-    open('#/manager-setup');
-    pick('Skill with the rules', 'repo-search');
-    fireEvent.click(pages().getByRole('button', { name: 'Statistics' }));
-    press('Open Statement import · Manager');
-    askSuggested('Which profile?');
-    expect(screen.getByRole('dialog', { name: 'Statement import · Manager' })).toHaveTextContent('by the rules in repo-search');
-  });
-
   it('opens the chat with the manager of the board, and of prevention', () => {
     open('#/boards/brd-5');
     expect(screen.getByRole('button', { name: 'Open Notification chimes · Manager' })).toBeInTheDocument();
@@ -186,15 +177,6 @@ describe('the chat with a manager', () => {
     expect(details()).toHaveTextContent('Changed the goal: Statements in four currencies import.');
   });
 
-  it('gives every task the default profile when no skill is chosen', () => {
-    open('#/manager-setup');
-    pick('Skill with the rules', 'No skill');
-    expect(screen.getByText('Every task gets')).toBeInTheDocument();
-    press('Open Statement import · Manager');
-    askSuggested('Which profile?');
-    expect(screen.getByRole('dialog', { name: 'Statement import · Manager' })).toHaveTextContent('Every task gets the default run profile');
-  });
-
   it('shows what the manager recommends on the question of a run', () => {
     open('#/run/run-105/chat');
     const recommended = screen.getByText('Manager recommends').closest('button');
@@ -223,9 +205,8 @@ describe('the chat with a manager', () => {
         abort = () => undefined;
       },
     );
-    open('#/manager-setup');
+    open('#/settings');
     pick('Language of the managers', 'Ukrainian');
-    pick('Manager profile', 'Prevention');
     expect(screen.getByRole('combobox', { name: 'Language of the managers' })).toHaveTextContent('Ukrainian');
     press('Open Statement import · Manager');
     press('Start dictation');

@@ -1,51 +1,11 @@
-import type { ManagerProfile, PageSkill, RunAdvice } from "@/domain/managers";
+import type { ManagerProfile, RunAdvice } from "@/domain/managers";
 
 export const DEFAULT_MANAGER_PROFILE = "Feature lead";
 
-const PAGE_SKILLS: readonly PageSkill[] = [
-  { page: "Boards", skill: "task-planning", help: "Splits work into tasks and dependencies" },
-  { page: "Runs", skill: "run-follow-up", help: "Reads runs, answers them or sends them back" },
-  { page: "Issues", skill: "issue-patterns", help: "Finds problems that come back" },
-  { page: "Notes", skill: "note-linking", help: "Writes down what was learned and links it" },
-];
-
-const onPages = (...pages: readonly string[]) => PAGE_SKILLS.filter(({ page }) => pages.includes(page));
-
 export const MANAGER_PROFILES: readonly ManagerProfile[] = [
-  {
-    name: DEFAULT_MANAGER_PROFILE,
-    about: "One piece of work with a goal and an end. You create such a manager yourself, and it gets a board of its own.",
-    effort: "medium", whenRunAsks: "answer", maxRuns: 5,
-    agent: "feature-lead", skills: ["repo-search", "manager-records"], routingSkill: "run-routing",
-    actions: [
-      { what: "Create tasks", rule: "itself" },
-      { what: "Change the status of a task", rule: "itself" },
-      { what: "Start runs", rule: "itself" },
-    ],
-    wakes: "You write, a run asks a question, or a run ends",
-    opensOn: ["Its own board"],
-    pageSkills: PAGE_SKILLS,
-  },
-  {
-    name: "Documentation",
-    about: "Keeping the docs right in every project. One permanent manager.",
-    effort: "medium", whenRunAsks: "answer", maxRuns: 1,
-    agent: "docs-keeper", skills: ["repo-search", "manager-records"], routingSkill: "run-routing",
-    actions: [{ what: "Start a run that fixes the docs", rule: "itself" }],
-    wakes: "A pull request merges, and every Friday",
-    opensOn: ["Notes"],
-    pageSkills: onPages("Runs", "Notes"),
-  },
-  {
-    name: "Prevention",
-    about: "Problems that come back in any project. One permanent manager.",
-    effort: "medium", whenRunAsks: "leave", maxRuns: 1,
-    agent: "prevention-lead", skills: ["manager-records"], routingSkill: "run-routing",
-    actions: [{ what: "Start an experiment", rule: "asks" }],
-    wakes: "Every Monday",
-    opensOn: ["Prevention", "Experiments"],
-    pageSkills: onPages("Runs", "Issues"),
-  },
+  { name: DEFAULT_MANAGER_PROFILE, effort: "medium", maxRuns: 5, routingSkill: "run-routing", opensOn: ["Its own board"] },
+  { name: "Documentation", effort: "medium", maxRuns: 1, routingSkill: "run-routing", opensOn: ["Notes"] },
+  { name: "Prevention", effort: "medium", maxRuns: 1, routingSkill: "run-routing", opensOn: ["Prevention", "Experiments"] },
 ];
 
 export const RUN_ADVICE: Readonly<Record<string, RunAdvice>> = {
