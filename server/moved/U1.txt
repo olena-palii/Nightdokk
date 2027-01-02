@@ -79,9 +79,9 @@ backend/src/nightdokk/features/updates/service.py | 6b6cd67d7794 | parts moved t
   UpdateService._fail | moved to server/src/features/updates/updates.ts Updates.fail
   UpdateService._compared | moved to server/src/features/updates/updates.ts Updates.compared
   UpdateService.keep_checking | replaced by run of Updates in server/src/features/updates/updates.ts
-  UpdateService._is_stopped | replaced by a signal that joins both stops in server/src/features/updates/updates.ts
+  UpdateService._is_stopped | replaced by the signal `stopping` in server/src/features/updates/updates.ts
   UpdateService._at_startup | replaced by atStartup in server/src/features/updates/updates.ts
-  UpdateService._running_code | replaced by start of Updates in server/src/features/updates/updates.ts
+  UpdateService._running_code | replaced by Updates.#readVersion in server/src/features/updates/updates.ts
 backend/tests/test_updates.py | 0332f8cd61a9 | moved to server/src/executor/codeRepository.test.ts, server/src/features/updates/updates.test.ts
   test_the_version_stays_the_one_read_at_startup | moved to server/src/executor/codeRepository.test.ts the version stays the one read at the start
   test_a_detached_checkout_of_a_main_commit_is_compared_as_usual | moved to server/src/executor/codeRepository.test.ts a detached checkout of a commit of main is compared as usual
@@ -90,8 +90,8 @@ backend/tests/test_updates.py | 0332f8cd61a9 | moved to server/src/executor/code
   test_a_fetch_that_hangs_is_given_up_with_its_child_processes | left out, because the time limit of a fetch stays in Python
   test_stopping_ends_a_fetch_that_hangs | moved to server/src/executor/codeRepository.test.ts a stop ends a fetch that hangs, with its child processes
   test_a_fetch_does_not_start_after_a_stop | left out, because the start of a fetch stays in Python
-  test_a_stop_waits_for_the_fetch_under_way_to_end | moved to server/src/features/updates/updates.test.ts a stop ends the fetch and waits for it: %s
-  test_the_running_app_checks_in_the_background | moved to server/src/features/updates/updates.test.ts the background job looks at once and then every 10 seconds
+  test_a_stop_waits_for_the_fetch_under_way_to_end | replaced by 'a stop ends the fetch and waits for it' in server/src/features/updates/updates.test.ts
+  test_the_running_app_checks_in_the_background | replaced by 'the running server looks for updates without being asked' in server/src/start/server.test.ts
   test_a_request_never_fetches | moved to server/src/features/updates/updates.test.ts only a check fetches, and a page of another site cannot ask for one
   test_check_now_does_not_wait_for_the_next_check_and_moves_it | moved to server/src/features/updates/updates.test.ts a check on request does not wait for the next one and moves it
   test_a_page_checks_now_and_a_page_of_another_site_cannot | moved to server/src/features/updates/updates.test.ts only a check fetches, and a page of another site cannot ask for one

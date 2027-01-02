@@ -142,6 +142,8 @@ export class ServerPlace {
   }
 
   makeCodeACheckout(): void {
+    const status = { update: null, commandRuns: false, supervised: true, startAgain: false, current: null, previous: null };
+    writeFileSync(path.join(this.#code, 'scripts/run.mjs'), `console.log('${JSON.stringify(status)}');\n`);
     repository(this.#code);
     git(this.#code, 'remote', 'add', 'origin', path.join(this.folder, 'no-such-repository'));
   }

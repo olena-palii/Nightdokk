@@ -117,7 +117,7 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **The question about the usage limits ends with the server.** The stop cancels it, asks no other provider and waits for it, but at most 10 seconds. In Python the question is not waited for.
 - **The running version of Nightdokk is unknown until the executor answers.** The server waits up to 10 seconds for it before it opens. After that a page shows an unknown version until the version is read. Python has no executor and reads the version before it opens.
 - **A check for updates ends with the server**, and the stop waits at most 10 seconds for it. Python ends the fetch too, but waits without a limit.
-- **The pages `/docs` and `/openapi.json` are gone.** FastAPI made them by itself, and nothing in Nightdokk uses them.
+- **The pages `/docs`, `/docs/oauth2-redirect`, `/redoc` and `/openapi.json` are gone.** FastAPI made them by itself, and nothing in Nightdokk uses them.
 - **The database closes before the executor ends**, and after that the log says nothing more. If starts or jobs are still at work at the deadline, the server leaves without closing it, as in a crash. Python has no executor. It closes the database in any case, but waits for the jobs beside the loop without a limit, and the other threads end with the process.
 - **A request that is still open at the deadline loses its connection.** Python answers it with 500. What is saved is the same.
 - **Nightdokk's own project is registered when the executor answers.** The pages wait for that and for the first look at Podman, together at most 10 seconds. After that the project can appear later. Python registers it before it serves.

@@ -428,3 +428,19 @@ describe('a start', () => {
     30_000,
   );
 });
+
+it.each([
+  ['on', { image_command: 'npm run image:build' }],
+  ['off', { image_command: null }],
+])(
+  'installs updates only when npm start says so: %s',
+  async (updates, shown) => {
+    const place = new ServerPlace();
+    place.makeCodeACheckout();
+    const server = await place.start({ NIGHTDOKK_UPDATES: updates });
+    const page = (await (await server.fetch('/api/updates/installation')).json()) as { blocked: string | null };
+    expect(page).toMatchObject(shown);
+    expect(page.blocked?.includes('run npm start') ?? false).toBe(updates === 'off');
+  },
+  30_000,
+);

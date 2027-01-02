@@ -35,7 +35,7 @@ import type { AwakeClockPort, ConnectionPort, Providers } from '../core/provider
 import type { Records } from './records.ts';
 
 const MAX_EVENTS = 10_000;
-const MAX_LOG_BYTES = 64 * 1024 * 1024;
+export const MAX_LOG_BYTES = 64 * 1024 * 1024;
 
 export interface SessionNeeds {
   readonly records: Records;

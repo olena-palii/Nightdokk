@@ -4,11 +4,14 @@ import process from 'node:process';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { apiDocument } from '../api/document.ts';
 import type { BackgroundJob } from '../app/background.ts';
+import type { CodeRepository } from '../core/updates.ts';
 import { sql } from '../database/sql.ts';
 import { KeepAwake } from '../app/keepAwake.ts';
 import { KeepChecking } from '../app/connectionWatch.ts';
 import { LimitReader } from '../app/limitReader.ts';
 import { NodeLoop } from '../app/nodeLoop.ts';
+import { Updates } from '../features/updates/updates.ts';
+import { pretendCodeIn } from '../test/pretendCode.ts';
 import { ResourceUsage } from '../features/resource-usage/resourceUsage.ts';
 import { serverPartsOf, startNewServer } from '../test/stories/newServer.ts';
 import { pretendPartsIn } from '../test/stories/playStory.ts';
@@ -76,7 +79,7 @@ it('sessions, runs, approvals and replies are refused after the stop, and nothin
   expect([(await ask('GET /api/sessions')).body, (await ask('GET /api/runs')).body]).toEqual(before);
 });
 
-it.each([NodeLoop, KeepAwake, KeepChecking, LimitReader, ResourceUsage])(
+it.each([NodeLoop, KeepAwake, KeepChecking, LimitReader, ResourceUsage, Updates])(
   'the database stays open while a job is at work: %o',
   async (Job) => {
     const parts = serverPartsOf(pretendPartsIn(temporaryFolder()));
@@ -111,4 +114,25 @@ it('the joined server has every endpoint that `npm run check:server-api` compare
   const compared = endpointsOf(JSON.parse(printed) as { paths?: object });
   expect(compared.length).toBeGreaterThan(40);
   expect(joined).toEqual(compared);
+});
+
+it('the running server looks for updates without being asked', async () => {
+  const parts = serverPartsOf(pretendPartsIn(temporaryFolder()));
+  onTestFinished(() => parts.open.close());
+  const compared = Promise.withResolvers<{ commit: string; latest: string }>();
+  const code: CodeRepository = {
+    ...pretendCodeIn(),
+    hasRemote: () => Promise.resolve(true),
+    fetchMain: () => Promise.resolve('d'.repeat(40)),
+    compareWithMain: (question) => {
+      compared.resolve(question);
+      return Promise.resolve({ ahead: 0, behind: 0, missing: [], changed_files: [] });
+    },
+  };
+  const stop = new StopRequest(parts.starts, 10_000);
+  const given = { ...parts, keepExecutor: () => ({ ...parts.keepExecutor(), codeIn: () => code }) };
+  const server = await startServer(given, stop, { host: '127.0.0.1', port: 0 });
+  expect(await compared.promise).toMatchObject({ commit: 'c'.repeat(40), latest: 'd'.repeat(40) });
+  stop.askToStop();
+  expect(await server.end()).toBe(true);
 });

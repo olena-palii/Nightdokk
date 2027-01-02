@@ -1,4 +1,3 @@
-import process from 'node:process';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import type { BackgroundJob } from '../app/background.ts';
 import type { Executors } from '../core/executor.ts';
@@ -34,7 +33,7 @@ export function joinUpdates(needs: UpdateNeeds): JoinedUpdates {
   const { routes, jobs, updates } = installUpdates({ ...needs, code, startScripts: startScripts(environment) });
   const label = imageLabel(folder);
   const installations = new Installations({
-    command: environment['NIGHTDOKK_UPDATES'] === 'on' ? new NodeUpdateCommand({ node: process.execPath, code: folder }) : null,
+    command: environment['NIGHTDOKK_UPDATES'] === 'on' ? new NodeUpdateCommand({ node: 'node', code: folder }) : null,
     get commit() {
       return updates.backendCommit;
     },
