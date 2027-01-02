@@ -14,7 +14,9 @@ const works = (run: Run) => isRun(run) && (run.status.state === 'running' || run
 
 const waits = (run: Run) => isRun(run) && run.status.state === 'queued' && !run.planning && !run.archived;
 
-const inQueue = (runs: readonly Run[]) => runs.filter(waits).sort((one, other) => other.updatedMinAgo - one.updatedMinAgo);
+const queuedFor = ({ queuedMinAgo = 0 }: Run) => queuedMinAgo;
+
+const inQueue = (runs: readonly Run[]) => runs.filter(waits).sort((one, other) => queuedFor(other) - queuedFor(one));
 
 const memoryText = ({ freeMemoryGb }: ServerLoad) => `${String(freeMemoryGb)} GB free, ${String(RUN_MEMORY_GB)} GB needed`;
 

@@ -318,6 +318,7 @@ export interface Run {
   verdict?: RunVerdict | undefined;
   tags: string[];
   updatedMinAgo: number;
+  queuedMinAgo?: number;
   elapsedSec: number;
   contextPercent: number | null;
   stream: StreamEvent[];

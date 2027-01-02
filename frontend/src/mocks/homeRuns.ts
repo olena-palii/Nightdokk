@@ -107,6 +107,7 @@ const queued = (id: string, title: string, branch: string): Run =>
     now: 'Waits in the queue',
     branch,
     updatedMinAgo: 5,
+    queuedMinAgo: 5,
   });
 
 export const QUEUED_RUNS: readonly Run[] = [

@@ -34,7 +34,7 @@ export const RUN_REPORT_SEEDS: Record<string, ReportSeed> = {
   'run-108': {  profile: DEFAULT_PROFILE,
     report: 'The container ran out of memory while I was batching notifications. I stopped before handing over a commit.',
   },
-  'run-109': {  profile: LOW_COST, report: "The plan for the volume slider is approved. I'm waiting for a free worker." },
+  'run-109': {  profile: LOW_COST, report: "The plan for the volume slider is approved. I'm waiting for my turn." },
   'run-110': {  profile: DEFAULT_PROFILE, report: 'The review fix for the hover colors is ready. I need your permission to push it.' },
   'run-111': {  profile: DEFAULT_PROFILE, report: 'Light and dark palettes share one set of tokens now. Merged.' },
   'run-112': {  profile: DEFAULT_PROFILE, report: 'The acceptance criteria render as a checklist on the report. Merged.' },

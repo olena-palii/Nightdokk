@@ -16,6 +16,7 @@ const run = (id: string, state: 'running' | 'queued', updatedMinAgo: number): Ru
     now: 'Before',
     branch: id,
     updatedMinAgo,
+    queuedMinAgo: updatedMinAgo,
   });
 
 const runs = [run('new', 'queued', 2), run('a', 'running', 1), run('b', 'running', 1), run('c', 'running', 1), run('old', 'queued', 5)];
@@ -31,6 +32,12 @@ describe('why a run waits', () => {
       b: 'Before',
       c: 'Before',
     });
+  });
+
+  it('keeps the place of a run that was changed meanwhile', () => {
+    const touched = runs.map((run) => (run.id === 'old' ? { ...run, updatedMinAgo: 0 } : run));
+    const after = withQueueReasons(touched, { runsAtOnce: 6, freeMemoryGb: 1.2 }, ({ id }) => id);
+    expect(after.find(({ id }) => id === 'new')?.now).toBe('Waits behind old');
   });
 
   it('names the memory when a place is free', () => {
