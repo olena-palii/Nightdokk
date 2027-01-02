@@ -35,16 +35,14 @@ export class RequestComments {
 
   constructor(parts: RequestCommentParts) {
     this.#parts = parts;
-    this.looks = new RepeatedLooks(
+    this.looks = new RepeatedLooks<Watched>(
       {
         what: 'the comments of the pull requests',
         listed: () => parts.repository.watched(),
         keyOf: ({ run }) => run,
-        isDue: () => true,
         look: (each, stopped) => this.#look(each, stopped),
       },
-      parts.clock,
-      parts.log,
+      parts,
     );
   }
 

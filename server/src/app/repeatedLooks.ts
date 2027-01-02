@@ -6,12 +6,17 @@ import { type BackgroundJob, guarded, repeat } from './background.ts';
 const LOOK_MS = 2000;
 const TRY_AGAIN_MS = 60_000;
 
-export interface Looked<T> {
+interface Looked<T> {
   readonly what: string;
   listed(): readonly T[];
   keyOf(each: T): string;
-  isDue(each: T, now: Time): boolean;
+  isDue?(each: T, now: Time): boolean;
   look(each: T, stopped: AbortSignal): Promise<void>;
+}
+
+interface LookParts {
+  readonly clock: ClockPort;
+  readonly log: Log;
 }
 
 export class RepeatedLooks<T> implements BackgroundJob {
@@ -20,7 +25,7 @@ export class RepeatedLooks<T> implements BackgroundJob {
   readonly #log: Log;
   #notBefore = new Map<string, Time>();
 
-  constructor(looked: Looked<T>, clock: ClockPort, log: Log) {
+  constructor(looked: Looked<T>, { clock, log }: LookParts) {
     this.#looked = looked;
     this.#clock = clock;
     this.#log = log;
@@ -38,7 +43,7 @@ export class RepeatedLooks<T> implements BackgroundJob {
       if (stopped.aborted) return;
       const now = this.#clock.now();
       const notBefore = this.#notBefore.get(this.#looked.keyOf(each)) ?? now;
-      if (notBefore <= now && this.#looked.isDue(each, now)) await this.#looked.look(each, stopped);
+      if (notBefore <= now && this.#looked.isDue?.(each, now) !== false) await this.#looked.look(each, stopped);
     }
   }
 

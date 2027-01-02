@@ -126,6 +126,14 @@ describe('starting the checks again', () => {
     expect(world.github.reruns).toEqual([ONE]);
   });
 
+  it('is possible while the run waits with broken checks', async () => {
+    const world = await silentWorld();
+    verdict('broken')(world);
+    world.setState('waiting_input');
+    expect(await world.press('checks/again')).toEqual(DONE);
+    expect(world.recheck()[0]).toBe('wanted');
+  });
+
   it('keeps a reopening that is on its way', async () => {
     const world = await silentWorld();
     world.set(sql`recheck = 'reopening'`);
@@ -200,6 +208,13 @@ describe('approve and merge', () => {
     happens(world);
     expect(await world.press('merge')).toEqual(NO_MERGE);
     expect(world.approval()).toBeUndefined();
+  });
+
+  it('takes a commit that passed earlier, also when its checks are broken now', async () => {
+    const world = await readyWorld();
+    verdict('broken')(world);
+    expect(await world.press('merge')).toEqual(DONE);
+    expect(world.approval()).toEqual(WANTED);
   });
 
   it('a comment that the agent already has is no reason to refuse', async () => {

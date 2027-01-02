@@ -33,7 +33,7 @@ export class RequestWorld {
   readonly files = new PretendAnswerFiles();
   readonly secrets = new PretendSearch();
   readonly comments = new SqliteRequestCommentsRepository(this.database);
-  phrases = new ForbiddenPhrases([]);
+  phrases = () => Promise.resolve(new ForbiddenPhrases([]));
   remoteUrl: () => Promise<string | null> = () => Promise.resolve('https://github.com/someone/project.git');
   stopped = new AbortController();
   requests!: PullRequests;
@@ -66,7 +66,7 @@ export class RequestWorld {
     const shared = { executors, clock, log };
     this.requests = new PullRequests({ ...shared, comments, repository: new SqlitePullRequestRepository(this.database) });
     this.checks = new RequestChecks({ ...shared, logs, repository: new SqliteRequestChecksRepository(this.database) });
-    this.reviews = new RequestComments({ ...shared, repository: comments, phrases: () => Promise.resolve(this.phrases) });
+    this.reviews = new RequestComments({ ...shared, repository: comments, phrases: () => this.phrases() });
   }
 
   add(commit: string): void {

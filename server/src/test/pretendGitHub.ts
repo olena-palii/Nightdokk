@@ -16,6 +16,10 @@ import { NOW } from './samples.ts';
 
 const ADDRESS = 'https://github.com/someone/project';
 
+function refuseAfterStop(signal: AbortSignal | undefined): void {
+  if (signal?.aborted !== false) throw new RemoteError('unreachable', 'Nightdokk is stopping');
+}
+
 export class PretendGitHub implements GitHubPort {
   readonly requests = new Map<string, PullRequest[]>();
   readonly texts: NewPullRequest[] = [];
@@ -155,14 +159,16 @@ export class PretendGitHub implements GitHubPort {
     this.conversations = this.conversations.map((each) => (each.thread === thread ? { ...each, resolved } : each));
   }
 
-  comments(repository: GitHubRepository, number: number): Promise<Conversation[]> {
+  async comments(repository: GitHubRepository, number: number, signal?: AbortSignal): Promise<Conversation[]> {
+    refuseAfterStop(signal);
     return this.#does('comments', repository, () => {
       if (this.#made().every((each) => each.number !== number)) throw new Error(`There is no pull request ${String(number)}`);
       return [...this.conversations];
     });
   }
 
-  answer(repository: GitHubRepository, _: number, answer: NewAnswer): Promise<void> {
+  async answer(repository: GitHubRepository, _: number, answer: NewAnswer, signal?: AbortSignal): Promise<void> {
+    refuseAfterStop(signal);
     return this.#does('answer', repository, () => {
       this.answers.push(answer);
       const body = `${answer.text ?? 'No answer'}\n\n<!-- nightdokk-answers:${answer.comment} -->`;
@@ -170,7 +176,8 @@ export class PretendGitHub implements GitHubPort {
     });
   }
 
-  async setResolved(thread: string, resolved: boolean): Promise<void> {
+  async setResolved(thread: string, resolved: boolean, signal?: AbortSignal): Promise<void> {
+    refuseAfterStop(signal);
     await this.#does('resolve', { owner: 'someone', name: 'project' }, () => this.markResolved(thread, resolved));
   }
 

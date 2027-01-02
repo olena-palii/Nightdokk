@@ -24,7 +24,13 @@ const states = ({ database }: RequestWorld): unknown[] =>
 function sendBack(world: RequestWorld): string[] {
   const told = world.comments.tell(world.run.id);
   world.comments.sent(world.run.id);
+  world.database.run(sql`UPDATE sessions SET state = 'running'`);
   return told.map(({ text }) => text);
+}
+
+function toldAgain(world: RequestWorld): string[] {
+  expect(world.comments.hasOpen(world.run.id)).toBe(true);
+  return sendBack(world);
 }
 
 function finish(world: RequestWorld, answers: readonly string[] | null, head = ONE): string {
@@ -122,8 +128,16 @@ describe('reading comments', () => {
     world.github.write('Second', 'T2');
     await world.after(MINUTE);
     expect(sendBack(world)).toEqual(['owner: First', 'owner: Second']);
-    finish(world, ['One', 'Two'], TWO);
-    expect(states(world)).toEqual(['C0 sent', 'C1 sent']);
+    world.files.answer(world.work(ONE), { 1: 'Of the agent before' });
+    finish(world, ['One', 'Two']);
+    world.github.write('Third', 'T3');
+    await world.after(MINUTE);
+    expect(texts(world)).toEqual([
+      ['C0', 'One'],
+      ['C1', 'Two'],
+    ]);
+    await world.after(6 * MINUTE);
+    expect(toldAgain(world)).toContain('owner: Third');
   });
 
   it('a deleted comment is forgotten, and one that is told while GitHub answers stays told', async () => {
@@ -186,7 +200,7 @@ describe('answers', () => {
     expect(states(world)).toEqual(['C0 answered']);
     world.github.markResolved('T1', false);
     await world.after(MINUTE);
-    expect(sendBack(world)).toEqual(['owner: I do not agree']);
+    expect(toldAgain(world)).toEqual(['owner: I do not agree']);
   });
 
   it('what was answered is not told again, also when somebody deletes the answer', async () => {
@@ -224,10 +238,27 @@ describe('answers', () => {
     await minutes(world, 3);
     expect([texts(world), resolved(world)]).toEqual([[['C0', 'Did the first']], [false]]);
     await world.after(6 * MINUTE);
-    expect(sendBack(world)).toEqual(['owner: Second']);
+    expect(toldAgain(world)).toEqual(['owner: Second']);
     finish(world, ['Did the second']);
     await minutes(world, 3);
     expect([texts(world).at(-1), resolved(world)]).toEqual([['C1', 'Did the second'], [true]]);
+  });
+
+  it('a thread whose newest comment got no answer stays open', async () => {
+    const world = await toldWorld(['First', 'T1']);
+    world.github.write('Second');
+    await world.after(6 * MINUTE);
+    toldAgain(world);
+    finish(world, ['Done']);
+    await minutes(world, 4);
+    expect([texts(world), resolved(world), states(world)]).toEqual([
+      [
+        ['C0', 'Done'],
+        ['C1', null],
+      ],
+      [false],
+      ['C0 answered', 'C1 answered'],
+    ]);
   });
 
   it('a comment written while its thread is resolved opens the thread again', async () => {
@@ -242,7 +273,7 @@ describe('answers', () => {
     await minutes(world, 4);
     expect(resolved(world)).toEqual([false]);
     await world.after(6 * MINUTE);
-    expect(sendBack(world)).toEqual(['owner: And one more thing']);
+    expect(toldAgain(world)).toEqual(['owner: And one more thing']);
   });
 
   it('a comment that was deleted or refused does not hold the others up', async () => {
@@ -328,7 +359,7 @@ describe('what may be shown in public', () => {
   it('a forbidden phrase or a secret is not shown', async () => {
     const forbidden = await answerOf((world) => {
       finish(world, ['Because of Acme-Corp']);
-      world.phrases = new ForbiddenPhrases(['acme corp']);
+      world.phrases = () => Promise.resolve(new ForbiddenPhrases(['acme corp']));
     });
     expect(texts(forbidden)).toEqual([['C0', null]]);
     const secret = await answerOf((world) => {
@@ -348,18 +379,38 @@ describe('what may be shown in public', () => {
   });
 
   it.each([
-    ['the computer is away', (world: RequestWorld) => (world.files.problem = new NodeUnavailableError())],
-    ['the search for secrets fails', (world: RequestWorld) => (world.secrets.problem = new ExecutorFailedError('not ready'))],
-  ])('nothing is published while %s', async (_, breaks) => {
+    ['the computer is away', (world: RequestWorld, problem: Error) => void (world.files.problem = problem), new NodeUnavailableError()],
+    [
+      'the search for secrets fails',
+      (world: RequestWorld, problem: Error) => void (world.secrets.problem = problem),
+      new ExecutorFailedError('x'),
+    ],
+    [
+      'the list cannot be read',
+      (world: RequestWorld, problem: Error) => void (world.phrases = () => Promise.reject(problem)),
+      new Error('EACCES'),
+    ],
+  ])('nothing is published while %s', async (_, breaks, problem) => {
     const world = await answerOf((each) => {
       finish(each, ['Because']);
-      breaks(each);
+      breaks(each, problem);
     });
     expect(texts(world)).toEqual([]);
-    expect(world.errors).toEqual([[`The comments of run ${world.run.id} were not read`, world.files.problem ?? world.secrets.problem]]);
+    expect(world.errors).toEqual([[`The comments of run ${world.run.id} were not read`, problem]]);
     world.files.problem = world.secrets.problem = null;
+    world.phrases = () => Promise.resolve(new ForbiddenPhrases([]));
     await world.after(MINUTE);
     expect(texts(world)).toEqual([['C0', 'Because']]);
+  });
+
+  it('a forbidden answer also waits for a search that fails', async () => {
+    const world = await answerOf((each) => {
+      finish(each, ['Because of Acme-Corp']);
+      each.phrases = () => Promise.resolve(new ForbiddenPhrases(['acme corp']));
+      each.secrets.problem = new ExecutorFailedError('broken');
+    });
+    expect(texts(world)).toEqual([]);
+    expect(world.errors).toHaveLength(1);
   });
 
   it('answers wait for the search for secrets, and new comments do not', async () => {
@@ -385,4 +436,20 @@ it('a stop is no error, and nothing is written after it', async () => {
   };
   await world.after(MINUTE);
   expect([world.errors, world.warnings, states(world)]).toEqual([[], [], ['C0 sent']]);
+});
+
+it.each([
+  ['answer', 0, [[], false]],
+  ['resolve', 1, [[['C0', 'Because']], false]],
+] as const)('a stop before the %s lets GitHub do nothing more', async (_, before, expected) => {
+  const world = await toldWorld(['Why?', 'T1']);
+  finish(world, ['Because']);
+  await minutes(world, before);
+  world.github.after = (call) => {
+    if (call === 'comments') world.stopped.abort();
+  };
+  await world.after(MINUTE);
+  expect(world.stopped.signal.aborted).toBe(true);
+  expect([texts(world), ...resolved(world)]).toEqual(expected);
+  expect([world.errors, world.warnings]).toEqual([[], []]);
 });

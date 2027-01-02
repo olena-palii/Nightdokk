@@ -31,7 +31,7 @@ export async function shownAnswer(
 ): Promise<string | null> {
   const text = (await writtenAnswers(files, session))[String(key)] ?? '';
   if (strip(text) === '') return null;
-  if ((await phrases()).mentions(text).length > 0) return null;
+  const isForbidden = (await phrases()).mentions(text).length > 0;
   const leaks = await secrets.findInTexts([{ where: 'an answer', text, path: null }]);
-  return leaks.length > 0 ? null : text;
+  return isForbidden || leaks.length > 0 ? null : text;
 }
