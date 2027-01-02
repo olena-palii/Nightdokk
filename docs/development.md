@@ -36,6 +36,7 @@ Internal commands for running the mock UI server, individual services, linters, 
 | `npm run check:format` | Check the format of `scripts/` and the root JS and JSON files; `check:frontend` checks `frontend/`, `check:server` checks `server/` and `check:backend` checks Python |
 | `npm run check:frontend` | Run the Prettier check, the TypeScript typecheck, ESLint, knip (dead code, and code that only the gallery uses), dpdm (circular imports), Vitest, and Vite build |
 | `npm run check:server` / `npm run test:server` | Check [the TypeScript server](#the-typescript-server): format, types, ESLint, knip and dpdm / run its tests |
+| `npm run trial:executor` / `npm run trial:server` | Load the executor alone / the whole TypeScript server with pretend agents in real Podman; see [trials](#trials-with-real-podman) |
 | `npm run check:features` | Check that every feature has its own small folder and that folders do not depend on each other in circles |
 | `npm run test:layout` | Run fast frontend-only Playwright layout & navigation regression tests against a build of the prototype; CI runs it [in four parts](#ci) |
 | `npm run architecture` | Start a live viewer for the architecture diagrams |
@@ -298,6 +299,29 @@ The server has the same rules in `server/src/app/sessionRules.test.ts`, `session
 ```bash
 cd server && PROPERTY_PROFILE=deep npx vitest run src/app/sessionRules src/app/sessionStories
 ```
+
+## Trials with real Podman
+
+A trial loads the real parts with pretend agents, looks for mistakes that fast tests cannot show, and says in plain words what it found and how long the requests took. It takes some minutes, so neither `npm run check` nor CI runs it. It needs the [session image](#session-image), but no sign-in and no internet.
+
+- `npm run trial:executor` loads the executor alone. It starts agents, cancels them while they work and while they start, kills and freezes the executor, and checks that every line arrived and that nothing is left.
+- `npm run trial:server` loads the whole server, without GitHub and without access from other devices. It cancels sessions in the middle of their start, kills the server while agents work and while it ends three agents, and stops it while agents work and while Podman hangs. Meanwhile it asks for pages all the time and measures how long they take.
+
+The server accepts only sessions of real AI programs, and the executor gives those the volume with your sign-in. So the trial takes the provider out of every order, and its own `podman` on the `PATH` refuses a command that names such a volume. The same program lets Podman hang for the trial alone.
+
+In `trial:server`, each agent prints 46 lines a minute, 7 at a time. That is the busiest minute and the busiest second of a real Claude session of 1,800 lines, measured on 2 January 2027. A long recording of Codex or Antigravity with times is still missing. The agents of `trial:executor` print up to 100 lines a second, because the executor does not save them. The server saves far fewer on a Mac, see the [known issues](./known-issues.md).
+
+The log of the server stays in a folder of its own for each trial, in `nightdokk-trial-logs` in the temporary folder of the computer.
+
+The trials ran on macOS. On a new computer with Linux, such as Fedora, run them once before the first real session, after `npm run setup` and with the session image:
+
+1. `podman info --format '{{.Version.Version}} {{.Host.LogDriver}}'`, and note the answer: the order in which logs are read was checked with Podman 6.2.1.
+2. `TMPDIR=/var/tmp npm run trial:executor`. On Fedora, `/tmp` is in memory and often too small: a container starts only with 5 GB of free space. The last scene, 80,000 lines at once, shows whether a log is read whole.
+3. `TMPDIR=/var/tmp npm run trial:server`.
+
+Each has to end with "The trial found no problem." Podman has no machine there, so the free memory is that of the computer.
+
+`-- --agents 20` changes the number of agents from 10. Starting a container costs Podman more memory the more containers run: 20 agents use up a Podman machine with 4 GB. A trial stops itself when less than 1,000 MB are free. It ends and removes only what belongs to its own folder, also after Ctrl-C, which takes up to a minute. If the trial itself was killed, the next start of either trial does that first.
 
 ## Property tests
 
@@ -672,6 +696,8 @@ A bounded poll counts as a sleep in both languages: a loop around `sleep` in Pyt
 The flags `--retry`, `--retries`, `--reruns` and `--allowOnly` are rejected in the `package.json` scripts, the GitHub workflows, `lefthook.yml`, and pytest's settings (`pyproject.toml`, `pytest.ini`, `tox.ini`, `setup.cfg`); `curl --retry` retries a download, not a test. Vitest already refuses `.only` in CI, and Playwright does with `forbidOnly`.
 
 Today's violations are in [`scripts/test-hygiene/allowed.txt`](../scripts/test-hygiene/allowed.txt), one line each: `file | function or test | rule | reason`. The list only shrinks: a line that nothing needs any more fails the check, and the review of a pull request accepts no new one. The check follows names, not behavior, so a wait hidden in a helper of another package is not seen.
+
+The [trials](#trials-with-real-podman) in `server/src/test/trial` are programs that people start, not tests, so their waiting is allowed. A `*.test.ts` file there is checked like any other.
 
 ## The move to TypeScript
 

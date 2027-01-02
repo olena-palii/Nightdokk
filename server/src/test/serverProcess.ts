@@ -21,7 +21,8 @@ import { expect, onTestFinished } from 'vitest';
 import { readOnce } from '../database/database.ts';
 import { sql } from '../database/sql.ts';
 import { EXECUTOR_PROGRAM } from './executorProgram.ts';
-import { git, onPath, repository } from './realExecutor.ts';
+import { onPath } from './onPath.ts';
+import { git, repository } from './realExecutor.ts';
 import { temporaryFolder } from './storedSession.ts';
 
 const PODMAN = `#!/bin/sh

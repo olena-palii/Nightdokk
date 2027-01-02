@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { devNull } from 'node:os';
 import path from 'node:path';
 import { env } from 'node:process';
@@ -7,15 +7,10 @@ import { onTestFinished, vi } from 'vitest';
 import { NodeExecutors } from '../executor/nodeExecutors.ts';
 import { startExecutor } from '../executor/startExecutor.ts';
 import { EXECUTOR_PROGRAM } from './executorProgram.ts';
+import { onPath } from './onPath.ts';
 import { temporaryFolder } from './storedSession.ts';
 
 const IDENTITY = ['-c', 'user.name=Test', '-c', 'user.email=test@nightdokk.local'];
-
-export function onPath(name: string): string {
-  const folder = (env.PATH ?? '').split(path.delimiter).find((each) => existsSync(path.join(each, name)));
-  if (folder === undefined) throw new Error(`${name} is not on PATH`);
-  return path.join(folder, name);
-}
 
 export const run = (cwd: string, program: string, ...args: string[]): string =>
   execFileSync(onPath(program), args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();

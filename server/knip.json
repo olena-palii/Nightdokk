@@ -6,6 +6,7 @@
   "entry": [
     "src/test/{databaseOwner,executorOwner,prototypeOwner,serverOwner,updateOwner}.ts",
     "src/test/demo/main.ts",
+    "src/test/trial/{executorTrial,serverTrial,trialServer}.ts",
     "src/start/{apiSchema,main}.ts!"
   ],
   "project": ["src/**/*.ts!", "!src/test/**!", "!src/**/*.test.ts!"],
