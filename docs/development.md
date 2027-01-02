@@ -277,6 +277,12 @@ A test that starts Nightdokk itself gives it its own process group and ends the 
 
 It tries every order of two actions with one switch between them, every two failures during one action, and a stop of Nightdokk before every external call, transaction, lock and wait. Hypothesis generates longer stories. Podman, Git, the agent and the clock are fake. A stop is an exception in every thread, so a real kill of the process, or one inside a transaction, is not covered.
 
+The server has the same rules in `server/src/app/sessionRules.test.ts`, `sessionStories.test.ts` and `sessionRulesBroken.test.ts`. The lists are in `server/src/test/sessionRules.ts` and `ruleSweeps.ts`, the outputs in `sessionStories.test.ts`, and the breaks in `sessionRulesBroken.test.ts`. To stay short, a usual run tries every fifth switch, failure and stop, and 200 stories with a fixed seed. Before a change to how sessions start, stop or recover, try all of them, with 25,000 new stories. That takes several minutes:
+
+```bash
+cd server && PROPERTY_PROFILE=deep npx vitest run src/app/sessionRules src/app/sessionStories
+```
+
 ## Property tests
 
 A property test states what holds for every input, and the library looks for an input that breaks it: [Hypothesis](https://hypothesis.readthedocs.io) in the backend, [fast-check](https://fast-check.dev) in the frontend. They are for the pure logic of the product: parsers, validation, state changes, ordering. They use no database, process or rendering, so they stay fast. The domain logic of the prototype gets them too, because the product will take it over as it is. Mocks get none.

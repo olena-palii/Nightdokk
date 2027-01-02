@@ -1,0 +1,8 @@
+backend/tests/test_session_rules.py | e067d85ab4f3 | parts moved to server/src/app/sessionRules.test.ts
+  test_the_rules_hold_in_every_order_of_two_actions | replaced by 'the rules hold in every order of two actions: $situation, $actions' in server/src/app/sessionRules.test.ts
+  test_a_cancel_wins_over_an_end_in_every_order_of_two_switches | replaced by 'a cancel wins over an end in every order of two switches' in server/src/app/sessionRules.test.ts
+  test_the_rules_hold_when_any_two_calls_fail | replaced by 'the rules hold when any two calls fail: $situation, $actions' in server/src/app/sessionRules.test.ts
+  test_a_stop_of_nightdokk_loses_no_question_or_pause | replaced by 'a stop of Nightdokk loses no question or pause: $lines' in server/src/app/sessionRules.test.ts
+  test_a_log_cut_off_while_podman_answers_loses_no_question_or_pause | replaced by 'a log cut off while Podman answers loses no question or pause: $lines' in server/src/app/sessionRules.test.ts
+  test_broken_code_breaks_a_rule | replaced by 'broken code breaks a rule: $name' in server/src/app/sessionRulesBroken.test.ts
+  test_the_rules_hold_in_longer_stories | replaced by 'the rules hold in longer stories' in server/src/app/sessionStories.test.ts
