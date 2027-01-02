@@ -12,6 +12,7 @@ echo "$*" >> "$here/calls"
 case "$1 $2" in
   'ps --quiet') ;;
   'ps '*) cat "$here/listed" ;;
+  'image inspect') echo source=one ;;
   'create --name') echo proxy ;;
   'create '*) echo agent ;;
   'logs --follow') echo '{"listening": 3128}' ;;

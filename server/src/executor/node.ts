@@ -15,6 +15,7 @@ async function unlessGone<T>(answer: Promise<T>, whenGone: T): Promise<T> {
 export const nodeOf = (ask: Ask, askAlways: Ask): NodePort => ({
   isAvailable: async () => (await unlessGone(ask('node.check', {}), { available: false })).available,
   hasImage: async (image) => (await ask('node.has_image', { image })).found,
+  isImageOld: async (image, label) => (await unlessGone(askAlways('node.image_is_old', { image, label }), { old: false })).old,
   checkFreeSpace: async () => (await ask('node.check_free_space', {})).free_bytes,
   workspaceProblem: async (provider, workspace) => (await askAlways('container.workspace_problem', { provider, workspace })).problem,
   askLimits: ({ hosts, command, input_lines, ...rest }, signal) => {

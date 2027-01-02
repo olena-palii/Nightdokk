@@ -69,7 +69,7 @@ def _podman_handlers(
     node = LocalPodmanNode(podman, instance, limits=limits)
     load = PodmanContainerLoad(podman, instance, limits)
     containers = ContainerAnswers(node_id, node, load, data)
-    return (*containers.handlers, *NodeAnswers(node, data).handlers)
+    return (*containers.handlers, *NodeAnswers(podman, node, data).handlers)
 
 
 def _handlers(data: DataFolder) -> tuple[Handler[Any, Any], ...]:

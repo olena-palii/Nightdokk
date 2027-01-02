@@ -71,6 +71,7 @@ class ContainerAnswers:
             answering(
                 "container.release_network", ContainerId, NetworkReport, self._release_network
             ),
+            answering("container.ceiling", Nothing, Ceiling, self._read_ceiling),
             answering("container.load", Nothing, Load, self._read_load),
             answering("network.remove_abandoned", Nothing, Nothing, self._remove_abandoned),
         )
@@ -136,8 +137,11 @@ class ContainerAnswers:
         hosts = tuple(RefusedHost(host=each.host, count=each.count) for each in found.hosts)
         return NetworkReport(blocked=RefusedHosts(hosts=hosts, more_hosts=found.more_hosts))
 
-    def _read_load(self, _: Nothing) -> Load:
+    def _read_ceiling(self, _: Nothing) -> Ceiling:
         ceiling = self._load.ceiling()
+        return Ceiling(cpus=ceiling.cpus, memory_bytes=ceiling.memory_bytes)
+
+    def _read_load(self, _: Nothing) -> Load:
         readings = tuple(
             LoadReading(
                 container=each.container_id,
@@ -148,10 +152,7 @@ class ContainerAnswers:
             )
             for each in asked(self._node, self._load.read)
         )
-        return Load(
-            ceiling=Ceiling(cpus=ceiling.cpus, memory_bytes=ceiling.memory_bytes),
-            readings=readings,
-        )
+        return Load(readings=readings)
 
     def _remove_abandoned(self, _: Nothing) -> Nothing:
         def remove() -> None:

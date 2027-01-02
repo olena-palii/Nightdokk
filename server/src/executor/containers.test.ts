@@ -11,6 +11,7 @@ import { NodeExecutors } from './nodeExecutors.ts';
 const [NODE, SESSION, ATTEMPT] = [idOf(1), idOf(2), idOf(3)];
 const PLACE = { kind: 'session', id: SESSION } as const;
 const QUESTION = { provider: 'claude', image: 'image', hosts: ['api.example'], command: ['claude', '--ask'], input_lines: [] };
+const CEILING = { cpus: 2, memory_bytes: 4096 * 1024 * 1024 };
 const ORDER = {
   attempt: ATTEMPT,
   owner: PLACE,
@@ -71,7 +72,10 @@ it('tells a container that is gone from a Podman that does not respond', async (
   podman.turnOff();
   await expect(containers.start('agent')).rejects.toBeInstanceOf(NodeUnavailableError);
   await expect(containers.list()).rejects.toBeInstanceOf(NodeUnavailableError);
+  await expect(containers.load()).rejects.toBeInstanceOf(NodeUnavailableError);
+  await expect(containers.ceiling()).resolves.toEqual(CEILING);
   await expect(node.isAvailable()).resolves.toBe(false);
+  await expect(node.isImageOld('localhost/built:dev', 'source=two')).resolves.toBe(false);
 });
 
 it('keeps requests away from Podman until the node is recovered', async () => {
@@ -93,7 +97,9 @@ it('keeps requests away from Podman until the node is recovered', async () => {
   ];
   for (const ask of refused) await expect(ask()).rejects.toBeInstanceOf(NodeUnavailableError);
   await expect(node.isAvailable()).resolves.toBe(false);
+  await expect(containers.ceiling()).resolves.toEqual(CEILING);
   expect(podman.calls()).toEqual([]);
+  await expect(node.isImageOld('localhost/built:dev', 'source=two')).resolves.toBe(true);
   await expect(node.workspaceProblem('codex', PLACE)).resolves.toBeNull();
   await expect(executors.beforeRecovery(NODE).containers.list()).resolves.toHaveLength(1);
 
@@ -115,10 +121,11 @@ it('answers questions about the node', async () => {
   mkdirSync(hooks, { recursive: true });
   writeFileSync(path.join(hooks, 'hooks.json'), '{}');
   await expect(node.workspaceProblem('antigravity', PLACE)).resolves.toContain('.agents/hooks.json');
-  await expect(containers.load()).resolves.toEqual({
-    ceiling: { cpus: 2, memory_bytes: 4096 * 1024 * 1024 },
-    readings: [{ container: 'agent', session: SESSION, cpu_micros: 2, taken_micros: 5, memory_bytes: 4096 }],
-  });
+  await expect(containers.load()).resolves.toEqual([
+    { container: 'agent', session: SESSION, cpu_micros: 2, taken_micros: 5, memory_bytes: 4096 },
+  ]);
+  await expect(node.isImageOld('localhost/built:dev', 'source=one')).resolves.toBe(false);
+  await expect(node.isImageOld('localhost/built:dev', 'source=two')).resolves.toBe(true);
 });
 
 it('reads the whole answer about the limits, and then removes the network', async () => {
