@@ -25,6 +25,7 @@ from nightdokk.executor.file_answers import file_handlers
 from nightdokk.executor.folders import DataFolder, ProjectFolders
 from nightdokk.executor.git_answers import GitAnswers
 from nightdokk.executor.github_answers import GitHubAnswers
+from nightdokk.executor.log_answers import log_handlers
 from nightdokk.executor.messages import ECHO, Echo, LineCount
 from nightdokk.executor.node_answers import NodeAnswers
 from nightdokk.executor.remote_git_answers import RemoteGitAnswers
@@ -77,7 +78,11 @@ def _podman_handlers(
     node = LocalPodmanNode(podman, instance, limits=limits)
     load = PodmanContainerLoad(podman, instance, limits)
     containers = ContainerAnswers(node_id, node, load, data)
-    return (*containers.handlers, *NodeAnswers(podman, node, data).handlers)
+    return (
+        *containers.handlers,
+        *log_handlers(podman, node),
+        *NodeAnswers(podman, node, data).handlers,
+    )
 
 
 def _handlers(data: DataFolder, search: Gitleaks) -> tuple[Handler[Any, Any], ...]:

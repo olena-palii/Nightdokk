@@ -16,7 +16,7 @@ from nightdokk.core.ports import NodeTimeoutError
 ANSWER_SECONDS = 5
 COMMAND_SECONDS = 30
 TERMINATE_SECONDS = 5
-_LONGEST_PIECE = 64 * 1024
+LONGEST_PIECE = 64 * 1024
 _LONGEST_ANSWER = 1024 * 1024
 _LONGER_LIMITS = {"create": 300, "start": 60}
 _CGROUP_CONTROLLERS = frozenset({"cpu", "memory", "pids"})
@@ -163,7 +163,7 @@ def follow_within(
             _end(process, stopped.is_set())
 
 
-_read = partial(follow_within, longest=_LONGEST_PIECE)
+_read = partial(follow_within, longest=LONGEST_PIECE)
 
 
 def _converse(

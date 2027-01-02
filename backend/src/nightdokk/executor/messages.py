@@ -122,6 +122,14 @@ class CancelMessage(Message):
     cancel: Count = Field(description="The id of a request. Its answer still comes")
 
 
+class PauseMessage(Message):
+    pause: Count = Field(description="The id of a request that sends no more lines for now")
+
+
+class ResumeMessage(Message):
+    resume: Count = Field(description="The id of a paused request that goes on")
+
+
 class ResultMessage(Message):
     id: Count
     result: dict[str, object]
@@ -149,7 +157,7 @@ class FailureMessage(Message):
     error: Failure
 
 
-type ToExecutor = RequestMessage | CancelMessage
+type ToExecutor = RequestMessage | CancelMessage | PauseMessage | ResumeMessage
 type FromExecutor = HelloMessage | LineMessage | ResultMessage | FailureMessage
 
 

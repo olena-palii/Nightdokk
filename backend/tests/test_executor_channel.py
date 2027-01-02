@@ -9,11 +9,12 @@ from uuid import UUID
 
 import pytest
 
+from executor_process import OtherFailureError, running_executor
 from nightdokk.adapters.vcs import GitVcsAdapter
 from nightdokk.core.models import DiskFullError, WorktreeInfo
 from nightdokk.core.ports import BranchMovedError, NodeTimeoutError, NodeUnavailableError, VcsError
 from nightdokk.core.pull_requests import RemoteError, RemoteProblem
-from nightdokk.executor.channel import BadMessageError, Call, Channel, Handler, Spawn
+from nightdokk.executor.channel import KNOWN, BadMessageError, Call, Channel, Handler, Spawn
 from nightdokk.executor.errors import NoSuchArtifactError
 from nightdokk.executor.folders import DataFolder, ProjectFolders
 from nightdokk.executor.git_answers import GitAnswers
@@ -48,7 +49,7 @@ def _answers(
         Channel(output.fileno(), handlers, spawn).serve(_NODE, io.BytesIO(requests))
         output.seek(0)
         hello, *answers = [json.loads(line) for line in output]
-    assert hello == {"hello": {"protocol": 6, "node": str(_NODE)}}
+    assert hello == {"hello": {"protocol": 7, "node": str(_NODE)}}
     return answers
 
 
@@ -131,6 +132,21 @@ def test_wrong_params_are_refused_without_repeating_them() -> None:
     assert answer["id"] == 1
     assert "'kind': 'invalid_request'" in str(answer)
     assert "secret" not in str(answer)
+
+
+def test_a_method_without_a_handler_is_refused() -> None:
+    [answer] = _answers(_request(1, "node.check"))
+    assert "'kind': 'not_supported'" in str(answer)
+
+
+def test_the_executor_answers_every_method(tmp_path: Path) -> None:
+    kinds: dict[str, str] = {}
+    with running_executor(tmp_path) as executor:
+        for method in KNOWN:
+            with pytest.raises(OtherFailureError) as refused:
+                executor.ask(method, unknown=1)
+            kinds[method] = refused.value.kind
+    assert kinds == dict.fromkeys(KNOWN, "invalid_request")
 
 
 def test_an_unknown_method_is_refused() -> None:
