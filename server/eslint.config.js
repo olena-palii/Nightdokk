@@ -23,6 +23,14 @@ const nodeRules = [
   { selector: 'Decorator', message: 'Node runs the .ts files directly and knows no decorators.' },
 ];
 
+const productRules = [
+  ...nodeRules,
+  {
+    selector: 'ImportExpression[source.value=/^(node:|fs|child_process)/]',
+    message: 'Import a module of Node at the top of the file: the rules about the disk and processes see only that.',
+  },
+];
+
 const testRules = [
   {
     selector: 'CallExpression[callee.property.name="toMatchSnapshot"]',
@@ -30,15 +38,23 @@ const testRules = [
   },
 ];
 
-const CONTAINER_CHANGES = 'create|start|stop|stopAll|stopUnneeded|remove|discard|releaseNetwork|closeNetwork';
-const containerRules = ['object.name', 'object.property.name'].map((place) => ({
-  selector: `MemberExpression[${place}="containers"][property.name=/^(${CONTAINER_CHANGES})$/]`,
-  message: 'Only the files of the start, the stop and the cleanup change a container. Ask SessionStops or SessionLaunches.',
-}));
+const onlyThere = 'Only the files of the start, the stop and the cleanup change a container. Ask SessionStops or SessionLaunches.';
+const stopAllRule = { selector: 'MemberExpression[property.name="stopAll"]', message: onlyThere };
+const containerRules = [
+  'MemberExpression[property.name=/^(discard|releaseNetwork|closeNetwork)$/]',
+  'MemberExpression[object.name="containers"][property.name=/^(create|start|stop|stopUnneeded|remove)$/]',
+  'MemberExpression[object.property.name="containers"][property.name=/^(create|start|stop|stopUnneeded|remove)$/]',
+  'VariableDeclarator[id.type="Identifier"][id.name!="containers"][init.property.name="containers"]',
+  'ObjectPattern > Property[key.name="containers"][value.name!="containers"]',
+].map((selector) => ({ selector, message: `${onlyThere} Keep the name containers.` }));
 
 const onTheDisk = {
   regex: '^(node:)?fs(/promises)?$',
   message: 'The disk belongs to the executor: ask a port in core/executor.ts.',
+};
+const aProcess = {
+  regex: '^(node:)?child_process$',
+  message: 'Only src/executor/ starts processes.',
 };
 
 export default tseslint.config(
@@ -51,7 +67,7 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/no-confusing-void-expression': ['error', { ignoreArrowShorthand: true }],
       'no-restricted-imports': ['error', { patterns: [withTypeScriptEnding] }],
-      'no-restricted-syntax': ['error', ...nodeRules],
+      'no-restricted-syntax': ['error', ...productRules],
       'sonarjs/cognitive-complexity': ['error', 15],
       complexity: ['error', 10],
       'max-depth': ['error', 4],
@@ -72,16 +88,25 @@ export default tseslint.config(
   },
   {
     files: ['src/{app,features}/**/*.ts'],
-    ignores: [
-      'src/app/{agentStarts,containerCleanup,containers,sessionLaunches,sessionStops}.ts',
-      'src/features/local-checks/localChecks.ts',
-    ],
-    rules: { 'no-restricted-syntax': ['error', ...nodeRules, ...containerRules] },
+    rules: { 'no-restricted-syntax': ['error', ...productRules, stopAllRule, ...containerRules] },
+  },
+  {
+    files: ['src/app/{agentStarts,containerCleanup,containers}.ts', 'src/features/local-checks/localChecks.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...productRules, stopAllRule] },
+  },
+  {
+    files: ['src/app/{sessionLaunches,sessionStops}.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...productRules] },
+  },
+  {
+    files: ['src/**/*.ts'],
+    ignores: ['**/*.test.ts', 'src/{executor,test}/**/*.ts'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [withTypeScriptEnding, aProcess] }] },
   },
   {
     files: ['src/{app,core}/**/*.ts', 'src/features/local-checks/**/*.ts'],
     ignores: ['**/*.test.ts', 'src/app/{checkLogs,forbiddenList,logArchive,logFiles,savedLog,serverDisk}.ts'],
-    rules: { 'no-restricted-imports': ['error', { patterns: [withTypeScriptEnding, onTheDisk] }] },
+    rules: { 'no-restricted-imports': ['error', { patterns: [withTypeScriptEnding, aProcess, onTheDisk] }] },
   },
   { files: ['**/*.test.ts'], rules: { 'no-restricted-syntax': ['error', ...nodeRules, ...testRules] } },
   {

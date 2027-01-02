@@ -46,18 +46,27 @@ it('accepts an import that names the file', async () => {
 }, 30_000);
 
 const SESSIONS = 'src/app/sessionHolds.ts';
-const DISK = 'no-restricted-imports';
-const CONTAINERS = 'no-restricted-syntax';
+const IMPORTS = 'no-restricted-imports';
+const SYNTAX = 'no-restricted-syntax';
 
 it.each([
-  ['app', "import fs from 'node:fs/promises';\nexport const read = fs.readFile;\n", SESSIONS, DISK],
-  ['core', "export { existsSync } from 'node:fs';\n", 'src/core/session.ts', DISK],
-  ['the local checks', "import { statSync } from 'fs';\nexport const look = statSync;\n", 'src/features/local-checks/models.ts', DISK],
-  ['app', 'export const end = (id: string) => parts.containers.stop(id);\n', SESSIONS, CONTAINERS],
-  ['app', 'export const end = (id: string) => this.#parts.containers.discard(id);\n', SESSIONS, CONTAINERS],
-  ['a feature', 'export const end = (id: string) => containers.releaseNetwork(id);\n', 'src/features/analytics/service.ts', CONTAINERS],
+  ['app', "import fs from 'node:fs/promises';\nexport const read = fs.readFile;\n", SESSIONS, IMPORTS],
+  ['core', "export { existsSync } from 'node:fs';\n", 'src/core/session.ts', IMPORTS],
+  ['the local checks', "import { statSync } from 'fs';\nexport const look = statSync;\n", 'src/features/local-checks/models.ts', IMPORTS],
+  ['app', 'export const end = (id: string) => parts.containers.stop(id);\n', SESSIONS, SYNTAX],
+  ['app', 'export const end = (id: string) => this.#parts.containers.discard(id);\n', SESSIONS, SYNTAX],
+  ['a feature', 'export const end = (id: string) => containers.releaseNetwork(id);\n', 'src/features/analytics/service.ts', SYNTAX],
+  ['app', "export const disk = (): Promise<unknown> => import('node:fs');\n", SESSIONS, SYNTAX],
+  ['app', 'export const end = (id: string) => portOf().discard(id);\n', SESSIONS, SYNTAX],
+  ['app', 'export const end = (id: string) => sessionContainers.stopAll(id);\n', SESSIONS, SYNTAX],
+  ['the cleanup', 'export const end = (id: string) => containers.stopAll(id);\n', 'src/app/containerCleanup.ts', SYNTAX],
+  ['app', 'const port = executor.containers;\nexport const end = (id: string) => port.stop(id);\n', SESSIONS, SYNTAX],
+  ['app', 'export const end = ({ containers: port }: Executor) => port.stop();\n', SESSIONS, SYNTAX],
+  ['app', "export { execFile } from 'node:child_process';\n", SESSIONS, IMPORTS],
+  ['the files that write logs', "export { spawn } from 'node:child_process';\n", 'src/app/savedLog.ts', IMPORTS],
+  ['a feature', "export { spawn } from 'node:child_process';\n", 'src/features/doctor/imageLabel.ts', IMPORTS],
 ])(
-  'keeps the disk and the containers out of %s: %s',
+  'keeps the disk, containers and processes out of %s: %s',
   async (_, code, file, rule) => {
     expect(await rulesOf(code, file)).toContain(rule);
   },
@@ -65,13 +74,15 @@ it.each([
 );
 
 it.each([
-  ["export { readFile } from 'node:fs/promises';\n", 'src/app/savedLog.ts', DISK],
-  ["export { statSync } from 'node:fs';\n", 'src/features/doctor/imageLabel.ts', DISK],
-  ["export { join } from 'node:path';\n", SESSIONS, DISK],
-  ['export const end = (id: string) => containers.stop(id);\n', 'src/app/containers.ts', CONTAINERS],
-  ['export const look = (id: string) => containers.inspect(id);\n', SESSIONS, CONTAINERS],
+  ["export { readFile } from 'node:fs/promises';\n", 'src/app/savedLog.ts', IMPORTS],
+  ["export { statSync } from 'node:fs';\n", 'src/features/doctor/imageLabel.ts', IMPORTS],
+  ["export { join } from 'node:path';\n", SESSIONS, IMPORTS],
+  ['export const end = (id: string) => containers.stop(id);\n', 'src/app/containers.ts', SYNTAX],
+  ['export const look = (id: string) => containers.inspect(id);\n', SESSIONS, SYNTAX],
+  ['export const end = (id: string) => containers.stopAll(id);\n', 'src/app/sessionStops.ts', SYNTAX],
+  ["export { spawn } from 'node:child_process';\n", 'src/executor/startExecutor.ts', IMPORTS],
 ])(
-  'leaves the disk and the containers to the files that need them: %s in %s',
+  'leaves the disk, containers and processes to the files that need them: %s in %s',
   async (code, file, rule) => {
     expect(await rulesOf(code, file)).not.toContain(rule);
   },
