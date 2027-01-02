@@ -104,7 +104,7 @@ The order of work. A phase is finished when its features are built; the next one
 | 3. Results | How a run returns its work: the pull request's problems sent back to Work, the run agent's report, your feedback, and the merge | `pr-problems`, `run-report`, `request-changes`, `merge-run` | mvp |
 | 4. Run details | More tabs and information per run: activity, writing to the run agent, proof per stage, the diff, files, the full report page, the ready list, taking a run over, numbers per step, the state of Agent review on GitHub, and what a finished run teaches | `run-activity`, `run-message`, `stage-proof`, `run-diff`, `agent-artifacts`, `run-files`, `report-page`, `ready-list`, `run-takeover`, `step-stats`, `review-status`, `run-retro` | next |
 | 5. Requests and pause | Every run that needs you in one list, and pausing runs | `requests-list`, `saved-endings`, `saved-starts`, `run-pause` | next |
-| 6. Boards | Boards with stories and tasks, their keys, priorities, and links to runs, starting an agent on a task and planning it in its run. The boards manager, which prepares tasks with you, and last the agents manager come with it. A manager you let approves finished work | `boards`, `many-boards`, `item-keys`, `task-priority`, `task-dependencies`, `roadmap-import`, `task-run-link`, `delegate-task`, `task-planning`, `plan-in-run`, `board-badges`, `manager-boards`, `manager-approval`, `manager-agents`, `small-tasks`, `project-lead`, `home-page` | next |
+| 6. Boards | Boards with stories and tasks, their keys, priorities, and links to runs, starting an agent on a task and planning it in its run. The boards manager, which prepares tasks with you, and last the agents manager come with it. The managers and the lead wake up by themselves. A manager you let approves finished work | `boards`, `many-boards`, `item-keys`, `task-priority`, `task-dependencies`, `roadmap-import`, `task-run-link`, `delegate-task`, `task-planning`, `plan-in-run`, `board-badges`, `manager-boards`, `manager-approval`, `manager-agents`, `small-tasks`, `project-lead`, `home-page`, `wake-by-run`, `wake-by-ticket`, `wake-by-manager`, `wake-by-board`, `wake-by-time`, `wake-after-limit` | next |
 | 7. Sessions | The Worktrees tab, renamed Sessions: the sessions of managers, of the agents of runs, and those started outside Nightdokk | `session-mirror` | next |
 | 8. Notes | One new Obsidian vault, its notes in Nightdokk, a page of each project's own docs, and the notes manager | `vault-design`, `vault-notes`, `project-docs`, `note-editing`, `note-runs`, `manager-knowledge` | later |
 
@@ -122,13 +122,13 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 | mvp | 3 | `run-report`, `pr-problems` | – |
 | mvp | 4 | `merge-run`, `request-changes` | **report-ui:** `merge-run`, `request-changes` |
 | next | 1 | `boards`, `run-activity`, `agent-artifacts`, `saved-endings`, `projects-page`, `run-diff`, `stage-proof`, `library`, `speech-to-text`, `requests-list`, `load-test`, `version-rollback`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `codex-signals`, `antigravity-signals`, `usage-page`, `model-fallback`, `provider-sign-in`, `project-limits`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue` | **runs-ui:** `run-activity`, `stage-proof`, `stage-columns`<br>**sessions:** `run-activity`, `agent-artifacts`, `saved-endings`, `load-test`, `run-retry`, `session-caches`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `model-fallback`, `provider-sign-in`, `context-size`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types`<br>**shell:** `version-rollback`, `project-filter`, `usage-page`, `model-fallback`, `provider-sign-in`, `project-limits`<br>**runner:** `model-fallback`, `project-limits` |
-| next | 2 | `task-run-link`, `saved-starts`, `run-files`, `library-versions`, `small-tasks`, `project-history`, `item-keys`, `task-dependencies`, `task-priority`, `task-details`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `issue-task-link`, `migration-rollback` | **boards-ui:** `task-run-link`, `small-tasks`, `item-keys`, `task-dependencies`, `task-priority`, `task-details`, `many-boards`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
+| next | 2 | `task-run-link`, `small-tasks`, `saved-starts`, `run-files`, `library-versions`, `project-history`, `task-dependencies`, `item-keys`, `task-priority`, `task-details`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `issue-task-link`, `migration-rollback` | **boards-ui:** `task-run-link`, `small-tasks`, `task-dependencies`, `item-keys`, `task-priority`, `task-details`, `many-boards`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
 | next | 3 | `delegate-task`, `report-page`, `run-message`, `change-rollback`, `run-pause`, `ticket-parts`, `board-timeline`, `roadmap-import`, `board-badges`, `issue-keys`, `agent-evals` | **boards-ui:** `delegate-task`, `ticket-parts`, `board-timeline`, `board-badges`<br>**sessions:** `run-message`, `run-pause` |
 | next | 4 | `task-planning`, `chat-inputs`, `ready-list`, `run-takeover`, `multi-answer`, `rollback-statistics` | – |
 | next | 5 | `manager-boards`, `dictation`, `plan-in-run` | – |
 | next | 6 | `project-lead`, `manager-agents`, `manager-approval` | – |
-| next | 7 | `home-page` | – |
-| next | 8 | `lead-setup` | – |
+| next | 7 | `wake-by-run`, `home-page` | – |
+| next | 8 | `lead-setup`, `wake-by-ticket`, `wake-by-manager`, `wake-by-board`, `wake-by-time`, `wake-after-limit` | **sessions:** `wake-by-ticket`, `wake-by-manager`, `wake-by-board`, `wake-by-time`, `wake-after-limit` |
 | next | 9 | `design-approval`, `lead-rollback` | – |
 | later | 1 | `experiments`, `vault-design`, `coordinator`, `skill-usage`, `pr-labels`, `signed-changes`, `node-protocol`, `storage-usage`, `remote-access`, `dictation-settings`, `change-size`, `report-comparison`, `report-choices`, `report-charts`, `read-gateway`, `request-page`, `sounds`, `friction-issues`, `library-editing`, `pr-insights` | **lab-ui:** `experiments`, `friction-issues`<br>**sessions:** `coordinator`, `read-gateway`<br>**shell:** `storage-usage`, `dictation-settings`, `sounds`<br>**report-ui:** `report-comparison`, `report-choices`, `report-charts`, `request-page` |
 | later | 2 | `vault-notes`, `experiment-reports`, `prevention`, `library-stats`, `label-stats`, `workflow-choice`, `run-decisions`, `parallel-work-agents`, `skill-expectations`, `automatic-updates` | **lab-ui:** `experiment-reports`, `prevention`<br>**library-ui:** `library-stats`, `skill-expectations`<br>**runner:** `workflow-choice`, `parallel-work-agents`<br>**runs-ui:** `run-decisions`, `skill-expectations` |
@@ -779,6 +779,12 @@ The Control Plane keeps each manager's conversation, one thread per manager and 
 | `manager-agents` | The agents manager, a chat on the Runs page and the last of the managers to build. It plans a run with you in conversation and fills in the Create new form (profile, task, and limits) for you to review and start; it never starts the run itself. What happens inside a run is the run agent's work, not a manager's | next | `manager-boards`, `orchestrator-profiles`, `limit-settings` | `runs-ui` |
 | `manager-boards` | The boards manager, the first manager and the one that matters most: a chat that organises boards, splits work into tasks, and says who does each one: you or an agent. The plan of an agent's task is written later, by the run agent of its run | next | `delegate-task`, `task-planning` | `boards-ui` |
 | `manager-approval` | For each manager you choose who approves the finished work of its tasks: always you, the manager with the risky runs left to you and the reason (Auto), or always the manager. A new manager starts with Auto. The list of finished runs names who approved each one | next | `manager-boards`, `merge-run`, `request-changes` | `report-ui` |
+| `wake-by-run` | A manager wakes up by itself when a run it follows asks, waits for approval, fails, stops at a limit, is merged or is cancelled. A board manager follows its board and all its runs, the lead the managers and the runs without a board manager. A grey message in the chat says what woke it, and **Wakes up for** lists what it follows ([design](./designs/wake-up.md)) | next | `manager-boards`, `project-lead` | `sessions` |
+| `wake-by-ticket` | A manager follows a story, a task or a bug, also of another board, and wakes up when it is done, closed as **Won't do** or opened again ([design](./designs/wake-up.md)) | next | `wake-by-run` | `sessions` |
+| `wake-by-manager` | A manager follows another manager, and wakes up when it asks something or needs an approval ([design](./designs/wake-up.md)) | next | `wake-by-run` | `sessions` |
+| `wake-by-board` | A manager follows a board, and wakes up when all its tasks are done, none can go on, or a task became free through another board ([design](./designs/wake-up.md)) | next | `wake-by-run`, `task-dependencies` | `sessions` |
+| `wake-by-time` | A manager chooses a time, once or again and again, writes down what to do then, and gets these words when it wakes up. A computer that was off or asleep wakes it once ([design](./designs/wake-up.md)) | next | `wake-by-run` | `sessions` |
+| `wake-after-limit` | A manager that you paused, or whose AI has no limit left, keeps what happens and the times that passed. When you go on, or after the reset, it wakes up and gets all of it as one message ([design](./designs/wake-up.md)) | next | `wake-by-run`, `turn-recovery` | `sessions`, `providers` |
 | `manager-experiments` | A chat that creates experiments and explains their reports | later | `manager-boards`, `experiment-reports` | `lab-ui` |
 | `manager-prevention` | A chat that explains repeated issues | later | `manager-boards`, `prevention-reports` | `lab-ui` |
 | `manager-knowledge` | A chat on the Notes page that summarizes a discovery, suggests links to notes and Dictionary terms, and tags you already use. It edits notes only later and only on request, with its own skills | later | `manager-boards`, `vault-notes` | – |
@@ -794,6 +800,8 @@ flowchart LR
   task-planning(["task-planning"]):::outside
   merge-run(["merge-run"]):::outside
   request-changes(["request-changes"]):::outside
+  task-dependencies(["task-dependencies"]):::outside
+  turn-recovery(["turn-recovery"]):::outside
   experiment-reports(["experiment-reports"]):::outside
   prevention-reports(["prevention-reports"]):::outside
   vault-notes(["vault-notes"]):::outside
@@ -806,6 +814,12 @@ flowchart LR
   manager-agents["manager-agents"]
   manager-boards["manager-boards"]
   manager-approval["manager-approval"]
+  wake-by-run["wake-by-run"]
+  wake-by-ticket["wake-by-ticket"]
+  wake-by-manager["wake-by-manager"]
+  wake-by-board["wake-by-board"]
+  wake-by-time["wake-by-time"]
+  wake-after-limit["wake-after-limit"]
   manager-experiments["manager-experiments"]
   manager-prevention["manager-prevention"]
   manager-knowledge["manager-knowledge"]
@@ -825,6 +839,15 @@ flowchart LR
   manager-boards --> manager-approval
   merge-run --> manager-approval
   request-changes --> manager-approval
+  manager-boards --> wake-by-run
+  project-lead --> wake-by-run
+  wake-by-run --> wake-by-ticket
+  wake-by-run --> wake-by-manager
+  wake-by-run --> wake-by-board
+  task-dependencies --> wake-by-board
+  wake-by-run --> wake-by-time
+  wake-by-run --> wake-after-limit
+  turn-recovery --> wake-after-limit
   manager-boards --> manager-experiments
   experiment-reports --> manager-experiments
   manager-boards --> manager-prevention

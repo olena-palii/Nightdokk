@@ -11,12 +11,14 @@ import {
   type ManagerSettings,
 } from '@/domain/managers';
 import { emojiFor } from '@/domain/emojis';
+import { unfollow } from '@/domain/follows';
 import { leadRefusal } from '@/domain/managerBoards';
 import { patchById, updateById } from '@/domain/lists';
 import { newId } from '@/domain/newId';
 import { TODAY } from '@/domain/today';
 import { DEFAULT_MANAGER_PROFILE, MANAGER_PROFILES, RUN_ADVICE } from '@/mocks/managerProfiles';
 import { INITIAL_MANAGERS } from '@/mocks/managers';
+import { ADDED_FOLLOWS } from '@/mocks/wakeUps';
 import type { Board, PrototypeProject } from '@/domain/types';
 import type { LeadSetupStore } from '@/store/leadSetup';
 import type { ManagersStore, NewManager } from '@/store/managers';
@@ -60,6 +62,11 @@ function withGoal(manager: Manager, goal: string): Manager {
   return { ...manager, goal, log: [...manager.log, entry] };
 }
 
+function withoutFollow(manager: Manager, key: string, name: string): Manager {
+  const entry = logged({ by: 'You', kind: 'yours', what: `Took out from Wakes up for: ${name}.`, result: 'The manager is told.' });
+  return { ...manager, follows: unfollow(manager.follows ?? [], key), log: [...manager.log, entry] };
+}
+
 function projectLead(project: Pick<PrototypeProject, 'id' | 'name'>, profile: string): Manager {
   return {
     id: `lead-${project.id}`,
@@ -75,13 +82,14 @@ function projectLead(project: Pick<PrototypeProject, 'id' | 'name'>, profile: st
     criteria: [],
     outOfScope: [],
     regularWork: [],
+    follows: ADDED_FOLLOWS[`lead-${project.id}`] ?? [],
     log: [],
     proofs: [],
     questions: LEAD_QUESTIONS[`lead-${project.id}`] ?? [],
   };
 }
 
-type LeadChange = Partial<Pick<Manager, 'emoji' | 'overrides' | 'questions'>>;
+type LeadChange = Partial<Pick<Manager, 'emoji' | 'overrides' | 'questions' | 'follows' | 'log'>>;
 
 function useProjectLeads(
   projects: readonly PrototypeProject[],
@@ -129,7 +137,7 @@ type ManagerSources = Pick<ArchiveSources, 'setBoards'> & {
 
 export function useMockManagers({ projects, boards, setBoards, reviewWaitingRuns, leadSetup }: ManagerSources) {
   const [managers, setManagers] = useState<readonly Manager[]>(() =>
-    INITIAL_MANAGERS.map((manager) => withOwnModel(manager, MANAGER_PROFILES)),
+    INITIAL_MANAGERS.map((manager) => withOwnModel({ ...manager, follows: ADDED_FOLLOWS[manager.id] ?? [] }, MANAGER_PROFILES)),
   );
   const [profiles, setProfiles] = useState<readonly ManagerProfile[]>(MANAGER_PROFILES);
   const [chosenId, setChosenId] = useState(INITIAL_MANAGERS[0]?.id);
@@ -178,6 +186,13 @@ export function useMockManagers({ projects, boards, setBoards, reviewWaitingRuns
       },
       updateProfile: (name, patch) =>
         setProfiles((current) => current.map((profile) => (profile.name === name ? { ...profile, ...patch } : profile))),
+      stopFollowing: (id, key, name) => {
+        changeLead(id, (lead) => {
+          const { follows, log } = withoutFollow(lead, key, name);
+          return { follows, log };
+        });
+        setManagers((current) => updateById(current, id, (manager) => withoutFollow(manager, key, name)));
+      },
       changeGoal: (id, goal) => setManagers((current) => updateById(current, id, (manager) => withGoal(manager, goal))),
       ...archive.ofManagers,
       draftAnswer: (id, question, draft) => {
