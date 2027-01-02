@@ -1,3 +1,5 @@
+from collections.abc import Generator
+from contextlib import contextmanager
 from typing import Literal
 
 from nightdokk.core.pull_requests import RemoteError, RemoteProblem
@@ -26,14 +28,13 @@ class StoryRequests:
             self.sent.append({name: about})
         self.turns.pause(name, lambda: name not in self.held)
 
-    def reach_github(self, name: str, about: object = None) -> None:
+    @contextmanager
+    def on_github(self, name: str, about: object = None) -> Generator[None]:
         self.arrive(name, about)
-        trouble = self.troubles.get(name)
+        trouble = self.troubles.pop(name, None)
         if trouble in _PROBLEMS:
-            del self.troubles[name]
             problem, message = _PROBLEMS[trouble]
             raise RemoteError(problem, f"{message}: {name}")
-
-    def answer_from_github(self, name: str) -> None:
-        if self.troubles.pop(name, None) is not None:
+        yield
+        if trouble is not None:
             raise RemoteError(RemoteProblem.UNREACHABLE, f"The answer of GitHub was lost: {name}")

@@ -138,13 +138,13 @@ it('GitHub fails as the story says, also without Podman, and looks are not writt
   const { executor, github } = await withRequest();
   const { requests } = executor;
   requests.isGone = true;
-  for (const [trouble, problem] of [
-    ['unreachable', 'unreachable'],
-    ['signed out', 'signed_out'],
-    ['refused', 'refused'],
+  for (const [trouble, problem, message] of [
+    ['unreachable', 'unreachable', 'GitHub does not answer: close'],
+    ['signed out', 'signed_out', 'GitHub knows no account: close'],
+    ['refused', 'refused', 'GitHub refused: close'],
   ] as const) {
     requests.nextGets('close', trouble);
-    await expect(github.close(PROJECT, 7)).rejects.toMatchObject({ problem });
+    await expect(github.close(PROJECT, 7)).rejects.toMatchObject({ problem, message });
     expect(await github.read(PROJECT, 7)).toMatchObject({ state: 'open' });
   }
   requests.nextGets('close', 'no answer');
@@ -172,4 +172,62 @@ it('files of a session can be read in pieces, copied and removed', async () => {
   expect(await read(next, 3)).toEqual(['lo', true]);
   await files.deleteArtifacts(next);
   await expect(read(next)).rejects.toThrow('There is no a.txt');
+});
+
+it('each request that changes something is written down completely', async () => {
+  const { executor, github, remoteGit, head } = await withRequest();
+  await remoteGit.push({ project: COPY, url: URL, branch: BRANCH, commit: head });
+  await github.open(PROJECT, { branch: 'other', base: 'main', title: 'A title', body: 'A body' });
+  await github.rerun(PROJECT, head);
+  await github.close(PROJECT, 7);
+  await github.reopen(PROJECT, 7);
+  await github.answer(PROJECT, 7, { comment: 'C1', thread: null, url: 'page', text: null });
+  await github.setResolved('T1', false);
+  await github.merge(PROJECT, { number: 7, commit: head, title: 'feat: one (#7)' });
+  expect(executor.requests.takeSent()).toEqual([
+    { push: { url: URL, branch: BRANCH, commit: head } },
+    { open: { branch: 'other', base: 'main', title: 'A title', body: 'A body' } },
+    { rerun: head },
+    { close: 7 },
+    { reopen: 7 },
+    { answer: { comment: 'C1', thread: null, url: 'page', text: null } },
+    { resolve: { thread: 'T1', resolved: false } },
+    { merge: { number: 7, commit: head, title: 'feat: one (#7)' } },
+  ]);
+  expect(await github.read(PROJECT, 7)).toMatchObject({ state: 'merged', merged_as: 'f'.repeat(40) });
+});
+
+it('people end pull requests too, and the last one of a branch counts', async () => {
+  const { executor, github } = await withRequest();
+  const wanted = { branch: BRANCH, base: 'main', title: 'feat: one', body: '' };
+  executor.github.change({ pull_request: 7, becomes: 'closed', logs: { tests: 'old', lint: 'kept' } });
+  await github.open(PROJECT, wanted);
+  executor.github.change({ pull_request: 8, becomes: 'merged', logs: { tests: 'new' } });
+  executor.github.change({ pull_request: 7, logs: { build: 'added' } });
+  expect(await github.find(PROJECT, BRANCH)).toMatchObject({ number: 8, state: 'merged' });
+  expect(await github.read(PROJECT, 7)).toMatchObject({ state: 'closed' });
+  const logOf = (name: string) => github.log(PROJECT, `https://github.com/someone/project/job/${name}`);
+  expect([await logOf('tests'), await logOf('lint'), await logOf('build')]).toEqual(['new', 'kept', 'added']);
+});
+
+it('a request that GitHub refuses by itself uses up the lost answer', async () => {
+  const { executor, github, head } = await withRequest();
+  const merge = { number: 7, commit: head, title: '' };
+  executor.github.change({ pull_request: 7, becomes: 'closed' });
+  executor.requests.nextGets('merge', 'no answer');
+  await expect(github.merge(PROJECT, merge)).rejects.toMatchObject({ problem: 'refused' });
+  executor.github.change({ pull_request: 7, becomes: 'open' });
+  expect(await github.merge(PROJECT, merge)).toBe('f'.repeat(40));
+});
+
+it('work without a commit is nothing new, also when main moved on', async () => {
+  const { executor, workspaces, refresh, commit } = await onGitHub();
+  executor.git.moveMainOn('feat: two');
+  await refresh();
+  const other = { project: COPY, workspace: { kind: 'session', id: idOf(3) } as const, branch: 'other' };
+  await workspaces.clone({ ...other, worktree: null });
+  expect(await workspaces.fetchBranch({ ...other, checked: null })).toMatchObject({ changed: false });
+  await commit('feat: one');
+  const own = { project: COPY, workspace: WORKSPACE, branch: BRANCH };
+  expect(await workspaces.fetchBranch({ ...own, checked: null })).toMatchObject({ changed: true });
 });

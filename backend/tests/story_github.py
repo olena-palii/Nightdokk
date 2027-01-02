@@ -142,20 +142,18 @@ class StoryGitHub:
 
     def refresh(self, copy: ProjectCopy, is_stopped: IsStopped) -> None:
         about = {"project": copy.folder.name, "base": copy.base, "url": copy.url}
-        self._requests.reach_github("refresh_copy", about)
-        self._copies.refresh(replace(copy, url=str(self._bare)), is_stopped)
-        self._requests.answer_from_github("refresh_copy")
+        with self._requests.on_github("refresh_copy", about):
+            self._copies.refresh(replace(copy, url=str(self._bare)), is_stopped)
 
     def newest_base(self, copy: BaseCopy, target: Path) -> bool:
         return self._copies.newest_base(copy, target)
 
     def push(self, push: BranchPush, is_stopped: IsStopped) -> bool:
         about = {"url": push.url, "branch": push.branch, "commit": push.commit}
-        self._requests.reach_github("push", about)
-        is_pushed = self._push.push(replace(push, url=str(self._bare)), is_stopped)
-        self._tips[push.branch] = _git(self._bare, "rev-parse", f"refs/heads/{push.branch}")
-        self._requests.answer_from_github("push")
-        return is_pushed
+        with self._requests.on_github("push", about):
+            is_pushed = self._push.push(replace(push, url=str(self._bare)), is_stopped)
+            self._tips[push.branch] = _git(self._bare, "rev-parse", f"refs/heads/{push.branch}")
+            return is_pushed
 
     def new_subjects(self, folder: Path, commit: str) -> list[str]:
         return self._push.new_subjects(folder, commit)
@@ -167,63 +165,57 @@ class StoryGitHub:
         self, repository: GitHubRepository, number: int, is_stopped: IsStopped
     ) -> PullRequestReading:
         _require_project(repository)
-        self._requests.reach_github("read")
-        request = self.request(number)
-        head = self._tip(request.new.branch)
-        checks = request.checks if request.checked == head else {}
-        reading = PullRequestReading(
-            state=request.state,
-            head=head,
-            has_conflict=request.has_conflict,
-            checks=tuple(
-                CheckResult(name=name, outcome=outcome, url=f"{_PAGE}/job/{name}")
-                for name, outcome in checks.items()
-            ),
-            title=request.new.title,
-            merged_as=request.merged_as,
-        )
-        self._requests.answer_from_github("read")
-        return reading
+        with self._requests.on_github("read"):
+            request = self.request(number)
+            head = self._tip(request.new.branch)
+            checks = request.checks if request.checked == head else {}
+            return PullRequestReading(
+                state=request.state,
+                head=head,
+                has_conflict=request.has_conflict,
+                checks=tuple(
+                    CheckResult(name=name, outcome=outcome, url=f"{_PAGE}/job/{name}")
+                    for name, outcome in checks.items()
+                ),
+                title=request.new.title,
+                merged_as=request.merged_as,
+            )
 
     def log(self, repository: GitHubRepository, url: str, is_stopped: IsStopped) -> str:
         _require_project(repository)
-        self._requests.reach_github("log")
-        name = url.removeprefix(f"{_PAGE}/job/")
-        found = [each.logs[name] for each in self._made if name in each.logs]
-        self._requests.answer_from_github("log")
-        return found[-1] if found else ""
+        with self._requests.on_github("log"):
+            name = url.removeprefix(f"{_PAGE}/job/")
+            found = [each.logs[name] for each in self._made if name in each.logs]
+            return found[-1] if found else ""
 
     def find(
         self, repository: GitHubRepository, branch: str, is_stopped: IsStopped
     ) -> PullRequest | None:
         _require_project(repository)
-        self._requests.reach_github("find")
-        made = [each.shown for each in self._made if each.new.branch == branch]
-        self._requests.answer_from_github("find")
-        return next((each for each in made if each.state == "open"), made[-1] if made else None)
+        with self._requests.on_github("find"):
+            made = [each.shown for each in self._made if each.new.branch == branch]
+            return next((each for each in made if each.state == "open"), made[-1] if made else None)
 
     def open(
         self, repository: GitHubRepository, new: NewPullRequest, is_stopped: IsStopped
     ) -> PullRequest:
         _require_project(repository)
         about = {"branch": new.branch, "base": new.base, "title": new.title, "body": new.body}
-        self._requests.reach_github("open", about)
-        if any(each.new.branch == new.branch and each.state == "open" for each in self._made):
-            raise RemoteError(RemoteProblem.REFUSED, "A pull request already exists")
-        self._made.append(StoryRequest(7 + len(self._made), new))
-        self._requests.answer_from_github("open")
-        return self._made[-1].shown
+        with self._requests.on_github("open", about):
+            if any(each.new.branch == new.branch and each.state == "open" for each in self._made):
+                raise RemoteError(RemoteProblem.REFUSED, "A pull request already exists")
+            self._made.append(StoryRequest(7 + len(self._made), new))
+            return self._made[-1].shown
 
     def _change(
         self, name: str, repository: GitHubRepository, number: int, state: PullRequestState
     ) -> PullRequest:
         _require_project(repository)
-        self._requests.reach_github(name, number)
-        request = self.request(number)
-        if request.state != PullRequestState.MERGED:
-            request.state = state
-        self._requests.answer_from_github(name)
-        return request.shown
+        with self._requests.on_github(name, number):
+            request = self.request(number)
+            if request.state != PullRequestState.MERGED:
+                request.state = state
+            return request.shown
 
     def close(
         self, repository: GitHubRepository, number: int, is_stopped: IsStopped
@@ -244,43 +236,38 @@ class StoryGitHub:
     ) -> str:
         _require_project(repository)
         commit, title = commit_and_title
-        self._requests.reach_github("merge", {"number": number, "commit": commit, "title": title})
-        request = self.request(number)
-        if request.state != "open" or commit != self._tip(request.new.branch):
-            raise RemoteError(RemoteProblem.REFUSED, "GitHub merges only the newest commit")
-        request.state, request.merged_as = PullRequestState.MERGED, _MERGE_COMMIT
-        self._requests.answer_from_github("merge")
-        return _MERGE_COMMIT
+        with self._requests.on_github(
+            "merge", {"number": number, "commit": commit, "title": title}
+        ):
+            request = self.request(number)
+            if request.state != "open" or commit != self._tip(request.new.branch):
+                raise RemoteError(RemoteProblem.REFUSED, "GitHub merges only the newest commit")
+            request.state, request.merged_as = PullRequestState.MERGED, _MERGE_COMMIT
+            return _MERGE_COMMIT
 
     def rerun(self, repository: GitHubRepository, commit: str, is_stopped: IsStopped) -> bool:
         _require_project(repository)
-        self._requests.reach_github("rerun", commit)
-        can_rerun = any(
-            each.can_rerun for each in self._made if self._tip(each.new.branch) == commit
-        )
-        self._requests.answer_from_github("rerun")
-        return can_rerun
+        with self._requests.on_github("rerun", commit):
+            return any(
+                each.can_rerun for each in self._made if self._tip(each.new.branch) == commit
+            )
 
     def comments(
         self, repository: GitHubRepository, number: int, is_stopped: IsStopped
     ) -> tuple[Conversation, ...]:
         _require_project(repository)
-        self._requests.reach_github("comments")
-        found = tuple(self.request(number).conversations)
-        self._requests.answer_from_github("comments")
-        return found
+        with self._requests.on_github("comments"):
+            return tuple(self.request(number).conversations)
 
     def answer(
         self, repository: GitHubRepository, number: int, new: NewAnswer, is_stopped: IsStopped
     ) -> None:
         _require_project(repository)
         about = {"comment": new.comment, "thread": new.thread, "url": new.url, "text": new.text}
-        self._requests.reach_github("answer", about)
-        how = {"may_change": True, "by_this_account": True}
-        self._add(self.request(number), new.thread, "owner", answer_text(new), **how)
-        self._requests.answer_from_github("answer")
+        with self._requests.on_github("answer", about):
+            how = {"may_change": True, "by_this_account": True}
+            self._add(self.request(number), new.thread, "owner", answer_text(new), **how)
 
     def set_resolved(self, thread: str, resolved: bool, is_stopped: IsStopped) -> None:
-        self._requests.reach_github("resolve", {"thread": thread, "resolved": resolved})
-        self._mark_resolved(thread, resolved=resolved)
-        self._requests.answer_from_github("resolve")
+        with self._requests.on_github("resolve", {"thread": thread, "resolved": resolved}):
+            self._mark_resolved(thread, resolved=resolved)

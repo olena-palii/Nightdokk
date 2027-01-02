@@ -117,9 +117,9 @@ class Player {
   }
 
   #bodyOf({ body, form, files }: Call): unknown {
-    if (form === undefined) return filled(body, this.#answers);
+    if (form === undefined && files === undefined) return filled(body, this.#answers);
     const sent = new FormData();
-    for (const [name, value] of Object.entries(form)) sent.append(name, String(filled(value, this.#answers)));
+    for (const [name, value] of Object.entries(form ?? {})) sent.append(name, String(filled(value, this.#answers)));
     for (const { name, type, content } of files ?? []) sent.append('files', new File([content], name, { type }));
     return sent;
   }

@@ -111,9 +111,11 @@ export class PretendGit {
 
   readonly workspaces: WorkspacePort = {
     clone: ({ project, workspace, branch }) =>
-      this.#requests.ask('clone', { workspace: workspace.id, branch, ...inCopy(project) }, () =>
-        this.#create(workspace, { branch, head: this.#mainOf(project) }),
-      ),
+      this.#requests.ask('clone', { workspace: workspace.id, branch, ...inCopy(project) }, () => {
+        const head = this.#mainOf(project);
+        this.#create(workspace, { branch, head });
+        this.#fetched.add(head);
+      }),
     cloneCommit: ({ workspace, commit }) =>
       this.#requests.ask('clone_commit', { check: workspace.id, commit }, () => this.#create(workspace, { branch: '', head: commit })),
     look: (workspace) => {

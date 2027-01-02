@@ -138,14 +138,34 @@ it('a form is sent with its files', async () => {
   expect(sent).toEqual(['At /api/first', ['notes.txt', 'text/plain', 'Grüße']]);
 });
 
+it('files are sent without other fields too', async () => {
+  const bodies: unknown[] = [];
+  const start: StartServer = (parts) => {
+    const server = smallServer(parts, 1);
+    const call = (method: string, path: string, body: unknown) => {
+      bodies.push(body instanceof FormData && body.getAll('files').length);
+      return server.call(method, path, undefined);
+    };
+    return Promise.resolve({ ...server, call });
+  };
+  const files = [{ name: 'a.txt', type: 'text/plain', content: 'a' }];
+  await playStory({ about: 'A story', steps: [{ call: 'POST /api/reply', files }] }, '/tmp/story', start);
+  expect(bodies).toEqual([1]);
+});
+
 it('the steps on GitHub reach the pretend GitHub', async () => {
   const seen: unknown[] = [];
+  const workspace = { kind: 'session', id: ID } as const;
+  const copy = { id: ID, folder: 'copy' } as const;
+  const branch = { project: copy, workspace, branch: 'nightdokk/1' };
+  const url = 'https://github.com/someone/project.git';
   const start: StartServer = (parts) => {
-    const { projects, remoteGit } = parts.executor.of();
-    const order = { project: ID, url: 'https://github.com/someone/project.git', base: 'main' };
+    const { projects, remoteGit, workspaces } = parts.executor.of();
     const look = async () => {
-      await remoteGit.refreshCopy(order);
-      const isNewer = await remoteGit.writeNewestBase({ project: ID, base: 'main', known: 'a'.repeat(40), session: ID, name: 'a' });
+      await remoteGit.refreshCopy({ project: ID, url, base: 'main' });
+      if (seen.length === 0) await workspaces.clone({ ...branch, worktree: null });
+      const { head: known } = await workspaces.addedByBranch(branch);
+      const isNewer = await remoteGit.writeNewestBase({ project: ID, base: 'main', known, session: ID, name: 'a' });
       seen.push([await projects.remoteUrl({ id: ID, folder: 'owner' }), isNewer]);
     };
     return Promise.resolve({ ...smallServer(parts, 1), becomeQuiet: look });
@@ -153,9 +173,10 @@ it('the steps on GitHub reach the pretend GitHub', async () => {
   const play = (...steps: Step[]) => playStory({ about: 'A story', steps }, '/tmp/story', start);
   await play({ origin: 'GitHub' }, { main_moves_on: 'feat: two' }, { origin: 'elsewhere' });
   expect(seen).toEqual([
-    ['https://github.com/someone/project.git', true],
-    ['https://github.com/someone/project.git', true],
+    [url, false],
+    [url, true],
     [null, true],
   ]);
+  seen.length = 0;
   await expect(play({ origin: 'GitHub' }, { pull_request: 7, has_conflict: true })).rejects.toThrow('There is no pull request 7');
 });

@@ -267,9 +267,11 @@ class _Player:
         waiting = _Waiting(call.call, call.save_as)
         self._open.append(waiting)
         body = filled(call.body, self._answers)
-        form = cast(Json, call.form)
+        form: Json = {
+            name: value.replace("\n", "\r\n") for name, value in (call.form or {}).items()
+        }
         files = [("files", (each.name, each.content.encode(), each.type)) for each in call.files]
-        fields = cast(dict[str, str] | None, filled(form, self._answers))
+        fields = cast(dict[str, str], filled(form, self._answers)) or None
         self._world.call(Asked(method, path, body, fields, files or None), self._note(waiting))
 
     def _note(self, waiting: _Waiting) -> Callable[[Answer], None]:
