@@ -21,6 +21,7 @@ export class PretendContainers {
   pause: Pause = () => Promise.resolve('works');
   blocked: EventPayloads['network_blocked'] | null = null;
   isAvailable = true;
+  isThere: () => boolean = () => true;
   networksRemoved = 0;
   networksProblem: Error | null = null;
   onNetworks: () => void = () => undefined;
@@ -68,7 +69,7 @@ export class PretendContainers {
   }
 
   #answers(): boolean {
-    const answers = this.isAvailable && !this.#isGone;
+    const answers = this.isAvailable && !this.#isGone && this.isThere();
     this.#isGone = false;
     return answers;
   }

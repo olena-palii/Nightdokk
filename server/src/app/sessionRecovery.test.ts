@@ -233,3 +233,92 @@ it('two sessions are recovered in one look, each for itself', async () => {
   expect(stateOf(lost).state).toBe('failed');
   expect([stateOf(kept).state, stateOf(kept).container_id]).toEqual(['running', container]);
 });
+
+it.each([true, false])('a log is read on where it was after a restart, and no line counts twice: still running %s', async (running) => {
+  const own = aRecovery('running');
+  const { reading } = own.service;
+  reading.isCutOff = true;
+  await expect(reading.read('id', 'progress')).rejects.toThrow('interrupted');
+  expect(own.session.stream_line_offset).toBe(2);
+  own.podman.set('c1', { running });
+  await own.recoverAfterARestart();
+  reading.isCutOff = false;
+  reading.lines.push('done\n');
+  await reading.readers.startMissing();
+  await reading.runJobs();
+  expect([own.session.state, own.session.stream_line_offset]).toEqual(['completed', 3]);
+  expect(reading.savedText()).toBe('id\nprogress\ndone\n');
+  expect(own.world.eventKinds().filter((kind) => kind === 'tool_call')).toHaveLength(1);
+});
+
+it.each([true, false])('an outage before the agent names its conversation loses no output, container running: %s', async (running) => {
+  const own = aRecovery('running');
+  const { reading } = own.service;
+  reading.lines = ['id\n', 'done\n'];
+  own.records.sessions.updateSession(changeSession(own.session, { provider_session_id: null }));
+  own.podman.set('c1', running ? AGENT : ENDED);
+  await own.recoverAfterARestart();
+  await reading.readers.startMissing();
+  own.podman.isAvailable = false;
+  await reading.runJobs();
+  await reading.readers.startMissing();
+  expect([own.session.state, reading.jobs]).toEqual(['running', []]);
+  own.podman.isAvailable = true;
+  await reading.readers.startMissing();
+  await reading.runJobs();
+  expect(own.session.state).toBe('completed');
+  expect(reading.savedText()).toBe('id\ndone\n');
+});
+
+it('a question that waited for its container can be answered after a restart', async () => {
+  const own = aRecovery('running');
+  own.refuse('stop');
+  await own.service.reading.read('id', 'wait');
+  expect([own.session.state, own.session.ending]).toEqual(['running', true]);
+  own.answer();
+  await own.recoverAfterARestart();
+  await own.carryOutWaiting();
+  expect((await own.service.reply()).state).toBe('running');
+  expect(own.running).toHaveLength(1);
+});
+
+it('a cancel removes a container that a cut-off reply left', async () => {
+  const own = aRecovery('waiting_input');
+  const left = own.podman.add(own.session.id);
+  own.restart();
+  await own.world.cancel();
+  expect(own.session.state).toBe('cancelled');
+  expect(own.podman.calls).toContain(`discard ${left}`);
+});
+
+it('a recovery is over only if Podman answered to its end', async () => {
+  const recovered: boolean[] = [];
+  for (let answers = 0; answers < 8; answers += 1) {
+    const own = aRecovery('running');
+    own.podman.add(own.session.id, AGENT);
+    let left = answers;
+    own.podman.pause = () => {
+      if (left === 0) own.podman.isAvailable = false;
+      left -= 1;
+      return Promise.resolve('works');
+    };
+    await own.watch.look(own.node);
+    recovered.push(own.watch.isRecovered(own.node));
+    expect(own.watch.isRecovered(own.node)).toBe(own.podman.isAvailable);
+  }
+  expect([recovered[0], recovered.at(-1)]).toEqual([false, true]);
+});
+
+it.each([true, false])(
+  'a start that is saved as failed while the containers are listed stays failed, container there: %s',
+  async (isThere) => {
+    const own = aRecovery('provisioning');
+    if (isThere) own.podman.add(own.session.id, AGENT);
+    own.podman.pause = async (label) => {
+      if (label === 'list' && own.session.state === 'provisioning') await own.world.launches.failStart(own.session.id, 'no image');
+      return 'works';
+    };
+    await own.recover();
+    expect([own.session.state, own.session.error_message, own.running]).toEqual(['failed', 'no image', []]);
+  },
+);

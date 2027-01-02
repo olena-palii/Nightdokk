@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { DiskFullError, StoppingError } from '../core/errors.ts';
+import { inNewContext } from '../core/lock.ts';
 import { later } from '../core/time.ts';
 import { aRecovery, type RecoveryWorld } from '../test/recoveryWorld.ts';
 import { idOf } from '../test/samples.ts';
@@ -244,4 +245,67 @@ it('one container that cannot be removed does not hold back the next', async () 
   expect([...own.podman.all.keys()]).toEqual(['c1']);
   expect(own.world.log.error).toHaveBeenCalledWith(expect.stringContaining('could not be removed'), expect.anything());
   expect(own.podman.calls).toContain(`remove ${next}`);
+});
+
+it('a look that finds nothing to do asks Podman only for the list', async () => {
+  const own = aRecovery('waiting_input');
+  await stopUnneeded(own);
+  expect(own.podman.calls).toEqual(['list']);
+});
+
+it('nothing else changes the containers of a session during a removal', async () => {
+  const own = aRecovery('waiting_input');
+  const changed: string[] = [];
+  const change = (): Promise<void> => own.world.stops.changeContainers(own.session.id, ({ id }) => Promise.resolve(void changed.push(id)));
+  own.podman.pause = async (label) => {
+    if (label.startsWith('remove')) await inNewContext(change);
+    return 'works';
+  };
+  await removeFinished(own);
+  expect([own.podman.all.size, changed]).toEqual([0, []]);
+  await change();
+  expect(changed).toHaveLength(1);
+});
+
+it('a finished turn is saved after a cleanup of its session', async () => {
+  const own = aRecovery('running');
+  const [reached, gate] = [Promise.withResolvers<undefined>(), Promise.withResolvers<undefined>()];
+  const lost = own.podman.add(own.session.id, AGENT);
+  own.podman.pause = async (label) => {
+    if (label === `stop ${lost}`) {
+      reached.resolve(undefined);
+      await gate.promise;
+    }
+    return 'works';
+  };
+  const cleanup = stopUnneeded(own);
+  await reached.promise;
+  const report = own.world.report('completed');
+  for (let turn = 0; turn < 20; turn += 1) await new Promise(setImmediate);
+  expect(own.session.state).toBe('running');
+  gate.resolve(undefined);
+  await cleanup;
+  expect((await report).state).toBe('completed');
+});
+
+it('a report that the database refuses does not hold up a cancel, and is not lost', async () => {
+  const own = aRecovery('running');
+  own.podman.blocked = BLOCKED;
+  const claim = vi.spyOn(own.records.events, 'claimNetworkReport').mockImplementation(() => {
+    throw new Error('no reports');
+  });
+  expect((await own.world.cancel()).state).toBe('cancelled');
+  await removeFinished(own);
+  expect([own.podman.all.has('c1'), reportsOf(own)]).toEqual([true, 0]);
+  claim.mockRestore();
+  await removeFinished(own);
+  expect([own.podman.all.has('c1'), reportsOf(own)]).toEqual([false, 1]);
+});
+
+it('the removal takes only the containers that have ended', async () => {
+  const own = aRecovery('waiting_input');
+  const lost = own.podman.add(own.session.id, AGENT);
+  await removeFinished(own);
+  expect([...own.podman.all.keys()]).toEqual([lost]);
+  expect(own.running).toEqual([lost]);
 });

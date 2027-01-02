@@ -262,3 +262,23 @@ it('a result of earlier work is not saved for work that came back and ended mean
   await tick(own);
   expect(fetchOf(own)).toBeNull();
 });
+
+it('Podman answering again right after the check does not fail the fetch', async () => {
+  const own = await anEnded();
+  const answers = [false];
+  own.podman.isThere = () => answers.shift() ?? true;
+  await tick(own);
+  expect(fetchOf(own)).toBeNull();
+  await tick(own);
+  expect(kindOf(own)).toBe('fetched');
+});
+
+it('the network of a container that was lost is closed and reported before the fetch', async () => {
+  const own = await anEnded();
+  own.podman.add(own.session.id, AGENT);
+  own.podman.blocked = { hosts: [{ host: 'example.com', count: 1 }], more_hosts: 0 };
+  await tick(own);
+  await own.world.cleanup.stopUnneeded(own.node);
+  expect(kindOf(own)).toBe('fetched');
+  expect(own.world.eventKinds().filter((kind) => kind === 'network_blocked')).toHaveLength(1);
+});
