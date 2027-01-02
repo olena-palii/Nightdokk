@@ -15,11 +15,12 @@ class CheckSet:
             raise ValueError("A check set needs at least one command, and no command is empty")
 
     def script(self) -> str:
-        return "\n".join(
+        lines = (
             f"printf '%s\\n' {shlex.quote('$ ' + shlex.join(command))} && "
             f"{shlex.join(command)} || exit {RED_EXIT_CODE}"
             for command in self.commands
         )
+        return "\n".join(("exec 2>&1", *lines))
 
 
 NIGHTDOKK_CHECKS = CheckSet(

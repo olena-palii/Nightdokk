@@ -40,7 +40,8 @@ it('a container still running has a verdict only after a timeout', () => {
 it('every command gets one line that stops the set when it fails', () => {
   fc.assert(
     fc.property(commandLists, (commands) => {
-      const lines = new CheckSet(commands).script().split('\n');
+      const [first, ...lines] = new CheckSet(commands).script().split('\n');
+      expect(first).toBe('exec 2>&1');
       expect(lines).toHaveLength(commands.length);
       for (const [index, line] of lines.entries()) {
         const all = wordsOf(line);

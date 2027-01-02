@@ -4,7 +4,7 @@ backend/tests/test_comments.py | stays
 backend/tests/test_dead_code.py | stays
 backend/tests/conftest.py | stays
 backend/tests/support.py | stays
-backend/tests/test_architecture.py | 043de56cdeff | parts moved to server/eslint.config.js
+backend/tests/test_architecture.py | 59d99ae9ddeb | parts moved to server/eslint.config.js
   test_models_are_never_copied_without_validation | left out, because it checks a method of Pydantic, and the server has no check yet that data is copied with change()
   test_every_way_to_start_a_process_is_noticed | replaced by the library 'node:child_process' in docs/architecture/model.c4, which only executor/ and the tests may import
   test_every_way_to_name_git_is_noticed | left out, because it tests a helper for the Podman adapter, which stays with the executor

@@ -30,8 +30,9 @@ def test_a_container_still_running_has_a_verdict_only_after_a_timeout() -> None:
 def test_every_command_gets_one_line_that_stops_the_set_when_it_fails(
     given_commands: list[tuple[str, ...]],
 ) -> None:
-    lines = CheckSet(tuple(given_commands)).script().split("\n")
+    first, *lines = CheckSet(tuple(given_commands)).script().split("\n")
 
+    assert first == "exec 2>&1"
     assert len(lines) == len(given_commands)
     for line, command in zip(lines, given_commands, strict=True):
         assert line.endswith(f" && {shlex.join(command)} || exit {RED_EXIT_CODE}")

@@ -5,6 +5,7 @@ import sys
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from subprocess import STDOUT
 from tempfile import TemporaryDirectory
 from threading import Thread
 from typing import Any, Protocol
@@ -85,7 +86,7 @@ class PodmanProgram:
             return iter(())
         seen = self._seen(arguments)
         if seen[1:3] == ("logs", "--follow"):
-            return self._commands.follow(seen, None)
+            return self._commands.follow(seen, None, STDOUT)
         if seen[1] == "run":
             lines = tuple(line.removesuffix("\n") for line in typed)
             return self._commands.converse(seen, lines, 0, never_stopped)

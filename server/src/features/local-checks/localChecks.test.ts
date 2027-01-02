@@ -14,6 +14,7 @@ const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 const OTHER = 'b'.repeat(40);
 const SCRIPT = [
+  'exec 2>&1',
   `printf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1`,
   `printf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1`,
   `printf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1`,
@@ -240,6 +241,37 @@ describe('the time limit', () => {
     await world.tick();
     expect(world.verdicts()).toEqual([[RUN, COMMIT, 0]]);
     expect(await world.logs.read(RUN, COMMIT)).toMatch(/still running\nThe checks did not finish within 0:00:00\.\n$/);
+  });
+
+  it('checks that ended in time stay green while their log is still read', async () => {
+    const world = new CheckWorld();
+    world.restart({ timeLimitMs: 0 });
+    world.handOver();
+    world.exitCode = 0;
+    const timeIsUp = Promise.withResolvers<undefined>();
+    world.podman.pause = (label) => {
+      if (label === 'inspect c1' || label === 'stop c1') timeIsUp.resolve(undefined);
+      return Promise.resolve('works');
+    };
+    world.beforeEnd = () => {
+      world.podman.set('c1', { running: false });
+      return timeIsUp.promise;
+    };
+    await world.tick();
+    expect(world.verdicts()).toEqual([[RUN, COMMIT, 1]]);
+    expect(await world.logs.read(RUN, COMMIT)).toMatch(/The checks passed\.\n$/);
+  });
+
+  it('checks are stopped at the limit also when nobody can look at them', async () => {
+    const world = new CheckWorld();
+    world.restart({ timeLimitMs: 0 });
+    world.handOver();
+    world.exitCode = 137;
+    world.podman.pause = (label) => Promise.resolve(label === 'inspect c1' && !world.calls.includes('stop c1') ? 'refused' : 'works');
+    void world.endsWhenStopped();
+    await world.tick();
+    expect(world.verdicts()).toEqual([[RUN, COMMIT, 0]]);
+    expect(world.errors()).toEqual(['Could not look at check container c1']);
   });
 
   it('the limit is an hour in which the computer is awake', async () => {
@@ -471,10 +503,10 @@ it('a check set needs a command', () => {
 });
 
 it('a red command stops the script with the red exit code', () => {
-  const script = new CheckSet([['true'], ['sh', '-c', 'exit 7'], ['echo', 'never']]).script();
+  const script = new CheckSet([['true'], ['sh', '-c', 'echo wrong >&2; exit 7'], ['echo', 'never']]).script();
   const { status, stdout } = spawnSync('/bin/sh', ['-c', script], { encoding: 'utf8' });
   expect(status).toBe(1);
-  expect(stdout).toBe("$ true\n$ sh -c 'exit 7'\n");
+  expect(stdout).toBe("$ true\n$ sh -c 'echo wrong >&2; exit 7'\nwrong\n");
 });
 
 it.each([new NodeTimeoutError(), new ExecutorFailedError('the log is gone')])(
@@ -502,6 +534,6 @@ it('a whole check goes through the real executor', async () => {
   expect(world.verdicts()).toEqual([[RUN, commit, 1]]);
   expect(await world.logs.read(RUN, commit)).toBe(`Checks of commit ${commit}\n{"listening": 3128}\nThe checks passed.\n`);
   const calls = podman.calls();
-  expect(calls.some((call) => call.endsWith(`-- test-image /bin/sh -c printf '%s`))).toBe(true);
-  for (const call of ['start -- agent', 'logs --follow -- agent', 'rm --ignore -- agent']) expect(calls).toContain(call);
+  expect(calls.some((call) => call.endsWith(`-- test-image /bin/sh -c exec 2>&1`))).toBe(true);
+  for (const call of ['start -- agent', 'logs -- agent', 'rm --ignore -- agent']) expect(calls).toContain(call);
 });
