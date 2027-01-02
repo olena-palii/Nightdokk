@@ -107,9 +107,10 @@ def _secrets(found: list[tuple[_Leak, _Piece]]) -> list[FoundSecret]:
 
 
 class Gitleaks:
-    def __init__(self, run: _Run, installer: Path) -> None:
+    def __init__(self, run: _Run, installer: Path, folder: Path | None = None) -> None:
         self._start = run
         self._installer = installer
+        self._folder = folder
         self._program: Path | None = None
 
     def run(self, stopped: Event) -> None:
@@ -134,7 +135,7 @@ class Gitleaks:
         for piece in _all_pieces(list(texts)):
             _refuse_if(is_stopped)
             pieces.append(piece)
-        with TemporaryDirectory(prefix="nightdokk-secrets-") as directory:
+        with TemporaryDirectory(prefix="nightdokk-secrets-", dir=self._folder) as directory:
             for number, piece in enumerate(pieces):
                 _refuse_if(is_stopped)
                 piece.write(Path(directory) / "texts" / str(number))

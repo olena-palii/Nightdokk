@@ -43,5 +43,5 @@ export function pretendExecutor(node: string, answers: () => Promise<unknown> = 
     end();
     return Promise.resolve();
   };
-  return { connection, pid: undefined, stop, kill: end, folders, asked, end };
+  return { connection, pid: undefined, stop, kill: stop, folders, asked, end };
 }

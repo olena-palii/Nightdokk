@@ -237,6 +237,13 @@ setTimeout(() => undefined, 60000);
 writeFileSync(__dirname + '/began', 'began\\n');
 `;
 
+const INSTALLER = `
+const { openSync, writeFileSync } = require('node:fs');
+openSync(__dirname + '/alive', 'w');
+setTimeout(() => undefined, 60000);
+writeFileSync(__dirname + '/installs', 'installs\\n');
+`;
+
 const passAwake = (clock: PretendClock, seconds: number): void => {
   clock.pass(seconds);
   vi.advanceTimersByTime(1000);
@@ -245,14 +252,15 @@ const passAwake = (clock: PretendClock, seconds: number): void => {
 async function withSlowPodman() {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
   onTestFinished(() => void vi.useRealTimers());
-  const programs = programsOnPath({ podman: SLOW_PODMAN });
-  const [began, ended] = [path.join(programs, 'began'), path.join(programs, 'ended')];
-  run(programs, 'mkfifo', began, ended);
+  const programs = programsOnPath({ podman: SLOW_PODMAN, 'install.cjs': INSTALLER });
+  const at = (name: string): string => path.join(programs, name);
+  run(programs, 'mkfifo', at('began'), at('ended'), at('alive'), at('installs'));
+  const installerEnded = readFile(at('alive'), 'utf8');
   const data = temporaryFolder();
   const started: StartedExecutor[] = [];
   const kept = keeping(
     async (signal) => {
-      const executor = await startExecutor({ ...EXECUTOR_PROGRAM, data }, signal);
+      const executor = await startExecutor({ ...EXECUTOR_PROGRAM, data, gitleaksInstaller: at('install.cjs') }, signal);
       started.push(executor);
       return executor;
     },
@@ -267,16 +275,18 @@ async function withSlowPodman() {
     () => 'listed',
     (error: unknown) => error,
   );
-  expect(await readFile(began, 'utf8')).toBe('began\n');
+  expect(await readFile(at('began'), 'utf8')).toBe('began\n');
+  expect(await readFile(at('installs'), 'utf8')).toBe('installs\n');
   const hang = (): void => {
     kill(pid, 'SIGSTOP');
     onTestFinished(() => first.kill());
   };
-  return { ...kept, connection: first.connection, started, listed, hang, podmanEnded: () => readFile(ended, 'utf8') };
+  const programsEnded = () => Promise.all([readFile(at('ended'), 'utf8'), installerEnded]);
+  return { ...kept, connection: first.connection, started, listed, hang, programsEnded };
 }
 
 it('kills an executor that no longer answers, ends the programs it started, and starts another', { timeout: 60_000 }, async () => {
-  const { executors, clock, hang, listed, podmanEnded, log, started } = await withSlowPodman();
+  const { executors, clock, hang, listed, programsEnded, log, started } = await withSlowPodman();
   hang();
   passAwake(clock, 10);
   passAwake(clock, 59);
@@ -288,7 +298,7 @@ it('kills an executor that no longer answers, ends the programs it started, and 
   passAwake(clock, 29);
   expect(log.warning).not.toHaveBeenCalled();
   passAwake(clock, 1);
-  expect(await podmanEnded()).toBe('ended\n');
+  expect(await programsEnded()).toEqual(['ended\n', '']);
   await executors.connected(2);
   expect(log.warning).toHaveBeenCalledExactlyOnceWith(`The executor of node ${NODE} did not end within 30 seconds, so it is killed`);
   expect(() => kill(started[0]?.pid ?? 0, 0)).toThrow('ESRCH');
@@ -296,7 +306,7 @@ it('kills an executor that no longer answers, ends the programs it started, and 
 });
 
 it('keeps an executor that answers while a command of it takes long', { timeout: 60_000 }, async () => {
-  const { clock, connection, started, stop, podmanEnded } = await withSlowPodman();
+  const { clock, connection, started, stop, programsEnded } = await withSlowPodman();
   const call = vi.spyOn(connection, 'call');
   for (let ping = 1; ping <= 12; ping += 1) {
     passAwake(clock, 10);
@@ -307,17 +317,17 @@ it('keeps an executor that answers while a command of it takes long', { timeout:
   expect(connection.isOpen).toBe(true);
   expect(started).toHaveLength(1);
   stop.abort();
-  started[0]?.kill();
-  expect(await podmanEnded()).toBe('ended\n');
+  await started[0]?.kill();
+  expect(await programsEnded()).toEqual(['ended\n', '']);
 });
 
 it('a stop ends also when the executor no longer answers', { timeout: 60_000 }, async () => {
-  const { clock, hang, kept, stop, podmanEnded, started } = await withSlowPodman();
+  const { clock, hang, kept, stop, programsEnded, started } = await withSlowPodman();
   hang();
   stop.abort();
   await setImmediate();
   passAwake(clock, 30);
-  expect(await podmanEnded()).toBe('ended\n');
+  expect(await programsEnded()).toEqual(['ended\n', '']);
   await kept;
   expect(started).toHaveLength(1);
 });
@@ -327,7 +337,7 @@ it('gives an executor time to end, and does not count the sleep of the computer'
   onTestFinished(() => void vi.useRealTimers());
   const executor = pretendExecutor(NODE);
   const ended = Promise.withResolvers<undefined>();
-  const killed = vi.fn();
+  const killed = vi.fn(() => Promise.resolve());
   const { stop, kept, clock, executors } = keeping(() => Promise.resolve({ ...executor, stop: () => ended.promise, kill: killed }));
   await executors.connected(1);
   stop.abort();

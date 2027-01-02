@@ -48,7 +48,7 @@ async function nameFolders({ folders, log }: KeptNode, connection: Connection, o
 async function letGo({ id, clock, log }: KeptNode, executor: StartedExecutor): Promise<void> {
   const forget = afterAwake(clock, LONGEST_END_SECONDS, () => {
     log.warning(`The executor of node ${id} did not end within ${String(LONGEST_END_SECONDS)} seconds, so it is killed`);
-    executor.kill();
+    void executor.kill();
   });
   try {
     await executor.stop();

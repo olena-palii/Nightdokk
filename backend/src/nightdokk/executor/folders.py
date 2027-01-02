@@ -37,15 +37,20 @@ class DataFolder:
     def uploads(self) -> Path:
         return self.root / "uploads"
 
+    @property
+    def searches(self) -> Path:
+        return self.root / "searches"
+
     @contextmanager
     def held(self, keep_waiting: Callable[[float], None]) -> Generator[None]:
         self.root.mkdir(parents=True, exist_ok=True)
         with (self.root / "executor.lock").open("w") as lock:
             while not _is_locked(lock):
                 keep_waiting(_TRY_AGAIN_SECONDS)
-            if self.uploads.exists():
-                shutil.rmtree(self.uploads)
-            for folder in (self.sessions, self.artifacts, self.uploads):
+            for leftovers in (self.uploads, self.searches):
+                if leftovers.exists():
+                    shutil.rmtree(leftovers)
+            for folder in (self.sessions, self.artifacts, self.uploads, self.searches):
                 folder.mkdir(exist_ok=True)
             yield
 
