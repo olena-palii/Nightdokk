@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { INITIAL_RUNS } from '@/mocks/mockData';
 import type { CompanyAccount } from './companies';
 import { agentsAtWork, withCompanyReasons } from './companyRuns';
-import type { ProviderId, Run, RunStatus } from './types';
+import type { ProviderId, ProviderLimit, Run, RunStatus } from './types';
 
 const accounts = (changed: ProviderId, change: Partial<CompanyAccount>): CompanyAccount[] =>
   (['claude', 'codex', 'antigravity'] as const).map((provider) => ({
@@ -22,8 +22,8 @@ function run(status: RunStatus, change: Partial<Run> = {}): Run {
 const waiting: RunStatus = { state: 'paused_limit', resumeAt: '14:45' };
 const running: RunStatus = { state: 'running' };
 
-const shown = (one: Run, known: CompanyAccount[], fallback?: 'gpt-sol') => {
-  const [result] = withCompanyReasons([one], known, () => fallback);
+const shown = (one: Run, known: CompanyAccount[], fallback?: 'gpt-sol', limits: ProviderLimit[] = []) => {
+  const [result] = withCompanyReasons([one], { accounts: known, limits }, () => fallback);
   return [result?.status.state, result?.now];
 };
 
@@ -40,6 +40,14 @@ it('gives waiting work of a company that is off to the fallback of the agent, or
 it('does not give work to a fallback that is off or signed out', () => {
   const both = accounts('claude', { on: false }).map((item) => (item.provider === 'codex' ? { ...item, signedIn: false } : item));
   expect(shown(run(waiting), both, 'gpt-sol')).toEqual(['paused_limit', 'Claude is off. Waits until you switch it on']);
+});
+
+it('lets waiting work wait for a fallback that has no limit left', () => {
+  const full: ProviderLimit = { provider: 'codex', windows: null, reachedResetsIn: '24m', reachedUntil: '19:40' };
+  expect(shown(run(waiting), accounts('claude', { on: false }), 'gpt-sol', [full])).toEqual([
+    'paused_limit',
+    'Claude is off. GPT Sol goes on at 19:40',
+  ]);
 });
 
 it('stops the work of a signed-out company, and only that', () => {

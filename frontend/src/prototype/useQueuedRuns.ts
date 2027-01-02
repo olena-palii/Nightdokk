@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import type { CompanyAccount } from '@/domain/companies';
-import { withCompanyReasons } from '@/domain/companyRuns';
+import type { Setter } from './slices/setter';
+import { withCompanyReasons, type Companies } from '@/domain/companyRuns';
 import { withQueueReasons, type ServerLoad } from '@/domain/queue';
 import { runIdsOf } from '@/domain/tasks';
 import { isTask } from '@/domain/tickets';
@@ -15,18 +15,29 @@ function fallbackIn(profiles: readonly OrchestratorProfile[]) {
   };
 }
 
-interface QueueSources {
+interface QueueSources extends Companies {
   load: ServerLoad;
-  accounts: readonly CompanyAccount[];
   profiles: readonly OrchestratorProfile[];
+  setRuns: Setter<Run[]>;
 }
 
-export function useQueuedRuns(store: RunsStore, tickets: readonly Ticket[], { load, accounts, profiles }: QueueSources): RunsStore {
+function pausingShown(store: RunsStore, shown: readonly Run[], setRuns: Setter<Run[]>) {
+  return (runId: string) => {
+    const run = shown.find(({ id }) => id === runId);
+    if (run?.status.state === 'running') {
+      setRuns((previous) => previous.map((item) => (item.id === runId ? { ...item, status: run.status, now: run.now } : item)));
+    }
+    store.pauseRun(runId);
+  };
+}
+
+export function useQueuedRuns(store: RunsStore, tickets: readonly Ticket[], sources: QueueSources): RunsStore {
+  const { load, accounts, limits, profiles, setRuns } = sources;
   const { runsAtOnce, freeMemoryGb } = load;
   return useMemo(() => {
     const nameOf = (id: string) => tickets.filter(isTask).find((task) => runIdsOf(task).includes(id))?.key ?? id;
-    const known = withCompanyReasons(store.runs, accounts, fallbackIn(profiles));
+    const known = withCompanyReasons(store.runs, { accounts, limits }, fallbackIn(profiles));
     const runs = withQueueReasons(known, { runsAtOnce, freeMemoryGb }, ({ id }) => nameOf(id));
-    return { ...store, runs };
-  }, [store, tickets, runsAtOnce, freeMemoryGb, accounts, profiles]);
+    return { ...store, runs, pauseRun: pausingShown(store, runs, setRuns) };
+  }, [store, tickets, runsAtOnce, freeMemoryGb, accounts, limits, profiles, setRuns]);
 }

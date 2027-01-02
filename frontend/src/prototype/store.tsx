@@ -122,7 +122,9 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[],
   const runsStore = useQueuedRuns(runs.store, tickets, {
     load: limits.store,
     accounts: accounts.store.accounts,
+    limits: limits.store.limits,
     profiles: profiles.choices,
+    setRuns,
   });
   const experiments = useMockExperiments();
   const chats = useMockChats();

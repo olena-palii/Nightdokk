@@ -1,5 +1,5 @@
-import { COMPANY_NAMES, type CompanyAccount } from './companies';
-import { runModels, type ProviderId, type Run, type RunModelId } from './types';
+import { COMPANY_NAMES, companyState, type CompanyAccount } from './companies';
+import { runModels, type ProviderId, type ProviderLimit, type Run, type RunModelId } from './types';
 
 export function companyOfRun(run: Run): ProviderId {
   const step = run.steps.find(({ state }) => state === 'running' || state === 'waiting');
@@ -21,25 +21,35 @@ const signedOut = (run: Run, name: string): Run => ({
   now: `${name} is signed out. Continues after you sign in`,
 });
 
-function switchedOff(run: Run, name: string, next: RunModelId | undefined): Run {
-  if (next === undefined) return { ...run, now: `${name} is off. Waits until you switch it on` };
-  return { ...run, status: { state: 'running' }, now: `${name} is off, so ${runModels[next].name} goes on with the step` };
+export interface Companies {
+  accounts: readonly CompanyAccount[];
+  limits: readonly ProviderLimit[];
 }
 
-export function withCompanyReasons(runs: readonly Run[], accounts: readonly CompanyAccount[], fallbackOf: FallbackOf): Run[] {
-  const accountOf = (provider: ProviderId) => accounts.find((account) => account.provider === provider);
-  const usable = (model: RunModelId | undefined) => {
-    const account = model && accountOf(runModels[model].provider);
-    return account && account.on && account.signedIn ? model : undefined;
-  };
+function switchedOff(run: Run, name: string, next: RunModelId | undefined, { accounts, limits }: Companies): Run {
+  const waits = { ...run, now: `${name} is off. Waits until you switch it on` };
+  const provider = next && runModels[next].provider;
+  const account = accounts.find((item) => item.provider === provider);
+  if (!next || !provider || !account) return waits;
+  const limit = limits.find((item) => item.provider === provider);
+  const state = companyState(account, limit);
+  if (state === 'works') {
+    return { ...run, status: { state: 'running' }, now: `${name} is off, so ${runModels[next].name} goes on with the step` };
+  }
+  const until = limit?.reachedUntil;
+  if (state !== 'noLimit' || !until) return waits;
+  return { ...run, status: { state: 'paused_limit', resumeAt: until }, now: `${name} is off. ${runModels[next].name} goes on at ${until}` };
+}
+
+export function withCompanyReasons(runs: readonly Run[], companies: Companies, fallbackOf: FallbackOf): Run[] {
   return runs.map((run) => {
     const provider = companyOfRun(run);
-    const account = accountOf(provider);
+    const account = companies.accounts.find((item) => item.provider === provider);
     const { state } = run.status;
     const waits = state === 'paused_limit';
     if (!account || !inNightdokk(run) || (!waits && state !== 'running' && state !== 'provisioning')) return run;
     const name = COMPANY_NAMES[provider];
-    if (!account.on) return waits ? switchedOff(run, name, usable(fallbackOf(run))) : run;
+    if (!account.on) return waits ? switchedOff(run, name, fallbackOf(run), companies) : run;
     return account.signedIn ? run : signedOut(run, name);
   });
 }

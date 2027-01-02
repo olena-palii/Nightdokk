@@ -18,7 +18,7 @@ it('changes only runs of a company that is off or signed out, and hands work to 
   fc.assert(
     fc.property(accounts, fallback, (known, next) => {
       const usable = (provider: string) => known.some((account) => account.provider === provider && account.on && account.signedIn);
-      for (const [index, shown] of withCompanyReasons(INITIAL_RUNS, known, () => next).entries()) {
+      for (const [index, shown] of withCompanyReasons(INITIAL_RUNS, { accounts: known, limits: [] }, () => next).entries()) {
         const run = INITIAL_RUNS[index];
         if (!run) throw new Error('A run appeared from nowhere');
         if (usable(companyOfRun(run))) expect(shown).toBe(run);

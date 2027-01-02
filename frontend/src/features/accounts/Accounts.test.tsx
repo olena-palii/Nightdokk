@@ -119,6 +119,25 @@ it('marks the models of a company that is off where they are chosen', () => {
   expect(form.getByRole('combobox', { name: 'Model' })).toHaveTextContent('SonnetOff');
 });
 
+it('does not take a reply for a run that waits for a sign-in', () => {
+  open('#/settings/accounts');
+  press('Claude', 'Sign out');
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sign out' }));
+  goTo('#/runs/orchestrators');
+  fireEvent.click(screen.getByRole('button', { name: /^Open .* Manager$/ }));
+  const box = screen.getByRole('textbox', { name: /^Ask / });
+  fireEvent.change(box, { target: { value: 'reply run-114: go on' } });
+  fireEvent.keyDown(box, { key: 'Enter' });
+  expect(screen.getByText(/run-114 waits for a sign-in\./)).toBeInTheDocument();
+});
+
+it('marks a company that is off in the versions of a blind test', () => {
+  open('#/settings/accounts');
+  fireEvent.click(use('Claude'));
+  goTo('#/blind-tests/new');
+  expect(screen.getByRole('combobox', { name: 'Version 1 provider' })).toHaveTextContent('ClaudeOff');
+});
+
 it('leads from the popup of the bottom bar to the tab', () => {
   open('?accounts=signed-out#/projects');
   fireEvent.click(screen.getByRole('button', { name: 'Show provider limits' }));
