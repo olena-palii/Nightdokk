@@ -4,63 +4,63 @@ Internal commands for running the mock UI server, individual services, linters, 
 
 ## Available npm scripts (from repo root)
 
-| Command                                           | Purpose                                                                                                                                                                                                                   |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run setup`                                   | Install backend (`uv sync --frozen`), frontend (`npm install`), the TypeScript server (`npm --prefix server ci`), the architecture tools (`npm --prefix docs/architecture ci`), and initialize Podman VM on macOS         |
-| `npm run image:build`                             | Build `localhost/nightdokk-session:dev` with `claude`, `codex`, and `agy`                                                                                                                                                 |
-| `npm run doctor`                                  | [Check the local setup](#doctor) and say how to fix what is wrong                                                                                                                                                         |
-| `npm run auth:claude`                             | Sign in to Claude Code inside the isolated `nightdokk-claude-state` volume                                                                                                                                                |
-| `npm run auth:codex`                              | Sign in to Codex (`--device-auth`) inside `nightdokk-codex-state`                                                                                                                                                         |
-| `npm run auth:antigravity`                        | Sign in to Antigravity (`agy login --no-browser`) inside `nightdokk-antigravity-state`                                                                                                                                    |
-| `npm run auth:status`                             | Check saved login status for Claude, Codex, and Antigravity inside the container                                                                                                                                          |
-| `npm start`                                       | Start the real backend, [build the site](#the-built-site-and-the-dev-server) and open it at `http://localhost:5173`                                                                                                       |
-| `npm run update`                                  | [Update Nightdokk](#updating-nightdokk) to the newest `main`                                                                                                                                                              |
-| `npm run demo`                                    | Start mock backend (no Podman/credentials) + frontend and open `http://localhost:5173`                                                                                                                                    |
-| `npm run backend`                                 | Start only the real backend API on `http://127.0.0.1:8000`                                                                                                                                                                |
-| `npm run frontend`                                | Start only Vite, with hot reload, on `http://localhost:5173` and open the browser                                                                                                                                         |
-| `npm run prototype`                               | Open the mocked UI prototype, the reference for how the product will look                                                                                                                                                 |
-| `npm run prototype:share`                         | Build the prototype and [open it to a tablet or phone](#the-prototype-on-another-device) with a one-time link                                                                                                             |
-| `npm run prototype:link`                          | Print another one-time link while `prototype:share` runs in this worktree                                                                                                                                                 |
-| `npm run gallery`                                 | Open the component gallery with every shared component and state                                                                                                                                                          |
-| `npm run open`                                    | Open `http://localhost:5173` in the default browser. Use the address that `npm start` or Vite printed if it chose another port                                                                                            |
-| `npm run check`                                   | Run all repository, backend, frontend, comment, format, architecture, duplicate code, property test, test hygiene, moved list, hook formatting, and security checks                                                       |
-| `npm run check:repo`                              | Run the script tests, the session image check, the file check, feature folder check, roadmap check, status colors check, and project config check                                                                         |
-| `npm run check:scripts`                           | Run the tests of the scripts in `scripts/`                                                                                                                                                                                |
-| `npm run check:containerfile`                     | Check that the [session image](#session-image) has nothing floating, and that a download with a wrong checksum fails                                                                                                      |
-| `npm run check:files`                             | Check every tracked file for whitespace errors, conflict markers, a newline at the end, and YAML and TOML syntax, and for comments in CSS, as the commit hook does for the staged ones                                    |
-| `npm run check:projects`                          | Check the project configs in `projects-configs/`; see the [projects guide](./projects.md)                                                                                                                                 |
-| `npm run check:backend`                           | Run Ruff, Pyright, import-linter, the Python comment check, complexipy (cognitive complexity), vulture (unused Python code), and Pytest. Pytest runs in parallel here, while `uv run pytest` runs serially, for debugging |
-| `npm run check:comments`                          | Fail on a comment in `scripts/*.mjs`; see [comments](#comments)                                                                                                                                                           |
-| `npm run format` / `npm run format:check`         | Format `frontend/`, `server/`, `scripts/` and the root JS and JSON files with Prettier, or only check them. The settings are in `.prettierrc`; Markdown and `docs/` are not formatted                                     |
-| `npm run check:hook`                              | Test the formatting of staged files and the forbidden phrase jobs with the real Lefthook and Prettier                                                                                                                     |
-| `npm run check:format`                            | Check the format of `scripts/` and the root JS and JSON files; `check:frontend` checks `frontend/`, `check:server` checks `server/` and `check:backend` checks Python                                                     |
-| `npm run check:frontend`                          | Run the Prettier check, the TypeScript typecheck, ESLint, knip (dead code, and code that only the gallery uses), dpdm (circular imports), Vitest, and Vite build                                                          |
-| `npm run check:server` / `npm run test:server`    | Check [the TypeScript server](#the-typescript-server): format, types, ESLint, knip and dpdm / run its tests                                                                                                               |
-| `npm run trial:executor` / `npm run trial:server` | Load the executor alone / the whole TypeScript server with pretend agents in real Podman; see [trials](#trials-with-real-podman)                                                                                          |
-| `npm run check:features`                          | Check that every feature has its own small folder and that folders do not depend on each other in circles                                                                                                                 |
-| `npm run test:layout`                             | Run fast frontend-only Playwright layout & navigation regression tests against a build of the prototype; CI runs it [in four parts](#ci)                                                                                  |
-| `npm run architecture`                            | Start a live viewer for the architecture diagrams                                                                                                                                                                         |
-| `npm run check:architecture`                      | Check every import against the layer rules of the architecture model, and that its tables are up to date                                                                                                                  |
-| `npm run check:duplicates`                        | Fail on code written twice in `frontend/src`, `server/src` or `backend/src`, tests left out, unless the pair of files is in `scripts/duplicates/allowed.txt` with a reason; see [duplicate code](#duplicate-code)         |
-| `npm run check:property-tests`                    | Fail on pure logic of the product without a property test; see [property tests](#property-tests)                                                                                                                          |
-| `npm run test:properties`                         | Run only the [property tests](#property-tests); `test:properties:quick` and `test:properties:deep` run fewer or many more examples                                                                                        |
-| `npm run test:models`                             | Run the [design models](#design-models), which `npm run check` leaves out                                                                                                                                                 |
-| `npm run check:test-hygiene`                      | Fail on a test that sleeps, polls, retries, is focused, or is skipped without a reason; see [test hygiene](#test-hygiene)                                                                                                 |
-| `npm run moved`                                   | Show what the Python server has and the TypeScript server does not have yet; see [the move to TypeScript](#the-move-to-typescript)                                                                                        |
-| `npm run check:moved`                             | Fail when `server/moved/` says that something moved and it has no partner                                                                                                                                                 |
-| `npm run check:security`                          | Prove that each security check rejects a planted finding, audit every lock file for critical vulnerabilities, and scan the changes and every commit for secrets; see [security checks](#security-checks)                  |
-| `npm run architecture:images`                     | Draw the layer tables, views and the generated part of `docs/architecture/README.md` again                                                                                                                                |
-| `npm run roadmap`                                 | Rewrite the waves and diagrams in the [roadmap](./roadmap.md) from its feature tables                                                                                                                                     |
-| `npm run check:roadmap`                           | Check the roadmap's dependencies and that its waves and diagrams are up to date                                                                                                                                           |
-| `npm run api-types`                               | Write `frontend/src/api/schema.ts` from the backend; see [API types](#api-types)                                                                                                                                          |
-| `npm run check:api-types`                         | Fail when `schema.ts` does not match the backend                                                                                                                                                                          |
-| `npm run check:server-api`                        | Compare the [endpoints](#endpoints) of the TypeScript server with the Python ones                                                                                                                                         |
-| `npm run executor-messages`                       | Write the schema and the TypeScript types of the [messages to the executor](#messages-to-the-executor)                                                                                                                    |
-| `npm run check:executor-messages`                 | Fail when those two files do not match the Python models, or when a port has no fitting message                                                                                                                           |
-| `npm run recordings`                              | Write the [recorded results](#the-move-to-typescript) of the Python parsers                                                                                                                                               |
-| `npm run stories`                                 | Write the results of the [stories for both servers](#stories-for-both-servers) from the Python server                                                                                                                     |
-| `npm run check:recordings`                        | Fail when the recorded results no longer match the Python parsers                                                                                                                                                         |
-| `npm run schema`                                  | Write `backend/src/nightdokk/adapters/sqlite/schema.sql` from the migrations; see [database schema](#database-schema)                                                                                                     |
+| Command | Purpose |
+|---|---|
+| `npm run setup` | Install backend (`uv sync --frozen`), frontend (`npm install`), the TypeScript server (`npm --prefix server ci`), the architecture tools (`npm --prefix docs/architecture ci`), and initialize Podman VM on macOS |
+| `npm run image:build` | Build `localhost/nightdokk-session:dev` with `claude`, `codex`, and `agy` |
+| `npm run doctor` | [Check the local setup](#doctor) and say how to fix what is wrong |
+| `npm run auth:claude` | Sign in to Claude Code inside the isolated `nightdokk-claude-state` volume |
+| `npm run auth:codex` | Sign in to Codex (`--device-auth`) inside `nightdokk-codex-state` |
+| `npm run auth:antigravity` | Sign in to Antigravity (`agy login --no-browser`) inside `nightdokk-antigravity-state` |
+| `npm run auth:status` | Check saved login status for Claude, Codex, and Antigravity inside the container |
+| `npm start` | Start the real backend, [build the site](#the-built-site-and-the-dev-server) and open it at `http://localhost:5173` |
+| `npm run update` | [Update Nightdokk](#updating-nightdokk) to the newest `main` |
+| `npm run demo` | Start mock backend (no Podman/credentials) + frontend and open `http://localhost:5173` |
+| `npm run backend` | Start only the real backend API on `http://127.0.0.1:8000` |
+| `npm run frontend` | Start only Vite, with hot reload, on `http://localhost:5173` and open the browser |
+| `npm run prototype` | Open the mocked UI prototype, the reference for how the product will look |
+| `npm run prototype:share` | Build the prototype and [open it to a tablet or phone](#the-prototype-on-another-device) with a one-time link |
+| `npm run prototype:link` | Print another one-time link while `prototype:share` runs in this worktree |
+| `npm run gallery` | Open the component gallery with every shared component and state |
+| `npm run open` | Open `http://localhost:5173` in the default browser. Use the address that `npm start` or Vite printed if it chose another port |
+| `npm run check` | Run all repository, backend, frontend, comment, format, architecture, duplicate code, property test, test hygiene, moved list, hook formatting, and security checks |
+| `npm run check:repo` | Run the script tests, the session image check, the file check, feature folder check, roadmap check, status colors check, and project config check |
+| `npm run check:scripts` | Run the tests of the scripts in `scripts/` |
+| `npm run check:containerfile` | Check that the [session image](#session-image) has nothing floating, and that a download with a wrong checksum fails |
+| `npm run check:files` | Check every tracked file for whitespace errors, conflict markers, a newline at the end, and YAML and TOML syntax, and for comments in CSS, as the commit hook does for the staged ones |
+| `npm run check:projects` | Check the project configs in `projects-configs/`; see the [projects guide](./projects.md) |
+| `npm run check:backend` | Run Ruff, Pyright, import-linter, the Python comment check, complexipy (cognitive complexity), vulture (unused Python code), and Pytest. Pytest runs in parallel here, while `uv run pytest` runs serially, for debugging |
+| `npm run check:comments` | Fail on a comment in `scripts/*.mjs`; see [comments](#comments) |
+| `npm run format` / `npm run format:check` | Format `frontend/`, `server/`, `scripts/` and the root JS and JSON files with Prettier, or only check them. The settings are in `.prettierrc`; Markdown and `docs/` are not formatted |
+| `npm run check:hook` | Test the formatting of staged files and the forbidden phrase jobs with the real Lefthook and Prettier |
+| `npm run check:format` | Check the format of `scripts/` and the root JS and JSON files; `check:frontend` checks `frontend/`, `check:server` checks `server/` and `check:backend` checks Python |
+| `npm run check:frontend` | Run the Prettier check, the TypeScript typecheck, ESLint, knip (dead code, and code that only the gallery uses), dpdm (circular imports), Vitest, and Vite build |
+| `npm run check:server` / `npm run test:server` | Check [the TypeScript server](#the-typescript-server): format, types, ESLint, knip and dpdm / run its tests |
+| `npm run trial:executor` / `npm run trial:server` | Load the executor alone / the whole TypeScript server with pretend agents in real Podman; see [trials](#trials-with-real-podman) |
+| `npm run check:features` | Check that every feature has its own small folder and that folders do not depend on each other in circles |
+| `npm run test:layout` | Run fast frontend-only Playwright layout & navigation regression tests against a build of the prototype; CI runs it [in four parts](#ci) |
+| `npm run architecture` | Start a live viewer for the architecture diagrams |
+| `npm run check:architecture` | Check every import against the layer rules of the architecture model, and that its tables are up to date |
+| `npm run check:duplicates` | Fail on code written twice in `frontend/src`, `server/src` or `backend/src`, tests left out, unless the pair of files is in `scripts/duplicates/allowed.txt` with a reason; see [duplicate code](#duplicate-code) |
+| `npm run check:property-tests` | Fail on pure logic of the product without a property test; see [property tests](#property-tests) |
+| `npm run test:properties` | Run only the [property tests](#property-tests); `test:properties:quick` and `test:properties:deep` run fewer or many more examples |
+| `npm run test:models` | Run the [design models](#design-models), which `npm run check` leaves out |
+| `npm run check:test-hygiene` | Fail on a test that sleeps, polls, retries, is focused, or is skipped without a reason; see [test hygiene](#test-hygiene) |
+| `npm run moved` | Show what the Python server has and the TypeScript server does not have yet; see [the move to TypeScript](#the-move-to-typescript) |
+| `npm run check:moved` | Fail when `server/moved/` says that something moved and it has no partner |
+| `npm run check:security` | Prove that each security check rejects a planted finding, audit every lock file for critical vulnerabilities, and scan the changes and every commit for secrets; see [security checks](#security-checks) |
+| `npm run architecture:images` | Draw the layer tables, views and the generated part of `docs/architecture/README.md` again |
+| `npm run roadmap` | Rewrite the waves and diagrams in the [roadmap](./roadmap.md) from its feature tables |
+| `npm run check:roadmap` | Check the roadmap's dependencies and that its waves and diagrams are up to date |
+| `npm run api-types` | Write `frontend/src/api/schema.ts` from the backend; see [API types](#api-types) |
+| `npm run check:api-types` | Fail when `schema.ts` does not match the backend |
+| `npm run check:server-api` | Compare the [endpoints](#endpoints) of the TypeScript server with the Python ones |
+| `npm run executor-messages` | Write the schema and the TypeScript types of the [messages to the executor](#messages-to-the-executor) |
+| `npm run check:executor-messages` | Fail when those two files do not match the Python models, or when a port has no fitting message |
+| `npm run recordings` | Write the [recorded results](#the-move-to-typescript) of the Python parsers |
+| `npm run stories` | Write the results of the [stories for both servers](#stories-for-both-servers) from the Python server |
+| `npm run check:recordings` | Fail when the recorded results no longer match the Python parsers |
+| `npm run schema` | Write `backend/src/nightdokk/adapters/sqlite/schema.sql` from the migrations; see [database schema](#database-schema) |
 
 ## The TypeScript server
 
@@ -113,14 +113,14 @@ Differences from Python on purpose are in [`wanted.md`](../server/moved/wanted.m
 
 The endpoints are in `server/src/api/` and in `feature.ts` of each feature. Copy the example of the kind you need:
 
-| Kind                              | Example                                                                                                                              |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| An answer without input           | [`health.ts`](../server/src/api/health.ts)                                                                                           |
-| A list that the page narrows down | `listRuns` in [`runs.ts`](../server/src/api/runs.ts)                                                                                 |
-| A download                        | `artifactContent` in [`sessionReading.ts`](../server/src/api/sessionReading.ts), with [`download.ts`](../server/src/api/download.ts) |
-| An action with a JSON body        | `acknowledgeStop` in [`sessions.ts`](../server/src/api/sessions.ts)                                                                  |
-| A live stream                     | `stream` in `sessions.ts`, with [`liveEvents.ts`](../server/src/api/liveEvents.ts)                                                   |
-| An upload                         | `reply` in `sessions.ts`, with [`forms.ts`](../server/src/api/forms.ts)                                                              |
+| Kind | Example |
+|---|---|
+| An answer without input | [`health.ts`](../server/src/api/health.ts) |
+| A list that the page narrows down | `listRuns` in [`runs.ts`](../server/src/api/runs.ts) |
+| A download | `artifactContent` in [`sessionReading.ts`](../server/src/api/sessionReading.ts), with [`download.ts`](../server/src/api/download.ts) |
+| An action with a JSON body | `acknowledgeStop` in [`sessions.ts`](../server/src/api/sessions.ts) |
+| A live stream | `stream` in `sessions.ts`, with [`liveEvents.ts`](../server/src/api/liveEvents.ts) |
+| An upload | `reply` in `sessions.ts`, with [`forms.ts`](../server/src/api/forms.ts) |
 
 - **Describe** it with `createRoute` and `operation({ name, method, path })`. `name` is the name of the Python function, because the pages' types contain it. Take the input with `c.req.valid`. Add `INVALID_INPUT` to the responses when there is input.
 - **Name** each schema that Python names, with `named('Session', schema)`. [`sessionSchemas.ts`](../server/src/api/sessionSchemas.ts) does this for the types of sessions and events in `core/`, [`runSchemas.ts`](../server/src/api/runSchemas.ts) for runs, and [`answers.ts`](../server/src/api/answers.ts) for the rest. A schema that differs between a request and an answer needs two names, as in Python.
@@ -167,11 +167,11 @@ listArtifacts(sessionId: string): Artifact[] {
 
 Until the server takes over, change `001_start.sql` through its keeper. After that it never changes. A migration is then a file with the next number in `migrations/` and an entry in `MIGRATIONS`. Its `needs` is the newest migration that a version must know to open a database with this one:
 
-| The migration                                   | `needs`                                                                                            |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Adds something that older versions can ignore   | The oldest migration whose version can still work with the database, often `001_start.sql`         |
-| Changes what the version before reads or writes | Itself, so no older version opens the database                                                     |
-| Removes a table or column                       | The migration of the version that stopped using it. If that version had none, give it an empty one |
+| The migration | `needs` |
+|---|---|
+| Adds something that older versions can ignore | The oldest migration whose version can still work with the database, often `001_start.sql` |
+| Changes what the version before reads or writes | Itself, so no older version opens the database |
+| Removes a table or column | The migration of the version that stopped using it. If that version had none, give it an empty one |
 
 A version that does not know a migration in the database looks at its `needs`. If it does not know that one either, it refuses to start.
 
@@ -187,17 +187,17 @@ A test fails as soon as there is a second migration. Before you replace it, buil
 
 `npm run doctor` prints one line per check, `OK`, `WARN` or `FAIL` with the fix, and exits with `1` when a check fails. It starts no Podman machine, creates no database and applies no migration. For the sign-ins it runs a short-lived container from the session image, as `npm run auth:status` does, which creates a provider volume that is missing.
 
-| Check                     | Fails when                                                                                                                                                    | Warns when                                                                                                                                            |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| git                       | Git is missing                                                                                                                                                | –                                                                                                                                                     |
-| podman                    | Podman is missing, does not answer, or is not rootless                                                                                                        | –                                                                                                                                                     |
-| session memory            | –                                                                                                                                                             | a session's memory limit (`NIGHTDOKK_SESSION_MEMORY_MB`, 4096 by default) is more than the Podman machine has; skipped on Linux, which has no machine |
-| container disk space      | –                                                                                                                                                             | less than 5 GB is free where Podman keeps containers and images, on macOS the disk of the Podman machine                                              |
-| session image             | the image is missing, or was not built from the current `containers/`                                                                                         | –                                                                                                                                                     |
-| database                  | it cannot be read and written, or its migrations differ from the code's                                                                                       | it does not exist yet, or another write keeps it busy                                                                                                 |
-| backups                   | the last one failed, also while daily backups are off, or they are on and the newest is older than yesterday (UTC) and Nightdokk is running, or there is none | the newest is old but Nightdokk is not running, or a file is named for no real past date                                                              |
-| sign-ins                  | no provider is signed in                                                                                                                                      | one provider is signed out                                                                                                                            |
-| backend and frontend port | –                                                                                                                                                             | port `8000` or `5173` is held by another program, named with its PID, or by Nightdokk from another checkout                                           |
+| Check | Fails when | Warns when |
+|---|---|---|
+| git | Git is missing | – |
+| podman | Podman is missing, does not answer, or is not rootless | – |
+| session memory | – | a session's memory limit (`NIGHTDOKK_SESSION_MEMORY_MB`, 4096 by default) is more than the Podman machine has; skipped on Linux, which has no machine |
+| container disk space | – | less than 5 GB is free where Podman keeps containers and images, on macOS the disk of the Podman machine |
+| session image | the image is missing, or was not built from the current `containers/` | – |
+| database | it cannot be read and written, or its migrations differ from the code's | it does not exist yet, or another write keeps it busy |
+| backups | the last one failed, also while daily backups are off, or they are on and the newest is older than yesterday (UTC) and Nightdokk is running, or there is none | the newest is old but Nightdokk is not running, or a file is named for no real past date |
+| sign-ins | no provider is signed in | one provider is signed out |
+| backend and frontend port | – | port `8000` or `5173` is held by another program, named with its PID, or by Nightdokk from another checkout |
 
 The sign-ins are checked only in an image that passed its check, because that run mounts the provider logins, read-only. A check that needs an earlier one is a warning, `not checked`.
 
@@ -269,7 +269,6 @@ This runs `backend/demo/server.py` (temporary SQLite DB, temporary Git repos, si
 Interactive API docs are available at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) (opening `http://127.0.0.1:8000/` directly returns `404 Not Found` because port `8000` serves only the API).
 
 Useful simulated prompts:
-
 - `Wait for my reply` — pauses in `waiting_input` to test replies and file uploads.
 - `Capture a screenshot` — writes a sample PNG artifact.
 - `Read the worktree` — verifies that the selected worktree was cloned.
@@ -286,13 +285,13 @@ A test that starts Nightdokk itself gives it its own process group and ends the 
 
 `backend/tests/test_session_rules.py` runs the real session code in many situations and checks that a few rules always hold, such as "a cancel wins" and "no session waits for ever". It works like the layout tests: the lists say what to try, and one shared test tries it.
 
-| To cover                                      | Add a line to                                                                           |
-| --------------------------------------------- | --------------------------------------------------------------------------------------- |
-| a new state of a session                      | `SITUATIONS` and `MOVES`                                                                |
-| something new that a person or Nightdokk does | `ACTIONS`, and the situations where it can happen                                       |
-| something new that an agent prints            | `OUTPUTS`, and `FakeProvider` in `backend/demo/fakes.py` when it does not know the line |
-| a new call that can fail                      | the fake in `session_world.py`, and `CALLS`                                             |
-| proof that the test notices a mistake         | `BREAKS`                                                                                |
+| To cover | Add a line to |
+|---|---|
+| a new state of a session | `SITUATIONS` and `MOVES` |
+| something new that a person or Nightdokk does | `ACTIONS`, and the situations where it can happen |
+| something new that an agent prints | `OUTPUTS`, and `FakeProvider` in `backend/demo/fakes.py` when it does not know the line |
+| a new call that can fail | the fake in `session_world.py`, and `CALLS` |
+| proof that the test notices a mistake | `BREAKS` |
 
 It tries every order of two actions with one switch between them, every two failures during one action, and a stop of Nightdokk before every external call, transaction, lock and wait. Hypothesis generates longer stories. Podman, Git, the agent and the clock are fake. A stop is an exception in every thread, so a real kill of the process, or one inside a transaction, is not covered.
 
@@ -331,21 +330,21 @@ A property test states what holds for every input, and the library looks for an 
 
 `npm run check:property-tests` fails on a module without one:
 
-| Module with logic                                                                                                   | Its property test                                                                                                                                                             |
-| ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `backend/src/nightdokk/core/`, `adapters/providers/`, `features/*/models.py`                                        | `backend/tests/properties/test_<path under nightdokk, with _>.py`, such as `test_core_state_machine.py`: it imports the module and uses `@given` or a `RuleBasedStateMachine` |
-| `server/src/core/`, `server/src/providers/`, `server/src/features/*/models.ts`                                      | as for `frontend/src/domain/`, also before anything imports the module                                                                                                        |
-| `frontend/src/domain/`, once `src/main.tsx` or `src/prototype/main.tsx` imports it, directly or through other files | `<module>.property.test.ts` next to it: it imports the module and calls `fc.assert`                                                                                           |
+| Module with logic | Its property test |
+|---|---|
+| `backend/src/nightdokk/core/`, `adapters/providers/`, `features/*/models.py` | `backend/tests/properties/test_<path under nightdokk, with _>.py`, such as `test_core_state_machine.py`: it imports the module and uses `@given` or a `RuleBasedStateMachine` |
+| `server/src/core/`, `server/src/providers/`, `server/src/features/*/models.ts` | as for `frontend/src/domain/`, also before anything imports the module |
+| `frontend/src/domain/`, once `src/main.tsx` or `src/prototype/main.tsx` imports it, directly or through other files | `<module>.property.test.ts` next to it: it imports the module and calls `fc.assert` |
 
 A module has logic when it has a function: declarations, stubs and constructors alone need no test. In TypeScript a constructor counts as logic when it does more than store plain values or pass them to `super`. Type-only imports do not count. The check reads which module a test imports, not how much of it the test covers.
 
 `PROPERTY_PROFILE` sets how many examples each test tries:
 
-| Profile               | Examples | Runs in                                                           |
-| --------------------- | -------- | ----------------------------------------------------------------- |
-| `quick`               | 10       | the commit hook, `npm run test:properties:quick`                  |
-| `normal`, the default | 100      | `npm run check` and CI                                            |
-| `deep`                | 5,000    | `npm run test:properties:deep`, on demand; it takes over a minute |
+| Profile | Examples | Runs in |
+|---|---|---|
+| `quick` | 10 | the commit hook, `npm run test:properties:quick` |
+| `normal`, the default | 100 | `npm run check` and CI |
+| `deep` | 5,000 | `npm run test:properties:deep`, on demand; it takes over a minute |
 
 Hypothesis keeps the inputs that failed in `backend/.hypothesis/`, which Git ignores, and tries them first the next time.
 
@@ -539,19 +538,19 @@ Whatever was saved after the copy was made is lost. This includes removals: a de
 
 [Lefthook](https://lefthook.dev) formats the staged files and then runs quick checks before each commit, the checks in parallel, in a few seconds. It checks the commit message, and before each push the branch name and the architecture. `npm install` in `frontend/` (which `npm run setup` does) turns the hook on for every worktree of the clone; `npm --prefix frontend run prepare` turns it on again.
 
-| Before a commit                                                                                                          | Only in CI                                          |
-| ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- |
-| whitespace, conflict markers, a newline at the end of files, YAML and TOML syntax, CSS comments                          | pytest                                              |
-| Ruff on the staged Python files, Pyright, import-linter, complexipy on the staged Python files, vulture on `backend/src` | Vitest, Vite build                                  |
-| ESLint on the staged frontend and server files, tsc, dpdm                                                                | knip, because it fails on half-finished work        |
-| project configs; feature folders, script tests and roadmap, when those files change                                      | Playwright layout tests                             |
-| gitleaks on the staged changes                                                                                           | npm audit, pip-audit, gitleaks on the whole history |
-| the architecture tables and the import check, when code or the model changes; they are redrawn and staged                |                                                     |
-| the duplicate code check, when code changes                                                                              |                                                     |
-| the property test check, and the property tests with few examples, when code changes                                     | the property tests with all their examples          |
-| comments in Python and in `scripts/*.mjs`, when those change                                                             |                                                     |
-| forbidden phrases, in the added lines, the new file names and the commit message, when your private list exists          |                                                     |
-| the first line of the commit message; see [names](#names-of-branches-commits-and-pull-requests)                          | the pull request's title and description            |
+| Before a commit | Only in CI |
+|---|---|
+| whitespace, conflict markers, a newline at the end of files, YAML and TOML syntax, CSS comments | pytest |
+| Ruff on the staged Python files, Pyright, import-linter, complexipy on the staged Python files, vulture on `backend/src` | Vitest, Vite build |
+| ESLint on the staged frontend and server files, tsc, dpdm | knip, because it fails on half-finished work |
+| project configs; feature folders, script tests and roadmap, when those files change | Playwright layout tests |
+| gitleaks on the staged changes | npm audit, pip-audit, gitleaks on the whole history |
+| the architecture tables and the import check, when code or the model changes; they are redrawn and staged | |
+| the duplicate code check, when code changes | |
+| the property test check, and the property tests with few examples, when code changes | the property tests with all their examples |
+| comments in Python and in `scripts/*.mjs`, when those change | |
+| forbidden phrases, in the added lines, the new file names and the commit message, when your private list exists | |
+| the first line of the commit message; see [names](#names-of-branches-commits-and-pull-requests) | the pull request's title and description |
 
 ### Forbidden phrases
 
@@ -602,13 +601,13 @@ NIGHTDOKK_SMOKE_IMAGE=localhost/nightdokk-session:dev uv --directory backend run
 
 `npm run image:build` builds [`containers/Containerfile`](../containers/Containerfile), the image agents run in, and labels it `nightdokk.image_source` with a hash of the files in `containers/` and its subfolders, so [`npm run doctor`](#doctor) can tell an image built from older files. After a build, also the one an [update](../SPEC.md#29-updating-nightdokk) runs, it removes earlier session images: those with that label that lost their name and that no container uses. What it pins, and where a new value comes from:
 
-| What                                               | Pinned as                                                          | Release and checksums                                                                                      |
-| -------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| Debian base image                                  | a dated `bookworm-YYYYMMDD-slim` tag and its multi-platform digest | [Docker Hub](https://hub.docker.com/_/debian/tags)                                                         |
-| Node.js                                            | `NODE_VERSION`, `NODE_SHA256_*`                                    | `SHASUMS256.txt` of the release on [nodejs.org](https://nodejs.org/dist/)                                  |
-| `claude`, `codex`                                  | `CLAUDE_CODE_VERSION`, `CODEX_VERSION`                             | `npm view <package> time`                                                                                  |
-| `agy`                                              | `AGY_VERSION`, `AGY_SHA256_*`                                      | the asset digests of its [GitHub releases](https://github.com/google-antigravity/antigravity-cli/releases) |
-| RTK, the `rtk-oss` archive: the Apache-2.0 edition | `RTK_VERSION`, `RTK_SHA256_*`                                      | `checksums.txt` of its [GitHub releases](https://github.com/rtk-ai/rtk/releases)                           |
+| What | Pinned as | Release and checksums |
+|---|---|---|
+| Debian base image | a dated `bookworm-YYYYMMDD-slim` tag and its multi-platform digest | [Docker Hub](https://hub.docker.com/_/debian/tags) |
+| Node.js | `NODE_VERSION`, `NODE_SHA256_*` | `SHASUMS256.txt` of the release on [nodejs.org](https://nodejs.org/dist/) |
+| `claude`, `codex` | `CLAUDE_CODE_VERSION`, `CODEX_VERSION` | `npm view <package> time` |
+| `agy` | `AGY_VERSION`, `AGY_SHA256_*` | the asset digests of its [GitHub releases](https://github.com/google-antigravity/antigravity-cli/releases) |
+| RTK, the `rtk-oss` archive: the Apache-2.0 edition | `RTK_VERSION`, `RTK_SHA256_*` | `checksums.txt` of its [GitHub releases](https://github.com/rtk-ai/rtk/releases) |
 
 To change one, open a pull request that picks a release at least 7 days old and copies its checksums for both `amd64` and `arm64`. No check reads release dates, so the reviewer does.
 
@@ -620,13 +619,13 @@ Every file the image downloads goes through [`containers/fetch-verified.sh`](../
 
 `npm run check:security` runs in `npm run check` and in the `Repository checks` job. Each of these blocks a pull request, except most [known vulnerabilities](#known-vulnerabilities):
 
-| What                                                                                     | Tool                                                                                                                                                                                                                                 | Where                                                                                               |
-| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| Python: SQL built from strings, shell calls, `eval`, `pickle` and other unsafe functions | Ruff's bandit rules (`S`)                                                                                                                                                                                                            | `check:backend`, the commit hook                                                                    |
-| TypeScript: SQL in a template literal, `child_process`, `eval`                           | [eslint-plugin-security](https://github.com/eslint-community/eslint-plugin-security), [eslint-plugin-sql](https://github.com/gajus/eslint-plugin-sql)'s `no-unsafe-query`, and sonarjs's `sql-queries`, `os-command` and `code-eval` | `check:frontend`, `check:server`, the commit hook                                                   |
-| Known vulnerabilities in every tracked `package-lock.json`                               | `npm audit`                                                                                                                                                                                                                          | `check:security`                                                                                    |
-| Known vulnerabilities in `backend/uv.lock`                                               | [pip-audit](https://github.com/pypa/pip-audit), a backend dev dependency, on `uv export` with every hash                                                                                                                             | `check:security`                                                                                    |
-| Secrets                                                                                  | [gitleaks](https://github.com/gitleaks/gitleaks) (MIT)                                                                                                                                                                               | the staged changes before each commit; the uncommitted changes and every commit in `check:security` |
+| What | Tool | Where |
+|---|---|---|
+| Python: SQL built from strings, shell calls, `eval`, `pickle` and other unsafe functions | Ruff's bandit rules (`S`) | `check:backend`, the commit hook |
+| TypeScript: SQL in a template literal, `child_process`, `eval` | [eslint-plugin-security](https://github.com/eslint-community/eslint-plugin-security), [eslint-plugin-sql](https://github.com/gajus/eslint-plugin-sql)'s `no-unsafe-query`, and sonarjs's `sql-queries`, `os-command` and `code-eval` | `check:frontend`, `check:server`, the commit hook |
+| Known vulnerabilities in every tracked `package-lock.json` | `npm audit` | `check:security` |
+| Known vulnerabilities in `backend/uv.lock` | [pip-audit](https://github.com/pypa/pip-audit), a backend dev dependency, on `uv export` with every hash | `check:security` |
+| Secrets | [gitleaks](https://github.com/gitleaks/gitleaks) (MIT) | the staged changes before each commit; the uncommitted changes and every commit in `check:security` |
 
 ### Known vulnerabilities
 
@@ -646,14 +645,14 @@ Ruff's `S603` is off: it flags every `subprocess` call without a shell, which is
 
 The checks keep functions and files small enough to read. When one fails, split the code into well-named functions, components, or files.
 
-| Limit                                  | Frontend (ESLint)                                       | Backend                        |
-| -------------------------------------- | ------------------------------------------------------- | ------------------------------ |
-| Cognitive complexity 15                | `sonarjs/cognitive-complexity`                          | `complexipy`                   |
-| Cyclomatic complexity 10               | `complexity`                                            | Ruff `C901`                    |
-| Nesting 4                              | `max-depth`                                             | Ruff `PLR1702`                 |
-| Parameters 4; pass more as one object  | `max-params`                                            | Ruff `PLR0913`                 |
-| Function size                          | 100 lines, tests not counted (`max-lines-per-function`) | 50 statements (Ruff `PLR0915`) |
-| File size 500 lines, tests not counted | `scripts/features.mjs`                                  | `scripts/features.mjs`         |
+| Limit | Frontend (ESLint) | Backend |
+|---|---|---|
+| Cognitive complexity 15 | `sonarjs/cognitive-complexity` | `complexipy` |
+| Cyclomatic complexity 10 | `complexity` | Ruff `C901` |
+| Nesting 4 | `max-depth` | Ruff `PLR1702` |
+| Parameters 4; pass more as one object | `max-params` | Ruff `PLR0913` |
+| Function size | 100 lines, tests not counted (`max-lines-per-function`) | 50 statements (Ruff `PLR0915`) |
+| File size 500 lines, tests not counted | `scripts/features.mjs` | `scripts/features.mjs` |
 
 The numbers follow common standards: 15 is Sonar's limit for cognitive complexity, and 10 is McCabe's for cyclomatic complexity (NIST SP 500-235). The server has the limits of the frontend. They are in `frontend/eslint.config.js`, `server/eslint.config.js`, `backend/pyproject.toml`, `package.json` (`complexipy`), and `scripts/features.mjs`.
 
@@ -665,11 +664,11 @@ The numbers follow common standards: 15 is Sonar's limit for cognitive complexit
 
 Code carries no comments or docstrings: say it with names, types or a test, and record a known problem in [known issues](./known-issues.md).
 
-| Code                        | Check                                                                                             | What stays                                                                                |
-| --------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| TypeScript, JavaScript      | ESLint rule [`frontend/eslint-no-comments.js`](../frontend/eslint-no-comments.js), JSDoc included | `eslint-disable*`, `@ts-expect-error`, `/// <reference>`, `/** @galleryOnly */`, shebangs |
-| Python, docstrings included | [`repo_checks/comments.py`](../backend/src/repo_checks/comments.py)                               | `# type: ignore`, `# noqa`, `# pyright: ignore`, shebangs                                 |
-| CSS                         | `scripts/check-files.mjs`                                                                         | –                                                                                         |
+| Code | Check | What stays |
+|---|---|---|
+| TypeScript, JavaScript | ESLint rule [`frontend/eslint-no-comments.js`](../frontend/eslint-no-comments.js), JSDoc included | `eslint-disable*`, `@ts-expect-error`, `/// <reference>`, `/** @galleryOnly */`, shebangs |
+| Python, docstrings included | [`repo_checks/comments.py`](../backend/src/repo_checks/comments.py) | `# type: ignore`, `# noqa`, `# pyright: ignore`, shebangs |
+| CSS | `scripts/check-files.mjs` | – |
 
 YAML, TOML, `Containerfile`, `.npmrc`, ignore files, JSON, LikeC4 and SQL files may have comments; no check reads them.
 
@@ -686,12 +685,12 @@ YAML, TOML, `Containerfile`, `.npmrc`, ignore files, JSON, LikeC4 and SQL files 
 
 `npm run check:test-hygiene` reads the syntax tree of the backend tests and of the frontend, Playwright and script tests, so a test that only mentions a word in a string passes. It fails on:
 
-| Rule    | Backend                                                                                                                                             | Frontend, Playwright and scripts                                                                                                                                                                                                                                                                                                           |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `sleep` | `time.sleep`, and `asyncio.sleep` with anything but `0`                                                                                             | `setTimeout`, `setInterval` or `sleep` with a delay other than `0`, `page.waitForTimeout`, and the polls `toPass`, `expect.poll`, `vi.waitFor`, `vi.waitUntil`, and Testing Library's `waitFor` and `waitForElementToBeRemoved`                                                                                                            |
-| `retry` | a `flaky` or `rerun` mark, `flaky` or `pytest-rerunfailures`, and a loop that catches a failed `assert`                                             | a `retry` or `retries` option or setting, and a loop that catches a failed `expect` or `assert`                                                                                                                                                                                                                                            |
-| `skip`  | `skip`, `skipif`, `importorskip`, `pytest.skip` or `unittest.SkipTest` without a reason; `xfail` without a reason and `strict=True`; `pytest.xfail` | `skip`, `fixme`, `todo`, `fail`, `fails`, `xit`, `skipIf` and `runIf`. Only a form that takes a reason passes, with the reason written: `test.skip(condition, 'why')` and `test.fail(condition, 'why')` in Playwright, `context.skip('why')`, and `{ skip: 'why' }` in `node:test`. Vitest's `it.skip`, `it.todo` and `it.fails` take none |
-| `only`  |                                                                                                                                                     | `.only`, `{ only: true }`, and `allowOnly`                                                                                                                                                                                                                                                                                                 |
+| Rule | Backend | Frontend, Playwright and scripts |
+|---|---|---|
+| `sleep` | `time.sleep`, and `asyncio.sleep` with anything but `0` | `setTimeout`, `setInterval` or `sleep` with a delay other than `0`, `page.waitForTimeout`, and the polls `toPass`, `expect.poll`, `vi.waitFor`, `vi.waitUntil`, and Testing Library's `waitFor` and `waitForElementToBeRemoved` |
+| `retry` | a `flaky` or `rerun` mark, `flaky` or `pytest-rerunfailures`, and a loop that catches a failed `assert` | a `retry` or `retries` option or setting, and a loop that catches a failed `expect` or `assert` |
+| `skip` | `skip`, `skipif`, `importorskip`, `pytest.skip` or `unittest.SkipTest` without a reason; `xfail` without a reason and `strict=True`; `pytest.xfail` | `skip`, `fixme`, `todo`, `fail`, `fails`, `xit`, `skipIf` and `runIf`. Only a form that takes a reason passes, with the reason written: `test.skip(condition, 'why')` and `test.fail(condition, 'why')` in Playwright, `context.skip('why')`, and `{ skip: 'why' }` in `node:test`. Vitest's `it.skip`, `it.todo` and `it.fails` take none |
+| `only` | | `.only`, `{ only: true }`, and `allowOnly` |
 
 A bounded poll counts as a sleep in both languages: a loop around `sleep` in Python, and `toPass`, `expect.poll` or `waitFor` in TypeScript. A `setTimeout` or `setInterval` after `vi.useFakeTimers()` in the same block, or with it in a `beforeEach`, is no sleep; `toFake` and `shouldAdvanceTime` leave some time real, so they do not count. Testing Library's `findBy` queries and Playwright's waiting assertions, such as `toBeVisible`, are allowed.
 
@@ -705,11 +704,11 @@ The [trials](#trials-with-real-podman) in `server/src/test/trial` are programs t
 
 The backend moves from Python to `server/`. `npm run moved` reads the Python code each time and finds its functions, methods, classes, constants of files and classes, tests, routes, background jobs, `NIGHTDOKK_*` settings and the database: tables, columns, `CHECK`, `UNIQUE`, primary keys, indexes and the rows that a new database starts with. Each of them is open until a file in `server/moved/` says where it went. The script, the folder and this section are deleted together with the Python server.
 
-| Command                                 | Shows                                                                                               |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `npm run moved`                         | How much is open for each stream of the plan. `nobody` holds files that the plan gives to no stream |
-| `npm run moved -- E`                    | The files of stream E and how much is open in each                                                  |
-| `npm run moved -- app/session_turns.py` | The first line to write for this file, and the names that are open                                  |
+| Command | Shows |
+|---|---|
+| `npm run moved` | How much is open for each stream of the plan. `nobody` holds files that the plan gives to no stream |
+| `npm run moved -- E` | The files of stream E and how much is open in each |
+| `npm run moved -- app/session_turns.py` | The first line to write for this file, and the names that are open |
 
 Each pull request adds its own file, such as `server/moved/E1.txt`, with one line for each Python file:
 
@@ -740,22 +739,22 @@ The parsers of agent output are checked against recordings in `scripts/parser-re
 
 A story in `server/stories/` is a list of steps: calls of the API, what the pretend agents and Podman do, and time that passes. Both servers play it, and the answers of the API and the requests to Podman and Git must be the same. Python writes them to `results/`. `backend/tests/test_stories.py` fails when Python does something else than recorded, and `server/src/test/stories/stories.test.ts` compares the new server with the same files.
 
-| Step                                                                                                                         | What happens                                                                                                                                                                                                                        |
-| ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `{ "call": "POST /api/runs", "body": {}, "save_as": "run" }`                                                                 | A call of the API. Later steps use the saved answer, such as `{run.id}` or `{run.session_ids.0}`                                                                                                                                    |
-| `{ "call": "POST /api/…/reply", "form": {}, "files": [{ "name": "a.txt", "type": "text/plain", "content": "" }] }`           | A call that sends a form with files                                                                                                                                                                                                 |
-| `{ "at_once": [call, call] }`                                                                                                | Calls that overlap. Their answers are sorted by status, because either may win                                                                                                                                                      |
-| `{ "container": 1, "commits": "Subject", "says": ["id", "done"], "exits": 0 }`                                               | The first container that was created commits, prints lines and ends. Checks are containers too. What a line means is in `FakeProvider`. `"answers": ["Done"]` writes its answers to the review comments, in the order of its prompt |
-| `{ "pass_seconds": 60 }`                                                                                                     | Time passes in rounds of 10 seconds. In each, every background job runs once                                                                                                                                                        |
-| `{ "hold": "start" }`, `{ "let_go": "start" }`                                                                               | Requests of this kind are sent, but do nothing until they are let go. A restart in between is refused                                                                                                                               |
-| `{ "next": "start", "gets": "no answer" }`                                                                                   | The next request does its work, but its answer is lost. With `"refused"` it does nothing                                                                                                                                            |
-| `{ "next": "push", "gets": "unreachable" }`                                                                                  | The same for a request to GitHub, which can also get `"signed out"`. `hold` works for these too                                                                                                                                     |
-| `{ "origin": "GitHub" }`, `{ "origin": "elsewhere" }`                                                                        | The project is on GitHub or not. At the beginning it is not. The first `GitHub` also gives the owner a commit that is not on GitHub                                                                                                 |
-| `{ "main_moves_on": "Subject" }`                                                                                             | `main` on GitHub gets a commit                                                                                                                                                                                                      |
-| `{ "pull_request": 7, "checks": { "tests": "failed" }, "logs": { "tests": "…" }, "has_conflict": true }`                     | What GitHub says about the newest commit of the first pull request. The next one is 8. A push takes its checks away                                                                                                                 |
-| `{ "pull_request": 7, "comment": { "says": "Why?", "thread": "T1" }, "threads": { "T1": "resolved" }, "becomes": "closed" }` | What people do there. A comment can be `"by": "stranger"` or `"is_draft": true`                                                                                                                                                     |
-| `{ "podman": "gone" }`, `{ "podman": "back" }`                                                                               | Podman does not answer                                                                                                                                                                                                              |
-| `{ "restart": true }`                                                                                                        | The server is killed and starts again. The containers keep running                                                                                                                                                                  |
+| Step | What happens |
+|---|---|
+| `{ "call": "POST /api/runs", "body": {}, "save_as": "run" }` | A call of the API. Later steps use the saved answer, such as `{run.id}` or `{run.session_ids.0}` |
+| `{ "call": "POST /api/…/reply", "form": {}, "files": [{ "name": "a.txt", "type": "text/plain", "content": "" }] }` | A call that sends a form with files |
+| `{ "at_once": [call, call] }` | Calls that overlap. Their answers are sorted by status, because either may win |
+| `{ "container": 1, "commits": "Subject", "says": ["id", "done"], "exits": 0 }` | The first container that was created commits, prints lines and ends. Checks are containers too. What a line means is in `FakeProvider`. `"answers": ["Done"]` writes its answers to the review comments, in the order of its prompt |
+| `{ "pass_seconds": 60 }` | Time passes in rounds of 10 seconds. In each, every background job runs once |
+| `{ "hold": "start" }`, `{ "let_go": "start" }` | Requests of this kind are sent, but do nothing until they are let go. A restart in between is refused |
+| `{ "next": "start", "gets": "no answer" }` | The next request does its work, but its answer is lost. With `"refused"` it does nothing |
+| `{ "next": "push", "gets": "unreachable" }` | The same for a request to GitHub, which can also get `"signed out"`. `hold` works for these too |
+| `{ "origin": "GitHub" }`, `{ "origin": "elsewhere" }` | The project is on GitHub or not. At the beginning it is not. The first `GitHub` also gives the owner a commit that is not on GitHub |
+| `{ "main_moves_on": "Subject" }` | `main` on GitHub gets a commit |
+| `{ "pull_request": 7, "checks": { "tests": "failed" }, "logs": { "tests": "…" }, "has_conflict": true }` | What GitHub says about the newest commit of the first pull request. The next one is 8. A push takes its checks away |
+| `{ "pull_request": 7, "comment": { "says": "Why?", "thread": "T1" }, "threads": { "T1": "resolved" }, "becomes": "closed" }` | What people do there. A comment can be `"by": "stranger"` or `"is_draft": true` |
+| `{ "podman": "gone" }`, `{ "podman": "back" }` | Podman does not answer |
+| `{ "restart": true }` | The server is killed and starts again. The containers keep running |
 
 GitHub is `story_github.py` in Python, with a real repository in the folder of the story, and `pretendGitHub.ts` with `pretendGit.ts` in TypeScript. Requests that only look at GitHub are not in the results. `newest_base` in the results is the file with the newest `main` that the agent gets, with the name and the subject of the commit in it. Whether a pull request has a conflict is unknown until its checks are reported or the story says it. In a round Python runs the jobs one after another: the main loop, then the copies of projects, the pull requests, their checks, merges and comments. Some times in the results depend on this order.
 
@@ -784,12 +783,12 @@ The version is `0.1.0` in `backend/pyproject.toml` and `backend/src/nightdokk/__
 
 All of them follow [Conventional Commits](https://www.conventionalcommits.org/), with one list of types, `TYPES` in [`scripts/pr-title.mjs`](../scripts/pr-title.mjs): `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `chore`, `revert`.
 
-| What                       | Form                                                                                                                                  | Checked by                                                                                                                                          |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Branch                     | `type/short-summary`, such as `ci/faster-checks`: lowercase letters, digits and hyphens, because Git allows no colon in a branch name | [`scripts/hooks/branch-name.mjs`](../scripts/hooks/branch-name.mjs), before a push; the ruleset `Branch names` on GitHub, which reads only the type |
-| Commit message, first line | `type(scope): summary`, as for a title                                                                                                | [`scripts/hooks/commit-message.mjs`](../scripts/hooks/commit-message.mjs), in the `commit-msg` hook                                                 |
-| Pull request title         | `type(scope): summary`, such as `feat(boards): add item keys`, at most 100 characters                                                 | [`scripts/pr-title.mjs`](../scripts/pr-title.mjs), in CI                                                                                            |
-| Pull request description   | a short paragraph on why, then at most 8 bullets                                                                                      | [`scripts/pr-description.mjs`](../scripts/pr-description.mjs), in CI                                                                                |
+| What | Form | Checked by |
+|---|---|---|
+| Branch | `type/short-summary`, such as `ci/faster-checks`: lowercase letters, digits and hyphens, because Git allows no colon in a branch name | [`scripts/hooks/branch-name.mjs`](../scripts/hooks/branch-name.mjs), before a push; the ruleset `Branch names` on GitHub, which reads only the type |
+| Commit message, first line | `type(scope): summary`, as for a title | [`scripts/hooks/commit-message.mjs`](../scripts/hooks/commit-message.mjs), in the `commit-msg` hook |
+| Pull request title | `type(scope): summary`, such as `feat(boards): add item keys`, at most 100 characters | [`scripts/pr-title.mjs`](../scripts/pr-title.mjs), in CI |
+| Pull request description | a short paragraph on why, then at most 8 bullets | [`scripts/pr-description.mjs`](../scripts/pr-description.mjs), in CI |
 
 The type is the main purpose of the change. The scope is optional, usually the feature folder, and `!` marks a breaking change. Leave ticket keys out: a ticket is linked to the run.
 
