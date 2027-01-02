@@ -113,7 +113,7 @@ describe('page icons and the agent icon', () => {
       expect(emojisOf(screen.getByRole('button', { name: 'Open Run reliability · Manager' }))).toEqual(['🛟']);
       const chat = screen.getByRole('dialog', { name: 'Run reliability · Manager' });
       expect(emojisOf(chat)).toEqual(['🛟']);
-      expect(agentIcons(chat)).toBe(1);
+      expect(agentIcons(chat)).toBe(4);
     },
   );
 

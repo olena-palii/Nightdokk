@@ -14,6 +14,7 @@ export interface ManagersStore {
   advice: Readonly<Record<string, RunAdvice>>;
   chooseManager: (id: string) => void;
   setChatOpen: (open: boolean) => void;
+  stopFollowing: (id: string, key: string) => void;
   changeGoal: (id: string, goal: string) => void;
   draftAnswer: (id: string, question: string, draft: string) => void;
   answerQuestions: (id: string) => void;
