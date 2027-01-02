@@ -12,7 +12,15 @@ import type { ChoiceKey, Run, StreamEvent } from '@/domain/types';
 import type { NewRunInput } from '@/features/new-run/newRunTypes';
 import { decideToolCall as decide } from '@/prototype/decideToolCall';
 import { runFromInput } from '@/prototype/runFromInput';
-import { replyEvent, withEditedMessage, withMessage, withoutMessage, withPrDecision, withReply } from '@/prototype/runConversation';
+import {
+  fileNames,
+  replyEvent,
+  withEditedMessage,
+  withMessage,
+  withoutMessage,
+  withPrDecision,
+  withReply,
+} from '@/prototype/runConversation';
 import { takesMessages } from '@/domain/runMessages';
 import { elapsedMinutes, settleMessages } from '@/prototype/runHelpers';
 import { canCancelRun } from '@/domain/runState';
@@ -26,9 +34,10 @@ function answered(run: Run, answer: string, files: readonly File[], at: string):
   const replied: Run = {
     ...run,
     stream: [...run.stream, { stage: run.stage, minutesAgo: 0, at, kind: 'reply', text: answer, files }],
-    events: [...run.events, replyEvent(run, answer)],
+    events: [...run.events, replyEvent(run, answer || fileNames(files))],
   };
-  return withPlan(replied, nextPlan([...planning.answers, { question: planning.question, answer }]), at);
+  const answers = [...planning.answers, { question: planning.question, answer: answer || fileNames(files) }];
+  return withPlan(replied, nextPlan(answers), at);
 }
 
 function usePlanDecisions(setRuns: Setter<Run[]>) {

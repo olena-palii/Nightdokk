@@ -58,6 +58,8 @@ The manager still looks at the finished run first and can send it back with a me
 
 Until the manager has looked, Home shows **Manager is checking**. You can still approve at once.
 
+Such a run stands last in **Needs you**, and the number there does not count it. When the manager has looked, it moves to its normal place and counts.
+
 ### Interrupt
 
 ![The choice to interrupt the agent](run-messages/interrupt.png)

@@ -155,6 +155,7 @@ export function homeLists(sources: HomeSources): HomeLists {
     kind: 'result',
     manager: managerOfBoard(board, sources),
   }));
+  results.sort((one, other) => Number(one.checking ?? false) - Number(other.checking ?? false));
   return {
     needsYou: [...questionItems(boards, sources), ...results],
     done: byManager(inList('done'), sources),

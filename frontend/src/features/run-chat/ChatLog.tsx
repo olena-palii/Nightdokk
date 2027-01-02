@@ -1,11 +1,20 @@
 import { modelEffortText } from '@/features/agent-identity/AgentIdentity';
 import type { ReactNode } from 'react';
+import { newId } from '@/domain/newId';
 import { eventTrouble } from '@/domain/runTrouble';
 import { type Run, type StreamEvent } from '@/domain/types';
 import { Attachment, ChatScroll, Face, Message, TroubleNote, type FollowLatest, AgentIcon } from '@/ui';
 import { ActivityBlock, type ActivityAnswers } from '@/features/agent-activity/AgentActivity';
 import { ChatArtifacts } from '@/features/chat-artifacts/ChatArtifacts';
 import { SentMessage, type MessageActions } from '@/features/run-message/SentMessage';
+
+const messageKeys = new WeakMap<StreamEvent, string>();
+
+function keyOf(message: StreamEvent): string {
+  const key = messageKeys.get(message) ?? newId();
+  messageKeys.set(message, key);
+  return key;
+}
 
 const AGENT = <AgentIcon frame="portrait" />;
 const HUMAN = <Face of="human" size={28} />;
@@ -114,7 +123,14 @@ export function ChatLog({
       {header}
       <Opening run={run} author={author} onChanges={onChanges} />
       {run.stream.map((event, index) => (
-        <ChatEvent key={index} event={event} author={author} question={index === lastAsk && question} answers={answers} actions={actions} />
+        <ChatEvent
+          key={event.kind === 'message' ? keyOf(event) : index}
+          event={event}
+          author={author}
+          question={index === lastAsk && question}
+          answers={answers}
+          actions={actions}
+        />
       ))}
       {lastAsk === -1 && question}
       {approval}

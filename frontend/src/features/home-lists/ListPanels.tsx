@@ -58,7 +58,7 @@ const DIVIDED = 'border-t border-divider py-2.5 last:pb-0';
 export function NeedsYou({ items, onOpen }: { items: readonly NeedsYouItem[]; onOpen: Open }) {
   return (
     <ListPanel
-      heading={`Needs you · ${String(items.length)}`}
+      heading={`Needs you · ${String(items.filter(({ checking }) => !checking).length)}`}
       tone="text-attention-text"
       empty={items.length === 0 ? 'Nothing waits for you.' : null}
       row={NEEDS_YOU_TITLE}>

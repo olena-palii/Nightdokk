@@ -1,5 +1,6 @@
 import { canFixConflict } from '@/domain/format';
 import { messageFate } from '@/domain/runMessages';
+import { reported } from '@/domain/runReports';
 import { wakesOnMessage } from '@/domain/sessions';
 import type { Run, RunEvent, StreamEvent } from '@/domain/types';
 import { elapsedMinutes, settleMessages } from './runHelpers';
@@ -19,6 +20,8 @@ interface MessageInput {
   interrupt: boolean;
   at: string;
 }
+
+export const fileNames = (files: readonly File[]) => files.map(({ name }) => name).join(', ');
 
 function said(run: Run, at: string, text: string): StreamEvent {
   return { stage: run.stage, minutesAgo: 0, at, kind: 'text', text };
@@ -52,7 +55,8 @@ function readBeforeApproval(run: Run, input: MessageInput): Run {
   if (input.text.trim().endsWith('?')) {
     return { ...read, stream: [...read.stream, said(run, input.at, 'Nothing has to change for this, so the result stays as it is.')] };
   }
-  const next = withPrDecision(read, { kind: 'changes_requested', comment: input.text.trim() || 'See the attached files' });
+  const comment = input.text.trim() || fileNames(input.files);
+  const next = reported(withPrDecision(read, { kind: 'changes_requested', comment }), 'changes');
   return {
     ...next,
     maxRounds: run.loops.length + 1 >= run.maxRounds ? run.maxRounds + 1 : run.maxRounds,
@@ -84,11 +88,12 @@ export function replyEvent(run: Run, answer: string): RunEvent {
 }
 
 export function withReply(run: Run, trimmed: string, files: readonly File[], at: string): Run {
+  const answer = trimmed || fileNames(files);
   return {
     ...run,
     status: { state: 'running' },
     question: null,
-    now: `Continuing after reply: "${trimmed}"`,
+    now: `Continuing after reply: "${answer}"`,
     updatedMinAgo: 0,
     stream: [
       ...settleMessages(run, 'sent'),
@@ -104,7 +109,7 @@ export function withReply(run: Run, trimmed: string, files: readonly File[], at:
             : 'I’ll share your decision with the team and resume the workflow.',
       },
     ],
-    events: [...run.events, replyEvent(run, trimmed)],
+    events: [...run.events, replyEvent(run, answer)],
   };
 }
 

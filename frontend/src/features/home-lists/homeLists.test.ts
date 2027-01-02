@@ -126,3 +126,12 @@ describe('the lists of Home', () => {
     expect(titles(finished(2, seen))).toEqual(['Task']);
   });
 });
+
+it('puts the runs that a manager still checks last in Needs you', () => {
+  const tickets = ['checked', 'ready'].map((id) => ticket(id, 'doing', { work: { kind: 'agent', runId: id } }));
+  const runs: Run[] = [
+    { ...waitingRun, id: 'checked', managerChecking: true },
+    { ...waitingRun, id: 'ready' },
+  ];
+  expect(waiting(lists(tickets, new Set(), runs).needsYou)).toEqual(['ready', 'checked']);
+});
