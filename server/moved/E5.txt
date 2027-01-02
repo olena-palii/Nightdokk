@@ -76,7 +76,7 @@ backend/tests/test_container_cleanup.py | d694db9dea29 | parts moved to server/s
   test_a_check_container_left_from_before_a_restart_is_discarded | replaced by 'a container without a session that is %s is discarded, unless its owner is at work' in server/src/app/containerCleanup.test.ts
   test_a_container_that_is_being_started_is_left_alone | replaced by 'a container that is being started is left alone' in server/src/app/containerCleanup.test.ts
   test_a_reply_waits_for_the_cleanup_of_its_session | replaced by 'a reply waits for the cleanup of its session' in server/src/app/containerCleanup.test.ts
-  test_a_finished_turn_is_saved_after_a_cleanup_that_takes_longer_than_a_launch_may | replaced by 'a finished turn is saved after a cleanup of its session' in server/src/app/containerCleanup.test.ts
+  test_a_finished_turn_is_saved_after_a_cleanup_that_takes_longer_than_a_launch_may | replaced by 'one that outlasts %s waits longer than a minute for a turn to %s: %s' in server/src/app/sessionTurns.test.ts
   test_one_container_that_does_not_stop_does_not_hold_back_the_next | replaced by 'one container that does not stop holds back neither its sister nor another owner' in server/src/app/containerCleanup.test.ts
   test_no_cleanup_begins_once_nightdokk_is_stopping | replaced by 'no cleanup begins once Nightdokk is stopping' in server/src/app/containerCleanup.test.ts
   test_a_container_started_while_the_removal_looks_around_keeps_its_log | replaced by 'a container started while the removal looks around keeps its log' in server/src/app/containerCleanup.test.ts
@@ -119,4 +119,4 @@ backend/tests/test_session_rules.py | e067d85ab4f3 | parts moved to server/src/a
   test_a_recovery_is_over_only_if_podman_answered_to_its_end | replaced by 'a recovery is over only if Podman answered to its end' in server/src/app/sessionRecovery.test.ts
   test_an_outage_loses_no_output_of_a_container_that_ended_before_the_recovery | replaced by 'an outage changes nothing for an ended container, nor before the agent names its conversation: %s after %j' in server/src/app/sessionRecovery.test.ts
   test_an_outage_before_the_agent_reports_a_session_changes_nothing | replaced by 'an outage changes nothing for an ended container, nor before the agent names its conversation: %s after %j' in server/src/app/sessionRecovery.test.ts
-  test_a_recovered_session_is_read_only_once_podman_answers | replaced by 'an outage changes nothing for an ended container, nor before the agent names its conversation: %s after %j' in server/src/app/sessionRecovery.test.ts
+  test_a_recovered_session_is_read_only_once_podman_answers | replaced by 'a recovered session is read only once Podman answers' in server/src/app/sessionRecovery.test.ts

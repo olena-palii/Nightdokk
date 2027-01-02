@@ -94,9 +94,13 @@ export class RecoveryWorld {
 
   writeLog(name: string, text: string): LeftLog {
     const folder = path.join(this.#logFolder, name);
-    const stream = path.join(folder, 'stream.jsonl');
     mkdirSync(folder, { recursive: true });
-    writeFileSync(stream, text);
+    writeFileSync(path.join(folder, 'stream.jsonl'), text);
+    return this.logOf(name);
+  }
+
+  logOf(name: string): LeftLog {
+    const stream = path.join(this.#logFolder, name, 'stream.jsonl');
     return {
       text: () => (existsSync(stream) ? readFileSync(stream, 'utf-8') : null),
       archived: () => gunzipSync(readFileSync(`${stream}.gz`)).toString(),

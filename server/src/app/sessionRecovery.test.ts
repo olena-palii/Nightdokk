@@ -11,6 +11,7 @@ const AGENT = { running: true, started: true };
 const ENDED = { running: false, started: true, network_open: false, exit_code: 0 };
 const MISSING = 'Managed container is missing';
 const LOG = 'id\ndone\n';
+const LINES = 'id\nprogress\ndone\n';
 
 async function cleanUpForHours(own: RecoveryWorld): Promise<void> {
   for (let round = 0; round < 40; round += 1) {
@@ -292,20 +293,45 @@ it('two sessions are recovered in one look, each for itself', async () => {
 it.each([true, false])('a log is read on where it was after a restart, and no line counts twice: still running %s', async (running) => {
   const own = aRecovery('running');
   const { reading } = own.service;
-  reading.isCutOff = true;
-  await expect(reading.read('id', 'progress')).rejects.toThrow('interrupted');
-  expect(own.session.stream_line_offset).toBe(2);
+  const { sessions } = own.records;
+  const update = sessions.updateSession.bind(sessions);
+  const spy = vi.spyOn(sessions, 'updateSession').mockImplementation((session) => {
+    if (session.stream_line_offset === 3) throw new Error('cut off');
+    update(session);
+  });
+  await expect(reading.read('id', 'progress', 'done')).rejects.toThrow('cut off');
+  spy.mockRestore();
+  expect([own.session.stream_line_offset, reading.savedText()]).toEqual([2, LINES]);
   own.podman.set('c1', { running });
   await own.recoverAfterARestart();
-  reading.isCutOff = false;
-  reading.lines.push('done\n');
   await reading.readers.startMissing();
   await reading.runJobs();
   expect([own.session.state, own.session.stream_line_offset]).toEqual(['completed', 3]);
-  expect(reading.savedText()).toBe('id\nprogress\ndone\n');
   expect(own.world.eventKinds().filter((kind) => kind === 'tool_call')).toHaveLength(1);
   const counted = reading.records.usage.usageByModel(own.session.id);
   expect([...counted.values()]).toMatchObject([{ input_tokens: 7, output_tokens: 4 }]);
+  await own.world.archive();
+  await own.recoverAfterARestart();
+  await own.compressions[0]?.();
+  expect(own.logOf(own.session.id).archived()).toBe(LINES);
+});
+
+it('a recovered session is read only once Podman answers', async () => {
+  const own = aRecovery('running');
+  const { reading } = own.service;
+  reading.lines = ['id\n', 'done\n'];
+  await own.recoverAfterARestart();
+  own.podman.isAvailable = false;
+  for (let round = 0; round < 3; round += 1) {
+    await reading.readers.startMissing();
+    expect(reading.jobs).toEqual([]);
+    own.world.now = later(own.world.now, 60_000);
+  }
+  expect([own.session.state, reading.savedText()]).toEqual(['running', '']);
+  own.podman.isAvailable = true;
+  await reading.readers.startMissing();
+  await reading.runJobs();
+  expect(own.session.state).toBe('completed');
 });
 
 interface Output {

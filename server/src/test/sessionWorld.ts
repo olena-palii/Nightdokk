@@ -147,6 +147,7 @@ const SITUATIONS = {
   provisioning: { fields: { state: 'provisioning' }, container: null },
   running: { fields: { state: 'running', container_id: 'c1' }, container: AGENT },
   waiting_input: { fields: { state: 'waiting_input', container_id: 'c1', question_id: 1 }, container: ENDED },
+  completed: { fields: { state: 'completed', container_id: 'c1' }, container: ENDED },
   paused_limit: { fields: { state: 'paused_limit', container_id: 'c1', paused_limit: { resume_at: NOW } }, container: ENDED },
 } as const satisfies Record<string, { fields: Partial<Session>; container: object | null }>;
 

@@ -28,6 +28,9 @@ const ACTS = {
   reply: ({ service }) => service.reply('go on', [], 1),
   cancel: close('cancel'),
   archive: close('archive'),
+  'another reply': ({ service }) => service.reply('go on', [], 1),
+  'another cancel': close('cancel'),
+  'another archive': close('archive'),
   'finished answer': ({ world }) => world.report('completed'),
   question: ({ world }) => world.report('waiting_input'),
   stall: ({ world }) =>
@@ -56,7 +59,13 @@ async function recoverAsTheServerDoes(own: RecoveryWorld): Promise<void> {
   await own.carryOutWaiting();
 }
 
-async function tell(play: Play, stored: SessionWorld, names: readonly ActName[], isCancelled: boolean): Promise<string> {
+interface AfterTheRestart {
+  readonly isCancelled?: boolean;
+  readonly answers?: number;
+}
+
+async function tell(play: Play, stored: SessionWorld, names: readonly ActName[], after: AfterTheRestart): Promise<string> {
+  const { isCancelled = false, answers = Infinity } = after;
   const logs = {
     foldersWithLog: () => Promise.resolve([stored.session.id]),
     compressLeftOver: (ids: Iterable<string>) => {
@@ -66,9 +75,11 @@ async function tell(play: Play, stored: SessionWorld, names: readonly ActName[],
   };
   const own: RecoveryWorld = new RecoveryWorld(aResumable(stored.session.state as Situation, stored, '/nowhere'), logs);
   const { podman } = own;
-  let [wasClosed, wasSent] = [false, ''];
+  let [wasClosed, wasSent, left] = [false, '', Infinity];
   podman.pause = (label, arrives) => {
     if (label.startsWith('start ') && isClosing(own.session)) wasSent = label;
+    if (left === 0) podman.isAvailable = false;
+    left -= 1;
     return play.pause(label, arrives);
   };
   const check = (): void => {
@@ -80,6 +91,7 @@ async function tell(play: Play, stored: SessionWorld, names: readonly ActName[],
   };
   const restart = () => {
     own.restart();
+    left = answers;
     return {
       'the recovery': () => recoverAsTheServerDoes(own),
       ...(isCancelled && { 'a cancel after the restart': calm(() => ACTS.cancel(own)) }),
@@ -87,6 +99,7 @@ async function tell(play: Play, stored: SessionWorld, names: readonly ActName[],
   };
   const actions = Object.fromEntries(names.map((name) => [name, calm(() => ACTS[name](own))]));
   await play.run(actions, { check, restart });
+  [left, podman.isAvailable] = [Infinity, true];
   for (let round = 0; round < 3; round += 1) {
     own.world.now = later(own.world.now, 600_000);
     await recoverAsTheServerDoes(own);
@@ -113,6 +126,14 @@ const SETS: [Situation, ActName[], Budget, string[]][] = [
   ['running', ['question'], { restarts: 1 }, ['cancelled', 'waiting_input']],
   ['running', ['stall'], { restarts: 1 }, ['cancelled', 'failed']],
   ['waiting_input', ['archive'], { restarts: 1 }, ['cancelled', 'waiting_input']],
+  ['waiting_input', ['cancel', 'another cancel'], { restarts: 1 }, ['cancelled']],
+  ['waiting_input', ['archive', 'another archive'], { restarts: 1 }, ['waiting_input']],
+  ['waiting_input', ['reply', 'another reply'], { restarts: 1 }, ['running', 'waiting_input']],
+  ['running', ['cancel', 'another cancel'], { restarts: 1 }, ['cancelled']],
+  ['running', ['archive', 'another archive'], { restarts: 1 }, ['cancelled']],
+  ['completed', ['archive'], { restarts: 1 }, ['completed']],
+  ['completed', ['archive', 'another archive'], { restarts: 1 }, ['completed']],
+  ['paused_limit', ['resume'], { restarts: 1, faults: 1, outcomes: ['refused', 'cut off'] }, ['paused_limit', 'running']],
   ['paused_limit', ['archive'], { restarts: 1 }, ['cancelled', 'paused_limit']],
   ['paused_limit', ['resume'], { restarts: 1 }, ['cancelled', 'running']],
   ['provisioning', ['launch', 'cancel'], { restarts: 1 }, ['cancelled', 'failed']],
@@ -142,9 +163,26 @@ it.each(SETS)(
     const reached = new Set<string>();
     const orders = await everyOrder(
       budget,
-      async (play) => void reached.add(await tell(play, newWorld(situation), names, names.length === 1 && budget.faults === undefined)),
+      async (play) =>
+        void reached.add(await tell(play, newWorld(situation), names, { isCancelled: names.length === 1 && budget.faults === undefined })),
     );
     expect(orders).toBeGreaterThan(20);
     expect([...reached].sort()).toEqual(ends);
   },
 );
+
+it.each([
+  ['provisioning', 'launch', ['failed', 'running']],
+  ['waiting_input', 'reply', ['running', 'waiting_input']],
+  ['paused_limit', 'resume', ['paused_limit', 'running']],
+  ['running', 'cancel', ['cancelled']],
+  ['running', 'question', ['waiting_input']],
+  ['completed', 'archive', ['completed']],
+] as const)('from %s, Podman may go away at any moment after a restart during: %s', { timeout: 120_000 }, async (situation, name, ends) => {
+  const newWorld = worldsOf();
+  const reached = new Set<string>();
+  for (let answers = 0; answers < 6; answers += 1) {
+    await everyOrder({ restarts: 1 }, async (play) => void reached.add(await tell(play, newWorld(situation), [name], { answers })));
+  }
+  expect([...reached].sort()).toEqual(ends);
+});
