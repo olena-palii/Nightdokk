@@ -4,10 +4,24 @@ import { ExpectedError } from '../core/errors.ts';
 import { Id } from '../core/ids.ts';
 import { read } from '../core/model.ts';
 import { CommitSha } from '../core/project.ts';
-import { O_CREAT, O_RDONLY, O_TRUNC, withExpectedErrors, withFile, writeFlushed } from './logFiles.ts';
+import { O_RDONLY, replaceFile, withExpectedErrors, withFile } from './logFiles.ts';
 import type { CheckLogs } from './runs.ts';
 
 const END_BYTES = 64 * 1024;
+const PIECE_CHARS = 1024 * 1024;
+
+function* piecesOf(lines: Iterable<string>): Generator<string> {
+  let piece = '';
+  let separator = '';
+  for (const line of lines) {
+    piece += separator + line;
+    separator = '\n';
+    if (piece.length < PIECE_CHARS) continue;
+    yield piece;
+    piece = '';
+  }
+  yield `${piece}\n`;
+}
 
 async function readEnd(handle: FileHandle): Promise<string> {
   const { size } = await handle.stat();
@@ -27,7 +41,7 @@ export class CheckLogFiles implements CheckLogs {
     const file = this.#fileOf(runId, commit);
     await withExpectedErrors(async () => {
       await fs.mkdir(path.dirname(file), { recursive: true });
-      await writeFlushed(file, O_CREAT | O_TRUNC, Buffer.from(`${[...lines].join('\n')}\n`));
+      await replaceFile(file, piecesOf(lines));
     });
   }
 

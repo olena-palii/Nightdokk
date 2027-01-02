@@ -9,6 +9,7 @@ const NO_CHECKS_AFTER = 15 * MINUTE;
 const SILENT_AFTER = 120 * MINUTE;
 const OTHER_HEAD_AFTER = 5 * MINUTE;
 const LOG_CHARS = 10_000;
+const ERROR = '##[error]';
 
 const distinct = (names: Iterable<string>): string[] => [...new Set(names)].sort();
 
@@ -67,15 +68,40 @@ function withoutColors(log: string): string {
   return [first, ...rest].join('');
 }
 
+const cleanLines = (log: string): string[] => linesOf(withoutColors(withoutTimes(log)));
+const isError = (line: string): boolean => line.startsWith(ERROR);
+
+function endOfLastError(log: string): number {
+  let found = log.lastIndexOf(ERROR);
+  while (found !== -1) {
+    const start = log.lastIndexOf('\n', found) + 1;
+    const end = log.indexOf('\n', found);
+    const upTo = end === -1 ? log.length : end;
+    if (cleanLines(log.slice(start, upTo)).some(isError)) return upTo;
+    found = start === 0 ? -1 : log.lastIndexOf(ERROR, start - 1);
+  }
+  return -1;
+}
+
+function cleanEnd(log: string, size: number): string {
+  const start = size >= log.length ? 0 : log.lastIndexOf('\n', log.length - size) + 1;
+  const lines = cleanLines(log.slice(start));
+  const lastError = lines.findLastIndex(isError);
+  return (lastError === -1 ? lines : lines.slice(0, lastError + 1)).join('\n');
+}
+
 function failedPart(log: string, limit: number): string {
-  const lines = linesOf(withoutColors(withoutTimes(log)));
-  const lastError = lines.findLastIndex((line) => line.startsWith('##[error]'));
-  const text = (lastError === -1 ? lines : lines.slice(0, lastError + 1)).join('\n');
-  const length = countCharacters(text);
-  if (length <= limit) return text;
-  return `…${Array.from(text)
-    .slice(length - limit)
-    .join('')}`;
+  const end = endOfLastError(log);
+  const shown = end === -1 ? log : log.slice(0, end);
+  let size = 4 * limit + 1;
+  let text = cleanEnd(shown, size);
+  while (countCharacters(text) <= limit) {
+    if (size >= shown.length) return text;
+    size *= 2;
+    text = cleanEnd(shown, size);
+  }
+  const characters = Array.from(text);
+  return `…${characters.slice(characters.length - limit).join('')}`;
 }
 
 export interface FailedCheck {
