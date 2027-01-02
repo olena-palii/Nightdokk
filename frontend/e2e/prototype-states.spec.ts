@@ -68,7 +68,7 @@ for (const { fault, route, screen, css, found } of [
   },
   {
     fault: 'a button pushed below the screen',
-    route: 'agents/orchestrators/run-118/decisions',
+    route: 'agents/orchestrators/run-118/overview',
     screen: phone,
     css: '[aria-label="Run details"] { min-height: 900px; flex-shrink: 0 }',
     found: /at the bottom/,

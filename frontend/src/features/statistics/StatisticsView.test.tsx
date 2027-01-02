@@ -40,11 +40,7 @@ describe('StatisticsView', () => {
       'How fast do pull requests get merged?',
     ]);
     openTab('Profiles');
-    expect(blocks()).toEqual([
-      'Which profile is winning the night shift?',
-      'Which agents does the coordinator start?',
-      'Cost of one accepted change, by profile',
-    ]);
+    expect(blocks()).toEqual(['Which profile is winning the night shift?', 'Cost of one accepted change, by profile']);
     openTab('Reviews');
     expect(blocks()).toContain("Which profile's reviews are worth it?");
     openTab('Cost');

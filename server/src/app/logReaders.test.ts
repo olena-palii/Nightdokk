@@ -175,15 +175,18 @@ it('an exit code that cannot be trusted is asked again when Podman is back', asy
   const world = new ReadingWorld();
   print(world, 'tool');
   world.exitCode = 1;
-  const { podman } = world.world;
-  const executors = vi.spyOn(podman, 'isAvailable', 'get');
-  world.beforeInspect = () => {
-    executors.mockReturnValueOnce(true).mockReturnValue(false);
+  world.duringInspect = () => {
+    world.world.podman.isAvailable = false;
   };
   world.readers.start(world.session.id, 'c1');
   await world.runJobs();
-  expect(world.session).toMatchObject({ state: 'running', ending: false });
+  expect(world.session).toMatchObject({ state: 'running', ending: false, stream_line_offset: 1 });
   expect(world.waits).toEqual([]);
+  world.world.podman.isAvailable = true;
+  world.duringInspect = () => undefined;
+  await world.readers.startMissing();
+  await world.runJobs();
+  expect(world.session).toMatchObject({ state: 'failed', error_message: 'Container exit code: 1' });
 });
 
 it('an ended log is opened again only when Podman is back', async () => {
@@ -291,8 +294,11 @@ it('a late report about an old container changes nothing', async () => {
   const before = world.session;
   await world.holds.holdForProblem(old, new NodeUnavailableError());
   expect(world.session).toEqual(before);
+  const { calls } = world.world.podman;
+  const asked = [...calls];
   await world.holds.holdForProblem(before, new NodeUnavailableError());
   expect(world.world.actions()).toEqual(['end carried_out c1', 'pause waiting c2']);
+  expect(calls, 'an outage is noted without asking Podman').toEqual(asked);
 });
 
 it('an outage is not noted while the session is being closed', async () => {
@@ -346,12 +352,14 @@ it('each reader starts only if Podman still answers', async () => {
   const newWorld = worldsOf();
   const [first] = [newWorld('running'), newWorld('running')];
   const world = new ReadingWorld({ world: first });
-  const answers = [false, true];
+  const answers = [false, true, false];
   vi.spyOn(world.world.podman, 'isAvailable', 'get').mockImplementation(() => answers.pop() ?? true);
   const running = first.records.sessions.listSessions({ state: 'running' });
   vi.spyOn(first.records.sessions, 'listSessions').mockReturnValue(
     running.map((session, number): Session => ({ ...session, container_id: `c${String(number)}` })),
   );
+  await world.readers.startMissing();
+  expect(world.jobs, 'a node that is down is asked once').toHaveLength(0);
   await world.readers.startMissing();
   expect(world.jobs).toHaveLength(1);
   await world.readers.startMissing();

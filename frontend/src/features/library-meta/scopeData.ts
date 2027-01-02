@@ -5,27 +5,7 @@ export type ScopeOption = { value: string; label: string; description: string } 
 );
 
 export const SCOPE_OPTIONS: readonly ScopeOption[] = [
-  {
-    value: 'stage:reproduce',
-    label: 'Stage · Reproduce',
-    kind: 'stage',
-    stageId: 'reproduce',
-    description: 'Active while reproducing a bug',
-  },
-  {
-    value: 'stage:implement',
-    label: 'Stage · Implement',
-    kind: 'stage',
-    stageId: 'implement',
-    description: 'Active during implementation steps',
-  },
-  {
-    value: 'stage:refactor',
-    label: 'Stage · Refactor',
-    kind: 'stage',
-    stageId: 'refactor',
-    description: 'Active during cleanup & refactoring',
-  },
+  { value: 'stage:work', label: 'Stage · Work', kind: 'stage', stageId: 'work', description: 'Active while the run agent works' },
   {
     value: 'stage:verify',
     label: 'Stage · Verify',

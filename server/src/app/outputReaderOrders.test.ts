@@ -1,6 +1,5 @@
 import { expect, it } from 'vitest';
 import { ExpectedError } from '../core/errors.ts';
-import { isClosing } from '../core/session.ts';
 import { everyOrder, type Play } from '../test/orders.ts';
 import { ReadingWorld } from '../test/readingWorld.ts';
 import { type SessionWorld, worldsOf } from '../test/sessionWorld.ts';
@@ -62,14 +61,7 @@ const ACTS = {
       stoppedBy('stalled'),
       whileRunning(({ open_tool_calls }) => open_tool_calls === 0),
     ),
-  'next container': async (reading) => {
-    const { turns, podman } = reading.world;
-    await turns.turn(reading.session.id, { turn: 'change', outlasts: 'nothing' }, async (isFree) => {
-      if (!isFree || reading.session.state !== 'waiting_input') return;
-      await podman.pause('start the next container', () => undefined);
-      if (!isClosing(reading.session) && reading.session.archived_at === null) reading.goOn();
-    });
-  },
+  'next container': ({ session, world }) => (session.state === 'waiting_input' ? world.launch({}, session) : Promise.resolve()),
   outage: (reading) => reading.holds.holdForProblem(reading.session, new Error('gone')),
 } as const satisfies Record<string, (reading: ReadingWorld, log: PretendLog) => Promise<unknown>>;
 type ActName = keyof typeof ACTS;

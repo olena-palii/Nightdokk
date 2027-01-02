@@ -23,11 +23,11 @@ export function RunProof({ run }: { run: Run }) {
   const boxes = new Map(stageTrack(run).map((box) => [box.id, box]));
   const { reproduce, verify } = run.proof;
 
-  const proofs: { stage: StageId; title: string; content: ReactNode }[] = [
-    {
-      stage: 'reproduce',
+  const proofs: (false | null | undefined | { stage: StageId; title: string; content: ReactNode })[] = [
+    reproduce && {
+      stage: 'work' as const,
       title: 'Reproduce',
-      content: reproduce ? (
+      content: (
         <dl className="space-y-1.5">
           <div>
             <dt className="text-style-caption">Command</dt>
@@ -42,11 +42,11 @@ export function RunProof({ run }: { run: Run }) {
             <dd className="text-style-body">{reproduce.actual}</dd>
           </div>
         </dl>
-      ) : null,
+      ),
     },
     {
-      stage: 'implement',
-      title: 'Implement',
+      stage: 'work' as const,
+      title: 'Change',
       content:
         run.commits.length > 0 ? (
           <p className="text-style-body">
@@ -82,22 +82,24 @@ export function RunProof({ run }: { run: Run }) {
     <section aria-label="Stage proof">
       <h3 className="mb-2 text-style-overline">Proof</h3>
       <Panel as="ul" className="divide-y divide-divider bg-transparent">
-        {proofs.map(({ stage, title, content }) => {
-          const state = boxes.get(stage)?.state ?? 'not_started';
-          const reached = state !== 'not_started' && state !== 'skipped';
-          return (
-            <li key={stage} className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3 px-3 py-2">
-              <span className="text-style-label text-heading">{title}</span>
-              {reached && content ? (
-                content
-              ) : (
-                <span className="text-style-caption first-letter:uppercase">
-                  {state === 'done' ? 'no proof recorded' : STAGE_BOX_LABELS[state]}
-                </span>
-              )}
-            </li>
-          );
-        })}
+        {proofs
+          .filter((proof) => !!proof)
+          .map(({ stage, title, content }) => {
+            const state = boxes.get(stage)?.state ?? 'not_started';
+            const reached = state !== 'not_started' && state !== 'skipped';
+            return (
+              <li key={title} className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3 px-3 py-2">
+                <span className="text-style-label text-heading">{title}</span>
+                {reached && content ? (
+                  content
+                ) : (
+                  <span className="text-style-caption first-letter:uppercase">
+                    {state === 'done' ? 'no proof recorded' : STAGE_BOX_LABELS[state]}
+                  </span>
+                )}
+              </li>
+            );
+          })}
       </Panel>
     </section>
   );

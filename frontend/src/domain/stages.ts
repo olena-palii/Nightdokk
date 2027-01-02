@@ -3,9 +3,7 @@ import { isBeforeWork } from './runState';
 import { stageIds, type PullRequestSummary, type Run, type StageId, type StageLoop } from './types';
 
 export const STAGE_LABELS: Record<StageId, { label: string; shortLabel: string }> = {
-  reproduce: { label: 'Reproduce', shortLabel: 'Repro' },
-  implement: { label: 'Implement', shortLabel: 'Impl' },
-  refactor: { label: 'Refactor', shortLabel: 'Refac' },
+  work: { label: 'Work', shortLabel: 'Work' },
   verify: { label: 'Verify', shortLabel: 'Verify' },
   ci: { label: 'CI', shortLabel: 'CI' },
   review: { label: 'Review', shortLabel: 'Review' },
@@ -101,9 +99,7 @@ export function roundSummary(run: Run): RoundSummary {
 }
 
 export const STEP_STAGE: Record<StageId, RunStageId> = {
-  reproduce: 'work',
-  implement: 'work',
-  refactor: 'work',
+  work: 'work',
   verify: 'checks',
   ci: 'checks',
   review: 'agent_review',

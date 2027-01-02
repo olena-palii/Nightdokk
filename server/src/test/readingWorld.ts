@@ -40,7 +40,7 @@ export class ReadingWorld {
   exitCode: number | null = 0;
   provider: ProviderPort = pretendProvider;
   onWait: (milliseconds: number) => void | Promise<void> = () => undefined;
-  beforeInspect: () => unknown = () => undefined;
+  duringInspect: () => unknown = () => undefined;
   logTurns!: Locks;
   output!: OutputReader;
   holds!: SessionHolds;
@@ -135,9 +135,9 @@ export class ReadingWorld {
       of: (node) => {
         const { containers, ...others } = executors.of(node);
         const inspect = async (id: string) => {
-          await this.beforeInspect();
           const found = podman.all.get(id);
           if (!podman.isAvailable || found === undefined) throw new NodeUnavailableError();
+          await this.duringInspect();
           return { ...found, exit_code: this.exitCode };
         };
         return { ...others, containers: { ...containers, inspect, readLines: (request) => this.#readLines(request) } };

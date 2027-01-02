@@ -203,6 +203,16 @@ it('tries without progress come less often and never end', () => {
   expect(new Set(delays.slice(6))).toEqual(new Set([15 * MINUTE]));
 });
 
+it('an outage of Podman is checked every half minute and forgets the stops from outside', () => {
+  const held = holdForProblem(known({ outside_stops: 2, retries: 1 }), 'gone', { now: NOW, isAvailable: false });
+  const recovery = create(Recovery, { retries: 1, problem: { kind: 'node_unavailable', error: 'gone' } });
+  expect(held).toEqual({ kind: 'hold', resume_at: later(NOW, 30 * SECOND), recovery });
+  expect(holdForProblem(aSession(), 'gone', { now: NOW, isAvailable: false })).toEqual({
+    kind: 'fail',
+    message: 'Podman stopped before the provider reported a session to resume: gone',
+  });
+});
+
 it('a session that cannot resume is tried six more times with a growing delay', () => {
   const delays = [];
   let session = known({ outside_stops: 2 });

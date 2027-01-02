@@ -20,7 +20,7 @@ const answerAll = async (page: Page) => {
   await tab(/^History/)(page);
 };
 
-const RUN_TABS = ['chat', 'report', 'overview', 'plan', 'decisions', 'stream', 'changes', 'effort', 'issues'];
+const RUN_TABS = ['chat', 'report', 'overview', 'plan', 'stream', 'changes', 'effort', 'issues'];
 
 const PICTURE =
   '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#345"/><circle cx="200" cy="150" r="90" fill="#8ac"/></svg>';
@@ -148,23 +148,6 @@ export const pageStates: PageState[] = [
   { name: 'Working run, chat', route: 'agents/orchestrators/run-107/chat' },
   { name: 'Working run, effort', route: 'agents/orchestrators/run-107/effort' },
   { name: 'Second finished run, report', route: 'agents/done/run-112/report' },
-  { name: 'Second run, decisions', route: 'agents/orchestrators/run-108/decisions' },
-  { name: 'Run stopped at its budget, decisions', route: 'agents/orchestrators/run-118/decisions' },
-  {
-    name: 'Run decisions with actions',
-    route: 'agents/orchestrators/run-104/decisions',
-    open: (page) => page.getByRole('switch', { name: 'Show actions' }).click(),
-  },
-  {
-    name: 'Second run, decisions with actions',
-    route: 'agents/orchestrators/run-108/decisions',
-    open: (page) => page.getByRole('switch', { name: 'Show actions' }).click(),
-  },
-  {
-    name: 'Run to review, decisions with actions',
-    route: 'agents/orchestrators/run-103/decisions',
-    open: (page) => page.getByRole('switch', { name: 'Show actions' }).click(),
-  },
   { name: 'Run, request changes', route: 'agents/ready/run-103/overview', open: press('Request changes') },
   { name: 'Sessions, active', route: 'sessions/active' },
   { name: 'Sessions, archived', route: 'sessions/archived' },
@@ -175,16 +158,15 @@ export const pageStates: PageState[] = [
   },
   { name: 'Sessions, open session', route: 'sessions/active/session-57/chat' },
   { name: 'Sessions, finished session', route: 'sessions/active/session-58/chat' },
-  { name: 'Sessions, agents of runs', route: 'sessions/active/session-111/chat' },
+  { name: 'Sessions, agents of runs', route: 'sessions/active/session-104/chat' },
   { name: 'Sessions, agents of runs, archived', route: 'sessions/archived/session-176/chat' },
-  { name: 'Session of a run’s agent in full view', route: 'run/session-111' },
+  { name: 'Session of a run’s agent in full view', route: 'run/session-104' },
   { name: 'Sessions, archive a session', route: 'sessions/active/session-58/chat', open: press('Archive'), modal: true },
   { name: 'Sessions, open archived session', route: 'sessions/archived/desk-2c18/chat' },
   { name: 'Sessions, create new', route: 'sessions/active', open: press('Create new'), modal: true },
   { name: 'Stages', route: 'stages' },
   { name: 'Stages, opened from a profile link', route: 'stages/profile/Low%20cost' },
-  { name: 'Stage, coordinator', route: 'stages/orchestrator' },
-  { name: 'Stage, implement', route: 'stages/implement' },
+  { name: 'Stage, work', route: 'stages/work' },
   { name: 'Stage, review', route: 'stages/review' },
   { name: 'Agents & Skills', route: 'library' },
   { name: 'Skill', route: 'library/design-review' },

@@ -18,6 +18,10 @@ const EVENTS: Readonly<Record<string, readonly ProviderEvent[]>> = {
   tool: [{ kind: 'tool_call', name: 'bash', running: true }],
   'tool done': [{ kind: 'tool_result', count: 1 }],
   wait: [{ kind: 'waiting_input', prompt: 'Which file?' }],
+  'wait and work': [
+    { kind: 'waiting_input', prompt: 'Which file?' },
+    { kind: 'tool_call', name: 'bash', running: true },
+  ],
   progress: [{ kind: 'tool_call', name: 'read', running: false }, tokens(5, 3, 'progress')],
   done: [tokens(2, 1, 'done'), { kind: 'completed' }],
   quota: [{ kind: 'rate_limit', resets_at: IN_FIVE_MINUTES, window: '5h', overloaded: false }],

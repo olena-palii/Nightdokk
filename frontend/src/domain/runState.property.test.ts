@@ -11,7 +11,7 @@ if (!seed) throw new Error('No seed run');
 const run: fc.Arbitrary<Run> = fc
   .record({
     status: fc.record({ state: fc.constantFrom('completed' as const, 'failed' as const, 'cancelled' as const) }),
-    stage: fc.constantFrom('implement' as const, 'review' as const),
+    stage: fc.constantFrom('work' as const, 'review' as const),
     worktreeRemoved: fc.boolean(),
     updatedMinAgo: fc.nat(10_000),
   })

@@ -3,7 +3,7 @@ import { createRun } from '@/mocks/createRun';
 import { continuePastLimit, DEFAULT_RUN_LIMITS, limitPrompt, startingBudget } from './limits';
 import type { Run } from './types';
 
-const loop = { from: 'verify', to: 'implement', reason: 'Tests failed', atMin: 10 } as const;
+const loop = { from: 'verify', to: 'work', reason: 'Tests failed', atMin: 10 } as const;
 const run = (seed: Partial<Run>): Run =>
   createRun({
     id: 'run-1',
@@ -14,7 +14,7 @@ const run = (seed: Partial<Run>): Run =>
     branch: 'fix/example',
     now: '',
     status: { state: 'running' },
-    stage: 'implement',
+    stage: 'work',
     ...seed,
   });
 
@@ -37,7 +37,7 @@ describe('run limits', () => {
     const steps = [
       {
         id: 's1',
-        stage: 'implement',
+        stage: 'work',
         label: 'Build',
         model: 'claude-sonnet',
         modelVersion: null,

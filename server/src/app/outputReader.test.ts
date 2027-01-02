@@ -146,6 +146,21 @@ it('open tool calls are counted over several readings', async () => {
   ]);
 });
 
+it('two readers of one container save each line once', async () => {
+  const world = new ReadingWorld();
+  await Promise.all([world.read('id', 'progress', 'tool', 'done'), world.read('id', 'progress', 'tool', 'done')]);
+  expect(world.savedText()).toBe('id\nprogress\ntool\ndone\n');
+  expect(world.world.eventKinds()).toEqual(['tool_call', 'tool_call', 'state_changed']);
+  expect(world.session.state).toBe('completed');
+});
+
+it('nothing after the end of the work counts, also in the same line', async () => {
+  const world = new ReadingWorld();
+  await world.read('id', 'wait and work');
+  expect(world.session).toMatchObject({ state: 'waiting_input', open_tool_calls: 0 });
+  expect(world.world.eventKinds()).toEqual(['input_requested', 'state_changed']);
+});
+
 it('the log of an ended container is read up to the limit', async () => {
   const world = new ReadingWorld();
   world.output.noteEnded('c1');
@@ -196,7 +211,7 @@ it('a sign-out is saved together with the end it causes', async () => {
 it.each([0, 1, 137])('a cancel during the final container check stays: %s', async (code) => {
   const world = new ReadingWorld();
   world.exitCode = code;
-  world.beforeInspect = () => world.world.cancel();
+  world.duringInspect = () => world.world.cancel();
   expect((await world.read('id')).state).toBe('cancelled');
 });
 
@@ -275,7 +290,7 @@ it('a broken connection to the executor leaves the session as it was', async () 
   world.world.podman.isAvailable = false;
   await expect(world.read('id')).rejects.toThrow(NodeUnavailableError);
   world.world.podman.isAvailable = true;
-  world.beforeInspect = () => {
+  world.duringInspect = () => {
     throw new ExecutorFailedError('inspect failed');
   };
   await expect(world.read('id')).rejects.toThrow('inspect failed');

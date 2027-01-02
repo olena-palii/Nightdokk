@@ -96,16 +96,9 @@ export class OutputReader {
     const { id } = reading.session;
     const isEnding = line.events.some(endsTheWork);
     if (isEnding || (await this.#save(reading, line)) === 'full') {
-      if (!this.#isSavedAlready(reading, line)) {
-        await this.#parts.stops.reportAfter(id, async () => (await this.#save(reading, line, { mayEnd: true })) === 'saved');
-      }
+      await this.#parts.stops.reportAfter(id, async () => (await this.#save(reading, line, { mayEnd: true })) === 'saved');
     }
     return isRead(this.#stored(id), reading.container);
-  }
-
-  #isSavedAlready({ session: { id }, container }: Reading, { index }: OutputLine): boolean {
-    const session = this.#stored(id);
-    return isRead(session, container) && index < session.stream_line_offset;
   }
 
   #save({ session: { id }, container, saved }: Reading, line: OutputLine, { mayEnd = false } = {}): Promise<'saved' | 'full' | 'over'> {

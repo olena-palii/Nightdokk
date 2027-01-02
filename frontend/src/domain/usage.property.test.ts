@@ -20,7 +20,7 @@ const row = fc.record({
 });
 const loop = fc.record({
   from: fc.constantFrom('verify' as const, 'review' as const),
-  to: fc.constant('implement' as const),
+  to: fc.constant('work' as const),
   reason: fc.constant('Sent back'),
   atMin: fc.nat(500),
   byOwner: fc.constantFrom(true as const, undefined),
@@ -56,7 +56,7 @@ describe('usage', () => {
   });
 
   it('counts only returns by agent review as rejections', () => {
-    const back = { to: 'implement', reason: 'Sent back', atMin: 1 } as const;
+    const back = { to: 'work', reason: 'Sent back', atMin: 1 } as const;
     const loops: Run['loops'] = [
       { ...back, from: 'verify' },
       { ...back, from: 'review' },
