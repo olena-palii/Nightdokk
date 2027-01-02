@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { vi } from 'vitest';
 import { AgentStarts } from '../app/agentStarts.ts';
@@ -202,7 +202,7 @@ export async function worldWithGit({ isPodmanReal = false } = {}) {
   return { world, folder, checkedOut, commitOnBranch };
 }
 
-export function harmfulGitSettings(): { leftBehind: () => string[] } {
+export function harmfulGitSettings(): { leftBehind: () => string[]; forget: () => void } {
   const folder = temporaryFolder();
   const traces = path.join(folder, 'traces');
   const hooks = path.join(folder, 'hooks');
@@ -213,5 +213,6 @@ export function harmfulGitSettings(): { leftBehind: () => string[] } {
   const smudge = `touch ${path.join(traces, 'smudged')}; cat`;
   writeFileSync(settings, `[core]\n\thooksPath = ${hooks}\n[filter "evil"]\n\tsmudge = "${smudge}"\n`);
   vi.stubEnv('GIT_CONFIG_GLOBAL', settings);
-  return { leftBehind: () => readdirSync(traces) };
+  const leftBehind = (): string[] => readdirSync(traces);
+  return { leftBehind, forget: () => leftBehind().forEach((name) => rmSync(path.join(traces, name))) };
 }

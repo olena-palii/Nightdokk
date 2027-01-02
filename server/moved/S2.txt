@@ -31,8 +31,8 @@ backend/src/nightdokk/features/local_checks/sqlite.py | f9ddd63f89ec | moved to 
 backend/src/nightdokk/features/resource_usage/api.py | 772d68e6c623 | moved to server/src/features/resource-usage/feature.ts
   build_resource_usage_router | replaced by resourceUsageRoutes in server/src/features/resource-usage/feature.ts
 backend/src/nightdokk/features/resource_usage/feature.py | 4b74a41af9c9 | moved to server/src/features/resource-usage/feature.ts
-  install | replaced by resourceUsageRoutes in server/src/features/resource-usage/feature.ts
-  _measure_while_served | replaced by run of the job ResourceUsage in server/src/features/resource-usage/resourceUsage.ts
+  install | left out, because N1 builds the service and adds resourceUsageRoutes
+  _measure_while_served | left out, because N1 starts the job, and waits for its end before the database closes
 backend/src/nightdokk/features/resource_usage/models.py | d4036df27e35 | moved to server/src/features/resource-usage/models.ts
 backend/src/nightdokk/features/resource_usage/ports.py | db4eb24088ee | moved to server/src/features/resource-usage/repository.ts
   ResourceUsageRepositoryPort | left out, because there is one repository, and the tests use it with a real database

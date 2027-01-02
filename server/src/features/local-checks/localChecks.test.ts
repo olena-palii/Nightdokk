@@ -113,6 +113,7 @@ ${summary}
       [RUN, COMMIT, 1],
       [RUN, OTHER, 0],
     ]);
+    expect(world.calls.filter((call) => call.startsWith('clone')).map((call) => call.split(' ')[1])).toEqual([COMMIT, OTHER]);
   });
 
   it('a verdict is saved only for a commit that waits for one', () => {
@@ -445,11 +446,12 @@ describe('the commit in real Git', () => {
     const settings = harmfulGitSettings();
     const { world, checkedOut, commitOnBranch } = await worldWithGit();
     const commit = commitOnBranch({ '.gitattributes': '* filter=evil\n', 'code.txt': 'x\n' });
-    const before = settings.leftBehind();
+    expect(settings.leftBehind()).toEqual(['hooked']);
+    settings.forget();
     world.handOver(commit);
     await world.tick();
     expect(checkedOut).toEqual([{ commit, files: expect.arrayContaining(['code.txt']) as unknown }]);
-    expect(settings.leftBehind()).toEqual(before);
+    expect(settings.leftBehind()).toEqual([]);
   });
 });
 

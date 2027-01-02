@@ -266,8 +266,8 @@ it.each(['hasWorkingSession', 'listRunningSessions'] as const)('asking which age
   }
   sessions[ask]();
   vi.restoreAllMocks();
-  const [query] = asked;
-  if (query === undefined) throw new Error('Nothing was asked');
+  const [query, ...more] = asked;
+  if (query === undefined || more.length > 0) throw new Error('Expected one question');
   const plan = database.all(sql`EXPLAIN QUERY PLAN ${query}`).map(({ detail }) => String(detail));
   expect(plan.some((step) => step.includes('sessions_by_state'))).toBe(true);
   expect(plan).not.toContain('SCAN sessions');

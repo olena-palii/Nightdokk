@@ -185,10 +185,10 @@ export class LocalChecks {
     let timer: NodeJS.Timeout;
     const look = (): void => {
       const left = end - clock.awakeSeconds() * 1000;
-      if (left > 0) timer = setTimeout(look, left);
+      if (left > 0) timer = setTimeout(look, left).unref();
       else work();
     };
-    timer = setTimeout(look, milliseconds);
+    timer = setTimeout(look, milliseconds).unref();
     return () => clearTimeout(timer);
   }
 
