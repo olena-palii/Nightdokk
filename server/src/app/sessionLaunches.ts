@@ -49,7 +49,7 @@ export class SessionLaunches {
       if (!isFree || !this.#isStill(session)) return this.#stored(session.id);
       await this.#stopEarlier(session);
       if (!this.#isStill(session)) return this.#stored(session.id);
-      this.#forgetFetch(session.id);
+      this.#forgetUnlessRefused(session.id);
       const container = await this.#startAgent(session, launch);
       if (container === null) return this.#stored(session.id);
       try {
@@ -84,11 +84,13 @@ export class SessionLaunches {
     );
   }
 
-  #forgetFetch(sessionId: string): void {
+  #forgetUnlessRefused(sessionId: string): void {
     const { sessions } = this.#parts.records;
     sessions.transaction(() => {
       const session = this.#stored(sessionId);
-      if (session.branch_fetch !== null) sessions.updateSession(changeSession(session, { branch_fetch: null }));
+      const { branch_fetch } = session;
+      if (branch_fetch === null || branch_fetch.kind === 'forbidden_mention') return;
+      sessions.updateSession(changeSession(session, { branch_fetch: null }));
     });
   }
 

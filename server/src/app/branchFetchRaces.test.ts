@@ -88,8 +88,7 @@ it('the network of a container that was lost is closed and reported before the f
   expect([reported, reports(), own.running]).toEqual([1, 1, []]);
 });
 
-it('commits of an agent whose start was cut off by a restart are fetched, also if the run is cancelled then', async () => {
-  const own = await aFetchedStep();
+async function workAgainUntilTheServerStops(own: RecoveryWorld): Promise<void> {
   const started = Promise.withResolvers<undefined>();
   own.podman.pause = (label, arrives) => {
     if (!label.startsWith('start')) return Promise.resolve('works');
@@ -99,15 +98,37 @@ it('commits of an agent whose start was cut off by a restart are fetched, also i
   };
   void workAgain(own);
   await started.promise;
-  expect([own.session.state, own.session.branch_fetch, own.running.length]).toEqual(['completed', null, 1]);
-  own.service.computer.head = LATER;
+  expect([own.session.state, own.running.length]).toEqual(['completed', 1]);
+}
+
+async function restart(own: RecoveryWorld): Promise<void> {
   own.restart();
   own.answer();
   await own.watch.look(own.node);
   expect([own.session.state, own.running]).toEqual(['completed', []]);
+}
+
+it('commits of an agent whose start was cut off by a restart are fetched, also if the run is cancelled then', async () => {
+  const own = await aFetchedStep();
+  await workAgainUntilTheServerStops(own);
+  expect(own.session.branch_fetch).toBeNull();
+  own.service.computer.head = LATER;
+  await restart(own);
   await own.world.archive();
   await own.fetches.fetchAll(own.node);
   expect(own.session.branch_fetch).toMatchObject({ kind: 'fetched', head: LATER });
+});
+
+it('a refusal stays until the agent that rewrites the commits is saved, so its old answers are not sent', async () => {
+  const own = await aFetchedStep();
+  const branch_fetch = { kind: 'forbidden_mention', at: own.world.now, report: 'a name' } as const;
+  own.records.sessions.updateSession(changeSession(own.session, { branch_fetch }));
+  await workAgainUntilTheServerStops(own);
+  await restart(own);
+  await own.fetches.fetchAll(own.node);
+  expect(own.session.branch_fetch).toEqual(branch_fetch);
+  await workAgain(own);
+  expect([own.session.state, own.session.branch_fetch, own.running.length]).toEqual(['running', null, 1]);
 });
 
 it('commits of an agent whose start could not be saved are fetched without a restart', async () => {
