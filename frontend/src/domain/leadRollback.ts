@@ -1,4 +1,4 @@
-import type { RollbackStarter } from './leadSetup';
+import type { Decider } from './projectSetup';
 
 export interface ReportedProblem {
   says: string;
@@ -30,7 +30,7 @@ const BLOCKED = {
 
 const done = (title: string) => `I rolled back “${title}”. It is gone from your Nightdokk after the next update.`;
 
-export function answerProblem(starter: RollbackStarter, proven: boolean, target: RollbackTarget): ProblemAnswer {
+export function answerProblem(starter: Decider, proven: boolean, target: RollbackTarget): ProblemAnswer {
   const { title } = target;
   const cause = proven ? `“${title}” causes it, and I have proven that.` : `“${title}” may cause it, but that is not proven.`;
   if (target.state === 'stuck') return { text: `${cause} ${target.why}. Agents can repair it.` };
@@ -40,7 +40,7 @@ export function answerProblem(starter: RollbackStarter, proven: boolean, target:
   return { text: `${cause} ${done(title)}`, rollBack: true };
 }
 
-export function confirmedRollback(starter: RollbackStarter, target: RollbackTarget): ProblemAnswer {
+export function confirmedRollback(starter: Decider, target: RollbackTarget): ProblemAnswer {
   if (starter === 'you') return { text: 'Only you start rollbacks now: press Rollback for the change in Project history.' };
   if (target.state !== 'open') return { text: 'I cannot roll it back any more.' };
   return { text: done(target.title), rollBack: true };

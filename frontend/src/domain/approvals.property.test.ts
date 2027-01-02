@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
 import { managerAnswer } from './approvals';
-import type { Approver } from './managers';
+import type { Decider } from './projectSetup';
 import type { PullRequestSummary, Run } from './types';
 
 const mostly = <T>(usual: T, ...others: T[]) =>
@@ -30,7 +30,7 @@ const run = fc.record({
     blocks: fc.constant([]),
   }),
 }) satisfies fc.Arbitrary<Pick<Run, 'pr' | 'review'>>;
-const approver = fc.constantFrom<Approver>('you', 'auto', 'manager');
+const approver = fc.constantFrom<Decider>('you', 'auto', 'agents');
 const view = fc.record({ risk: fc.string(), approval: fc.string() }, { requiredKeys: [] });
 
 it('approves only work that the manager may approve, and leaves only work that Auto finds risky', () => {

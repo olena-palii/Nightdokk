@@ -52,10 +52,10 @@ function setupFamily(route: PrototypeRoute): NavGroup {
         under: 'agents',
       },
       {
-        page: 'manager-setup',
-        label: 'Manager setup',
-        route: { page: 'manager-setup', profile: null },
-        active: route.page === 'manager-setup',
+        page: 'project-setup',
+        label: 'Project setup',
+        route: { page: 'project-setup', projectId: null },
+        active: route.page === 'project-setup',
         under: 'managers',
       },
       { page: 'library', label: 'Agents & Skills', route: { page: 'library', name: null }, active: route.page === 'library' },
@@ -69,7 +69,7 @@ function families(route: PrototypeRoute, counts: NavCounts): NavGroup[] {
     {
       title: 'Notes',
       items: [
-        { page: 'home', label: 'Home', route: { page: 'home' }, active: route.page === 'home' || route.page === 'lead-setup' },
+        { page: 'home', label: 'Home', route: { page: 'home' }, active: route.page === 'home' },
         {
           page: 'designs',
           label: 'Designs',

@@ -23,7 +23,7 @@ const MAP_ENTRIES: Record<string, WorkspacePage> = {
   'Blind test': 'blind-tests',
 };
 
-const ONLY_ON_MAP: Record<string, WorkspacePage> = { 'Agent setup': 'stages', 'Manager setup': 'manager-setup', Settings: 'settings' };
+const ONLY_ON_MAP: Record<string, WorkspacePage> = { 'Agent setup': 'stages', 'Project setup': 'project-setup', Settings: 'settings' };
 
 const PAGES_WITH_CHAT = ['#/designs', '#/runs/orchestrators', '#/issues/issues', '#/statistics/efficiency', '#/managers'];
 
@@ -85,9 +85,9 @@ describe('page icons and the agent icon', () => {
     const labels = setup()
       .getAllByRole('button')
       .map((button) => button.textContent);
-    expect(labels).toEqual(['Agent setup', 'Manager setup', 'Agents & Skills', 'Settings']);
+    expect(labels).toEqual(['Agent setup', 'Project setup', 'Agents & Skills', 'Settings']);
     fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
-    for (const [label, places] of Object.entries({ 'Agent setup': ['Runs'], 'Manager setup': ['Managers'], Settings: [] })) {
+    for (const [label, places] of Object.entries({ 'Agent setup': ['Runs'], 'Project setup': ['Managers'], Settings: [] })) {
       fireEvent.click(setup().getByRole('button', { name: label }));
       expect(screen.getByRole('heading', { name: label, level: 1 })).toBeVisible();
       expect(current(), label).toEqual(places);

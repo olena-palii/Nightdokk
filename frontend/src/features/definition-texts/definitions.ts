@@ -189,7 +189,7 @@ Give the file, the steps of the attack and the smallest fix.`,
 
 ## Rules
 
-- Never delete or edit code. Merge only finished work that your setting **Who approves finished work** lets you approve.
+- Never delete or edit code. Merge only finished work that **Who decides** of the project lets you approve.
 - Write every decision in the log with its reason.`,
   'docs-keeper': `Keep the docs true to the code.
 

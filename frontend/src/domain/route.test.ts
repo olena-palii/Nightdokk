@@ -8,7 +8,7 @@ const ROUTES: readonly [address: string, route: PrototypeRoute][] = [
   ['#/sessions/active', sessionsRoute('active')],
   ['#/sessions/archived/session-57/chat', sessionsRoute('archived', 'session-57')],
   ['#/stages', { page: 'stages', stageKey: null }],
-  ['#/manager-setup', { page: 'manager-setup', profile: null }],
+  ['#/project-setup', { page: 'project-setup', projectId: null }],
   ['#/stages/profile/Low%20cost', { page: 'stages', stageKey: null, profile: 'Low cost' }],
   ['#/stages/verify/v1', { page: 'stages', stageKey: 'verify', version: 'v1' }],
   ['#/history', { page: 'history' }],

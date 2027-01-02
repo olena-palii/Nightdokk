@@ -4,7 +4,7 @@ import { efficiencyMetrics } from '@/domain/efficiency';
 import { COMPARISON_AXES } from '@/domain/groupComparison';
 import { pipelineTrack, returnReason } from '@/domain/stages';
 import { runAverages } from '@/domain/usage';
-import { ManagerSettingsTab } from '@/features/manager-settings/ManagerSettingsTab';
+import { ProjectSetupView } from '@/features/project-setup/ProjectSetupView';
 import { RunHeadBar } from '@/features/run-head/RunHead';
 import { useBoardsStore } from '@/store/boards';
 import { useManagersStore } from '@/store/managers';
@@ -19,11 +19,10 @@ function renderManager(runId: string) {
   function Probe() {
     const stores = useStores();
     current.stores = stores;
-    const manager = stores.managers.find(({ id }) => id === 'statement-import');
     const run = stores.runs.find(({ id }) => id === runId);
     return (
       <>
-        {manager ? <ManagerSettingsTab manager={manager} /> : null}
+        <ProjectSetupView back={null} projectId="grand-capital" onProject={() => undefined} />
         {run ? <RunHeadBar run={run} actions={null} /> : null}
       </>
     );
@@ -43,10 +42,14 @@ const choose = (position: string) => fireEvent.click(screen.getByRole('button', 
 const note = (name: string) => screen.queryByRole('note', { name });
 const lastStage = (run: Parameters<typeof pipelineTrack>[0]) => pipelineTrack(run).at(-1)?.label;
 
-it('keeps a run for the owner, leaves it with a reason, or approves it, as the position says', () => {
+it('keeps a run for the owner, leaves it with a reason, or approves it, as the position of the project says', () => {
   const { runNamed, ticketOf } = renderManager('run-103');
-  const setting = within(screen.getByRole('group', { name: 'Who approves finished work' }));
-  expect(setting.getByRole('button', { name: 'Auto' })).toHaveAttribute('aria-pressed', 'true');
+  const setting = within(screen.getByRole('group', { name: 'Who decides' }));
+  expect(setting.getByRole('button', { name: 'Always you' })).toHaveAttribute('aria-pressed', 'true');
+  expect(note('Left to you by the manager')).not.toBeInTheDocument();
+  expect(screen.getByText('Everything waits for you.')).toBeVisible();
+
+  choose('Auto');
   expect(note('Left to you by the manager')).toHaveTextContent(
     'Statement import leaves this to you: the change affects how amounts of money are read from a file.',
   );
@@ -54,12 +57,8 @@ it('keeps a run for the owner, leaves it with a reason, or approves it, as the p
   choose('Always you');
   expect(note('Left to you by the manager')).not.toBeInTheDocument();
   expect(runNamed('run-103').pr?.review).toBe('awaiting_you');
-  expect(screen.getByText('Every finished run waits for you.')).toBeVisible();
 
-  choose('Auto');
-  expect(note('Left to you by the manager')).toBeVisible();
-
-  choose('Always the manager');
+  choose('Always the agents');
   expect(runNamed('run-103').pr).toMatchObject({ state: 'merged', review: 'approved' });
   expect(note('Approved by the manager')).toHaveTextContent(
     /^Statement import approved this on 13 Dec, \d\d:\d\d: every check passed and every point of Done when is proven\.$/,
@@ -73,7 +72,7 @@ it('keeps a run for the owner, leaves it with a reason, or approves it, as the p
 
 it('sends a run with a conflict back instead of approving it, and keeps runs without a manager for the owner', () => {
   const { runNamed } = renderManager('run-115');
-  choose('Always the manager');
+  choose('Always the agents');
   const sent = runNamed('run-115');
   expect(sent.status.state).toBe('running');
   expect(sent.pr?.state).toBe('open');
@@ -104,13 +103,4 @@ it('records an approval of the owner as theirs', () => {
   expect(runNamed('run-103').verdict).toBeUndefined();
   expect(lastStage(runNamed('run-103'))).toBe('You');
   expect(ticketOf('run-103')?.history?.at(-1)).toMatchObject({ to: 'done', by: 'You' });
-});
-
-it('gives a new manager Auto', () => {
-  const { stores } = renderManager('run-103');
-  let id = '';
-  act(() => {
-    id = stores().addManager({ name: 'Second', goal: '', projectId: 'nightdokk', boardId: 'brd-3' });
-  });
-  expect(stores().managers.find((manager) => manager.id === id)?.approver).toBe('auto');
 });

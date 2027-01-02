@@ -1,6 +1,6 @@
 # Who checks and approves designs
 
-Status: approved on 2027-01-01. The setting is built in the prototype, not in the product (`design-approval` in the [roadmap](../roadmap.md)).
+Status: approved on 2027-01-01. The setting is built in the prototype, not in the product (`design-approval` in the [roadmap](../roadmap.md)). Since [Setup of a project](project-setup.md), **Who decides** is one setting for designs, finished runs and rollbacks.
 
 ## Goal
 
@@ -43,31 +43,23 @@ The reviewer has not seen your conversation, so it notices what only the writer 
 - things that contradict another design or the project
 - choices of the writer that you did not ask for
 
-### Who approves designs
+### Who decides
 
-One setting in **Lead setup**. A press changes it at once.
+The setting **Who decides** on the page [Project setup](project-setup.md). A press changes it at once.
 
-| Position | What it means |
+| Position | What it means for designs |
 | --- | --- |
 | Always you | Every design waits for you |
 | Auto | The lead approves, and leaves you what is doubtful |
-| Always the lead | The lead decides about every design |
+| Always the agents | The lead decides about every design |
 
-- Board managers have no setting of their own. They ask nothing when all is clear.
-- A new profile starts with Auto. It counts for the lead's own designs too.
+- Board managers ask nothing when all is clear.
+- A new project starts with Auto. It counts for the lead's own designs too.
 - A change counts at once, also for designs that already wait.
 - The page Designs names who approved each one.
 - You can still object later. The lead then makes a task.
 
-### What Auto leaves to you
-
-- A choice you did not make that changes what you see or can do.
-- Something that cannot be undone, or may lose data.
-- Something about security or money.
-- A new cost, such as a paid service.
-- A point where the writer and the reviewer do not agree.
-
-The lead decides the rest itself and lists its choices in the design.
+What Auto leaves to you is listed in [Setup of a project](project-setup.md#what-auto-leaves-to-you).
 
 ### A design that is left to you
 

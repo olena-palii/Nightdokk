@@ -1,18 +1,19 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { LeadProfile } from '@/domain/leadSetup';
-import { LEAD_PROFILES } from '@/mocks/leadProfiles';
+import type { Decider, ProjectSetups } from '@/domain/projectSetup';
+import { PROJECT_SETUPS } from '@/mocks/projectSetups';
 import { askSuggested } from '@/test/askSuggested';
 import { PrototypeApp } from './PrototypeShell';
 
 const PROVEN = 'The queue on a run stays empty';
 const UNPROVEN = 'The chat is hard to read on my phone';
 
-const starting = (rollbacks: LeadProfile['rollbacks']) => LEAD_PROFILES.map((profile) => ({ ...profile, rollbacks }));
+const starting = (decides: Decider): ProjectSetups =>
+  Object.fromEntries(Object.entries(PROJECT_SETUPS).map(([id, setup]) => [id, { ...setup, decides }]));
 
-function report(problem: string, leadProfiles?: readonly LeadProfile[]) {
+function report(problem: string, setups?: ProjectSetups) {
   window.history.replaceState(null, '', '#/history');
-  render(<PrototypeApp leadProfiles={leadProfiles} />);
+  render(<PrototypeApp setups={setups} />);
   fireEvent.click(screen.getByRole('button', { name: 'Open Nightdokk lead' }));
   askSuggested(problem);
 }
@@ -83,8 +84,8 @@ describe('a problem that you report to the lead', () => {
     expect(rolledBack('Show the queue on the page of a run')).not.toBeInTheDocument();
   });
 
-  it('is rolled back with Always the lead also when the cause is not proven', () => {
-    report(UNPROVEN, starting('lead'));
+  it('is rolled back with Always the agents also when the cause is not proven', () => {
+    report(UNPROVEN, starting('agents'));
     expect(rolledBack('Keep the chat open on a narrow screen')).toBeInTheDocument();
   });
 });

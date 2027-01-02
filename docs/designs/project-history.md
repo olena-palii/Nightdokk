@@ -1,6 +1,6 @@
 # Project history with rollback of one change
 
-Status: approved on 2027-01-01. The page, the rollback button and the chat of the lead are built in the prototype, not in the product (`project-history` and `change-rollback` in the [roadmap](../roadmap.md)). Who starts rollbacks, in [When the lead does it](#when-the-lead-does-it), is built in the prototype too (`lead-rollback`).
+Status: approved on 2027-01-01. The page, the rollback button and the chat of the lead are built in the prototype, not in the product (`project-history` and `change-rollback` in the [roadmap](../roadmap.md)). [When the lead does it](#when-the-lead-does-it) is built in the prototype too (`lead-rollback`). Since [Setup of a project](project-setup.md), the setting is **Who decides**.
 
 ## Goal
 
@@ -59,13 +59,13 @@ The change is gone from your Nightdokk after the next update. Until then the pag
 
 ### When the lead does it
 
-This comes after the button, as a pull request of its own, because it gives the lead a new right. **Who starts rollbacks** in its setup decides:
+This comes after the button, as a pull request of its own, because it gives the lead a new right. **Who decides** in [Project setup](project-setup.md) counts here too:
 
 | Position | What it means |
 | --- | --- |
 | Always you | The lead only suggests it |
 | Auto | The lead does it when you told it what is broken and the cause is proven. Otherwise it asks you |
-| Always the lead | The lead decides |
+| Always the agents | The lead decides |
 
 It starts with Auto. The history names who did each rollback.
 

@@ -5,7 +5,7 @@ import { ALWAYS_YOU } from '@/test/alwaysYou';
 
 function open(hash: string) {
   window.location.hash = hash;
-  render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
+  render(<PrototypeApp setups={ALWAYS_YOU} />);
 }
 
 const part = () => within(screen.getByRole('region', { name: 'Wakes up for' }));
