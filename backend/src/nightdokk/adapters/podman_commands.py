@@ -147,7 +147,11 @@ class _Patience:
             elif left < inf:
                 self._timer = threading.Timer(left, self.start)
                 self._timer.daemon = True
-                self._timer.start()
+                try:
+                    self._timer.start()
+                except RuntimeError:
+                    self._give_up()
+                    raise
 
     def cancel(self) -> None:
         with self._lock:
@@ -178,10 +182,8 @@ class _Outputs(RawIOBase):
         return True
 
     def readinto(self, buffer: Buffer, /) -> int:
-        while self._open:
+        while self._open and not self._is_over():
             ready, _, _ = select.select(self._open, [], [], _LOOK_SECONDS)
-            if not ready and self._is_over():
-                break
             for errors in set(ready) - {self._stdout}:
                 self._keep_errors(errors)
             if self._stdout in ready:
@@ -192,12 +194,14 @@ class _Outputs(RawIOBase):
         return 0
 
     def _keep_errors(self, pipe: int) -> None:
-        piece = os.read(pipe, LONGEST_PIECE)
-        if not piece:
-            self._open.remove(pipe)
-        elif not isinstance(self._errors, int):
+        if isinstance(self._errors, int):
+            raise TypeError("The error output has no file")
+        if piece := os.read(pipe, LONGEST_PIECE):
             self._on_read()
             self._errors.write(piece)
+        else:
+            self._errors.flush()
+            self._open.remove(pipe)
 
 
 def _end(process: subprocess.Popen[bytes], is_killed: bool) -> None:

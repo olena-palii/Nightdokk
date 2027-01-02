@@ -592,6 +592,24 @@ def test_a_log_program_ends_when_its_time_limit_cannot_start(
     assert monotonic() - begun < 30
 
 
+@pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")
+def test_a_log_program_ends_when_its_time_limit_cannot_start_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    start, starts = Timer.start, iter((True,))
+
+    def start_once(timer: Timer) -> None:
+        if not next(starts, False):
+            raise RuntimeError("can't start new thread")
+        start(timer)
+
+    monkeypatch.setattr(Timer, "start", start_once)
+    begun = monotonic()
+    with pytest.raises(NodeTimeoutError):
+        list(follow_within(("/bin/sh", "-c", "sleep 0.1; echo one; exec sleep 20"), 0.5))
+    assert monotonic() - begun < 10
+
+
 def test_a_log_program_that_ignores_the_request_to_end_is_killed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

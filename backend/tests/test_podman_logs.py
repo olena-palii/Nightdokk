@@ -11,7 +11,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from nightdokk.adapters.podman_commands import Errors, PodmanCommands, follow_within
+from nightdokk.adapters.podman_commands import Errors, PodmanCommands, Talk, follow_within
 from nightdokk.adapters.podman_live import LiveCommands, read_while_running
 from nightdokk.adapters.podman_logs import PodmanLogs
 from nightdokk.adapters.podman_running import RunningContainers
@@ -162,14 +162,21 @@ def test_a_log_is_given_up_once_podman_writes_nothing_more(tmp_path: Path) -> No
         list(follow_within(command, 0.3, errors))
 
 
-@pytest.mark.parametrize("kept_open", ["sleep 8 >/dev/null", "sleep 8 2>/dev/null"])
+_TALKS = "i=0; while [ $i -lt 80 ]; do echo x; sleep 0.1; i=$((i + 1)); done"
+
+
+@pytest.mark.parametrize(
+    "kept_open",
+    ["sleep 8 >/dev/null", "sleep 8 2>/dev/null", f"({_TALKS}) >&2", f"({_TALKS})"],
+    ids=["silent errors", "silent output", "errors", "output"],
+)
 def test_a_child_that_keeps_an_output_open_does_not_hold_up_the_limit(
     kept_open: str, tmp_path: Path
 ) -> None:
     command = ("/bin/sh", "-c", f"{kept_open} & echo done")
     begun = monotonic()
     with (tmp_path / "errors").open("w+b") as errors, pytest.raises(NodeTimeoutError):
-        list(follow_within(command, 0.3, errors))
+        list(follow_within(command, 0.3, errors, Talk(is_renewed_by_output=False)))
     assert monotonic() - begun < 5
 
 
