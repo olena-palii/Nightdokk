@@ -25,7 +25,7 @@ interface Request {
   checks: PullRequestReading['checks'];
   checked: string | null;
   logs: ReadonlyMap<string, string>;
-  has_conflict: boolean;
+  has_conflict: boolean | null;
   can_rerun: boolean;
   conversations: Conversation[];
 }
@@ -65,6 +65,7 @@ export class PretendGitHub {
 
   #report(request: Request, checks: NonNullable<PullRequestChange['checks']>): void {
     request.checked = this.#headOf(request);
+    request.has_conflict ??= false;
     request.checks = Object.entries(checks).map(([name, outcome]) => ({ name, outcome, url: addressOf(name), may_be_required: true }));
   }
 
@@ -127,7 +128,7 @@ export class PretendGitHub {
       checks: [],
       checked: null,
       logs: new Map(),
-      has_conflict: false,
+      has_conflict: null,
       can_rerun: true,
       conversations: [],
     };

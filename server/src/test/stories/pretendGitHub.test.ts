@@ -56,12 +56,17 @@ it('a copy has the main of GitHub, and not the unfinished work of the owner', as
 });
 
 it('a newer main is in the copy after it was refreshed', async () => {
-  const { executor, remoteGit, refresh, commit } = await onGitHub();
+  const { executor, remoteGit, refresh, commit, workspaces } = await onGitHub();
   const order = { project: ID, base: 'main', known: await commit('feat: one'), session: ID, name: 'newest' };
   executor.git.moveMainOn('feat: main moved on');
   expect(await remoteGit.writeNewestBase(order)).toBe(false);
   await refresh();
+  const other = { project: COPY, workspace: { kind: 'session', id: idOf(3) } as const, branch: 'other' };
+  await workspaces.clone({ ...other, worktree: null });
+  const { head } = await workspaces.addedByBranch(other);
+  executor.requests.takeSent();
   expect(await remoteGit.writeNewestBase(order)).toBe(true);
+  expect(executor.requests.takeSent()).toEqual([{ newest_base: { name: 'newest', commit: head } }]);
 });
 
 it('a push takes only work that has the commits of the branch', async () => {
@@ -76,6 +81,9 @@ it('a push takes only work that has the commits of the branch', async () => {
 
 it('the checks belong to the commit that was pushed when they were reported', async () => {
   const { executor, github, head, commit, push } = await withRequest();
+  expect(await github.read(PROJECT, 7)).toMatchObject({ has_conflict: null });
+  executor.github.change({ pull_request: 7, checks: { tests: 'pending' } });
+  expect(await github.read(PROJECT, 7)).toMatchObject({ has_conflict: false });
   executor.github.change({ pull_request: 7, checks: { tests: 'failed' }, logs: { tests: 'it broke' }, has_conflict: true });
   const reading = await github.read(PROJECT, 7);
   expect(reading).toMatchObject({ state: 'open', head, has_conflict: true, title: 'feat: one', merged_as: null });

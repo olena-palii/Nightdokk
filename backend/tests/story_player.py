@@ -288,6 +288,7 @@ class _Player:
     def end(self) -> None:
         if self._open or self._world.requests.held or self._world.requests.troubles:
             raise ValueError("A call, a held request or a trouble is left at the end")
+        self._world.github.require_untouched_owner()
 
 
 def lines_of_agents(story: Story) -> set[str]:

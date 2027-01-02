@@ -60,6 +60,25 @@
   "requests": []
  },
  {
+  "step": {"pass_seconds": 360},
+  "answers": [],
+  "requests": [
+   {"rerun": "<commit 1>"}
+  ]
+ },
+ {
+  "step": {"pass_seconds": 360},
+  "answers": [],
+  "requests": []
+ },
+ {
+  "step": {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+  "answers": [
+   {"body": {"approval": null, "created_at": "<time +0s>", "current_step_id": "implement", "finished_at": null, "id": "<id 1>", "kind": "workflow", "node_id": "<id 2>", "project_id": "<id 3>", "pull_request": {"commit": "<commit 1>", "judgement": {"checks": ["tests"], "conflict": false, "passed": 0, "total": 1, "verdict": "broken"}, "merge": null, "message": null, "number": 7, "problem": null, "question": null, "read_at": "<time +700s>", "state": "open", "url": "https://github.com/someone/project/pull/7"}, "question": null, "reason": null, "session_ids": ["<id 4>"], "skipped_stages": ["agent_review"], "stage": "review", "started_at": "<time +20s>", "state": "waiting_input", "steps": [{"models": [], "session_id": "<id 4>", "usage": {"cache_read_tokens": 0, "cache_write_tokens": 0, "input_tokens": 2, "output_tokens": 1}}], "tags": [], "title": "Add a button", "updated_at": "<time +70s>", "usage": {"cache_read_tokens": 0, "cache_write_tokens": 0, "input_tokens": 2, "output_tokens": 1}}, "call": "GET /api/runs/{run.id}", "status": 200}
+  ],
+  "requests": []
+ },
+ {
   "step": {"call": "POST /api/runs/{run.id}/merge", "body": {"commit": "{shown.pull_request.commit}"}},
   "answers": [
    {"body": {"commit": "<commit 1>"}, "call": "POST /api/runs/{run.id}/merge", "status": 200}
@@ -74,7 +93,7 @@
  {
   "step": {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
   "answers": [
-   {"body": {"approval": null, "created_at": "<time +0s>", "current_step_id": "implement", "finished_at": null, "id": "<id 1>", "kind": "workflow", "node_id": "<id 2>", "project_id": "<id 3>", "pull_request": {"commit": "<commit 1>", "judgement": {"checks": [], "conflict": false, "passed": 0, "total": 0, "verdict": "waiting"}, "merge": null, "message": null, "number": 7, "problem": null, "question": null, "read_at": null, "state": "open", "url": "https://github.com/someone/project/pull/7"}, "question": null, "reason": null, "session_ids": ["<id 4>"], "skipped_stages": ["agent_review"], "stage": "review", "started_at": "<time +20s>", "state": "waiting_input", "steps": [{"models": [], "session_id": "<id 4>", "usage": {"cache_read_tokens": 0, "cache_write_tokens": 0, "input_tokens": 2, "output_tokens": 1}}], "tags": [], "title": "Add a button", "updated_at": "<time +70s>", "usage": {"cache_read_tokens": 0, "cache_write_tokens": 0, "input_tokens": 2, "output_tokens": 1}}, "call": "GET /api/runs/{run.id}", "status": 200}
+   {"body": {"approval": null, "created_at": "<time +0s>", "current_step_id": "implement", "finished_at": null, "id": "<id 1>", "kind": "workflow", "node_id": "<id 2>", "project_id": "<id 3>", "pull_request": {"commit": "<commit 1>", "judgement": {"checks": ["tests"], "conflict": false, "passed": 0, "total": 1, "verdict": "broken"}, "merge": {"message": "Its checks give no answer. Check again, or continue without them", "state": "refused"}, "message": null, "number": 7, "problem": null, "question": null, "read_at": "<time +810s>", "state": "open", "url": "https://github.com/someone/project/pull/7"}, "question": null, "reason": null, "session_ids": ["<id 4>"], "skipped_stages": ["agent_review"], "stage": "review", "started_at": "<time +20s>", "state": "waiting_input", "steps": [{"models": [], "session_id": "<id 4>", "usage": {"cache_read_tokens": 0, "cache_write_tokens": 0, "input_tokens": 2, "output_tokens": 1}}], "tags": [], "title": "Add a button", "updated_at": "<time +70s>", "usage": {"cache_read_tokens": 0, "cache_write_tokens": 0, "input_tokens": 2, "output_tokens": 1}}, "call": "GET /api/runs/{run.id}", "status": 200}
   ],
   "requests": []
  },
@@ -86,14 +105,12 @@
  {
   "step": {"pass_seconds": 370},
   "answers": [],
-  "requests": [
-   {"rerun": "<commit 1>"}
-  ]
+  "requests": []
  },
  {
   "step": {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
   "answers": [
-   {"body": {"approval": null, "created_at": "<time +0s>", "current_step_id": "implement", "finished_at": null, "id": "<id 1>", "kind": "workflow", "node_id": "<id 2>", "project_id": "<id 3>", "pull_request": {"commit": "<commit 1>", "judgement": {"checks": [], "conflict": false, "passed": 1, "total": 1, "verdict": "passed"}, "merge": null, "message": null, "number": 7, "problem": null, "question": null, "read_at": "<time +430s>", "state": "open", "url": "https://github.com/someone/project/pull/7"}, "question": null, "reason": null, "session_ids": ["<id 4>"], "skipped_stages": ["agent_review"], "stage": "review", "started_at": "<time +20s>", "state": "waiting_input", "steps": [{"models": [], "session_id": "<id 4>", "usage": {"cache_read_tokens": 0, "cache_write_tokens": 0, "input_tokens": 2, "output_tokens": 1}}], "tags": [], "title": "Add a button", "updated_at": "<time +70s>", "usage": {"cache_read_tokens": 0, "cache_write_tokens": 0, "input_tokens": 2, "output_tokens": 1}}, "call": "GET /api/runs/{run.id}", "status": 200}
+   {"body": {"approval": null, "created_at": "<time +0s>", "current_step_id": "implement", "finished_at": null, "id": "<id 1>", "kind": "workflow", "node_id": "<id 2>", "project_id": "<id 3>", "pull_request": {"commit": "<commit 1>", "judgement": {"checks": [], "conflict": false, "passed": 1, "total": 1, "verdict": "passed"}, "merge": null, "message": null, "number": 7, "problem": null, "question": null, "read_at": "<time +1110s>", "state": "open", "url": "https://github.com/someone/project/pull/7"}, "question": null, "reason": null, "session_ids": ["<id 4>"], "skipped_stages": ["agent_review"], "stage": "review", "started_at": "<time +20s>", "state": "waiting_input", "steps": [{"models": [], "session_id": "<id 4>", "usage": {"cache_read_tokens": 0, "cache_write_tokens": 0, "input_tokens": 2, "output_tokens": 1}}], "tags": [], "title": "Add a button", "updated_at": "<time +70s>", "usage": {"cache_read_tokens": 0, "cache_write_tokens": 0, "input_tokens": 2, "output_tokens": 1}}, "call": "GET /api/runs/{run.id}", "status": 200}
   ],
   "requests": []
  }

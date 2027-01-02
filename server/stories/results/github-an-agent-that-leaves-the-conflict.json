@@ -90,6 +90,13 @@
   ]
  },
  {
+  "step": {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+  "answers": [
+   {"body": {"approval": null, "created_at": "<time +0s>", "current_step_id": "implement", "finished_at": null, "id": "<id 1>", "kind": "workflow", "node_id": "<id 2>", "project_id": "<id 3>", "pull_request": {"commit": "<commit 1>", "judgement": {"checks": [], "conflict": true, "passed": 1, "total": 1, "verdict": "conflict"}, "merge": null, "message": null, "number": 7, "problem": null, "question": null, "read_at": "<time +390s>", "state": "open", "url": "https://github.com/someone/project/pull/7"}, "question": null, "reason": null, "session_ids": ["<id 4>"], "skipped_stages": [], "stage": "work", "started_at": "<time +20s>", "state": "running", "steps": [{"models": [], "session_id": "<id 4>", "usage": {"cache_read_tokens": 0, "cache_write_tokens": 0, "input_tokens": 2, "output_tokens": 1}}], "tags": [], "title": "Add a button", "updated_at": "<time +400s>", "usage": {"cache_read_tokens": 0, "cache_write_tokens": 0, "input_tokens": 2, "output_tokens": 1}}, "call": "GET /api/runs/{run.id}", "status": 200}
+  ],
+  "requests": []
+ },
+ {
   "step": {"container": 2, "says": ["id", "done"], "exits": 0},
   "answers": [],
   "requests": [

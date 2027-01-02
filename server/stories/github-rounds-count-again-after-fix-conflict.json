@@ -14,6 +14,7 @@
     {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
     {"call": "POST /api/runs/{run.id}/conflict/fix", "body": {"commit": "{shown.pull_request.commit}"}},
     {"pass_seconds": 20},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
     {"container": 2, "commits": "fix: more", "says": ["id", "done"], "exits": 0},
     {"pull_request": 7, "has_conflict": false},
     {"pass_seconds": 20},
@@ -54,6 +55,7 @@
     {"pass_seconds": 20},
     {"pull_request": 7, "checks": {"tests": "passed"}},
     {"pass_seconds": 70},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
     {"pull_request": 7, "checks": {"tests": "failed"}},
     {"pass_seconds": 310},
     {"call": "GET /api/runs/{run.id}", "save_as": "shown"}

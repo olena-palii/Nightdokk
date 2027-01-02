@@ -6,6 +6,7 @@
     {"pass_seconds": 20},
     {"container": 1, "commits": "feat: one", "says": ["id", "done"], "exits": 0},
     {"pass_seconds": 20},
+    {"pull_request": 7, "has_conflict": false},
     {"pass_seconds": 960},
     {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
     {"call": "POST /api/runs/{run.id}/checks/skip", "body": {"commit": "{shown.pull_request.commit}"}},

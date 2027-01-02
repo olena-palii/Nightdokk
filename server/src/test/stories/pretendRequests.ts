@@ -70,8 +70,12 @@ export class PretendRequests {
     });
   }
 
+  writeDown(name: string, about: unknown): void {
+    this.#sent.push({ [name]: about });
+  }
+
   async #arrive(name: RequestName, about: unknown): Promise<void> {
-    if (about !== null) this.#sent.push({ [name]: about });
+    if (about !== null) this.writeDown(name, about);
     await this.#held.get(name)?.promise;
   }
 

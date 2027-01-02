@@ -53,7 +53,7 @@ class StoryRequest:
     checks: dict[str, CheckOutcome] = field(default_factory=dict[str, CheckOutcome])
     checked: str | None = None
     logs: dict[str, str] = field(default_factory=dict[str, str])
-    has_conflict: bool = False
+    has_conflict: bool | None = None
     can_rerun: bool = True
     conversations: list[Conversation] = field(default_factory=list[Conversation])
 
@@ -76,6 +76,7 @@ class StoryGitHub:
         self._tips: dict[str, str] = {}
         self._said = 0
         self._is_origin = False
+        self._owners_refs: str | None = None
         self._now = now
 
     def remotes(self) -> Remotes:
@@ -89,6 +90,11 @@ class StoryGitHub:
         if is_github and not self._bare.exists():
             _git(self._home, "clone", "--quiet", "--bare", str(self._home), str(self._bare))
             _git(self._home, "commit", "--allow-empty", "-m", "Unfinished work of the owner")
+            self._owners_refs = _git(self._home, "for-each-ref")
+
+    def require_untouched_owner(self) -> None:
+        if self._owners_refs not in (None, _git(self._home, "for-each-ref")):
+            raise ValueError("The repository of the owner changed")
 
     def move_main_on(self, subject: str) -> None:
         commit = _git(self._bare, "commit-tree", "-p", "main", "-m", subject, "main^{tree}")
@@ -106,6 +112,7 @@ class StoryGitHub:
     def report_checks(self, number: int, checks: dict[str, CheckOutcome]) -> None:
         request = self.request(number)
         request.checks, request.checked = checks, self._tip(request.new.branch)
+        request.has_conflict = bool(request.has_conflict)
 
     def comment(self, number: int, body: str, thread: str | None, **how: bool) -> None:
         author = "owner" if how.get("may_change", True) else "stranger"
@@ -146,7 +153,11 @@ class StoryGitHub:
             self._copies.refresh(replace(copy, url=str(self._bare)), is_stopped)
 
     def newest_base(self, copy: BaseCopy, target: Path) -> bool:
-        return self._copies.newest_base(copy, target)
+        is_new = self._copies.newest_base(copy, target)
+        if is_new:
+            commit = _git(self._bare, "bundle", "list-heads", str(target)).split()[0]
+            self._requests.sent.append({"newest_base": {"name": target.name, "commit": commit}})
+        return is_new
 
     def push(self, push: BranchPush, is_stopped: IsStopped) -> bool:
         about = {"url": push.url, "branch": push.branch, "commit": push.commit}

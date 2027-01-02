@@ -38,6 +38,11 @@
   ]
  },
  {
+  "step": {"pull_request": 7, "has_conflict": false},
+  "answers": [],
+  "requests": []
+ },
+ {
   "step": {"pass_seconds": 960},
   "answers": [],
   "requests": []
