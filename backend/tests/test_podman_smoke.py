@@ -3,18 +3,20 @@ import shutil
 import subprocess
 from collections.abc import Generator
 from pathlib import Path
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 import pytest
 
+from executor_process import running_executor
 from nightdokk.adapters.podman import SESSION_LABEL, LocalPodmanNode, PodmanLimits
-from nightdokk.adapters.podman_commands import PodmanCommands
+from nightdokk.adapters.podman_commands import OnStop, PodmanCommands
 from nightdokk.adapters.providers.antigravity import AntigravityProvider
 from nightdokk.adapters.providers.claude import ClaudeProvider
 from nightdokk.adapters.providers.codex import CodexProvider
 from nightdokk.core.egress import EgressPolicy
 from nightdokk.core.ports import ContainerSpec, NodeTimeoutError
 from nightdokk.core.provider_limits import LimitRequest
+from nightdokk.executor.errors import NoSuchContainerError
 
 IMAGE = os.environ.get("NIGHTDOKK_SMOKE_IMAGE", "")
 PODMAN = shutil.which("podman")
@@ -222,9 +224,9 @@ def test_a_signed_out_provider_says_it_has_no_limits_and_leaves_nothing_behind(
         return replaced
 
     def converse(
-        arguments: tuple[str, ...], typed: tuple[str, ...], seconds: float
+        arguments: tuple[str, ...], typed: tuple[str, ...], seconds: float, on_stop: OnStop
     ) -> Generator[str]:
-        return PodmanCommands().converse(with_throwaway(arguments), typed, seconds)
+        return PodmanCommands().converse(with_throwaway(arguments), typed, seconds, on_stop)
 
     node = LocalPodmanNode(Path(PODMAN), instance, commands=PodmanCommands(converse=converse))
     request = LimitRequest(name, IMAGE, provider.api_hosts, provider.limit_question())
@@ -236,3 +238,49 @@ def test_a_signed_out_provider_says_it_has_no_limits_and_leaves_nothing_behind(
     leftovers = _podman(PODMAN, "ps", "--all", "--quiet", "--filter", mine)
     networks = _podman(PODMAN, "network", "ls", "--quiet", "--filter", mine)
     assert (leftovers, networks) == ("", "")
+
+
+def test_the_executor_starts_only_a_container_it_was_told_to_start(tmp_path: Path) -> None:
+    assert PODMAN is not None
+    owner, attempt = {"kind": "session", "id": str(uuid4())}, str(uuid4())
+    data = tmp_path / "data"
+    for folder in (data / "sessions" / owner["id"] / "workspace", data / "artifacts" / owner["id"]):
+        folder.mkdir(parents=True)
+    with running_executor(data) as executor:
+
+        def state(container: str) -> tuple[str, bool, bool, int | None]:
+            found = executor.ask("container.inspect", container=container)[0]
+            (listed,) = executor.ask("container.list")[0]["containers"]
+            assert listed["id"] == container
+            assert listed["started"] == found["started"]
+            return found["attempt"], found["started"], found["running"], found["exit_code"]
+
+        container = executor.ask(
+            "container.create",
+            attempt=attempt,
+            owner=owner,
+            workspace=owner,
+            image=IMAGE,
+            command=["/bin/sh", "-c", "echo made > /workspace/result; exit 3"],
+            provider=None,
+            hosts=[],
+            needs_graphics=False,
+        )[0]["container"]
+        try:
+            assert state(container)[:3] == (attempt, False, False)
+            executor.ask("network.remove_abandoned")
+            executor.ask("container.start", container=container)
+            assert _podman(PODMAN, "wait", container).strip() == "3"
+            assert state(container) == (attempt, True, False, 3)
+            result = data / "sessions" / owner["id"] / "workspace" / "result"
+            assert result.read_text(encoding="utf-8") == "made\n"
+        finally:
+            executor.ask("container.discard", container=container)
+        assert executor.ask("container.list")[0]["containers"] == []
+        executor.ask("container.discard", container=container)
+        with pytest.raises(NoSuchContainerError):
+            executor.ask("container.start", container=container)
+    instance = uuid5(NAMESPACE_URL, data.resolve().as_uri())
+    label = f"label=nightdokk.instance_id={instance}"
+    assert _podman(PODMAN, "ps", "--all", "--quiet", "--filter", label) == ""
+    assert _podman(PODMAN, "network", "ls", "--quiet", "--filter", label) == ""

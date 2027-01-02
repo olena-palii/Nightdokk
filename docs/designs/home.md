@@ -75,7 +75,8 @@ Each project has one, with one conversation that never ends. You write anything,
 | What you say | What it does |
 | --- | --- |
 | Something small | Makes a task and starts it |
-| Something large | Makes a board with its own manager |
+| One story with a few tasks | Writes the design, puts the story on Small tasks and starts its runs |
+| Several stories | Makes a board with its own manager |
 | An idea | Saves it, and reminds you when it fits |
 | A question | Looks at the boards and answers |
 

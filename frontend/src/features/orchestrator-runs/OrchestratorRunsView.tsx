@@ -45,7 +45,7 @@ export function OrchestratorRunsView({ tab, onTabChange, opened, onStarted }: Or
   const countOn = tabCounts(answered ? runs : null, listedTab);
 
   return (
-    <section aria-label="Agents" className="flex h-full min-h-0 flex-col">
+    <section aria-label="Runs" className="flex h-full min-h-0 flex-col">
       <AgentsHeader onCreate={() => setCreating(true)} runOpen={runId !== null} query={query} onQuery={setQuery} />
       <ListSplit
         header={

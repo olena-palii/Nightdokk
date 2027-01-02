@@ -98,15 +98,15 @@ describe('token ceiling of a blind test', () => {
     );
   });
 
-  it('leaves orchestrator runs out of the ceiling and says so', () => {
+  it('leaves runs with a run profile out of the ceiling and says so', () => {
     expect(tokenCeilingText([agent(), orchestrator(profile('Standard'))], 3)).toBe(
-      'Agent runs can use at most 300k tokens. The 3 orchestrator runs come on top, within their profile limits.',
+      'Single agents can use at most 300k tokens. The 3 runs with a run profile come on top, within the limits of their profile.',
     );
   });
 
-  it('gives no number when every version is an orchestrator', () => {
+  it('gives no number when every version is a run', () => {
     expect(tokenCeilingText([orchestrator(profile('Standard')), orchestrator(profile('Low cost'))], 3)).toBe(
-      'No token ceiling for the whole test: orchestrator runs follow their profile limits.',
+      'No token ceiling for the whole test: runs with a run profile follow the limits of their profile.',
     );
   });
 });

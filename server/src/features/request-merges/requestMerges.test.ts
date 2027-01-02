@@ -36,7 +36,7 @@ class MergeWorld extends RequestWorld {
     return row === undefined ? [] : Object.values(row);
   }
 
-  comment(state: string): void {
+  commentThatIs(state: string): void {
     const comment = { run_id: this.run.id, comment_id: 'C1', url: 'https://x', text: 'Wait', settled: 1, state };
     this.database.run(sql`INSERT INTO run_comments ${inserted(comment)}`);
   }
@@ -122,8 +122,8 @@ describe('a merge that may not be sent', () => {
     ['a newer commit', (world: MergeWorld) => world.add(TWO)],
     ['a wish to check again', (world: MergeWorld) => world.set(sql`recheck = 'wanted'`)],
     ['an end that the checks noticed', (world: MergeWorld) => world.set(sql`state = 'closed'`)],
-    ['an open comment', (world: MergeWorld) => world.comment('open')],
-    ['a comment the agent was told', (world: MergeWorld) => world.comment('told')],
+    ['an open comment', (world: MergeWorld) => world.commentThatIs('open')],
+    ['a comment the agent was told', (world: MergeWorld) => world.commentThatIs('told')],
   ])('%s during the read wins', async (_, happens) => {
     const world = await readyWorld();
     world.approve();
@@ -166,7 +166,7 @@ describe('a merge that may not be sent', () => {
     world.approve();
     await world.look();
     world.github.works();
-    world.comment('open');
+    world.commentThatIs('open');
     await world.look(MINUTE);
     expect([world.github.merges, world.approval()]).toEqual([[], ['wanted', null, null]]);
     world.requests.stopMerge(world.run.id);

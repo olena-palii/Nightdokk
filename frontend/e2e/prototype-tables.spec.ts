@@ -4,13 +4,13 @@ import { laptop, phone, screens, tabletPortrait, wideScreens } from './screens';
 import { showLongSessionList } from './sessions-list';
 
 const ROUTES = [
-  '#/agents/orchestrators',
-  '#/agents/done',
+  '#/runs/orchestrators',
+  '#/runs/done',
   '#/sessions/active',
-  '#/agents/requests',
-  '#/agents/ready',
+  '#/runs/requests',
+  '#/runs/ready',
   '#/issues/issues',
-  '#/agents/orchestrators/run-110/overview',
+  '#/runs/orchestrators/run-110/overview',
 ];
 
 async function open(page: Page, hash: string) {
@@ -50,7 +50,7 @@ function tableProblems(table: Locator) {
 }
 
 async function selectedTabProblems(page: Page) {
-  const strip = page.getByRole('tablist', { name: /^(Agents|Sessions) view sections$/ });
+  const strip = page.getByRole('tablist', { name: /^(Runs|Sessions) view sections$/ });
   const box = await strip.boundingBox();
   const tab = await strip.getByRole('tab', { selected: true }).boundingBox();
   if (!box || !tab) return ['missing tab strip'];
@@ -60,7 +60,7 @@ async function selectedTabProblems(page: Page) {
 
 async function routeProblems(page: Page, hash: string, width: number) {
   await open(page, hash);
-  const agents = hash.startsWith('#/agents') || hash.startsWith('#/sessions');
+  const agents = hash.startsWith('#/runs') || hash.startsWith('#/sessions');
   const table = agents ? page.getByRole('tabpanel', { name: 'Run list' }).locator('table') : page.locator('table.issue-grid');
   if (hash.includes('/run-') && width < 700) return [];
   await expect(table).toBeVisible();
@@ -179,7 +179,7 @@ for (const { width, height } of wideScreens) {
       );
     };
     for (const [hash, parts] of [
-      ['#/agents/requests', '.run-row-title'],
+      ['#/runs/requests', '.run-row-title'],
       ['#/issues/issues', '.issue-title'],
     ] as const) {
       const before = await lines(page, hash, parts);
@@ -193,7 +193,7 @@ for (const { width, height } of wideScreens) {
 
 test('Done of one project keeps how each run ended readable on a tablet', async ({ page }) => {
   await page.setViewportSize(tabletPortrait);
-  await open(page, '#/agents/done');
+  await open(page, '#/runs/done');
   const ends = page.getByRole('tabpanel', { name: 'Run list' }).locator('td.run-row-cell-status > span');
   const narrowest = () => ends.evaluateAll((all) => Math.min(...all.map((end) => end.clientWidth)));
   const allProjects = await narrowest();

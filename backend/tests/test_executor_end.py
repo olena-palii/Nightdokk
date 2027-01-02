@@ -128,6 +128,21 @@ def test_an_executor_finishes_its_work_before_it_ends_and_before_the_next_one_be
         assert executor.process.returncode == 0
 
 
+def test_an_executor_that_waits_for_another_ends_with_its_server(
+    tmp_path: Path, slow_git: SlowGit
+) -> None:
+    old = _cloning(tmp_path, slow_git)
+    new = Started(tmp_path)
+    assert not new.says_something_within(1)
+
+    new.wait_for_everything_it_started()
+
+    assert new.process.returncode == 0
+    assert old.process.poll() is None
+    slow_git.let_go()
+    old.wait_for_everything_it_started()
+
+
 def test_an_executor_ends_a_git_that_does_not_finish(tmp_path: Path, slow_git: SlowGit) -> None:
     executor = _cloning(tmp_path, slow_git, "--finish-seconds", "0")
     executor.wait_for_everything_it_started()

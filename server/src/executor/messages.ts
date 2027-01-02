@@ -202,11 +202,18 @@ export interface components {
     HelloMessage: {
       hello: components['schemas']['Hello'];
     };
+    ImageAge: {
+      old: boolean;
+    };
     ImageAnswer: {
       found: boolean | null;
     };
     ImageName: {
       image: string;
+    };
+    ImageWithLabel: {
+      image: string;
+      label: string;
     };
     LimitsQuestion: {
       provider: string;
@@ -228,7 +235,6 @@ export interface components {
       is_last: boolean;
     };
     Load: {
-      ceiling: components['schemas']['Ceiling'];
       readings: components['schemas']['LoadReading'][];
     };
     LoadReading: {
@@ -298,6 +304,10 @@ export interface components {
         params: components['schemas']['ContainerId'];
         result: components['schemas']['NetworkReport'];
       };
+      'container.ceiling': {
+        params: components['schemas']['Nothing'];
+        result: components['schemas']['Ceiling'];
+      };
       'container.load': {
         params: components['schemas']['Nothing'];
         result: components['schemas']['Load'];
@@ -317,6 +327,10 @@ export interface components {
       'node.has_image': {
         params: components['schemas']['ImageName'];
         result: components['schemas']['ImageAnswer'];
+      };
+      'node.image_is_old': {
+        params: components['schemas']['ImageWithLabel'];
+        result: components['schemas']['ImageAge'];
       };
       'node.check_free_space': {
         params: components['schemas']['Nothing'];

@@ -9,13 +9,13 @@ const days = (page: Page) => page.getByRole('rowheader');
 for (const { width, height } of SIZES) {
   test(`only Done and Archived sessions are grouped by day at ${String(width)}x${String(height)}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    for (const list of ['agents/requests', 'agents/ready', 'agents/orchestrators', 'sessions/active']) {
+    for (const list of ['runs/requests', 'runs/ready', 'runs/orchestrators', 'sessions/active']) {
       await page.goto(`/prototype.html#/${list}`);
       await showLongSessionList(page, list);
       await expect(page.getByRole('table')).toBeVisible();
       await expect(days(page)).toHaveCount(0);
     }
-    for (const list of ['agents/done', 'sessions/archived']) {
+    for (const list of ['runs/done', 'sessions/archived']) {
       await page.goto(`/prototype.html#/${list}`);
       await showLongSessionList(page, list);
       await expect(days(page).first()).toContainText('Today');
@@ -47,7 +47,7 @@ async function cellBoxes(page: Page) {
 }
 
 for (const { width, height } of [monitor, laptop, tabletLandscape]) {
-  for (const list of ['agents/requests', 'agents/done', 'sessions/active']) {
+  for (const list of ['runs/requests', 'runs/done', 'sessions/active']) {
     test(`opening a run in ${list} moves nothing in the list at ${String(width)}x${String(height)}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await page.goto(`/prototype.html#/${list}`);
@@ -65,7 +65,7 @@ for (const { width, height } of [monitor, laptop, tabletLandscape]) {
 
 test('a run on a phone starts with its number, then the title, the reason, and the stage with the cost', async ({ page }) => {
   await page.setViewportSize(phone);
-  await page.goto('/prototype.html#/agents/requests');
+  await page.goto('/prototype.html#/runs/requests');
   const row = page.getByRole('tabpanel', { name: 'Run list' }).locator('tbody tr').filter({ hasText: 'run-110' });
   const middle = async (locator: ReturnType<typeof row.getByText>) => {
     const box = await locator.boundingBox();
@@ -94,14 +94,14 @@ test('a run on a phone starts with its number, then the title, the reason, and t
 
 test('the day rows take no width from the run titles beside an open run', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/agents/done/run-111/overview');
+  await page.goto('/prototype.html#/runs/done/run-111/overview');
   await expect(days(page).first()).toBeVisible();
   const withDays = await columnWidths(page);
   await page.addStyleTag({ content: '.run-day { display: none !important }' });
   expect(await columnWidths(page)).toEqual(withDays);
 });
 
-for (const list of ['agents/requests', 'sessions/active'] as const) {
+for (const list of ['runs/requests', 'sessions/active'] as const) {
   test(`no row of ${list} changes height when another run is opened`, async ({ page }) => {
     await page.setViewportSize(laptop);
     await page.goto(`/prototype.html#/${list}`);

@@ -67,7 +67,7 @@ export const galleryGroups: GalleryGroup[] = [
       { id: 'features/timeline', label: 'Run Timeline', component: TimelineGalleryPage },
       { id: 'features/run-detail', label: 'Run Detail', component: RunDetailGalleryPage },
       { id: 'features/full-page-review', label: 'Full-Page Review', component: FullPageReviewGalleryPage },
-      { id: 'features/agents', label: 'Agents', component: AgentsGalleryPage, hasOwnHeader: true },
+      { id: 'features/agents', label: 'Runs', component: AgentsGalleryPage, hasOwnHeader: true },
       { id: 'features/agent-states', label: 'Agent States', component: AgentStatesGalleryPage, hasOwnHeader: true },
       { id: 'features/agents-skills', label: 'Agents & Skills', component: AgentsSkillsGalleryPage, hasOwnHeader: true },
       { id: 'features/agent-detail', label: 'Agent Detail', component: AgentDetailGalleryPage, hasOwnHeader: true },

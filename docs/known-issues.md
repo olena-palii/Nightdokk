@@ -80,7 +80,7 @@ Last checked against the code: 2026-12-22.
 | The chat input measures its text in JavaScript to grow. CSS `field-sizing: content` replaces it once Safari and Firefox support it. | `ui/AutoGrowTextArea.tsx` | – |
 | `domain/` imports nothing, so it repeats values of `ui/`, `styles/` and the API; a typecheck test keeps the copies in step. | `domain/boundaries.test.ts` | – |
 | If switching on backups fails, the page cannot read the setting right after that, and you then switch backups on in another tab, the first tab keeps the old error until you use its switch or open Settings again. | `features/settings/GeneralSettings.tsx` | – |
-| The Agents page asks for the newest 500 workflow runs only (`GET /api/runs?kind=workflow&limit=500`), so an older run that waits for you is missing once more than 500 newer ones exist. | `frontend/src/api/client.ts` | – |
+| The Runs page asks for the newest 500 workflow runs only (`GET /api/runs?kind=workflow&limit=500`), so an older run that waits for you is missing once more than 500 newer ones exist. | `frontend/src/api/client.ts` | – |
 
 ## Tests and checks
 

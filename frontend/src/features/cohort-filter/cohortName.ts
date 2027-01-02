@@ -4,7 +4,7 @@ import { modelName, runModels } from '@/domain/types';
 import type { CohortFilter } from './cohortTypes';
 
 const PROVIDERS = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' } as const;
-const KINDS = { orchestrator: 'Orchestrators', job: 'Jobs' } as const;
+const KINDS = { orchestrator: 'Runs', job: 'Jobs' } as const;
 
 function cohortName(filter: CohortFilter): string {
   const parts = [

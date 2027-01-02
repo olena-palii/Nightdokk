@@ -77,7 +77,7 @@ function BlindTestCard({ test, onOpen }: { test: BlindTest; onOpen: () => void }
 }
 
 const STEPS = [
-  { title: 'Set up', text: 'Give one task to two to four versions: models, agents or orchestrator profiles.' },
+  { title: 'Set up', text: 'Give one task to two to four versions: models, agents or run profiles.' },
   { title: 'Judge blind', text: 'Each round shows the results as A to D in shuffled order. You pick the one you would merge.' },
   { title: 'See who won', text: 'The names come back with the score, how sure it is, and what each version cost.' },
 ];

@@ -1,6 +1,7 @@
 import os
 import subprocess
 from collections.abc import Iterator
+from contextlib import ExitStack
 from pathlib import Path
 from uuid import uuid4
 
@@ -10,6 +11,8 @@ from hypothesis import settings
 from demo.fakes import FakeClock, FakeConnections, FakeExecutionNode, FakeProvider
 from executor_process import VcsThroughExecutor, running_executor
 from leftovers import watched
+from nightdokk.adapters.podman import LocalPodmanNode, PodmanLimits
+from nightdokk.adapters.podman_commands import PodmanCommands
 from nightdokk.adapters.session_files import LocalSessionFiles
 from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository
 from nightdokk.adapters.sqlite.database import Database
@@ -19,6 +22,7 @@ from nightdokk.app.session_host import SessionHost, SessionStorage
 from nightdokk.app.sessions import SessionService
 from nightdokk.core.models import Session
 from nightdokk.core.ports import VcsPort
+from podman_program import INSTANCE, NO_DISK_GUARD, NodeOf, PodmanNode, node_through_executor
 from support import GIT, Jobs, Lifecycle, create_session, session_repositories
 
 PROPERTY_PROFILES = {"quick": (10, 10), "normal": (100, 50), "deep": (5000, 100)}
@@ -43,6 +47,22 @@ def vcs(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[VcsPort]:
         return
     with running_executor(tmp_path / "data") as executor:
         yield VcsThroughExecutor(executor)
+
+
+@pytest.fixture(params=["direct", "through the executor"])
+def node_of(
+    request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory
+) -> Iterator[NodeOf]:
+    with ExitStack() as running:
+
+        def start(commands: PodmanCommands, limits: PodmanLimits = NO_DISK_GUARD) -> PodmanNode:
+            if request.param == "direct":
+                podman = Path("/configured/podman")
+                return LocalPodmanNode(podman, INSTANCE, limits=limits, commands=commands)
+            data = tmp_path_factory.mktemp("data")
+            return running.enter_context(node_through_executor(commands, data, limits))
+
+        yield start
 
 
 @pytest.fixture

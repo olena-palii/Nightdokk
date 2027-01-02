@@ -17,7 +17,7 @@ function VariantConfigReveal({ variant, option }: { variant: BlindVariantConfig;
   if (variant.kind === 'orchestrator') {
     return (
       <Panel padding="sm" className="space-y-2 bg-surface-muted">
-        <span className="text-style-overline">Orchestrator · {variant.label}</span>
+        <span className="text-style-overline">Run · {variant.label}</span>
         <ProfileSummary profile={variant.profile} showManager versions={option.modelVersions} />
         <p className="text-style-caption">
           {formatTokens(option.tokens)} tokens · {formatElapsed(option.elapsedSec)}
