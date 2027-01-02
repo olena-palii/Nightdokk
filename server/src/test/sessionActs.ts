@@ -1,6 +1,7 @@
 import { expect } from 'vitest';
 import { ExpectedError } from '../core/errors.ts';
 import { isClosing, type Session } from '../core/session.ts';
+import { later } from '../core/time.ts';
 import { type Budget, everyOrder, type Play } from './orders.ts';
 import { type SessionWorld, type Situation, worldsOf } from './sessionWorld.ts';
 import { stoppedBy, whileRunning } from '../app/stops.ts';
@@ -16,22 +17,14 @@ const launch: Act = async (world) => {
   }
 };
 
-const cleanUp: Act = (world) =>
-  world.stops.changeContainers(world.session.id, async (session) => {
-    const needed = session.state === 'running' ? session.container_id : null;
-    const left = await world.containers.ofSession(session);
-    if (left.some(({ id }) => id !== needed)) await stopOthers(world, session, needed);
-  });
+const cleanUp: Act = (world) => world.cleanup.stopUnneeded(world.session.node_id);
 
-async function stopOthers(world: SessionWorld, session: Session, needed: string | null): Promise<void> {
-  if (needed === null) return world.containers.stopAll(session);
-  const { containers } = world.podman.executors().of(session.node_id);
-  for (const { id, running, started } of await world.containers.ofSession(session)) {
-    if (id === needed) continue;
-    if (!started) await containers.discard(id);
-    else if (running) await world.containers.stop(session, id);
-  }
-}
+const cleanUpOne: Act = (world) =>
+  world.stops
+    .changeContainers(world.session.id, (session) => world.containers.stopUnneeded(session))
+    .catch((error: unknown) => {
+      if (!(error instanceof AggregateError)) throw error;
+    });
 
 const ACTS = {
   cancel: (world) => world.cancel(),
@@ -47,6 +40,7 @@ const ACTS = {
     ),
   'next try': (world) => world.stops.carryOut(world.session.id),
   cleanup: cleanUp,
+  'cleanup of the session': cleanUpOne,
   launch,
   'another launch': launch,
 } as const satisfies Record<string, Act>;
@@ -138,6 +132,7 @@ async function tell(play: Play, world: SessionWorld, names: readonly ActName[], 
   await play.run(actions, { check: () => rules.atEveryStep(), restart });
   await world.stops.carryOut(world.session.id);
   rules.beforeTheCleanup(names, play.trace);
+  world.now = later(world.now, 600_000);
   await cleanUp(world);
   rules.atEveryStep();
   rules.inTheEnd(

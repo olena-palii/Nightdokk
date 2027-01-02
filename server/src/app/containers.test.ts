@@ -68,3 +68,21 @@ it('a mistake in our own code is not asked again', async () => {
   await expect(world.containers.stopAll(world.session)).rejects.toThrow(TypeError);
   expect(world.podman.calls).toEqual(['list']);
 });
+
+it.each([
+  ['an agent runs', { running: true, started: true }, true],
+  ['the container has ended', { started: true }, false],
+])('whether an agent may still run when %s', async (_, fields, expected) => {
+  const world = aWorld('waiting_input');
+  world.podman.add(world.session.id, fields);
+  world.podman.add(idOf(900), { running: true, started: true });
+  expect(await world.containers.mayStillRun(world.session)).toBe(expected);
+});
+
+it('an agent may still run while Podman does not answer, but a refusal says nothing', async () => {
+  const world = aWorld('waiting_input');
+  answers(world, 'list', ['cut off']);
+  expect(await world.containers.mayStillRun(world.session)).toBe(true);
+  answers(world, 'list', ['refused']);
+  await expect(world.containers.mayStillRun(world.session)).rejects.toThrow('list failed');
+});

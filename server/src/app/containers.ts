@@ -45,6 +45,30 @@ export class SessionContainers {
     }
   }
 
+  async mayStillRun(session: SessionOnNode): Promise<boolean> {
+    try {
+      return (await this.ofSession(session)).some(({ running }) => running);
+    } catch (error) {
+      if (error instanceof NodeUnavailableError) return true;
+      if (!isRefusal(error) || (await this.#parts.executors.of(session.node_id).node.isAvailable())) throw error;
+      return true;
+    }
+  }
+
+  async stopUnneeded(session: Session): Promise<void> {
+    const needed = session.state === 'running' ? session.container_id : null;
+    const failures: unknown[] = [];
+    for (const container of await this.ofSession(session)) {
+      if (container.id === needed) continue;
+      try {
+        await this.#stopOnce(session, container);
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    if (failures.length > 0) throw new AggregateError(failures, 'Not every container stopped');
+  }
+
   async stop(session: SessionOnNode, containerId: string): Promise<void> {
     await this.#askTwice(session, ({ containers }) => containers.stop(containerId));
     await this.closeNetwork(session, containerId);
@@ -58,6 +82,13 @@ export class SessionContainers {
       return false;
     }
     return true;
+  }
+
+  async #stopOnce(session: SessionOnNode, { id, started, running, network_open }: ContainerInfo): Promise<void> {
+    const { containers } = this.#parts.executors.of(session.node_id);
+    if (!started) return containers.discard(id);
+    if (running) await containers.stop(id);
+    if (running || network_open) await this.#reportNetwork(session, id);
   }
 
   #discard(session: SessionOnNode, containerId: string): Promise<void> {

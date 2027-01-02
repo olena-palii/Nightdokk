@@ -30,6 +30,7 @@ import { withExpectedErrors } from './logFiles.ts';
 import type { NodeStates } from './nodes.ts';
 import type { ProjectPlaceOf } from './sessions.ts';
 import type { SessionStops } from './sessionStops.ts';
+import type { Still } from './stops.ts';
 
 const SHOWN_FINDINGS = 20;
 const LONGEST_PIECE_MS = 20;
@@ -47,6 +48,10 @@ export interface FetchParts {
   readonly environment: Parameters<typeof listPath>[0];
   readonly clock: ClockPort;
   readonly log: Log;
+}
+
+class WorksAgainError extends ExpectedError {
+  override readonly name = 'WorksAgainError';
 }
 
 interface Checked {
@@ -75,6 +80,11 @@ async function secretsIn(order: WorkspaceBranch, { secrets }: Executor): Promise
 }
 
 const isOver = ({ state, archived_at }: Session): boolean => TERMINAL_STATES.has(state) || archived_at !== null;
+
+const stillAs =
+  ({ container_id }: Session): Still =>
+  (session) =>
+    session.container_id === container_id;
 
 export class BranchFetches {
   readonly #parts: FetchParts;
@@ -113,14 +123,18 @@ export class BranchFetches {
     this.#waitForNode.delete(session.node_id);
     this.#waitForSearch.delete(session.node_id);
     this.#stopFailed.delete(session.id);
-    sessions.transaction(() => sessions.updateSession(changeSession(sessions.getSession(session.id), { branch_fetch })));
-    return branch_fetch;
+    return sessions.transaction(() => {
+      const current = sessions.getSession(session.id);
+      if (!stillAs(session)(current)) return null;
+      sessions.updateSession(changeSession(current, { branch_fetch }));
+      return branch_fetch;
+    });
   }
 
   async #failureOf(session: Session, error: unknown): Promise<BranchFetch | null> {
     const { log, executors, clock } = this.#parts;
     if (!(error instanceof ExpectedError)) throw error;
-    if (error instanceof SessionIsClosingError) return null;
+    if (error instanceof SessionIsClosingError || error instanceof WorksAgainError) return null;
     if (error instanceof SearchNotReadyError) return this.#waitsForSearch(session);
     if (error instanceof BranchMovedError) {
       log.warning(`The branch fetch of session ${session.id} starts again: ${error.message}`);
@@ -159,15 +173,16 @@ export class BranchFetches {
     return create(BranchFetchDone, { kind: changed ? 'fetched' : 'up_to_date', at: clock.now(), head });
   }
 
-  async #stopSoNoCommitFollows({ id }: Session, { node }: Executor): Promise<void> {
+  async #stopSoNoCommitFollows(session: Session, { node }: Executor): Promise<void> {
+    const { id } = session;
     const requireNode = async (): Promise<void> => {
       if (!(await node.isAvailable())) throw new NodeUnavailableError();
     };
     await requireNode();
     try {
-      await this.#parts.stops.stopContainers(id);
+      if (!(await this.#parts.stops.stopContainers(id, stillAs(session)))) throw new WorksAgainError('The session works again');
     } catch (error) {
-      if (!(error instanceof ExpectedError) || error instanceof SessionIsClosingError) throw error;
+      if (!(error instanceof ExpectedError) || error instanceof SessionIsClosingError || error instanceof WorksAgainError) throw error;
       await requireNode();
       if (this.#stopFailed.has(id)) throw new ContainerNotStoppedError(error);
       this.#stopFailed.add(id);
