@@ -31,9 +31,17 @@ class Cancel(Enum):
     DONE = auto()
 
 
+class Door(Enum):
+    SHUT = auto()
+    BUILDING_PAGES = auto()
+    OPENING = auto()
+    OPEN = auto()
+
+
 class Phase(Enum):
     SERVING = auto()
     ENDING_REQUESTS = auto()
+    ENDING_REMOTE_ACCESS = auto()
     ENDING_JOBS = auto()
     ENDING_STARTS = auto()
     CLOSING_DATABASE = auto()
@@ -58,6 +66,10 @@ class Protection(Enum):
     EXECUTOR_LOCK = auto()
     STOP_BEATS_RESTART = auto()
     STOP_DURING_THE_START = auto()
+    CLOSE_THE_DOOR = auto()
+    WAIT_FOR_THE_OPENING = auto()
+    DOOR_STAYS_SHUT = auto()
+    STOP_ENDS_THE_BUILD = auto()
 
 
 @dataclass(frozen=True)
@@ -69,7 +81,9 @@ class State:
     start: Work = Work.NONE
     job: Work = Work.NONE
     look: Work = Work.NONE
+    device: Work = Work.NONE
     cancel: Cancel = Cancel.NONE
+    door: Door = Door.SHUT
     compressing: bool = False
     reader: Reader = Reader.READS
     hangs: int = 1
@@ -83,10 +97,13 @@ class State:
     next_executor: bool = False
     late_start: bool = False
     asks_again: bool = False
+    build_left: bool = False
+    opened_without_database: bool = False
 
 
 _NEXT = {
-    Phase.ENDING_REQUESTS: Phase.ENDING_JOBS,
+    Phase.ENDING_REQUESTS: Phase.ENDING_REMOTE_ACCESS,
+    Phase.ENDING_REMOTE_ACCESS: Phase.ENDING_JOBS,
     Phase.ENDING_JOBS: Phase.ENDING_STARTS,
     Phase.ENDING_STARTS: Phase.CLOSING_DATABASE,
     Phase.CLOSING_DATABASE: Phase.ENDING_EXECUTOR,
@@ -96,7 +113,12 @@ _NEXT = {
 
 
 def _works(state: State) -> tuple[tuple[str, Work], ...]:
-    return (("start", state.start), ("job", state.job), ("look", state.look))
+    return (
+        ("start", state.start),
+        ("job", state.job),
+        ("look", state.look),
+        ("device", state.device),
+    )
 
 
 @dataclass(frozen=True)
@@ -116,6 +138,7 @@ class Model:
             return
         yield from self._signals(state)
         yield from self._requests(state)
+        yield from self._devices(state)
         yield from self._cancels(state)
         yield from self._background(state)
         yield from self._ends(state)
@@ -143,7 +166,10 @@ class Model:
     def _asked(self, state: State) -> State:
         if state.phase is not Phase.SERVING:
             return state
-        return replace(state, phase=Phase.ENDING_REQUESTS)
+        ends_build = self._has(Protection.STOP_ENDS_THE_BUILD)
+        is_building = state.door is Door.BUILDING_PAGES
+        door = Door.SHUT if is_building and ends_build else state.door
+        return replace(state, phase=Phase.ENDING_REQUESTS, door=door)
 
     def _requests(self, state: State) -> Iterator[State]:
         if not state.is_up and state.asked is Asked.NOTHING:
@@ -153,6 +179,31 @@ class Model:
         if takes_requests and state.start is Work.NONE and not refuses:
             late = state.asked is not Asked.NOTHING
             yield replace(state, start=Work.DOING, late_start=late)
+
+    def _devices(self, state: State) -> Iterator[State]:
+        before_the_end = {Phase.SERVING, Phase.ENDING_REQUESTS}
+        may_open = state.phase in before_the_end or not self._has(Protection.DOOR_STAYS_SHUT)
+        may_build = state.asked is Asked.NOTHING or not self._has(Protection.STOP_ENDS_THE_BUILD)
+        match state.door:
+            case Door.SHUT if state.is_up and may_open:
+                yield replace(state, door=Door.OPENING)
+                if may_build:
+                    yield replace(state, door=Door.BUILDING_PAGES)
+            case Door.BUILDING_PAGES if state.asked is Asked.NOTHING:
+                yield replace(state, door=Door.OPENING)
+                yield replace(state, door=Door.SHUT)
+            case Door.OPENING if state.database_open:
+                yield replace(state, door=Door.OPEN)
+                yield replace(state, door=Door.SHUT)
+            case Door.OPENING:
+                yield replace(state, door=Door.SHUT, opened_without_database=True)
+            case Door.OPEN:
+                if state.device is Work.NONE:
+                    yield replace(state, device=Work.DOING)
+                if state.cancel is Cancel.NONE:
+                    yield replace(state, cancel=Cancel.ASKED)
+            case _:
+                pass
 
     def _ends(self, state: State) -> Iterator[State]:
         for name, work in _works(state):
@@ -195,7 +246,7 @@ class Model:
     def _stop(self, state: State) -> Iterator[State]:
         if state.asked is Asked.NOTHING or state.phase is Phase.SERVING:
             return
-        if state.hung and self._has(Protection.DEADLINE):
+        if self._is_held(state) and self._has(Protection.DEADLINE):
             yield self._gone(replace(state, late=True))
         if state.phase is Phase.LEAVING:
             yield self._gone(state)
@@ -205,6 +256,8 @@ class Model:
         after = replace(state, phase=_NEXT[state.phase])
         database_first = self._has(Protection.DATABASE_BEFORE_EXECUTOR)
         match state.phase:
+            case Phase.ENDING_REMOTE_ACCESS if self._has(Protection.CLOSE_THE_DOOR):
+                after = replace(after, door=Door.SHUT if state.door is Door.OPEN else state.door)
             case Phase.CLOSING_DATABASE:
                 after = self._closed(after) if database_first else replace(after, executor=False)
             case Phase.ENDING_EXECUTOR:
@@ -216,20 +269,29 @@ class Model:
                 pass
         yield after
 
+    def _is_held(self, state: State) -> bool:
+        return state.hung or state.door is Door.BUILDING_PAGES
+
     def _may_leave(self, state: State) -> bool:
         match state.phase:
             case Phase.ENDING_REQUESTS:
-                if not self._has(Protection.STARTS_AFTER_JOBS) and not self._starts_ended(state):
-                    return False
-                return state.cancel is not Cancel.ASKED or not self._has(
-                    Protection.WAIT_FOR_REQUESTS
-                )
+                return self._has(Protection.STARTS_AFTER_JOBS) or self._starts_ended(state)
+            case Phase.ENDING_REMOTE_ACCESS:
+                return self._opening_ended(state) and self._requests_ended(state)
             case Phase.ENDING_JOBS:
                 return self._jobs_ended(state)
             case Phase.ENDING_STARTS if self._has(Protection.STARTS_AFTER_JOBS):
                 return self._starts_ended(state)
             case _:
                 return True
+
+    def _opening_ended(self, state: State) -> bool:
+        is_opening = state.door in {Door.BUILDING_PAGES, Door.OPENING}
+        return not is_opening or not self._has(Protection.WAIT_FOR_THE_OPENING)
+
+    def _requests_ended(self, state: State) -> bool:
+        ended = state.cancel is not Cancel.ASKED and state.device is not Work.DOING
+        return ended or not self._has(Protection.WAIT_FOR_REQUESTS)
 
     def _jobs_ended(self, state: State) -> bool:
         job_ended = state.job is not Work.DOING or not self._has(Protection.WAIT_FOR_JOBS)
@@ -255,6 +317,8 @@ class Model:
             state,
             phase=Phase.GONE,
             compressing=False,
+            door=Door.SHUT,
+            build_left=state.door is Door.BUILDING_PAGES and not state.died,
             database_open=False,
             locked=False,
             asks_again=state.asked is Asked.RESTART and not state.died,
@@ -276,6 +340,14 @@ def broken(state: State) -> set[str]:
             state.look is Work.CUT and not state.late and not state.hung
         ),
         "an agent goes on after its cancel": _cancelled_agent_goes_on(state),
+        "a request of a device is cut off before the deadline": (
+            state.device is Work.CUT and not state.late
+        ),
+        "a device reaches a server without a database": (
+            state.door is Door.OPEN and not state.database_open
+        ),
+        "the door is opened without a database": state.opened_without_database,
+        "a build of the pages outlives the server": state.build_left,
         "a working agent is saved as waiting": state.reader is Reader.SAVED_AS_WAITING,
         "two servers write one log": state.next_server and state.compressing,
         "two executors work at once": state.next_executor and state.executor,

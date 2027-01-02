@@ -1,0 +1,4 @@
+backend/tests/test_server_stop.py | 8be21d6f5df3 | parts moved to server/src/start/serve.test.ts
+  test_sigterm_waits_for_a_session_being_prepared | replaced by 'by %s waits for a session that is being prepared' and 'waits for a session that a device starts' in server/src/start/serve.test.ts
+  test_live_streams_end_at_the_stop_and_continue_after_a_restart | replaced by 'by %s ends the live streams, also of a device, and they go on after the restart' in server/src/start/serve.test.ts
+  test_a_stop_ends_the_site_build_and_its_children | replaced by 'ends the build of the pages that a request waits for, with its child processes' and 'ends the build of the pages that the start began, and the device still gets in after the next one' in server/src/start/serve.test.ts

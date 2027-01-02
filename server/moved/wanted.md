@@ -116,7 +116,7 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A cancel or archive that waits for another try comes first in a round**, before the clean-up of the database, fetches, starts and local checks. In Python it comes after them.
 - **The question about the usage limits ends with the server.** The stop cancels it, asks no other provider and waits for it, but at most 10 seconds. In Python the question is not waited for.
 - **The database closes before the executor ends**, and after that the log says nothing more. If starts or jobs are still at work at the deadline, the server leaves without closing it, as in a crash. Python has no executor. It closes the database in any case, but waits for the jobs beside the loop without a limit, and the other threads end with the process.
-- **A request that is still open at the deadline loses its connection.** Python answers it with 500. What is saved is the same.
+- **A request that is still open at the deadline loses its connection.** Python answers it with 500. What is saved is the same, except for a change of remote access, see [Other devices](#other-devices).
 - **Nightdokk's own project is registered when the executor answers.** The pages wait for that and for the first look at Podman, together at most 10 seconds. After that the project can appear later. Python registers it before it serves.
 - **The log goes to the standard error output with one form for all lines**, without the address of the visitor. Python writes the requests to the standard output, in the form of its web server.
 - **The log shows Nightdokk's own messages of the level info**, such as "Skipped because Nightdokk is stopping". Python hides them and shows only those of its web server.
@@ -177,7 +177,7 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **Requests that our pages do not send** are read by Node and Hono: a path with `..`, `%2F` or a backslash, a whole address as the path, an unknown method or `CONNECT`, more than 16 KB of headers, an unusual or second name of the host, the same cookie or `Accept` twice, or a cookie with `%`. Some get another refusal, and a few work in only one of the two servers. Each still needs the exact host and a working link or cookie.
 - **An error in the gate** has our own text in the log, without the path, because it can hold a link. Its answer has the shared headers too. The warning about the list of devices ends with the reason instead of a traceback.
 - **The pages for devices** have an `ETag` made from their content, and no `Last-Modified`. The answer to a `HEAD` has no `Content-Length`. A request for a part of a file gets the whole file. A folder without `/` at the end of its address is not found, where Python would redirect to its `index.html`, and neither is a file with `/` at the end or an API address with an encoded `/api/`. A `404.html` is not looked for. A file that the server may not read answers 500, where Python answers 401 or breaks off. A `.map` is sent as JSON, and an `.svg` with its charset. Our built pages need none of these.
-- **When remote access closes, a request that still waits at the limit** loses its connection. In Python it gets the answer 500. A connection that has not asked anything yet takes up the whole limit, which is a second when the access is turned off. Python closes it at once.
+- **When remote access closes, a request that still waits at the limit** loses its connection. In Python it gets the answer 500.
 - **The reason in "Cannot listen on"** has the words of Node, such as `listen EADDRNOTAVAIL: address not available`.
 - **Pages that were lost are built into a new folder.** Python builds them into the same one again. When that build fails, Python also deletes what was left in the folder, and here it stays until the access closes.
 - **An address that means every network**, such as `0.0.0.0`, is refused when the port for devices opens. Python would listen on it, but the search for the home address never returns one.
@@ -185,6 +185,10 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A build of the pages that fails with an error** is deleted. Python keeps the folder, and its next try serves a half-built page. The real build returns its problems instead.
 - **The port for devices writes nothing into the log** when it opens, closes or cuts a request at the limit. In Python uvicorn writes a few lines.
 - **`prototype:share` that is ended with `SIGTERM`** stops in the same way as with Ctrl-C and ends with 0. Python stops too, but ends with the signal.
+- **A change of remote access that is still under way at the limit of the stop** goes on to its end, and so does one that waits behind it, if both take at most 2 more seconds. Only the answers are lost. Python breaks both off and answers 500, so a change that was still waiting is not saved.
+- **If remote access is not closed 2 seconds after the limit of the stop**, the server leaves as in a crash, without closing the database. Python waits without a limit. Only a change, or a try to open the access again, that hangs leads there, because a build of the pages is ended as soon as the stop is asked.
+- **If the port of Nightdokk itself is taken**, the start is refused before remote access opens. In Python, if remote access is on, it begins to build missing pages and breaks that off. If the pages are there, it opens the port for devices for a moment. The same holds if the stop is asked during the start.
+- **The answers of the API to devices have the header `X-Nightdokk-Start`** too, which names the start of the server. In Python only the answers to this computer have it. Only `npm start` reads it.
 
 ## Several computers
 
