@@ -15,8 +15,8 @@ function aStart(answers: Record<string, Outcome[]> = {}) {
   const log = { info: vi.fn(), warning: vi.fn(), error: vi.fn() };
   const pause = vi.fn(() => Promise.resolve());
   const { containers } = podman.executors().of(ID);
-  const start = (mayStart = () => true, beforeStart = () => Promise.resolve()) =>
-    new AgentStarts(log, pause).start({ containers, order, beforeStart, mayStart });
+  const start = (mayStart = () => true, beforeStart = () => Promise.resolve(), isWanted = () => true) =>
+    new AgentStarts(log, pause).start({ containers, order, beforeStart, mayStart, isWanted });
   return { podman, log, pause, start };
 }
 
@@ -122,5 +122,33 @@ it('a start that never works gives up after three containers and leaves none', a
   expect(podman.all.size).toBe(0);
   const creates = aStart({ create: ['late', 'late', 'late'] });
   await expect(creates.start()).rejects.toThrow(NodeTimeoutError);
-  expect(creates.podman.calls).toEqual(['create', 'list', 'create', 'list', 'create']);
+  expect(creates.podman.calls).toEqual(['create', 'list', 'create', 'list', 'create', 'list']);
+  expect(await aStart({ create: ['late', 'late', 'lost'] }).start()).toBe('c1');
+});
+
+const UNCLEAR: [string, Record<string, Outcome[]>, string[]][] = [
+  ['the look is refused once', { 'start c1': ['lost'], list: ['refused'] }, ['create', 'start c1', 'list', 'list']],
+  ['the removal is refused once', { 'start c1': ['gone'], 'discard c1': ['refused'] }, ['discard c1', 'discard c1', 'create', 'start c2']],
+];
+
+it.each(UNCLEAR)('a start without an answer is cleared up, also if %s', async (_, answers, calls) => {
+  const { podman, start } = aStart(answers);
+  await start();
+  expect(podman.calls.slice(-calls.length)).toEqual(calls);
+  expect(podman.running(ID)).toHaveLength(1);
+});
+
+it.each(['refused', 'gone'] as const)('an agent that nobody can look at is removed before the start fails: %s', async (outcome) => {
+  const { podman, start } = aStart({ 'start c1': ['lost'], list: Array<Outcome>(12).fill(outcome) });
+  await expect(start()).rejects.toThrow();
+  expect(podman.calls.at(-1)).toBe('discard c1');
+  expect(podman.running(ID)).toEqual([]);
+});
+
+it('a start that is no longer wanted stops asking', async () => {
+  const { podman, start, pause } = aStart({ 'start c1': ['lost'], list: Array<Outcome>(12).fill('gone') });
+  const isWanted = (): boolean => podman.calls.filter((call) => call === 'list').length < 3;
+  await expect(start(undefined, undefined, isWanted)).rejects.toThrow(NodeUnavailableError);
+  expect(podman.calls).toEqual(['create', 'start c1', 'list', 'list', 'list', 'discard c1']);
+  expect(pause).toHaveBeenCalledTimes(2);
 });

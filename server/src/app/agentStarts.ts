@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
-import { NodeTimeoutError, NodeUnavailableError } from '../core/errors.ts';
-import type { ContainerInfo, ContainerOrder, ContainerPort } from '../core/executor.ts';
+import { ExpectedError, NodeTimeoutError, NodeUnavailableError } from '../core/errors.ts';
+import { type ContainerInfo, type ContainerOrder, type ContainerPort, NoSuchContainerError } from '../core/executor.ts';
 import type { Log } from '../core/log.ts';
 import { StartRefusedError } from '../core/providers.ts';
 
@@ -13,6 +13,7 @@ export type AgentOrder = Omit<ContainerOrder, 'attempt'>;
 type Created = Pick<ContainerInfo, 'id' | 'started'>;
 
 interface Wanted {
+  readonly isWanted: () => boolean;
   readonly containers: ContainerPort;
   readonly order: AgentOrder;
   readonly beforeStart?: () => Promise<void>;
@@ -40,17 +41,18 @@ export class AgentStarts {
     }
   }
 
-  async #create({ containers, order }: Wanted): Promise<Created> {
+  async #create(wanted: Wanted): Promise<Created> {
     const attempt = randomUUID();
     for (let number = 1; ; number += 1) {
       try {
-        return { id: await containers.create({ ...order, attempt }), started: false };
+        return { id: await wanted.containers.create({ ...wanted.order, attempt }), started: false };
       } catch (error) {
-        if (!isWithoutAnswer(error) || number === MOST_CONTAINERS) throw error;
+        if (!isWithoutAnswer(error)) throw error;
+        const found = await this.#find(wanted, (container) => container.attempt === attempt);
+        if (found !== undefined) return found;
+        if (number === MOST_CONTAINERS) throw error;
       }
-      const all = await this.#untilAnswered(() => containers.list());
-      const found = all.find((container) => container.attempt === attempt);
-      if (found !== undefined) return found;
+      await this.#pause();
     }
   }
 
@@ -69,28 +71,44 @@ export class AgentStarts {
     }
   }
 
-  async #hasStarted({ containers }: Wanted, id: string): Promise<boolean> {
-    const all = await this.#untilAnswered(() => containers.list());
-    const found = all.find((container) => container.id === id);
-    if (found === undefined) return false;
-    if (!found.started) await this.#untilAnswered(() => containers.discard(id));
-    return found.started;
+  async #hasStarted(wanted: Wanted, id: string): Promise<boolean> {
+    try {
+      const found = await this.#find(wanted, (container) => container.id === id);
+      if (found?.started === false) await this.untilAnswered(wanted, () => this.#discard(wanted.containers, id));
+      return found?.started === true;
+    } catch (error) {
+      await this.#giveBack(wanted.containers, id);
+      throw error;
+    }
+  }
+
+  async #find(wanted: Wanted, isIt: (container: ContainerInfo) => boolean): Promise<ContainerInfo | undefined> {
+    const all = await this.untilAnswered(wanted, () => wanted.containers.list());
+    return all.find(isIt);
+  }
+
+  async #discard(containers: ContainerPort, id: string): Promise<void> {
+    try {
+      await containers.discard(id);
+    } catch (error) {
+      if (!(error instanceof NoSuchContainerError)) throw error;
+    }
   }
 
   async #giveBack(containers: ContainerPort, id: string): Promise<void> {
     try {
-      await containers.discard(id);
+      await this.#discard(containers, id);
     } catch (error) {
       this.#log.error(`Container ${id}, whose start failed, is left to the cleanup`, error);
     }
   }
 
-  async #untilAnswered<T>(ask: () => Promise<T>): Promise<T> {
+  async untilAnswered<T>({ isWanted }: Pick<Wanted, 'isWanted'>, ask: () => Promise<T>): Promise<T> {
     for (let number = 1; ; number += 1) {
       try {
         return await ask();
       } catch (error) {
-        if (!isWithoutAnswer(error) || number === MOST_TRIES) throw error;
+        if (!(error instanceof ExpectedError) || number === MOST_TRIES || !isWanted()) throw error;
         this.#log.warning(`A start is not clear yet, asking again: ${error.message}`);
       }
       await this.#pause();

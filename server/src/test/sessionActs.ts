@@ -56,6 +56,8 @@ export type Pair = [Situation, ActName, ActName];
 export const pairsOf = (before: Situation, names: readonly ActName[]): Pair[] =>
   names.flatMap((first, index) => names.slice(index + 1).map((second): Pair => [before, first, second]));
 
+const FAULT = /: (refused|lost|late|gone|cut off)$/;
+
 const isOver = ({ state, archived_at }: Session): boolean => state === 'cancelled' || archived_at !== null;
 
 class Rules {
@@ -86,6 +88,19 @@ class Rules {
     this.#wasStartSentLate ||= label.startsWith('start ') && isClosing(this.#world.stored());
   }
 
+  beforeTheCleanup(names: readonly ActName[], trace: readonly string[]): void {
+    if (trace.some((step) => step.startsWith('Nightdokk restarts'))) return;
+    const session = this.#world.stored();
+    if (names.includes('launch')) expect(session.state, 'a failed start is saved').not.toBe('provisioning');
+    if (trace.some((step) => FAULT.test(step) && !step.startsWith('start '))) return;
+    const needed = session.state === 'running' ? session.container_id : null;
+    const left = [...this.#world.podman.all.values()].filter((each) => each.session === session.id && each.id !== needed);
+    expect(
+      left.filter(({ running, started }) => running || !started),
+      'nothing is left to the cleanup',
+    ).toEqual([]);
+  }
+
   inTheEnd(before: Situation, wasRefused: boolean): void {
     const session = this.#world.stored();
     if (!wasRefused) expect(session.stop === null && session.state === 'failed', 'a lost answer fails no session').toBe(false);
@@ -98,11 +113,6 @@ class Rules {
     else if (this.#wasCancelAccepted) expect(session.state, 'an accepted cancel wins').toBe('cancelled');
     else if (this.#wasEndSaved) expect(session.state, 'a saved end is shown').not.toBe(before);
   }
-}
-
-async function settle(world: SessionWorld): Promise<void> {
-  await world.stops.carryOut(world.session.id);
-  await cleanUp(world);
 }
 
 const suppressed = (act: Act, world: SessionWorld) => async (): Promise<void> => {
@@ -126,7 +136,9 @@ async function tell(play: Play, world: SessionWorld, names: readonly ActName[], 
     return { 'first try after the restart': suppressed(ACTS['next try'], world) };
   };
   await play.run(actions, { check: () => rules.atEveryStep(), restart });
-  await settle(world);
+  await world.stops.carryOut(world.session.id);
+  rules.beforeTheCleanup(names, play.trace);
+  await cleanUp(world);
   rules.atEveryStep();
   rules.inTheEnd(
     before,

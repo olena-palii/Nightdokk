@@ -47,14 +47,14 @@ export class SessionLaunches {
   launch(session: Session, launch: Launch): Promise<Session> {
     return this.#parts.turns.turn(session.id, { turn: 'change', outlasts: 'nothing' }, async (isFree) => {
       if (!isFree || !this.#isStill(session)) return this.#stored(session.id);
-      if (session.state !== 'provisioning') await this.#parts.containers.stopAll(session);
+      await this.#stopEarlier(session);
       if (!this.#isStill(session)) return this.#stored(session.id);
       const container = await this.#startAgent(session, launch);
       if (container === null) return this.#stored(session.id);
       try {
         return this.#save(session, container, launch);
       } catch (error) {
-        await this.#parts.containers.stop(session, container);
+        await this.#stopUnsaved(session, container, error);
         throw error;
       }
     });
@@ -75,7 +75,18 @@ export class SessionLaunches {
 
   #isStill(session: Session): boolean {
     const current = this.#stored(session.id);
-    return !isClosing(current) && current.archived_at === null && current.state === session.state;
+    return (
+      !isClosing(current) &&
+      current.archived_at === null &&
+      current.state === session.state &&
+      current.container_id === session.container_id
+    );
+  }
+
+  #stopEarlier(session: Session): Promise<void> {
+    const stopAll = (): Promise<void> => this.#parts.containers.stopAll(session);
+    if (session.state !== 'provisioning') return stopAll();
+    return this.#parts.starts.untilAnswered({ isWanted: () => this.#isStill(session) }, stopAll);
   }
 
   async #startAgent(session: Session, { mayStart, ...launch }: Launch): Promise<string | null> {
@@ -87,11 +98,20 @@ export class SessionLaunches {
       return true;
     };
     try {
-      return await starts.start({ ...launch, containers, mayStart: mayStartNow });
+      return await starts.start({ ...launch, containers, isWanted: () => this.#isStill(session), mayStart: mayStartNow });
     } catch (error) {
       if (!(error instanceof StartRefusedError)) throw error;
       this.#nameProblem(session, error.problem ?? NO_CONNECTION);
       return null;
+    }
+  }
+
+  async #stopUnsaved(session: Session, container: string, reason: unknown): Promise<void> {
+    try {
+      await this.#parts.containers.stop(session, container);
+    } catch (error) {
+      this.#parts.log.error(`The launch of session ${session.id} is not saved, and its agent is not stopped`, reason);
+      throw error;
     }
   }
 

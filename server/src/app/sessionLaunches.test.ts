@@ -1,9 +1,10 @@
 import { expect, it, vi } from 'vitest';
-import { ContainerNotStoppedError, UnsavedFailedStartError } from '../core/errors.ts';
+import { NodeTimeoutError, NodeUnavailableError, ContainerNotStoppedError, UnsavedFailedStartError } from '../core/errors.ts';
 import { inNewContext } from '../core/lock.ts';
 import { StartRefusedError } from '../core/providers.ts';
-import { changeSession, type ResumeProblem, type Session } from '../core/session.ts';
+import { changeSession, isClosing, type ResumeProblem, type Session } from '../core/session.ts';
 import { later } from '../core/time.ts';
+import type { Outcome } from '../test/orders.ts';
 import { aWorld, type SessionWorld, type Situation, worldsOf } from '../test/sessionWorld.ts';
 import { NO_CONNECTION } from './sessionLaunches.ts';
 
@@ -46,8 +47,7 @@ it.each(LAUNCHES)('a launch stops what an earlier one left, starts one agent and
   expect(launched).toMatchObject({ state: 'running', stream_line_offset: 0, paused_limit: null, question_id: null });
   expect(launched.recovery).toMatchObject({ failed_resumes: 0, problem: null });
   expect(world.stored()).toEqual(launched);
-  expect(world.podman.running(world.session.id)).toContain(launched.container_id);
-  expect(world.podman.running(world.session.id)).toHaveLength(situation === 'provisioning' ? 2 : 1);
+  expect(world.podman.running(world.session.id)).toEqual([launched.container_id]);
   expect(world.connections.noteStart.mock.calls).toEqual([['codex']]);
 });
 
@@ -79,10 +79,10 @@ it.each(LAUNCHES)('a launch keeps the state of a session whose cancel cannot sto
   let cancelled: Promise<unknown> = Promise.resolve();
   world.podman.pause = (label) => {
     if (label === `start ${agent}`) cancelled = inNewContext(() => world.cancel()).catch((error: unknown) => error);
-    return Promise.resolve(label === `stop ${agent}` ? 'refused' : 'works');
+    return label === `stop ${agent}` ? Promise.reject(new NodeTimeoutError()) : Promise.resolve('works');
   };
   await world.launch();
-  expect(await cancelled).toBeInstanceOf(ContainerNotStoppedError);
+  expect(await cancelled).toBeInstanceOf(NodeUnavailableError);
   expect(world.stored()).toMatchObject({ state: situation, cancelling: true });
   world.podman.pause = () => Promise.resolve('works');
   expect((await world.cancel()).state).toBe('cancelled');
@@ -94,9 +94,11 @@ it.each(RESUMES.flatMap((situation) => (['acceptCancel', 'acceptArchive'] as con
   async (situation, close) => {
     const world = aWorld(situation);
     duringTheCall(world, 'list', () => world.stops[close](world.session.id));
-    await world.launch();
+    expect(isClosing(await world.launch())).toBe(true);
     expect(world.podman.calls).not.toContain('create');
     const closed = await world.stops.carryOut(world.session.id);
+    expect(isClosing(closed)).toBe(false);
+    expect(closed.archived_at !== null).toBe(close === 'acceptArchive');
     expect(closed.state).toBe(close === 'acceptCancel' ? 'cancelled' : situation);
   },
 );
@@ -115,10 +117,18 @@ it.each(RESUMES)('the next launch stops a container that could be neither saved 
   world.podman.pause = (label) => Promise.resolve(label === 'stop c2' ? 'refused' : 'works');
   await expect(world.launch()).rejects.toThrow('The container did not stop: stop c2 failed');
   expect(world.podman.running(world.session.id)).toEqual(['c2']);
+  expect(world.log.error.mock.calls.at(-1)).toEqual([
+    `The launch of session ${world.session.id} is not saved, and its agent is not stopped`,
+    new Error('database is locked'),
+  ]);
   refused.stop();
+  world.podman.calls.length = 0;
+  world.podman.blocked = { hosts: [{ host: 'example.com', count: 1 }], more_hosts: 0 };
   world.podman.pause = () => Promise.resolve('works');
   expect((await world.launch()).container_id).toBe('c3');
   expect(world.podman.running(world.session.id)).toEqual(['c3']);
+  expect(world.podman.calls).toEqual(['list', 'stop c2', 'release c2', 'create', 'start c3']);
+  expect(world.eventKinds().filter((kind) => kind === 'network_blocked')).toHaveLength(1);
 });
 
 it('an agent whose launch is not saved is stopped, and nothing else of the launch stays', async () => {
@@ -150,6 +160,11 @@ it('a session that is no longer as the caller read it starts nothing', async () 
   await world.launch();
   world.podman.calls.length = 0;
   expect((await world.launch({}, read)).container_id).toBe('c2');
+  expect(world.podman.calls).toEqual([]);
+  const asked = await world.report('waiting_input');
+  world.podman.calls.length = 0;
+  expect(asked.state).toBe(read.state);
+  expect(await world.launch({}, read)).toEqual(asked);
   expect(world.podman.calls).toEqual([]);
 });
 
@@ -205,7 +220,8 @@ it('a failed start is saved once the database accepts it', async () => {
   await world.launches.failedStarts.saveAgain();
   await world.launches.failedStarts.saveAgain();
   expect(world.stored().state).toBe('provisioning');
-  expect(world.log.warning).toHaveBeenCalledTimes(2);
+  const warning = `Session ${world.session.id} is still not saved as failed: database is locked`;
+  expect(world.log.warning.mock.calls).toEqual([[warning], [warning]]);
   refused.stop();
   await world.launches.failedStarts.saveAgain();
   expect(world.stored()).toMatchObject({ state: 'failed', error_message: 'no such image' });
@@ -301,4 +317,36 @@ it('a start that fails after a cancel leaves the session to the cancel, also whi
   await expect(world.stops.carryOut(world.session.id)).rejects.toThrow('Podman is not responding');
   world.podman.isAvailable = true;
   expect((await world.stops.carryOut(world.session.id)).state).toBe('cancelled');
+});
+
+it('a lost failed start of another session is saved during a launch, which goes on', async () => {
+  const newWorld = worldsOf();
+  const [world, lost] = [newWorld('provisioning'), newWorld('provisioning')];
+  const { failedStarts } = world.launches;
+  for (const { session } of [world, lost]) failedStarts.noteUnsaved(session.id, 'no such image', new Error('locked'));
+  const during: string[] = [];
+  duringTheCall(world, 'create', async () => {
+    await inNewContext(() => failedStarts.saveAgain());
+    during.push(world.stored().state, lost.stored().state);
+  });
+  expect((await world.launch()).state).toBe('running');
+  expect(during).toEqual(['provisioning', 'failed']);
+});
+
+it('a first start waits for Podman to answer, until it is cancelled', async () => {
+  const world = aWorld('provisioning');
+  const answers: Outcome[] = ['gone', 'gone', 'gone'];
+  world.podman.pause = (label) => Promise.resolve(label === 'list' ? (answers.shift() ?? 'works') : 'works');
+  expect((await world.launch()).state).toBe('running');
+  const other = aWorld('provisioning');
+  let looks = 0;
+  other.podman.pause = (label) => {
+    if (label !== 'list') return Promise.resolve('works');
+    looks += 1;
+    if (looks === 3) other.stops.acceptCancel(other.session.id);
+    return Promise.resolve('gone');
+  };
+  await expect(other.launch()).rejects.toThrow(NodeUnavailableError);
+  expect(looks).toBeLessThan(6);
+  expect(other.podman.calls).not.toContain('create');
 });

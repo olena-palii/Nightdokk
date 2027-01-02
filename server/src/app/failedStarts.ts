@@ -23,7 +23,9 @@ export class FailedStarts {
       try {
         if ((await this.#save(sessionId, error)) !== null) this.#unsaved.delete(sessionId);
       } catch (reason) {
-        this.#log.warning(`Session ${sessionId} is still not saved as failed: ${String(reason)}`);
+        this.#log.warning(
+          `Session ${sessionId} is still not saved as failed: ${reason instanceof Error ? reason.message : String(reason)}`,
+        );
       }
     }
   }
