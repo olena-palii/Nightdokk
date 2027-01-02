@@ -148,7 +148,7 @@ class ServerTrial {
     await wait(1000);
     await this.#server.kill('SIGKILL');
     await wait(500);
-    const left = this.#agentsOf(stubborn);
+    const left = await this.#agentsOf(stubborn);
     this.#report.check(
       left > 0,
       `${String(left)} of the three agents still worked when the server was dead`,
@@ -215,13 +215,13 @@ class ServerTrial {
     await this.#report.timed('cancel a session', () => this.#server.ask('POST', `/api/sessions/${id}/cancel`));
   }
 
-  #agentsOf(sessions: readonly Started[]): number {
-    return sessions.reduce((sum, { id }) => sum + this.#own.livingOf(id).length, 0);
+  async #agentsOf(sessions: readonly Started[]): Promise<number> {
+    return (await Promise.all(sessions.map(({ id }) => this.#own.livingOf(id)))).flat().length;
   }
 
   async #checkCancelled(sessions: readonly Started[], right: string): Promise<void> {
     const isOver = async (): Promise<boolean> =>
-      (await this.#statesOf(sessions)).every((state) => state === 'cancelled') && this.#agentsOf(sessions) === 0;
+      (await this.#statesOf(sessions)).every((state) => state === 'cancelled') && (await this.#agentsOf(sessions)) === 0;
     const from = performance.now();
     const ended = await this.#until('', 90, isOver).then(
       () => true,
@@ -232,7 +232,7 @@ class ServerTrial {
     this.#report.check(
       ended,
       `${right} (${seconds} s)`,
-      `not ended after 90 s: ${states.join(', ')}, ${String(this.#agentsOf(sessions))} agents`,
+      `not ended after 90 s: ${states.join(', ')}, ${String(await this.#agentsOf(sessions))} agents`,
     );
   }
 

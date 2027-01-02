@@ -10,7 +10,8 @@ export class Report {
   }
 
   noAnswer(kind: string, error: unknown): string {
-    const text = `${kind}, after ${second(performance.now() - this.#began)}: ${String(error)}`;
+    const cause = error instanceof Error && error.cause instanceof Error ? `, because of ${String(error.cause)}` : '';
+    const text = `${kind}, after ${second(performance.now() - this.#began)}: ${String(error)}${cause}`;
     this.say(`No good answer: ${text}`);
     return text;
   }

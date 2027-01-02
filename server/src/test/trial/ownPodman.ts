@@ -49,8 +49,10 @@ export class OwnPodman {
     return podman('ps', '--all', '--filter', this.#mine, '--quiet', '--no-trunc');
   }
 
-  livingOf(session: string): string[] {
-    return podman('ps', '--all', ...ALIVE, '--filter', this.#mine, '--filter', `label=nightdokk.session_id=${session}`, '--quiet');
+  async livingOf(session: string): Promise<string[]> {
+    const filters = [...ALIVE, '--filter', this.#mine, '--filter', `label=nightdokk.session_id=${session}`];
+    const { stdout } = await promisify(execFile)(onPath('podman'), ['ps', '--all', ...filters, '--quiet']);
+    return stdout.split('\n').filter((line) => line !== '');
   }
 
   living(): string[] {
