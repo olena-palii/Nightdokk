@@ -79,7 +79,7 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **An error of Git, `gh` or gitleaks over 16,384 characters is shortened** to its start and its end, because a message has a limit.
 - **The commit of a merge** has to be 40 hex characters. Python takes any text from GitHub. GitHub never sends another one.
 - **Half of a surrogate pair in an answer to a comment, or in a text for the search for secrets,** becomes U+FFFD. In Python the answer fails, and the search gets a question mark. Python refuses such a text earlier, when it reads the file of the agent.
-- **A folder of a project copy that cannot be made or cleaned** fails with `VcsError` and the same text. In Python it is an `OSError`, and the caller treats both in the same way.
+- **A folder of a project copy that cannot be made or cleaned** fails with `VcsError` and the same text. In Python it is an `OSError`. Before a run starts, both hold the run. While the checks of a pull request are read, Python only logs it, and here the run shows the problem. Both try again after a minute.
 - **The error "Run workspace is missing"** cannot name the path, because the executor gives no path for a folder that is not there.
 - **A folder that cannot be looked at**, because a folder above it is closed or its name is too long, counts as not there and not readable. Python ends such a request with an internal error when a project is added.
 - **A worktree whose path is not valid UTF-8** is left out of the list, because JSON cannot carry it.
