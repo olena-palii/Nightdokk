@@ -45,22 +45,58 @@ export function SystemMessage({ children, events }: { children: ReactNode; event
 }
 
 interface MessageProps {
-  author: string;
+  author: ReactNode;
   mine?: boolean;
   meta?: string;
+  picture?: ReactNode;
+  footer?: ReactNode;
+  bare?: boolean;
   children: ReactNode;
 }
 
-export function Message({ author, mine = false, meta, children }: MessageProps) {
+function Byline({ author, meta }: Pick<MessageProps, 'author' | 'meta'>) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 text-style-caption">
+      <strong className="text-heading">{author}</strong>
+      {meta}
+    </div>
+  );
+}
+
+function Body({ mine, children }: Pick<MessageProps, 'mine' | 'children'>) {
+  return (
+    <div className={cx('text-style-body [overflow-wrap:anywhere]', mine && 'whitespace-pre-wrap')}>
+      {typeof children === 'string' && !mine ? <Markdown>{children}</Markdown> : children}
+    </div>
+  );
+}
+
+function PicturedMessage({ author, mine, meta, picture, footer, bare, children }: MessageProps) {
+  return (
+    <div className={cx('flex items-start gap-2.5', mine && 'flex-row-reverse')}>
+      <span className="grid size-8 shrink-0 place-items-center">{picture}</span>
+      <div className={cx('flex max-w-[88%] min-w-0 flex-col gap-1', mine ? 'items-end' : 'items-start')}>
+        <Byline author={author} meta={meta} />
+        {bare ? (
+          <Body mine={mine}>{children}</Body>
+        ) : (
+          <Panel kind={mine ? 'message' : 'card'} className="max-w-full min-w-0 px-3 py-2">
+            <Body mine={mine}>{children}</Body>
+          </Panel>
+        )}
+        {footer}
+      </div>
+    </div>
+  );
+}
+
+export function Message({ mine = false, ...props }: MessageProps) {
+  if (props.picture) return <PicturedMessage {...props} mine={mine} />;
+  const { author, meta, children } = props;
   const content = (
     <>
-      <div className="flex flex-wrap items-center gap-x-2 text-style-caption">
-        <strong className="text-heading">{author}</strong>
-        {meta}
-      </div>
-      <div className={cx('text-style-body [overflow-wrap:anywhere]', mine && 'whitespace-pre-wrap')}>
-        {typeof children === 'string' && !mine ? <Markdown>{children}</Markdown> : children}
-      </div>
+      <Byline author={author} meta={meta} />
+      <Body mine={mine}>{children}</Body>
     </>
   );
   if (mine)

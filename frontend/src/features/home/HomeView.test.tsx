@@ -45,7 +45,7 @@ describe('Home', () => {
   it('lists what needs you, what is done and what works, in this order', () => {
     render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
     expect(screen.getAllByRole('heading', { level: 2 }).map(({ textContent }) => textContent)).toEqual([
-      'Needs you · 5',
+      'Needs you · 4',
       'Done · 15 new',
       expect.stringMatching(/^Working · /),
     ]);
@@ -60,6 +60,15 @@ describe('Home', () => {
       'Answer: May the agent push the review fix of the hover colors? of Nightdokk lead',
       'See result: Move the run filters into one menu',
     ]);
+  });
+
+  it('says a manager still checks a finished run that only you may approve, and lets you approve it at once', () => {
+    render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
+    expect(list(/^Needs you/).getByText('Manager is checking ·')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Needs you · 4' })).toBeVisible();
+    expect(list(/^Needs you/).getAllByRole('listitem')).toHaveLength(5);
+    press('See result: Move the run filters into one menu');
+    expect(screen.getByRole('button', { name: /^Approve & merge/ })).toBeEnabled();
   });
 
   it('opens one row for each manager to show its tasks', () => {
@@ -112,7 +121,7 @@ describe('Home', () => {
     press('Answer: May the agent push the review fix of the hover colors? of Nightdokk lead');
     press(/Yes, push it/);
     await returnBy(() => press('Send 1 answer'));
-    expect(screen.getByRole('heading', { name: 'Needs you · 4' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Needs you · 3' })).toBeVisible();
     expect(screen.queryByRole('button', { name: /review fix of the hover colors/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'See result: Move the run filters into one menu' })).toHaveFocus();
   });
@@ -243,7 +252,7 @@ describe('Home', () => {
     const pane = within(screen.getByRole('region', { name: 'Sort the inbox with the keyboard' }));
     expect(pane.getByRole('article', { name: 'Text of the design' })).toBeVisible();
     await returnBy(() => fireEvent.click(pane.getByRole('button', { name: 'Approve' })));
-    expect(screen.getByRole('heading', { name: 'Needs you · 4' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Needs you · 3' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Answer: 5 questions of Run reliability' })).toHaveFocus();
   });
 

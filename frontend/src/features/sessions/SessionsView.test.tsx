@@ -261,7 +261,7 @@ describe('SessionsView', () => {
     );
     const input = screen.getByLabelText('Message Session agent');
     fireEvent.change(input, { target: { value: 'Test a locked database' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Interrupt and send' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Interrupt' }));
     fireEvent.change(input, { target: { value: 'Save the logs' } });
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
     fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));
