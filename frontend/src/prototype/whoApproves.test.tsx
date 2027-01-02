@@ -2,7 +2,6 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { efficiencyMetrics } from '@/domain/efficiency';
 import { COMPARISON_AXES } from '@/domain/groupComparison';
-import { derivedJournal } from '@/domain/runDecisions';
 import { pipelineTrack, returnReason } from '@/domain/stages';
 import { runAverages } from '@/domain/usage';
 import { ManagerSettingsTab } from '@/features/manager-settings/ManagerSettingsTab';
@@ -82,7 +81,6 @@ it('sends a run with a conflict back instead of approving it, and keeps runs wit
     'Manager: Resolve the conflict with the main branch',
   );
   expect(runNamed('run-116').pr).toMatchObject({ state: 'open', review: 'awaiting_you' });
-  expect(derivedJournal(sent).map(({ what }) => what)).toContain('The manager sent the work back from Review to Implement');
   const without = { ...sent, loops: sent.loops.slice(0, -1) };
   expect(runAverages([sent]).avgOwnerReturns).toBe(runAverages([without]).avgOwnerReturns);
   expect(efficiencyMetrics([sent]).returns).toEqual(efficiencyMetrics([without]).returns);

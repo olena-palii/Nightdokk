@@ -1,4 +1,3 @@
-import { chooseValue } from '@/test/select';
 import { useState } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -71,7 +70,7 @@ describe('AgentsView', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Chat/ }));
     const conversation = within(screen.getByRole('log', { name: 'Conversation' }));
     fireEvent.click(screen.getByRole('button', { name: 'Queue a correction' }));
-    fireEvent.change(screen.getByLabelText('Message Coordinator'), {
+    fireEvent.change(screen.getByLabelText('Message Run agent'), {
       target: { value: 'Keep the CSV headers' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
@@ -290,9 +289,6 @@ describe('AgentsView', () => {
     fireEvent.click(within(detailTabs).getByRole('tab', { name: /Stream/ }));
     expect(screen.getByText('02:31:23')).toBeVisible();
     expect(screen.getByText('updated 3 minutes ago')).toBeVisible();
-    chooseValue(screen.getByRole('combobox', { name: 'Log file' }), 'implement');
-    expect(screen.getByText('updated 6 minutes ago')).toBeVisible();
-    expect(screen.queryByText('02:36:12')).not.toBeInTheDocument();
     expect(screen.getByText('Created shared Button, Badge, Tabs, Meter in frontend/src/ui/')).toBeInTheDocument();
 
     fireEvent.click(within(detailTabs).getByRole('tab', { name: /Changes/ }));
@@ -390,6 +386,18 @@ describe('AgentsView', () => {
     const proof = screen.getByRole('region', { name: 'Stage proof' });
     expect(within(proof).getByText('npm run test -- csv-import')).toBeInTheDocument();
     expect(within(proof).getByText('Files larger than 50 MB')).toBeInTheDocument();
+  });
+
+  it('has no Reproduce row where there was nothing to reproduce', () => {
+    render(
+      <PrototypeStoreProvider>
+        <AgentsViewHarness initialSelectedRunId="run-115" initialDetailTab="overview" />
+      </PrototypeStoreProvider>,
+    );
+
+    const proof = screen.getByRole('region', { name: 'Stage proof' });
+    expect(within(proof).getByText('Change')).toBeInTheDocument();
+    expect(within(proof).queryByText('Reproduce')).not.toBeInTheDocument();
   });
 
   it('explains a missing diff after the worktree was removed', () => {

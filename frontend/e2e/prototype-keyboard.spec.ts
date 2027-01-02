@@ -28,7 +28,7 @@ const STATES_WITH_FIELDS = [
   'Manager, settings',
   'Manager setup',
   'Stages',
-  'Stage, implement',
+  'Stage, review',
   'Boards, Story',
   'Boards, new board',
   'Boards, archived',

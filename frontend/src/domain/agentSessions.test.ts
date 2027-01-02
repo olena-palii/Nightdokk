@@ -11,7 +11,7 @@ import type { Run, RunStep } from './types';
 
 const step = (id: string, agent: string, state: RunStep['state']): RunStep => ({
   id,
-  stage: id === 's2' ? 'review' : 'implement',
+  stage: id === 's2' ? 'review' : 'work',
   label: `Step ${id}`,
   model: 'claude-sonnet',
   modelVersion: null,
@@ -32,7 +32,7 @@ function run(status: Run['status'], steps: RunStep[], over: Partial<Run> = {}): 
     model: 'claude-sonnet',
     effort: 'medium',
     status,
-    stage: 'implement',
+    stage: 'work',
     now: 'Now',
     branch: 'run/run-900',
     steps,
@@ -53,7 +53,7 @@ describe('sessions of a run’s agents', () => {
       step('s3', 'coder', 'running'),
       step('s4', 'tester', 'pending'),
     ]);
-    expect(agentSessionRuns([parent]).map((session) => session.agentOf?.role)).toEqual(['Coordinator', 'Implement', 'Review']);
+    expect(agentSessionRuns([parent]).map((session) => session.agentOf?.role)).toEqual(['Run agent', 'Review']);
     expect(sessionOfStep(parent, 's1')).toBe(sessionOfStep(parent, 's3'));
     expect(sessionOfStep(parent, 's2')).not.toBe(sessionOfStep(parent, 's1'));
     expect(sessionOfStep(parent, 's4')).toBeUndefined();
@@ -68,15 +68,15 @@ describe('sessions of a run’s agents', () => {
 
   it('follows the state of its steps and of the run', () => {
     const steps = [step('s1', 'coder', 'running'), step('s2', 'reviewer', 'done')];
-    expect(statesOf(run({ state: 'running' }, steps))).toEqual(['running', 'running', 'completed']);
-    expect(statesOf(run({ state: 'paused_user' }, steps))).toEqual(['paused_user', 'paused_user', 'completed']);
-    const asked = run({ state: 'waiting_input', reason: 'question' }, [step('s1', 'coder', 'waiting')]);
+    expect(statesOf(run({ state: 'running' }, steps))).toEqual(['running', 'completed']);
+    expect(statesOf(run({ state: 'paused_user' }, steps))).toEqual(['paused_user', 'completed']);
+    const asked = run({ state: 'waiting_input', reason: 'question' }, [step('s2', 'reviewer', 'waiting')]);
     expect(statesOf(asked)).toEqual(['waiting_input', 'paused_user']);
-    expect(statesOf(run({ state: 'failed' }, [step('s1', 'coder', 'failed')]))).toEqual(['failed', 'failed']);
+    expect(statesOf(run({ state: 'failed' }, [step('s2', 'reviewer', 'failed')]))).toEqual(['failed', 'failed']);
   });
 
   it('is archived when the run is Done or Cancelled, and never takes a message', () => {
-    const steps = [step('s1', 'coder', 'done')];
+    const steps = [step('s1', 'coder', 'done'), step('s2', 'reviewer', 'done')];
     const review = { number: 1, state: 'open', review: 'awaiting_you' } as NonNullable<Run['pr']>;
     const open = [run({ state: 'completed' }, steps, { pr: review }), run({ state: 'failed' }, steps, { worktreeRemoved: true })];
     const over = [run({ state: 'completed' }, steps), run({ state: 'cancelled' }, steps)];

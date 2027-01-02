@@ -22,17 +22,7 @@ const PAGES = [
     route: 'statistics/profiles',
     title: 'Statistics',
     ready: 'How its runs ended',
-    shapes: [
-      '.bar-meter',
-      '.chart-bad',
-      '.chart-checks',
-      '.chart-good',
-      '.chart-review',
-      '.chart-waiting',
-      '.chart-warn',
-      '.chart-work',
-      '.level > *',
-    ],
+    shapes: ['.chart-bad', '.chart-checks', '.chart-good', '.chart-review', '.chart-waiting', '.chart-warn', '.chart-work', '.level > *'],
   },
   {
     route: 'statistics/reviews',

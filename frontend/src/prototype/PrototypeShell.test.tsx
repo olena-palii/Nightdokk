@@ -99,8 +99,8 @@ describe('PrototypeApp', () => {
     const session = link.textContent;
     fireEvent.click(link);
     expect(window.location.hash).toBe(`#/run/${session}`);
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Implement · Add CSV import validation');
-    expect(screen.getByRole('log', { name: 'Conversation' })).toHaveTextContent('The verify step failed');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Run agent · Add CSV import validation');
+    expect(screen.getByRole('log', { name: 'Conversation' })).toHaveTextContent('opened PR #218');
     const head = screen.getByRole('group', { name: 'Run status' }).closest<HTMLElement>('.run-head-bar');
     if (!head) throw new Error('The session has no head');
     fireEvent.click(within(head).getByRole('link', { name: 'run-103' }));
@@ -250,7 +250,7 @@ describe('PrototypeApp', () => {
     await pressBack('← Back to Agents');
     expect(screen.queryByLabelText('Reply to run-105')).toBeNull();
     expect(screen.getByRole('log', { name: 'Conversation' })).toHaveTextContent('B) Keep full 6-decimal');
-    expect(screen.getByLabelText('Message Coordinator')).toBeVisible();
+    expect(screen.getByLabelText('Message Run agent')).toBeVisible();
   });
 
   it.each(['run-111', 'run-112', 'run-113'])('keeps the merged report for %s in both views', (id) => {

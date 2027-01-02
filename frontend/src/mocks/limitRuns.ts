@@ -8,7 +8,7 @@ export const LIMIT_RUNS: Run[] = [
     title: "Match transfers that arrive split into several payments",
     model: "gpt-sol", modelVersion: "6.2", effort: "medium",
     status: { state: "waiting_input", reason: "round_limit" },
-    stage: "implement",
+    stage: "work",
     now: "Verify sent the work back again: a refund split into three payments is still unmatched",
     branch: "fix/split-transfers",
     maxRounds: 3,
@@ -16,13 +16,13 @@ export const LIMIT_RUNS: Run[] = [
     updatedMinAgo: 6,
     elapsedSec: 4920,
     loops: [
-      { from: "verify", to: "implement", reason: "Two-part transfers are matched, three-part ones are not", atMin: 24 },
-      { from: "verify", to: "implement", reason: "A transfer split across two days is matched twice", atMin: 51 },
-      { from: "verify", to: "implement", reason: "A refund split into three payments is still unmatched", atMin: 79 },
+      { from: "verify", to: "work", reason: "Two-part transfers are matched, three-part ones are not", atMin: 24 },
+      { from: "verify", to: "work", reason: "A transfer split across two days is matched twice", atMin: 51 },
+      { from: "verify", to: "work", reason: "A refund split into three payments is still unmatched", atMin: 79 },
     ],
     steps: [
-      { id: "s1", stage: "reproduce", label: "Reproduce an unmatched split transfer", model: "gpt-sol", modelVersion: "6.2", effort: "medium", agent: "tester", state: "done", attempts: 1, minutes: 9, tokens: 31_000, costUsd: null },
-      { id: "s2", stage: "implement", label: "Match the parts of a split transfer", model: "gpt-sol", modelVersion: "6.2", effort: "medium", agent: "coder", state: "waiting", attempts: 4, minutes: 58, tokens: 412_000, costUsd: null },
+      { id: "s1", stage: "work", label: "Reproduce an unmatched split transfer", model: "gpt-sol", modelVersion: "6.2", effort: "medium", agent: "coder", state: "done", attempts: 1, minutes: 9, tokens: 31_000, costUsd: null },
+      { id: "s2", stage: "work", label: "Match the parts of a split transfer", model: "gpt-sol", modelVersion: "6.2", effort: "medium", agent: "coder", state: "waiting", attempts: 4, minutes: 58, tokens: 412_000, costUsd: null },
       { id: "s3", stage: "verify", label: "Check matching on split transfers", model: "gpt-sol", modelVersion: "6.2", effort: "medium", agent: "verifier", state: "done", attempts: 3, minutes: 15, tokens: 88_000, costUsd: null },
     ],
   }),
@@ -40,7 +40,7 @@ export const LIMIT_RUNS: Run[] = [
     updatedMinAgo: 2,
     elapsedSec: 2580,
     steps: [
-      { id: "s1", stage: "implement", label: "Group history entries by day", model: "claude-sonnet", modelVersion: "5.6", effort: "medium", agent: "coder", state: "done", attempts: 1, minutes: 31, tokens: 690_000, costUsd: 3.9 },
+      { id: "s1", stage: "work", label: "Group history entries by day", model: "claude-sonnet", modelVersion: "5.6", effort: "medium", agent: "coder", state: "done", attempts: 1, minutes: 31, tokens: 690_000, costUsd: 3.9 },
       { id: "s2", stage: "verify", label: "Check the grouped list", model: "claude-sonnet", modelVersion: "5.6", effort: "medium", agent: "verifier", state: "waiting", attempts: 1, minutes: 12, tokens: 260_000, costUsd: 1.1 },
     ],
   }),
@@ -58,7 +58,7 @@ export const LIMIT_RUNS: Run[] = [
     updatedMinAgo: 4,
     elapsedSec: 1320,
     steps: [
-      { id: "s1", stage: "implement", label: "Show the last backup time", model: "claude-sonnet", modelVersion: "5.6", effort: "medium", agent: "coder", state: "done", attempts: 1, minutes: 19, tokens: 142_000, costUsd: 0.8 },
+      { id: "s1", stage: "work", label: "Show the last backup time", model: "claude-sonnet", modelVersion: "5.6", effort: "medium", agent: "coder", state: "done", attempts: 1, minutes: 19, tokens: 142_000, costUsd: 0.8 },
       { id: "s2", stage: "review", label: "Review the change", model: "claude-opus", modelVersion: "5.6", effort: "high", agent: "reviewer", state: "pending", attempts: 0, minutes: 0, tokens: 0, costUsd: null },
     ],
     pr: {
