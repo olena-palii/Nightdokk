@@ -33,6 +33,11 @@ export class RequestWorld {
   requests!: PullRequests;
   checks!: RequestChecks;
   #passed = 0;
+  readonly shared = {
+    executors: { of: () => this.#executor() } satisfies Executors,
+    clock: { now: () => later(NOW, this.#passed) },
+    log: { info: () => undefined, warning: () => undefined, error: (...told: unknown[]) => void this.errors.push(told) },
+  };
 
   constructor() {
     this.stored.runs.createRun(this.run);
@@ -40,10 +45,6 @@ export class RequestWorld {
   }
 
   restart(): void {
-    const executor = { github: this.github, remoteGit: this.git, projects: { remoteUrl: () => this.remoteUrl() } } as unknown as Executor;
-    const executors: Executors = { of: () => executor };
-    const clock = { now: () => later(NOW, this.#passed) };
-    const log = { info: () => undefined, warning: () => undefined, error: (...told: unknown[]) => void this.errors.push(told) };
     const comments: RunComments = {
       hasOpen: () => this.told.length > 0,
       tell: () => this.told,
@@ -53,9 +54,17 @@ export class RequestWorld {
       write: (_: string, commit: string, lines: Iterable<string>) => Promise.resolve(void this.logs.set(commit, [...lines].join('\n'))),
       read: (_: string, commit: string) => Promise.resolve(this.logs.get(commit) ?? null),
     };
-    const shared = { executors, clock, log };
+    const { shared } = this;
     this.requests = new PullRequests({ ...shared, comments, repository: new SqlitePullRequestRepository(this.database) });
     this.checks = new RequestChecks({ ...shared, logs, repository: new SqliteRequestChecksRepository(this.database) });
+  }
+
+  #executor(): Executor {
+    return { github: this.github, remoteGit: this.git, projects: { remoteUrl: () => this.remoteUrl() } } as unknown as Executor;
+  }
+
+  pass(seconds: number): void {
+    this.#passed += seconds * 1000;
   }
 
   add(commit: string): void {
@@ -68,7 +77,7 @@ export class RequestWorld {
   }
 
   async after(seconds: number): Promise<void> {
-    this.#passed += seconds * 1000;
+    this.pass(seconds);
     await this.tick();
   }
 

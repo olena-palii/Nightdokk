@@ -29,7 +29,7 @@ function looksAt(listed: string[]) {
       return Promise.resolve();
     },
   };
-  const looks: RepeatedLooks<string> = new RepeatedLooks(looked, { now: () => now }, noLog());
+  const looks: RepeatedLooks<string> = new RepeatedLooks(looked, { clock: { now: () => now }, log: noLog() });
   const tick = async (seconds: number): Promise<string[]> => {
     now = later(now, seconds * 1000);
     await looks.tick(stop.signal);
@@ -74,7 +74,7 @@ it('the job looks every two seconds, also after a look that failed', async () =>
       return [];
     });
   const looked = { what: 'the letters', listed, keyOf: String, isDue: () => true, look: () => Promise.resolve() };
-  await new RepeatedLooks(looked, { now: () => NOW }, log).run(stop.signal);
+  await new RepeatedLooks(looked, { clock: { now: () => NOW }, log }).run(stop.signal);
   expect(listed).toHaveBeenCalledTimes(2);
   expect(wait.mock.calls.map(([milliseconds]) => milliseconds)).toEqual([2000, 2000, 2000]);
   expect(log.error.mock.calls).toEqual([['Nightdokk could not look at the letters', broken]]);

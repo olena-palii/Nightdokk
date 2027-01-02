@@ -42,14 +42,16 @@ export class RequestChecks {
 
   constructor(parts: RequestCheckParts) {
     this.#parts = parts;
-    const looked = {
-      what: 'the checks of the pull requests',
-      listed: () => parts.repository.published(),
-      keyOf: ({ run }: Published) => run,
-      isDue: (each: Published, now: Time) => nextRead(each) <= now,
-      look: (each: Published, stopped: AbortSignal) => this.#look(each, stopped),
-    };
-    this.looks = new RepeatedLooks(looked, parts.clock, parts.log);
+    this.looks = new RepeatedLooks<Published>(
+      {
+        what: 'the checks of the pull requests',
+        listed: () => parts.repository.published(),
+        keyOf: ({ run }) => run,
+        isDue: (each, now) => nextRead(each) <= now,
+        look: (each, stopped) => this.#look(each, stopped),
+      },
+      parts,
+    );
   }
 
   async #look(published: Published, stopped: AbortSignal): Promise<void> {
