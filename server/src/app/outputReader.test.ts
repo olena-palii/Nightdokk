@@ -4,6 +4,7 @@ import { inNewContext } from '../core/lock.ts';
 import { DomainEvent } from '../core/events.ts';
 import { AntigravityProvider } from '../providers/antigravity.ts';
 import { ClaudeProvider } from '../providers/claude.ts';
+import { CodexProvider } from '../providers/codex.ts';
 import { ReadingWorld } from '../test/readingWorld.ts';
 import { stoppedBy, whileRunning } from './stops.ts';
 
@@ -349,6 +350,30 @@ it('the tokens of a conversation are counted once over an answer, a failure and 
   expect(recorded(world)).toBe(400);
 });
 
+const codexLines = (total: number): string[] => {
+  const usage = { input_tokens: total, output_tokens: 0, cached_input_tokens: 0 };
+  return ['{"type":"thread.started","thread_id":"c1"}', JSON.stringify({ type: 'turn.completed', usage })];
+};
+const antigravityLines = (total: number): string[] => {
+  const result = { status: 'SUCCESS', usage: { input_tokens: total, output_tokens: 0 } };
+  return ['{"event":"init","conversation_id":"c1"}', JSON.stringify({ event: 'result', result })];
+};
+
+it.each([
+  ['Claude', new ClaudeProvider('claude', null), claudeLines],
+  ['Codex', new CodexProvider('codex', null), codexLines],
+  ['Antigravity', new AntigravityProvider('agy', null), antigravityLines],
+] as const)('every provider reports the total of its conversation: %s', async (_, provider, linesOf) => {
+  const world = new ReadingWorld(FAR);
+  world.provider = provider;
+  for (const total of [100, 200, 300]) {
+    await world.read(...linesOf(total));
+    expect(recorded(world)).toBe(total);
+    const container_id = world.world.podman.add(world.session.id, { running: true, started: true });
+    world.records.sessions.updateSession({ ...world.session, state: 'running', container_id, stream_line_offset: 0 });
+  }
+});
+
 it('a reply that clears the conversation ends the session', async () => {
   const world = new ReadingWorld(FAR);
   world.provider = new ClaudeProvider('claude', null);
@@ -365,7 +390,35 @@ it('a reply that clears the conversation ends the session', async () => {
 it('the real output of an agent is read', async () => {
   const world = new ReadingWorld(FAR);
   world.provider = new AntigravityProvider('agy', null);
-  const result = { status: 'SUCCESS', usage: { input_tokens: 12, output_tokens: 0 } };
-  await world.read('{"event":"init","conversation_id":"c1"}', JSON.stringify({ event: 'result', result }));
+  await world.read(...antigravityLines(12));
   expect([world.session.provider_session_id, recorded(world)]).toEqual(['c1', 12]);
 });
+
+const BLOCKED = { hosts: [{ host: 'evil.example', count: 3 }], more_hosts: 2 };
+
+it('blocked hosts are reported before the session finishes', async () => {
+  const world = new ReadingWorld();
+  world.world.podman.blocked = BLOCKED;
+  expect((await world.read('id', 'done')).state).toBe('completed');
+  expect(world.world.eventKinds().slice(-2)).toEqual(['network_blocked', 'state_changed']);
+  expect(payloads(world, 'network_blocked')).toEqual([BLOCKED]);
+  expect(world.world.podman.calls.filter((call) => call.startsWith('release'))).toEqual(['release c1']);
+});
+
+it.each(['works', 'refused'] as const)(
+  'the state is stored with its events after the network is released: the release %s',
+  async (outcome) => {
+    const world = new ReadingWorld();
+    world.world.podman.blocked = BLOCKED;
+    const seen: string[] = [];
+    world.world.podman.pause = (label) => {
+      if (!label.startsWith('release')) return Promise.resolve('works');
+      seen.push(world.session.state);
+      return Promise.resolve(outcome);
+    };
+    expect((await world.read('id', 'done')).state).toBe('completed');
+    expect(seen).toEqual(['running']);
+    expect(payloads(world, 'state_changed').at(-1)).toEqual({ state: 'completed' });
+    expect(payloads(world, 'network_blocked')).toEqual(outcome === 'works' ? [BLOCKED] : []);
+  },
+);
