@@ -56,7 +56,7 @@ export class AgentStarts {
         return { id: await wanted.containers.create({ ...wanted.order, attempt }), started: false };
       } catch (error) {
         if (!isWithoutAnswer(error)) throw error;
-        const found = await this.#find(wanted, (container) => container.attempt === attempt);
+        const found = await this.#usable(wanted, attempt);
         if (found !== undefined) return found;
         if (number === MOST_CONTAINERS) throw error;
       }
@@ -68,6 +68,13 @@ export class AgentStarts {
     if (!isWanted()) throw new StartRefusedError();
     await this.#waiting.pause(BETWEEN_TRIES_MS);
     if (!isWanted()) throw new StartRefusedError();
+  }
+
+  async #usable(wanted: Wanted, attempt: string): Promise<Created | undefined> {
+    const found = await this.#find(wanted, (container) => container.attempt === attempt);
+    if (found === undefined || found.started || found.network_open) return found;
+    await this.untilAnswered(wanted, () => wanted.containers.discard(found.id));
+    return undefined;
   }
 
   async #lookAndSend({ containers, beforeStart, mayStart }: Wanted, id: string): Promise<Error | null> {

@@ -93,7 +93,7 @@ export function BlindOptionCard({
 
         {revealed ? <VariantConfigReveal variant={variant} option={option} /> : null}
 
-        <RunReport run={run} />
+        <RunReport run={run} hideNoReview={!revealed} />
       </div>
 
       <div className="space-y-2.5 border-t border-divider pt-2.5">

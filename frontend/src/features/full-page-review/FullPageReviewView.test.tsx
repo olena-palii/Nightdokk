@@ -165,6 +165,7 @@ describe('FullPageReviewView', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Report' }));
     expect(screen.getByRole('heading', { name: 'Changed since your review' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Approve & merge' })).toBeEnabled();
+    expect(screen.getByText('No review · Pull request #223 waits for your review')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Fix conflict' })).not.toBeInTheDocument();
   });
 

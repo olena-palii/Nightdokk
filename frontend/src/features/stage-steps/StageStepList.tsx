@@ -292,8 +292,9 @@ export function StageStepList({ steps, onChange }: { steps: readonly StageStepCo
         <div className="flex items-center gap-2">
           <h2 className="text-style-heading">Review steps</h2>
           <InfoHint label="About the order">
-            Steps run one at a time, in this order. A step with areas or PR sizes runs only when the change touches one of the areas and has
-            one of the sizes.
+            The steps that fit run at the same time, as many as the computer can carry; the rest wait, and this order says who goes first. A
+            step with areas or PR sizes fits only when the change touches one of the areas and has one of the sizes. If none fits, there is
+            no review.
           </InfoHint>
           <span className="text-style-caption tabular-nums">
             {activeCount} / {steps.length} enabled

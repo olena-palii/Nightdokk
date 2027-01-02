@@ -1,8 +1,5 @@
 DELETE /api/projects/{project_id}
-DELETE /api/remote-access/devices
-DELETE /api/remote-access/devices/current
 GET /api/analytics/tags
-GET /api/remote-access
 GET /api/runs/{run_id}/issues
 GET /api/runs/{run_id}/resources
 GET /api/settings/backup
@@ -10,7 +7,6 @@ GET /api/settings/theme
 GET /api/updates
 GET /api/updates/installation
 POST /api/projects
-POST /api/remote-access/links
 POST /api/runs
 POST /api/runs/{run_id}/approve
 POST /api/runs/{run_id}/cancel
@@ -26,6 +22,5 @@ POST /api/sign-ins/{provider}/try-again
 POST /api/updates/check
 POST /api/updates/installation
 PUT /api/issues/{issue_id}/decision
-PUT /api/remote-access
 PUT /api/settings/backup
 PUT /api/settings/theme

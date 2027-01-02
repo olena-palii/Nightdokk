@@ -64,6 +64,7 @@ class Call:
     _id: int
     _output: _Output
     _stopped: Event = field(default_factory=Event)
+    _stops: list[Callable[[], None]] = field(default_factory=list[Callable[[], None]])
     _lines: int = 0
 
     @property
@@ -75,6 +76,13 @@ class Call:
 
     def stop(self) -> None:
         self._stopped.set()
+        for stop in tuple(self._stops):
+            stop()
+
+    def on_stop(self, stop: Callable[[], None]) -> None:
+        self._stops.append(stop)
+        if self.is_stopped():
+            stop()
 
     def send_line(self, text: str) -> None:
         whole = sendable(text)
