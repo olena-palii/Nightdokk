@@ -46,13 +46,13 @@ describe('Lead setup', () => {
   it('counts a change for every project with the profile, and a copy changes only one', () => {
     open('#/lead-setup/nightdokk');
     pick('Project lead model', /^Haiku/);
-    window.history.pushState(null, '', '#/lead-setup/grand-capital');
+    window.history.pushState(null, '', '#/lead-setup/orbit-audio');
     fireEvent(window, new PopStateEvent('popstate'));
     expect(value('Project lead model')).toMatch(/^Haiku/);
-    fireEvent.change(screen.getByRole('textbox', { name: 'Name of the new lead profile' }), { target: { value: 'Money' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name of the new lead profile' }), { target: { value: 'Audio' } });
     press('Save as profile');
     pick('Project lead model', /^Opus/);
-    expect(value('Lead profile')).toBe('Money');
+    expect(value('Lead profile')).toBe('Audio');
     pick('Lead profile', 'Coding');
     expect(value('Project lead model')).toMatch(/^Haiku/);
   });
@@ -94,6 +94,26 @@ describe('Lead setup', () => {
     pick('New helper agent', 'architect');
     press('Add');
     expect(screen.getByRole('heading', { name: 'architect', level: 3 })).toBeInTheDocument();
+  });
+
+  it('leaves a clear design to the lead with Auto, and names who approved it', () => {
+    open('#/home');
+    expect(screen.queryByRole('button', { name: 'Read: Sort the inbox with the keyboard' })).not.toBeInTheDocument();
+    window.history.pushState(null, '', '#/designs');
+    fireEvent(window, new PopStateEvent('popstate'));
+    expect(within(screen.getByRole('row', { name: /design-38/ })).getByText('Approved by Nightdokk lead')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('row', { name: /design-38/ }));
+    expect(screen.getByText(/^Nightdokk lead approved this text/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start work' })).not.toBeInTheDocument();
+  });
+
+  it('decides the waiting questions at once when every design is left to the lead', () => {
+    open('#/lead-setup/nightdokk');
+    press('Always the lead');
+    window.history.pushState(null, '', '#/designs/design-34');
+    fireEvent(window, new PopStateEvent('popstate'));
+    expect(screen.getByText(/^Nightdokk lead approved this text/)).toBeInTheDocument();
+    expect(screen.getByRole('article', { name: 'Text of the design' })).toHaveTextContent('Choices of the lead');
   });
 
   it('shows the lead profile on the settings of the lead, not a model of its own', () => {

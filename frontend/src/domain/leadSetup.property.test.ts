@@ -8,6 +8,7 @@ const name = fc.constantFrom('Coding', 'Game development', 'coding', ' Coding ',
 const profile: fc.Arbitrary<LeadProfile> = fc.record({
   name,
   model,
+  approver: fc.constant('auto' as const),
   effort: fc.constant('medium' as const),
   agent: fc.constant('project-lead'),
   skills: fc.constant([]),

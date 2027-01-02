@@ -1,14 +1,16 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PrototypeApp } from './PrototypeShell';
+import { ALWAYS_YOU } from '@/test/alwaysYou';
+import type { LeadProfile } from '@/domain/leadSetup';
 
 const DESIGN = 'A container sees only the folders it needs';
 const READ = 'May an agent read your other projects?';
 const FOLDER = 'What happens when an agent needs one more folder?';
 
-function open(hash: string) {
+function open(hash: string, leadProfiles?: readonly LeadProfile[]) {
   window.history.replaceState(null, '', hash);
-  render(<PrototypeApp />);
+  render(<PrototypeApp leadProfiles={leadProfiles} />);
 }
 const go = (hash: string) => {
   window.location.hash = hash;
@@ -49,7 +51,6 @@ describe('a design with questions on Home', () => {
     );
     expect(row.getByText('Design, 2 questions ·')).toBeVisible();
     expect(row.getByText('Nightdokk lead')).toBeVisible();
-    expect(needsYou().getByRole('button', { name: 'Read: Sort the inbox with the keyboard' })).toBeVisible();
     expect(needsYou().queryByText(READ)).not.toBeInTheDocument();
   });
 
@@ -83,6 +84,19 @@ describe('a design with questions on Home', () => {
     go('#/designs/design-34');
     expect(screen.getByText(/You approved this text/)).toBeVisible();
     expect(screen.queryByRole('tab', { name: /^Questions/ })).not.toBeInTheDocument();
+  });
+
+  it('waits for your approval after your answers when every design is yours to approve', () => {
+    open('#/designs/design-34', ALWAYS_YOU);
+    fireEvent.click(screen.getByRole('tab', { name: /^Questions\s*2/ }));
+    expect(screen.getByText('Approve appears once your answers are in the design.')).toBeVisible();
+    press(/No, only the project it works on/);
+    press(/It asks you/);
+    press('Send 2 answers');
+
+    expect(screen.queryByText(/approved this text/)).not.toBeInTheDocument();
+    press('Approve');
+    expect(screen.getByText(/You approved this text/)).toBeVisible();
   });
 });
 
