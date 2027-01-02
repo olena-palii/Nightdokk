@@ -30,7 +30,7 @@ it('the backups are beside the real database, or in a folder of their own', () =
   const database = path.join(folder, 'real/nightdokk.db');
   const env = { NIGHTDOKK_DB_PATH: path.join(folder, 'link.db') };
   expect(databaseFiles({ ...env, NIGHTDOKK_BACKUP_DIR: '' })).toEqual({ database, backups: path.join(folder, 'real/backups') });
-  expect(databaseFiles({ ...env, NIGHTDOKK_BACKUP_DIR: `${folder}/x/../copies` }).backups).toBe(path.join(folder, 'copies'));
+  expect(databaseFiles({ ...env, NIGHTDOKK_BACKUP_DIR: `${folder}/x/../copies` }).backups).toBe(path.join(folder, 'copies/server'));
   for (const unset of [{}, { NIGHTDOKK_DB_PATH: '' }]) {
     expect(() => databaseFiles(unset)).toThrow('NIGHTDOKK_DB_PATH environment variable must be set');
   }

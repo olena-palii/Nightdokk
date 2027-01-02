@@ -1,5 +1,5 @@
 import type { AgentTelemetry, SkillInvocation, SkillInvocations } from "@/domain/types";
-import type { skills } from "@/features/definition-link/definitions";
+import type { skills } from "@/features/definition-texts/definitions";
 import { PAST_TELEMETRY } from "./pastRuns";
 
 type Usage = readonly [minutes: number, tokens: number, events: number, errors?: number];

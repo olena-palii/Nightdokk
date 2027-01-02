@@ -95,14 +95,15 @@ Differences from Python on purpose are in [`wanted.md`](../server/moved/wanted.m
 
 ### The start and the stop
 
-`node server/src/start/main.ts --host 127.0.0.1 --port <port>` starts the whole server, with the settings of the Python backend. With `doctor`, `prototype-link` or `update-kinds` as the first argument it runs that command instead (`commands.ts`). `joinSessions`, `joinRuns`, `joinJobs` and `joinServer` in `server/src/start/` make each part once and give it to the others. GitHub, updates and the connection from other devices are not joined yet.
+`node server/src/start/main.ts --host 127.0.0.1 --port <port>` starts the whole server, with the settings of the Python backend. With `doctor`, `prototype-link` or `update-kinds` as the first argument it runs that command instead (`commands.ts`). `joinSessions`, `joinRuns`, `joinJobs` and `joinServer` in `server/src/start/` make each part once and give it to the others. `joinRemoteAccess` in `remote.ts` does the same for the connection from other devices. GitHub and updates are not joined yet.
 
 - **The loop**, `NodeLoop` in `server/src/app/nodeLoop.ts`, does one job after another, once a second: it looks at Podman, watches the sessions, keeps the database, fetches branches, moves the runs on, starts the checks, carries out saved actions and cleans up containers. Some of them have a longer interval. A job that fails does not stop the others. Work that must not overlap with these jobs goes here.
 - **The jobs beside it** keep the computer awake, try lost connections again, read the limits and measure the agents. They may overlap with everything.
 
 - **The start** checks the settings and looks for Git, then locks and opens the database, and starts the executor. It serves after the first look at Podman, or after 10 seconds. A refused start shows only its reason.
-- **The stop** refuses new agents, then waits for the open requests, the loop and the jobs beside it, and the starts and stops of agents, in this order. Then it closes the database before it ends the executor. Otherwise a working agent would be saved as waiting, only because its executor is gone.
+- **The stop** refuses new agents, then waits for the open requests, closes the port for other devices when their requests are answered, and waits for the loop and the jobs beside it, and the starts and stops of agents, in this order. Then it closes the database before it ends the executor. Otherwise a working agent would be saved as waiting, only because its executor is gone.
 - **An accepted cancel or archive** still ends the agent during the stop. If Podman fails or the time is over, the action stays saved for the next start. Work that the stop must wait for calls `holdStop` of the start gate at once, not when its turn comes.
+- **The port for other devices** opens after the start of the server, if remote access was on. The stop ends a build of the pages at once. When it closes the port, it refuses every later change of remote access, so that a late request cannot open the port again.
 - **The deadline** is 60 seconds after the first signal, or `--stop-seconds`. Then the server leaves as in a crash, and the next start recovers what was cut off. The executor gets up to 5 seconds more, which fits into the 70 seconds that `scripts/supervisor.mjs` waits. The stop waits at most 10 seconds for a look at Podman, but up to the deadline for a container that the look is stopping.
 
 `backend/models/server_stop_model.py` tries every order of these steps. Change it before you change the order.

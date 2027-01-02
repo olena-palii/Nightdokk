@@ -5,7 +5,8 @@ import { readdirSync, watch } from 'node:fs';
 import { type AddressInfo, connect, createServer } from 'node:net';
 import path from 'node:path';
 import process from 'node:process';
-import { expect, it, onTestFinished } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
+import { SystemClock } from '../../app/systemClock.ts';
 import { ServerProcess } from '../serverProcess.ts';
 import { temporaryFolder } from '../storedSession.ts';
 import { startDemo } from './demo.ts';
@@ -79,6 +80,14 @@ it('the demo shows its projects with both worktrees, and a run without a project
   const worktrees = await ask<{ branch: string }[]>(`/api/projects/${home}/worktrees`);
   expect(worktrees.map(({ branch }) => branch)).toEqual(['main', 'feature/demo']);
   expect(await ask('/api/runs', { task: 'Add a note' })).toMatchObject({ project_id: home });
+});
+
+it('Nightdokk is the first project of the demo, also if all are made in the same millisecond', async () => {
+  const now = new SystemClock().now();
+  const clock = vi.spyOn(SystemClock.prototype, 'now').mockReturnValue(now);
+  onTestFinished(() => clock.mockRestore());
+  const { ask } = await openDemo();
+  expect((await ask<Stored[]>('/api/projects')).map(({ name }) => name)).toEqual(['Nightdokk', 'Alpha', 'Beta']);
 });
 
 it('the demo takes only a folder that exists as a new project', async () => {
