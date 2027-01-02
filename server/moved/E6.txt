@@ -7,7 +7,7 @@ backend/src/nightdokk/app/connections.py | eda305fa61e3 | moved to server/src/ap
   _MISSED_CHECK | replaced by MISSED_CHECK_MS in server/src/app/connectionWatch.ts
   _ASLEEP | replaced by ASLEEP_MS in server/src/app/connectionWatch.ts
 backend/src/nightdokk/app/limit_reader.py | 6baf60304e47 | moved to server/src/app/limitReader.ts
-  LimitSource.requests | replaced by LimitReader.#answerOf in server/src/app/limitReader.ts
+  LimitSource.requests | replaced by the constructor of LimitReader and #answerOf in server/src/app/limitReader.ts
 backend/src/nightdokk/app/limits.py | 87dacbdd40ad | moved to server/src/app/limitScheduler.ts
   _TICK_GAP | replaced by TICK_GAP_MS in server/src/app/limitScheduler.ts
   _one_session | replaced by LimitScheduler.#skippingErrors in server/src/app/limitScheduler.ts

@@ -268,7 +268,7 @@ it('a session that pauses during a pass still tries before a queued run', async 
   };
   await line.cancelRuns(...others);
   await line.tickQueue();
-  expect(looks).toBeGreaterThanOrEqual(2);
+  expect(looks).toBe(2);
   expect(line.statesOf([queued])).toEqual(['queued']);
   await line.after(SECOND);
   expect(line.statesOf([last, queued])).toEqual(['running', 'queued']);

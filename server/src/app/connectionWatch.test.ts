@@ -232,6 +232,17 @@ it('one check at a time runs every ten seconds', async () => {
   expect(watched.asked).toEqual(['api.provider.test', 'api.provider.test', 'api.provider.test']);
 });
 
+it('the providers are checked in the order of their names', async () => {
+  const watched = new Watched();
+  watched.error = new Error('no certificates');
+  watched.watch.check(['codex', 'claude', 'codex']);
+  await watched.answer();
+  expect(watched.log.error.mock.calls.map(([message]) => message as string)).toEqual([
+    'The check of the connection of claude failed',
+    'The check of the connection of codex failed',
+  ]);
+});
+
 it('a clock that was set back does not delay the next check', async () => {
   const watched = await watchedFor(1);
   watched.passed -= MINUTE;

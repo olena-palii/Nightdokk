@@ -1,6 +1,6 @@
 import { setImmediate } from 'node:timers/promises';
 import { expect, it, vi } from 'vitest';
-import { NotFoundError } from '../core/errors.ts';
+import { NodeUnavailableError, NotFoundError } from '../core/errors.ts';
 import type { Session } from '../core/session.ts';
 import { isSignedOut, mayTry } from '../core/signIns.ts';
 import type { SignIn } from '../core/starts.ts';
@@ -135,6 +135,13 @@ it('a mark that cannot be read or saved is tried again', async () => {
   expect(agents.mayTry).toBe(false);
   await agents.tick();
   expect(agents.mayTry).toBe(true);
+});
+
+it('a node that is away is no error of a mark', async () => {
+  const agents = new Agents();
+  agents.markError = new NodeUnavailableError();
+  await agents.tick();
+  expect(agents.errors).toEqual([]);
 });
 
 it('a mark that fails for one provider is still read for the next', async () => {

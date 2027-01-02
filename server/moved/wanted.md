@@ -146,7 +146,7 @@ The length of a text is not a difference: an emoji counts as one character in bo
 ## Connections to the AI providers
 
 - **The time the computer was awake** is counted by the server itself: twice a second it adds the time that passed, at most 750 ms at once. Python uses `time.monotonic`, which stands still while a Mac sleeps. The clock of Node goes on. If the server itself is blocked for more than about 1.25 seconds between two checks, in one piece or several, this can count as a sleep too. Then the minute for which a connection must hold starts again, and a session that was silent before it can wait for the connection instead of being stopped as silent.
-- **The check of a connection to an AI provider** ends after 10 seconds in all, with the search for the address. Python gives each address of the host 5 seconds to connect and then 5 seconds for each step of the handshake, and does not limit the search. So a host whose first two addresses do not answer can count as reached in Python and not here.
+- **The check of a connection to an AI provider** ends after 10 seconds in all, with the search for the address. Python gives each address of the host 5 seconds to connect and then 5 seconds for the handshake, and does not limit the search. So a host whose first two addresses do not answer can count as reached in Python and not here.
 - **The check trusts only the certificates that Node brings**, and those in `NODE_EXTRA_CA_CERTS`. Python trusts those of OpenSSL on the computer, also through `SSL_CERT_FILE`.
 
 ## Overlapping work

@@ -462,9 +462,10 @@ it('the scheduler resumes an expired pause with a fresh offset', async () => {
 it('a limit does not bring an archived session back', async () => {
   const world = await paused();
   world.inner.service.archive(world.session.id);
-  await world.inner.runJobs();
-  expect(await world.tickAfter(HOUR)).toBe('paused_limit');
-  expect(world.session.archived_at).not.toBeNull();
+  const archived = await world.inner.runJobs();
+  expect(archived).toMatchObject({ state: 'paused_limit', archived_at: world.inner.world.now });
+  await world.tickAfter(HOUR);
+  expect(world.session).toEqual(archived);
   expect(world.launched).toBe(1);
 });
 

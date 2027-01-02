@@ -62,7 +62,7 @@ export class ConnectionWatch implements ConnectionsPort {
   check(providers: Iterable<string>): void {
     const { clock, spawn } = this.#parts;
     const now = clock.now();
-    for (const provider of new Set(providers)) {
+    for (const provider of [...new Set(providers)].sort()) {
       if (!this.#parts.providers.has(provider) || this.#underWay.has(provider) || this.#wasAskedJustBefore(provider, now)) continue;
       this.#begin(provider, now);
       spawn(() => this.#ask(provider), `The connection of ${provider} could not be checked`);

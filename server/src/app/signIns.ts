@@ -1,4 +1,4 @@
-import { NotFoundError } from '../core/errors.ts';
+import { NodeUnavailableError, NotFoundError } from '../core/errors.ts';
 import type { Executors } from '../core/executor.ts';
 import { Locks } from '../core/lock.ts';
 import type { Log } from '../core/log.ts';
@@ -132,6 +132,7 @@ export class SignIns implements SignInQuestions {
       this.#reported.delete(key);
       return mark;
     } catch (error) {
+      if (error instanceof NodeUnavailableError) return null;
       if (!this.#reported.has(key)) this.#parts.log.error(`The mark of a sign-in to ${provider} is tried again`, error);
       this.#reported.add(key);
       return null;
