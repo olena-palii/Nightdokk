@@ -19,7 +19,7 @@ it('keeps of any run only steps of that run that fit the choice, and their time'
         expect(part).toBe(run);
         return;
       }
-      expect(part.steps.every((step) => run.steps.includes(step) && step.state !== 'pending' && didWork(step, filter))).toBe(true);
+      expect(part.steps).toEqual(run.steps.filter((step) => step.state !== 'pending' && didWork(step, filter)));
       expect(part.elapsedSec).toBe(part.steps.reduce((sum, step) => sum + step.minutes, 0) * 60);
     }),
   );
