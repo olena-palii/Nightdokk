@@ -1,6 +1,7 @@
 import path from 'node:path';
 import process from 'node:process';
 import { setImmediate as nextTurn } from 'node:timers/promises';
+import { Gzip } from 'node:zlib';
 import { onTestFinished, vi } from 'vitest';
 import { type Spawn, spawnWith } from '../../app/background.ts';
 import { ServerStartGate } from '../../app/startGate.ts';
@@ -111,7 +112,7 @@ class JobsInTurn {
   }
 }
 
-class Copies {
+class WorkThatNodeDoesNotList {
   #underWay = 0;
 
   constructor(database: Database) {
@@ -120,17 +121,28 @@ class Copies {
       this.#underWay += 1;
       await copy(file).finally(() => (this.#underWay -= 1));
     });
+    const begin = (): void => void (this.#underWay += 1);
+    const end = (): void => void (this.#underWay -= 1);
+    const compress = Reflect.get(Gzip.prototype, '_transform');
+    Gzip.prototype._transform = function (chunk, encoding, done) {
+      begin();
+      compress.call(this, chunk, encoding, (...result) => {
+        end();
+        done(...result);
+      });
+    };
+    onTestFinished(() => void (Gzip.prototype._transform = compress));
   }
 
-  get areUnderWay(): boolean {
+  get isUnderWay(): boolean {
     return this.#underWay > 0;
   }
 }
 
-const worksOnFiles = (): boolean => process.getActiveResourcesInfo().some((name) => /^(FS|CloseReq|Zlib)/i.test(name));
+const worksOnFiles = (): boolean => process.getActiveResourcesInfo().some((name) => /^(FS|CloseReq)/i.test(name));
 
-async function untilNothingHappens(copies: Copies): Promise<void> {
-  for (let quiet = 0; quiet < QUIET_TURNS; quiet = copies.areUnderWay || worksOnFiles() ? 0 : quiet + 1) await nextTurn();
+async function untilNothingHappens(unlisted: WorkThatNodeDoesNotList): Promise<void> {
+  for (let quiet = 0; quiet < QUIET_TURNS; quiet = unlisted.isUnderWay || worksOnFiles() ? 0 : quiet + 1) await nextTurn();
 }
 
 function partsOf({ folder, home, clock, connection, providers }: PretendParts, executors: MortalExecutor, pauses: PretendPauses) {
@@ -173,7 +185,7 @@ export async function startNewServer(given: PretendParts, environment: Readonly<
   const parts = { ...partsOf(given, executors, pauses), environment: { ...ownList, ...environment } };
   parts.open.database.runScript('PRAGMA synchronous = OFF');
   const work = new WorkInTurn(parts.log);
-  const copies = new Copies(parts.open.database);
+  const unlisted = new WorkThatNodeDoesNotList(parts.open.database);
   const going = new AbortController().signal;
   const { api, loop, homeProject, beside, github } = joinServer({ ...parts, spawn: work.spawn, stopping: going });
   const afterFirstLook = new AbortController();
@@ -188,7 +200,7 @@ export async function startNewServer(given: PretendParts, environment: Readonly<
   const becomeQuiet = async (): Promise<void> => {
     pauses.letGo();
     const settle = async (): Promise<void> => {
-      do await untilNothingHappens(copies);
+      do await untilNothingHappens(unlisted);
       while (round.beginNext() || work.beginNext());
     };
     await settle();

@@ -1,12 +1,13 @@
 import type { ListedState } from './orchestratorRuns';
+import { runModels, type ProviderId, type RunModelId } from './runModels';
 import type { SessionRecord, SessionOfRun } from './sessionTypes';
-import { claudeEfforts, standardEfforts, type EffortLevel } from './effort';
+import type { EffortLevel } from './effort';
+
+export * from './runModels';
 import type { NoteProperties } from './vault';
 import type { Priority } from './priority';
 import type { IssueOrigin, RunIssueDecision } from './runIssues';
 import type { ChangeDiagramSpec, ChangeGroup, PlanDeviation, PlanOmission } from './runInsights';
-
-export type ProviderId = 'claude' | 'codex' | 'antigravity';
 
 export const waitingReasons = [
   'question',
@@ -58,55 +59,6 @@ export interface PrototypeProject {
 
 export type StepState = 'done' | 'running' | 'waiting' | 'failed' | 'cancelled' | 'pending';
 
-const claudeModel = (name: string) => ({
-  provider: 'claude' as const,
-  name,
-  versionName: (version: string) => `${name} ${version}`,
-  efforts: claudeEfforts,
-  defaultEffort: 'medium' as const,
-});
-
-export const runModels = {
-  'claude-opus': claudeModel('Opus'),
-  'claude-sonnet': claudeModel('Sonnet'),
-  'claude-haiku': claudeModel('Haiku'),
-  'gpt-sol': {
-    provider: 'codex',
-    name: 'GPT Sol',
-    versionName: (version: string) => `GPT-${version} Sol`,
-    efforts: standardEfforts,
-    defaultEffort: 'medium',
-  },
-  'gemini-neon': {
-    provider: 'antigravity',
-    name: 'Gemini Neon',
-    versionName: (version: string) => `Gemini ${version} Neon`,
-    efforts: standardEfforts,
-    defaultEffort: 'medium',
-  },
-} as const satisfies Record<
-  string,
-  {
-    provider: ProviderId;
-    name: string;
-    versionName: (version: string) => string;
-    efforts: readonly EffortLevel[];
-    defaultEffort: EffortLevel;
-  }
->;
-
-export type RunModelId = keyof typeof runModels;
-export const runModelIds = Object.keys(runModels) as RunModelId[];
-
-export interface ModelRecord {
-  model: RunModelId;
-  modelVersion: string | null;
-}
-
-export function modelName(model: RunModelId, version: string | null | undefined): string {
-  return version ? runModels[model].versionName(version) : runModels[model].name;
-}
-
 export const runProvider = (run: Pick<Run, 'model'>): ProviderId => runModels[run.model].provider;
 
 export interface RunStep {
@@ -123,7 +75,9 @@ export interface RunStep {
   tokens: number;
   costUsd: number | null;
   reviewer?: string;
+  onDefault?: true;
   fallbackFor?: RunModelId;
+  fallbackWhy?: 'off' | 'limit';
 }
 
 type ActivityKind = 'text' | 'ask' | 'reply' | 'warn' | 'error' | 'done';

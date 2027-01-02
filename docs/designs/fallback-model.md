@@ -1,6 +1,6 @@
 # When a limit ends, another AI goes on
 
-Status: approved on 2027-01-01. Built in the prototype, not yet in the product (`model-fallback` in the [roadmap](../roadmap.md)).
+Status: approved on 2027-01-01, partly replaced on 2027-01-02 by [Models](models.md). An agent no longer has a fallback of its own. What says which model takes over is in [Models](models.md). What happens to the run then stays as below.
 
 ## Goal
 
@@ -15,26 +15,9 @@ A profile can use Claude for the code and Codex for the review. When one limit e
 - **Profile:** the saved settings of a run, with the run agent and the review steps.
 - **Limit:** how much of an AI you may use in 5 hours and in a week.
 - **Reset:** the moment when a limit is full again.
-- **Fallback:** the second model, which works when the first has no limit left.
+- **Fallback:** a model that works when the first one cannot.
 
 ## Design
-
-### Where you choose it
-
-![The settings of one agent with a second row for the fallback](fallback-model/edit.png)
-
-*Added: the row **Fallback**. Agent now has a row of its own, because agent and skills stay the same for both models.*
-
-- You find it behind **Edit** of each agent of a run.
-- The helper agents of the lead have it too. The lead and managers do not.
-- It starts with **None, wait**. You add it only where you want it.
-- The list offers only models of another company, because their limit is usually separate.
-
-### Agents of Agent review
-
-Each review agent gets its own block with **Edit**, as the run agent in Work has. Behind it are its fallback, its statistics, and how long it may work.
-
-The order of the reviews and the switch for each stay in the overview.
 
 ### When the fallback works
 

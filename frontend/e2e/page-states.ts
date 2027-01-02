@@ -33,9 +33,8 @@ const attachFiles = async (page: Page) => {
     input.dispatchEvent(new Event('change', { bubbles: true }));
   }, PICTURE);
 };
-const chooseFallback = (agent: string) => async (page: Page) => {
-  await page.getByRole('combobox', { name: `${agent} fallback`, exact: true }).click();
-  await page.getByRole('option', { name: /GPT Sol/ }).click();
+const openModels = (agent: string) => async (page: Page) => {
+  await page.getByRole('combobox', { name: `${agent} model`, exact: true }).click();
 };
 const editDescription = async (page: Page) => {
   await page.getByRole('button', { name: 'Edit description' }).press('Enter');
@@ -218,12 +217,30 @@ export const pageStates: PageState[] = [
   { name: 'Stage, work', route: 'stages/work' },
   { name: 'Stage, review', route: 'stages/review' },
   { name: 'Review agent', route: 'stages/rev-design' },
-  { name: 'Stage, work with a fallback', route: 'stages/work', open: chooseFallback('Run agent') },
-  { name: 'Review agent with a fallback', route: 'stages/rev-diff', open: chooseFallback('Diff & risk summary') },
+  { name: 'Stage, work, the list of models', route: 'stages/work', open: openModels('Run agent') },
+  { name: 'Review agent, the list of models', route: 'stages/rev-diff', open: openModels('Diff & risk summary') },
+  { name: 'Models', route: 'settings/models' },
+  { name: 'Models, adding a model', route: 'settings/models', closesOnResize: true, open: press('Add a model to row 3') },
+  { name: 'Models, adding a project', route: 'settings/models', closesOnResize: true, open: press('Add a project to Lead') },
+  {
+    name: 'Home, runs wait for a limit',
+    route: 'home',
+    open: async (page: Page) => {
+      await page.goto('/prototype.html?claude=no-limit#/settings/models');
+      await press('Remove GPT Astra from Runs, all projects')(page);
+      await press('Remove Sonnet from Runs, OrbitAudio')(page);
+      await press('Remove row 1')(page);
+      await press('Remove row 1')(page);
+      await page.evaluate(() => {
+        window.location.hash = '#/home';
+      });
+      await page.getByRole('link', { name: 'Add a fallback' }).waitFor();
+    },
+  },
   { name: 'Run with a working fallback', route: 'run/run-126/overview' },
   { name: 'Run with a working fallback, effort', route: 'run/run-126/effort' },
   { name: 'Run waiting for the first model', route: 'run/run-127/overview' },
-  { name: 'Run waiting where no other AI can take over', route: 'run/run-128/chat' },
+  { name: 'Run waiting for a short limit', route: 'run/run-128/chat' },
   { name: 'Finished run with a fallback review', route: 'run/run-080/report' },
   { name: 'Agents & Skills', route: 'library' },
   { name: 'Skill', route: 'library/design-review' },
@@ -370,15 +387,7 @@ export const pageStates: PageState[] = [
   { name: 'Manager plan', route: 'managers/run-reliability/plan' },
   { name: 'Lead setup', route: 'lead-setup/nightdokk' },
   { name: 'Lead setup, adding a helper agent', route: 'lead-setup/nightdokk', open: press('Add helper agent') },
-  {
-    name: 'Lead setup, change of company',
-    route: 'lead-setup/nightdokk',
-    open: async (page: Page) => {
-      await page.getByRole('combobox', { name: 'Project lead model' }).click();
-      await page.getByRole('option', { name: /^GPT Sol/ }).click();
-    },
-    modal: true,
-  },
+
   { name: 'Lead setup, unknown project', route: 'lead-setup/unknown' },
   { name: 'Projects', route: 'projects' },
   { name: 'Project docs', route: 'docs' },

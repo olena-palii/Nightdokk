@@ -95,11 +95,11 @@ If you do not agree with an answer, open the comment again and write why. The ru
 
 | What happened | What the run does |
 | --- | --- |
-| The usage limit of the AI is reached | Waits, and goes on by itself, or [the fallback](fallback-model.md) takes over if you chose one |
+| The usage limit of the AI is reached | Waits, and goes on by itself, or [a fallback](models.md) takes over |
 | The review agent crashed or gave no clear answer | Tries again by itself, at most 3 times, then asks you |
 | The AI is signed out | Asks you, and goes on after the sign-in |
 
-Only you can continue without a review. The run then shows that nobody reviewed it. No other AI takes over the review by itself, except [the fallback you chose](fallback-model.md).
+Only you can continue without a review. The run then shows that nobody reviewed it. No other AI takes over the review by itself, except [a fallback](models.md).
 
 **Decision:** approved
 
