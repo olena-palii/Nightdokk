@@ -57,7 +57,7 @@ it('ends a connection only after 60 silent seconds awake, for any delays of the 
           await second(sleeps[turn % (sleeps.length + 1)] ?? false);
         }
         const endedAt = connection.isOpen ? null : clock.awakeSeconds();
-        stop();
+        if (connection.isOpen) stop();
         executor.end();
         const late = delays.findIndex((each) => each.seconds >= 60);
         expect(endedAt).toBe(late === -1 ? null : (pings[late] ?? 0) + 60);
