@@ -75,7 +75,7 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **The containers of the local checks start as those of sessions do**, so a lost answer does not end the check, and for a run that is cancelled until just before the start, no container is started. Python looks for the last time after the clone, and stops the container with the next look.
 - **The hour for a local check counts only while the computer is awake**, measured as for connections. In Python on a Mac the hour probably goes on during the sleep, so a check can count as failed after the computer wakes up, although it had less than an hour.
 - **The retention deletes the saved log of a session together with its artifacts.** If the node does not answer, the log is still deleted, and the clones and artifacts wait for a later clean-up. The server log says so once, until a clean-up gets through to that node. The backup is made anyway. In Python the files are on the disk of the server, so nothing waits.
-- **A clean-up that had to leave something** is done again after 5 minutes, not after a day: when the node did not answer, or the work in an old clone could not be fetched. Right after a start the executor is often not connected yet. Python does this only after an error.
+- **A clean-up that had to leave something** is done again after 5 minutes, not after a day: when the node did not answer, or the fetch of an old clone has to wait. Right after a start the executor is often not connected yet. Python does this only after an error. After a fetch that failed or was refused, both wait a day.
 - **The disk of the server has its own check for free space.** The check of the node no longer covers it. It asks for 1 GB that is free right now. Python asks for 5 GB, and on macOS counts space that the system can clear, which Node cannot read. The node still asks for those 5 GB on its own disk, in the queue and when it creates a container.
 - **Half a line at the end of a saved log is removed** when the log is opened or archived, also one that another container wrote. Order: cut the line, flush the file, then remove the marker.
 - **The folder of the log is flushed** after the marker is renamed and before the line is written, and when the first line creates the log. Without this and the line above, a power cut can damage the log. Both are in [python-mistakes.md](./python-mistakes.md).
@@ -118,7 +118,7 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **Nightdokk's own project is registered when the executor answers.** The pages wait for that and for the first look at Podman, together at most 10 seconds. After that the project can appear later. Python registers it before it serves.
 - **The log goes to the standard error output with one form for all lines**, without the address of the visitor. Python writes the requests to the standard output, in the form of its web server.
 - **The log shows Nightdokk's own messages of the level info**, such as "Skipped because Nightdokk is stopping". Python hides them and shows only those of its web server.
-- **All background jobs begin when the executor answers**, or after 10 seconds. Python starts them at once, because it has no executor to wait for.
+- **All background jobs begin when the executor answers**, or after 10 seconds. Python starts all but the measurement of the agents at once, because it has no executor to wait for.
 
 ## Updates
 

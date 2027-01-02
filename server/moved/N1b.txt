@@ -28,7 +28,7 @@ backend/tests/test_background.py | db0467a722ea | moved to server/src/app/nodeLo
   test_a_failing_job_does_not_hold_back_the_others | replaced by 'a job that fails does not hold back the others' in server/src/app/nodeLoop.test.ts
 backend/tests/test_start_without_podman.py | 6766db910cc5 | parts moved to server/src/start/serve.test.ts
   test_nightdokk_starts_without_podman_and_recovers_when_it_answers | replaced by the story a-start-without-podman in server/stories/a-start-without-podman.json, 'a node is down and closed until its sessions are recovered' in server/src/app/nodeWatch.test.ts for the order, the recovery of each state in server/src/app/sessionRecovery.test.ts, and 'while Podman is missing (%s) is carried out as soon as it answers' in server/src/start/serve.test.ts
-  test_a_cancel_sent_without_podman_is_carried_out_after_the_next_start | replaced by the story a-cancel-without-podman in server/stories/a-cancel-without-podman.json
+  test_a_cancel_sent_without_podman_is_carried_out_after_the_next_start | replaced by the story a-cancel-without-podman in server/stories/a-cancel-without-podman.json, and for a session that is being prepared by 'the recovery leaves a session to its %s, with and without a container' in server/src/app/sessionRecovery.test.ts
   test_the_api_starts_while_the_recovery_still_waits_for_podman | replaced by 'while Podman is missing (%s) is carried out as soon as it answers' in server/src/start/serve.test.ts
 backend/tests/test_graceful_stop.py | b335fdbb98df | parts moved to server/src/start/server.test.ts
   test_runs_and_replies_are_refused_after_the_stop | replaced by 'sessions, runs, approvals and replies are refused after the stop, and nothing of them is saved' in server/src/start/server.test.ts
