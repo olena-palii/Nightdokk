@@ -34,3 +34,6 @@ The move carries these over as they are, so that a difference always means a mis
 | An answer that GitHub refuses for good is tried again every minute as long as the run is open | `RequestComments._try_to_answer` | kept |
 | If the search for secrets fails for one answer, or the list of forbidden phrases cannot be read, the later answers of that run wait too | `RequestComments._try_to_answer` | kept |
 | If one answer works and another one in the same look fails, the next try comes after 2 seconds instead of a minute. This happens up to twice, or three times if the thread is opened again | `RequestComments._answer` | kept |
+| One project whose folder cannot be read stops the fetches of the runs after it in the queue | `RunCopies._fetch` | kept |
+| If the owner changes `origin` or the default branch of a project, a run that waits can still start from the copy fetched before, for up to 10 minutes. Once the copy is fetched anew, its work goes to the new address | `RunCopies.source` | kept |
+| An approval that is looked at late, because another merge took long, can end or refuse a newer approval of the same run. The owner has to approve again | `SqliteRequestMergesRepository.end`, `.save_refused` | kept |
