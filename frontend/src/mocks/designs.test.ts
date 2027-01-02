@@ -2,7 +2,8 @@ import { expect, it } from 'vitest';
 import { designStatuses, isClosed } from '@/domain/designs';
 import { designOfTicket } from '@/domain/designStories';
 import { runIdsOf } from '@/domain/tasks';
-import { changesSinceApproval, criteriaOf, designSections, sectionsOf, textOf } from '@/domain/designText';
+import { isParted, partsRefusal, picturesIn } from '@/domain/designParts';
+import { changesSinceApproval, criteriaOf, designSections, numberedVersions, picturesOf, sectionsOf, textOf } from '@/domain/designText';
 import { INITIAL_DESIGNS, LAST_DESIGN_NUMBER } from './designs';
 import { withHomeRuns } from './homeRuns';
 import { INITIAL_NOTES, INITIAL_RUNS, INITIAL_TASKS, INITIAL_TICKETS } from './mockData';
@@ -63,7 +64,15 @@ it('gives every proof of a run a point of its design, and no table more than 10 
 
 it('gives every picture a place in the text', () => {
   for (const design of INITIAL_DESIGNS) {
-    const text = textOf(design);
-    expect(Object.keys(design.pictures).filter((name) => !text.includes(`](${name})`)), design.id).toEqual([]);
+    for (const { number, text } of numberedVersions(design)) {
+      const names = Object.keys(picturesOf(design, number));
+      expect(names.sort(), `${design.id} v${String(number)}`).toEqual(picturesIn(text).sort());
+    }
   }
+});
+
+it('keeps every design with parts within the limits', () => {
+  const texts = INITIAL_DESIGNS.flatMap(({ versions }) => versions.map(({ text }) => text));
+  expect(texts.filter(isParted).length).toBeGreaterThan(0);
+  expect(texts.map((text) => partsRefusal(text)).filter(Boolean)).toEqual([]);
 });

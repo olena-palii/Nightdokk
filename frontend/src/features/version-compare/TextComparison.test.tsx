@@ -22,3 +22,15 @@ it('counts every line behind a folded row that is not shown yet', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Show 52 more lines' }));
   expect(screen.getByText('18 unchanged lines')).toBeVisible();
 });
+
+it('does not say that two versions are the same when only something else than the text may differ', () => {
+  const versions = [{ number: 1, text: 'Line 1', main: false }];
+  render(<TextComparison versions={versions} initial={1} text="Line 1" shown={2} renderChanges={() => <p>A new picture</p>} />);
+  expect(screen.getByText('A new picture')).toBeVisible();
+  expect(screen.queryByText(/no difference/)).not.toBeInTheDocument();
+});
+
+it('says that two versions of a text are the same', () => {
+  render(<TextComparison versions={[{ number: 1, text: 'Line 1', main: false }]} initial={1} text="Line 1" shown={2} />);
+  expect(screen.getByText(/no difference/)).toBeVisible();
+});

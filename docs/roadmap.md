@@ -129,7 +129,7 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 | next | 6 | `project-lead`, `manager-agents`, `manager-approval` | – |
 | next | 7 | `wake-by-run`, `home-page` | – |
 | next | 8 | `lead-setup`, `wake-by-ticket`, `wake-by-manager`, `wake-by-board`, `wake-by-time`, `wake-after-limit` | **sessions:** `wake-by-ticket`, `wake-by-manager`, `wake-by-board`, `wake-by-time`, `wake-after-limit` |
-| next | 9 | `design-approval`, `lead-rollback` | – |
+| next | 9 | `design-approval`, `design-page`, `lead-rollback` | – |
 | later | 1 | `experiments`, `vault-design`, `coordinator`, `skill-usage`, `pr-labels`, `signed-changes`, `node-protocol`, `storage-usage`, `remote-access`, `dictation-settings`, `change-size`, `report-choices`, `report-charts`, `read-gateway`, `request-page`, `sounds`, `friction-issues`, `library-editing`, `pr-insights` | **lab-ui:** `experiments`, `friction-issues`<br>**sessions:** `coordinator`, `read-gateway`<br>**shell:** `storage-usage`, `dictation-settings`, `sounds`<br>**report-ui:** `report-choices`, `report-charts`, `request-page` |
 | later | 2 | `vault-notes`, `experiment-reports`, `prevention`, `library-stats`, `label-stats`, `workflow-choice`, `run-decisions`, `parallel-work-agents`, `skill-expectations`, `automatic-updates` | **lab-ui:** `experiment-reports`, `prevention`<br>**library-ui:** `library-stats`, `skill-expectations`<br>**runner:** `workflow-choice`, `parallel-work-agents`<br>**runs-ui:** `run-decisions`, `skill-expectations` |
 | later | 3 | `prevention-reports`, `issue-discovery`, `project-docs`, `note-editing`, `note-runs`, `manager-experiments`, `manager-knowledge` | **lab-ui:** `prevention-reports`, `manager-experiments` |
@@ -782,6 +782,7 @@ The Control Plane keeps each manager's conversation, one thread per manager and 
 | `home-page` | **Home**, the page Nightdokk opens with: what needs you, what works and what is done in one project, collected from its boards, beside the chat with its lead ([design](./designs/home.md), [questions about a design](./designs/design-questions.md)) | next | `project-lead` | `shell` |
 | `lead-setup` | The page **Lead setup**, opened from Home: a profile for the lead of each project with its effort, skills and helper agents, which work in a thrown-away copy of the project ([design](./designs/lead-setup.md)) | next | `home-page` | `shell` |
 | `design-approval` | In **Lead setup** you choose who approves designs: always you, the lead with the doubtful points left to you (Auto), or always the lead. A design reviewer checks each one first ([design](./designs/design-approval.md)) | next | `lead-setup` | – |
+| `design-page` | A design is read by parts, each with its picture; two versions compare part by part; a story and its design are one page with one status ([design](./designs/design-page.md)) | next | `lead-setup` | – |
 | `lead-rollback` | You tell the lead what is broken, and it rolls back the change that causes it, asks first, or only suggests it, as **Who starts rollbacks** in **Lead setup** says ([design](./designs/project-history.md)) | next | `lead-setup`, `change-rollback` | – |
 | `manager-agents` | The agents manager, a chat on the Runs page and the last of the managers to build. It plans a run with you in conversation and fills in the Create new form (profile, task, and limits) for you to review and start; it never starts the run itself. What happens inside a run is the run agent's work, not a manager's | next | `manager-boards`, `orchestrator-profiles`, `limit-settings` | `runs-ui` |
 | `manager-boards` | The boards manager, the first manager and the one that matters most: a chat that organises boards, splits work into tasks, and says who does each one: you or an agent. The plan of an agent's task is written later, by the run agent of its run | next | `delegate-task`, `task-planning` | `boards-ui` |
@@ -817,6 +818,7 @@ flowchart LR
   home-page["home-page"]
   lead-setup["lead-setup"]
   design-approval["design-approval"]
+  design-page["design-page"]
   lead-rollback["lead-rollback"]
   manager-agents["manager-agents"]
   manager-boards["manager-boards"]
@@ -836,6 +838,7 @@ flowchart LR
   project-lead --> home-page
   home-page --> lead-setup
   lead-setup --> design-approval
+  lead-setup --> design-page
   lead-setup --> lead-rollback
   change-rollback --> lead-rollback
   manager-boards --> manager-agents
