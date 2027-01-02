@@ -12,7 +12,7 @@ Start from the guarantees and the list of actions that the `designing-complex-lo
 1. **State.** Keep only what decides whether a guarantee holds, such as the saved state of the session and which containers run. Every extra field multiplies the number of states.
 2. **Steps.** Write each action as steps, and split it wherever another action can come in between, such as before a database write or an external call. Every action from the list is in the model.
 3. **Failures.** Let every external call and database write fail. Include a call that did its work but reported a failure, failed cleanup, failures that repeat until the retries run out, recovery after that, and restarts. Limit how many failures one run may have, so that the search ends.
-4. **Guarantees.** Check each one in every state. Check separately what must be true in the end, when no step is left, such as "nothing waits for ever".
+4. **Guarantees.** Follow the `writing-guarantees` skill if you add or change one. Check each one in every state. Check separately what must be true in the end, when no step is left, such as "nothing waits forever".
 5. **Search.** Start from the first state, follow every possible step, and remember the states already seen. For a broken guarantee, print the steps that lead to it.
 6. **Proof.** Give each protection of the design a switch. Turn them off one at a time and check that the model finds a broken guarantee each time. Also check that the search saw many states, because an empty search passes too.
 7. **Limits.** Say what the model leaves out, and why, in a comment on the pull request.
