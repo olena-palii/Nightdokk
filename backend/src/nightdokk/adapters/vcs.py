@@ -251,7 +251,11 @@ class GitVcsAdapter:
         return FetchedBranch(changed=changed, head=tips[branch_ref])
 
     def added_by_branch(
-        self, target_repo: Path, source_clone: Path, branch_name: str
+        self,
+        target_repo: Path,
+        source_clone: Path,
+        branch_name: str,
+        is_stopped: Callable[[], bool] = lambda: False,
     ) -> BranchAdditions:
         with self._git.agent_clone(source_clone) as clone:
             tip = _branch_tips(clone).get(f"refs/heads/{branch_name}")
@@ -264,6 +268,8 @@ class GitVcsAdapter:
                 self._borrow_objects(target_repo, scratch)
 
                 def git(args: list[str]) -> str:
+                    if is_stopped():
+                        raise VcsError(f"Reading what {branch_name} adds was stopped")
                     return self._git.run_in_scratch(scratch, args)
 
                 git(["fetch", "--quiet", "--no-tags", str(target_repo), _TARGET_REFS])

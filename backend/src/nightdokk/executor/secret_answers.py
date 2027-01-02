@@ -58,7 +58,7 @@ class SecretAnswers:
         folder = self._folder_of(question.project)
         self._require_search()
         workspace = self._data.workspace(question.workspace)
-        added = self._vcs.added_by_branch(folder, workspace, question.branch)
+        added = self._vcs.added_by_branch(folder, workspace, question.branch, call.is_stopped)
         secrets = self._find(added.texts, call)[: question.limit]
         return SecretReport(head=added.head, secrets=secrets)
 

@@ -143,6 +143,7 @@ class GitAnswers:
             self._projects.find(question.project),
             self._data.workspace(question.workspace),
             question.branch,
+            call.is_stopped,
         )
         for text in added.texts:
             if call.is_stopped():

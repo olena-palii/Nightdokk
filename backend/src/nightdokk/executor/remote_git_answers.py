@@ -34,8 +34,8 @@ class RemoteGitAnswers:
     def handlers(self) -> tuple[Handler[Any, Any], ...]:
         return (
             sending("git.push", BranchPushOrder, PushAnswer, self._push),
-            answering("git.new_subjects", ProjectCommit, Subjects, self._new_subjects),
-            answering("git.has_work", WorkQuestion, WorkAnswer, self._has_work),
+            sending("git.new_subjects", ProjectCommit, Subjects, self._new_subjects),
+            sending("git.has_work", WorkQuestion, WorkAnswer, self._has_work),
             sending("git.refresh_copy", CopyOrder, Nothing, self._refresh_copy),
             answering("git.write_newest_base", BaseOrder, BaseAnswer, self._write_newest_base),
         )
@@ -45,13 +45,15 @@ class RemoteGitAnswers:
         push = BranchPush(folder, order.url, order.branch, order.commit)
         return PushAnswer(pushed=self._git.push(push, call.is_stopped))
 
-    def _new_subjects(self, question: ProjectCommit) -> Subjects:
+    def _new_subjects(self, question: ProjectCommit, call: Call) -> Subjects:
         folder = self._projects.find(question.project)
-        return Subjects(subjects=tuple(self._git.new_subjects(folder, question.commit)))
+        found = self._git.new_subjects(folder, question.commit, call.is_stopped)
+        return Subjects(subjects=tuple(found))
 
-    def _has_work(self, question: WorkQuestion) -> WorkAnswer:
+    def _has_work(self, question: WorkQuestion, call: Call) -> WorkAnswer:
         folder = self._projects.find(question.project)
-        return WorkAnswer(has_work=self._git.has_work(folder, question.commit, question.base))
+        found = self._git.has_work(folder, question.commit, question.base, call.is_stopped)
+        return WorkAnswer(has_work=found)
 
     def _refresh_copy(self, order: CopyOrder, call: Call) -> Nothing:
         copy = ProjectCopy(self._data.project_copy(order.project), order.url, order.base)
