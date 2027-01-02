@@ -17,6 +17,12 @@ Do steps 1 to 6 before the code.
 
 When two fixes have failed to protect the same guarantee, even in different scenarios, stop. Find the assumption they share, and change the design and the model before the next fix.
 
+Then ask a new agent that has not seen the conversation to design the logic from the start. Use another company's AI if one is at hand. Give it the guarantees, the actions, the measured facts and the event orders that broke earlier designs. Do not give it your design or code, or say what you would choose.
+
+Model its design too. Compare states, waits and special cases. Take the simpler one that keeps every guarantee. Do not mix the two, except one part that clearly fits.
+
+When a mistake would be expensive and hard to undo, you may do this before your first design. Only then use two or more agents: each costs as much as a whole design.
+
 After fixing a bug that depends on the order of events or a failure halfway, follow the `prevention-tests` skill.
 
 After every change to the design, also one that answers a review, open this skill again and repeat steps 2 to 6. Add each reported gap to the model, also one called theoretical.
