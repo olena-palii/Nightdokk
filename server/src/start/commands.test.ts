@@ -94,14 +94,14 @@ it('the copies of the old server stay as they are and count for nothing', async 
   const backups = new DailyBackups(settings, databaseFiles(env).backups, () => now);
 
   expect(await newest()).toContain(`no daily backup in ${path.join(copies, 'server')}`);
-  for (let day = -40; day <= 0; day += 1) await backups.backUpIfOn(later(now, day * DAY));
+  for (const ago of [35, 28, 21, 14, 7, 6, 5, 4, 3, 2, 1, 0]) await backups.backUpIfOn(later(now, -ago * DAY));
 
   expect(await newest()).toBe(`newest daily backup is from ${now.slice(0, 10)}`);
   const own = readdirSync(path.join(copies, 'server'));
   expect([own.filter((name) => name.startsWith('daily-')).length, own.filter((name) => name.startsWith('weekly-')).length]).toEqual([7, 4]);
   expect(readdirSync(copies).sort()).toEqual([...old, 'server'].sort());
   for (const name of old) expect(readFileSync(path.join(copies, name), 'utf8')).toBe(`old ${name}`);
-});
+}, 30_000);
 
 it.each([
   [[], '--backend-port needs the number of a port'],

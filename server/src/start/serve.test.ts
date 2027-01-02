@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it, onTestFinished } from 'vitest';
@@ -53,7 +53,8 @@ it('makes its first backup also where the old server has already made one today'
 
   expect([answer.status, await answer.json()]).toEqual([200, { auto_backup: true, failure: null }]);
   expect(readFileSync(path.join(copies, today), 'utf8')).toBe('the old data');
-  const restored = openDatabase(path.join(copies, 'server', today));
+  const made = readdirSync(path.join(copies, 'server')).filter((name) => name.startsWith('daily-'));
+  const restored = openDatabase(path.join(copies, 'server', made.at(-1) ?? 'none'));
   onTestFinished(() => restored.close());
   expect(restored.database.get(sql`SELECT name FROM projects`)).toEqual({ name: 'Nightdokk' });
 }, 30_000);
