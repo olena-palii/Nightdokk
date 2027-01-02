@@ -182,6 +182,8 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A build of the pages that fails with an error** is deleted. Python keeps the folder, and its next try serves a half-built page. The real build returns its problems instead.
 - **The port for devices writes nothing into the log** when it opens, closes or cuts a request at the limit. In Python uvicorn writes a few lines.
 - **`prototype:share` that is ended with `SIGTERM`** stops in the same way as with Ctrl-C and ends with 0. Python stops too, but ends with the signal.
+- **A change of remote access while Nightdokk closes it at the stop** is refused with 503, "Nightdokk is stopping". In Python it waits for the stop, and can open the port for other devices once more.
+- **If the port of Nightdokk itself is taken**, the start is refused before remote access opens. Python opens it for a moment first.
 
 ## Several computers
 

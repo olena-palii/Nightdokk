@@ -394,6 +394,24 @@ it('a stop gives a device the whole time that is left', async () => {
   await stopped;
 });
 
+it('a request during the stop is refused at once and does not open the access again', async () => {
+  const { computer, tablet } = await connected();
+  const answer = tablet.get('/api/slow');
+  await computer.slow.asked.promise;
+  const stopped = computer.stop(60_000);
+
+  const asked = [computer.change(true), computer.change(false), computer.ask('POST', '/links')];
+  for (const { status, text } of await Promise.all(asked)) {
+    expect([status, JSON.parse(text)]).toEqual([503, { detail: 'Nightdokk is stopping' }]);
+  }
+  computer.slow.answer.resolve(undefined);
+
+  expect((await answer).text).toBe('answered');
+  await stopped;
+  await expect(tablet.get('/')).rejects.toMatchObject(REFUSED_CONNECTION);
+  expect(computer.database.all(sql`SELECT id FROM remote_access`)).toHaveLength(1);
+});
+
 it('a stop cuts a device that still waits at the deadline', async () => {
   const { computer, tablet } = await connected();
   const cut = expect(tablet.get('/api/slow')).rejects.toMatchObject({ code: 'ECONNRESET' });
