@@ -14,11 +14,12 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function DesignStory({ design }: { design: Design }) {
+export function DesignStory({ design, hidden }: { design: Design; hidden: boolean }) {
   const { boards, tickets } = useBoardsStore();
   const manager = useDesignManager()(design);
   const story = storyOfDesign(design, tickets);
   const board = boards.find(({ id }) => id === story?.boardId);
+  if (hidden) return null;
   return (
     <div role="group" aria-label="Story of the design" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-style-caption">
       {story ? (

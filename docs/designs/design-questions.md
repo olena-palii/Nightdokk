@@ -41,7 +41,7 @@ The row names who asks: the lead or a manager.
 
 *Added: the tab **Questions** with the number of open ones.*
 
-The page opens on **Overview**. The tab is there only while something is open. Answered questions stay in **History**.
+The design is a tab of its story and opens on **Text** ([the page of a design](./design-page.md)). The tab **Questions** is there only while something is open. Answered questions stay in the **History** of the story.
 
 **Decision:** approved
 
@@ -58,7 +58,7 @@ The page opens on **Overview**. The tab is there only while something is open. A
 
 | Who approves designs | What happens |
 | --- | --- |
-| Auto | The design is approved with your answers, and work starts |
+| Auto | The design is approved with your answers |
 | Always you | **Approve** appears once the answers are in the design |
 
 The writer puts the answers into the design. If an answer changes more than its own point, the design reviewer checks it again. You hear about it only when a new doubt comes up.

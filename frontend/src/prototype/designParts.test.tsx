@@ -90,7 +90,7 @@ it('does not write a part that grows over 100 words', () => {
   click('Continue discussion');
   tell(`It also ${'really '.repeat(100)}matters.`);
   expect(screen.getByRole('dialog')).toHaveTextContent('The part “One more folder” is longer than 100 words.');
-  expect(screen.getByRole('tab', { name: /^Versions/ })).toHaveTextContent('1');
+  expect(screen.getAllByRole('tab', { name: /^Versions/ }).at(-1)).toHaveTextContent('1');
 });
 
 it('still writes a change after answers that are longer than 100 words', () => {

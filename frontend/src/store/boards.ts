@@ -13,6 +13,7 @@ export interface BoardsStore {
   archiveBoard: (boardId: string) => void;
   unarchiveBoard: (boardId: string) => void;
   addStory: (boardId: string, title: string, firstTask?: string) => string;
+  addIdeaStory: (projectId: string, title: string) => string;
   moveTask: (taskId: string, column: BoardColumn) => void;
   closeAsWontDo: (id: string) => void;
   allowRun: (id: string) => void;

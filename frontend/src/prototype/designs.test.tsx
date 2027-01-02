@@ -1,6 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { askSuggested } from '@/test/askSuggested';
 import { pressBack } from '@/test/pressBack';
 import { chooseValue, openList } from '@/test/select';
 import { PrototypeApp } from './PrototypeShell';
@@ -19,7 +18,11 @@ const listed = () =>
     .getAllByRole('link')
     .map((link) => link.textContent);
 const openTab = (name: RegExp) => {
-  fireEvent.click(screen.getByRole('tab', { name }));
+  fireEvent.click(screen.getAllByRole('tab', { name }).at(-1) as HTMLElement);
+};
+const expectDesign = (id: string) => {
+  expect(screen.getByRole('tab', { name: 'Design' })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getAllByText(id, { selector: 'span' }).length).toBeGreaterThan(0);
 };
 const filter = (name: string) => screen.getByRole('combobox', { name });
 const row = (id: string) => within(screen.getByRole('row', { name: (name) => name.includes(id) }));
@@ -40,13 +43,13 @@ afterEach(() => {
 });
 
 describe('the list of designs', () => {
-  it('filters by status, by having no manager and by id', () => {
+  it('filters by state, by having no manager and by id', () => {
     open('#/designs');
     expect(listed()).toHaveLength(11);
 
     chooseValue(filter('Manager'), 'none');
-    openTab(/^Design/);
-    expect(listed()).toEqual(['Sort the inbox with the keyboard']);
+    openTab(/^Draft/);
+    expect(listed()).toEqual(['Answer a run with a picture', 'A separate app for the phone']);
 
     openTab(/^All/);
     chooseValue(filter('Manager'), 'any');
@@ -60,7 +63,7 @@ describe('the list of designs', () => {
     expect(columns()).toContain('Project');
     const projects = within(screen.getByRole('group', { name: 'Project filter' }));
     fireEvent.click(projects.getByRole('button', { name: 'GrandCapital' }));
-    expect(columns()).toEqual(['Status', 'ID', 'Design', 'Manager', 'Time']);
+    expect(columns()).toEqual(['State', 'ID', 'Design', 'Manager', 'Time']);
     fireEvent.click(projects.getByRole('button', { name: 'All projects' }));
     expect(columns()).toContain('Project');
   });
@@ -87,14 +90,16 @@ describe('the list of designs', () => {
   it('groups the designs by the day of their last event, newest first, with only the time in the row', () => {
     open('#/designs');
     const days = screen.getAllByRole('rowheader').map((day) => day.textContent);
-    expect(days).toEqual(['Today 13 Dec', 'Yesterday 12 Dec', 'Sunday 6 Dec', 'Thursday 26 Nov']);
+    expect(days).toEqual(['Today 13 Dec', 'Yesterday 12 Dec', 'Tuesday 8 Dec', 'Monday 7 Dec', 'Saturday 5 Dec', 'Saturday 21 Nov']);
     expect(row('design-31').getByText('23:20')).toBeVisible();
     expect(listed().slice(0, 2)).toEqual(['Show the review report as a checklist', 'One chime for a burst of notifications']);
   });
 
-  it('names the status of a design and says in short what waits for the user', () => {
+  it('names the state of a design and says in short what waits for the user', () => {
     open('#/designs');
-    expect(row('design-28').getByRole('img', { name: 'In progress' })).toBeVisible();
+    expect(row('design-28').getByRole('img', { name: 'Waits for you' })).toBeVisible();
+    expect(row('design-43').getByRole('img', { name: 'Draft' })).toBeVisible();
+    expect(row('design-37').getByRole('img', { name: 'Approved' })).toBeVisible();
     expect(row('design-28').getByText('6 changes').parentElement).toHaveAttribute('data-tone', 'attention');
     expect(row('design-28').getByText('6 changes since your approval')).toBeInTheDocument();
     expect(row('design-31').getByText('1 change').parentElement).toHaveAttribute('data-tone', 'quiet');
@@ -106,11 +111,13 @@ describe('the list of designs', () => {
 
   it('keeps the tab while the user looks at a design and comes back', async () => {
     open('#/designs');
-    openTab(/^Cancelled/);
+    openTab(/^Draft/);
+    const drafts = listed();
     fireEvent.click(screen.getByRole('row', { name: /design-20/ }));
     expect(heading('A separate app for the phone')).toBeVisible();
+    expect(screen.getByRole('tab', { name: 'Design' })).toHaveAttribute('aria-selected', 'true');
     await pressBack('← Back to Designs');
-    expect(listed()).toEqual(['Group statement lines by merchant', 'A separate app for the phone']);
+    expect(listed()).toEqual(drafts);
   });
 
   it('gives a new idea the next number', async () => {
@@ -122,6 +129,7 @@ describe('the list of designs', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Create idea' }));
     expect(heading('Quiet hours')).toBeVisible();
     expect(window.location.hash).toBe('#/designs/design-44');
+    expect(screen.getByRole('tablist', { name: 'Parts of the ticket' })).toBeVisible();
     expect(screen.getByRole('article', { name: 'Text of the design' })).toHaveTextContent('No sounds at night.');
 
     await pressBack('← Back to Designs');
@@ -135,7 +143,7 @@ describe('links to a design', () => {
   it('leads from a run to its design and back', async () => {
     open('#/run/run-103/overview');
     fireEvent.click(screen.getByRole('link', { name: 'design-28' }));
-    expect(heading('Import statements in several currencies')).toBeVisible();
+    expectDesign('design-28');
     await pressBack('← Back to Run');
     expect(window.location.hash).toBe('#/run/run-103/overview');
   });
@@ -180,7 +188,7 @@ describe('links to a design', () => {
     open('#/boards/brd-1');
     click('Keyboard shortcut for inbox triage');
     fireEvent.click(within(screen.getByRole('region', { name: /^Details of/ })).getByRole('link', { name: /^design-12/ }));
-    expect(heading('Reply to a run from the inbox')).toBeVisible();
+    expectDesign('design-12');
     expect(screen.queryByRole('region', { name: /^Details of/ })).not.toBeInTheDocument();
   });
 });
@@ -200,10 +208,10 @@ it('reads as one document that ends with the criteria, and shows the plan on its
   expect(screen.queryByRole('article', { name: 'Text of the design' })).not.toBeInTheDocument();
 });
 
-it('says that a design without tickets has no plan yet', () => {
+it('lists a story without tasks in the plan of its design itself', () => {
   open('#/designs/design-43');
   openTab(/^Plan$/);
-  expect(screen.getByText('No plan yet.')).toBeVisible();
+  expect(screen.getByRole('row', { name: /GC-22/ })).toBeVisible();
 });
 
 describe('approval', () => {
@@ -258,18 +266,17 @@ describe('the discussion of an idea', () => {
   it('leaves an idea an idea until the manager has every answer, and then makes it a design to approve', () => {
     open('#/designs/design-43');
     click('Start discussion');
-    expect(screen.getByRole('dialog', { name: 'Remind me about a statement I have not imported' })).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Statement import' })).toBeVisible();
     tell('I never miss a month.');
     tell('A note in the inbox on the third day of a month.');
     tell('The note comes only when the statement is missing.');
     expect(screen.getByRole('region', { name: 'Goal' })).toHaveTextContent('I never miss a month.');
     expect(region('Design')).toHaveTextContent(/The bank sends a statement every month.*A note in the inbox/);
     expect(screen.queryByText(/^Not approved yet/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
 
     tell('Reminders by email');
     expect(screen.getByRole('heading', { name: 'Not approved yet' })).toBeVisible();
-    tell('Починай');
-    expect(screen.getByText('I started the work on design-43.')).toBeVisible();
   });
 
   it('keeps the answers when the user stops in the middle and comes back', () => {
@@ -283,26 +290,13 @@ describe('the discussion of an idea', () => {
     expect(screen.getByRole('region', { name: 'Goal' })).toHaveTextContent('I never miss a month.');
   });
 
-  it.each(['We do not need it', 'Скасуй цю ідею'])('cancels the idea after “%s” and a reason in plain words', (words) => {
+  it.each(['We do not need it', 'Скасуй цю ідею'])('leaves “%s” to the story, and writes nothing', (words) => {
     open('#/designs/design-43');
     click('Start discussion');
     tell(words);
-    expect(screen.queryByRole('region', { name: 'Why it was cancelled' })).not.toBeInTheDocument();
-    tell('The bank already reminds me.');
-    expect(screen.getByRole('region', { name: 'Why it was cancelled' })).toHaveTextContent('The bank already reminds me.');
-  });
-
-  it('forgets the question about the reason after the idea was cancelled with the button and reopened', () => {
-    open('#/designs/design-43');
-    click('Start discussion');
-    tell('We do not need it');
-    click('Cancel design');
-    const dialog = within(screen.getByRole('dialog', { name: /^Cancel/ }));
-    fireEvent.change(dialog.getByRole('textbox', { name: 'Why it was cancelled' }), { target: { value: 'Later.' } });
-    fireEvent.click(dialog.getByRole('button', { name: 'Cancel design' }));
-    click('Reopen');
+    expect(screen.getByText('You start, finish or close the story, not the design. I changed nothing.')).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Goal' })).not.toBeInTheDocument();
     tell('I never miss a month.');
-    expect(screen.queryByRole('region', { name: 'Why it was cancelled' })).not.toBeInTheDocument();
     expect(region('Goal')).toHaveTextContent('I never miss a month.');
   });
 
@@ -311,15 +305,6 @@ describe('the discussion of an idea', () => {
     click('Start discussion');
     tell('I can cancel a reminder.');
     expect(region('Goal')).toHaveTextContent('I can cancel a reminder.');
-  });
-
-  it('goes on with the questions when the user decides to keep the idea', () => {
-    open('#/designs/design-43');
-    click('Start discussion');
-    askSuggested('We do not need it');
-    askSuggested('Keep it');
-    tell('I never miss a month.');
-    expect(screen.getByRole('region', { name: 'Goal' })).toHaveTextContent('I never miss a month.');
   });
 
   const discuss = (text: string) => {
@@ -350,8 +335,7 @@ describe('the discussion of an idea', () => {
     },
   ])('asks only for what is missing when an idea already has $has, and writes every answer into its place', ({ text, missing }) => {
     discuss(text);
-    const asked = () =>
-      Object.values(TALK).map(({ ask }) => within(screen.getByRole('dialog', { name: 'Fast imports' })).queryAllByText(ask).length);
+    const asked = () => Object.values(TALK).map(({ ask }) => within(screen.getByRole('dialog')).queryAllByText(ask).length);
     for (const [index, section] of missing.entries()) {
       const { ask, answer } = TALK[section];
       expect(screen.getByText(ask)).toBeVisible();
@@ -362,7 +346,7 @@ describe('the discussion of an idea', () => {
     expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
     openTab(/^Versions/);
     const history = within(screen.getByRole('region', { name: 'History' }));
-    expect(history.getAllByText(/^Manager ·/)).toHaveLength(missing.length);
+    expect(history.getAllByText(/^Run reliability ·/)).toHaveLength(missing.length);
   });
 
   describe('of an idea that already has every section', () => {
@@ -375,10 +359,10 @@ describe('the discussion of an idea', () => {
       expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
     });
 
-    it('starts the work without the approval, and does not write the request into the text', () => {
+    it('does not write a request to start the work into the text', () => {
       discuss(FULL);
       tell('Start work');
-      expect(screen.getByText(/^I started the work on design-/)).toBeVisible();
+      expect(screen.getByText(/^You start, finish or close the story/)).toBeVisible();
       expect(region('Design')).not.toHaveTextContent('Start work');
       expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
     });
@@ -394,12 +378,6 @@ describe('the discussion of an idea', () => {
     expect(chat.getByText(/^I can read only words here.*How will we know that it works/)).toBeVisible();
     tell('The note comes on the third day.');
     expect(region('Done when')).toHaveTextContent('The note comes on the third day.');
-
-    tell('We do not need it');
-    tell('...');
-    expect(screen.queryByRole('region', { name: 'Why it was cancelled' })).not.toBeInTheDocument();
-    tell('The bank reminds me.');
-    expect(region('Why it was cancelled')).toHaveTextContent('The bank reminds me.');
   });
 
   it('names the manager, and not the idea, as the author in the exported chat', () => {
@@ -408,7 +386,7 @@ describe('the discussion of an idea', () => {
     tell('I never miss a month.');
     const link = screen.getByRole('link', { name: 'Export the conversation as Markdown' });
     const exported = decodeURIComponent(link.getAttribute('href') ?? '');
-    expect(exported).toContain('# Remind me about a statement I have not imported');
+    expect(exported).toContain('# Statement import');
     expect(exported).toContain('**Manager** ·');
     expect(exported).not.toContain('**Remind me');
   });
@@ -428,12 +406,12 @@ describe('the proofs of a design', () => {
     click('Request changes');
     click('Approve & merge');
     await pressBack(/^← Back/);
-    openTab(/^Overview$/);
+    openTab(/^Text$/);
   };
 
   it('shows under each point the proof of its run, and whether it is accepted', () => {
     open('#/designs/design-28');
-    openTab(/^Overview$/);
+    openTab(/^Text$/);
     const large = point(/A file with 10,000 rows/);
     expect(large.getByRole('table')).toHaveTextContent('40,000');
     expect(large.getByRole('link', { name: 'run-082' })).toBeVisible();
@@ -445,45 +423,11 @@ describe('the proofs of a design', () => {
 
   it('accepts a proof when its run is approved', async () => {
     open('#/designs/design-28');
-    openTab(/^Overview$/);
+    openTab(/^Text$/);
     expect(point(/A row with two currencies/).getByText('Waits for the manager')).toBeVisible();
     await approveRun103();
     expect(point(/A row with two currencies/).getByText('Accepted')).toBeVisible();
   });
-
-  it('counts the missing proofs again after a run is approved', async () => {
-    open('#/designs/design-28');
-    openTab(/^Overview$/);
-    click('Mark as implemented');
-    expect(screen.getByRole('alert')).toHaveTextContent('Not yet. 5 points have no accepted proof.');
-    await approveRun103();
-    click('Mark as implemented');
-    expect(screen.getByRole('alert')).toHaveTextContent('Not yet. 4 points have no accepted proof.');
-  });
-
-  it('lets the manager finish once every point has an accepted proof, and open the design again', () => {
-    open('#/designs/design-31');
-    openTab(/^Overview$/);
-    click('Continue discussion');
-    tell('It is done');
-    expect(region('What turned out differently')).toHaveTextContent('The run asked what counts as long');
-
-    tell('We forgot the colours');
-    expect(screen.queryByRole('region', { name: 'What turned out differently' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Cancel design' })).toBeVisible();
-  });
-});
-
-it('keeps the reason of a cancelled idea, and brings the idea back', () => {
-  open('#/designs/design-43');
-  click('Cancel design');
-  const dialog = within(screen.getByRole('dialog'));
-  fireEvent.change(dialog.getByRole('textbox', { name: 'Why it was cancelled' }), { target: { value: 'The bank already reminds me.' } });
-  fireEvent.click(dialog.getByRole('button', { name: 'Cancel design' }));
-  expect(region('Why it was cancelled')).toHaveTextContent('The bank already reminds me.');
-  click('Reopen');
-  expect(screen.queryByRole('region', { name: 'Why it was cancelled' })).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Start discussion' })).toBeVisible();
 });
 
 it('says so when there is no such design', () => {
@@ -510,95 +454,59 @@ describe('the story of a design', () => {
   const details = () => within(screen.getByRole('region', { name: /^Details of/ }));
   const section = () => within(details().getByRole('region', { name: 'Design' }));
 
-  it('leads from the design to its story, its board and its manager', () => {
-    open('#/designs/design-34');
+  it('leads from the design on Home to its story, its board and its manager', () => {
+    open('#/home/design/design-34');
     expect(story().getByRole('link', { name: 'ND-25 Container Security & SQLite Hygiene' })).toHaveAttribute('href', '#/task/st-7');
     expect(story().getByRole('link', { name: 'ND-3 Prototype Refactor' })).toHaveAttribute('href', '#/boards/brd-1');
     expect(story().getByRole('link', { name: 'Run reliability' })).toBeVisible();
   });
 
-  it('is chosen on the story, seen on its tasks, and removed on the story', () => {
+  it('is the tab Design of its story, with its own link', () => {
+    open('#/task/st-7');
+    expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
+    openTab(/^Design$/);
+    expect(region('Done when')).toBeVisible();
+    expect(screen.queryByRole('group', { name: 'Story of the design' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continue discussion' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^(Cancel design|Mark as implemented|Start work)/ })).not.toBeInTheDocument();
+  });
+
+  it('is on the tasks of the story as a link to the story', () => {
+    open('#/boards/brd-1');
+    click('Audit container mount exclusions');
+    expect(section().getByText('of the story ND-25')).toBeVisible();
+    fireEvent.click(section().getByRole('link', { name: /^design-34/ }));
+    expectDesign('design-34');
+  });
+
+  it('is written from a story that has none', async () => {
     open('#/boards/brd-1');
     click('Modular Feature Architecture');
-    const choice = () => section().getByRole('combobox', { name: 'Design of Modular Feature Architecture' });
-    const offered = openList(choice())
-      .getAllByRole('option')
-      .map(({ textContent }) => textContent);
-    expect(offered).toEqual(['Choose a design', 'design-38 Sort the inbox with the keyboard', 'design-41 Answer a run with a picture']);
-    fireEvent.keyDown(choice(), { key: 'Escape' });
-    chooseValue(choice(), 'design-38');
-    expect(details().getByTitle('Remove design-38 first to change the type.')).toBeVisible();
-    expect(details().queryByRole('combobox', { name: /^Type of/ })).toBeNull();
-
-    click('Add Playwright visual smoke test');
-    expect(section().getByText('of the story ND-4')).toBeVisible();
-    expect(section().queryByRole('button', { name: /^Remove/ })).toBeNull();
-    fireEvent.click(section().getByRole('link', { name: 'design-38 Sort the inbox with the keyboard' }));
-    fireEvent.click(story().getByRole('link', { name: 'ND-4 Modular Feature Architecture' }));
-
-    fireEvent.click(screen.getByRole('button', { name: 'Remove design-38 from ND-4' }));
-    expect(screen.getByRole('combobox', { name: 'Design of Modular Feature Architecture' })).toBeVisible();
-    expect(screen.getByRole('combobox', { name: /^Type of/ })).toBeVisible();
+    fireEvent.click(section().getByRole('button', { name: 'Write a design' }));
+    expect(window.location.hash).toBe('#/designs/design-44');
+    expect(await screen.findByRole('button', { name: 'Start discussion' })).toBeVisible();
   });
 
-  it('is missing until somebody chooses the design', () => {
+  it('does not change once the story is done', () => {
     open('#/designs/design-38');
-    expect(story().getByText('No story yet')).toBeVisible();
-    expect(story().queryByRole('link')).toBeNull();
-    openTab(/^Plan$/);
-    expect(screen.getByText('No plan yet.')).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Approval' })).toBeVisible();
+    openTab(/^Overview$/);
+    chooseValue(screen.getByRole('combobox', { name: /^Status of Sort the inbox/ }), 'done');
+    openTab(/^Design$/);
+    expect(screen.queryByRole('region', { name: 'Approval' })).not.toBeInTheDocument();
+    click('Start discussion');
+    tell('Leave out Excel statements');
+    expect(screen.getByText('The story of design-38 is done, so I do not change its text.')).toBeVisible();
   });
 
-  it('stays when the design is cancelled', () => {
+  it('keeps the answers of the user in the history of the story', () => {
     open('#/designs/design-34');
-    click('Cancel design');
-    const dialog = within(screen.getByRole('dialog'));
-    fireEvent.change(dialog.getByRole('textbox', { name: 'Why it was cancelled' }), { target: { value: 'Later.' } });
-    fireEvent.click(dialog.getByRole('button', { name: 'Cancel design' }));
-    expect(region('Why it was cancelled')).toHaveTextContent('Later.');
-    expect(story().getByRole('link', { name: /^ND-25/ })).toBeVisible();
-  });
-});
-
-describe('the status of a design', () => {
-  const status = (name: string) => screen.getAllByText(name, { selector: '[data-tone]' }).length;
-
-  it('becomes In progress when a task of its story starts, without the approval', () => {
-    open('#/designs/design-34');
-    expect(screen.getByRole('tab', { name: /^Questions/ })).toBeVisible();
-    fireEvent.click(screen.getByRole('link', { name: /^ND-25/ }));
-    fireEvent.click(screen.getByRole('link', { name: /Audit container mount exclusions/ }));
-    chooseValue(screen.getByRole('combobox', { name: /^Status of Audit/ }), 'doing');
-    fireEvent.click(screen.getByRole('link', { name: /^design-34/ }));
-    expect(status('In progress')).toBeGreaterThan(0);
-    openTab(/^History/);
-    expect(screen.getByText(/ND-27 was started/)).toBeVisible();
-  });
-
-  it('is implemented with the button once every point has an accepted proof', () => {
-    open('#/designs/design-31');
-    click('Mark as implemented');
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(status('Implemented')).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: 'Mark as implemented' })).toBeNull();
-  });
-
-  it('is changed with the buttons, and says why the design is not implemented yet', () => {
-    open('#/designs/design-34');
-    expect(screen.queryByRole('button', { name: 'Start work' })).toBeNull();
-    click('Continue discussion');
-    tell('Start work');
-    expect(screen.getByText('I did not start design-34. Answer its questions first.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Mark as implemented' })).toBeNull();
-    fireEvent.click(screen.getByRole('tab', { name: /^Questions/ }));
+    openTab(/^Questions/);
     fireEvent.click(screen.getByRole('button', { name: /No, only the project it works on/ }));
     fireEvent.click(screen.getByRole('button', { name: /It asks you/ }));
     click('Send 2 answers');
-    click('Start work');
-    click('Mark as implemented');
-    expect(screen.getByRole('alert')).toHaveTextContent(/^Not yet\. .*no accepted proof\.$/);
-    expect(screen.queryByRole('button', { name: 'Start work' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Mark as implemented' })).toBeVisible();
+    openTab(/^History/);
+    expect(within(screen.getByRole('list', { name: 'Your answers' })).getAllByRole('listitem')).toHaveLength(2);
   });
 });
 
@@ -613,7 +521,7 @@ describe('the mentions of a design', () => {
     fireEvent.click(within(region('Description')).getByRole('link', { name: 'design-12' }));
     fireEvent.click(mentions().getByRole('link', { name: 'ND-19 Quick capture form in top bar' }));
     fireEvent.click(within(screen.getByRole('list', { name: 'Comments' })).getByRole('link', { name: 'design-12' }));
-    expect(heading('Reply to a run from the inbox')).toBeVisible();
+    expectDesign('design-12');
   });
 
   it('follow the latest text, and leave an unknown id as plain text', () => {
