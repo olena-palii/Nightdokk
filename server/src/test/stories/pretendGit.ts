@@ -164,11 +164,12 @@ export class PretendGit {
       await Promise.resolve();
       return this.#missingIn(this.#mainOf(project), commit).length > 0;
     },
-    writeNewestBase: async ({ project, known, name }) => {
+    writeNewestBase: async ({ project, base, known, name }) => {
       await Promise.resolve();
       const commit = this.#mainOf({ id: project, folder: 'copy' });
       const isNew = this.#missingIn(known, commit).length > 0;
-      if (isNew) this.#requests.writeDown('newest_base', { name, commit });
+      const subject = this.#commits.get(commit)?.subject;
+      if (isNew) this.#requests.writeDown('newest_base', { name, ref: `refs/remotes/origin/${base}`, subject });
       return isNew;
     },
   };

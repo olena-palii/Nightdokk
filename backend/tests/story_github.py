@@ -159,8 +159,10 @@ class StoryGitHub:
     def newest_base(self, copy: BaseCopy, target: Path) -> bool:
         is_new = self._copies.newest_base(copy, target)
         if is_new:
-            commit = _git(self._bare, "bundle", "list-heads", str(target)).split()[0]
-            self._requests.sent.append({"newest_base": {"name": target.name, "commit": commit}})
+            commit, ref = _git(self._bare, "bundle", "list-heads", str(target)).split()
+            subject = _git(self._bare, "log", "-1", "--format=%s", commit)
+            about = {"name": target.name, "ref": ref, "subject": subject}
+            self._requests.sent.append({"newest_base": about})
         return is_new
 
     def push(self, push: BranchPush, is_stopped: IsStopped) -> bool:

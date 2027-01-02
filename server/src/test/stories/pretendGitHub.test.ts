@@ -67,7 +67,8 @@ it('a newer main is in the copy after it was refreshed', async () => {
   executor.requests.takeSent();
   expect(await remoteGit.newSubjects(OWNERS, head)).toEqual(['feat: main moved on']);
   expect(await remoteGit.writeNewestBase(order)).toBe(true);
-  expect(executor.requests.takeSent()).toEqual([{ newest_base: { name: 'newest', commit: head } }]);
+  const written = { name: 'newest', ref: 'refs/remotes/origin/main', subject: 'feat: main moved on' };
+  expect(executor.requests.takeSent()).toEqual([{ newest_base: written }]);
 });
 
 it('a push takes only work that has the commits of the branch', async () => {
