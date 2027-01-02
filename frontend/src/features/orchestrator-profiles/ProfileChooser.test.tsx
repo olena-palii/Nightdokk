@@ -84,6 +84,18 @@ it('keeps a profile to the chosen projects, and names the projects that start wi
   expect(button('Deprecate')).toBeEnabled();
 });
 
+it('says for which projects a profile stops being the default when a press limits it', () => {
+  show();
+  choose('Low cost');
+  pressChip('Default for', 'Nightdokk');
+  pressChip('Default for', 'GrandCapital');
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  pressChip('Projects that can use it', 'Nightdokk');
+  expect(screen.getByRole('status')).toHaveTextContent('GrandCapital no longer starts with Low cost by default.');
+  pressChip('Projects that can use it', 'GrandCapital');
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
+});
+
 it('offers only to restore a deprecated profile', () => {
   show();
   choose('Low cost');
