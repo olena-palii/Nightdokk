@@ -1,5 +1,6 @@
 import json
 import os
+import tempfile
 from base64 import b64encode
 from collections.abc import Callable, Iterator
 from hashlib import sha256
@@ -103,6 +104,29 @@ def test_texts_that_gitleaks_skipped_are_not_clean(program: Program) -> None:
 
     with pytest.raises(RuntimeError, match="skipped"):
         _ready(program).find(TEXTS)
+
+
+@pytest.mark.parametrize("before", [0, 2])
+def test_a_stop_while_the_texts_are_written_leaves_none_of_them_and_starts_no_search(
+    program: Program, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, before: int
+) -> None:
+    folder = tmp_path / "temporary"
+    folder.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(folder))
+    search = _ready(program)
+    commands = list(program.commands)
+    written: list[int] = []
+
+    def is_stopped() -> bool:
+        written.append(sum(1 for _ in folder.rglob("text")))
+        return len(written) > before
+
+    with pytest.raises(RuntimeError, match="stopped"):
+        search.find([AddedText("the message", "long " * 50_000)], is_stopped)
+
+    assert written == list(range(before + 1))
+    assert list(folder.iterdir()) == []
+    assert program.commands == commands
 
 
 def test_no_text_of_an_agent_stands_where_a_file_type_is_recognized(program: Program) -> None:

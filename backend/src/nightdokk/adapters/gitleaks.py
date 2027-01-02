@@ -81,12 +81,11 @@ def _file_name(path: str) -> str:
     return "_" if name in {"", ".", ".."} else name
 
 
-def _all_pieces(texts: list[AddedText]) -> list[_Piece]:
-    found = list(_pieces(texts))
+def _all_pieces(texts: list[AddedText]) -> Iterator[_Piece]:
+    yield from _pieces(texts)
     for path, of_file in groupby(texts, key=lambda added: added.path):
         if path is not None:
-            found.extend(_pieces(list(of_file), _file_name(path)))
-    return found
+            yield from _pieces(list(of_file), _file_name(path))
 
 
 def _secrets(found: list[tuple[_Leak, _Piece]]) -> list[FoundSecret]:
@@ -126,9 +125,12 @@ class Gitleaks:
     def find(
         self, texts: Iterable[AddedText], is_stopped: Callable[[], bool] = _never
     ) -> list[FoundSecret]:
-        pieces = _all_pieces(list(texts))
+        pieces: list[_Piece] = []
         with TemporaryDirectory(prefix="nightdokk-secrets-") as directory:
-            for number, piece in enumerate(pieces):
+            for number, piece in enumerate(_all_pieces(list(texts))):
+                if is_stopped():
+                    raise RuntimeError("The search for secrets was stopped")
+                pieces.append(piece)
                 piece.write(Path(directory) / "texts" / str(number))
             leaks = self._search(Path(directory), is_stopped)
         places = {(leak.piece, leak.line) for leak in leaks}
