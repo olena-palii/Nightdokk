@@ -450,8 +450,8 @@
       "properties": {
         "protocol": {
           "description": "Goes up with every change of a message",
-          "maximum": 5,
-          "minimum": 5,
+          "maximum": 6,
+          "minimum": 6,
           "title": "Protocol",
           "type": "integer"
         },
@@ -468,6 +468,13 @@
       "title": "HelloMessage",
       "type": "object"
     },
+    "ImageAge": {
+      "additionalProperties": false,
+      "properties": { "old": { "title": "Old", "type": "boolean" } },
+      "required": ["old"],
+      "title": "ImageAge",
+      "type": "object"
+    },
     "ImageAnswer": {
       "additionalProperties": false,
       "properties": { "found": { "anyOf": [{ "type": "boolean" }, { "type": "null" }], "title": "Found" } },
@@ -480,6 +487,13 @@
       "properties": { "image": { "title": "Image", "type": "string" } },
       "required": ["image"],
       "title": "ImageName",
+      "type": "object"
+    },
+    "ImageWithLabel": {
+      "additionalProperties": false,
+      "properties": { "image": { "title": "Image", "type": "string" }, "label": { "title": "Label", "type": "string" } },
+      "required": ["image", "label"],
+      "title": "ImageWithLabel",
       "type": "object"
     },
     "LimitsQuestion": {
@@ -525,11 +539,8 @@
     },
     "Load": {
       "additionalProperties": false,
-      "properties": {
-        "ceiling": { "$ref": "#/$defs/Ceiling" },
-        "readings": { "items": { "$ref": "#/$defs/LoadReading" }, "title": "Readings", "type": "array" }
-      },
-      "required": ["ceiling", "readings"],
+      "properties": { "readings": { "items": { "$ref": "#/$defs/LoadReading" }, "title": "Readings", "type": "array" } },
+      "required": ["readings"],
       "title": "Load",
       "type": "object"
     },
@@ -662,6 +673,12 @@
           "required": ["params", "result"],
           "additionalProperties": false
         },
+        "container.ceiling": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/Nothing" }, "result": { "$ref": "#/$defs/Ceiling" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
         "container.load": {
           "type": "object",
           "properties": { "params": { "$ref": "#/$defs/Nothing" }, "result": { "$ref": "#/$defs/Load" } },
@@ -690,6 +707,12 @@
         "node.has_image": {
           "type": "object",
           "properties": { "params": { "$ref": "#/$defs/ImageName" }, "result": { "$ref": "#/$defs/ImageAnswer" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "node.image_is_old": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/ImageWithLabel" }, "result": { "$ref": "#/$defs/ImageAge" } },
           "required": ["params", "result"],
           "additionalProperties": false
         },
@@ -975,11 +998,13 @@
         "container.inspect",
         "container.read_lines",
         "container.release_network",
+        "container.ceiling",
         "container.load",
         "network.remove_abandoned",
         "limits.ask",
         "node.check",
         "node.has_image",
+        "node.image_is_old",
         "node.check_free_space",
         "node.read_sign_in_mark",
         "project.set_folder",

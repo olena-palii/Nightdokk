@@ -228,7 +228,6 @@ class LoadReading(Message):
 
 
 class Load(Message):
-    ceiling: Ceiling
     readings: tuple[LoadReading, ...]
 
 
@@ -259,6 +258,15 @@ class ImageName(Message):
 
 class ImageAnswer(Message):
     found: bool | None
+
+
+class ImageWithLabel(Message):
+    image: str
+    label: str
+
+
+class ImageAge(Message):
+    old: bool
 
 
 class ProviderName(Message):
@@ -338,11 +346,13 @@ METHODS: tuple[Method[Any, Any], ...] = (
     Method("container.inspect", ContainerId, ContainerState),
     Method("container.read_lines", LogRequest, LineCount, sends="The output of the container"),
     Method("container.release_network", ContainerId, NetworkReport),
+    Method("container.ceiling", Nothing, Ceiling),
     Method("container.load", Nothing, Load),
     Method("network.remove_abandoned", Nothing, Nothing),
     Method("limits.ask", LimitsQuestion, LineCount, sends="The output of the agent CLI"),
     Method("node.check", Nothing, Availability),
     Method("node.has_image", ImageName, ImageAnswer),
+    Method("node.image_is_old", ImageWithLabel, ImageAge),
     Method("node.check_free_space", Nothing, FreeSpace),
     Method("node.read_sign_in_mark", ProviderName, SignInMark),
     Method("project.set_folder", ProjectFolder, Nothing),

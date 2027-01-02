@@ -52,7 +52,7 @@ it('stops a stream that is cancelled', { timeout: SLOW }, async () => {
 
 it('names a method that the executor does not answer yet', { timeout: SLOW }, async () => {
   const { connection } = await started();
-  await expect(connection.call('node.check', {})).rejects.toMatchObject({ kind: 'not_supported' });
+  await expect(connection.call('secrets.check', {})).rejects.toMatchObject({ kind: 'not_supported' });
 });
 
 it.each(['SIGTERM', 'SIGINT', 'SIGHUP'])('goes on after %s, until the server lets it go', { timeout: SLOW }, async (signal) => {

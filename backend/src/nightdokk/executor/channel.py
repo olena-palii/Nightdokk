@@ -43,10 +43,6 @@ class ServerGoneError(RuntimeError):
     pass
 
 
-def _nothing() -> None:
-    pass
-
-
 def _may_send() -> Event:
     event = Event()
     event.set()
@@ -78,7 +74,7 @@ class Call:
     _stopped: Event = field(default_factory=Event)
     _cancelled: Event = field(default_factory=Event)
     _flows: Event = field(default_factory=_may_send)
-    _end_work: Callable[[], None] = _nothing
+    _stops: list[Callable[[], None]] = field(default_factory=list[Callable[[], None]])
     _lines: int = 0
 
     @property
@@ -98,12 +94,13 @@ class Call:
     def stop(self) -> None:
         self._stopped.set()
         self._flows.set()
-        self._end_work()
+        for stop in tuple(self._stops):
+            stop()
 
-    def on_stop(self, end_work: Callable[[], None]) -> None:
-        self._end_work = end_work
+    def on_stop(self, stop: Callable[[], None]) -> None:
+        self._stops.append(stop)
         if self.is_stopped():
-            end_work()
+            stop()
 
     def pause(self) -> None:
         if not self.is_stopped():

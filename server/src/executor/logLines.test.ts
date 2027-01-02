@@ -3,6 +3,7 @@ import path from 'node:path';
 import { kill } from 'node:process';
 import { expect, it } from 'vitest';
 import { ExecutorFailedError, NodeUnavailableError } from '../core/errors.ts';
+import { NoSuchContainerError } from '../core/executor.ts';
 import { pretendPodman } from '../test/pretendPodman.ts';
 import { startedNode } from '../test/realExecutor.ts';
 import { idOf } from '../test/samples.ts';
@@ -50,6 +51,23 @@ it('gives the lines before it reports that Podman failed', { timeout: SLOW }, as
   await expect(collected(containers.readLines({ ...FOLLOWED, follow: false, max_bytes: 99 }))).rejects.toThrow('125');
 });
 
+it.each([
+  ['a container that is gone', 1, NoSuchContainerError],
+  ['a Podman that does not respond', 125, NodeUnavailableError],
+])('tells %s from another failure', { timeout: SLOW }, async (_, code, error) => {
+  pretendPodman('exit 125', code);
+  const { containers } = await startedNode();
+  await expect(collected(containers.readLines(FOLLOWED))).rejects.toBeInstanceOf(error);
+});
+
+it('reads no log before the recovery', { timeout: SLOW }, async () => {
+  pretendPodman('echo one');
+  const executors = new NodeExecutors(() => false);
+  const { containers } = await startedNode(idOf(1), executors);
+  await expect(collected(containers.readLines(FOLLOWED))).rejects.toBeInstanceOf(NodeUnavailableError);
+  expect(await collected(executors.beforeRecovery(idOf(1)).containers.readLines(FOLLOWED))).toEqual(['one\n']);
+});
+
 it.each(['a cancel', 'a reader that stops early'])('ends Podman after %s', { timeout: SLOW }, async (way) => {
   const podman = endlessPodman();
   const { containers } = await startedNode();
@@ -79,7 +97,7 @@ it('ends Podman soon after the server lets the executor go', { timeout: SLOW }, 
 
 it('goes on after its last line with a new executor', { timeout: SLOW }, async () => {
   const podman = pretendPodman('echo one; echo two; i=0; while [ $i -lt 60 ]; do sleep 1; echo; i=$((i + 1)); done');
-  const executors = new NodeExecutors();
+  const executors = new NodeExecutors(() => true);
   const first = await startedNode(idOf(1), executors);
   const lines = first.containers.readLines(FOLLOWED)[Symbol.asyncIterator]();
   expect([await lines.next(), await lines.next()].map(({ value }) => value as string)).toEqual(['one\n', 'two\n']);

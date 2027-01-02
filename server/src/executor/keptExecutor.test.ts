@@ -28,7 +28,7 @@ const newLog = () => ({ info: vi.fn(), warning: vi.fn(), error: vi.fn() });
 
 function keeping(start: (signal: AbortSignal) => Promise<StartedExecutor>, folders = () => [PROJECT]) {
   pauses.length = 0;
-  const [executors, log, stop] = [new WatchedExecutors(), newLog(), new AbortController()];
+  const [executors, log, stop] = [new WatchedExecutors(() => true), newLog(), new AbortController()];
   const kept = keepExecutor({ id: NODE, start, folders, executors, log }, stop.signal);
   onTestFinished(async () => {
     stop.abort();

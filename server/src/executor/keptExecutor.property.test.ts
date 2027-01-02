@@ -28,7 +28,7 @@ const step = fc.oneof(
 it('an executor is connected only when it knows every folder, and misses no later one, in any order of saves, ends and failed starts', async () => {
   await fc.assert(
     fc.asyncProperty(fc.array(step, { maxLength: 25 }), fc.scheduler(), async (steps, scheduler) => {
-      const executors = new WatchedExecutors();
+      const executors = new WatchedExecutors(() => true);
       const original = executors.connect.bind(executors);
       const stored = new Map([[idOf(2), '/first']]);
       const knownAtConnect: [Map<string, string>, Map<string, string>][] = [];

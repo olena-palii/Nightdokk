@@ -15,6 +15,7 @@ from uuid import UUID
 import pytest
 
 from executor_process import running_executor
+from nightdokk.adapters.podman import LocalPodmanNode
 from nightdokk.executor.channel import KNOWN, BadMessageError, Call, Channel, Handler
 from nightdokk.executor.log_answers import log_handlers
 from nightdokk.executor.messages import LineCount, LogRequest
@@ -32,10 +33,10 @@ def _podman(folder: Path, script: str) -> Path:
 
 
 class Conversation:
-    def __init__(self, podman: Path | None) -> None:
+    def __init__(self, podman: Path) -> None:
         requests, self._server = os.pipe()
         self._answers, self._output = os.pipe()
-        handlers = log_handlers(None if podman is None else str(podman))
+        handlers = log_handlers(podman, LocalPodmanNode(podman, UUID(int=1)))
         self._jobs: list[Thread] = []
 
         def spawn(job: Callable[[], None]) -> None:
@@ -83,7 +84,7 @@ class Conversation:
 
 
 @contextmanager
-def _talking(podman: Path | None) -> Generator[Conversation]:
+def _talking(podman: Path) -> Generator[Conversation]:
     conversation = Conversation(podman)
     try:
         yield conversation
@@ -111,17 +112,16 @@ def test_the_process_reads_a_log_after_a_number_of_lines(
 
 
 @pytest.mark.parametrize("question", [_FOLLOW, _ENDED], ids=["followed", "ended"])
-def test_without_podman_its_logs_do_not_answer(question: dict[str, object]) -> None:
-    with _talking(None) as talk:
+def test_without_podman_its_logs_do_not_answer(tmp_path: Path, question: dict[str, object]) -> None:
+    with _talking(tmp_path / "podman") as talk:
         talk.ask(**question)
         assert talk.read()["error"]["kind"] == "node_unavailable"
 
 
 @pytest.mark.parametrize("question", [_FOLLOW, _ENDED], ids=["followed", "ended"])
 def test_a_cancel_ends_podman_also_when_it_ignores_the_request_to_end(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, question: dict[str, object]
+    tmp_path: Path, question: dict[str, object]
 ) -> None:
-    monkeypatch.setattr("nightdokk.adapters.podman_commands.TERMINATE_SECONDS", 0.2)
     wait = "i=0; while [ $i -lt 40 ]; do sleep 1; i=$((i + 1)); done"
     ready = tmp_path / "ready"
     os.mkfifo(ready)
@@ -225,3 +225,14 @@ def test_an_endless_line_of_a_running_container_comes_in_parts(
         lines = [talk.read()["line"]["text"] for _ in range(4)]
         assert lines == ["x" * 1000, "x" * 1000, "x" * 500 + "\n", "next\n"]
         assert talk.read() == {"id": 1, "result": {"lines": 4}}
+
+
+def test_a_cancel_in_the_middle_of_a_character_is_no_error(tmp_path: Path) -> None:
+    ready = tmp_path / "ready"
+    os.mkfifo(ready)
+    podman = _podman(tmp_path, f"printf '\\303'\necho ready > '{ready}'\nexec sleep 600")
+    with _talking(podman) as talk:
+        talk.ask(**_FOLLOW)
+        assert ready.read_text(encoding="utf-8") == "ready\n"
+        talk.send(cancel=1)
+        assert talk.read() == {"id": 1, "result": {"lines": 0}}
