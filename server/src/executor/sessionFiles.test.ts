@@ -5,6 +5,7 @@ import { expect, it } from 'vitest';
 import { ExecutorFailedError, NoSuchArtifactError } from '../core/errors.ts';
 import { run, startedNode } from '../test/realExecutor.ts';
 import { ID, idOf } from '../test/samples.ts';
+import { temporaryFolder } from '../test/storedSession.ts';
 
 const MIB = 1024 * 1024;
 const SAVED = 'reports/week/PLAN.md';
@@ -156,4 +157,14 @@ it('gives the artifacts of a session to the next one, without its log, and delet
   expect(existsSync(folder)).toBe(false);
   expect(readdirSync(target)).toEqual(['reports']);
   expect(readFileSync(path.join(target, 'reports', 'PLAN.md'), 'utf8')).toBe('the plan');
+});
+
+it('leaves a link in place of the artifacts alone', async () => {
+  const { files, data } = await startedNode();
+  const elsewhere = temporaryFolder();
+  writeFileSync(path.join(elsewhere, 'kept.txt'), 'kept');
+  const linked = path.join(data, 'artifacts', ID);
+  symlinkSync(elsewhere, linked);
+  await files.deleteArtifacts(ID);
+  expect(readFileSync(path.join(linked, 'kept.txt'), 'utf8')).toBe('kept');
 });
