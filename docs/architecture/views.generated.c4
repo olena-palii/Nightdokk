@@ -539,23 +539,23 @@ views {
     }
     include nightdokk.server.start -> nightdokk.server.services with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.start -> nightdokk.server.database with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.start -> nightdokk.server.executor with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.start -> nightdokk.server.providers with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.start -> nightdokk.server.libraries.hono with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.api -> nightdokk.server.services with {
       title 'imports'
@@ -583,7 +583,7 @@ views {
     }
     include nightdokk.server.tests -> nightdokk.server.start with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.tests -> nightdokk.server.api with {
       title 'imports'
@@ -848,26 +848,26 @@ views {
     }
     include nightdokk.server.start -> nightdokk.server.services with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.start -> nightdokk.server.database with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.start -> nightdokk.server.executor with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.start -> nightdokk.server.providers with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.start -> nightdokk.server.libraries.hono with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.start -> nightdokk.server.core with {
-      line dashed
+      line solid
     }
     exclude * -> * where kind is uses
     exclude * -> * where kind is implements
@@ -991,7 +991,7 @@ views {
     include nightdokk.server.tests
     include nightdokk.server.tests -> nightdokk.server.start with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.tests -> nightdokk.server.api with {
       title 'imports'

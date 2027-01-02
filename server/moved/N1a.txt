@@ -1,0 +1,43 @@
+backend/src/nightdokk/__init__.py | 91447944015c | moved to server/src/start/routes.ts
+  __version__ | replaced by VERSION in server/src/start/routes.ts
+backend/src/nightdokk/__main__.py | 63e6e2aa98b6 | moved to server/src/start/main.ts
+  the file itself | replaced by server/src/start/main.ts
+backend/src/nightdokk/bootstrap.py | 66b7056c43f5 | parts moved to server/src/start/serve.ts, server/src/start/server.ts
+  SessionRuntime | replaced by ServerParts in server/src/start/server.ts
+  _CODE_FOLDER | replaced by CODE in server/src/start/main.ts
+  _RESTART_EXIT_CODE
+  _migrated | replaced by openDatabase in server/src/database/openDatabase.ts
+  _compose_from_env | replaced by partsFrom in server/src/start/serve.ts
+  start_headers | replaced by startId in server/src/start/server.ts
+  NIGHTDOKK_SESSION_IMAGE
+  NIGHTDOKK_START
+  job recover | replaced by NodeLoop in server/src/app/nodeLoop.ts
+  job node | replaced by NodeLoop in server/src/app/nodeLoop.ts
+backend/src/nightdokk/server.py | 3934807c2358 | moved to server/src/start/server.ts, server/src/start/serve.ts
+  STOP_WAIT | replaced by STOP_SECONDS in server/src/start/serve.ts
+  _FIRST_RECOVERY_SECONDS | replaced by FIRST_LOOK_MS in server/src/start/server.ts
+  lifespan_of | replaced by startServer in server/src/start/server.ts and endInOrder in server/src/start/endInOrder.ts
+  DockServer | replaced by startServer in server/src/start/server.ts
+  DockServer.handle_exit | replaced by listenForSignals in server/src/start/serve.ts
+  DockServer.restart | replaced by StopRequest.askToRestart in server/src/start/stopRequest.ts
+backend/src/nightdokk/app/background.py | faf526107771 | parts moved to server/src/app/nodeLoop.ts
+  _NODE_CHECK | replaced by LOOK_MS in server/src/app/nodeLoop.ts
+  BackgroundLoop._check_node | replaced by NodeWatch.look in server/src/app/nodeWatch.ts
+  BackgroundLoop._recovers | replaced by NodeWatch.#recover in server/src/app/nodeWatch.ts
+  Beside | replaced by BackgroundJob in server/src/app/background.ts
+  Beside.run | replaced by BackgroundJob.run in server/src/app/background.ts
+  _guarded | replaced by guarded in server/src/app/background.ts
+backend/tests/test_server.py | 992373f9c10f | moved to server/src/start/serve.test.ts
+  test_requests_are_logged_unless_the_log_is_off_and_errors_always | replaced by 'logs the requests with' in server/src/start/serve.test.ts
+backend/tests/test_server_stop.py | 8be21d6f5df3 | parts moved to server/src/start/serve.test.ts
+  test_the_backend_names_the_start_that_it_belongs_to | replaced by 'serves the pages from an empty database' in server/src/start/serve.test.ts
+  test_sigterm_gives_up_on_a_session_still_preparing_at_the_deadline | replaced by 'gives up at its deadline' in server/src/start/serve.test.ts
+  test_a_restart_waits_for_a_session_being_prepared_and_asks_to_be_started_again | replaced by 'for a restart waits too' in server/src/start/serve.test.ts
+  test_a_stop_during_a_restart_waits_too_and_does_not_ask_to_be_started_again | replaced by 'during a restart waits' in server/src/start/serve.test.ts
+backend/tests/test_graceful_stop.py | b335fdbb98df | parts moved to server/src/start/serve.test.ts
+  test_restart_waits_for_a_session_being_prepared | replaced by 'for a restart waits too' in server/src/start/serve.test.ts
+backend/tests/test_instances.py | 41579a5715ba | parts moved to server/src/start/serve.test.ts
+  test_a_database_is_used_by_one_copy_at_a_time | replaced by 'is refused while another Nightdokk uses the database' in server/src/start/serve.test.ts
+  test_a_wrong_project_folder_is_refused_before_a_database_is_made | replaced by 'with a wrong setting is refused' in server/src/start/serve.test.ts
+backend/tests/test_known_database.py | d6d86b6efc6f | parts moved to server/src/start/serve.test.ts
+  test_a_guarded_start_changes_nothing_in_a_database_that_it_does_not_know | replaced by 'changes nothing in a database that it does not know' in server/src/start/serve.test.ts

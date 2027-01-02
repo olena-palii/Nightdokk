@@ -1,0 +1,159 @@
+import { type ChildProcessByStdio, spawn } from 'node:child_process';
+import { EventEmitter, once } from 'node:events';
+import { chmodSync, existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { watch } from 'node:fs/promises';
+import path from 'node:path';
+import process from 'node:process';
+import { createInterface } from 'node:readline';
+import type { Readable } from 'node:stream';
+import { expect, onTestFinished } from 'vitest';
+import { readOnce } from '../database/database.ts';
+import { sql } from '../database/sql.ts';
+import { EXECUTOR_PROGRAM } from './executorProgram.ts';
+import { repository } from './realExecutor.ts';
+import { temporaryFolder } from './storedSession.ts';
+
+const PODMAN = `#!/bin/sh
+here=$(dirname "$0")
+echo "$*" >> "$here/asked"
+[ -e "$here/hangs" ] && exec sleep 60
+[ -e "$here/down" ] && { echo 'Cannot connect to Podman' >&2; exit 125; }
+case "$1 $2" in
+  'ps --quiet') ;;
+  'ps '*) echo '[]' ;;
+  'image inspect') echo source=one ;;
+  'create --name') echo proxy ;;
+  'create '*) echo agent ;;
+  'logs --follow') case "$*" in *egress*) echo '{"listening": 3128}' ;; *) exec sleep 60 ;; esac ;;
+  'container inspect') echo 10.89.0.2 ;;
+  'start --') case "$3" in agent) touch "$here/preparing"; while [ ! -e "$here/release" ]; do sleep 0.02; done ;; esac ;;
+esac
+`;
+const MAIN = path.join(import.meta.dirname, 'serverOwner.ts');
+
+type Child = ChildProcessByStdio<null, null, Readable>;
+
+export class ServerProcess {
+  readonly child: Child;
+  readonly lines: string[] = [];
+  readonly #news = new EventEmitter();
+
+  constructor(child: Child) {
+    this.child = child;
+    const tell = (): void => void this.#news.emit('news');
+    createInterface({ input: child.stderr }).on('line', (line) => {
+      this.lines.push(line);
+      tell();
+    });
+    child.once('close', tell);
+  }
+
+  async untilSaid(text: string): Promise<void> {
+    while (!this.said(text)) {
+      if (!this.isRunning) throw new Error(`It ended before it said '${text}': ${this.lines.join('\n')}`);
+      await once(this.#news, 'news');
+    }
+  }
+
+  said(text: string): boolean {
+    return this.lines.some((line) => line.includes(text));
+  }
+
+  get isRunning(): boolean {
+    return this.child.exitCode === null && this.child.signalCode === null;
+  }
+
+  get port(): number {
+    const [, port] = /serves on http:\/\/127\.0\.0\.1:(\d+)/.exec(this.lines.join('\n')) ?? [];
+    if (port === undefined) throw new Error(`It does not serve: ${this.lines.join('\n')}`);
+    return Number(port);
+  }
+
+  fetch(address: string, init: RequestInit = {}): Promise<Response> {
+    return fetch(`http://127.0.0.1:${String(this.port)}${address}`, init);
+  }
+
+  post(address: string, body: unknown): Promise<Response> {
+    return this.fetch(address, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  }
+
+  async ended(): Promise<number | NodeJS.Signals | null> {
+    if (this.isRunning) await once(this.child, 'exit');
+    return this.child.exitCode ?? this.child.signalCode;
+  }
+
+  async refused(): Promise<readonly string[]> {
+    if (!this.child.stderr.closed) await once(this.child, 'close');
+    expect(this.child.exitCode).toBe(1);
+    return this.lines;
+  }
+}
+
+export class ServerPlace {
+  readonly folder = temporaryFolder();
+  readonly home = repository(path.join(this.folder, 'home'));
+  readonly database = path.join(this.folder, 'data/nightdokk.db');
+  readonly code = path.join(this.folder, 'code');
+  readonly #programs = path.join(this.folder, 'bin');
+
+  constructor() {
+    for (const folder of [this.#programs, path.join(this.code, 'scripts/security')]) mkdirSync(folder, { recursive: true });
+    symlinkSync(EXECUTOR_PROGRAM.folder, path.join(this.code, 'backend'));
+    writeFileSync(path.join(this.code, 'scripts/security/gitleaks.mjs'), 'process.exit(1);\n');
+    writeFileSync(path.join(this.#programs, 'podman'), PODMAN);
+    chmodSync(path.join(this.#programs, 'podman'), 0o755);
+  }
+
+  hangPodman(): void {
+    this.mark('hangs');
+  }
+
+  get hasDatabase(): boolean {
+    return existsSync(path.dirname(this.database));
+  }
+
+  mark(name: 'down' | 'hangs' | 'release'): void {
+    writeFileSync(path.join(this.#programs, name), '');
+  }
+
+  async untilPodmanMarks(name: 'asked' | 'preparing'): Promise<void> {
+    const changes = watch(this.#programs);
+    if (existsSync(path.join(this.#programs, name))) return;
+    for await (const { filename } of changes) if (filename === name) return;
+  }
+
+  launch(env: Record<string, string> = {}, args = ['--host', '127.0.0.1', '--port', '0', '--stop-seconds', '20']): ServerProcess {
+    const settings = {
+      PATH: `${this.#programs}${path.delimiter}${process.env.PATH ?? ''}`,
+      NIGHTDOKK_DB_PATH: this.database,
+      NIGHTDOKK_PROJECT_DIR: this.home,
+      NIGHTDOKK_SESSION_IMAGE: 'image',
+      ...env,
+    };
+    const child = spawn(process.execPath, [MAIN, this.code, ...args], { env: settings, stdio: ['ignore', 'inherit', 'pipe'] });
+    onTestFinished(() => void child.kill('SIGKILL'));
+    return new ServerProcess(child);
+  }
+
+  async start(env: Record<string, string> = {}, stopSeconds = 20): Promise<ServerProcess> {
+    const server = this.launch(env, ['--host', '127.0.0.1', '--port', '0', '--stop-seconds', String(stopSeconds)]);
+    await server.untilSaid('serves on');
+    return server;
+  }
+
+  async startSession(server: ServerProcess): Promise<{ readonly answer: Promise<Response> }> {
+    const projects = (await (await server.fetch('/api/projects')).json()) as { id: string }[];
+    const body = { project_id: projects[0]?.id, title: 'Session', provider: 'codex', agent: 'coder', prompt: 'Run tests' };
+    const answer = server.post('/api/sessions', body);
+    await this.untilPodmanMarks('preparing');
+    return { answer };
+  }
+
+  eventIds(): unknown[] {
+    return readOnce(this.database, sql`SELECT id FROM events ORDER BY id`).map(({ id }) => id);
+  }
+
+  states(): unknown[] {
+    return readOnce(this.database, sql`SELECT state FROM sessions ORDER BY created_at`).map(({ state }) => state);
+  }
+}
