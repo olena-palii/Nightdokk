@@ -30,13 +30,18 @@ function installedCode(): { readonly code: string; readonly environment: Record<
 
 async function startVersion(given: PretendParts) {
   const parts = serverPartsOf(given);
-  onTestFinished(() => parts.open.close());
+  let isFree = false;
+  const free = (): void => {
+    if (!isFree) parts.open.close();
+    isFree = true;
+  };
+  onTestFinished(free);
   const network = { homeAddress: () => Promise.resolve('127.0.0.1'), usualPort: 0 };
   const stop = new StopRequest(parts.starts, 20_000);
   const server = await startServer({ ...parts, ...installedCode(), network }, stop, { host: '127.0.0.1', port: 0 });
   const end = async (): Promise<boolean> => {
     stop.askToStop();
-    return server.end().finally(() => parts.open.close());
+    return server.end().finally(free);
   };
   onTestFinished(async () => {
     if (!stop.signal.aborted) await end();
