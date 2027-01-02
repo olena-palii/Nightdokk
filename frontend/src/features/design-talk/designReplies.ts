@@ -1,4 +1,11 @@
-import { moveRefusal, ownDecisions, reopenStatus, type Design, type DesignStatus } from '@/domain/designs';
+import {
+  moveRefusal,
+  ownDecisions,
+  reopenStatus,
+  type Design,
+  type DesignStatus,
+  openQuestions as questionsForYou,
+} from '@/domain/designs';
 import { criteriaOf, sectionBody, sectionsOf, textOf, writeSection, type DesignSection, type DesignVersion } from '@/domain/designText';
 import { firstReply, mentions, readPrompt, type Prompt } from '@/features/manager-chat/replyRules';
 
@@ -123,7 +130,7 @@ function cancelReply(prompt: Prompt, { design, lastReply, moveTo }: TalkContext)
 
 function startReply(prompt: Prompt, { design, moveTo }: TalkContext): string | null {
   if (design.status !== 'design' || !mentions(prompt, ...START)) return null;
-  if (openQuestions(design).length > 0) return `I did not start ${design.id}. Answer its questions first.`;
+  if (questionsForYou(design).length > 0) return `I did not start ${design.id}. Answer its questions first.`;
   moveTo('in_progress');
   return `I started the work on ${design.id}.`;
 }

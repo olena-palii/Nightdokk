@@ -47,14 +47,16 @@ describe('the rollback of an update', () => {
 describe('a repair after the rollback of an update', () => {
   const change = fc.constantFrom('h-1', 'h-2');
 
-  it('is a change taken out since then, and no longer one after the change was brought back', () => {
+  it('is a change taken out since then, no longer one after the change was brought back, and one again after it is taken out again', () => {
     fc.assert(
       fc.property(fc.array(change), change, (earlier, target) => {
         const before = earlier.map((item, index) => ({ id: `old-${String(index)}`, target: item }));
         const taken = [...before, { id: 'out', target }];
         expect(repairedSince(before.length, before)).toBe(false);
         expect(repairedSince(before.length, taken)).toBe(true);
-        expect(repairedSince(before.length, [...taken, { id: 'back', target: 'out' }])).toBe(false);
+        const back = [...taken, { id: 'back', target: 'out' }];
+        expect(repairedSince(before.length, back)).toBe(false);
+        expect(repairedSince(before.length, [...back, { id: 'again', target: 'back' }])).toBe(true);
       }),
     );
   });

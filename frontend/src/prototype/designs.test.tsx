@@ -593,6 +593,10 @@ describe('the status of a design', () => {
   it('is changed with the buttons, and says why the design is not implemented yet', () => {
     open('#/designs/design-34');
     expect(screen.queryByRole('button', { name: 'Start work' })).toBeNull();
+    click('Continue discussion');
+    tell('Start work');
+    expect(screen.getByText('I did not start design-34. Answer its questions first.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mark as implemented' })).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: /^Questions/ }));
     fireEvent.click(screen.getByRole('button', { name: /No, only the project it works on/ }));
     fireEvent.click(screen.getByRole('button', { name: /It asks you/ }));

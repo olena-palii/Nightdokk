@@ -11,9 +11,17 @@ export interface VersionRollback {
 }
 
 export function repairedSince(count: number, rollbacks: readonly { id: string; target: string }[]): boolean {
-  const isRollback = (id: string) => rollbacks.some((item) => item.id === id);
-  const isUndone = (id: string) => rollbacks.some((item) => item.target === id);
-  return rollbacks.slice(count).some(({ id, target }) => !isRollback(target) && !isUndone(id));
+  const targets = new Map(rollbacks.map(({ id, target }) => [id, target]));
+  const undone = new Set(targets.values());
+  return rollbacks.slice(count).some(({ id, target }) => {
+    let change = target;
+    let takesOut = true;
+    for (let earlier = targets.get(change); earlier !== undefined; earlier = targets.get(change)) {
+      change = earlier;
+      takesOut = !takesOut;
+    }
+    return takesOut && !undone.has(id);
+  });
 }
 
 export function goingAway(count: number): string {
