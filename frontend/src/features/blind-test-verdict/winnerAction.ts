@@ -1,4 +1,4 @@
-import { canBeGeneralDefault, canUse, defaultFor } from '@/domain/profileMarks';
+import { canBeGeneralDefault, canUse, defaultFor, ownDefault, projectsOf } from '@/domain/profileMarks';
 import type { ProfilesStore } from '@/store/profiles';
 
 export function winnerAction(
@@ -7,7 +7,7 @@ export function winnerAction(
   project: { id: string; name: string },
 ): { label: string; apply?: () => void } {
   if (marks.deprecated.includes(name)) return { label: `${name} is deprecated` };
-  const onlyThisProject = marks.projectDefaults[project.id] !== undefined || marks.projects[name] !== undefined;
+  const onlyThisProject = ownDefault(marks, project.id) !== undefined || projectsOf(marks, name) !== undefined;
   const suffix = onlyThisProject ? ` for ${project.name}` : '';
   if (name === defaultFor(marks, project.id)) return { label: `${name} is the default profile${suffix}` };
   const allowed = onlyThisProject ? canUse(marks, name, project.id) : canBeGeneralDefault(savedNames, marks, name);

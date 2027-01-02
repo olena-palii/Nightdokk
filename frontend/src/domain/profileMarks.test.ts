@@ -74,6 +74,12 @@ describe('profile marks', () => {
     expect(offeredProfiles(NAMES, marks, 'farm')).not.toContain('game');
   });
 
+  it('treats a name that every object has as any other name', () => {
+    const names = [...NAMES, 'constructor'];
+    expect(offeredProfiles(names, MARKS, 'toString')).toEqual(['thrifty', 'steady', 'game', 'constructor']);
+    expect(canDeprecate(names, MARKS, 'constructor')).toBe(true);
+  });
+
   it('rejects stored marks that break a rule', () => {
     expect(validMarks(NAMES, MARKS)).toBe(true);
     expect(validMarks(NAMES, { ...MARKS, default: 'gone' })).toBe(false);

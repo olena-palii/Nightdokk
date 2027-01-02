@@ -7,12 +7,24 @@ export interface ProfileMarks {
   deprecated: readonly string[];
 }
 
+function own<T>(record: Readonly<Record<string, T>>, key: string): T | undefined {
+  return Object.hasOwn(record, key) ? record[key] : undefined;
+}
+
+export function projectsOf(marks: ProfileMarks, name: string): readonly string[] | undefined {
+  return own(marks.projects, name);
+}
+
 export function canUse(marks: ProfileMarks, name: string, projectId: string): boolean {
-  return marks.projects[name]?.includes(projectId) ?? true;
+  return projectsOf(marks, name)?.includes(projectId) ?? true;
+}
+
+export function ownDefault(marks: ProfileMarks, projectId: string): string | undefined {
+  return own(marks.projectDefaults, projectId);
 }
 
 export function defaultFor(marks: ProfileMarks, projectId: string): string {
-  return marks.projectDefaults[projectId] ?? marks.default;
+  return ownDefault(marks, projectId) ?? marks.default;
 }
 
 export function defaultProjects(marks: ProfileMarks, name: string): string[] {
@@ -39,7 +51,7 @@ export function validMarks(names: readonly string[], marks: ProfileMarks): boole
   const usable = (name: string) => names.includes(name) && !marks.deprecated.includes(name);
   return (
     usable(marks.default) &&
-    marks.projects[marks.default] === undefined &&
+    projectsOf(marks, marks.default) === undefined &&
     unique(marks.deprecated) &&
     marks.deprecated.every((name) => names.includes(name)) &&
     Object.entries(marks.projectDefaults).every(([id, name]) => usable(name) && canUse(marks, name, id)) &&
@@ -50,7 +62,7 @@ export function validMarks(names: readonly string[], marks: ProfileMarks): boole
 const isLive = (names: readonly string[], marks: ProfileMarks, name: string) => names.includes(name) && !marks.deprecated.includes(name);
 
 export function canBeGeneralDefault(names: readonly string[], marks: ProfileMarks, name: string): boolean {
-  return isLive(names, marks, name) && marks.default !== name && marks.projects[name] === undefined;
+  return isLive(names, marks, name) && marks.default !== name && projectsOf(marks, name) === undefined;
 }
 
 export function canDeprecate(names: readonly string[], marks: ProfileMarks, name: string): boolean {
@@ -76,7 +88,7 @@ export function removeProjectDefault(marks: ProfileMarks, projectId: string): Pr
 function limitTo(marks: ProfileMarks, name: string, ids: readonly string[]): ProfileMarks {
   const others = Object.fromEntries(Object.entries(marks.projects).filter(([other]) => other !== name));
   const projects = ids.length > 0 ? { ...others, [name]: ids } : others;
-  const kept = Object.entries(marks.projectDefaults).filter(([id, chosen]) => chosen !== name || (projects[name]?.includes(id) ?? true));
+  const kept = Object.entries(marks.projectDefaults).filter(([id, chosen]) => chosen !== name || ids.length === 0 || ids.includes(id));
   return { ...marks, projects, projectDefaults: Object.fromEntries(kept) };
 }
 
@@ -86,7 +98,7 @@ export function allowAllProjects(marks: ProfileMarks, name: string): ProfileMark
 
 export function toggleProject(names: readonly string[], marks: ProfileMarks, name: string, projectId: string): ProfileMarks {
   if (!isLive(names, marks, name) || marks.default === name) throw new Error(`Profile ${name} is for all projects`);
-  const chosen = marks.projects[name] ?? [];
+  const chosen = projectsOf(marks, name) ?? [];
   return limitTo(marks, name, withMember(chosen, projectId, !chosen.includes(projectId)));
 }
 
