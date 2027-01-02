@@ -135,7 +135,7 @@ What is kept when no agent works:
 
 The project files are in a folder on your disk, not in the container. So a new container finds them as they were left, also the changes that are not committed.
 
-No other session uses the folder of a session in which you talk to an agent directly. The agents of a run work on the same change, so they share the folder of the run and take turns. Only a review that changes files, such as mutation testing, works on a copy of its own. When the run agent is called again, it may find changes that another agent of its run made meanwhile.
+No other session uses the folder of a session in which you talk to an agent directly. The agents of a run work on the same change, so they share the folder of the run. Agents that change files take turns. Review steps that only read work at the same time. A review that changes files, such as mutation testing, works on a copy of its own. When the run agent is called again, it may find changes that another agent of its run made meanwhile.
 
 What an agent had only inside the container, such as a program it installed or a server it started, is gone when the container stops.
 
