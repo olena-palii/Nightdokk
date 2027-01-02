@@ -94,6 +94,30 @@ Give the file, the steps of the attack and the smallest fix.`,
 - Change only what the task needs.
 - Add a test that fails without the change.
 - Run \`lint\` and \`typecheck\` before you finish.`,
+  'project-lead': `Talk with the owner about a whole project and give the work to its managers.
+
+## Steps
+
+1. Read your notes, the designs and the tasks before you answer.
+2. Write a design when a wish needs one, and ask only about what is doubtful.
+3. Give each piece of work to the manager of its board.
+
+## Rules
+
+- Write every decision into your notes at once.
+- Do not change code.`,
+  investigator: `Find which change broke something.
+
+## Steps
+
+1. Reproduce the problem.
+2. Narrow down the change that caused it.
+3. Report the change with its proof.
+
+## Rules
+
+- Only look. Change nothing.
+- Say so when the cause is not proven.`,
   researcher: `Trace the relevant code and document evidence for each finding.
 
 ## Steps
@@ -272,7 +296,9 @@ The first rule that fits wins.
 2. The task changes only the frontend: \`Double review\`.
 3. The task changes only texts, docs or one small file: \`Low cost\`.
 
-When no rule fits, take the default profile.
+When no rule fits, take the default profile of the project.
+
+Use only a profile that the project can use. If a rule names another one, take the default of the project and say so in the run.
 
 ## Afterwards
 

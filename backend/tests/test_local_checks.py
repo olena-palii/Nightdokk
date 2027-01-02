@@ -136,6 +136,8 @@ def test_green_checks_on_the_handed_over_commit_are_saved_as_its_verdict(checked
     assert spec.command == ("/bin/sh", "-c", NIGHTDOKK_CHECKS.script())
     assert " && npm ci --prefix frontend || exit" in spec.command[-1]
     assert " && npm run check:frontend || exit" in spec.command[-1]
+    assert " && npm ci --prefix server || exit" in spec.command[-1]
+    assert " && npm run check:server || exit" in spec.command[-1]
     assert spec.egress.hosts == frozenset()
     assert checked.node.launched == []
     assert checked.node.checks_removed == ["check-1"]

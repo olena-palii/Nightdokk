@@ -1,0 +1,22 @@
+{
+  "about": "A comment that was deleted or refused does not hold up the others.",
+  "steps": [
+    {"origin": "GitHub"},
+    {"call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run"},
+    {"pass_seconds": 20},
+    {"container": 1, "commits": "feat: one", "says": ["id", "done"], "exits": 0},
+    {"pass_seconds": 20},
+    {"pull_request": 7, "checks": {"tests": "passed"}},
+    {"pass_seconds": 30},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"pull_request": 7, "comment": {"says": "Why?", "thread": "T1"}},
+    {"pull_request": 7, "comment": {"says": "Why?", "thread": "T2"}},
+    {"pull_request": 7, "comment": {"says": "Why?", "thread": "T3"}},
+    {"pass_seconds": 370},
+    {"pull_request": 7, "threads": {"T1": "deleted"}},
+    {"next": "answer", "gets": "refused"},
+    {"container": 2, "answers": ["One", "Two", "Three"], "says": ["id", "done"], "exits": 0},
+    {"pass_seconds": 240},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"}
+  ]
+}

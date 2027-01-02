@@ -40,9 +40,11 @@ function AgentBlock({ profile, update }: BlockProps) {
 }
 
 function RoutingBlock({ profile: { routingSkill }, update }: BlockProps) {
-  const orchestratorDefault = useProfilesStore().marks.default;
+  const generalDefault = useProfilesStore().marks.default;
   return (
-    <Block title="Run profile for a task" note="The manager chooses a run profile for each task. You write the rules in the skill.">
+    <Block
+      title="Run profile for a task"
+      note="The manager chooses a run profile for each task, among those its project can use. You write the rules in the skill.">
       <Rows
         rows={[
           {
@@ -58,7 +60,7 @@ function RoutingBlock({ profile: { routingSkill }, update }: BlockProps) {
             label: routingSkill ? 'When no rule fits' : 'Every task gets',
             value: (
               <>
-                The default profile, now <ProfileLink profile={orchestratorDefault} />
+                The default profile of the project. Without one of its own, <ProfileLink profile={generalDefault} />
               </>
             ),
           },

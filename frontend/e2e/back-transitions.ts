@@ -15,6 +15,7 @@ export const backTransitions: Transition[] = [
     to: 'task',
     back: 'Home',
   },
+  { from: 'home', leave: exactButton('Setup'), to: 'lead-setup', back: 'Home' },
   { from: 'home/design/design-34', leave: link('Open page'), to: 'designs', back: 'Home' },
   { from: 'home/report/run-075', leave: link('Open run'), to: 'run', back: 'Home' },
   { from: 'home/questions/run-reliability', leave: link('Open manager'), to: 'manager', back: 'Home' },

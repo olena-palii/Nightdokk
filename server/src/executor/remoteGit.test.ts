@@ -100,7 +100,7 @@ it('ends a push that hangs when the caller stops', async () => {
   const folder = temporaryFolder();
   const began = path.join(folder, 'began');
   git(folder, 'init', '-q');
-  programsOnPath({ git: `#!/bin/sh\nmkfifo '${folder}/never' && : > '${began}'\nread -r line < '${folder}/never'\n` });
+  programsOnPath({ git: `#!/bin/sh\n: > '${began}'\nwhile kill -0 $PPID; do sleep 0.1; done\n` });
   const { remoteGit, projects } = await startedNode();
   await projects.setFolder({ id: ID, folder, worktrees: null });
   const stop = new AbortController();

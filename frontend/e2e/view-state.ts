@@ -112,6 +112,8 @@ export async function changeNextControl(page: Page, done: string[]): Promise<Con
   else if (role === 'combobox') {
     await target.evaluate((element: HTMLElement) => element.click());
     await page.getByRole('option').last().click();
+    const company = page.getByRole('button', { name: 'Change company' });
+    if (await company.isVisible()) await company.click();
   } else if (tag === 'TEXTAREA' || (tag === 'INPUT' && !['checkbox', 'radio'].includes(type ?? ''))) {
     await target.fill(numeric ? '2' : 'a');
     await target.blur();

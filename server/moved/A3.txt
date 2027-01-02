@@ -74,3 +74,11 @@ backend/tests/properties/test_core_secret_search.py | 5a921208e10a | moved to se
 backend/tests/test_forbidden_phrases.py | 7b34c4a2ac77 | parts moved to server/src/core/forbidden.property.test.ts
   test_the_default_list_is_in_the_config_folder_of_the_home | replaced by "the list and the message are in the config folder of the home" and "a missing list forbids nothing and a damaged one is an error" in server/src/core/forbidden.property.test.ts
   test_the_default_message_file_is_next_to_the_list | replaced by "the list and the message are in the config folder of the home" in server/src/core/forbidden.property.test.ts
+  test_a_missing_list_passes_every_check | left out, because the check before a commit stays in Python (repo_checks/forbidden.py)
+  test_an_added_line_is_reported_with_its_file_and_line | left out, because the check before a commit stays in Python (repo_checks/forbidden.py)
+  test_a_line_that_was_already_committed_is_not_reported_again | left out, because the check before a commit stays in Python (repo_checks/forbidden.py)
+  test_the_name_of_an_added_file_is_checked | left out, because the check before a commit stays in Python (repo_checks/forbidden.py)
+  test_a_clean_commit_passes | left out, because the check before a commit stays in Python (repo_checks/forbidden.py)
+  test_the_commit_message_is_checked_without_its_comment_lines | left out, because the check before a commit stays in Python (repo_checks/forbidden.py)
+  test_a_single_line_text_is_named_by_its_label_alone | left out, because the check before a commit stays in Python (repo_checks/forbidden.py)
+  test_without_a_message_file_the_neutral_fallback_is_printed | left out, because the check before a commit stays in Python (repo_checks/forbidden.py)

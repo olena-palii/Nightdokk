@@ -41,6 +41,7 @@ export type PrototypeRoute =
   | { page: 'stages'; stageKey: null; profile?: string }
   | { page: 'stages'; stageKey: string; version?: string }
   | { page: 'manager-setup'; profile: string | null }
+  | { page: 'lead-setup'; projectId: string | null }
   | { page: 'managers'; managerId: string | null; tab: ManagerTab; proofId?: string }
   | { page: 'manager'; managerId: string; tab: ManagerTab; proofId?: string }
   | { page: 'library'; name: null }
@@ -120,6 +121,7 @@ const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
   ['runs', parseRuns],
   ['agents', parseRuns],
   ['manager-setup', ([a]) => ({ page: 'manager-setup', profile: a || null })],
+  ['lead-setup', ([a]) => ({ page: 'lead-setup', projectId: a || null })],
   ['sessions', ([a, ...rest]) => parseSessions(oneOf(sessionTabs, a, 'active'), rest)],
   [
     'run',
@@ -239,6 +241,7 @@ const routeFormatters: { [P in PrototypeRoute['page']]: (route: RouteOf<P>) => (
       ? ['library']
       : ['library', route.name, route.version ?? (route.preventionTag ? 'main' : null), route.preventionTag ?? null],
   'manager-setup': (route) => ['manager-setup', route.profile],
+  'lead-setup': (route) => ['lead-setup', route.projectId],
   managers: (route) => (route.managerId === null ? ['managers'] : ['managers', route.managerId, route.tab, route.proofId ?? null]),
   manager: (route) => ['manager', route.managerId, route.tab, route.proofId ?? null],
   projects: () => ['projects'],
@@ -300,6 +303,7 @@ function listRoute(route: PrototypeRoute): PrototypeRoute | null {
 export function parentRoute(route: PrototypeRoute): PrototypeRoute {
   if (route.page === 'stages')
     return route.stageKey === null ? { page: 'statistics', tab: 'profiles' } : { page: 'stages', stageKey: null };
+  if (route.page === 'lead-setup') return { page: 'home' };
   const list = listRoute(route);
   if (list) return list;
   return route.page === 'library' ? definitionParent(route) : DEFAULT_BACK_ROUTE;
@@ -312,6 +316,7 @@ const PAGE_LABELS: Record<Exclude<PrototypeRoute['page'], 'issues'>, string> = {
   run: 'Run',
   stages: 'Agent setup',
   'manager-setup': 'Manager setup',
+  'lead-setup': 'Lead setup',
   managers: 'Managers',
   manager: 'Manager',
   library: 'Agents & Skills',

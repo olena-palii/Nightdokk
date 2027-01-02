@@ -105,6 +105,19 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A `SavedLog` refuses a line until it is opened, and again after a failed write.** Python allows both, but no code does it. The model needs the log to be opened again.
 - **A running session whose provider is no longer configured** fails with "The session log cannot be read: No provider is configured as 'codex'". Python writes only the key, "The session log cannot be read: 'codex'". In the same way a reply to a session with such a provider is refused with 409 and "No provider is configured as 'codex'", where Python answers 500, and a pause that ends names the whole sentence as its problem.
 
+## The start and the stop
+
+- **The server listens only on an address of this computer**: `127.0.0.1`, `::1` or `localhost`. Python takes any address, and then other devices could reach the main endpoints, which do not ask who is there.
+- **A refused start shows only its reason and ends with the code 1.** Python shows a traceback for most of them, ends with 3 if the port is taken, and with 2 and the usage for wrong arguments. There is no `--help`.
+- **The option `--only-known-database` is gone**, because every start compares the database first.
+- **An accepted cancel or archive ends the agent also while Nightdokk stops**, unless Podman fails or the time of the stop is over. Then it waits for the next start. In Python it waits for the next start if the stop came first, so the agent goes on until then.
+- **Background jobs are told to stop as soon as the stop is asked.** Python tells them only after the last request is answered. The server also waits for its loop, but at most 10 seconds for a look at Podman that is still under way, unless the look is stopping a container. Python waits only for the jobs beside the loop.
+- **The database closes before the executor ends**, and after that the log says nothing more. If starts or jobs are still at work at the deadline, the server leaves without closing it, as in a crash. Python has no executor. It closes the database in any case, but waits for the jobs beside the loop without a limit, and the other threads end with the process.
+- **A request that is still open at the deadline loses its connection.** Python answers it with 500. What is saved is the same.
+- **Nightdokk's own project is registered when the executor answers.** The pages wait for that and for the first look at Podman, together at most 10 seconds. After that the project can appear later. Python registers it before it serves.
+- **The log goes to the standard error output with one form for all lines**, without the address of the visitor. Python writes the requests to the standard output, in the form of its web server.
+- **The log shows Nightdokk's own messages of the level info**, such as "Skipped because Nightdokk is stopping". Python hides them and shows only those of its web server.
+
 ## Updates
 
 - **Without the executor** a check for updates fails as `check_failed`, and the endpoints of the installation answer 503 with "Podman is not responding". If the executor is lost while such a request is answered, the last update can be shown without its commits, and the next request asks for them again. If it is lost just after an update has begun, the answer is 503 too, but the update goes on. In Python, Git runs in the server itself.

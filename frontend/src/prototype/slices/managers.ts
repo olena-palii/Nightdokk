@@ -8,6 +8,7 @@ import {
   type Manager,
   type ManagerLanguage,
   type ManagerProfile,
+  type ManagerSettings,
 } from '@/domain/managers';
 import { emojiFor } from '@/domain/emojis';
 import { leadRefusal } from '@/domain/managerBoards';
@@ -17,6 +18,7 @@ import { TODAY } from '@/domain/today';
 import { DEFAULT_MANAGER_PROFILE, MANAGER_PROFILES, RUN_ADVICE } from '@/mocks/managerProfiles';
 import { INITIAL_MANAGERS } from '@/mocks/managers';
 import type { Board, PrototypeProject } from '@/domain/types';
+import type { LeadSetupStore } from '@/store/leadSetup';
 import type { ManagersStore, NewManager } from '@/store/managers';
 import { useMockArchive, type ArchiveSources } from './archive';
 
@@ -81,15 +83,21 @@ function projectLead(project: Pick<PrototypeProject, 'id' | 'name'>, profile: st
 
 type LeadChange = Partial<Pick<Manager, 'emoji' | 'overrides' | 'questions'>>;
 
-function useProjectLeads(projects: readonly PrototypeProject[], profiles: readonly ManagerProfile[]) {
+function useProjectLeads(
+  projects: readonly PrototypeProject[],
+  profiles: readonly ManagerProfile[],
+  { profileOf, update }: LeadSetupStore,
+) {
   const [changes, setChanges] = useState<Readonly<Record<string, LeadChange>>>({});
   const leads = useMemo(
     () =>
       projects.map((project) => {
         const lead = projectLead(project, DEFAULT_MANAGER_PROFILE);
-        return withOwnModel({ ...lead, ...changes[lead.id] }, profiles);
+        const { model, effort } = profileOf(project.id);
+        const changed = { ...lead, ...changes[lead.id] };
+        return withOwnModel({ ...changed, overrides: { ...changed.overrides, model, effort } }, profiles);
       }),
-    [projects, profiles, changes],
+    [projects, profiles, changes, profileOf],
   );
   const changeLead = useCallback(
     (id: string, change: (lead: Manager) => LeadChange) => {
@@ -98,16 +106,28 @@ function useProjectLeads(projects: readonly PrototypeProject[], profiles: readon
     },
     [leads],
   );
-  return { leads, changeLead };
+  const changeLeadSettings = useCallback(
+    (id: string, { model, effort, ...own }: Partial<ManagerSettings>) => {
+      const projectId = leads.find((lead) => lead.id === id)?.projectId;
+      if (!projectId) return;
+      if (model !== undefined || effort !== undefined) {
+        update(profileOf(projectId).name, { ...(model && { model }), ...(effort && { effort }) });
+      }
+      changeLead(id, (lead) => ({ overrides: { ...lead.overrides, ...own } }));
+    },
+    [leads, changeLead, profileOf, update],
+  );
+  return { leads, changeLead, changeLeadSettings };
 }
 
 type ManagerSources = Pick<ArchiveSources, 'setBoards'> & {
   projects: readonly PrototypeProject[];
   boards: readonly Board[];
   reviewWaitingRuns: (managers: readonly Manager[], managerId: string) => void;
+  leadSetup: LeadSetupStore;
 };
 
-export function useMockManagers({ projects, boards, setBoards, reviewWaitingRuns }: ManagerSources) {
+export function useMockManagers({ projects, boards, setBoards, reviewWaitingRuns, leadSetup }: ManagerSources) {
   const [managers, setManagers] = useState<readonly Manager[]>(() =>
     INITIAL_MANAGERS.map((manager) => withOwnModel(manager, MANAGER_PROFILES)),
   );
@@ -116,7 +136,7 @@ export function useMockManagers({ projects, boards, setBoards, reviewWaitingRuns
   const [chatOpen, setChatOpen] = useState(false);
   const [language, setLanguage] = useState<ManagerLanguage>('en');
   const active = managers.filter((manager) => !manager.archivedOn);
-  const { leads, changeLead } = useProjectLeads(projects, profiles);
+  const { leads, changeLead, changeLeadSettings } = useProjectLeads(projects, profiles, leadSetup);
   const chosen = [...active, ...leads].find(({ id }) => id === chosenId) ?? active[0];
   if (!chosen) throw new Error('The last manager cannot be archived');
   if (chosen.id !== chosenId) setChosenId(chosen.id);
@@ -148,7 +168,7 @@ export function useMockManagers({ projects, boards, setBoards, reviewWaitingRuns
         setManagers((current) => patchById(current, id, { emoji }));
       },
       changeSettings: (id, patch) => {
-        changeLead(id, (lead) => ({ overrides: { ...lead.overrides, ...patch } }));
+        changeLeadSettings(id, patch);
         setManagers((current) => updateById(current, id, (manager) => ({ ...manager, overrides: { ...manager.overrides, ...patch } })));
       },
       setApprover: (id, approver) => {
@@ -187,7 +207,7 @@ export function useMockManagers({ projects, boards, setBoards, reviewWaitingRuns
           })),
         ),
     }),
-    [boards, managers, leads, changeLead, profiles, chosen, chatOpen, language, archive, reviewWaitingRuns],
+    [boards, managers, leads, changeLead, changeLeadSettings, profiles, chosen, chatOpen, language, archive, reviewWaitingRuns],
   );
   return { store, boardArchive: archive.ofBoards };
 }

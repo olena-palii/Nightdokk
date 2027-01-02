@@ -2,14 +2,14 @@ import { useState, type ReactNode } from 'react';
 import { effortLabel, type EffortLevel } from '@/domain/effort';
 import { runModelIds, runModels, type ProviderId, type RunLimits, type RunModelId } from '@/domain/types';
 import { ProfileSummary } from '@/features/blind-test-profiles/ProfilePicker';
-import { workSettings } from '@/features/orchestrator-profiles/profiles';
+import { workSettings, type OrchestratorProfile } from '@/features/orchestrator-profiles/profiles';
 
 import { Button, DialogActions, Input, NumberField, Select, type SelectOption } from '@/ui';
 import { providerNames } from './providerNames';
 import { TaskField } from './TaskField';
 import type { NewRunInput } from './newRunTypes';
 import { offeredOptions } from '@/features/orchestrator-profiles/profileOptions';
-import { useProfilesStore } from '@/store/profiles';
+import { useProfilesStore, type ProfilesStore } from '@/store/profiles';
 import { useProjectsStore } from '@/store/projects';
 import { useLimitsStore } from '@/store/limits';
 
@@ -118,6 +118,43 @@ function LimitsRow({ limits, priced, onChange }: { limits: RunLimits; priced: bo
   );
 }
 
+function ProfileField({
+  profile,
+  projectId,
+  onChange,
+}: {
+  profile: OrchestratorProfile;
+  projectId: string;
+  onChange: (name: string) => void;
+}) {
+  const profiles = useProfilesStore();
+  const project = useProjectsStore().projects.find((item) => item.id === projectId);
+  return (
+    <div className="space-y-2">
+      <Field label="Profile">
+        <Select
+          aria-label="Profile"
+          value={profile.name}
+          onChange={onChange}
+          options={offeredOptions(profiles, projectId, project?.name ?? projectId)}
+        />
+      </Field>
+      <ProfileSummary profile={profile} showManager />
+    </div>
+  );
+}
+
+function useProfileChoice(profiles: ProfilesStore, projectId: string, setProjectId: (next: string) => void) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const defaultProfile = profiles.defaultFor(projectId);
+  const profile = profiles.offeredFor(projectId).find((item) => item.name === picked) ?? defaultProfile;
+  const pickProject = (next: string) => {
+    setProjectId(next);
+    if (!profiles.offeredFor(next).some((item) => item.name === picked)) setPicked(null);
+  };
+  return { profile, defaultProfile, setPicked, pickProject };
+}
+
 function useFormSources() {
   const { projects, selectedProjectIds } = useProjectsStore();
   const { runLimits } = useLimitsStore();
@@ -134,14 +171,13 @@ export function NewRunForm({ only, onCreate, onCancel }: { only?: 'job'; onCreat
   const [limits, setLimits] = useState<RunLimits>(runLimits);
   const [model, setModel] = useState<RunModelId>('claude-sonnet');
   const [effort, setEffort] = useState<EffortLevel>(runModels['claude-sonnet'].defaultEffort);
-  const [profileName, setProfileName] = useState(profiles.preselected.name);
-  const profile = profiles.offered.find((item) => item.name === profileName) ?? profiles.preselected;
+  const { profile, defaultProfile, setPicked, pickProject } = useProfileChoice(profiles, projectId, setProjectId);
 
   const provider = mode === 'job' ? runModels[model].provider : runModels[workSettings(profile).model].provider;
   const canSubmit = (prompt.trim() !== '' || files.length > 0) && base.trim() !== '';
   const submit = () => {
     if (!canSubmit) return;
-    const common = { projectId, prompt, files, base: base.trim(), limits, profile: mode === 'job' ? profiles.preselected : profile };
+    const common = { projectId, prompt, files, base: base.trim(), limits, profile: mode === 'job' ? defaultProfile : profile };
     onCreate(mode === 'job' ? { ...common, kind: 'job', model, effort } : { ...common, kind: 'orchestrator' });
   };
 
@@ -165,7 +201,7 @@ export function NewRunForm({ only, onCreate, onCancel }: { only?: 'job'; onCreat
           <Select
             aria-label="Project"
             value={projectId}
-            onChange={setProjectId}
+            onChange={pickProject}
             options={projects.map((item) => ({ value: item.id, label: item.name }))}
           />
         </Field>
@@ -184,12 +220,7 @@ export function NewRunForm({ only, onCreate, onCancel }: { only?: 'job'; onCreat
           }}
         />
       ) : (
-        <div className="space-y-2">
-          <Field label="Profile">
-            <Select aria-label="Profile" value={profile.name} onChange={setProfileName} options={offeredOptions(profiles)} />
-          </Field>
-          <ProfileSummary profile={profile} showManager />
-        </div>
+        <ProfileField profile={profile} projectId={projectId} onChange={setPicked} />
       )}
 
       <LimitsRow limits={limits} priced={provider === 'claude'} onChange={setLimits} />

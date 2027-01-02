@@ -46,4 +46,4 @@ export const INITIAL_PROFILES: OrchestratorProfile[] = [
   { name: DOUBLE_REVIEW, stages: doubleReviewStages },
 ];
 
-export const INITIAL_MARKS: ProfileMarks = { default: DEFAULT_PROFILE, deprecated: [] };
+export const INITIAL_MARKS: ProfileMarks = { default: DEFAULT_PROFILE, projectDefaults: {}, projects: {}, deprecated: [] };

@@ -1,0 +1,39 @@
+backend/tests/test_learned_reset.py | 5083cd5f6cfc | moved to server/src/app/learnedReset.test.ts
+  test_an_hourly_wait_moves_to_the_reset_that_became_known | replaced by 'an hourly wait moves to the reset that became known: %s' in server/src/app/learnedReset.test.ts
+  test_a_reset_that_becomes_known_when_the_hour_is_over_still_counts
+  test_a_window_with_something_left_keeps_the_hourly_try
+  test_a_learned_reset_replaces_an_earlier_note_of_a_lost_connection
+  test_a_wait_for_something_else_is_left_alone
+  test_a_session_that_ended_meanwhile_is_not_paused_again | replaced by 'a session that ended meanwhile is not paused again: %s' in server/src/app/learnedReset.test.ts
+  test_an_agent_that_already_continued_is_not_paused_again
+backend/tests/test_usage_totals.py | a97694f6b971 | parts moved to server/src/app/outputReader.test.ts
+  test_every_provider_reports_the_total_of_its_conversation | replaced by 'every provider reports the total of its conversation: %s' in server/src/app/outputReader.test.ts
+backend/tests/test_egress_policy.py | 34a49f1d9098 | parts moved to server/src/app/outputReader.test.ts
+  test_blocked_hosts_are_reported_before_the_session_finishes
+  test_the_state_is_stored_with_its_events_after_the_network_is_released | replaced by 'the session ends only after the network is released: the release %s' in server/src/app/outputReader.test.ts
+backend/tests/test_saved_endings.py | dac000acfb87 | parts moved to server/src/app/logReaders.test.ts
+  test_a_late_report_about_an_old_container_changes_nothing | replaced by 'a reader that would give up leaves the next container alone' and 'a late report about an old container changes nothing' in server/src/app/logReaders.test.ts, and 'a session with a new container is not stopped for the silence of the old one' in server/src/app/limitScheduler.test.ts
+backend/tests/test_session_files.py | 958725d832f9 | parts moved to server/src/executor/sessionFiles.test.ts
+  test_a_download_opens_only_a_regular_file_and_follows_no_link | replaced by 'a download opens only a regular file and follows no link: %s' in server/src/executor/sessionFiles.test.ts
+backend/tests/test_container_cleanup.py | d694db9dea29 | parts moved to server/src/app/containerCleanup.test.ts
+  test_the_update_counts_only_ended_containers_as_reported | left out, because the new database starts empty and has no older form
+backend/src/nightdokk/core/ports.py | b5fadc6a35d3 | parts moved to server/src/core/updates.ts
+  UpdateCommandError | moved to server/src/core/errors.ts UpdateCommandError
+  RunningCode
+  PageVersion
+  PageVersionReader
+  CommitTitle
+  MainComparison
+backend/src/nightdokk/core/session_files.py | 735bfb502289 | parts moved to server/src/app/replyUploads.ts
+  SavedAttachment | replaced by Artifact in server/src/core/artifact.ts, because the server chooses the id and the name before it writes the file
+backend/src/nightdokk/app/sessions.py | bcb0fe79aac5 | parts moved to server/src/app/sessionService.ts
+  SessionService
+  SessionService.artifact_directory | left out, because only the executor knows the folder, and the server names the session and the file in SessionFilesPort
+backend/src/nightdokk/app/containers.py | 1db34a839f5e | moved to server/src/app/containers.ts
+  SessionContainers
+backend/src/nightdokk/app/session_executor.py | 44776057705e | parts moved to server/src/app/sessionStops.ts
+  SessionExecutor | replaced by SessionStops in server/src/app/sessionStops.ts, SessionLaunches in server/src/app/sessionLaunches.ts, SessionHolds in server/src/app/sessionHolds.ts and SessionRecovery in server/src/app/sessionRecovery.ts
+backend/src/nightdokk/app/session_host.py | 4b7fb28fd471 | parts moved to server/src/app/sessions.ts
+  SessionHost
+  SessionStorage.workspace | replaced by Place in server/src/core/executor.ts
+backend/tests/json_lines.py | 17ca5534ee17 | left out, because each property test of a provider makes its own lines

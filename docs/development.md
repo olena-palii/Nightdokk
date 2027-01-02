@@ -93,6 +93,17 @@ Internal commands for running the mock UI server, individual services, linters, 
 
 Differences from Python on purpose are in [`wanted.md`](../server/moved/wanted.md), and mistakes that are carried over in [`python-mistakes.md`](../server/moved/python-mistakes.md).
 
+### The start and the stop
+
+`node server/src/start/main.ts --host 127.0.0.1 --port <port>` starts the whole server, with the settings of the Python backend. `joinSessions`, `joinRuns` and `joinServer` in `server/src/start/` make each part once and give it to the others.
+
+- **The start** checks the settings and looks for Git, then locks and opens the database, and starts the executor. It serves after the first look at Podman, or after 10 seconds. A refused start shows only its reason.
+- **The stop** refuses new agents, then waits for the open requests, the background jobs, and the starts and stops of agents, in this order. Then it closes the database before it ends the executor. Otherwise a working agent would be saved as waiting, only because its executor is gone.
+- **An accepted cancel or archive** still ends the agent during the stop. If Podman fails or the time is over, the action stays saved for the next start. Work that the stop must wait for calls `holdStop` of the start gate at once, not when its turn comes.
+- **The deadline** is 60 seconds after the first signal, or `--stop-seconds`. Then the server leaves as in a crash, and the next start recovers what was cut off. The executor gets up to 5 seconds more, which fits into the 70 seconds that `scripts/supervisor.mjs` waits. The stop waits at most 10 seconds for a look at Podman, but up to the deadline for a container that the look is stopping.
+
+`backend/models/server_stop_model.py` tries every order of these steps. Change it before you change the order.
+
 ### Endpoints
 
 The endpoints are in `server/src/api/` and in `feature.ts` of each feature. Copy the example of the kind you need:
@@ -277,6 +288,12 @@ A test that starts Nightdokk itself gives it its own process group and ends the 
 
 It tries every order of two actions with one switch between them, every two failures during one action, and a stop of Nightdokk before every external call, transaction, lock and wait. Hypothesis generates longer stories. Podman, Git, the agent and the clock are fake. A stop is an exception in every thread, so a real kill of the process, or one inside a transaction, is not covered.
 
+The server has the same rules in `server/src/app/sessionRules.test.ts`, `sessionStories.test.ts` and `sessionRulesBroken.test.ts`. The lists are in `server/src/test/sessionRules.ts` and `ruleSweeps.ts`, the outputs in `sessionStories.test.ts`, and the breaks in `sessionRulesBroken.test.ts`. To stay short, a usual run tries every fifth switch, failure and stop, and 200 stories with a fixed seed. Before a change to how sessions start, stop or recover, try all of them, with 25,000 new stories. That takes several minutes:
+
+```bash
+cd server && PROPERTY_PROFILE=deep npx vitest run src/app/sessionRules src/app/sessionStories
+```
+
 ## Property tests
 
 A property test states what holds for every input, and the library looks for an input that breaks it: [Hypothesis](https://hypothesis.readthedocs.io) in the backend, [fast-check](https://fast-check.dev) in the frontend. They are for the pure logic of the product: parsers, validation, state changes, ordering. They use no database, process or rendering, so they stay fast. The domain logic of the prototype gets them too, because the product will take it over as it is. Mocks get none.
@@ -343,7 +360,7 @@ The code that uses these messages has to follow these rules:
 - **Files.** Compare `version` between the pieces of a file. When it changes, the file was replaced during the download, so start again.
 - **Secrets and forbidden phrases.** `secrets.find_in_branch` and `git.added_by_branch` read the branch one after the other. Compare the `head` of both answers, and fetch the branch only with that commit as `checked`.
 - **Time limits.** The client waits for an answer without a limit. Each caller needs its own.
-- **A new start.** `keepExecutor` starts the executor, and starts it again after it ends: after 1, 5, 15, 30 and then every 60 seconds, and from 1 second again if it was ready for a minute. A start without a greeting within 60 seconds is given up. Until the new one is ready, every request fails with "Podman is not responding", so no session fails because of it. Only tests call `keepExecutor` so far.
+- **A new start.** `keepExecutor` starts the executor, and starts it again after it ends: after 1, 5, 15, 30 and then every 60 seconds, and from 1 second again if it was ready for a minute. A start without a greeting within 60 seconds is given up. Until the new one is ready, every request fails with "Podman is not responding", so no session fails because of it.
 - **An executor that no longer answers.** No request has a time limit, because a clone may take long. Instead `keepExecutor` sends an `executor.echo` without lines 10 seconds after the last answer to one. A long command does not hold up that answer, because each request has its own thread. After 60 seconds without an answer the connection ends, and every waiting request fails as above. The executor then has 30 seconds to finish. If it still runs, `keepExecutor` freezes it, looks up the programs it started, ends those too, and starts a new one. Programs in its own group are asked to stop, so Git removes its lock files. Those with a group of their own, such as a push, `gh` or the search for secrets, are killed, as in the normal end. If `ps` fails or takes over 5 seconds, these run on until they end by themselves. These 30 seconds count after every end, also when the server stops. A process that even the system cannot kill, such as one stuck on a dead network disk, holds up the new start and the stop of the server, because it still holds the data folder. All these seconds count only while the computer is awake.
 - **Folders of projects.** The executor forgets them when it ends. `keepExecutor` names them all before it lets anyone else ask. Whoever saves a project writes it to the database first and then sends `setFolder` without an `await` in between. The executor answers requests at the same time, so wait for that answer before the next request about the project. If that fails with `NodeUnavailableError`, the next start names the folder. A project without a folder gives the kind `not_ready`, which the server also treats as "Podman is not responding". Methods that start with `secrets.` use this kind only for a search that is not ready, and give `node_unavailable` for an unknown folder. The server turns the first into `SearchNotReadyError`. Wait and try again after it, because the search is ready only a moment after each start.
 - **Logs of containers.** `readLines` leaves out the first `after` lines and gives each of the others with its line end. The executor keeps no position, so after an error open the saved log again and ask for the lines after the saved offset. In a followed log Podman's own errors come as lines too, right before the error. An ended log comes whole or not at all. A followed line of more than 80 million characters comes in parts, each as a line of its own. The first part is already over the limit for the output of a session, so the session ends there. A local check gets several lines. The iterator ends only when Podman says that the log is over. A cancel or a lost executor is always an error, so it never looks like the end of an agent. Whoever leaves the loop early gets no error, as in Python. `max_bytes` belongs to the log of an ended container and counts from its first line.
@@ -693,13 +710,21 @@ A story in `server/stories/` is a list of steps: calls of the API, what the pret
 | Step | What happens |
 |---|---|
 | `{ "call": "POST /api/runs", "body": {}, "save_as": "run" }` | A call of the API. Later steps use the saved answer, such as `{run.id}` or `{run.session_ids.0}` |
+| `{ "call": "POST /api/…/reply", "form": {}, "files": [{ "name": "a.txt", "type": "text/plain", "content": "" }] }` | A call that sends a form with files |
 | `{ "at_once": [call, call] }` | Calls that overlap. Their answers are sorted by status, because either may win |
-| `{ "container": 1, "commits": "Subject", "says": ["id", "done"], "exits": 0 }` | The first container that was created commits, prints lines and ends. Checks are containers too. What a line means is in `FakeProvider` |
+| `{ "container": 1, "commits": "Subject", "says": ["id", "done"], "exits": 0 }` | The first container that was created commits, prints lines and ends. Checks are containers too. What a line means is in `FakeProvider`. `"answers": ["Done"]` writes its answers to the review comments, in the order of its prompt |
 | `{ "pass_seconds": 60 }` | Time passes in rounds of 10 seconds. In each, every background job runs once |
 | `{ "hold": "start" }`, `{ "let_go": "start" }` | Requests of this kind are sent, but do nothing until they are let go. A restart in between is refused |
 | `{ "next": "start", "gets": "no answer" }` | The next request does its work, but its answer is lost. With `"refused"` it does nothing |
+| `{ "next": "push", "gets": "unreachable" }` | The same for a request to GitHub, which can also get `"signed out"`. `hold` works for these too |
+| `{ "origin": "GitHub" }`, `{ "origin": "elsewhere" }` | The project is on GitHub or not. At the beginning it is not. The first `GitHub` also gives the owner a commit that is not on GitHub |
+| `{ "main_moves_on": "Subject" }` | `main` on GitHub gets a commit |
+| `{ "pull_request": 7, "checks": { "tests": "failed" }, "logs": { "tests": "…" }, "has_conflict": true }` | What GitHub says about the newest commit of the first pull request. The next one is 8. A push takes its checks away |
+| `{ "pull_request": 7, "comment": { "says": "Why?", "thread": "T1" }, "threads": { "T1": "resolved" }, "becomes": "closed" }` | What people do there. A comment can be `"by": "stranger"` or `"is_draft": true` |
 | `{ "podman": "gone" }`, `{ "podman": "back" }` | Podman does not answer |
 | `{ "restart": true }` | The server is killed and starts again. The containers keep running |
+
+GitHub is `story_github.py` in Python, with a real repository in the folder of the story, and `pretendGitHub.ts` with `pretendGit.ts` in TypeScript. Requests that only look at GitHub are not in the results. `newest_base` in the results is the file with the newest `main` that the agent gets, with the name and the subject of the commit in it. Whether a pull request has a conflict is unknown until its checks are reported or the story says it. In a round Python runs the jobs one after another: the main loop, then the copies of projects, the pull requests, their checks, merges and comments. Some times in the results depend on this order.
 
 After each step, both wait until nothing more can happen without the next one. No step sleeps. Ids and commits are replaced by their order of appearance, such as `<id 1>`, and times by the seconds since the story began, such as `<time +70s>`. The fields of an answer are sorted by name.
 
