@@ -13,6 +13,7 @@ import { commit, git, write } from './testing.mjs';
 
 const REPOSITORY = path.resolve(import.meta.dirname, '../..');
 const SAYS_MS = 2 * 60_000;
+const MOST_STEPS = 9_000;
 const TEST_LABEL = 'nightdokk.update_test';
 const PROVIDERS = ['claude', 'codex', 'antigravity'];
 const START = 'server/src/start/server.ts';
@@ -23,7 +24,7 @@ const PAGE = 'frontend/index.html';
 const AGENT = `#!/bin/bash
 echo '{"type":"system","subtype":"init","session_id":"one"}'
 n=0
-while [ ! -e /artifacts/finish ]; do
+while [ ! -e /artifacts/finish ] && [ $n -lt ${MOST_STEPS} ]; do
   n=$((n + 1))
   echo '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"step-'$n'"}]}}'
   echo $n > /artifacts/steps.new
@@ -49,6 +50,24 @@ const execute = promisify(execFile);
 async function run(file, args, options = {}) {
   const { stdout } = await execute(file, args, { maxBuffer: 64 * 1024 ** 2, ...options });
   return stdout.trim();
+}
+
+class Work {
+  #running = new Set();
+  #stopping = new AbortController();
+
+  do(start) {
+    const work = start(this.#stopping.signal);
+    this.#running.add(work);
+    const forget = () => this.#running.delete(work);
+    work.then(forget, forget);
+    return work;
+  }
+
+  async end() {
+    this.#stopping.abort();
+    await Promise.allSettled(this.#running);
+  }
 }
 
 function replaced(text, before, after) {
@@ -122,8 +141,10 @@ export class Dock {
   #env;
   #lines = null;
   #program = null;
+  #work;
 
-  constructor({ folder, podman, name }) {
+  constructor({ folder, podman, name, work }) {
+    this.#work = work;
     this.podman = podman;
     this.image = `localhost/${name}`;
     this.remote = path.join(folder, 'remote');
@@ -148,14 +169,20 @@ export class Dock {
     return `label=nightdokk.instance_id=${instanceOf(this.data)}`;
   }
 
-  async install() {
-    const cwd = (folder) => ({ cwd: path.join(this.#code, folder), env: this.#env });
+  install() {
+    return this.#work.do((signal) => this.#installWith(signal));
+  }
+
+  async #installWith(signal) {
+    const cwd = (folder) => ({ cwd: path.join(this.#code, folder), env: this.#env, signal });
     await run('chmod', ['755', path.join(this.#code, '../tools/podman')]);
-    await Promise.all([
+    const installed = await Promise.allSettled([
       run('uv', ['sync', '--frozen'], cwd('backend')),
       run('npm', ['ci', '--no-audit', '--no-fund'], cwd('frontend')),
       run('npm', ['ci', '--no-audit', '--no-fund'], cwd('server')),
     ]);
+    const failed = installed.find(({ status }) => status === 'rejected');
+    if (failed) throw failed.reason;
   }
 
   async start() {
@@ -203,7 +230,8 @@ export class Dock {
 
   async update(...options) {
     const args = ['scripts/run.mjs', 'update', ...options];
-    return execute(process.execPath, args, { cwd: this.#code, env: this.#env }).then(
+    const update = (signal) => execute(process.execPath, args, { cwd: this.#code, env: this.#env, signal });
+    return this.#work.do(update).then(
       ({ stdout, stderr }) => ({ code: 0, stdout, stderr }),
       ({ code, stdout, stderr }) => ({ code, stdout, stderr }),
     );
@@ -252,7 +280,9 @@ export class CountingAgent {
   }
 
   async worksOn() {
-    await this.#follow(this.#written() + 5);
+    const wanted = this.#written() + 5;
+    await this.#follow(wanted);
+    if (this.steps.length !== wanted) throw new Error(`The agent did not work on: ${this.steps.length} steps instead of ${wanted}`);
   }
 
   async finish() {
@@ -286,41 +316,62 @@ export class CountingAgent {
   }
 }
 
-async function buildImage(podman, name, base, folder) {
+async function buildImage({ podman, base }, name, folder, signal) {
   mkdirSync(folder);
   const recipe = `FROM ${base}
 COPY --chmod=0755 claude /usr/local/bin/claude
 LABEL ${IMAGE_LABEL}=${imageSourceHash()} ${TEST_LABEL}=${name}
 `;
   write(folder, { claude: AGENT, Containerfile: recipe });
-  return run(podman, ['build', '--quiet', '--tag', `localhost/${name}`, folder]);
+  return run(podman, ['build', '--quiet', '--tag', `localhost/${name}`, folder], { signal });
+}
+
+async function inOrder(steps) {
+  const problems = [];
+  for (const step of steps) {
+    try {
+      await step();
+    } catch (error) {
+      problems.push(error);
+      console.error('Something of the test was not removed:', error);
+    }
+  }
+  if (problems.length > 0) throw new AggregateError(problems, 'Not everything of the test was removed');
+}
+
+function cleanUpAtTheEnd(context, clean) {
+  let cleaned = null;
+  const once = () => (cleaned ??= clean());
+  const interrupted = () => {
+    const leave = () => process.exit(1);
+    once().then(leave, leave);
+  };
+  const signals = ['SIGINT', 'SIGTERM'];
+  for (const signal of signals) process.on(signal, interrupted);
+  context.after(async () => {
+    await once();
+    for (const signal of signals) process.off(signal, interrupted);
+  });
 }
 
 export async function startedDock(context, { podman, base }) {
   const name = `nightdokk-update-${randomUUID()}`;
   const folder = realpathSync.native(mkdtempSync(path.join(tmpdir(), 'nightdokk-update-podman-')));
-  let dock = null;
+  const work = new Work();
   const images = [`localhost/${name}`];
-  context.after(async () => {
-    const steps = [
+  let dock = null;
+  cleanUpAtTheEnd(context, () =>
+    inOrder([
+      () => work.end(),
       () => dock?.stop(),
       () => dock?.removeContainers(),
       () => run(podman, ['volume', 'rm', '--force', ...PROVIDERS.map((each) => `${name}-${each}`)]),
       () => run(podman, ['image', 'rm', '--force', '--ignore', ...images]),
       () => rmSync(folder, { recursive: true, force: true, maxRetries: 3 }),
-    ];
-    const problems = [];
-    for (const step of steps) {
-      try {
-        await step();
-      } catch (error) {
-        problems.push(error);
-      }
-    }
-    if (problems.length > 0) throw new AggregateError(problems, 'Not everything of the test was removed');
-  });
-  images.push(await buildImage(podman, name, base, path.join(folder, 'image')));
-  dock = new Dock({ folder, podman, name });
+    ]),
+  );
+  images.push(await work.do((signal) => buildImage({ podman, base }, name, path.join(folder, 'image'), signal)));
+  dock = new Dock({ folder, podman, name, work });
   await dock.install();
   await dock.start();
   return dock;
