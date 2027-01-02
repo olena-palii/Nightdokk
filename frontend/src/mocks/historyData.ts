@@ -11,9 +11,9 @@ const by = (agent: string, provider: ProviderId, tokens: number): HistoryContrib
 });
 
 export const PROJECT_HISTORY: readonly HistoryEntry[] = [
-  { id: "h-401", projectId: "nightdokk", date: TODAY, time: "10:20", kind: "started", title: "Keep the run filter after a reload", runId: "run-126", contributions: [by("coder", "claude", 210_000), by("coder", "codex", 64_000)] },
-  { id: "h-402", projectId: "grand-capital", date: TODAY, time: "10:15", kind: "started", title: "Round statement totals the way the bank does", runId: "run-127", contributions: [by("coder", "claude", 180_000)] },
-  { id: "h-403", projectId: "nightdokk", date: TODAY, time: "09:58", kind: "started", title: "Keep the preview of a note while you scroll", runId: "run-128", contributions: [by("coder", "claude", 320_000)] },
+  { id: "h-401", projectId: "nightdokk", date: TODAY, time: "10:20", kind: "started", title: "Keep the run filter after a reload", runId: "run-126", contributions: [by("coder", "codex", 210_000), by("coder", "claude", 64_000)] },
+  { id: "h-402", projectId: "grand-capital", date: TODAY, time: "10:15", kind: "started", title: "Round statement totals the way the bank does", runId: "run-127", contributions: [by("coder", "codex", 180_000)] },
+  { id: "h-403", projectId: "nightdokk", date: TODAY, time: "09:58", kind: "started", title: "Keep the preview of a note while you scroll", runId: "run-128", contributions: [by("coder", "codex", 320_000)] },
   { id: "h-1", projectId: "nightdokk", date: TODAY, time: "09:08", kind: "waiting", title: "Choose container workspace cleanup policy for idle worktrees", runId: "run-106", contributions: [by("researcher", "codex", 24_900), by("coder", "codex", 12_300)] },
   { id: "h-2", projectId: "nightdokk", date: TODAY, time: "08:58", kind: "waiting", title: "Unify hover colors on secondary buttons", runId: "run-110", contributions: [by("coder", "claude", 41_000)] },
   { id: "h-3", projectId: "nightdokk", date: TODAY, time: "08:43", kind: "started", title: "Highlight P0/P1 findings in decision rail", runId: "run-107", contributions: [by("coder", "claude", 72_000)] },
@@ -42,7 +42,7 @@ export const PROJECT_HISTORY: readonly HistoryEntry[] = [
   { id: "h-13", projectId: "grand-capital", date: TODAY, time: "09:16", kind: "waiting", title: "Resolve multi-currency rounding discrepancy on statement export", runId: "run-105", contributions: [by("coder", "claude", 49_600)] },
   { id: "h-14", projectId: "grand-capital", date: TODAY, time: "09:15", kind: "ready", title: "Show account names in the transfer list", runId: "run-115", contributions: [by("coder", "claude", 67_000)] },
   { id: "h-27", projectId: "grand-capital", date: TODAY, time: "09:12", kind: "ready", title: "Sort accounts by last activity", runId: "run-116", contributions: [by("coder", "claude", 58_000)] },
-  { id: "h-15", projectId: "grand-capital", date: TODAY, time: "08:22", kind: "started", title: "Fix duplicate rows after re-importing a statement", runId: "run-114", contributions: [by("coder", "codex", 118_000)] },
+  { id: "h-15", projectId: "grand-capital", date: TODAY, time: "08:22", kind: "started", title: "Fix duplicate rows after re-importing a statement", runId: "run-114", contributions: [by("coder", "claude", 118_000)] },
   { id: "h-16", projectId: "grand-capital", date: TODAY, time: "02:14", kind: "ready", title: "Add CSV import validation for multi-currency statements", runId: "run-103", contributions: [by("coder", "codex", 85_000), by("reviewer", "claude", 19_200)] },
   { id: "h-17", projectId: "grand-capital", date: "2026-12-11", time: "15:30", kind: "merged", title: "Import holdings from a bank statement", runId: "run-094", contributions: [by("reviewer", "claude", 58_000)] },
   { id: "h-18", projectId: "grand-capital", date: "2026-12-10", time: "18:10", kind: "ready", title: "Import holdings from a bank statement", runId: "run-094", contributions: [by("coder", "codex", 360_000)], reviewRejections: 1 },

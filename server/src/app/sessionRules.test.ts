@@ -2,7 +2,16 @@ import fc from 'fast-check';
 import { it, vi } from 'vitest';
 import { ForbiddenPhrases } from '../core/forbidden.ts';
 import { emptyDatabases } from '../test/rulesWorld.ts';
-import { ALONE, everyCutOffLog, everyStop, everySwitch, everyTwoFailures, everyTwoSwitches, PAIRS } from '../test/ruleSweeps.ts';
+import {
+  ALONE,
+  everyCutOffLog,
+  everyStop,
+  everySwitch,
+  everyTwoFailures,
+  everyTwoSwitches,
+  PAIRS,
+  PAIRS_IN_A_QUICK_ROUND,
+} from '../test/ruleSweeps.ts';
 import type { Case } from '../test/sessionRules.ts';
 
 vi.mock('./forbiddenList.ts', () => ({
@@ -22,6 +31,12 @@ const PRINTS_OTHER_TEXT = { lines: ['a warning', 'id', 'a warning', 'wait'], exi
 
 it.each(numbered(PAIRS))(
   'the rules hold in every order of two actions: $situation, $actions',
+  { timeout: LONGEST_MS },
+  ({ from, ...pair }) => everySwitch(pair, emptyDatabases(), { every, from }),
+);
+
+it.each(numbered(PAIRS_IN_A_QUICK_ROUND))(
+  'the rules hold in every order of an action and a quick round of the loop: $situation, $actions',
   { timeout: LONGEST_MS },
   ({ from, ...pair }) => everySwitch(pair, emptyDatabases(), { every, from }),
 );

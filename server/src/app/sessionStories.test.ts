@@ -52,6 +52,7 @@ const stories: fc.Arbitrary<Case> = fc.constantFrom(...SITUATION_NAMES).chain((s
     switches: stepsUpTo(6),
     failures,
     agentsFinishMeanwhile: fc.boolean(),
+    isQuickRound: fc.boolean(),
     stopAt: fc.option(fc.integer({ min: 1, max: 60 })),
   }),
 );
