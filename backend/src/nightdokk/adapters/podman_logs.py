@@ -1,11 +1,14 @@
 from array import array
 from collections.abc import Callable, Iterator
 from functools import partial
+from io import TextIOWrapper
+from subprocess import DEVNULL, STDOUT
 from tempfile import TemporaryFile
+from typing import IO
 
 from nightdokk.adapters.podman_commands import (
     COMMAND_SECONDS,
-    Output,
+    LONGEST_PIECE,
     PodmanCommands,
     PodmanFollower,
 )
@@ -41,6 +44,12 @@ def _one_after_the_other(stdout: Iterator[str], stderr: Iterator[str]) -> Iterat
         yield last
 
 
+def _lines_of(file: IO[bytes], longest: int) -> Iterator[str]:
+    file.seek(0)
+    text = TextIOWrapper(file, encoding="utf-8", errors="replace")
+    yield from iter(partial(text.readline, longest), "")
+
+
 class PodmanLogs:
     def __init__(
         self,
@@ -60,7 +69,7 @@ class PodmanLogs:
             read_log=(self._binary, "logs", "--follow", "--", container_id),
             wait_for_end=(self._binary, "wait", "--", container_id),
             container_id=container_id,
-            output=Output.STDOUT if is_apart else Output.TOGETHER,
+            errors=DEVNULL if is_apart else STDOUT,
         )
         live = array("q")
         for piece in self._live(commands):
@@ -69,7 +78,9 @@ class PodmanLogs:
                 yield piece
         read, line = max(len(live), after), 0
         with TemporaryFile("w+", encoding="utf-8", newline="") as rest:
-            whole = self._whole(container_id, self._commands.follow, is_apart=is_apart)
+            whole = self._whole(
+                container_id, self._commands.follow, self._longest, is_apart=is_apart
+            )
             for line, piece in enumerate(whole, 1):
                 if line <= len(live) and live[line - 1] != hash(piece):
                     raise LogDiffersError(container_id, line)
@@ -84,7 +95,9 @@ class PodmanLogs:
         is_apart = self._is_apart(container_id, self._commands.read)
         with TemporaryFile() as whole_log:
             size = 0
-            for piece in self._whole(container_id, self._commands.read, is_apart=is_apart):
+            for piece in self._whole(
+                container_id, self._commands.read, LONGEST_PIECE, is_apart=is_apart
+            ):
                 encoded = piece.encode()
                 if size <= max_bytes:
                     whole_log.write(encoded[: max_bytes + 1 - size])
@@ -96,14 +109,16 @@ class PodmanLogs:
     def _is_apart(self, container_id: str, follow: PodmanFollower) -> bool:
         label = f'{{{{index .Config.Labels "{_OUTPUTS_LABEL}"}}}}'
         question = ("container", "inspect", "--format", label, "--", container_id)
-        answer = follow((self._binary, *question), COMMAND_SECONDS, Output.STDOUT)
+        answer = follow((self._binary, *question), COMMAND_SECONDS, DEVNULL)
         return "".join(answer).strip() == "apart"
 
-    def _whole(self, container_id: str, follow: PodmanFollower, *, is_apart: bool) -> Iterator[str]:
+    def _whole(
+        self, container_id: str, follow: PodmanFollower, longest: int, *, is_apart: bool
+    ) -> Iterator[str]:
         command = (self._binary, "logs", "--", container_id)
         if not is_apart:
-            return follow(command, COMMAND_SECONDS, Output.TOGETHER)
-        return _one_after_the_other(
-            follow(command, COMMAND_SECONDS, Output.STDOUT),
-            follow(command, COMMAND_SECONDS, Output.STDERR),
-        )
+            yield from follow(command, COMMAND_SECONDS, STDOUT)
+            return
+        with TemporaryFile() as errors:
+            stdout = follow(command, COMMAND_SECONDS, errors)
+            yield from _one_after_the_other(stdout, _lines_of(errors, longest))

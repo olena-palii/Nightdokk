@@ -5,6 +5,7 @@ import sys
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from subprocess import STDOUT
 from tempfile import TemporaryDirectory
 from threading import Thread
 from typing import Any, Protocol
@@ -12,7 +13,7 @@ from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
 from executor_process import ExecutorProcess
 from nightdokk.adapters.podman import PodmanLimits
-from nightdokk.adapters.podman_commands import Output, PodmanCommands, never_stopped
+from nightdokk.adapters.podman_commands import PodmanCommands, never_stopped
 from nightdokk.core.models import NetworkBlockedPayload
 from nightdokk.core.ports import ContainerInfo, ContainerSpec, NodeTimeoutError
 from nightdokk.core.provider_limits import LimitReading, LimitRequest
@@ -85,7 +86,7 @@ class PodmanProgram:
             return iter(())
         seen = self._seen(arguments)
         if seen[1:3] == ("logs", "--follow"):
-            return self._commands.follow(seen, None, Output.TOGETHER)
+            return self._commands.follow(seen, None, STDOUT)
         if seen[1] == "run":
             lines = tuple(line.removesuffix("\n") for line in typed)
             return self._commands.converse(seen, lines, 0, never_stopped)

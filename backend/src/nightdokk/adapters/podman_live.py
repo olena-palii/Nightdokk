@@ -10,7 +10,7 @@ from threading import Event
 from time import monotonic
 from typing import NamedTuple
 
-from nightdokk.adapters.podman_commands import COMMAND_SECONDS, OnStop, Output, never_stopped
+from nightdokk.adapters.podman_commands import COMMAND_SECONDS, Errors, OnStop, never_stopped
 from nightdokk.adapters.podman_running import RunningContainers
 from nightdokk.core.ports import NodeTimeoutError
 
@@ -74,7 +74,7 @@ class LiveCommands(NamedTuple):
     read_log: tuple[str, ...]
     wait_for_end: tuple[str, ...]
     container_id: str
-    output: Output = Output.TOGETHER
+    errors: Errors = subprocess.STDOUT
 
 
 class _Programs:
@@ -84,7 +84,7 @@ class _Programs:
 
     @contextmanager
     def run(
-        self, command: tuple[str, ...], errors: int = subprocess.DEVNULL
+        self, command: tuple[str, ...], errors: Errors = subprocess.DEVNULL
     ) -> Generator[subprocess.Popen[bytes]]:
         with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=errors) as program:
             self._running.add(program)
@@ -116,10 +116,9 @@ def read_while_running(
     programs = _Programs()
     on_stop(programs.stop)
 
-    errors = subprocess.STDOUT if commands.output is Output.TOGETHER else subprocess.DEVNULL
     try:
         with (
-            programs.run(commands.read_log, errors) as live,
+            programs.run(commands.read_log, commands.errors) as live,
             programs.run(commands.wait_for_end) as end,
         ):
             reading, pieces = _LiveReading(live, end, running), _Pieces(longest)

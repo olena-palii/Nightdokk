@@ -9,7 +9,7 @@ backend/src/nightdokk/features/local_checks/ports.py | 46621133ab31 | moved to s
   CheckRepositoryPort.is_checked | replaced by isChecked in server/src/features/local-checks/repository.ts
   CheckRepositoryPort.pending_checks | replaced by pendingChecks in server/src/features/local-checks/repository.ts
   CheckRepositoryPort.record_verdict | replaced by recordVerdict in server/src/features/local-checks/repository.ts
-backend/src/nightdokk/features/local_checks/service.py | 216a74264612 | moved to server/src/features/local-checks/localChecks.ts
+backend/src/nightdokk/features/local_checks/service.py | ad418509c05a | moved to server/src/features/local-checks/localChecks.ts
   LOG_LINES | moved to server/src/features/local-checks/logEnd.ts LOG_LINES
   RETRY_AFTER | replaced by RETRY_AFTER_MS in server/src/features/local-checks/localChecks.ts
   STOP_AGAIN_AFTER | replaced by STOP_AGAIN_AFTER_MS in server/src/features/local-checks/localChecks.ts
@@ -44,7 +44,7 @@ backend/src/nightdokk/features/resource_usage/service.py | cfcf9242e17b | moved 
   ResourceUsage._load | replaced by loadOf in server/src/features/resource-usage/resourceUsage.ts
 backend/src/nightdokk/features/resource_usage/sqlite.py | 43bb7c61a7c6 | moved to server/src/features/resource-usage/repository.ts
 backend/tests/properties/test_features_local_checks_models.py | 2f6e9bc0edc8 | moved to server/src/features/local-checks/models.property.test.ts
-backend/tests/test_local_checks.py | c61a441b5541 | moved to server/src/features/local-checks/localChecks.test.ts, server/src/test/verdictWriters.test.ts
+backend/tests/test_local_checks.py | 276dd9b4aeca | moved to server/src/features/local-checks/localChecks.test.ts, server/src/test/verdictWriters.test.ts
 backend/tests/test_resource_usage.py | e84c389aff4d | parts moved to server/src/features/resource-usage/resourceUsage.test.ts
   test_the_cpu_is_the_share_since_the_sample_before_and_the_peak_stays
   test_a_new_container_of_a_session_starts_without_a_cpu_number

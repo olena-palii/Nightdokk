@@ -211,6 +211,7 @@ class LocalChecks:
             exit_code = execution.inspect_container(container).exit_code
         finally:
             timer.cancel()
+            timer.join()
             with self._lock:
                 self._running = None
             self._stop(container)

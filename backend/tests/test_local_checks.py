@@ -302,6 +302,41 @@ def test_checks_that_ended_in_time_stay_green_while_their_log_is_still_read(
     assert checked.log(commit).endswith("The checks passed.\n")
 
 
+class SlowlyLookingNode(EndedNode):
+    def __init__(self) -> None:
+        super().__init__()
+        self.is_looking = False
+        self.removal_begins = Event()
+        self.looked_during_removal: bool | None = None
+
+    def inspect_container(self, container_id: str) -> ContainerInfo:
+        if self.time_is_up.is_set():
+            return super().inspect_container(container_id)
+        self.is_looking = True
+        self.time_is_up.set()
+        self.removal_begins.wait(0.5)
+        self.is_looking = False
+        return super().inspect_container(container_id)
+
+    def remove_container(self, container_id: str) -> None:
+        self.looked_during_removal = self.is_looking
+        self.removal_begins.set()
+        super().remove_container(container_id)
+
+
+def test_a_check_container_is_removed_only_after_the_last_look_at_it(checked: Checked) -> None:
+    node = SlowlyLookingNode()
+    checked.node = node
+    commit = checked.commit("just in time")
+    checked.hand_over(commit)
+    node.check_exit_code = 0
+
+    checked.checks(time_limit=timedelta(0)).tick()
+
+    assert node.looked_during_removal is False
+    assert checked.verdicts() == [(commit, 1)]
+
+
 @pytest.mark.parametrize("start_fails", [True, False])
 def test_a_check_container_is_in_use_until_it_is_removed_or_its_start_failed(
     checked: Checked, monkeypatch: pytest.MonkeyPatch, *, start_fails: bool

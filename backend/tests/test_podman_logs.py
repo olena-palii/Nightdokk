@@ -3,14 +3,14 @@ from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
-from subprocess import CalledProcessError
+from subprocess import STDOUT, CalledProcessError
 from threading import Thread
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from nightdokk.adapters.podman_commands import Output, PodmanCommands
+from nightdokk.adapters.podman_commands import Errors, PodmanCommands, follow_within
 from nightdokk.adapters.podman_live import LiveCommands, read_while_running
 from nightdokk.adapters.podman_logs import PodmanLogs
 from nightdokk.adapters.podman_running import RunningContainers
@@ -34,7 +34,7 @@ def test_every_line_comes_once_wherever_a_live_reading_ends_or_breaks(
     log = "".join(f"{line}\n" for line in lines) + last
 
     def read_again(
-        command: tuple[str, ...], _seconds: float | None, _output: Output = Output.TOGETHER
+        command: tuple[str, ...], _seconds: float | None, _errors: Errors = STDOUT
     ) -> Iterator[str]:
         return iter(log.splitlines(keepends=True) if command[1] == "logs" else ())
 
@@ -128,3 +128,27 @@ def test_readings_go_on_after_a_question_could_not_start(monkeypatch: pytest.Mon
         patched.setattr(Thread, "start", refuse)
         running.includes("one", _never)
     assert not running.includes("one", _never)
+
+
+def test_a_long_log_without_error_output_is_not_given_up(tmp_path: Path) -> None:
+    podman = tmp_path / "podman"
+    podman.write_text(
+        """#!/bin/sh
+case $1 in
+  container) echo apart ;;
+  logs) for i in 1 2 3 4 5 6; do echo $i; sleep 0.5; done; echo problem >&2 ;;
+esac
+"""
+    )
+    podman.chmod(0o755)
+
+    def follow_briefly(
+        arguments: tuple[str, ...], _seconds: float | None, errors: Errors = STDOUT
+    ) -> Iterator[str]:
+        return follow_within(arguments, 2, errors)
+
+    commands = PodmanCommands(follow=follow_briefly, read=follow_briefly)
+    logs = PodmanLogs(str(podman), commands, lambda _: iter(()))
+    whole = ["1\n", "2\n", "3\n", "4\n", "5\n", "6\n", "problem\n"]
+    assert list(logs.stream("one")) == whole
+    assert list(logs.read_ended("one", 1000)) == whole

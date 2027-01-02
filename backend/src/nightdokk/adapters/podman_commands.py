@@ -4,7 +4,6 @@ import threading
 from collections.abc import Callable, Generator, Iterator
 from contextlib import suppress
 from dataclasses import dataclass
-from enum import Enum, auto
 from functools import partial
 from math import inf
 from pathlib import Path
@@ -29,13 +28,8 @@ _HAS_SELINUX = Path("/sys/fs/selinux/enforce").exists()
 type PodmanRunner = Callable[[tuple[str, ...]], str]
 
 
-class Output(Enum):
-    TOGETHER = auto()
-    STDOUT = auto()
-    STDERR = auto()
-
-
-type PodmanFollower = Callable[[tuple[str, ...], float | None, Output], Iterator[str]]
+type Errors = int | IO[bytes]
+type PodmanFollower = Callable[[tuple[str, ...], float | None, Errors], Iterator[str]]
 
 
 type OnStop = Callable[[Callable[[], None]], None]
@@ -159,31 +153,23 @@ def _end(process: subprocess.Popen[str], is_killed: bool) -> None:
         process.kill()
 
 
-_STDERR = {
-    Output.TOGETHER: subprocess.STDOUT,
-    Output.STDOUT: subprocess.DEVNULL,
-    Output.STDERR: subprocess.PIPE,
-}
-
-
 def follow_within(
     arguments: tuple[str, ...],
     seconds: float | None,
-    output: Output = Output.TOGETHER,
+    errors: Errors = subprocess.STDOUT,
     talk: Talk = _SILENT,
 ) -> Iterator[str]:
     expired, stopped = threading.Event(), threading.Event()
     with subprocess.Popen(
         arguments,
         stdin=subprocess.PIPE if talk.typed else None,
-        stdout=subprocess.DEVNULL if output is Output.STDERR else subprocess.PIPE,
-        stderr=_STDERR[output],
+        stdout=subprocess.PIPE,
+        stderr=errors,
         text=True,
         encoding="utf-8",
         errors="replace",
     ) as process:
-        reading = process.stderr if output is Output.STDERR else process.stdout
-        if reading is None:
+        if process.stdout is None:
             raise RuntimeError("podman logs started without a pipe")
 
         def give_up() -> None:
@@ -200,7 +186,7 @@ def follow_within(
             patience.start()
             if process.stdin is not None and not stopped.is_set():
                 _type(talk.typed, process.stdin)
-            for piece in iter(partial(reading.readline, talk.longest), ""):
+            for piece in iter(partial(process.stdout.readline, talk.longest), ""):
                 if talk.is_renewed_by_output:
                     patience.renew()
                 yield piece
@@ -244,7 +230,7 @@ class PodmanCli:
         return self._commands.run((self._binary, *arguments))
 
     def follow(self, seconds: float, *arguments: str) -> Iterator[str]:
-        return self._commands.follow((self._binary, *arguments), seconds, Output.TOGETHER)
+        return self._commands.follow((self._binary, *arguments), seconds, subprocess.STDOUT)
 
     def converse(
         self, seconds: float, typed: tuple[str, ...], on_stop: OnStop, *arguments: str
