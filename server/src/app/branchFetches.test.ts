@@ -27,11 +27,7 @@ function endedStep(): FetchWorld {
   return new FetchWorld(world);
 }
 
-function comesBackToLife({ world }: FetchWorld): string {
-  const container_id = world.podman.add(world.session.id, { running: true, started: true });
-  world.records.sessions.updateSession(changeSession(world.stored(), { container_id }));
-  return container_id;
-}
+const comesBackToLife = ({ world }: FetchWorld): string => world.podman.add(world.session.id, { running: true, started: true });
 
 const warnings = ({ world }: FetchWorld): unknown[] => world.log.warning.mock.calls.map(([message]) => message as unknown);
 

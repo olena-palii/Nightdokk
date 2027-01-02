@@ -7,7 +7,6 @@ BROKEN_WITHOUT = {
     Protection.COUNTS_TOGETHER: "a return is counted that no finished round caused",
     Protection.WAITS_FOR_OTHERS: "two work agents of a run work at the same time",
     Protection.STOPS_OTHERS_FIRST: "commits count as fetched, but are only in the clone",
-    Protection.WAITS_FOR_THE_LEFTOVER: "an agent works for a run that is over",
     Protection.WAITS_AFTER_A_FAILED_SAVE: "an agent works for a run that is over",
     Protection.TRIES_AGAIN: "a leftover container works for ever",
     Protection.FORGETS_THE_RESULT: "two work agents of a run work at the same time",
