@@ -14,7 +14,7 @@ import {
   type StageVersionEntry,
 } from '@/features/stage-config/stageData';
 import { useStageUsage } from '@/features/stage-config/stageUsage';
-import { BackRow, Badge, Button, EmptyState, Panel, Select, Switch } from '@/ui';
+import { BackRow, Badge, Button, EmptyState, Panel, Select } from '@/ui';
 import { AgentEditor, StageStepList } from '@/features/stage-steps/StageStepList';
 import { useLinkedProfile } from '@/features/orchestrator-profiles/useLinkedProfile';
 import { useProfilesStore } from '@/store/profiles';
@@ -65,7 +65,7 @@ function StageDetailHeader({
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-style-title">{item.name}</h1>
           <Badge tone="quiet">Profile: {profile}</Badge>
-          {item.id === 'orchestrator' ? null : <Badge tone="quiet">{RUN_STAGE_LABELS[STEP_STAGE[item.id]].label}</Badge>}
+          <Badge tone="quiet">{RUN_STAGE_LABELS[STEP_STAGE[item.id]].label}</Badge>
           <Badge tone={isMain ? 'done' : 'quiet'}>
             {isMain ? `v${String(item.main)} (main)` : `Viewing v${String(shown)} · main is v${String(item.main)}`}
           </Badge>
@@ -98,7 +98,7 @@ function StageDetailHeader({
   );
 }
 
-function OrchestratorInstructions({
+function WorkInstructions({
   item,
   shown,
   onSaveNew,
@@ -139,23 +139,9 @@ function StageParts({
   const [agent] = entry.steps;
   if (hasOneAgent(item.kind)) {
     if (!agent) return null;
-    const change = (next: StageStepConfig) => patchVersion({ steps: [next] });
     return (
       <div className="border-t border-divider pt-4">
-        <AgentEditor
-          name={item.name}
-          step={agent}
-          onChange={change}
-          action={
-            item.kind === 'work' ? (
-              <Switch
-                aria-label={`Enable ${item.name}`}
-                checked={agent.enabled}
-                onCheckedChange={(enabled) => change({ ...agent, enabled })}
-              />
-            ) : null
-          }
-        />
+        <AgentEditor name={item.name} step={agent} onChange={(next: StageStepConfig) => patchVersion({ steps: [next] })} />
       </div>
     );
   }
@@ -178,7 +164,7 @@ function StageDetail({
   const shown = resolveShownVersion(version, item.main, item.versions.length);
   const entry = item.versions[shown - 1];
   if (!entry) return null;
-  const isOrch = item.kind === 'orchestrator';
+  const isWork = item.kind === 'work';
 
   const patchVersion = (patch: Partial<StageVersionEntry>) => {
     const versions = item.versions.map((ver, i) => (i === shown - 1 ? { ...ver, ...patch } : ver));
@@ -198,18 +184,18 @@ function StageDetail({
         shown={shown}
         update={update}
         onPreview={onPreview}
-        onSaveNewVersion={isOrch ? undefined : () => saveNewVersion()}
+        onSaveNewVersion={isWork ? undefined : () => saveNewVersion()}
         onTrackExperiment={onTrackExperiment}
       />
-      {isOrch ? (
-        <OrchestratorInstructions
+      {isWork ? (
+        <WorkInstructions
           item={item}
           shown={shown}
           onSaveNew={(nextText) => saveNewVersion(nextText)}
           onSaveCurrent={(nextText) => patchVersion({ instructions: nextText })}
         />
       ) : null}
-      {isOrch ? null : (
+      {isWork ? null : (
         <div className="space-y-2 border-t border-divider pt-4">
           <h2 className="text-style-heading">Limits</h2>
           <LimitsEditor

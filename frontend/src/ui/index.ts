@@ -16,7 +16,6 @@ export {
 export { BackRow } from './BackRow';
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './Button';
 export { ChartMark, type ChartFact, type ChartMarkProps } from './ChartMark';
-export { Carousel, type CarouselProps } from './Carousel';
 export { Chip, type ChipProps } from './Chip';
 export { ComparisonBars } from './ComparisonBars';
 export { CoverPane, SPLIT_ROOM, coveredList, uncoveredWidth, usePaneWidth, type CoverPaneProps } from './CoverPane';

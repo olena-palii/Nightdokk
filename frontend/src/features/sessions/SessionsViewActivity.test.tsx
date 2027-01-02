@@ -55,15 +55,15 @@ describe('SessionsView activity', () => {
       view.unmount();
       return text;
     };
-    expect(header(false)).toContain('Refactor');
-    expect(header(true)).not.toContain('Refactor');
+    expect(header(false)).toContain('Work ·');
+    expect(header(true)).not.toContain('Work ·');
   });
 
   it('counts nothing to answer on the chat of an agent session that waits for a plan', () => {
-    const coordinator = agentSessionRuns(INITIAL_RUNS).find(({ agentOf }) => agentOf?.runId === 'run-123');
-    if (!coordinator) throw new Error('No session');
-    expect(coordinator.status).toEqual({ state: 'waiting_input', reason: 'plan_approval' });
-    expect(chatTab(coordinator, false).count).toBeUndefined();
+    const workAgent = agentSessionRuns(INITIAL_RUNS).find(({ agentOf }) => agentOf?.runId === 'run-123');
+    if (!workAgent) throw new Error('No session');
+    expect(workAgent.status).toEqual({ state: 'waiting_input', reason: 'plan_approval' });
+    expect(chatTab(workAgent, false).count).toBeUndefined();
   });
 
   it('sends you nowhere to answer a permission request of a run that ended', () => {

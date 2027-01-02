@@ -22,39 +22,58 @@ const states = (value: Run) => stageTrack(value).map((item) => item.state);
 
 describe('stageTrack', () => {
   it('shows every stage empty while queued, even when one will be skipped', () =>
-    expect(new Set(states(run({ status: { state: 'queued' }, stage: 'implement', skippedStages: ['reproduce'] })))).toEqual(
+    expect(new Set(states(run({ status: { state: 'queued' }, stage: 'review', skippedStages: ['review'] })))).toEqual(
       new Set(['not_started']),
     ));
 
   it('shows every stage empty while the plan is made, and starts the track once the work does', () => {
-    const working = run({ status: { state: 'running' }, stage: 'reproduce' });
+    const working = run({ status: { state: 'running' }, stage: 'work' });
     const planning: Run = { ...working, planning: { state: 'thinking', answers: [] } };
     const tracks = (value: Run) => [states(value)[0], pipelineTrack(value)[0]?.state];
     expect(tracks(planning)).toEqual(['not_started', 'not_started']);
     expect(tracks(working)).toEqual(['working', 'working']);
     expect([stageName(planning), stepName(planning)]).toEqual(['Planning', 'Planning']);
-    expect([stageName(working), stepName(working)]).toEqual(['Work', 'Reproduce']);
+    expect([stageName(working), stepName(working)]).toEqual(['Work', 'Work']);
   });
 
   it('empties later stages and counts attempts after verify sends the run back', () => {
     const sentBack = run({
       status: { state: 'running' },
-      stage: 'implement',
+      stage: 'work',
       loops: [
-        { from: 'verify', to: 'implement', reason: '', atMin: 3 },
-        { from: 'verify', to: 'implement', reason: '', atMin: 6 },
+        { from: 'verify', to: 'work', reason: '', atMin: 3 },
+        { from: 'verify', to: 'work', reason: '', atMin: 6 },
       ],
     });
-    expect(states(sentBack)).toEqual(['done', 'working', 'not_started', 'not_started', 'not_started', 'not_started']);
-    expect(stageTrack(sentBack).map((item) => item.attempt)).toEqual([1, 3, 1, 1, 1, 1]);
+    expect(states(sentBack)).toEqual(['working', 'not_started', 'not_started', 'not_started']);
+    expect(stageTrack(sentBack).map((item) => item.attempt)).toEqual([3, 1, 1, 1]);
     expect(pipelineTrack(sentBack).map((item) => item.state)).toEqual(['working', 'not_started', 'not_started', 'not_started']);
   });
 
+  it('says No review where no review step fitted', () => {
+    const pr = {
+      number: 7,
+      state: 'open',
+      review: 'awaiting_you',
+      checks: { passed: 1, failed: 0, pending: 0 },
+      conflict: false,
+      title: 'Sort',
+      unresolvedComments: 0,
+      unavailableReason: null,
+    } as const;
+    const unread = run({ status: { state: 'completed' }, stage: 'review', skippedStages: ['review'], pr });
+    expect(pipelineTrack(unread).find((item) => item.id === 'agent_review')).toMatchObject({
+      state: 'skipped',
+      shortLabel: 'No review',
+      note: 'No review',
+    });
+  });
+
   it('counts on each pipeline gate how often it sent the work back', () => {
-    const loop = { to: 'implement', reason: '', atMin: 3 } as const;
+    const loop = { to: 'work', reason: '', atMin: 3 } as const;
     const returned = run({
       status: { state: 'running' },
-      stage: 'implement',
+      stage: 'work',
       loops: [
         { from: 'verify', ...loop },
         { from: 'verify', ...loop },
@@ -68,23 +87,23 @@ describe('stageTrack', () => {
     const inCi = run({
       status: { state: 'running' },
       stage: 'ci',
-      loops: [{ from: 'verify', to: 'implement', reason: '', atMin: 9 }],
+      loops: [{ from: 'verify', to: 'work', reason: '', atMin: 9 }],
     });
-    expect(stageTrack(inCi)[3]?.attempt).toBe(2);
-    expect(stageTrack(inCi)[4]?.attempt).toBe(1);
+    expect(stageTrack(inCi)[1]?.attempt).toBe(2);
+    expect(stageTrack(inCi)[2]?.attempt).toBe(1);
   });
 });
 
 describe('roundSummary', () => {
-  const loop = { from: 'verify', to: 'implement', reason: 'Two tests failed', atMin: 20 } as const;
+  const loop = { from: 'verify', to: 'work', reason: 'Two tests failed', atMin: 20 } as const;
 
   it('counts no round while queued and the first round once started', () => {
-    expect(roundSummary(run({ status: { state: 'queued' }, stage: 'implement' })).current).toBe(0);
-    expect(roundSummary(run({ status: { state: 'running' }, stage: 'implement' }))).toMatchObject({ current: 1, max: 7, mark: '' });
+    expect(roundSummary(run({ status: { state: 'queued' }, stage: 'work' })).current).toBe(0);
+    expect(roundSummary(run({ status: { state: 'running' }, stage: 'work' }))).toMatchObject({ current: 1, max: 7, mark: '' });
   });
 
   it('marks a round sent back and says why', () => {
-    const summary = roundSummary(run({ status: { state: 'running' }, stage: 'implement', loops: [loop] }));
+    const summary = roundSummary(run({ status: { state: 'running' }, stage: 'work', loops: [loop] }));
     expect(summary).toMatchObject({ current: 2, mark: '↩', tone: 'attention' });
     expect(summary.description).toBe('Round 2 of 7. Round 1 was sent back by Checks: Two tests failed');
   });

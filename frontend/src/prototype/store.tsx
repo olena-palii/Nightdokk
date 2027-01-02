@@ -8,7 +8,6 @@ import { PROJECT_DOCS } from '@/mocks/projectDocs';
 import { MANAGER_BOT_RUNS } from '@/mocks/hiddenRuns';
 import { INITIAL_RUNS } from '@/mocks/mockData';
 import { mockPlanOf } from '@/mocks/runPlans';
-import { RUN_JOURNALS } from '@/mocks/runDecisions';
 import { withHomeRuns } from '@/mocks/homeRuns';
 import { provideBackups } from '@/store/backups';
 import { provideBlindTests } from '@/store/blindTests';
@@ -33,7 +32,6 @@ import { provideRemoteAccess } from '@/store/remoteAccess';
 import { provideRunLoad } from '@/store/runLoad';
 import { provideRunPlans } from '@/store/runPlans';
 import { provideRollbacks } from '@/store/rollbacks';
-import { provideRunDecisions } from '@/store/runDecisions';
 import { provideRuns } from '@/store/runs';
 import { provideInstallation } from '@/store/installation';
 import { provideUpdates } from '@/store/updates';
@@ -138,14 +136,12 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
     provideLibrary(library.store),
     provideRunPlans(MOCK_RUN_PLANS),
     provideDemoControls(demo.store),
-    provideRunDecisions(RUN_DECISIONS),
     provideManagers(managers.store),
   ];
 }
 
 const MOCK_PROJECT_DOCS = { projectDocs: PROJECT_DOCS };
 const MOCK_RUN_PLANS = { planOf: mockPlanOf };
-const RUN_DECISIONS = { journals: RUN_JOURNALS };
 
 const DEFAULT_RUNS: Run[] = withHomeRuns([...INITIAL_RUNS, ...MANAGER_BOT_RUNS, ...INITIAL_BLIND_RUNS]);
 

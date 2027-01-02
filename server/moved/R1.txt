@@ -1,0 +1,69 @@
+backend/src/nightdokk/app/queue_gate.py | 67edc3a50268 | moved to server/src/app/queueGate.ts
+  QueueGate._disk_hold | moved to server/src/app/queueGate.ts diskHold
+backend/src/nightdokk/app/run_starts.py | 2fc7125306b8 | moved to server/src/app/runStarts.ts
+backend/src/nightdokk/app/run_profiles.py | 2a7ac26995c5 | moved to server/src/app/runProfiles.ts
+  _one_line | moved to server/src/app/runProfiles.ts inOneLine
+backend/src/nightdokk/app/runs.py | aa1692fa31b8 | moved to server/src/app/runService.ts
+backend/src/nightdokk/core/run_capacity.py | 17f7b7d51102 | parts moved to server/src/app/runQueue.ts
+  MAX_WORKING_RUNS
+backend/src/nightdokk/app/orchestrator_runner.py | 476c59c70b87 | parts moved to server/src/app/runQueue.ts, server/src/app/runLaunches.ts, server/src/app/runStates.ts
+  _OVER
+  _START_ERRORS | replaced by ExpectedError in server/src/core/errors.ts
+  OrchestratorRepositories | replaced by QueueParts in server/src/app/runQueue.ts
+  Placement | replaced by NewRun and QueueParts in server/src/app/runQueue.ts, and runsAtOnce in server/src/app/nodes.ts
+  _WorkStart | moved to server/src/app/runLaunches.ts WorkStart
+  OrchestratorRunner.start | moved to server/src/app/runQueue.ts RunQueue.start
+  OrchestratorRunner._has_paused_run | moved to server/src/app/runQueue.ts RunQueue.hasPausedRun
+  OrchestratorRunner._free_places | moved to server/src/app/runQueue.ts RunQueue.freePlaces
+  OrchestratorRunner._latest_step_state | replaced by #freePlaces in server/src/app/runQueue.ts
+  OrchestratorRunner._first_start | moved to server/src/app/runLaunches.ts RunLaunches.firstStart
+  OrchestratorRunner._fail_unstarted | moved to server/src/app/runLaunches.ts RunLaunches.failUnstarted
+  OrchestratorRunner._reconcile_started | moved to server/src/app/runQueue.ts RunQueue.reconcileStarted
+  OrchestratorRunner._start_queued | moved to server/src/app/runQueue.ts RunQueue.startQueued
+  OrchestratorRunner._launch_queued | moved to server/src/app/runQueue.ts RunQueue.launchQueued
+  OrchestratorRunner._state | moved to server/src/app/runStates.ts RunStates.change
+  OrchestratorRunner._launch | moved to server/src/app/runLaunches.ts RunLaunches.launch
+backend/tests/test_queue_holds.py | a50414d19162 | parts moved to server/src/app/queueGate.test.ts, server/src/app/runQueue.test.ts
+  test_a_problem_of_the_computer_leaves_the_queue_as_it_is_until_it_is_gone
+  test_a_usage_limit_holds_the_queue_and_after_the_reset_the_paused_runs_go_first
+  test_a_limit_without_a_known_reset_holds_the_queue_until_the_paused_run_continues
+  test_another_provider_is_not_held_and_its_broken_run_fails_alone
+  test_a_new_run_waits_too_when_the_queue_is_empty
+  test_only_a_pass_over_the_queue_changes_the_shown_reasons
+  test_a_queued_run_waits_when_the_time_of_a_paused_run_comes_during_a_round
+  test_the_runs_of_a_provider_keep_their_order_when_its_limit_ends_during_a_pass
+  test_a_paused_run_that_fails_to_continue_lets_the_queue_go_on
+  test_a_new_run_does_not_overtake_a_paused_run_between_two_rounds
+  test_every_reason_that_applies_is_shown_once
+  test_a_held_queue_asks_the_computer_as_often_for_many_runs_as_for_one
+  test_a_run_stays_queued_when_podman_stops_answering_right_before_its_start
+  test_a_check_that_fails_holds_the_queue_without_naming_a_wrong_reason
+  test_the_disk_problems_of_both_folders_are_shown_together
+  test_limits_are_read_only_when_a_queued_run_could_start
+  test_no_problem_is_shown_once_the_last_place_is_taken
+  test_a_pause_that_is_saved_but_not_carried_out_holds_the_queue
+  test_only_the_runs_that_a_hold_keeps_waiting_are_named_while_places_are_free
+backend/tests/test_run_capacity.py | f15ac48dd277 | parts moved to server/src/app/runQueue.test.ts, server/src/app/runService.test.ts
+  test_runs_over_the_limit_wait_queued_and_start_in_the_order_they_were_created
+  test_a_run_that_waits_for_the_user_gives_its_place_to_the_queue
+  test_a_run_that_waits_for_its_checks_gives_its_place_to_the_queue
+  test_a_queued_run_that_fails_to_launch_does_not_block_the_next_one
+  test_runs_that_wait_for_an_answer_of_their_agent_do_not_stall_a_fourth
+  test_a_queued_run_that_already_has_its_step_is_counted_once_and_not_launched_again
+  test_a_queued_run_that_cannot_be_started_fails_with_its_reason_and_the_line_goes_on
+  test_a_run_resumed_from_a_usage_limit_above_the_limit_holds_the_queue_until_the_count_drops
+  test_every_unfinished_run_says_that_podman_is_down_until_it_answers
+  test_no_queued_run_overtakes_an_older_one_when_podman_misses_one_check
+backend/tests/test_signed_out_queue.py | bf1a95aaa78d | parts moved to server/src/app/queueGate.test.ts
+  test_another_provider_goes_on
+  test_a_new_run_of_a_signed_out_provider_waits_at_once
+  test_a_signed_out_queue_asks_the_computer_once_for_all_its_runs
+  test_the_sign_out_is_shown_next_to_a_problem_of_the_computer
+  test_a_sign_in_shown_during_a_pass_lets_no_newer_run_go_before_an_older_one
+backend/tests/test_run_launch.py | 68f7b71c9189 | parts moved to server/src/app/runQueue.test.ts
+  test_a_step_with_an_unknown_provider_fails_the_run_with_the_error
+  test_a_full_disk_leaves_a_new_run_in_the_queue_and_stores_no_step
+  test_a_container_that_does_not_start_fails_both_the_step_and_the_run
+  test_a_run_that_failed_before_failures_were_stored_has_no_reason | left out, because it moves old data
+backend/tests/test_unreadable_profiles.py | 53c0659aee2d | parts moved to server/src/app/runProfiles.test.ts
+  test_a_profile_that_is_not_stored_cannot_be_read

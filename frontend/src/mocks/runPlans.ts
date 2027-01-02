@@ -72,7 +72,7 @@ const PLAN_HISTORIES: Record<string, PlanHistory> = {
         doneWhen: ROUNDING_DONE,
         outOfScope: ROUNDING_SCOPE,
         minutesAgo: 14,
-        reason: 'The tester found the difference only in accounts with more than 40 converted rows.',
+        reason: 'The run agent found the difference only in accounts with more than 40 converted rows.',
       },
       {
         todo: [...ROUNDING_STEPS.slice(0, 1), 'Add a refund to the same test case.', ...ROUNDING_STEPS.slice(1)],
@@ -115,5 +115,5 @@ export function mockPlanOf(run: Run): RunPlan | null {
     outOfScope: history?.outOfScope ?? [],
     minutesAgo: run.updatedMinAgo + Math.round(run.elapsedSec / 60),
   });
-  return (history?.changes ?? []).reduce((plan, change) => changePlan(plan, { ...change, by: "coordinator" }), first);
+  return (history?.changes ?? []).reduce((plan, change) => changePlan(plan, { ...change, by: "run agent" }), first);
 }

@@ -1,5 +1,5 @@
 import { reported, type ReportEvent } from './runReports';
-import { stageIds, type PlanAnswer, type PlanArtifact, type Run, type StageId, type TaskPlan } from './types';
+import { stageIds, type PlanAnswer, type PlanArtifact, type Run, type TaskPlan } from './types';
 
 export function questionTitle(question: string): string {
   return question.replace(/\n[\s\S]*/, '');
@@ -61,8 +61,7 @@ export function withPlan(run: Run, plan: TaskPlan, at: string): Run {
   };
 }
 
-export function withApprovedPlan(run: Run, skipped: readonly StageId[]): Run {
-  const skippedStages: readonly StageId[] = stageIds.filter((stage) => skipped.includes(stage) || run.skippedStages.includes(stage));
+export function withApprovedPlan(run: Run): Run {
   return {
     ...reported(run, 'plan_approved'),
     planning: undefined,
@@ -70,8 +69,7 @@ export function withApprovedPlan(run: Run, skipped: readonly StageId[]): Run {
     question: null,
     now: 'Plan approved, waiting for a free agent',
     updatedMinAgo: 0,
-    skippedStages,
-    steps: run.steps.filter(({ stage }) => !stage || !skippedStages.includes(stage)),
-    stage: stageIds.find((stage) => !skippedStages.includes(stage)) ?? 'review',
+    steps: run.steps.filter(({ stage }) => !stage || !run.skippedStages.includes(stage)),
+    stage: stageIds.find((stage) => !run.skippedStages.includes(stage)) ?? 'review',
   };
 }

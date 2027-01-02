@@ -1,4 +1,4 @@
-import type { PlanAnswer, StageId, TaskPlan } from "@/domain/types";
+import type { PlanAnswer, TaskPlan } from "@/domain/types";
 
 const PLANNING_QUESTIONS = [
   [
@@ -17,10 +17,6 @@ export const PLAN_CHANGE_QUESTION = "What should change in the plan?";
 
 function isBug(answers: readonly PlanAnswer[]): boolean {
   return /^a\)|\bbug\b/i.test(answers[0]?.answer ?? "");
-}
-
-export function planSkippedStages(answers: readonly PlanAnswer[]): StageId[] {
-  return isBug(answers) ? [] : ["reproduce"];
 }
 
 export function nextPlan(answers: readonly PlanAnswer[]): TaskPlan {
