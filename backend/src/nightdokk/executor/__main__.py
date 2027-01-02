@@ -12,6 +12,7 @@ from nightdokk.executor.channel import BadMessageError, Call, Channel, Handler, 
 from nightdokk.executor.file_answers import file_handlers
 from nightdokk.executor.folders import DataFolder, ProjectFolders
 from nightdokk.executor.git_answers import GitAnswers
+from nightdokk.executor.log_answers import log_handlers
 from nightdokk.executor.messages import ECHO, Echo, LineCount
 from nightdokk.executor.running_work import RunningWork, lead_own_group
 
@@ -46,6 +47,7 @@ def _handlers(data: DataFolder) -> tuple[Handler[Any, Any], ...]:
         Handler(ECHO, _echo),
         *GitAnswers(Path(git), data, ProjectFolders(data)).handlers,
         *file_handlers(data),
+        *log_handlers(shutil.which("podman")),
     )
 
 

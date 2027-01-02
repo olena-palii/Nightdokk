@@ -15,7 +15,7 @@ from nightdokk.core.ports import NodeTimeoutError
 ANSWER_SECONDS = 5
 COMMAND_SECONDS = 30
 TERMINATE_SECONDS = 5
-_LONGEST_PIECE = 64 * 1024
+LONGEST_PIECE = 64 * 1024
 _LONGEST_ANSWER = 1024 * 1024
 _LONGER_LIMITS = {"create": 300, "start": 60}
 _CGROUP_CONTROLLERS = frozenset({"cpu", "memory", "pids"})
@@ -83,16 +83,37 @@ def _type(lines: tuple[str, ...], into: IO[str]) -> None:
         _logger.debug("The program ended before it read its input")
 
 
+def end_program(process: subprocess.Popen[str]) -> None:
+    process.terminate()
+    kill = threading.Timer(TERMINATE_SECONDS, process.kill)
+    kill.daemon = True
+    try:
+        kill.start()
+    except RuntimeError:
+        process.kill()
+
+
+def _nothing_to_note(_process: subprocess.Popen[str]) -> None:
+    pass
+
+
+@dataclass(frozen=True)
+class Following:
+    longest: int = -1
+    typed: tuple[str, ...] = ()
+    note_start: Callable[[subprocess.Popen[str]], None] = _nothing_to_note
+
+
+_WHOLE_LINES = Following()
+
+
 def follow_within(
-    arguments: tuple[str, ...],
-    seconds: float | None,
-    longest: int = -1,
-    typed: tuple[str, ...] = (),
+    arguments: tuple[str, ...], seconds: float | None, how: Following = _WHOLE_LINES
 ) -> Iterator[str]:
     expired = threading.Event()
     with subprocess.Popen(
         arguments,
-        stdin=subprocess.PIPE if typed else None,
+        stdin=subprocess.PIPE if how.typed else None,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -109,9 +130,10 @@ def follow_within(
         try:
             if timer is not None:
                 timer.start()
+            how.note_start(process)
             if process.stdin is not None:
-                _type(typed, process.stdin)
-            yield from iter(partial(process.stdout.readline, longest), "")
+                _type(how.typed, process.stdin)
+            yield from iter(partial(process.stdout.readline, how.longest), "")
             status = process.wait()
             if expired.is_set():
                 raise NodeTimeoutError
@@ -128,11 +150,11 @@ def follow_within(
                     process.kill()
 
 
-_read = partial(follow_within, longest=_LONGEST_PIECE)
+_read = partial(follow_within, how=Following(longest=LONGEST_PIECE))
 
 
 def _converse(arguments: tuple[str, ...], typed: tuple[str, ...], seconds: float) -> Generator[str]:
-    yield from follow_within(arguments, seconds, _LONGEST_ANSWER, typed)
+    yield from follow_within(arguments, seconds, Following(_LONGEST_ANSWER, typed))
 
 
 @dataclass(frozen=True)

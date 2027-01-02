@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { execPath, kill } from 'node:process';
 import { expect, it, onTestFinished } from 'vitest';
@@ -82,6 +83,27 @@ it('ends the executor and its waiting work when the server is killed', { timeout
   expect(line.toString()).toBe('still here\n');
   owner.kill('SIGKILL');
   await everyHolderOfStderrEnded;
+});
+
+it('ends an executor that still waits for the folder of another one', { timeout: SLOW }, async () => {
+  const data = temporaryFolder();
+  const first = await startExecutor({ ...EXECUTOR_PROGRAM, data });
+  onTestFinished(first.stop);
+  const stop = new AbortController();
+  const second = startExecutor({ ...EXECUTOR_PROGRAM, data }, stop.signal);
+  const ended = expect(second).rejects.toMatchObject(NOT_RESPONDING);
+  stop.abort();
+  await ended;
+  await expect(startExecutor({ ...EXECUTOR_PROGRAM, data }, stop.signal)).rejects.toThrow('aborted');
+  await expect(first.connection.call('executor.echo', { lines: ['a'], repeat: 1 })).resolves.toEqual({ lines: 1 });
+});
+
+it('reports a program that is no executor only when it has ended', { timeout: SLOW }, async () => {
+  const data = temporaryFolder();
+  const python = path.join(data, 'python');
+  writeFileSync(python, `#!/bin/sh\necho nonsense\nsleep 1\necho done > '${data}/ended'\n`, { mode: 0o755 });
+  await expect(startExecutor({ ...EXECUTOR_PROGRAM, data, python })).rejects.toMatchObject(NOT_RESPONDING);
+  expect(readFileSync(path.join(data, 'ended'), 'utf8')).toBe('done\n');
 });
 
 it.each([
