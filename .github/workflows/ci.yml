@@ -376,6 +376,15 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run test:server
 
+      # Temporary: removed before the merge. The session image has this Node version.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: ${{ !cancelled() }}
+        with:
+          node-version: "22.24.0"
+      - name: Trial of check:server with the Node version of the session image
+        if: ${{ !cancelled() }}
+        run: node --version && npm ci --prefix server && /usr/bin/time -v npm run check:server
+
   # Built once for all parts of the layout tests.
   prototype:
     name: Build the prototype
