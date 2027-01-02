@@ -5,7 +5,7 @@ import { strip } from '../../core/lines.ts';
 import { type Check, passed, warning } from '../doctor-database/checks.ts';
 
 const BACKEND_COMMAND = / -m (nightdokk|demo\.server)( |$)/;
-const SERVER_COMMAND = / (\/.*)\/server\/src\/start\/main\.ts(?! (?:doctor|prototype-link|update-kinds)(?: |$))(?: |$)/;
+const SERVER_COMMAND = / (?:(\/.*)\/server\/|(server\/)?)src\/start\/main\.ts(?! (?:doctor|prototype-link|update-kinds)(?: |$))(?: |$)/;
 const FRONTEND_COMMAND = /node_modules\/\.bin\/vite( |$)/;
 const SITE_COMMAND = /scripts\/run\.mjs start$/;
 
@@ -31,6 +31,10 @@ function existingCheckout(folder: string, code: string): string | null {
   return isFolder(path.join(folder, code)) ? realpathSync(folder) : null;
 }
 
+function serverCheckout([, absolute, fromCheckout]: RegExpExecArray, folder: string): string {
+  return absolute ?? (fromCheckout === undefined ? path.dirname(folder) : folder);
+}
+
 function checkoutAround(folder: string, name: PortName, command: string): string | null {
   const servesSite = name === 'frontend port' && SITE_COMMAND.test(command);
   const isKnown = servesSite || (name === 'backend port' ? BACKEND_COMMAND : FRONTEND_COMMAND).test(command);
@@ -39,11 +43,11 @@ function checkoutAround(folder: string, name: PortName, command: string): string
 
 async function checkoutOf(host: HostProbe, name: PortName, pid: string): Promise<string | null> {
   const command = strip((await host.run(['ps', '-p', pid, '-o', 'command='])).stdout);
-  const code = name === 'backend port' ? SERVER_COMMAND.exec(command)?.[1] : undefined;
-  if (code !== undefined) return existingCheckout(code, 'server/src/start');
   const listing = (await host.run(['lsof', '-a', '-p', pid, '-d', 'cwd', '-Fn'])).stdout;
   const folder = /^n(.*)$/m.exec(listing)?.[1];
-  return folder === undefined ? null : checkoutAround(folder, name, command);
+  if (folder === undefined) return null;
+  const server = name === 'backend port' ? SERVER_COMMAND.exec(command) : null;
+  return server === null ? checkoutAround(folder, name, command) : existingCheckout(serverCheckout(server, folder), 'server/src/start');
 }
 
 async function holdersOf(host: HostProbe, name: PortName, port: number): Promise<Holder[]> {

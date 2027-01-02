@@ -57,6 +57,8 @@ it.each([
   [[], '--links needs a file'],
   [['--links'], "'--links <value>' argument missing"],
   [['--links', 'x', '--wrong'], "Unknown option '--wrong'"],
+  [['--link', 'x'], "Unknown option '--link'"],
+  [['--help'], "Unknown option '--help'"],
 ])('a wrong use of the command says what it needs: %j', async (args, problem) => {
   const { address, run } = command();
   expect(await run(...args)).toBe(2);
