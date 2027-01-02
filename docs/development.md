@@ -693,13 +693,21 @@ A story in `server/stories/` is a list of steps: calls of the API, what the pret
 | Step | What happens |
 |---|---|
 | `{ "call": "POST /api/runs", "body": {}, "save_as": "run" }` | A call of the API. Later steps use the saved answer, such as `{run.id}` or `{run.session_ids.0}` |
+| `{ "call": "POST /api/…/reply", "form": {}, "files": [{ "name": "a.txt", "type": "text/plain", "content": "" }] }` | A call that sends a form with files |
 | `{ "at_once": [call, call] }` | Calls that overlap. Their answers are sorted by status, because either may win |
-| `{ "container": 1, "commits": "Subject", "says": ["id", "done"], "exits": 0 }` | The first container that was created commits, prints lines and ends. Checks are containers too. What a line means is in `FakeProvider` |
+| `{ "container": 1, "commits": "Subject", "says": ["id", "done"], "exits": 0 }` | The first container that was created commits, prints lines and ends. Checks are containers too. What a line means is in `FakeProvider`. `"answers": ["Done"]` writes its answers to the review comments, in the order of its prompt |
 | `{ "pass_seconds": 60 }` | Time passes in rounds of 10 seconds. In each, every background job runs once |
 | `{ "hold": "start" }`, `{ "let_go": "start" }` | Requests of this kind are sent, but do nothing until they are let go. A restart in between is refused |
 | `{ "next": "start", "gets": "no answer" }` | The next request does its work, but its answer is lost. With `"refused"` it does nothing |
+| `{ "next": "push", "gets": "unreachable" }` | The same for a request to GitHub, which can also get `"signed out"`. `hold` works for these too |
+| `{ "origin": "GitHub" }`, `{ "origin": "elsewhere" }` | The project is on GitHub or not. At the beginning it is not. The first `GitHub` also gives the owner a commit that is not on GitHub |
+| `{ "main_moves_on": "Subject" }` | `main` on GitHub gets a commit |
+| `{ "pull_request": 7, "checks": { "tests": "failed" }, "logs": { "tests": "…" }, "has_conflict": true }` | What GitHub says about the newest commit of the first pull request. The next one is 8. A push takes its checks away |
+| `{ "pull_request": 7, "comment": { "says": "Why?", "thread": "T1" }, "threads": { "T1": "resolved" }, "becomes": "closed" }` | What people do there. A comment can be `"by": "stranger"` or `"is_draft": true` |
 | `{ "podman": "gone" }`, `{ "podman": "back" }` | Podman does not answer |
 | `{ "restart": true }` | The server is killed and starts again. The containers keep running |
+
+GitHub is `story_github.py` in Python, with a real repository in the folder of the story, and `pretendGitHub.ts` with `pretendGit.ts` in TypeScript. Requests that only look at GitHub are not in the results. `newest_base` in the results is the file with the newest `main` that the agent gets, with the name and the subject of the commit in it. Whether a pull request has a conflict is unknown until its checks are reported or the story says it. In a round Python runs the jobs one after another: the main loop, then the copies of projects, the pull requests, their checks, merges and comments. Some times in the results depend on this order.
 
 After each step, both wait until nothing more can happen without the next one. No step sleeps. Ids and commits are replaced by their order of appearance, such as `<id 1>`, and times by the seconds since the story began, such as `<time +70s>`. The fields of an answer are sorted by name.
 

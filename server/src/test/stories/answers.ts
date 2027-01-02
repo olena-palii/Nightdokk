@@ -1,7 +1,7 @@
 export const BEGIN = '2026-12-11T00:00:00Z';
 
 const CHANGING =
-  /(?<id>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})|(?<time>\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d))|(?<commit>(?<![0-9a-zA-Z])[0-9a-f]{40}(?![0-9a-zA-Z]))/g;
+  /(?<id>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})|(?<time>\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d))|(?<commit>(?<![0-9a-zA-Z])[0-9a-f]{40}(?![0-9a-zA-Z]))|(?<short>(?<=newest-base-)[0-9a-f]{12}(?=\.bundle))/g;
 
 type Kind = 'id' | 'commit';
 
@@ -33,10 +33,16 @@ export class NormalForm {
   }
 
   #text(text: string): string {
-    return text.replaceAll(this.#folder, '<folder>').replaceAll(CHANGING, (found, id?: string, time?: string) => {
+    return text.replaceAll(this.#folder, '<folder>').replaceAll(CHANGING, (found, id?: string, time?: string, commit?: string) => {
       if (id !== undefined) return this.#name('id', found);
-      return time === undefined ? this.#name('commit', found) : timeSinceTheBegin(found);
+      if (time !== undefined) return timeSinceTheBegin(found);
+      return commit === undefined ? this.#nameOfShort(found) : this.#name('commit', found);
     });
+  }
+
+  #nameOfShort(start: string): string {
+    for (const [commit, name] of this.#names.commit) if (commit.startsWith(start)) return name;
+    throw new Error(`No commit begins with ${start}`);
   }
 
   #name(kind: Kind, key: string): string {
