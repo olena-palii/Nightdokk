@@ -1,0 +1,24 @@
+{
+  "about": "Nightdokk restarts while an agent works, and again while the checks run. The same agent goes on, no line is lost or read twice, and the checks begin again.",
+  "steps": [
+    { "call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run" },
+    { "container": 1, "says": ["id", "progress", "tool"] },
+    { "restart": true },
+    { "call": "GET /api/runs/{run.id}" },
+    { "container": 1, "says": ["tool done", "progress"] },
+    { "pass_seconds": 10 },
+    { "call": "GET /api/runs/{run.id}" },
+    { "container": 1, "commits": "Add a button", "says": ["done"], "exits": 0 },
+    { "pass_seconds": 10 },
+    { "call": "GET /api/sessions/{run.session_ids.0}" },
+    { "container": 2, "says": ["Halfway"] },
+    { "restart": true },
+    { "pass_seconds": 10 },
+    { "container": 3, "says": ["All good"], "exits": 0 },
+    { "pass_seconds": 10 },
+    { "call": "GET /api/runs/{run.id}", "save_as": "ready" },
+    { "call": "POST /api/runs/{ready.id}/approve", "body": {"session_id": "{ready.approval.session_id}"} },
+    { "pass_seconds": 10 },
+    { "call": "GET /api/sessions/{run.session_ids.0}/events/stream" }
+  ]
+}
