@@ -21,7 +21,7 @@ The TypeScript server differs from the Python one in these points, and a review 
 - **`NaN` in JSON** is refused, because it is not JSON.
 - **Whole numbers over 2^53** are refused as a count, because JavaScript would round them.
 - **`\d` in a regular expression** means only 0 to 9, not the digits of other scripts.
-- **Ids** are accepted only as 8-4-4-4-12 characters with hyphens, in small or capital letters. Python also takes them without hyphens or in braces. No page writes them so.
+- **Ids** are accepted only as 8-4-4-4-12 characters with hyphens, in small or capital letters. Python also takes them without hyphens or in braces. Only the key of a new run comes so from a page, see "An id in a request".
 - **Times** have milliseconds, Python has microseconds. Nothing may depend on two events having different times: order by id. `Time` takes only the form with `T`, seconds, a zone and `:` in its offset. Python also takes a space, small letters, `+0000`, a comma or seconds since 1970. What an agent prints in another form, its parser turns into a date first and then calls `timeOf`.
 - **The time in "The usage limit was reached again without progress after"** is written as `2026-12-11T12:05:00.000Z`, the one form of a `Time`. Python writes `2026-12-11T12:05:00+00:00`. No page reads the time out of this text.
 - **The text of an error about wrong data** comes from Zod, not from Pydantic. Our own rules in it, such as `stop must be the latest stop`, keep their words, and all broken rules are named, not only the first.
@@ -100,10 +100,12 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A body that is not JSON** gets 400, and a JSON body sent as another type gets 415. Python answers 422 for both. Invalid UTF-8 in a JSON body gets 400 in both, and is never replaced by `�`. The pages and the commands in the README send JSON as JSON.
 - **A form that ends in the middle** gets 400. Python takes the fields that arrived whole and drops the rest, so an upload could be missing without an error.
 - **A wrong method on a known path** gets 404 instead of 405, and a path with a slash at its end gets 404 instead of a redirect. `HEAD` on the path of a `GET` gets 200 instead of 405. The pages use none of them.
-- **While the executor does not answer**, the endpoints that need the disk of its computer answer 503: the worktrees of a project, and the folder, the archive question and the content of an artifact of a session. In Python the server reads that disk itself, so this cannot happen there.
+- **While the executor does not answer**, the endpoints that need the disk of its computer answer 503: a new project, the worktrees of a project, and the folder, the archive question and the content of an artifact of a session. In Python the server reads that disk itself, so this cannot happen there.
 - **A query parameter given twice**, such as `?tag=a&tag=b`, is refused with 422. Python takes the last one. The pages never send one twice.
 - **A number in a query** has only digits and a sign. Python also takes `50.0` and `1_0`. The pages never write them like that.
 - **Broken UTF-8 in a query**, such as `?tag=%FF`, is kept as the text `%FF`. Python replaces it by `�`. No page sends it.
+- **An id in a request** has its dashes. Only the key of a new run may come without them, and the id in `GET /api/runs/{run_id}`, because the pages send their own key in both. Python takes every id also without dashes, in braces, or after `urn:uuid:`. The pages send all other ids as they got them.
+- **Yes or no in a JSON body** is `true` or `false`. Python also takes texts such as `"yes"`, and `1` and `0`. Only `needs_graphics` of a new session is one, and no page sends it.
 
 ## Other devices
 

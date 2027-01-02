@@ -24,6 +24,16 @@ export const LimitAnswer = named('LimitWindow', LimitWindow);
 
 export const ThemeAnswer = named('ProjectTheme-Output', ProjectTheme);
 
+const theme = ProjectTheme.unwrap().shape;
+export const ThemeInput = named(
+  'ProjectTheme-Input',
+  z.strictObject({
+    accent_color: theme.accent_color.unwrap().optional(),
+    background_style: theme.background_style.unwrap().optional(),
+    badge_icon: theme.badge_icon.unwrap().optional(),
+  }),
+);
+
 export const ArtifactAnswer = named('Artifact', z.strictObject({ ...Artifact.unwrap().shape, relative_path: z.string() }));
 
 const tokenCounts = {
