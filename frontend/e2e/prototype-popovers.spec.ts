@@ -44,7 +44,7 @@ async function openersOf(page: Page): Promise<string[]> {
   return page.evaluate(
     (selector) =>
       [...document.querySelectorAll<HTMLElement>(selector)]
-        .filter((el) => el.getClientRects().length > 0 && !el.hasAttribute('disabled'))
+        .filter((el) => el.checkVisibility() && !el.hasAttribute('disabled'))
         .map((el, index) => {
           el.setAttribute('data-opener', String(index));
           return el.getAttribute('aria-label') ?? el.getAttribute('title') ?? el.textContent.trim().slice(0, 40);
