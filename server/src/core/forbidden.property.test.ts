@@ -1,6 +1,6 @@
 import { homedir } from 'node:os';
 import fc from 'fast-check';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { InvalidValueError } from './errors.ts';
 import {
   distinctFindings,
@@ -160,6 +160,22 @@ it('a finding names its line only in a text of several lines', () => {
   const phrases = new ForbiddenPhrases(['Zed']);
   expect(findingsInText(phrases, 'PR title', '\nzed\n\n')).toEqual([{ phrase: 'Zed', where: 'PR title' }]);
   expect(findingsInText(phrases, 'the message', 'a\n\nzed')).toEqual([{ phrase: 'Zed', where: 'the message, line 3' }]);
+});
+
+it('a limit gives the first different findings, and does not read the text to its end', () => {
+  const phrases = new ForbiddenPhrases(['Zed', 'Acme']);
+  const text = 'zed zed acme\n'.repeat(30);
+  const all = findingsInText(phrases, 'the message', text);
+  expect(all).toHaveLength(60);
+  for (const limit of [1, 20, 30, 31, 60, 61]) expect(findingsInText(phrases, 'the message', text, limit)).toEqual(all.slice(0, limit));
+  const each = vi.spyOn(phrases, 'eachMention').mockImplementation(function* () {
+    yield { phrase: 'Zed', line: 1 };
+    yield { phrase: 'Zed', line: 1 };
+    yield { phrase: 'Zed', line: 2 };
+    throw new Error('read too far');
+  });
+  expect(findingsInText(phrases, 'the message', text, 2)).toHaveLength(2);
+  expect(each).toHaveBeenCalledOnce();
 });
 
 it('a report names each finding once and ends with the message', () => {

@@ -277,6 +277,20 @@ it('the search ends with the 20th place', async () => {
   expect(read).toHaveBeenCalledTimes(20);
 });
 
+it('a message with a mention in every line names 20 places, also when others came before it', async () => {
+  const world = ended();
+  world.forbid('Acme Rocket');
+  world.clone.texts.push(
+    { where: 'the author name of commit 1234', text: 'Acme Rocket', path: null },
+    { where: 'the message of commit 1234', text: 'Acme Rocket, Acme Rocket\n'.repeat(25), path: null },
+  );
+  await world.tick();
+  const fetch = world.session.branch_fetch;
+  const report = fetch?.kind === 'forbidden_mention' ? fetch.report.split('\n') : [];
+  expect(report).toHaveLength(22);
+  expect(report[19]).toBe('Forbidden mention of "Acme Rocket" in the message of commit 1234, line 19');
+});
+
 it('a long search lets the server answer others in between', async () => {
   const world = ended();
   world.forbid('Acme Rocket');

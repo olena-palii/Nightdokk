@@ -58,7 +58,7 @@ async function firstFindings(phrases: ForbiddenPhrases, texts: readonly AddedTex
   let found: Finding[] = [];
   let since = performance.now();
   for (const { where, text } of texts) {
-    const own = findingsInText(phrases, where, text);
+    const own = findingsInText(phrases, where, text, SHOWN_FINDINGS);
     if (own.length > 0) found = distinctFindings(found.concat(own)).slice(0, SHOWN_FINDINGS);
     if (found.length === SHOWN_FINDINGS) break;
     if (performance.now() - since > LONGEST_PIECE_MS) {
