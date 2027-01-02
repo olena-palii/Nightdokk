@@ -41,6 +41,15 @@ _logger = logging.getLogger(__name__)
 type _Run = Callable[[Callable[[], bool], tuple[str, ...]], Completed]
 
 
+def _never() -> bool:
+    return False
+
+
+def _refuse_if(is_stopped: Callable[[], bool]) -> None:
+    if is_stopped():
+        raise RuntimeError("The search for secrets was stopped")
+
+
 @dataclass(frozen=True)
 class _Piece:
     lines: list[AddedText]
@@ -77,12 +86,11 @@ def _file_name(path: str) -> str:
     return "_" if name in {"", ".", ".."} else name
 
 
-def _all_pieces(texts: list[AddedText]) -> list[_Piece]:
-    found = list(_pieces(texts))
+def _all_pieces(texts: list[AddedText]) -> Iterator[_Piece]:
+    yield from _pieces(texts)
     for path, of_file in groupby(texts, key=lambda added: added.path):
         if path is not None:
-            found.extend(_pieces(list(of_file), _file_name(path)))
-    return found
+            yield from _pieces(list(of_file), _file_name(path))
 
 
 def _secrets(found: list[tuple[_Leak, _Piece]]) -> list[FoundSecret]:
@@ -119,12 +127,18 @@ class Gitleaks:
     def is_ready(self) -> bool:
         return self._program is not None and self._program.is_file()
 
-    def find(self, texts: Iterable[AddedText]) -> list[FoundSecret]:
-        pieces = _all_pieces(list(texts))
+    def find(
+        self, texts: Iterable[AddedText], is_stopped: Callable[[], bool] = _never
+    ) -> list[FoundSecret]:
+        pieces: list[_Piece] = []
+        for piece in _all_pieces(list(texts)):
+            _refuse_if(is_stopped)
+            pieces.append(piece)
         with TemporaryDirectory(prefix="nightdokk-secrets-") as directory:
             for number, piece in enumerate(pieces):
+                _refuse_if(is_stopped)
                 piece.write(Path(directory) / "texts" / str(number))
-            leaks = self._search(Path(directory))
+            leaks = self._search(Path(directory), is_stopped)
         places = {(leak.piece, leak.line) for leak in leaks}
         for number, piece in enumerate(pieces):
             if piece.proof_line and (number, piece.proof_line) not in places:
@@ -133,11 +147,11 @@ class Gitleaks:
         found = [(leak, pieces[leak.piece]) for leak in leaks]
         return _secrets([(leak, piece) for leak, piece in found if leak.line != piece.proof_line])
 
-    def _search(self, directory: Path) -> list[_Leak]:
+    def _search(self, directory: Path, is_stopped: Callable[[], bool]) -> list[_Leak]:
         rules, report = directory / "rules.toml", directory / "report.json"
         rules.write_text(_DEFAULT_RULES, encoding="utf-8")
         done = self._start(
-            lambda: False,
+            is_stopped,
             (
                 str(self._program),
                 "dir",

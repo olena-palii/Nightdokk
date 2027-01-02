@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { ExpectedError } from '../core/errors.ts';
+import { ExecutorFailedError, ExpectedError } from '../core/errors.ts';
 import { ExecutorError } from './executorError.ts';
 import { inOwnErrors } from './ownErrors.ts';
 
@@ -28,10 +28,15 @@ it.each(Object.entries(CLASSES))('turns the kind %s into an error of the server'
   expect(error).toMatchObject({ name, message, cause, ...(problem === null ? {} : { problem }) });
 });
 
-it('keeps the reason why the search for secrets is not ready', () => {
-  const cause = new ExecutorError({ kind: 'not_ready', message: 'the reason', problem: null });
-  expect(inOwnErrors(cause, 'secrets.find_in_texts')).toMatchObject({ name: 'ExecutorFailedError', message: 'the reason', cause });
-});
+it.each(['secrets.find_in_branch', 'secrets.find_in_texts'] as const)(
+  'keeps the reason why the search for secrets is not ready: %s',
+  (method) => {
+    const cause = new ExecutorError({ kind: 'not_ready', message: 'the reason', problem: null });
+    const error = inOwnErrors(cause, method);
+    expect(error).toBeInstanceOf(ExecutorFailedError);
+    expect(error).toMatchObject({ name: 'SearchNotReadyError', message: 'the reason', cause });
+  },
+);
 
 it('leaves every other error as it is, such as the reason of a stop', () => {
   const reason = new Error('stopped');
