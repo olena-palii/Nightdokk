@@ -16,19 +16,6 @@ backend/src/nightdokk/app/container_cleanup.py | 6b26ce32088f | moved to server/
   ContainerCleanup.remove_finished | moved to server/src/app/containerCleanup.ts ContainerCleanup.removeFinished
   ContainerCleanup._remove_ended | replaced by ContainerCleanup.#removeEnded in server/src/app/containerCleanup.ts
   ContainerCleanup._remove | replaced by ContainerCleanup.#remove in server/src/app/containerCleanup.ts
-backend/src/nightdokk/app/branches.py | ecf29d76ef66 | moved to server/src/app/branchFetches.ts
-  SHOWN_FINDINGS
-  _StopAgainError | replaced by StopAgainError in server/src/app/branchFetches.ts
-  _NoSearchError | replaced by SearchNotReadyError in server/src/core/errors.ts
-  BranchFetcher | replaced by BranchFetches in server/src/app/branchFetches.ts
-  BranchFetcher.tick | replaced by BranchFetches.tick in server/src/app/branchFetches.ts
-  BranchFetcher.fetch_once | replaced by BranchFetches.fetchOnce in server/src/app/branchFetches.ts
-  BranchFetcher.fetch | replaced by BranchFetches.fetchAgain in server/src/app/branchFetches.ts
-  BranchFetcher._record_fetch | replaced by BranchFetches.#fetch and BranchFetches.#resultOf in server/src/app/branchFetches.ts
-  BranchFetcher._report_wait | replaced by BranchFetches.#reportWait in server/src/app/branchFetches.ts
-  BranchFetcher._stop_so_no_commit_follows_the_fetch | replaced by BranchFetches.#stopSoNoCommitFollows in server/src/app/branchFetches.ts
-  BranchFetcher._attempt | replaced by BranchFetches.#attempt in server/src/app/branchFetches.ts
-  BranchFetcher._check | replaced by BranchFetches.#check in server/src/app/branchFetches.ts
 backend/src/nightdokk/app/node_watch.py | 6c63f6236211 | moved to server/src/app/nodeWatch.ts
   Heartbeat | replaced by NodeWatch.look in server/src/app/nodeWatch.ts
   Heartbeat.__call__ | replaced by NodeWatch.look in server/src/app/nodeWatch.ts
@@ -84,7 +71,6 @@ backend/tests/test_reconciler.py | 56b84c63eecc | parts moved to server/src/app/
 backend/tests/test_container_cleanup.py | d694db9dea29 | parts moved to server/src/app/containerCleanup.test.ts
   test_a_container_that_outlives_every_retry_is_stopped_once_podman_can | replaced by 'the wait between tries grows to five minutes, and starts again after a success' in server/src/app/containerCleanup.test.ts
   test_the_wait_between_tries_grows_and_starts_again_after_a_success | replaced by 'the wait between tries grows to five minutes, and starts again after a success' in server/src/app/containerCleanup.test.ts
-  test_the_proxy_of_a_lost_container_is_closed_and_reported_once | replaced by 'the network of a container that was lost is closed and reported before the fetch' in server/src/app/branchFetches.test.ts
   test_a_report_that_could_not_be_saved_is_saved_before_the_container_is_removed | replaced by 'a report that the database refuses is saved before its container is removed' in server/src/app/containerCleanup.test.ts
   test_a_check_container_left_from_before_a_restart_is_discarded | replaced by 'a container without a session that is %s is discarded, unless its owner is at work' in server/src/app/containerCleanup.test.ts
   test_a_container_that_is_being_started_is_left_alone | replaced by 'a container that is being started is left alone' in server/src/app/containerCleanup.test.ts
@@ -114,7 +100,6 @@ backend/tests/test_leftover_logs.py | 72efaad8e31c | parts moved to server/src/a
 backend/tests/test_continued_work.py | 2bae8583cbe8 | parts moved to server/src/app/sessionRecovery.test.ts
   test_a_restart_stops_the_container_that_was_not_saved_and_sends_the_work_back | replaced by 'work that comes back waits for a container that outlives a restart, and goes on once it has stopped' in server/src/app/sessionRecovery.test.ts
   test_a_leftover_that_outlives_a_restart_never_works_beside_another_agent | replaced by 'work that comes back waits for a container that outlives a restart, and goes on once it has stopped' in server/src/app/sessionRecovery.test.ts
-  test_a_late_fetch_leaves_an_agent_that_works_again_alone | replaced by 'a late fetch leaves an agent that works again alone' in server/src/app/branchFetches.test.ts
 backend/tests/test_node_heartbeat.py | 2a5e83b24f29 | parts moved to server/src/app/nodeWatch.test.ts
   test_the_started_app_says_whether_podman_answers | replaced by 'a recovery that fails is tried again, and the node stays closed although it answers' in server/src/app/nodeWatch.test.ts
   test_every_check_of_podman_saves_what_it_found | replaced by 'a node is recovered once, and each look saves whether it answers' in server/src/app/nodeWatch.test.ts
@@ -134,13 +119,3 @@ backend/tests/test_session_rules.py | e067d85ab4f3 | parts moved to server/src/a
   test_an_outage_loses_no_output_of_a_container_that_ended_before_the_recovery | replaced by 'an outage before the agent names its conversation loses no output, container running: %s' in server/src/app/sessionRecovery.test.ts
   test_an_outage_before_the_agent_reports_a_session_changes_nothing | replaced by 'an outage before the agent names its conversation loses no output, container running: %s' in server/src/app/sessionRecovery.test.ts
   test_a_recovered_session_is_read_only_once_podman_answers | replaced by 'an outage before the agent names its conversation loses no output, container running: %s' in server/src/app/sessionRecovery.test.ts
-backend/tests/test_branches.py | 82f91c769c87 | parts moved to server/src/app/branchFetches.test.ts
-  test_every_finished_session_is_fetched | replaced by 'the branch of a session that is %s is fetched once' in server/src/app/branchFetches.test.ts
-  test_a_session_of_its_own_does_not_wait_for_the_search_for_secrets | replaced by 'a session of its own is not searched for secrets and does not wait for the search' in server/src/app/branchFetches.test.ts
-  test_an_archive_that_waits_never_makes_the_fetch_fail | replaced by 'an archive that waits never makes the fetch fail, after a restart: %s' in server/src/app/branchFetches.test.ts
-  test_after_a_restart_the_fetch_waits_for_the_archive | replaced by 'an archive that waits never makes the fetch fail, after a restart: %s' in server/src/app/branchFetches.test.ts
-  test_session_without_workspace_is_settled_once | replaced by 'a session without a workspace is settled at once' in server/src/app/branchFetches.test.ts
-  test_commits_are_fetched_once_podman_answers_again | replaced by 'a fetch waits for Podman, which is written down once' in server/src/app/branchFetches.test.ts
-  test_podman_answering_again_right_after_the_check_does_not_fail_the_fetch | replaced by 'Podman answering again right after the check does not fail the fetch' in server/src/app/branchFetches.test.ts
-  test_a_container_that_cannot_be_stopped_is_tried_in_two_rounds_before_the_fetch_fails | replaced by 'a container that refuses to stop %i times is tried in two rounds: %s' in server/src/app/branchFetches.test.ts
-  test_a_commit_made_after_the_check_is_checked_before_it_reaches_the_project | replaced by 'a commit made after the %s is checked before it reaches the project' in server/src/app/branchFetches.test.ts

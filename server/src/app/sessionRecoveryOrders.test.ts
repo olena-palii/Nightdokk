@@ -45,7 +45,6 @@ async function recoverAsTheServerDoes(own: RecoveryWorld): Promise<void> {
   await own.watch.look(own.node);
   if (!own.watch.isRecovered(own.node)) return;
   await own.carryOutWaiting();
-  await calm(() => own.fetches.tick(own.node))();
 }
 
 async function tell(play: Play, stored: SessionWorld, names: readonly ActName[], isCancelled: boolean): Promise<string> {
@@ -61,7 +60,6 @@ async function tell(play: Play, stored: SessionWorld, names: readonly ActName[],
   let [wasClosed, wasSent] = [false, ''];
   podman.pause = (label, arrives) => {
     if (label.startsWith('start ') && isClosing(own.session)) wasSent = label;
-    if (label === 'fetch') expect(own.running, 'no agent runs while the branch is fetched').toEqual([]);
     return play.pause(label, arrives);
   };
   const check = (): void => {
@@ -95,7 +93,6 @@ async function tell(play: Play, stored: SessionWorld, names: readonly ActName[],
     [...podman.all.values()].filter(({ started }) => !started),
     'no container is left that never started',
   ).toEqual([]);
-  if (session.branch_fetch === null) expect(own.records.sessions.listUnfetchedSessions().map(({ id }) => id)).not.toContain(session.id);
   return session.state;
 }
 

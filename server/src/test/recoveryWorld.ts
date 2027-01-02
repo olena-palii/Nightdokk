@@ -1,11 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { BranchFetches } from '../app/branchFetches.ts';
 import { LogArchive } from '../app/logArchive.ts';
 import { NodeWatch } from '../app/nodeWatch.ts';
 import { SessionRecovery } from '../app/sessionRecovery.ts';
-import { ForbiddenPhrases } from '../core/forbidden.ts';
 import { type Session, workspaceId } from '../core/session.ts';
 import { SqliteNodeRepository } from '../database/catalog.ts';
 import { idOf } from './samples.ts';
@@ -22,12 +20,10 @@ type LeftOverLogs = Pick<LogArchive, 'foldersWithLog' | 'compressLeftOver'>;
 export class RecoveryWorld {
   readonly service: ServiceWorld;
   readonly compressions: (() => Promise<void>)[] = [];
-  phrases: readonly string[] = [];
   logs!: LeftOverLogs;
   readonly #ownLogs: LeftOverLogs | null;
   recovery!: SessionRecovery;
   watch!: NodeWatch;
-  fetches!: BranchFetches;
 
   constructor(service: ServiceWorld, logs: LeftOverLogs | null = null) {
     this.service = service;
@@ -52,16 +48,6 @@ export class RecoveryWorld {
     this.recovery = new SessionRecovery({ sessions: records.sessions, executors, states, stops, output, cleanup, logs: this.logs });
     const nodes = new SqliteNodeRepository(world.database);
     this.watch = new NodeWatch({ nodes, executors, recovery: this.recovery, clock, log });
-    this.fetches = new BranchFetches({
-      sessions: records.sessions,
-      executors: service.executors,
-      stops,
-      projectPlaceOf: ({ project_id }) => ({ id: project_id, folder: 'owner' }),
-      phrases: () => this.readPhrases(),
-      message: () => Promise.resolve('Leave it out.'),
-      clock,
-      log,
-    });
   }
 
   get #logFolder(): string {
@@ -90,10 +76,6 @@ export class RecoveryWorld {
 
   get node(): string {
     return this.session.node_id;
-  }
-
-  readPhrases(): Promise<ForbiddenPhrases> {
-    return Promise.resolve(new ForbiddenPhrases(this.phrases));
   }
 
   recover(): Promise<void> {
