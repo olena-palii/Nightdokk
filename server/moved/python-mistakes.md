@@ -28,3 +28,9 @@ The move carries these over as they are, so that a difference always means a mis
 | If a newer commit is added while GitHub starts the checks of the older one again, the newer one shows "waiting" and loses its saved problem until it is published | `SqliteRequestChecksRepository.save_started_again` | kept |
 | If a newer commit is added while broken checks of the older one are read, a refused merge is forgotten although no check starts again | `SqliteRequestChecksRepository.want_recheck` | kept |
 | One saved answer about checks that cannot be read stops the reading of the checks of all runs | `SqliteRequestChecksRepository.published` | kept |
+| If a person who may change the project writes a comment just before Nightdokk resolves its thread, the thread stays resolved and the comment can go unnoticed. In a resolved thread nobody asks GitHub whether the writer may change the project. A comment of the account that Nightdokk uses is noticed | `conversations` in `github_comments.py` | kept |
+| Any error while reading the file with the agent's answers counts as no answer, also one that would pass. Nightdokk then posts that there is no answer, and does not try again | `AgentAnswers.read` | kept |
+| An answer that contains a NUL character cannot be sent, because no program takes one as an argument. It is tried again every minute, and the later answers of the run wait behind it | `GitHubCli.answer`, `RequestComments._try_to_answer` | kept |
+| An answer that GitHub refuses for good is tried again every minute as long as the run is open | `RequestComments._try_to_answer` | kept |
+| If the search for secrets fails for one answer, or the list of forbidden phrases cannot be read, the later answers of that run wait too | `RequestComments._try_to_answer` | kept |
+| If one answer works and a later one in the same look fails, the next try comes after 2 seconds instead of a minute, up to twice | `RequestComments._answer` | kept |
