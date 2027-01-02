@@ -425,24 +425,28 @@ it('work that comes back goes on in the same conversation, and the run is saved 
   const saveWith = () => void seen.push(world.session.state, world.session.branch_fetch);
   const back = await world.service.continueWork(world.session, 'The checks failed', saveWith);
   expect(back).toMatchObject({ state: 'running', branch_fetch: null, finished_at: null, recovery: { retries: 0 } });
-  expect(seen).toEqual(['completed', FETCHED]);
+  expect(seen).toEqual(['completed', null]);
   expect(world.commands[1]).toEqual(['provider', '--resume', 'provider-id', 'The checks failed']);
   const [first, second] = world.world.podman.orders;
   expect(second?.workspace).toEqual(first?.workspace);
   expect(world.reading.jobs).toHaveLength(2);
 });
 
-it('work that cannot come back stays as it was', async () => {
+it('work that cannot come back stays as it was, and its branch is fetched again if an agent had started', async () => {
   const world = await aFinishedStep();
   const before = world.session;
+  expect(before.branch_fetch).toEqual(FETCHED);
+  world.computer.isFull = true;
+  await expect(world.service.continueWork(before, 'again', () => undefined)).rejects.toThrow('disk full');
+  expect(world.session).toEqual(before);
+  expect(world.commands).toHaveLength(1);
+  world.computer.isFull = false;
   const fail = (): undefined => {
     throw new Error('the run is not saved');
   };
   await expect(world.service.continueWork(before, 'again', fail)).rejects.toThrow('the run is not saved');
-  expect(world.session).toEqual(before);
+  expect(world.session).toEqual({ ...before, branch_fetch: null });
   expect(world.world.podman.running(before.id)).toEqual([]);
-  world.computer.isFull = true;
-  await expect(world.service.continueWork(before, 'again', () => undefined)).rejects.toThrow('disk full');
   expect(world.commands).toHaveLength(2);
 });
 

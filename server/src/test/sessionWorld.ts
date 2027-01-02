@@ -17,10 +17,12 @@ import { later, type Time } from '../core/time.ts';
 import { SqliteActionRepository } from '../database/actions.ts';
 import type { Database } from '../database/database.ts';
 import { SqliteEventRepository } from '../database/events.ts';
+import { SqliteOrchestratorRepository } from '../database/orchestrators.ts';
 import { SqliteSessionRepository } from '../database/sessions.ts';
 import { sql } from '../database/sql.ts';
 import { PretendContainers } from './pretendContainers.ts';
-import { NOW } from './samples.ts';
+import { idOf, NOW } from './samples.ts';
+import { aRun } from './storedRuns.ts';
 import { anotherSession, storedSession } from './storedSession.ts';
 
 export class SessionWorld {
@@ -148,6 +150,15 @@ const SITUATIONS = {
   running: { fields: { state: 'running', container_id: 'c1' }, container: AGENT },
   waiting_input: { fields: { state: 'waiting_input', container_id: 'c1', question_id: 1 }, container: ENDED },
   completed: { fields: { state: 'completed', container_id: 'c1' }, container: ENDED },
+  fetched_step: {
+    fields: {
+      state: 'completed',
+      container_id: 'c1',
+      orchestrator: { run_id: idOf(40), step_id: 'implement' },
+      branch_fetch: { kind: 'fetched', at: NOW, head: 'a'.repeat(40) },
+    },
+    container: ENDED,
+  },
   paused_limit: { fields: { state: 'paused_limit', container_id: 'c1', paused_limit: { resume_at: NOW } }, container: ENDED },
 } as const satisfies Record<string, { fields: Partial<Session>; container: object | null }>;
 
@@ -156,6 +167,7 @@ export type Situation = keyof typeof SITUATIONS;
 export function worldsOf(): (situation: Situation) => SessionWorld {
   const { database } = storedSession();
   database.runScript('PRAGMA synchronous = OFF');
+  new SqliteOrchestratorRepository(database).createRun(aRun(40));
   let number = 1;
   return (situation) => {
     number += 1;

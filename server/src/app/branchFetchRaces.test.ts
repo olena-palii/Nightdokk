@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { changeSession } from '../core/session.ts';
 import { anEndedStep, type RecoveryWorld } from '../test/recoveryWorld.ts';
 
@@ -6,6 +6,15 @@ const AGENT = { running: true, started: true };
 
 const fetchOnce = (own: RecoveryWorld): Promise<unknown> => own.fetches.fetchOnce(own.session.id);
 const workAgain = (own: RecoveryWorld): Promise<unknown> => own.service.service.continueWork(own.session, 'again', () => undefined);
+
+const LATER = 'b'.repeat(40);
+
+async function aFetchedStep(): Promise<RecoveryWorld> {
+  const own = await aRecoveredStep();
+  expect(await fetchOnce(own)).toMatchObject({ kind: 'fetched' });
+  own.service.computer.fetches.length = 0;
+  return own;
+}
 
 async function aRecoveredStep(): Promise<RecoveryWorld> {
   const own = await anEndedStep();
@@ -77,4 +86,48 @@ it('the network of a container that was lost is closed and reported before the f
   await own.fetches.fetchAll(own.node);
   await own.world.cleanup.stopUnneeded(own.node);
   expect([reported, reports(), own.running]).toEqual([1, 1, []]);
+});
+
+it('commits of an agent whose start was cut off by a restart are fetched, also if the run is cancelled then', async () => {
+  const own = await aFetchedStep();
+  const started = Promise.withResolvers<undefined>();
+  own.podman.pause = (label, arrives) => {
+    if (!label.startsWith('start')) return Promise.resolve('works');
+    arrives();
+    started.resolve(undefined);
+    return new Promise(() => undefined);
+  };
+  void workAgain(own);
+  await started.promise;
+  expect([own.session.state, own.session.branch_fetch, own.running.length]).toEqual(['completed', null, 1]);
+  own.service.computer.head = LATER;
+  own.restart();
+  own.answer();
+  await own.watch.look(own.node);
+  expect([own.session.state, own.running]).toEqual(['completed', []]);
+  await own.world.archive();
+  await own.fetches.fetchAll(own.node);
+  expect(own.session.branch_fetch).toMatchObject({ kind: 'fetched', head: LATER });
+});
+
+it('commits of an agent whose start could not be saved are fetched without a restart', async () => {
+  const own = await aFetchedStep();
+  const refused = own.service.service.continueWork(own.session, 'again', () => {
+    own.service.computer.head = LATER;
+    throw new Error('database is locked');
+  });
+  await expect(refused).rejects.toThrow('database is locked');
+  expect([own.session.state, own.session.branch_fetch, own.running]).toEqual(['completed', null, []]);
+  expect(await fetchOnce(own)).toMatchObject({ kind: 'fetched', head: LATER });
+});
+
+it('no agent starts while the old fetch cannot be forgotten', async () => {
+  const own = await aFetchedStep();
+  const before = own.session;
+  vi.spyOn(own.records.sessions, 'updateSession').mockImplementationOnce(() => {
+    throw new Error('database is locked');
+  });
+  own.podman.calls.length = 0;
+  await expect(workAgain(own)).rejects.toThrow('database is locked');
+  expect([own.session, own.podman.calls]).toEqual([before, ['list']]);
 });

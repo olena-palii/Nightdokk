@@ -49,6 +49,7 @@ export class SessionLaunches {
       if (!isFree || !this.#isStill(session)) return this.#stored(session.id);
       await this.#stopEarlier(session);
       if (!this.#isStill(session)) return this.#stored(session.id);
+      this.#forgetFetch(session.id);
       const container = await this.#startAgent(session, launch);
       if (container === null) return this.#stored(session.id);
       try {
@@ -81,6 +82,14 @@ export class SessionLaunches {
       current.state === session.state &&
       current.container_id === session.container_id
     );
+  }
+
+  #forgetFetch(sessionId: string): void {
+    const { sessions } = this.#parts.records;
+    sessions.transaction(() => {
+      const session = this.#stored(sessionId);
+      if (session.branch_fetch !== null) sessions.updateSession(changeSession(session, { branch_fetch: null }));
+    });
   }
 
   #stopEarlier(session: Session): Promise<void> {

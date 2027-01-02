@@ -45,6 +45,7 @@ const ACTS = {
       stoppedBy('stalled'),
       whileRunning(() => true),
     ),
+  'returned work': ({ service, session }) => service.service.continueWork(session, 'again', () => undefined),
   resume: ({ service, session }) => service.service.resumeLimit(session.id),
 } as const satisfies Record<string, Act>;
 type ActName = keyof typeof ACTS;
@@ -95,6 +96,7 @@ async function tell(play: Play, stored: SessionWorld, names: readonly ActName[],
     expect(wasSent, 'no start is sent after a cancel is saved').toBe('');
     expect(own.running.length, 'two agents work at once').toBeLessThan(2);
     expect(Math.max(0, ...podman.starts.values()), 'a container is started once').toBeLessThan(2);
+    if (own.running.length > 0) expect(own.session.branch_fetch, 'a branch counts as fetched while its agent works').toBeNull();
     if (isOver(own.session)) expect(own.running, 'an agent outlives its session').toEqual([]);
   };
   const restart = () => {
@@ -144,6 +146,8 @@ const SETS: [Situation, ActName[], Budget, string[]][] = [
   ['running', ['cancel', 'another cancel'], { restarts: 1 }, ['cancelled']],
   ['running', ['archive', 'another archive'], { restarts: 1 }, ['cancelled']],
   ['completed', ['archive'], { restarts: 1 }, ['completed']],
+  ['fetched_step', ['returned work'], { restarts: 1 }, ['cancelled', 'completed', 'running']],
+  ['fetched_step', ['returned work'], { restarts: 1, faults: 1, outcomes: ['refused', 'cut off', 'lost'] }, ['completed', 'running']],
   ['completed', ['archive', 'another archive'], { restarts: 1 }, ['completed']],
   ['paused_limit', ['resume'], { restarts: 1, faults: 1, outcomes: ['refused', 'cut off'] }, ['paused_limit', 'running']],
   ['paused_limit', ['archive'], { restarts: 1 }, ['cancelled', 'paused_limit']],
@@ -190,6 +194,7 @@ it.each([
   ['running', 'cancel', ['cancelled']],
   ['running', 'question', ['waiting_input']],
   ['completed', 'archive', ['completed']],
+  ['fetched_step', 'returned work', ['completed', 'running']],
 ] as const)('from %s, Podman may go away at any moment after a restart during: %s', { timeout: 120_000 }, async (situation, name, ends) => {
   const newWorld = worldsOf();
   const reached = new Set<string>();

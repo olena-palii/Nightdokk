@@ -11,10 +11,11 @@ ENDED = frozenset({"completed", "failed"})
 
 class Protection(StrEnum):
     COUNTS_TOGETHER = "the return is saved together with the session that works again"
-    WAITS_FOR_OTHERS = "a round starts only when no container of its session works"
+    STOPS_OTHERS_FIRST = "a branch is fetched only after every container of its session stopped"
     WAITS_AFTER_A_FAILED_SAVE = "the run does not fail while its new container still works"
     TRIES_AGAIN = "a container that did not stop is stopped later"
     FORGETS_THE_RESULT = "the old result is removed when the session works again"
+    FORGETS_IT_FIRST = "that happens before the new container starts"
     LOOKS_AGAIN = "the fetch looks again whether the session is still over"
     REPLACES_ONCE = "a new agent starts only for the session that took the last return"
     REMEMBERS_THE_NEW_AGENT = "a return remembers that a new agent already took it over"
@@ -29,6 +30,7 @@ class State(NamedTuple):
     works: bool = True
     strays: int = 0
     is_fetched: bool = False
+    has_new_commits: bool = False
     verdict: str = "none"
     is_lost: bool = False
     is_silent: bool = False
@@ -90,9 +92,12 @@ class Model:
             yield Step(label, calm, comes_by_itself=False)
 
     def _agent(self, s: State) -> Iterator[Step]:
+        if s.strays and not s.has_new_commits:
+            committed = s._replace(has_new_commits=True)
+            yield Step("the agent in the leftover commits", committed, comes_by_itself=False)
         if not s.works:
             return
-        done = s._replace(works=False)
+        done = s._replace(works=False, has_new_commits=True)
         finished = done._replace(session="completed", finished_rounds=s.finished_rounds + 1)
         yield Step("the agent finishes its round", finished)
         if s.silences and not s.took_the_return:
@@ -106,20 +111,30 @@ class Model:
     def _fetches(self, s: State) -> Iterator[Step]:
         if s.fetcher == "idle" and _waits_for_a_fetch(s):
             yield Step("the fetch lists the session", s._replace(fetcher="listed"))
-        if s.fetcher != "listed":
-            return
         idle = s._replace(fetcher="idle")
+        if s.fetcher == "fetched":
+            saved = idle._replace(is_fetched=True) if _waits_for_a_fetch(s) else idle
+            yield Step("the result of the fetch is saved", saved)
+        if s.fetcher != "listed" or s.tick == "save":
+            return
         if _waits_for_a_fetch(s):
-            yield Step("the branch is fetched", idle._replace(is_fetched=True))
+            yield Step("the branch is fetched", self._fetched(s)._replace(fetcher="fetched"))
         elif s.works and not s.is_fetched and not self.has(Protection.LOOKS_AGAIN):
             stopped = idle._replace(works=False, was_stopped_by_a_fetch=True)
             yield Step("the fetch meets a working session", stopped)
         else:
             yield Step("the fetch finds nothing to do", idle)
 
+    def _fetched(self, s: State) -> State:
+        strays = 0 if self.has(Protection.STOPS_OTHERS_FIRST) else s.strays
+        verdict = "none" if s.has_new_commits else s.verdict
+        return s._replace(strays=strays, has_new_commits=False, verdict=verdict)
+
     def _results(self, s: State) -> Iterator[Step]:
-        if _waits_for_a_fetch(s) and s.tick == "idle" and s.run == "running":
-            yield Step("the tick fetches the branch itself", s._replace(is_fetched=True))
+        may_fetch = s.tick == "idle" and s.run == "running" and s.fetcher != "fetched"
+        if _waits_for_a_fetch(s) and may_fetch:
+            fetched = self._fetched(s)._replace(is_fetched=True)
+            yield Step("the tick fetches the branch itself", fetched)
         if s.is_fetched and s.session == "completed" and s.verdict == "none":
             yield Step("the checks fail", s._replace(verdict="red"))
             yield Step("the checks pass", s._replace(verdict="green"))
@@ -153,10 +168,14 @@ class Model:
             )
             yield Step("the new session is saved with the return", taken)
         elif s.tick == "start":
-            if s.strays and self.has(Protection.WAITS_FOR_OTHERS):
-                yield Step("the round waits for the leftover", s._replace(tick="idle"))
-                return
-            yield Step("a container starts", s._replace(strays=s.strays + 1, tick="save"))
+            forgets_first = self.has(Protection.FORGETS_IT_FIRST)
+            forgets = forgets_first and self.has(Protection.FORGETS_THE_RESULT)
+            kept = s.is_fetched and not forgets
+            started = s._replace(strays=s.strays + 1, tick="save", is_fetched=kept)
+            yield Step("a container starts", started)
+            if s.save_failures and forgets:
+                nothing = s._replace(tick="idle", save_failures=s.save_failures - 1)
+                yield Step("the old result cannot be removed, so nothing starts", nothing)
             if s.start_failures:
                 fewer = s.start_failures - 1
                 waits = s._replace(tick="idle", start_failures=fewer)
@@ -223,6 +242,8 @@ def broken_guarantees(s: State) -> Iterator[str]:
         yield "a return is counted that no finished round caused"
     if s.was_stopped_by_a_fetch:
         yield "a fetch of the last round stopped the agent of this one"
+    if s.is_fetched and s.has_new_commits:
+        yield "commits count as fetched, but are only in the clone"
     if s.new_agents_of_this_return > 1:
         yield "one return starts two new agents"
     still_works = s.strays and s.run != "cancelled"
