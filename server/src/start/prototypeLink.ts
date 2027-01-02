@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { parseArgs } from 'node:util';
 import type { ClockPort } from '../core/providers.ts';
 import type { Log } from '../core/log.ts';
@@ -22,7 +23,7 @@ interface LinkParts {
 function readOptions(args: readonly string[]): LinkOptions {
   const { values } = parseArgs({ args: [...args], options: { links: { type: 'string' }, site: { type: 'string' } } });
   if (values.links === undefined) throw new TypeError('--links needs a file');
-  return { links: values.links, site: values.site };
+  return { links: path.resolve(values.links), site: values.site === undefined ? undefined : path.resolve(values.site) };
 }
 
 async function answerOrShare({ links: file, site }: LinkOptions, { clock, log, address = homeAddress }: LinkParts): Promise<number> {

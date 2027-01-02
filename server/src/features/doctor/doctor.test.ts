@@ -361,7 +361,10 @@ it.each(['repository', 'a folder with spaces'])('the new server is found by its 
 
 it.each([
   ['node server/src/start/main.ts --port 8000', '.'],
+  ['node ./server/src/start/main.ts --port 8000', '.'],
   ['node --watch src/start/main.ts', 'server'],
+  ['node ../server/src/start/main.ts --port 8000', 'server'],
+  ['node main.ts --port 8000', 'server/src/start'],
 ])('the new server is found by a command typed in its checkout: %s', async (command, folder) => {
   const world = doctorWorld();
   mkdirSync(path.join(world.repository, 'server/src/start'), { recursive: true });
@@ -370,6 +373,14 @@ it.each([
   expect((await examined(world)).check('backend port').message).toBe('8000 is held by Nightdokk');
   world.computer.listeners.set(8000, new Map([['5', { ...held, folder: world.root }]]));
   expect((await examined(world)).check('backend port').message).toBe('8000 is held by node (pid 5)');
+});
+
+it('the new server is found behind an option of Node that names another file', async () => {
+  const world = doctorWorld();
+  mkdirSync(path.join(world.repository, 'server/src/start'), { recursive: true });
+  const command = `node --env-file /else/.env ${world.repository}/server/src/start/main.ts --port 8000`;
+  world.computer.listeners.set(8000, new Map([['5', { program: 'node', command, folder: '/' }]]));
+  expect((await examined(world)).check('backend port').message).toBe('8000 is held by Nightdokk');
 });
 
 it.each([' doctor --json', ' prototype-link', ' update-kinds abc', '.old'])(

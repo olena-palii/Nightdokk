@@ -1,3 +1,5 @@
+import { once } from 'node:events';
+import { type AddressInfo, createServer } from 'node:net';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { NoHomeNetworkError } from '../features/network-site/homeAddress.ts';
@@ -65,4 +67,16 @@ it.each([
   expect(lastError()).toMatch(/^Usage: prototype-link --links /);
   expect(lastError()).toContain(problem);
   expect(address).not.toHaveBeenCalled();
+});
+
+it('the socket is a file, also when its name could be a port', async () => {
+  const { run } = command();
+  const other = createServer((client) => client.end('an answer of another program'));
+  onTestFinished(() => void other.close());
+  await once(other.listen(0, 'localhost'), 'listening');
+  const { port } = other.address() as AddressInfo;
+  for (const links of [String(port), '']) {
+    expect(await run('--links', links)).toBe(1);
+    expect(lastError()).toContain('The prototype is not shared');
+  }
 });
