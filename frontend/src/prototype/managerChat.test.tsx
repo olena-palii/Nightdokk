@@ -192,9 +192,7 @@ describe('the chat with a manager', () => {
     expect(screen.getByText('Every task gets')).toBeInTheDocument();
     press('Open Statement import · Manager');
     askSuggested('Which profile?');
-    expect(screen.getByRole('dialog', { name: 'Statement import · Manager' })).toHaveTextContent(
-      'Every task gets the default orchestrator profile',
-    );
+    expect(screen.getByRole('dialog', { name: 'Statement import · Manager' })).toHaveTextContent('Every task gets the default run profile');
   });
 
   it('shows what the manager recommends on the question of a run', () => {

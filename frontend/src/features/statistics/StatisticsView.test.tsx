@@ -54,7 +54,7 @@ describe('StatisticsView', () => {
 
   it('opens a pair from the Overview on Compare, and keeps it after a visit to another tab', () => {
     renderStatistics('overview');
-    const finding = screen.getByText('Orchestrators are faster and complete more often').closest('li');
+    const finding = screen.getByText('Runs are faster and complete more often').closest('li');
     if (!finding) throw new Error('No finding');
     fireEvent.click(within(finding).getByRole('button', { name: 'Compare' }));
     expect(screen.getByRole('tab', { name: 'Compare', selected: true })).toBeVisible();

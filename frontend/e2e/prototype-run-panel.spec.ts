@@ -91,7 +91,7 @@ for (const { width, height } of SIZES) {
     const findings: string[] = [];
     for (const id of RUNS) {
       for (const tab of ['chat', 'overview', 'changes']) {
-        await page.goto(`/prototype.html#/agents/orchestrators/${id}/${tab}`);
+        await page.goto(`/prototype.html#/runs/orchestrators/${id}/${tab}`);
         await expect(page.locator('.run-panel:visible')).toBeVisible();
         if (tab === 'chat') {
           await page.reload();
@@ -213,7 +213,7 @@ async function geometry(page: Page) {
 
 for (const { width, height } of screens) {
   for (const [view, path] of [
-    ['side panel', 'agents/orchestrators'],
+    ['side panel', 'runs/orchestrators'],
     ['Full view', 'run'],
   ] as const) {
     test(`the ${view} has one scroller, a pinned head and nothing covered at ${String(width)}x${String(height)}`, async ({ page }) => {
@@ -260,7 +260,7 @@ for (const { width, height } of screens) {
 for (const { width, height } of [laptop, phone]) {
   test(`scrolling up in the chat offers a way back to the latest message at ${String(width)}x${String(height)}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await page.goto('/prototype.html#/agents/orchestrators/run-104/chat');
+    await page.goto('/prototype.html#/runs/orchestrators/run-104/chat');
     const log = page.getByRole('log', { name: 'Conversation' });
     const last = log.getByText('Should the component gallery open at');
     await expect(last).toBeInViewport();
@@ -277,7 +277,7 @@ for (const { width, height } of [laptop, phone]) {
 }
 
 for (const { width, height } of [monitor, laptop, phone]) {
-  for (const path of ['agents/orchestrators', 'run'] as const) {
+  for (const path of ['runs/orchestrators', 'run'] as const) {
     test(`a decision takes one click in ${path} at ${String(width)}x${String(height)}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       for (const [id, action] of [
@@ -323,7 +323,7 @@ async function barFindings(page: Page) {
 }
 
 for (const { width, height } of [phone, laptop]) {
-  for (const path of ['agents/orchestrators', 'run'] as const) {
+  for (const path of ['runs/orchestrators', 'run'] as const) {
     test(`the decision bar in ${path} stays readable and uncovered at ${String(width)}x${String(height)}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       const findings: string[] = [];
@@ -342,20 +342,20 @@ for (const { width, height } of [phone, laptop]) {
 
 test('an opened decision closes when another run is opened', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/agents/orchestrators/run-115/overview');
+  await page.goto('/prototype.html#/runs/orchestrators/run-115/overview');
   await expander(page).click();
   await expect(page.getByRole('button', { name: 'Hide', exact: true })).toBeVisible();
-  await page.goto('/prototype.html#/agents/orchestrators/run-110/overview');
+  await page.goto('/prototype.html#/runs/orchestrators/run-110/overview');
   await expect(page.locator('.run-panel:visible').getByText('run-110', { exact: true })).toBeVisible();
-  await page.goto('/prototype.html#/agents/orchestrators/run-115/overview');
+  await page.goto('/prototype.html#/runs/orchestrators/run-115/overview');
   await expect(expander(page)).toBeVisible();
   await expect(page.getByRole('tabpanel', { name: 'Run details' })).toBeVisible();
 });
 
 test('a paused run shows a note and no decision to open', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/agents/orchestrators');
-  for (const path of ['agents/orchestrators', 'run']) {
+  await page.goto('/prototype.html#/runs/orchestrators');
+  for (const path of ['runs/orchestrators', 'run']) {
     await page.goto(`/prototype.html#/${path}/session-57/overview`);
     const pause = page.getByRole('button', { name: 'Pause', exact: true });
     if (await pause.isVisible()) await pause.click();

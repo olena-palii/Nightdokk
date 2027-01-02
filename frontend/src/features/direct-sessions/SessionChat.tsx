@@ -28,17 +28,19 @@ export function SessionChat({ session }: { session: ListedSession }) {
   const { log } = useSessionLogStore();
   const { answer } = useSessionsStore();
   const follow = useFollowLatest(log.length);
+  const author = session.step ? 'Run agent' : 'Session agent';
   const question = takesAnswer(session) ? session.question : null;
   const { refusal, watch } = useRefusal(session.id);
   const refused = refusal && refusal.about !== (question && questionPlace(question)) ? refusal.text : null;
   return (
     <AnswerChat
+      author={author}
       title={session.title}
       question={question}
       onAnswer={(asked, text) => watch(questionPlace(asked), 'The answer was not sent', () => answer(session.id, asked.id, text))}
       follow={follow}
       note={readOnlyNote(session)}>
-      <SessionLog log={log.filter(({ id }) => id !== question?.id)} />
+      <SessionLog author={author} log={log.filter(({ id }) => id !== question?.id)} />
       {refused !== null && (
         <Message author="Nightdokk">
           <TroubleNote tone="quiet">{refused}</TroubleNote>

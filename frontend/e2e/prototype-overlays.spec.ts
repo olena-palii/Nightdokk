@@ -43,7 +43,7 @@ test('only P0 and P1 tasks show their priority in the danger colour on a board',
 
 test('closing a dropdown by clicking the dialog backdrop keeps the dialog and what was typed', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/agents/orchestrators');
+  await page.goto('/prototype.html#/runs/orchestrators');
   await page.getByRole('button', { name: 'Create new' }).click();
   const dialog = page.getByRole('dialog', { name: 'Create new' });
   await dialog.getByRole('textbox', { name: 'Task' }).fill('Keep me');

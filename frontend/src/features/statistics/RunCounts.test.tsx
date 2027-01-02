@@ -13,7 +13,7 @@ it('shows the same counts on the Agents page, in the mast and on Statistics', ()
   const counts = runCounts(INITIAL_RUNS);
   expect(counts.listed).toBe(counts.working);
 
-  window.location.hash = '#/agents/orchestrators';
+  window.location.hash = '#/runs/orchestrators';
   render(<PrototypeApp />);
   const onTabs = [/^Requests/, /^Ready for review/, /^Running/, /^Done/].map((name) =>
     Number(/\d+$/.exec(screen.getByRole('tab', { name }).textContent)?.[0]),

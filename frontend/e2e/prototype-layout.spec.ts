@@ -41,7 +41,7 @@ test('jumping to statistics and scrolling to the bottom keeps the workspace in t
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
-for (const list of ['agents/done', 'sessions/active']) {
+for (const list of ['runs/done', 'sessions/active']) {
   test(`keeps ${list} column headings at the top of the run list`, async ({ page }) => {
     await page.setViewportSize(laptop);
     await page.goto(`/prototype.html#/${list}`);
@@ -71,8 +71,8 @@ for (const list of ['agents/done', 'sessions/active']) {
 }
 
 const TOP_LEVEL_ROUTES = [
-  '#/agents/requests',
-  '#/agents/orchestrators',
+  '#/runs/requests',
+  '#/runs/orchestrators',
   '#/sessions/active',
   '#/boards',
   '#/library',
@@ -177,12 +177,12 @@ for (const { hash, tabs } of [
 }
 
 const MAP_ROUTES = [
-  '#/agents/requests',
-  '#/agents/ready',
+  '#/runs/requests',
+  '#/runs/ready',
   '#/projects',
   '#/stages',
   '#/boards',
-  '#/agents/orchestrators',
+  '#/runs/orchestrators',
   '#/library',
   '#/issues/issues',
   '#/statistics/overview',
@@ -233,7 +233,7 @@ for (const { width, height } of [laptop, phone]) {
 
 test('an open dialog is drawn over the mast, the sidebar and the footer', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/agents/orchestrators');
+  await page.goto('/prototype.html#/runs/orchestrators');
   await page.getByRole('button', { name: 'Create new' }).click();
   const dialog = page.getByRole('dialog', { name: 'Create new' });
   await expect(dialog).toBeVisible();
@@ -248,7 +248,7 @@ test('an open dialog is drawn over the mast, the sidebar and the footer', async 
 
 test('product UI text stays readable on its background', async ({ page }) => {
   await page.goto('/');
-  for (const text of [page.getByRole('heading', { name: 'Agents' }), page.getByText('The runs could not be loaded.')]) {
+  for (const text of [page.getByRole('heading', { name: 'Runs' }), page.getByText('The runs could not be loaded.')]) {
     await expect(text).toBeVisible();
     const contrast = await text.evaluate((el) => {
       const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
@@ -316,7 +316,7 @@ test('Back on a skill opened directly goes to its parent page', async ({ page })
 });
 
 test('Effort opens exact historical skill version without changing main', async ({ page }) => {
-  await page.goto('/prototype.html#/agents/orchestrators/run-104/effort');
+  await page.goto('/prototype.html#/runs/orchestrators/run-104/effort');
   const skillsToggle = page.getByText('Skills · 1').first();
   await skillsToggle.click();
   await page.getByRole('link', { name: 'design-review v1' }).click();
@@ -350,8 +350,8 @@ test('Agent version -> Run -> reload -> Back returns to version, and history-onl
   await expect(page.getByRole('combobox', { name: 'Preview version' })).toHaveAttribute('data-value', 'v1');
 });
 
-test('Agents and Sessions both name the Status column and open the chat of the current agent', async ({ page }) => {
-  await page.goto('/prototype.html#/agents/requests');
+test('Runs and Sessions both name the Status column and open the chat of the current agent', async ({ page }) => {
+  await page.goto('/prototype.html#/runs/requests');
   await expect(page.getByRole('columnheader', { name: 'Status' })).toHaveCount(1);
   await page
     .getByRole('button', { name: /Resolve multi-currency rounding/i })

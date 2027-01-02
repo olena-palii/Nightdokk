@@ -9,7 +9,7 @@ const MAP_ENTRIES: Record<string, WorkspacePage> = {
   Projects: 'projects',
   'Project docs': 'docs',
   'Project history': 'history',
-  Agents: 'agents',
+  Runs: 'agents',
   Sessions: 'sessions',
   Managers: 'managers',
   'Agents & Skills': 'library',
@@ -25,7 +25,7 @@ const MAP_ENTRIES: Record<string, WorkspacePage> = {
 
 const ONLY_ON_MAP: Record<string, WorkspacePage> = { 'Agent setup': 'stages', 'Manager setup': 'manager-setup', Settings: 'settings' };
 
-const PAGES_WITH_CHAT = ['#/designs', '#/agents/orchestrators', '#/issues/issues', '#/statistics/efficiency', '#/managers'];
+const PAGES_WITH_CHAT = ['#/designs', '#/runs/orchestrators', '#/issues/issues', '#/statistics/efficiency', '#/managers'];
 
 const emojisOf = (element: HTMLElement) => [...element.querySelectorAll('[data-emoji]')].map((face) => face.getAttribute('data-emoji'));
 
@@ -87,7 +87,7 @@ describe('page icons and the agent icon', () => {
       .map((button) => button.textContent);
     expect(labels).toEqual(['Agent setup', 'Manager setup', 'Agents & Skills', 'Settings']);
     fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
-    for (const [label, places] of Object.entries({ 'Agent setup': ['Agents'], 'Manager setup': ['Managers'], Settings: [] })) {
+    for (const [label, places] of Object.entries({ 'Agent setup': ['Runs'], 'Manager setup': ['Managers'], Settings: [] })) {
       fireEvent.click(setup().getByRole('button', { name: label }));
       expect(screen.getByRole('heading', { name: label, level: 1 })).toBeVisible();
       expect(current(), label).toEqual(places);
@@ -122,7 +122,7 @@ describe('page icons and the agent icon', () => {
   });
 
   it('shows the agent icon in the chat of a run and none in the table', () => {
-    window.location.hash = '#/agents/requests/run-105/chat';
+    window.location.hash = '#/runs/requests/run-105/chat';
     render(<PrototypeApp />);
     expect(agentIcons(screen.getByRole('region', { name: 'Session chat' }))).toBeGreaterThan(0);
     expect(agentIcons(screen.getByRole('table'))).toBe(0);

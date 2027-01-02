@@ -10,7 +10,7 @@ beforeEach(() => {
 const columns = () => screen.getAllByRole('columnheader').map((header) => header.textContent);
 
 it('hides Project when only one project is chosen', () => {
-  window.location.hash = '#/agents/requests';
+  window.location.hash = '#/runs/requests';
   render(<PrototypeApp />);
   expect(columns()).toContain('Project');
   fireEvent.click(within(screen.getByRole('group', { name: 'Project filter' })).getByRole('button', { name: 'GrandCapital' }));
@@ -19,7 +19,7 @@ it('hides Project when only one project is chosen', () => {
 });
 
 it('says that a run plans, and names the stage of a run that works', () => {
-  window.location.hash = '#/agents/orchestrators';
+  window.location.hash = '#/runs/orchestrators';
   render(<PrototypeApp />);
   const text = (id: string) => screen.getByText(id).closest('tr')?.textContent;
   expect(text('run-121')).toContain('Planning · Reading the code');
@@ -27,7 +27,7 @@ it('says that a run plans, and names the stage of a run that works', () => {
 });
 
 it('tells in the open run what its row leaves out: the blocked tasks and where a session came from', () => {
-  window.location.hash = '#/agents/requests/run-108/overview';
+  window.location.hash = '#/runs/requests/run-108/overview';
   const { unmount } = render(<PrototypeApp />);
   expect(screen.getByText('Blocks 1 task').closest('table')).toBeNull();
   unmount();

@@ -3,15 +3,22 @@ import {
   type CheckOutcome,
   type Conversation,
   type GitHubRepository,
+  type NewAnswer,
   type NewPullRequest,
   type PullRequest,
   type PullRequestReading,
   type PullRequestState,
   RemoteError,
   type RemoteProblem,
+  type Said,
 } from '../core/pullRequests.ts';
+import { NOW } from './samples.ts';
 
 const ADDRESS = 'https://github.com/someone/project';
+
+function refuseAfterStop(signal: AbortSignal | undefined): void {
+  if (signal?.aborted !== false) throw new RemoteError('unreachable', 'Nightdokk is stopping');
+}
 
 export class PretendGitHub implements GitHubPort {
   readonly requests = new Map<string, PullRequest[]>();
@@ -23,6 +30,9 @@ export class PretendGitHub implements GitHubPort {
   canRerun = true;
   reads = 0;
   readonly reruns: string[] = [];
+  conversations: Conversation[] = [];
+  readonly answers: NewAnswer[] = [];
+  now = () => NOW;
   reading: PullRequestReading = {
     state: 'open',
     head: 'a'.repeat(40),
@@ -133,16 +143,42 @@ export class PretendGitHub implements GitHubPort {
     return this.#does('log', repository, () => this.logs.get(url) ?? '');
   }
 
-  comments(): Promise<Conversation[]> {
-    return Promise.reject(new Error('Nothing pretends comments yet'));
+  write(body: string, thread: string | null = 'T1', how: Partial<Said> = {}): void {
+    const id = `C${String(this.conversations.flatMap(({ said }) => said).length)}`;
+    const said = { id, author: 'owner', body, at: this.now(), may_change: true, by_this_account: false, is_draft: false, ...how };
+    const index = this.conversations.findIndex((each) => thread !== null && each.thread === thread);
+    const found = this.conversations[index];
+    if (found !== undefined) this.conversations[index] = { ...found, said: [...found.said, said] };
+    else {
+      const place = thread === null ? null : 'shared.txt:1';
+      this.conversations.push({ url: `https://example.test/${id}`, said: [said], thread, resolved: false, place });
+    }
   }
 
-  answer(): Promise<void> {
-    return Promise.reject(new Error('Nothing pretends answers yet'));
+  markResolved(thread: string, resolved: boolean): void {
+    this.conversations = this.conversations.map((each) => (each.thread === thread ? { ...each, resolved } : each));
   }
 
-  setResolved(): Promise<void> {
-    return Promise.reject(new Error('Nothing pretends threads yet'));
+  async comments(repository: GitHubRepository, number: number, signal?: AbortSignal): Promise<Conversation[]> {
+    refuseAfterStop(signal);
+    return this.#does('comments', repository, () => {
+      if (this.#made().every((each) => each.number !== number)) throw new Error(`There is no pull request ${String(number)}`);
+      return [...this.conversations];
+    });
+  }
+
+  async answer(repository: GitHubRepository, _: number, answer: NewAnswer, signal?: AbortSignal): Promise<void> {
+    refuseAfterStop(signal);
+    return this.#does('answer', repository, () => {
+      this.answers.push(answer);
+      const body = `${answer.text ?? 'No answer'}\n\n<!-- nightdokk-answers:${answer.comment} -->`;
+      this.write(body, answer.thread, { by_this_account: true });
+    });
+  }
+
+  async setResolved(thread: string, resolved: boolean, signal?: AbortSignal): Promise<void> {
+    refuseAfterStop(signal);
+    await this.#does('resolve', { owner: 'someone', name: 'project' }, () => this.markResolved(thread, resolved));
   }
 
   #made(): PullRequest[] {

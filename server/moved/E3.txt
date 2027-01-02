@@ -1,0 +1,136 @@
+backend/src/nightdokk/app/log_readers.py | 2c73e8f9fe5a | moved to server/src/app/logReaders.ts
+  READ_AGAIN_SECONDS | replaced by READ_AGAIN_MS in server/src/app/logReaders.ts
+  _READ_WELL | replaced by READ_WELL_MS in server/src/app/logReaders.ts
+  _reads | replaced by isRead in server/src/app/outputReader.ts
+  ReadSessions | replaced by ReadersParts in server/src/app/logReaders.ts
+  ReadSessions.get_session | replaced by ReadersParts in server/src/app/logReaders.ts
+  ReadSessions.list_sessions | replaced by ReadersParts in server/src/app/logReaders.ts
+  ReadSessions.hold_for_problem | replaced by ReadersParts in server/src/app/logReaders.ts
+  ReadSessions.fail_reading | replaced by ReadersParts in server/src/app/logReaders.ts
+  ReadSessions.consume_logs | replaced by OutputReader.read in server/src/app/outputReader.ts
+  LogReaders.note_ended | replaced by OutputReader.noteEnded in server/src/app/outputReader.ts
+  LogReaders.open_log | replaced by OutputReader.#lines in server/src/app/outputReader.ts
+  LogReaders._reads_on_after_an_outage | replaced by OutputReader.readsOnAfterAnOutage in server/src/app/outputReader.ts
+  LogReaders.keep_for_later | replaced by OutputReader.#finish in server/src/app/outputReader.ts
+  LogReaders._node_is_down | replaced by LogReaders.#isNodeDown in server/src/app/logReaders.ts
+backend/src/nightdokk/app/recovery.py | 5aa4c21c7bd1 | parts moved to server/src/app/recovery.ts
+  MAX_RETRIES
+  RETRY_DELAY
+  RETRY_GROWTH
+  MAX_RESUME_RETRIES
+  RESUME_DELAY
+  RESUME_GROWTH
+  MAX_CONNECTION_DELAY
+  NODE_CHECK_DELAY
+  OVERLOADED
+  UNFINISHED
+  STOPPED_FROM_OUTSIDE
+  UNKNOWN_RESET
+  RESET_MARGIN
+  OVERLOAD_DELAYS
+  hold_for_retry
+  _hold_for_resume
+  _hold_for_node
+  hold_for_problem
+  hold_for_exit
+  _used_up_until
+  with_known_limits
+  _known_reset
+  hold_for_limit
+  _delay_of_a_try
+  refused_without_reset_at
+  hold_for_learned_reset
+  hold_for_connection
+  hold_for_sign_in
+  without_connection | replaced by withProblem in server/src/app/recovery.ts
+  follow_reconnects
+  hold_for_event
+  progressed
+backend/src/nightdokk/app/stream_files.py | 86c9afdf3230 | parts moved to server/src/app/outputLimits.ts
+  OUTPUT_FULL
+  _MAX_WARNINGS
+  _TRUNCATED_SHAPE
+  new_warnings
+  LogReader | replaced by Reading in server/src/app/outputReader.ts
+  _ENDING | replaced by endsTheWork in server/src/app/outputEvents.ts
+  OutputLine
+  OutputLine.ending | replaced by endsTheWork in server/src/app/outputEvents.ts
+  OutputLine.is_surely_from_the_agent | replaced by withoutWarnings in server/src/app/outputLimits.ts
+  OutputLimits
+  OutputLimits.is_full
+backend/src/nightdokk/app/sessions.py | bcb0fe79aac5 | parts moved to server/src/app/outputReader.ts
+  SessionService.fail_reading | replaced by LogReaders.#gaveUp in server/src/app/logReaders.ts
+  SessionService.hold_for_problem | replaced by SessionHolds.holdForProblem in server/src/app/sessionHolds.ts
+  SessionService._stop_or_wait | replaced by OutputEvents.#stopOrWait in server/src/app/outputEvents.ts
+  SessionService._handle | replaced by OutputEvents.#handle and #end in server/src/app/outputEvents.ts
+  SessionService.consume_logs | replaced by OutputReader.read in server/src/app/outputReader.ts
+  SessionService._reading | replaced by isRead in server/src/app/outputReader.ts
+  SessionService._consume_line | replaced by OutputReader.#saveAndGoOn in server/src/app/outputReader.ts
+  SessionService._report_end | replaced by OutputReader.#save in server/src/app/outputReader.ts
+  SessionService._record_line | replaced by OutputEvents.save in server/src/app/outputEvents.ts
+  SessionService._finish_stream | replaced by OutputReader.#finish in server/src/app/outputReader.ts
+backend/src/nightdokk/app/session_executor.py | 44776057705e | parts moved to server/src/app/sessionHolds.ts
+  SessionExecutor.hold_for_problem | replaced by SessionHolds.holdForProblem in server/src/app/sessionHolds.ts
+backend/src/nightdokk/app/sign_ins.py | fb12c5ec401f | parts moved to server/src/app/signIns.ts
+  SignIns.note_output | replaced by noteOutput in server/src/app/signIns.ts
+backend/tests/test_log_readers.py | 6ef2a02ce4bb | moved to server/src/app/logReaders.test.ts
+  test_saved_output_is_kept_when_the_log_cannot_be_read_again | replaced by 'saved output is kept when the log cannot be read again: %j' in server/src/app/logReaders.test.ts
+  test_reading_ends_when_podman_goes_away | replaced by 'reading ends when Podman goes away, and the session waits for it' in server/src/app/logReaders.test.ts
+  test_a_question_is_kept_when_stopping_its_container_times_out_once | replaced by 'a question is kept when stopping its container fails once: %s' in server/src/app/logReaders.test.ts
+backend/tests/test_log_reader_starts.py | 7320250be1f9 | parts moved to server/src/app/logReaders.test.ts
+  test_a_restart_starts_one_reader_for_a_container_that_still_runs
+  test_each_reader_starts_only_if_podman_still_answers
+  test_the_reader_of_a_session_cancelled_before_it_reads_opens_no_log | replaced by 'nobody reads the log of a session that is being cancelled' in server/src/app/logReaders.test.ts
+  test_a_reader_that_keeps_failing_to_start_is_logged_once | left out, because starting a reader is no thread here and cannot fail
+  test_a_reader_that_ends_unexpectedly_is_replaced
+  test_no_reader_is_started_again_for_a_session_that_has_ended | replaced by 'no reader is started for a session that has ended or is being ended' in server/src/app/logReaders.test.ts
+  test_a_check_that_saw_the_question_leaves_the_reply_with_one_reader | left out, because the check lists the sessions and notes the readers in one synchronous step
+backend/tests/test_turn_recovery.py | ef84db9bf29c | parts moved to server/src/app/recovery.test.ts
+  test_a_transient_error_is_retried_three_times_with_a_growing_delay
+  test_hourly_tries_end_when_the_reset_becomes_known
+  test_progress_forgets_that_the_reset_was_unknown
+  test_progress_gives_the_retries_back
+  test_a_turn_limit_continues_once | replaced by 'a turn limit continues once, also after progress' in server/src/app/recovery.test.ts
+  test_an_unknown_reset_is_tried_every_hour_and_never_fails | replaced by 'an unknown reset is tried every hour and never fails: %s' in server/src/app/recovery.test.ts
+  test_a_refusal_is_saved_for_the_window_that_is_used_up | replaced by 'a refusal is saved for the window that is used up: %s' in server/src/app/recovery.test.ts
+  test_a_known_reset_that_did_not_help_is_followed_by_hourly_tries | replaced by 'a known reset that did not help is followed by hourly tries, and is not forgotten' in server/src/app/recovery.test.ts
+  test_hourly_tries_do_not_forget_the_reset_that_was_already_tried | replaced by 'a known reset that did not help is followed by hourly tries, and is not forgotten' in server/src/app/recovery.test.ts
+  test_a_limit_without_a_reset_uses_the_latest_known_one | replaced by 'hourly tries end when the reset becomes known' in server/src/app/recovery.test.ts
+  test_the_same_reset_is_never_resumed_twice | replaced by 'the same reset is never resumed twice, unless there was progress' in server/src/app/recovery.test.ts
+  test_a_reported_reset_is_resumed_one_minute_after_it | replaced by 'a refusal is saved for the window that is used up: %s' in server/src/app/recovery.test.ts
+  test_a_limit_after_progress_may_return_at_the_same_reset | replaced by 'the same reset is never resumed twice, unless there was progress' in server/src/app/recovery.test.ts
+  test_only_a_reply_gives_the_turn_limit_continue_back | replaced by 'a turn limit continues once, also after progress' in server/src/app/recovery.test.ts
+  test_a_retryable_error_before_a_session_id_fails_the_session | replaced by 'a retryable error before a session id fails the session: %s' in server/src/app/recovery.test.ts
+backend/tests/test_session_service.py | 19cb163ec84b | parts moved to server/src/app/outputReader.test.ts
+  test_an_unknown_line_is_visible_in_the_session_once
+  test_warnings_past_the_limit_leave_one_truncation_marker
+  test_a_suppressed_warning_does_not_count_towards_the_event_limit
+  test_circuit_breaker_stops_container | replaced by 'too much output fails the session and stops its container: %s' in server/src/app/outputReader.test.ts
+  test_only_an_archive_compresses_logs_and_records_unknown_usage | replaced by 'the output is saved as it came, and only its meaning is in the database' in server/src/app/outputReader.test.ts
+backend/tests/test_session_stops.py | 8f8b582a5640 | parts moved to server/src/app/outputReader.test.ts
+  test_a_provider_signal_stops_the_session_with_its_reason | replaced by 'a line that ends the work ends the session and stops its container: %s' in server/src/app/outputReader.test.ts
+backend/tests/test_stall_orders.py | e25e91ace4b4 | moved to server/src/app/outputReader.test.ts
+  test_a_tool_call_before_the_stall_check_is_saved_and_keeps_the_session | replaced by 'a tool call before the stall check keeps the session' in server/src/app/outputReader.test.ts
+  test_no_tool_call_is_saved_between_the_stall_check_and_the_stop | replaced by 'the reader and %j keep the log and the database together in every order' in server/src/app/outputReaderOrders.test.ts
+  test_no_tool_call_is_saved_while_a_stalled_session_is_being_stopped
+backend/tests/test_cancel.py | dd58f0749ecd | parts moved to server/src/app/outputReader.test.ts
+  test_a_cancel_during_the_final_container_check_stays | replaced by 'a cancel during the final container check stays: %s' in server/src/app/outputReader.test.ts
+  test_the_database_is_free_while_the_network_of_an_ended_container_is_released | left out, because a transaction is one synchronous step and can wait for nothing
+  test_an_outage_is_recorded_without_asking_podman | replaced by 'a late report about an old container changes nothing' in server/src/app/logReaders.test.ts
+  test_a_cancel_waits_until_an_outage_is_recorded | replaced by 'the reader and %j keep the log and the database together in every order' in server/src/app/outputReaderOrders.test.ts
+backend/tests/test_lost_connection.py | 5b088eebe4fb | parts moved to server/src/app/recovery.test.ts
+  test_tries_without_progress_come_less_often_and_never_end
+  test_a_session_without_a_conversation_fails_with_the_message | replaced by 'a session without a conversation fails with the message: %s' in server/src/app/outputReader.test.ts
+  test_the_reason_is_known_while_an_agent_reconnects_by_itself | replaced by 'the reason is known while an agent reconnects by itself' in server/src/app/outputReader.test.ts
+backend/tests/test_sign_ins.py | f0cd68bc0600 | parts moved to server/src/app/outputReader.test.ts
+  test_an_agent_shows_whether_its_provider_is_signed_in | replaced by 'an agent shows whether its provider is signed in: %s' in server/src/app/outputReader.test.ts
+  test_a_sign_out_is_saved_together_with_the_end_it_causes
+backend/tests/test_overloads.py | 167a813d0ab4 | parts moved to server/src/app/recovery.test.ts
+  test_an_overloaded_session_tries_after_two_five_and_then_every_fifteen_minutes | replaced by 'an overloaded session tries after two, five and then every fifteen minutes' in server/src/app/recovery.test.ts
+  test_an_old_number_does_not_turn_an_overload_into_a_used_up_limit | replaced by 'an old number does not turn an overload into a used up limit' in server/src/app/recovery.test.ts
+  test_an_overload_while_the_limit_is_known_to_be_used_up_takes_no_place | replaced by 'an overload while the limit is known to be used up waits for its reset' in server/src/app/recovery.test.ts
+backend/tests/test_limit_scheduler.py | ae1b12a877bd | parts moved to server/src/app/outputReader.test.ts
+  test_a_reader_error_while_podman_answers_leaves_the_session_running | replaced by 'a problem of a running session is not noted while Podman answers, and one of a waiting session is' in server/src/app/logReaders.test.ts
+  test_work_that_ends_without_the_end_of_the_answer_is_not_done | replaced by 'an output without an ending ends by the exit code: %s' in server/src/app/outputReader.test.ts
+  test_an_agent_that_exits_with_its_own_error_fails_at_once | replaced by 'an output without an ending ends by the exit code: %s' in server/src/app/outputReader.test.ts
+  test_an_answer_that_had_ended_is_done_however_the_container_ends | replaced by 'an answer that had ended is done however the container ends: %s' in server/src/app/outputReader.test.ts

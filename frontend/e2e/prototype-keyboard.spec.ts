@@ -15,10 +15,10 @@ const STATES_WITH_FIELDS = [
   'Notes, new note',
   'Notes, new tag',
   'Project history, what was wrong',
-  'Agents, create new',
-  'Agents, manager',
-  'Agents, permission request',
-  'Agents, link a board task',
+  'Runs, create new',
+  'Runs, manager',
+  'Runs, permission request',
+  'Runs, link a board task',
   'Run beside the list, chat',
   'Run beside the list, overview',
   'Run beside the list, issues',
@@ -97,7 +97,7 @@ for (const { screen, keyboard } of keyboardScreens) {
   for (const [way, design] of keyboardWays.flatMap((way) => designs.map((design) => [way, design] as const))) {
     test(`the manager chat keeps room to read when the keyboard ${way} at ${size} in ${design}`, async ({ page }) => {
       await page.setViewportSize(screen);
-      await page.goto('/prototype.html#/agents/orchestrators');
+      await page.goto('/prototype.html#/runs/orchestrators');
       await showDesign(page, design);
       await page.getByRole('button', { name: /^Open .* Manager$/ }).click();
       const chat = page.getByRole('dialog', { name: /Manager$/ });
@@ -116,7 +116,7 @@ for (const { screen, keyboard } of keyboardScreens) {
 
 test('a long draft leaves the permission buttons uncovered on a narrower upright tablet', async ({ page }) => {
   await page.setViewportSize({ ...tabletPortrait, width: 800 });
-  await page.goto('/prototype.html#/agents/requests/run-110/chat');
+  await page.goto('/prototype.html#/runs/requests/run-110/chat');
   await page.locator('.run-panel textarea').last().fill(LONG_DRAFT);
   const reason = page.getByLabel('Reason for denying').last();
   await reason.focus();

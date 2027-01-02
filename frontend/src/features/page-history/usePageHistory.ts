@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { newId } from '@/domain/newId';
+import { currentAddress } from '@/domain/route';
 import {
   firstPlace,
   keptPlaces,
@@ -33,14 +34,14 @@ function store(place: Place): Place {
 
 function startPlace(rules: TrailRules): Place {
   const stored = readPlace(window.history.state);
-  const address = window.location.hash;
-  return stored?.address === address ? stored : store(firstPlace(address, rules));
+  const address = currentAddress(window.location.hash);
+  return stored?.address === address && window.location.hash === address ? stored : store(firstPlace(address, rules));
 }
 
 function movedTo(from: Place, rules: TrailRules): Place {
   const stored = readPlace(window.history.state);
-  const address = window.location.hash;
-  if (stored?.address === address) return stored;
+  const address = currentAddress(window.location.hash);
+  if (stored?.address === address && window.location.hash === address) return stored;
   return store(address === from.address ? from : openedFrom(from, address, rules));
 }
 
@@ -52,7 +53,7 @@ function browserRemembers(steps: number): boolean {
 function clickedAddress(event: MouseEvent): string | null {
   if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return null;
   const href = event.target instanceof Element ? event.target.closest('a')?.getAttribute('href') : null;
-  return href?.startsWith('#/') ? href : null;
+  return href?.startsWith('#/') ? currentAddress(href) : null;
 }
 
 export function usePageHistory(kindOf: (address: string) => string): PageHistory {

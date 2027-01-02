@@ -15,7 +15,7 @@ export function OpenedRunPage({ onBack, ...run }: OpenedRunPageProps) {
   const { load } = useRunDetailsStore();
   return (
     <div className="run-full-view flex h-full min-h-0 flex-col gap-3">
-      <BackRow destination="Agents" onBack={onBack} trailing={<PageHeadTrailing />} />
+      <BackRow destination="Runs" onBack={onBack} trailing={<PageHeadTrailing />} />
       {load.phase === 'found' && load.offline && <ConnectionNote last="state" />}
       <OpenedRun {...run} level={1} actions={null} />
     </div>
