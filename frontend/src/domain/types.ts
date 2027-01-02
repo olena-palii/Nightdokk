@@ -327,6 +327,7 @@ export interface Run {
   managerChecking?: boolean | undefined;
   tags: string[];
   updatedMinAgo: number;
+  queuedMinAgo?: number;
   elapsedSec: number;
   contextPercent: number | null;
   stream: StreamEvent[];

@@ -74,7 +74,7 @@ it('reports every step of the plan and keeps its questions and your replies in t
   act(() => store().replyToRun(runId, 'A) Automated tests only'));
   expect(report()).toBe('The plan is ready. I start when you approve it.');
   act(() => store().approvePlan(runId));
-  expect(report()).toBe('You approved the plan. I start as soon as an agent is free.');
+  expect(report()).toBe('You approved the plan. I start when it is my turn.');
   expect(runOfTask(store(), 'tsk-25')?.events.map(({ kind }) => kind)).toEqual(['ask', 'reply', 'ask', 'reply']);
 });
 

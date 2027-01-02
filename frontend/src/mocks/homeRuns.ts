@@ -105,9 +105,10 @@ const queued = (id: string, title: string, branch: string): Run =>
     status: { state: 'queued' },
     stage: 'work',
     skippedStages: [],
-    now: 'Waiting for a free agent',
+    now: 'Waits in the queue',
     branch,
     updatedMinAgo: 5,
+    queuedMinAgo: 5,
   });
 
 export const QUEUED_RUNS: readonly Run[] = [
