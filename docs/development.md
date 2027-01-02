@@ -36,6 +36,7 @@ Internal commands for running the mock UI server, individual services, linters, 
 | `npm run check:format` | Check the format of `scripts/` and the root JS and JSON files; `check:frontend` checks `frontend/`, `check:server` checks `server/` and `check:backend` checks Python |
 | `npm run check:frontend` | Run the Prettier check, the TypeScript typecheck, ESLint, knip (dead code, and code that only the gallery uses), dpdm (circular imports), Vitest, and Vite build |
 | `npm run check:server` / `npm run test:server` | Check [the TypeScript server](#the-typescript-server): format, types, ESLint, knip and dpdm / run its tests |
+| `npm run trial:executor` | Load the real executor and real Podman with pretend agents; see [trials](#trials-with-real-podman) |
 | `npm run check:features` | Check that every feature has its own small folder and that folders do not depend on each other in circles |
 | `npm run test:layout` | Run fast frontend-only Playwright layout & navigation regression tests against a build of the prototype; CI runs it [in four parts](#ci) |
 | `npm run architecture` | Start a live viewer for the architecture diagrams |
@@ -276,6 +277,14 @@ A test that starts Nightdokk itself gives it its own process group and ends the 
 | proof that the test notices a mistake | `BREAKS` |
 
 It tries every order of two actions with one switch between them, every two failures during one action, and a stop of Nightdokk before every external call, transaction, lock and wait. Hypothesis generates longer stories. Podman, Git, the agent and the clock are fake. A stop is an exception in every thread, so a real kill of the process, or one inside a transaction, is not covered.
+
+## Trials with real Podman
+
+A trial loads the real parts with pretend agents, looks for mistakes that fast tests cannot show, and says in plain words what it found and how long the requests took. It takes some minutes, so neither `npm run check` nor CI runs it. It needs the [session image](#session-image), but no sign-in and no internet.
+
+- `npm run trial:executor` loads the executor alone. It starts agents, cancels them while they work and while they start, kills and freezes the executor, and checks that every line arrived and that nothing is left.
+
+`-- --agents 20` changes the number of agents from 10. Starting a container costs Podman more memory the more containers run: 20 agents use up a Podman machine with 4 GB. A trial stops itself when less than 1,000 MB are free. It removes only what carries the label of its own data folder, also after Ctrl-C, and the next start removes what a killed trial left.
 
 ## Property tests
 
@@ -650,6 +659,8 @@ A bounded poll counts as a sleep in both languages: a loop around `sleep` in Pyt
 The flags `--retry`, `--retries`, `--reruns` and `--allowOnly` are rejected in the `package.json` scripts, the GitHub workflows, `lefthook.yml`, and pytest's settings (`pyproject.toml`, `pytest.ini`, `tox.ini`, `setup.cfg`); `curl --retry` retries a download, not a test. Vitest already refuses `.only` in CI, and Playwright does with `forbidOnly`.
 
 Today's violations are in [`scripts/test-hygiene/allowed.txt`](../scripts/test-hygiene/allowed.txt), one line each: `file | function or test | rule | reason`. The list only shrinks: a line that nothing needs any more fails the check, and the review of a pull request accepts no new one. The check follows names, not behavior, so a wait hidden in a helper of another package is not seen.
+
+The [trials](#trials-with-real-podman) in `server/src/test/trial` are programs that people start, not tests, so their waiting is allowed. A `*.test.ts` file there is checked like any other.
 
 ## The move to TypeScript
 

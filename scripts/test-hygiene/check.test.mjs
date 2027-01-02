@@ -241,3 +241,10 @@ test('server tests, helpers, settings and scripts follow the same rules', (t) =>
   assert.equal(count(t, 'server/vitest.config.ts', 'export default { test: { retry: 3 } };\n'), 1);
   assert.equal(count(t, 'server/package.json', '{ "scripts": { "test": "vitest run --retry=2" } }\n'), 1);
 });
+
+test('a trial may wait for real, and a test next to it may not', (t) => {
+  const waits = 'setTimeout(done, 50);\n';
+  assert.equal(count(t, 'server/src/test/trial/executorTrial.ts', waits), 0);
+  assert.equal(count(t, 'server/src/test/trial/report.test.ts', waits), 1);
+  assert.equal(count(t, 'server/src/test/trials.ts', waits), 1);
+});

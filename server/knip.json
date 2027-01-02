@@ -5,6 +5,7 @@
   // The types and interfaces that the streams share are entries until N1 joins the parts.
   "entry": [
     "src/test/{databaseOwner,executorOwner,prototypeOwner,updateOwner}.ts",
+    "src/test/trial/executorTrial.ts",
     "src/core/*.ts",
     "src/app/{background,nodes,runs,sessions,starting}.ts",
     "src/api/feature.ts",

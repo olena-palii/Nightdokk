@@ -36,6 +36,7 @@
     "check:frontend": "cd frontend && npm run format:check && npm run typecheck && npm run lint && npm run knip && npm run cycles && npm run test && npm run build",
     "check:server": "npm --prefix server run check",
     "test:server": "npm --prefix server run test",
+    "trial:executor": "node server/src/test/trial/executorTrial.ts",
     "roadmap": "node scripts/roadmap.mjs",
     "check:roadmap": "node --test scripts/roadmap.test.mjs && node scripts/roadmap.mjs --check",
     "schema": "cd backend && uv run --frozen python -m nightdokk.adapters.sqlite.schema",

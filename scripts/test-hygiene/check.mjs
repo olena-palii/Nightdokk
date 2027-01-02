@@ -30,9 +30,10 @@ const ADVICE = {
 };
 
 const isPythonTest = (file) => /^backend\/(tests\/.*|(.*\/)?(test_[^/]*|[^/]*_test|conftest))\.py$/.test(file);
+const TRIALS = 'server/src/test/trial/';
 const isTsTest = (file) =>
   /\.(test|spec)\.[cm]?[jt]sx?$/.test(file) ||
-  (/^(frontend\/(src\/test|e2e)|server\/src\/test)\//.test(file) && /\.[cm]?[jt]sx?$/.test(file));
+  (!file.startsWith(TRIALS) && /^(frontend\/(src\/test|e2e)|server\/src\/test)\//.test(file) && /\.[cm]?[jt]sx?$/.test(file));
 
 function listFiles(root) {
   const at = (folder) => path.join(root, folder);
