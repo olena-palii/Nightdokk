@@ -1,0 +1,22 @@
+backend/src/nightdokk/adapters/git.py | stays
+backend/src/nightdokk/adapters/git_patch.py | stays
+backend/src/nightdokk/adapters/vcs.py | stays
+backend/src/nightdokk/adapters/manifests.py | stays
+backend/src/nightdokk/adapters/session_files.py | stays
+backend/src/nightdokk/adapters/artifact_copies.py | stays
+backend/src/nightdokk/executor/file_answers.py | stays
+backend/src/nightdokk/executor/file_pieces.py | stays
+backend/src/nightdokk/executor/folders.py | stays
+backend/src/nightdokk/executor/git_answers.py | stays
+backend/src/nightdokk/executor/handlers.py | stays
+backend/tests/executor_process.py | stays
+backend/src/nightdokk/executor/running_work.py | stays
+backend/tests/test_executor_end.py | stays
+backend/tests/test_executor_files.py | stays
+backend/tests/test_executor_git.py | stays
+backend/tests/test_safe_git.py | stays
+backend/tests/test_vcs_adapter.py | stays
+backend/tests/test_vcs_scan.py | stays
+backend/tests/test_egress_policy.py | 34a49f1d9098 | parts moved to server/src/executor/projectFolders.test.ts
+  test_manifests_are_found_near_the_top_of_the_workspace
+  test_the_remote_is_read_only_when_there_is_an_origin

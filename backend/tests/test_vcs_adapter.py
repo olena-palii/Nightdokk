@@ -6,8 +6,8 @@ from uuid import uuid4
 
 import pytest
 
-from nightdokk.adapters.vcs import GitVcsAdapter
-from nightdokk.core.ports import FetchedBranch, VcsError
+from executor_process import workspace_in
+from nightdokk.core.ports import FetchedBranch, VcsError, VcsPort
 
 _GIT_BIN = shutil.which("git")
 assert _GIT_BIN is not None
@@ -47,7 +47,7 @@ def _init_repo_with_commit(repo_path: Path) -> str:
 
 
 def test_list_worktrees_discovers_main_feature_detached_and_root_clones(
-    tmp_path: Path, isolated_git_env: None
+    tmp_path: Path, isolated_git_env: None, vcs: VcsPort
 ) -> None:
     repo = tmp_path / "host-repo"
     head_sha = _init_repo_with_commit(repo)
@@ -60,9 +60,7 @@ def test_list_worktrees_discovers_main_feature_detached_and_root_clones(
     detached_wt = tmp_path / "detached-wt"
     _git(repo, "worktree", "add", "--detach", str(detached_wt))
 
-    adapter = GitVcsAdapter(Path(GIT))
-
-    listed = adapter.list_worktrees(repo, None)
+    listed = vcs.list_worktrees(repo, None)
     by_path = {wt.path: wt for wt in listed}
     assert by_path[repo.resolve()].branch == "main"
     assert by_path[repo.resolve()].head_sha == head_sha
@@ -77,7 +75,7 @@ def test_list_worktrees_discovers_main_feature_detached_and_root_clones(
     extra_sha = _git(extra_clone, "rev-parse", "HEAD")
     _git(detached_clone, "checkout", "--detach")
 
-    with_root = adapter.list_worktrees(repo, wts_root)
+    with_root = vcs.list_worktrees(repo, wts_root)
     assert with_root[: len(listed)] == listed
     assert [(wt.path, wt.branch, wt.head_sha) for wt in with_root[len(listed) :]] == [
         (extra_clone.resolve(), "extra", extra_sha),
@@ -87,14 +85,14 @@ def test_list_worktrees_discovers_main_feature_detached_and_root_clones(
 
 @pytest.mark.parametrize("space", ["\u00a0", "\u3000"])
 def test_list_worktrees_reads_a_clone_whose_branch_name_has_a_unicode_space(
-    tmp_path: Path, isolated_git_env: None, space: str
+    tmp_path: Path, isolated_git_env: None, space: str, vcs: VcsPort
 ) -> None:
     repo, clone = tmp_path / "repo", tmp_path / "root" / "clone"
     head_sha = _init_repo_with_commit(repo)
     _git(tmp_path, "clone", "--local", str(repo), str(clone))
     _git(clone, "checkout", "-b", f"new{space}idea")
 
-    listed = GitVcsAdapter(Path(GIT)).list_worktrees(repo, clone.parent)
+    listed = vcs.list_worktrees(repo, clone.parent)
 
     assert (listed[-1].path, listed[-1].branch, listed[-1].head_sha) == (
         clone.resolve(),
@@ -104,7 +102,7 @@ def test_list_worktrees_reads_a_clone_whose_branch_name_has_a_unicode_space(
 
 
 def test_worktree_statuses_add_uncommitted_changes_to_the_list(
-    tmp_path: Path, isolated_git_env: None
+    tmp_path: Path, isolated_git_env: None, vcs: VcsPort
 ) -> None:
     repo, root = tmp_path / "repo", tmp_path / "root"
     _init_repo_with_commit(repo)
@@ -114,7 +112,7 @@ def test_worktree_statuses_add_uncommitted_changes_to_the_list(
     for folder in ("dirty", "dirty-clone"):
         (root / folder / "untracked.txt").write_text("dirty\n", encoding="utf-8")
 
-    statuses = GitVcsAdapter(Path(GIT)).worktree_statuses(repo, root)
+    statuses = vcs.worktree_statuses(repo, root)
 
     assert [(status.path, status.branch, status.is_dirty) for status in statuses] == [
         (repo.resolve(), "main", False),
@@ -126,7 +124,7 @@ def test_worktree_statuses_add_uncommitted_changes_to_the_list(
 
 @pytest.mark.parametrize("locked", [False, True])
 def test_list_worktrees_leaves_out_a_worktree_whose_folder_was_deleted(
-    tmp_path: Path, isolated_git_env: None, locked: bool
+    tmp_path: Path, isolated_git_env: None, locked: bool, vcs: VcsPort
 ) -> None:
     repo = tmp_path / "repo"
     _init_repo_with_commit(repo)
@@ -137,7 +135,7 @@ def test_list_worktrees_leaves_out_a_worktree_whose_folder_was_deleted(
         _git(repo, "worktree", "lock", str(deleted))
     shutil.rmtree(deleted)
 
-    listed = GitVcsAdapter(Path(GIT)).list_worktrees(repo, None)
+    listed = vcs.list_worktrees(repo, None)
 
     assert [(tree.path, tree.branch) for tree in listed] == [
         (repo.resolve(), "main"),
@@ -147,21 +145,20 @@ def test_list_worktrees_leaves_out_a_worktree_whose_folder_was_deleted(
 
 @pytest.mark.parametrize("closed", ["root/tree", "root"])
 def test_only_worktree_statuses_need_access_to_every_worktree(
-    tmp_path: Path, isolated_git_env: None, closed: str
+    tmp_path: Path, isolated_git_env: None, closed: str, vcs: VcsPort
 ) -> None:
     repo, tree = tmp_path / "repo", tmp_path / "root" / "tree"
     _init_repo_with_commit(repo)
     _git(repo, "worktree", "add", str(tree), "-b", "tree")
     worktrees_root = tree.parent if closed == "root/tree" else None
-    adapter = GitVcsAdapter(Path(GIT))
     (tmp_path / closed).chmod(0)
 
     try:
         if os.access(tree, os.R_OK):
             pytest.skip("this process can enter a folder without permissions")
-        listed = adapter.list_worktrees(repo, worktrees_root)
+        listed = vcs.list_worktrees(repo, worktrees_root)
         with pytest.raises(VcsError, match="Permission denied"):
-            adapter.worktree_statuses(repo, worktrees_root)
+            vcs.worktree_statuses(repo, worktrees_root)
     finally:
         (tmp_path / closed).chmod(0o700)
 
@@ -172,32 +169,30 @@ def test_only_worktree_statuses_need_access_to_every_worktree(
 
 
 def test_list_worktrees_rejects_non_repo_and_missing_root(
-    tmp_path: Path, isolated_git_env: None
+    tmp_path: Path, isolated_git_env: None, vcs: VcsPort
 ) -> None:
     non_repo = tmp_path / "plain-dir"
     non_repo.mkdir()
-    adapter = GitVcsAdapter(Path(GIT))
 
     with pytest.raises(VcsError):
-        adapter.list_worktrees(non_repo, None)
+        vcs.list_worktrees(non_repo, None)
 
     repo = tmp_path / "repo"
     _init_repo_with_commit(repo)
     with pytest.raises(VcsError):
-        adapter.list_worktrees(repo, tmp_path / "missing-root")
+        vcs.list_worktrees(repo, tmp_path / "missing-root")
 
 
 def test_isolated_clone_blocks_push_fetches_commits_and_removes_safely(
-    tmp_path: Path, isolated_git_env: None
+    tmp_path: Path, isolated_git_env: None, vcs: VcsPort
 ) -> None:
     host_repo = tmp_path / "host-repo"
     commit = _init_repo_with_commit(host_repo)
 
-    adapter = GitVcsAdapter(Path(GIT))
     branch = f"nightdokk/{uuid4()}"
-    clone_dir = tmp_path / "sessions" / "s1" / "workspace"
+    clone_dir = workspace_in(tmp_path)
 
-    adapter.create_isolated_clone(host_repo, branch, clone_dir)
+    vcs.create_isolated_clone(host_repo, branch, clone_dir)
 
     object_path = Path(".git", "objects", commit[:2], commit[2:])
     assert not (host_repo / object_path).samefile(clone_dir / object_path)
@@ -214,43 +209,44 @@ def test_isolated_clone_blocks_push_fetches_commits_and_removes_safely(
     assert push_result.returncode != 0
 
     with pytest.raises(VcsError):
-        adapter.create_isolated_clone(host_repo, branch, clone_dir)
+        vcs.create_isolated_clone(host_repo, branch, clone_dir)
 
     (clone_dir / "feature.txt").write_text("from isolated clone\n", encoding="utf-8")
     _git(clone_dir, "add", "feature.txt")
     _git(clone_dir, "commit", "-m", "work in clone")
     clone_head = _git(clone_dir, "rev-parse", "HEAD")
 
-    assert adapter.fetch_branch(host_repo, clone_dir, branch) == FetchedBranch(True, clone_head)
+    assert vcs.fetch_branch(host_repo, clone_dir, branch) == FetchedBranch(True, clone_head)
     assert _git(host_repo, "rev-parse", branch) == clone_head
-    assert adapter.fetch_branch(host_repo, clone_dir, branch) == FetchedBranch(False, clone_head)
+    assert vcs.fetch_branch(host_repo, clone_dir, branch) == FetchedBranch(False, clone_head)
 
     _git(clone_dir, "reset", "--hard", "HEAD~1")
     moved_back = _git(clone_dir, "rev-parse", "HEAD")
-    assert adapter.fetch_branch(host_repo, clone_dir, branch) == FetchedBranch(False, moved_back)
+    assert vcs.fetch_branch(host_repo, clone_dir, branch) == FetchedBranch(False, moved_back)
     assert _git(host_repo, "rev-parse", branch) == clone_head
 
+    other_repo = workspace_in(tmp_path)
+    _init_repo_with_commit(other_repo)
     with pytest.raises(VcsError):
-        adapter.remove_workspace(host_repo)
-    assert host_repo.exists()
+        vcs.remove_workspace(other_repo)
+    assert other_repo.exists()
 
-    adapter.remove_workspace(clone_dir)
+    vcs.remove_workspace(clone_dir)
     assert not clone_dir.exists()
 
 
-def _clone_with_commit(tmp_path: Path, adapter: GitVcsAdapter) -> tuple[Path, Path, str]:
-    repo, clone, branch = tmp_path / "host-repo", tmp_path / "workspace", f"nightdokk/{uuid4()}"
+def _clone_with_commit(tmp_path: Path, vcs: VcsPort) -> tuple[Path, Path, str]:
+    repo, clone, branch = tmp_path / "host-repo", workspace_in(tmp_path), f"nightdokk/{uuid4()}"
     _init_repo_with_commit(repo)
-    adapter.create_isolated_clone(repo, branch, clone)
+    vcs.create_isolated_clone(repo, branch, clone)
     _git(clone, "commit", "--allow-empty", "-m", "agent work")
     return repo, clone, branch
 
 
 def test_fetch_leaves_user_checkout_and_other_refs_untouched(
-    tmp_path: Path, isolated_git_env: None
+    tmp_path: Path, isolated_git_env: None, vcs: VcsPort
 ) -> None:
-    adapter = GitVcsAdapter(Path(GIT))
-    repo, clone, branch = _clone_with_commit(tmp_path, adapter)
+    repo, clone, branch = _clone_with_commit(tmp_path, vcs)
     _git(clone, "tag", "agent-tag")
     (repo / "README.md").write_text("staged\n", encoding="utf-8")
     _git(repo, "add", "README.md")
@@ -258,7 +254,7 @@ def test_fetch_leaves_user_checkout_and_other_refs_untouched(
     (repo / "untracked.txt").write_text("mine\n", encoding="utf-8")
     before = (_git(repo, "rev-parse", "HEAD"), _git(repo, "status", "--porcelain"))
 
-    assert adapter.fetch_branch(repo, clone, branch).changed is True
+    assert vcs.fetch_branch(repo, clone, branch).changed is True
 
     assert (_git(repo, "rev-parse", "HEAD"), _git(repo, "status", "--porcelain")) == before
     assert _git(repo, "symbolic-ref", "HEAD") == "refs/heads/main"
@@ -269,56 +265,55 @@ def test_fetch_leaves_user_checkout_and_other_refs_untouched(
 
 
 def test_fetch_without_new_commits_creates_no_branch(
-    tmp_path: Path, isolated_git_env: None
+    tmp_path: Path, isolated_git_env: None, vcs: VcsPort
 ) -> None:
-    adapter = GitVcsAdapter(Path(GIT))
-    repo, clone, branch = tmp_path / "repo", tmp_path / "workspace", f"nightdokk/{uuid4()}"
+    repo, clone, branch = tmp_path / "repo", workspace_in(tmp_path), f"nightdokk/{uuid4()}"
     _init_repo_with_commit(repo)
-    adapter.create_isolated_clone(repo, branch, clone)
-    assert adapter.fetch_branch(repo, clone, branch).changed is False
+    vcs.create_isolated_clone(repo, branch, clone)
+    assert vcs.fetch_branch(repo, clone, branch).changed is False
     assert _git(repo, "branch", "--list", branch) == ""
 
 
-def test_fetch_never_overwrites_a_diverged_branch(tmp_path: Path, isolated_git_env: None) -> None:
-    adapter = GitVcsAdapter(Path(GIT))
-    repo, clone, branch = _clone_with_commit(tmp_path, adapter)
+def test_fetch_never_overwrites_a_diverged_branch(
+    tmp_path: Path, isolated_git_env: None, vcs: VcsPort
+) -> None:
+    repo, clone, branch = _clone_with_commit(tmp_path, vcs)
     _git(repo, "checkout", "-b", branch)
     _git(repo, "commit", "--allow-empty", "-m", "user work")
     _git(repo, "checkout", "main")
     user_head = _git(repo, "rev-parse", branch)
     with pytest.raises(VcsError, match="non-fast-forward"):
-        adapter.fetch_branch(repo, clone, branch)
+        vcs.fetch_branch(repo, clone, branch)
     assert _git(repo, "rev-parse", branch) == user_head
 
 
 @pytest.mark.parametrize(
     ("checkout", "ref"), [(("-b", "feature"), "refs/heads/feature"), (("--detach",), "HEAD")]
 )
+@pytest.mark.usefixtures("isolated_git_env")
 def test_fetch_reports_commits_outside_the_session_branch(
-    tmp_path: Path, isolated_git_env: None, checkout: tuple[str, ...], ref: str
+    tmp_path: Path, checkout: tuple[str, ...], ref: str, vcs: VcsPort
 ) -> None:
-    adapter = GitVcsAdapter(Path(GIT))
-    repo, clone, branch = _clone_with_commit(tmp_path, adapter)
+    repo, clone, branch = _clone_with_commit(tmp_path, vcs)
     session_head = _git(clone, "rev-parse", branch)
     _git(clone, "checkout", *checkout)
     _git(clone, "commit", "--allow-empty", "-m", "stray work")
     with pytest.raises(VcsError, match=ref):
-        adapter.fetch_branch(repo, clone, branch)
+        vcs.fetch_branch(repo, clone, branch)
     assert _git(repo, "rev-parse", branch) == session_head
 
     _git(repo, "fetch", str(clone), "HEAD:refs/heads/rescued")
-    assert adapter.fetch_branch(repo, clone, branch).changed is False
+    assert vcs.fetch_branch(repo, clone, branch).changed is False
 
 
 def test_added_by_branch_lists_only_what_the_target_does_not_have(
-    tmp_path: Path, isolated_git_env: None
+    tmp_path: Path, isolated_git_env: None, vcs: VcsPort
 ) -> None:
     host_repo = tmp_path / "host"
     _init_repo_with_commit(host_repo)
-    adapter = GitVcsAdapter(Path(GIT))
     branch = f"nightdokk/{uuid4()}"
-    clone_dir = tmp_path / "clone"
-    adapter.create_isolated_clone(host_repo, branch, clone_dir)
+    clone_dir = workspace_in(tmp_path)
+    vcs.create_isolated_clone(host_repo, branch, clone_dir)
     (host_repo / "later.txt").write_text("made after the clone\n", encoding="utf-8")
     _git(host_repo, "add", "later.txt")
     _git(host_repo, "commit", "-m", "later on main")
@@ -326,7 +321,7 @@ def test_added_by_branch_lists_only_what_the_target_does_not_have(
     _git(clone_dir, "add", ".")
     _git(clone_dir, "commit", "-m", "subject\n\nbody line")
 
-    added = adapter.added_by_branch(host_repo, clone_dir, branch).texts
+    added = vcs.added_by_branch(host_repo, clone_dir, branch).texts
 
     places = [(item.where.split(" (commit")[0], item.text) for item in added]
     assert any(text == "subject\n\nbody line" for _, text in places)
@@ -336,23 +331,31 @@ def test_added_by_branch_lists_only_what_the_target_does_not_have(
 
     assert _git(host_repo, "branch", "--list", branch) == ""
     assert _git(host_repo, "for-each-ref", "--format=%(refname)") == "refs/heads/main"
-    adapter.fetch_branch(host_repo, clone_dir, branch)
-    assert adapter.added_by_branch(host_repo, clone_dir, branch).texts == ()
+    vcs.fetch_branch(host_repo, clone_dir, branch)
+    assert vcs.added_by_branch(host_repo, clone_dir, branch).texts == ()
 
 
 def test_a_commit_made_during_the_fetch_stays_out_of_the_project(
-    tmp_path: Path, isolated_git_env: None
+    tmp_path: Path, isolated_git_env: None, monkeypatch: pytest.MonkeyPatch, vcs: VcsPort
 ) -> None:
-    repo, clone, branch = _clone_with_commit(tmp_path, GitVcsAdapter(Path(GIT)))
+    program = tmp_path / "bin" / "git"
+    program.parent.mkdir()
+    late = tmp_path / "late"
+    program.write_text(
+        f"""#!/bin/sh
+if [ "$1" = fetch ]; then '{GIT}' -C "$(cat '{late}')" commit --allow-empty -m "late work" >&2; fi
+exec '{GIT}' "$@"
+""",
+        encoding="utf-8",
+    )
+    program.chmod(0o755)
+    monkeypatch.setenv("PATH", str(program.parent), prepend=os.pathsep)
+    repo, clone, branch = _clone_with_commit(tmp_path, vcs)
+    late.write_text(str(clone), encoding="utf-8")
     checked = _git(clone, "rev-parse", branch)
 
-    class CommitsDuringFetch(GitVcsAdapter):
-        def _run(self, args: list[str], cwd: Path) -> str:
-            if args[0] == "fetch":
-                _git(clone, "commit", "--allow-empty", "-m", "late work")
-            return super()._run(args, cwd)
-
-    fetched = CommitsDuringFetch(Path(GIT)).fetch_branch(repo, clone, branch)
+    fetched = vcs.fetch_branch(repo, clone, branch)
 
     assert fetched == FetchedBranch(True, checked)
     assert _git(repo, "rev-parse", branch) == checked
+    assert _git(clone, "rev-parse", f"{branch}~1") == checked

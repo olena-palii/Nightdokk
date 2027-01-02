@@ -61,3 +61,11 @@ const WHOLE_NUMBER = /^\s*[+-]?\d+\s*$/;
 
 export const numberFromText = <S extends z.ZodType>(schema: S) =>
   z.preprocess((value) => (typeof value === 'string' && WHOLE_NUMBER.test(value) ? Number(value) : value), schema);
+
+const YES_OR_NO = new Map([
+  ...['1', 't', 'true', 'y', 'yes', 'on'].map((text) => [text, true] as const),
+  ...['0', 'f', 'false', 'n', 'no', 'off'].map((text) => [text, false] as const),
+]);
+
+export const yesOrNoFromText = <S extends z.ZodType>(schema: S) =>
+  z.preprocess((value) => (typeof value === 'string' ? (YES_OR_NO.get(value.toLowerCase()) ?? value) : value), schema);

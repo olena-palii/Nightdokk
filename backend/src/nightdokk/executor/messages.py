@@ -295,6 +295,7 @@ class AttachmentPiece(Message):
     name: str
     offset: Count
     content: Content
+    is_last: bool = Field(description="The file gets its name only after the last piece")
 
 
 class AttachmentName(Message):

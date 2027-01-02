@@ -30,7 +30,7 @@ type Spawn = Callable[[Callable[[], None]], None]
 
 _PIECE_CHARACTERS = 256 * 1024
 _INCOMING: TypeAdapter[ToExecutor] = TypeAdapter(ToExecutor)
-_KNOWN = {method.name: method for method in METHODS}
+KNOWN = {method.name: method for method in METHODS}
 
 
 class BadMessageError(RuntimeError):
@@ -150,7 +150,7 @@ class Channel:
     def _answer(self, request: RequestMessage, call: Call) -> Message:
         handler = self._handlers.get(request.method)
         if handler is None:
-            kind = "not_supported" if request.method in _KNOWN else "invalid_request"
+            kind = "not_supported" if request.method in KNOWN else "invalid_request"
             return _refusal(request, kind, f"No answer for the method {request.method}")
         try:
             params = handler.method.params.model_validate_json(json.dumps(request.params))

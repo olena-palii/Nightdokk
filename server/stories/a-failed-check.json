@@ -1,0 +1,17 @@
+{
+  "about": "A check fails. The same agent gets the log, goes on with its conversation, and the next check passes.",
+  "steps": [
+    { "call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run" },
+    { "container": 1, "commits": "Add a button", "says": ["id", "done"], "exits": 0 },
+    { "pass_seconds": 10 },
+    { "container": 2, "says": ["Button.tsx: unused import"], "exits": 1 },
+    { "pass_seconds": 10 },
+    { "call": "GET /api/runs/{run.id}", "save_as": "again" },
+    { "container": 3, "commits": "Remove the import", "says": ["progress", "done"], "exits": 0 },
+    { "pass_seconds": 10 },
+    { "container": 4, "says": ["All good"], "exits": 0 },
+    { "pass_seconds": 10 },
+    { "call": "GET /api/runs/{run.id}" },
+    { "call": "GET /api/sessions/{again.session_ids.0}" }
+  ]
+}
