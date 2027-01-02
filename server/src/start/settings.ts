@@ -6,6 +6,7 @@ import { readJson } from '../core/model.ts';
 import type { FileIds } from '../core/updates.ts';
 import { realFile } from '../database/database.ts';
 
+const OWN_BACKUPS = 'server';
 const MIN_SESSION_MEMORY_MB = 512;
 const DEFAULT_LIMITS = { cpus: 2, memoryMb: 4096 };
 const StartScripts = z.record(z.string(), z.string().nullable());
@@ -26,7 +27,8 @@ export function required(env: Environment, name: string): string {
 export function databaseFiles(env: Environment): { database: string; backups: string } {
   const database = realFile(path.resolve(required(env, 'NIGHTDOKK_DB_PATH')));
   const { NIGHTDOKK_BACKUP_DIR: backups } = env;
-  const folder = backups === undefined || backups === '' ? path.join(path.dirname(database), 'backups') : path.resolve(backups);
+  const folder =
+    backups === undefined || backups === '' ? path.join(path.dirname(database), 'backups') : path.resolve(backups, OWN_BACKUPS);
   return { database, backups: folder };
 }
 

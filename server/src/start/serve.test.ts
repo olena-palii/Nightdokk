@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it, onTestFinished } from 'vitest';
@@ -40,6 +40,24 @@ it.each([
   },
   30_000,
 );
+
+it('makes its first backup also where the old server has already made one today', async () => {
+  const place = new ServerPlace();
+  const copies = path.join(place.folder, 'copies');
+  const today = `daily-${new Date().toISOString().slice(0, 10)}.db`;
+  mkdirSync(copies);
+  writeFileSync(path.join(copies, today), 'the old data');
+  const server = await place.start({ NIGHTDOKK_BACKUP_DIR: copies });
+  const body = JSON.stringify({ auto_backup: true });
+  const answer = await server.fetch('/api/settings/backup', { method: 'PUT', headers: { 'content-type': 'application/json' }, body });
+
+  expect([answer.status, await answer.json()]).toEqual([200, { auto_backup: true, failure: null }]);
+  expect(readFileSync(path.join(copies, today), 'utf8')).toBe('the old data');
+  const made = readdirSync(path.join(copies, 'server')).filter((name) => name.startsWith('daily-'));
+  const restored = openDatabase(path.join(copies, 'server', made.at(-1) ?? 'none'));
+  onTestFinished(() => restored.close());
+  expect(restored.database.get(sql`SELECT name FROM projects`)).toEqual({ name: 'Nightdokk' });
+}, 30_000);
 
 describe('a stop', () => {
   it.each(['SIGTERM', 'SIGINT'] as const)(
