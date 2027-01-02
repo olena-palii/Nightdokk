@@ -31,8 +31,11 @@ export function useFollowLatest(length: number) {
   useEffect(() => {
     const log = history.current;
     if (!log || readingHistory) return undefined;
+    let watched: Element | null = null;
     const observer = new ResizeObserver(() => {
-      height.current = scrollerOf(log).clientHeight;
+      const scroller = scrollerOf(log);
+      if (scroller !== watched) observer.observe((watched = scroller));
+      height.current = scroller.clientHeight;
       jumpToLatest();
       opened.current = true;
     });
