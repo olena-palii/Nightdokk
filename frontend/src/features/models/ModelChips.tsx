@@ -60,7 +60,7 @@ export function ModelChips({ name, models, keepOne = false, onChange }: ModelChi
               as="li"
               key={model}
               {...sort.item(index)}
-              className="inline-flex items-center gap-0.5 py-0.5 pr-0.5 pl-1.5 data-over:bg-highlight">
+              className="inline-flex items-center gap-0.5 py-0.5 pr-0.5 pl-1.5 pointer-coarse:gap-2 pointer-coarse:pl-0.5 data-over:bg-highlight">
               <button
                 type="button"
                 aria-label={`Move ${title} in ${name}`}

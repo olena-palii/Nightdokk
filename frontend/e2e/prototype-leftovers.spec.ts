@@ -267,6 +267,7 @@ test.describe('on a touch screen', () => {
     '#/issues/issues',
     '#/issues/tags',
     '#/library',
+    '#/settings/models',
   ]) {
     test(`neighbouring hit areas on ${hash} do not overlap`, async ({ page }) => {
       await open(page, hash);
