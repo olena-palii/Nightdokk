@@ -10,7 +10,7 @@ import type { LogReaders } from './logReaders.ts';
 import { requireOpenQuestion } from './replyQuestion.ts';
 import { pathForTheAgent, type ReplyUploads } from './replyUploads.ts';
 import type { SessionLaunches } from './sessionLaunches.ts';
-import type { ProjectPlaceOf, ReplyFile, ServerDisk, SessionsForRuns, StartOptions } from './sessions.ts';
+import type { ProjectPlaceOf, ReplyFile, ServerDisk, SessionsForRuns, SignInQuestions, StartOptions } from './sessions.ts';
 import type { SessionRecords, SessionStates } from './sessionStates.ts';
 import type { Accepted, SessionStops } from './sessionStops.ts';
 import type { StartGate } from './starting.ts';
@@ -38,7 +38,7 @@ export interface ServiceParts {
   readonly image: string;
   readonly clock: ClockPort;
   readonly connections: Pick<ConnectionsPort, 'checkNow' | 'holds'>;
-  readonly signIns: StartSignIns;
+  readonly signIns: StartSignIns & SignInQuestions;
   readonly starts: StartGate;
   readonly states: SessionStates;
   readonly stops: SessionStops;
@@ -56,7 +56,7 @@ interface Work {
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
-export class SessionService implements Pick<SessionsForRuns, 'starts' | 'start' | 'continueWork' | 'archiveSteps'> {
+export class SessionService implements Pick<SessionsForRuns, 'starts' | 'signIns' | 'start' | 'continueWork' | 'archiveSteps'> {
   readonly #parts: ServiceParts;
   readonly #replying = new Locks('other');
 
@@ -66,6 +66,10 @@ export class SessionService implements Pick<SessionsForRuns, 'starts' | 'start' 
 
   get starts(): StartGate {
     return this.#parts.starts;
+  }
+
+  get signIns(): SignInQuestions {
+    return this.#parts.signIns;
   }
 
   start(session: Session, prompt: string, { source, tags = [], saveWith }: StartOptions): Promise<Session> {

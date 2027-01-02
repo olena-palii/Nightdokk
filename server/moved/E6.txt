@@ -1,0 +1,192 @@
+backend/src/nightdokk/adapters/clock.py | e43a4e43cf33 | moved to server/src/app/systemClock.ts
+backend/src/nightdokk/adapters/connection.py | a5df3eeb5579 | moved to server/src/app/tlsConnection.ts
+  _TIMEOUT_SECONDS | replaced by TIMEOUT_MS in server/src/app/tlsConnection.ts
+backend/src/nightdokk/app/connections.py | eda305fa61e3 | moved to server/src/app/connectionWatch.ts
+  CHECK_EVERY | replaced by CHECK_EVERY_MS in server/src/app/connectionWatch.ts
+  MUST_HOLD | replaced by MUST_HOLD_MS in server/src/app/connectionWatch.ts
+  _MISSED_CHECK | replaced by MISSED_CHECK_MS in server/src/app/connectionWatch.ts
+  _ASLEEP | replaced by ASLEEP_MS in server/src/app/connectionWatch.ts
+backend/src/nightdokk/app/limit_reader.py | 6baf60304e47 | moved to server/src/app/limitReader.ts
+  LimitSource.requests | replaced by LimitReader.#answerOf in server/src/app/limitReader.ts
+backend/src/nightdokk/app/limits.py | 87dacbdd40ad | moved to server/src/app/limitScheduler.ts
+  _TICK_GAP | replaced by TICK_GAP_MS in server/src/app/limitScheduler.ts
+  _one_session | replaced by LimitScheduler.#skippingErrors in server/src/app/limitScheduler.ts
+  LimitScheduler._resume_due | replaced by LimitScheduler.tick and #resumeIfDue in server/src/app/limitScheduler.ts
+  LimitScheduler._resume_with_connection | replaced by LimitScheduler.#resumeIfDue and #resumeIfSignedIn in server/src/app/limitScheduler.ts
+backend/src/nightdokk/app/sign_ins.py | fb12c5ec401f | parts moved to server/src/app/signIns.ts
+  _SIGNED_OUT
+  _OVERLOADED
+  _problem_of | replaced by PROBLEMS in server/src/app/signIns.ts
+  SignIns
+  SignIns.list_sign_ins
+  SignIns.try_again
+  SignIns.may_start
+  SignIns.resume_hold
+  SignIns.queue_hold
+  SignIns._answer
+  SignIns.note_start
+  SignIns.read_marks
+  SignIns._save_mark
+  SignIns._read_mark | replaced by SignIns.#mark in server/src/app/signIns.ts
+backend/src/nightdokk/app/session_executor.py | 44776057705e | parts moved to server/src/app/sessionHolds.ts
+  SessionExecutor.wait_for_connection | replaced by SessionHolds.waitForConnection in server/src/app/sessionHolds.ts
+  SessionExecutor.note_problem | replaced by SessionHolds.noteProblem in server/src/app/sessionHolds.ts
+  SessionExecutor.change_pause | replaced by SessionHolds.changePause in server/src/app/sessionHolds.ts
+backend/src/nightdokk/app/sessions.py | bcb0fe79aac5 | parts moved to server/src/app/sessionHolds.ts
+  SILENT
+  SessionService.stop | replaced by SessionStops.end in server/src/app/sessionStops.ts
+  SessionService.wait_for_connection | replaced by SessionHolds.waitForConnection in server/src/app/sessionHolds.ts
+  SessionService.wait_for_learned_reset | replaced by LimitScheduler.#resumeIfDue in server/src/app/limitScheduler.ts
+  SessionService.note_problem | replaced by SessionHolds.noteProblem in server/src/app/sessionHolds.ts
+backend/src/nightdokk/app/background.py | faf526107771 | parts moved to server/src/app/connectionWatch.ts
+  KeepChecking
+  KeepChecking.tick
+  KeepChecking.run
+  _LIMITS_CHECK | replaced by LOOK_MS in server/src/app/limitReader.ts
+  KeepReadingLimits | replaced by LimitReader in server/src/app/limitReader.ts
+  KeepReadingLimits.run | replaced by LimitReader.run in server/src/app/limitReader.ts
+backend/tests/test_connections.py | c5fb9395f9d0 | parts moved to server/src/app/connectionWatch.test.ts
+  test_the_connection_holds_after_one_minute_of_good_checks
+  test_the_checks_themselves_have_to_cover_the_minute
+  test_a_check_without_an_answer_yet_holds_nothing
+  test_a_check_right_now_does_not_wait_for_the_next_one
+  test_a_failed_check_starts_the_minute_again
+  test_a_sleep_starts_the_minute_again
+  test_a_sleep_of_any_length_starts_the_minute_again | replaced by 'a sleep of any length starts the minute again: %i seconds, %i after the check' in server/src/app/connectionWatch.test.ts
+  test_checks_that_were_missed_start_the_minute_again
+  test_a_sleep_between_the_start_of_an_agent_and_the_first_check_is_a_break | replaced by 'a sleep between the start of an agent and the first check is a break: %i seconds, idle for %i' in server/src/app/connectionWatch.test.ts
+  test_a_first_check_right_after_the_start_is_no_break | replaced by 'a first check right after the start is no break: idle for %i' in server/src/app/connectionWatch.test.ts
+  test_a_start_hides_no_break_from_an_agent_that_already_runs
+  test_a_start_between_two_checks_keeps_the_minute
+  test_slow_answers_do_not_start_the_minute_again
+  test_a_sleep_during_a_check_starts_the_minute_again
+  test_a_break_is_known_only_after_its_time
+  test_one_check_at_a_time_runs_every_ten_seconds
+  test_a_check_that_breaks_counts_as_a_break
+  test_a_host_that_cannot_be_reached_is_not_reached | replaced by 'a host that refuses is not reached' in server/src/app/tlsConnection.test.ts
+  test_a_host_that_does_not_speak_tls_is_not_reached | replaced by 'a host without TLS is not reached: %j' in server/src/app/tlsConnection.test.ts
+backend/tests/test_limits.py | 9da9f497cd4d | parts moved to server/src/app/limitReader.test.ts
+  test_the_answer_of_a_provider_is_stored_with_the_time_of_the_question
+  test_an_idle_provider_is_asked_every_half_hour
+  test_a_provider_with_a_working_agent_is_asked_every_five_minutes
+  test_a_provider_is_asked_again_a_minute_after_a_window_resets
+  test_nothing_is_asked_while_podman_does_not_answer
+  test_a_refusal_without_a_reset_is_followed_by_one_question | replaced by 'a refusal without a reset is followed by one question: %s' in server/src/app/limitReader.test.ts
+  test_an_answer_that_names_a_window_twice_is_a_failure
+  test_podman_is_checked_on_the_thread_of_the_question | replaced by 'podman is checked when the question begins, not when it is planned' in server/src/app/limitReader.test.ts
+  test_a_window_the_provider_no_longer_reports_is_forgotten
+  test_a_question_that_takes_long_is_not_asked_twice
+  test_a_provider_that_fails_neither_stops_the_others_nor_is_asked_at_once_again
+  test_a_refusal_during_the_question_is_newer_than_its_answer
+  test_a_provider_that_cannot_report_is_never_asked
+  test_reading_the_limits_asks_no_provider
+backend/tests/test_sign_ins.py | f0cd68bc0600 | parts moved to server/src/app/signIns.test.ts
+  test_an_agent_that_started_earlier_never_overrules_a_later_one | replaced by 'an agent that started earlier never overrules a later one: %s, %s' in server/src/app/signIns.test.ts
+  test_an_agent_that_goes_on_counts_from_its_new_start
+  test_what_an_agent_showed_outlives_its_session
+  test_a_sign_in_counts_once_and_only_for_agents_that_started_before_it
+  test_a_sign_in_that_is_read_late_does_not_count_for_a_later_agent
+  test_a_mark_written_while_nightdokk_did_not_run_counts_after_the_start
+  test_a_mark_that_cannot_be_read_or_saved_is_tried_again
+  test_the_api_names_every_provider_and_whether_it_is_signed_in
+  test_try_again_counts_as_a_sign_in_and_the_same_mark_does_not_count_after_it
+  test_try_again_during_a_running_try_counts_for_the_next_one
+  test_no_agent_starts_before_an_earlier_sign_in_is_saved
+  test_agents_that_already_run_during_the_update_keep_their_order | left out, because a new database has no agents from before the sign-ins
+  test_nothing_is_known_of_a_provider_without_an_agent
+backend/tests/test_limit_scheduler.py | ae1b12a877bd | parts moved to server/src/app/limitScheduler.test.ts
+  test_a_failed_resume_does_not_hold_back_other_sessions
+  test_a_resume_that_keeps_failing_waits_longer_and_then_fails_the_session
+  test_a_successful_resume_starts_the_count_again
+  test_a_session_cancelled_during_a_failing_resume_stays_cancelled
+  test_a_stop_of_nightdokk_is_not_counted_as_a_failed_resume
+  test_a_stalled_session_that_cannot_be_stopped_does_not_hold_back_the_next
+  test_a_paused_session_waits_for_podman_and_continues_when_it_answers
+  test_a_running_session_continues_after_podman_was_down
+  test_a_session_podman_stopped_before_it_could_be_resumed_fails
+  test_a_container_whose_start_cannot_be_stored_is_stopped_and_counted
+  test_an_error_after_the_last_attempt_does_not_hold_back_other_sessions
+  test_silence_while_podman_does_not_answer_is_not_a_stall
+  test_a_container_stopped_just_before_podman_waits_for_podman | replaced by 'a container stopped just before podman waits for podman: %i' in server/src/app/limitScheduler.test.ts
+  test_a_container_that_keeps_being_stopped_fails_the_session
+  test_a_stop_explained_by_podman_going_away_is_not_counted
+  test_podman_answering_again_right_after_the_check_costs_no_attempt
+backend/tests/test_lost_connection.py | 5b088eebe4fb | parts moved to server/src/app/lostConnection.test.ts
+  test_a_lost_connection_waits_a_weekend_and_continues_the_same_conversation
+  test_it_continues_only_once_the_connection_has_held
+  test_a_brief_wake_at_night_starts_no_agent
+  test_a_connection_that_breaks_before_the_start_keeps_the_session_waiting
+  test_a_check_without_an_answer_at_the_start_keeps_the_session_waiting
+  test_a_break_found_by_the_look_at_the_start_keeps_the_session_waiting
+  test_progress_makes_the_next_wait_short_again
+  test_a_usage_limit_waits_for_the_connection_too
+  test_a_refusal_right_after_a_break_fails_and_is_never_tried_again
+  test_a_silent_agent_waits_if_the_connection_broke
+  test_a_silent_agent_waits_if_only_the_last_look_finds_the_break
+  test_a_silent_agent_is_not_stopped_while_a_check_has_no_answer
+  test_a_silent_agent_without_a_break_stops_as_stalled
+  test_a_waiting_session_can_be_ended | replaced by 'a waiting session can be ended: %s' in server/src/app/lostConnection.test.ts
+  test_a_cancel_before_the_start_wins
+  test_a_cancel_or_archive_during_the_last_look_starts_no_agent | replaced by 'a cancel or archive during the last look starts no agent: %s' in server/src/app/lostConnection.test.ts
+  test_the_reason_changes_from_podman_to_the_connection
+  test_a_usage_limit_names_the_connection_until_it_has_held
+  test_a_usage_limit_names_the_connection_when_the_last_look_refuses | replaced by 'a usage limit names the connection when the last look refuses: %s' in server/src/app/lostConnection.test.ts
+  test_the_clocks_are_noted_right_before_each_start
+  test_a_waiting_session_survives_a_restart_of_nightdokk
+  test_only_providers_with_open_work_are_checked
+  test_a_failed_start_after_a_break_still_tells_the_agent_to_check
+  test_the_checks_go_on_every_second_after_one_fails
+backend/tests/test_overloads.py | 167a813d0ab4 | parts moved to server/src/app/overloads.test.ts
+  test_after_an_overload_nothing_starts_for_two_minutes_and_then_fewer_runs_at_once
+  test_an_agent_that_worked_before_the_overload_counts_as_starting_again
+  test_agents_that_work_during_the_update_do_not_count_as_starting | left out, because a new database has no agents from before the sign-ins
+  test_each_later_overload_takes_one_more_place_but_never_the_last
+  test_a_run_that_works_makes_room_for_the_next_one
+  test_after_two_starts_that_work_all_places_start_at_once_again
+  test_an_old_agent_takes_no_place_after_every_place_is_back
+  test_an_overload_just_before_the_agent_starts_keeps_the_paused_run_waiting
+  test_a_run_that_is_refused_every_time_does_not_hold_the_queue
+  test_a_due_paused_run_starts_before_a_queued_one
+  test_an_overload_is_remembered_after_a_restart
+  test_the_queue_names_no_overload_next_to_another_problem
+  test_an_overload_right_after_a_reset_is_not_shown_as_a_usage_limit
+  test_another_provider_is_not_held
+  test_a_new_run_waits_at_once
+  test_a_single_session_that_you_start_never_waits
+  test_the_reason_names_the_overload_and_the_next_try
+  test_a_used_up_limit_that_becomes_known_moves_the_next_try_to_its_reset
+backend/tests/test_signed_out_queue.py | bf1a95aaa78d | parts moved to server/src/app/signedOutQueue.test.ts
+  test_signed_out_work_waits_for_a_sign_in_however_long_it_takes
+  test_after_a_sign_in_one_paused_run_tries_first_and_then_everything_goes_on | replaced by 'after a sign in one paused run tries first and then everything goes on: %s' in server/src/app/signedOutQueue.test.ts
+  test_a_try_that_is_signed_out_again_makes_everything_wait_for_the_next_sign_in
+  test_the_next_work_tries_when_a_try_ends_without_showing_anything | replaced by 'the next work tries when a try ends without showing anything: %s' in server/src/app/signedOutQueue.test.ts
+  test_a_queued_run_tries_when_no_session_waits_and_the_others_wait_for_it
+  test_a_try_that_pauses_goes_on_by_itself_and_the_others_still_wait
+  test_a_try_that_works_is_over_even_when_a_newer_agent_was_signed_out
+  test_a_silent_try_blocks_no_later_try_once_another_agent_has_worked
+  test_a_try_is_remembered_after_a_restart
+  test_an_agent_that_works_anyway_lets_everything_go_on
+  test_a_session_paused_for_another_reason_waits_for_the_sign_in_too
+  test_a_queued_run_leaves_the_try_to_a_paused_one_that_cannot_continue_yet
+  test_the_sign_out_is_shown_while_paused_runs_wait_to_continue_after_a_usage_limit
+  test_a_session_that_pauses_during_a_pass_still_tries_before_a_queued_run
+  test_a_session_that_pauses_right_before_the_lock_still_tries_before_a_queued_run
+  test_the_queue_says_that_a_try_comes_first_and_not_that_it_runs
+backend/tests/test_queue_holds.py | a50414d19162 | parts moved to server/src/app/overloads.test.ts
+  test_an_unknown_reset_lets_no_new_run_start_while_the_hourly_tries_hit_the_limit
+backend/tests/test_log_reader_starts.py | 7320250be1f9 | parts moved to server/src/app/limitScheduler.test.ts
+  test_a_new_session_a_reply_and_a_resume_each_start_one_reader
+  test_a_container_that_does_not_start_gets_no_reader
+  test_a_session_cancelled_during_its_launch_gets_no_reader
+  test_a_session_without_a_reader_is_not_silent_until_its_reader_had_time
+  test_a_session_whose_late_reader_stays_silent_is_stopped
+  test_a_workflow_step_whose_reader_finishes_at_once_moves_the_run_on
+backend/tests/test_session_stops.py | 8f8b582a5640 | parts moved to server/src/app/limitScheduler.test.ts
+  test_a_turn_silent_for_20_minutes_is_stalled
+  test_a_running_tool_call_is_never_stalled
+  test_a_sleeping_laptop_does_not_stall_a_session
+  test_output_between_the_scan_and_the_stop_keeps_the_session_running
+backend/tests/test_reconciler.py | 56b84c63eecc | parts moved to server/src/app/limitScheduler.test.ts
+  test_scheduler_resumes_expired_pause_with_fresh_offset | replaced by 'the scheduler resumes an expired pause with a fresh offset' in server/src/app/limitScheduler.test.ts
+backend/tests/test_archive.py | ca1343c6df4f | parts moved to server/src/app/limitScheduler.test.ts
+  test_a_limit_does_not_bring_an_archived_session_back
