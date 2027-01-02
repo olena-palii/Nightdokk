@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { readPages } from '../site.mjs';
 import { commitOf } from '../supervisor.mjs';
-import { isInstalled, isLost, newerCheckoutHint, unknownMigrations } from './choice.mjs';
+import { hasNodeServer, isInstalled, isLost, newerCheckoutHint, otherServer, unknownMigrations } from './choice.mjs';
 import { gitIdsOf } from './git-ids.mjs';
 import { canBeKept } from './keeper.mjs';
 import { holdLock, isOpen, stateFile, UpdateStore, versionsFolder } from './store.mjs';
@@ -100,6 +100,7 @@ export class VersionSwitch {
 
   warnAboutOlderCode(folder) {
     if (this.guards(folder) || (this.#follow && this.#store.read().update?.phase === 'trying')) return;
+    if (hasNodeServer(folder) && otherServer(this.#databasePath, folder)) return;
     const unknown = unknownMigrations(this.#databasePath, folder);
     if (unknown.length > 0) console.warn(`Warning: this code is older than your database and does not know ${unknown.join(', ')}`);
   }
