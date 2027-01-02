@@ -71,7 +71,7 @@ backend/tests/test_reconciler.py | 56b84c63eecc | parts moved to server/src/app/
 backend/tests/test_container_cleanup.py | d694db9dea29 | parts moved to server/src/app/containerCleanup.test.ts
   test_a_container_that_outlives_every_retry_is_stopped_once_podman_can | replaced by 'the wait between tries grows to five minutes, and starts again after a success' in server/src/app/containerCleanup.test.ts
   test_the_wait_between_tries_grows_and_starts_again_after_a_success | replaced by 'the wait between tries grows to five minutes, and starts again after a success' in server/src/app/containerCleanup.test.ts
-  test_the_proxy_of_a_lost_container_is_closed_and_reported_once | replaced by 'closes the network of an ended container, and reports the refused hosts once' in server/src/app/containerCleanup.test.ts
+  test_the_proxy_of_a_lost_container_is_closed_and_reported_once | replaced by 'closes the network of an ended container, and reports the refused hosts once' in server/src/app/containerCleanup.test.ts, and by 'the network of a container that was lost is closed and reported before the fetch' in server/src/app/branchFetchRaces.test.ts
   test_a_report_that_could_not_be_saved_is_saved_before_the_container_is_removed | replaced by 'a report that the database refuses is saved before its container is removed' in server/src/app/containerCleanup.test.ts
   test_a_check_container_left_from_before_a_restart_is_discarded | replaced by 'a container without a session that is %s is discarded, unless its owner is at work' in server/src/app/containerCleanup.test.ts
   test_a_container_that_is_being_started_is_left_alone | replaced by 'a container that is being started is left alone' in server/src/app/containerCleanup.test.ts
@@ -100,7 +100,7 @@ backend/tests/test_leftover_logs.py | 72efaad8e31c | parts moved to server/src/a
   test_a_folder_of_no_session_does_not_stop_the_start | replaced by 'only the logs of archived sessions of this node are compressed' in server/src/app/sessionRecovery.test.ts
 backend/tests/test_continued_work.py | 2bae8583cbe8 | parts moved to server/src/app/sessionRecovery.test.ts
   test_a_restart_stops_the_container_that_was_not_saved_and_sends_the_work_back | replaced by 'work that comes back waits for a container that outlives a restart, and goes on once it has stopped' in server/src/app/sessionRecovery.test.ts
-  test_a_leftover_that_outlives_a_restart_never_works_beside_another_agent | replaced by 'work that comes back waits for a container that outlives a restart, and goes on once it has stopped' in server/src/app/sessionRecovery.test.ts
+  test_a_leftover_that_outlives_a_restart_never_works_beside_another_agent | replaced by 'work that comes back waits for a container that outlives a restart, and goes on once it has stopped' in server/src/app/sessionRecovery.test.ts, and by 'a cancel waits for a container that outlives a restart, and no agent follows it' in server/src/app/sessionRecovery.test.ts
   test_a_late_fetch_leaves_an_agent_that_works_again_alone | replaced by 'a late fetch leaves an agent that works again alone' in server/src/app/branchFetchRaces.test.ts
 backend/tests/test_node_heartbeat.py | 2a5e83b24f29 | parts moved to server/src/app/nodeWatch.test.ts
   test_the_started_app_says_whether_podman_answers | replaced by 'a recovery that fails is tried again, and the node stays closed although it answers' in server/src/app/nodeWatch.test.ts
