@@ -1,0 +1,3 @@
+backend/tests/test_update_podman.py | 3733ef2ae638 | parts moved to scripts/updates/with-podman.test.mjs
+  test_an_agent_works_through_good_and_failed_updates | replaced by 'an agent works on through good and failed updates' in scripts/updates/with-podman.test.mjs. The version that fails on a copy of the database is left out, because the try on a copy comes back with the first migration after 001_start.sql
+  test_an_update_of_only_the_page_keeps_the_backend_and_the_next_one_restarts_it | replaced by 'an update of only the page keeps the server, and the next one restarts it' in scripts/updates/with-podman.test.mjs

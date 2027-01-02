@@ -13,7 +13,7 @@ export function backendEnv(env, codeFolder) {
     ...env,
     NIGHTDOKK_PROJECT_DIR: setting || realFolder(codeFolder),
     ...(env.NIGHTDOKK_BACKUP_DIR && { NIGHTDOKK_BACKUP_DIR: fromBackend(env.NIGHTDOKK_BACKUP_DIR) }),
-    NIGHTDOKK_DB_PATH: env.NIGHTDOKK_DB_PATH ? fromBackend(env.NIGHTDOKK_DB_PATH) : path.resolve(projectFolder, 'data/nightdokk.db'),
+    NIGHTDOKK_DB_PATH: env.NIGHTDOKK_DB_PATH ? fromBackend(env.NIGHTDOKK_DB_PATH) : path.resolve(projectFolder, 'data/server/nightdokk.db'),
     NIGHTDOKK_SESSION_IMAGE: env.NIGHTDOKK_SESSION_IMAGE || 'localhost/nightdokk-session:dev',
   };
 }

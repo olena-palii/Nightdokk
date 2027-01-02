@@ -9,7 +9,7 @@ backend/src/nightdokk/app/background.py | faf526107771 | parts moved to server/s
   BackgroundLoop._watch_sessions | replaced by NodeLoop.#watchSessions in server/src/app/nodeLoop.ts
   BackgroundLoop.run_due | replaced by NodeLoop.runDue in server/src/app/nodeLoop.ts
   BackgroundLoop._run_with_podman | replaced by NodeLoop.#workWithPodman in server/src/app/nodeLoop.ts
-backend/src/nightdokk/bootstrap.py | 66b7056c43f5 | parts moved to server/src/start/jobs.ts
+backend/src/nightdokk/bootstrap.py | 4032005938c3 | parts moved to server/src/start/jobs.ts
   job KeepAwake | replaced by keepAwake in server/src/start/jobs.ts
   job KeepChecking | replaced by keepChecking in server/src/start/jobs.ts
   job KeepReadingLimits | replaced by limitReader in server/src/start/jobs.ts

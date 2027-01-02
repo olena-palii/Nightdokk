@@ -72,10 +72,26 @@ function appliedMigrations(databasePath) {
   }
 }
 
-function serverBefore(databasePath, running) {
+function serverOfData(databasePath) {
   const applied = appliedMigrations(databasePath);
-  if (applied.length === 0) return serverOf(running);
+  if (applied.length === 0) return null;
   return applied.some(({ name }) => name === FIRST_OF_NODE) ? NODE : PYTHON;
+}
+
+export const hasPythonData = (databasePath) => serverOfData(databasePath) === PYTHON;
+export const hasNodeData = (databasePath) => serverOfData(databasePath) === NODE;
+
+export function isEmptyDatabase(databasePath) {
+  const database = new DatabaseSync(databasePath, { readOnly: true });
+  try {
+    return !database.prepare('SELECT 1 FROM sqlite_master').get();
+  } finally {
+    database.close();
+  }
+}
+
+function serverBefore(databasePath, running) {
+  return serverOfData(databasePath) ?? serverOf(running);
 }
 
 export function otherServer(databasePath, folder, running = folder) {

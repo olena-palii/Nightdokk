@@ -6,7 +6,7 @@ import { type Check, passed, warning } from '../doctor-database/checks.ts';
 
 const BACKEND_COMMAND = / -m (nightdokk|demo\.server)( |$)/;
 const SERVER_COMMAND = /^(.*?[ /]main\.ts)(?! (?:doctor|prototype-link|update-kinds)(?: |$))(?: |$)/;
-const SERVER_FILE = '/server/src/start/main.ts';
+const SERVER_FILES = ['/server/src/start/main.ts', '/server/src/test/demo/main.ts'];
 const FRONTEND_COMMAND = /node_modules\/\.bin\/vite( |$)/;
 const SITE_COMMAND = /scripts\/run\.mjs start$/;
 
@@ -36,7 +36,8 @@ function serverCheckout(folder: string, command: string): string | null {
   const words = SERVER_COMMAND.exec(command)?.[1]?.split(' ') ?? [];
   for (let first = 1; first < words.length; first++) {
     const file = path.resolve(folder, words.slice(first).join(' '));
-    const checkout = file.endsWith(SERVER_FILE) ? existingCheckout(file.slice(0, -SERVER_FILE.length)) : null;
+    const ending = SERVER_FILES.find((each) => file.endsWith(each));
+    const checkout = ending === undefined ? null : existingCheckout(file.slice(0, -ending.length));
     if (checkout !== null) return checkout;
   }
   return null;

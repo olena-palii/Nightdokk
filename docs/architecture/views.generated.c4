@@ -330,7 +330,7 @@ views {
   }
 
   view rules_control {
-    title 'Layers · Control Plane · 00 All parts'
+    title 'Layers · Python code · 00 All parts'
     description 'Every part and every rule. Click a part to open its own view.'
     include nightdokk.control.bootstrap with {
       navigateTo rules_control_bootstrap
@@ -499,7 +499,7 @@ views {
   }
 
   view rules_server {
-    title 'Layers · Server · 00 All parts'
+    title 'Layers · Control Plane · 00 All parts'
     description 'Every part and every rule. Click a part to open its own view.'
     include nightdokk.server.start with {
       navigateTo rules_server_start
@@ -705,7 +705,7 @@ views {
   }
 
   view rules_control_bootstrap {
-    title 'Layers · Control Plane · 01 bootstrap'
+    title 'Layers · Python code · 01 bootstrap'
     description 'Creates the adapters and passes them to the services; runs the background scheduler'
     include nightdokk.control.bootstrap
     include nightdokk.control.bootstrap -> nightdokk.control.api with {
@@ -738,7 +738,7 @@ views {
   }
 
   view rules_control_api {
-    title 'Layers · Control Plane · 02 api∕'
+    title 'Layers · Python code · 02 api∕'
     description 'HTTP endpoints and the live event stream'
     include nightdokk.control.api
     include nightdokk.control.api -> nightdokk.control.services with {
@@ -759,7 +759,7 @@ views {
   }
 
   view rules_control_services {
-    title 'Layers · Control Plane · 03 app∕'
+    title 'Layers · Python code · 03 app∕'
     description 'Use cases'
     include nightdokk.control.services
     include nightdokk.control.services -> nightdokk.control.core with {
@@ -772,7 +772,7 @@ views {
   }
 
   view rules_control_adapters {
-    title 'Layers · Control Plane · 05 adapters∕'
+    title 'Layers · Python code · 05 adapters∕'
     description 'Connections to the outside world'
     include nightdokk.control.adapters
     include nightdokk.control.adapters -> nightdokk.control.libraries.subprocess with {
@@ -789,8 +789,8 @@ views {
   }
 
   view rules_control_executor {
-    title 'Layers · Control Plane · 06 executor∕'
-    description 'A process for the TypeScript server: describes their messages and answers them. The Control Plane never starts it'
+    title 'Layers · Python code · 06 executor∕'
+    description 'A process for the TypeScript server: describes their messages and answers them. The server starts it'
     include nightdokk.control.executor
     include nightdokk.control.executor -> nightdokk.control.adapters with {
       title 'imports'
@@ -806,7 +806,7 @@ views {
   }
 
   view rules_control_checks {
-    title 'Layers · Control Plane · 07 repo_checks∕'
+    title 'Layers · Python code · 07 repo_checks∕'
     description 'Checks CI runs on this repository: project configs, labels and the messages to the executor. Only CI and hooks run it'
     include nightdokk.control.checks
     include nightdokk.control.checks -> nightdokk.control.adapters with {
@@ -835,7 +835,7 @@ views {
   }
 
   view rules_server_start {
-    title 'Layers · Server · 01 start∕'
+    title 'Layers · Control Plane · 01 start∕'
     description 'Creates the parts, connects them and starts the server'
     include nightdokk.server.start
     include nightdokk.server.start -> nightdokk.server.api with {
@@ -876,7 +876,7 @@ views {
   }
 
   view rules_server_api {
-    title 'Layers · Server · 02 api∕'
+    title 'Layers · Control Plane · 02 api∕'
     description 'HTTP endpoints and the live event stream'
     include nightdokk.server.api
     include nightdokk.server.api -> nightdokk.server.services with {
@@ -897,7 +897,7 @@ views {
   }
 
   view rules_server_features {
-    title 'Layers · Server · 03 features∕'
+    title 'Layers · Control Plane · 03 features∕'
     description 'One folder per product feature'
     include nightdokk.server.features
     include nightdokk.server.features -> nightdokk.server.services with {
@@ -926,7 +926,7 @@ views {
   }
 
   view rules_server_services {
-    title 'Layers · Server · 04 app∕'
+    title 'Layers · Control Plane · 04 app∕'
     description 'Use cases: sessions, runs and the queue'
     include nightdokk.server.services
     include nightdokk.server.services -> nightdokk.server.core with {
@@ -939,7 +939,7 @@ views {
   }
 
   view rules_server_database {
-    title 'Layers · Server · 06 database∕'
+    title 'Layers · Control Plane · 06 database∕'
     description 'The database, its migrations and what is stored in it'
     include nightdokk.server.database
     include nightdokk.server.database -> nightdokk.server.libraries.sqlite with {
@@ -956,7 +956,7 @@ views {
   }
 
   view rules_server_executor {
-    title 'Layers · Server · 07 executor∕'
+    title 'Layers · Control Plane · 07 executor∕'
     description 'Starts and asks the Python executor for Podman, Git and the files of agents, and starts the few other programs'
     include nightdokk.server.executor
     include nightdokk.server.executor -> nightdokk.server.libraries.childProcess with {
@@ -973,7 +973,7 @@ views {
   }
 
   view rules_server_providers {
-    title 'Layers · Server · 08 providers∕'
+    title 'Layers · Control Plane · 08 providers∕'
     description 'Builds each agent CLI command and reads its output: Claude, Codex, Antigravity'
     include nightdokk.server.providers
     include nightdokk.server.providers -> nightdokk.server.core with {
@@ -986,7 +986,7 @@ views {
   }
 
   view rules_server_tests {
-    title 'Layers · Server · 09 Tests'
+    title 'Layers · Control Plane · 09 Tests'
     description 'Unit tests next to the code, and their setup; they may import any part of the server'
     include nightdokk.server.tests
     include nightdokk.server.tests -> nightdokk.server.start with {
@@ -1241,7 +1241,7 @@ views {
   }
 
   view rules_control_api_errors {
-    title 'Layers · Control Plane · 02.1 errors.py'
+    title 'Layers · Python code · 02.1 errors.py'
     description 'Turns domain errors into HTTP errors, for the feature endpoints too'
     include nightdokk.control.api.errors
     include nightdokk.control.api.errors -> nightdokk.control.core with {
@@ -1254,7 +1254,7 @@ views {
   }
 
   view rules_control_features_domain {
-    title 'Layers · Control Plane · 08 features∕*∕models.py, ports.py'
+    title 'Layers · Python code · 08 features∕*∕models.py, ports.py'
     description 'The feature\'s data types and the interfaces its storage implements'
     include nightdokk.control.features.domain
     include nightdokk.control.features.domain -> nightdokk.control.core with {
@@ -1267,7 +1267,7 @@ views {
   }
 
   view rules_control_features_service {
-    title 'Layers · Control Plane · 09 features∕*∕service.py'
+    title 'Layers · Python code · 09 features∕*∕service.py'
     description 'The feature\'s use cases'
     include nightdokk.control.features.service
     include nightdokk.control.features.service -> nightdokk.control.features.domain with {
@@ -1288,7 +1288,7 @@ views {
   }
 
   view rules_control_features_storage {
-    title 'Layers · Control Plane · 10 features∕*∕sqlite.py'
+    title 'Layers · Python code · 10 features∕*∕sqlite.py'
     description 'The feature\'s SQLite storage'
     include nightdokk.control.features.storage
     include nightdokk.control.features.storage -> nightdokk.control.features.domain with {
@@ -1313,7 +1313,7 @@ views {
   }
 
   view rules_control_features_http {
-    title 'Layers · Control Plane · 11 features∕*∕api.py'
+    title 'Layers · Python code · 11 features∕*∕api.py'
     description 'The feature\'s HTTP endpoints'
     include nightdokk.control.features.http
     include nightdokk.control.features.http -> nightdokk.control.features.service with {
@@ -1346,7 +1346,7 @@ views {
   }
 
   view rules_control_features_wiring {
-    title 'Layers · Control Plane · 12 features∕*∕feature.py'
+    title 'Layers · Python code · 12 features∕*∕feature.py'
     description 'Creates the feature\'s parts and connects them; only bootstrap imports it'
     include nightdokk.control.features.wiring
     include nightdokk.control.features.wiring -> nightdokk.control.features.service with {
@@ -1379,7 +1379,7 @@ views {
   }
 
   view rules_control_adapters_sqlite {
-    title 'Layers · Control Plane · 05.1 SQLite repositories'
+    title 'Layers · Python code · 05.1 SQLite repositories'
     description 'The database, its migrations and the engine\'s repositories; feature storage builds on it'
     include nightdokk.control.adapters.sqlite
     include nightdokk.control.adapters.sqlite -> nightdokk.control.libraries.sqlite3 with {

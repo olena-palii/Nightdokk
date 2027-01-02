@@ -15,6 +15,7 @@ Internal commands for running the mock UI server, individual services, linters, 
 | `npm run auth:status` | Check saved login status for Claude, Codex, and Antigravity inside the container |
 | `npm start` | Start the real backend, [build the site](#the-built-site-and-the-dev-server) and open it at `http://localhost:5173` |
 | `npm run update` | [Update Nightdokk](#updating-nightdokk) to the newest `main` |
+| `npm run move-server` | [Change to the new server](#changing-to-the-new-server) once, from a version with the Python server |
 | `npm run demo` | Start mock backend (no Podman/credentials) + frontend and open `http://localhost:5173` |
 | `npm run backend` | Start only the real backend API on `http://127.0.0.1:8000` |
 | `npm run frontend` | Start only Vite, with hot reload, on `http://localhost:5173` and open the browser |
@@ -63,7 +64,7 @@ Internal commands for running the mock UI server, individual services, linters, 
 
 ## The TypeScript server
 
-`server/` will take over from the Python backend. Until then nothing starts it: `npm start` and an installed version do not use it. It needs Node.js 24.12 or newer, which runs its `.ts` files directly, so there is no build.
+`server/` is the backend that `npm start`, `npm run backend` and `npm run demo` run. The Python server in `backend/` stays in the repository until it is removed, but nothing starts it any more. Only its executor runs, as a child of the server. The server needs Node.js 24.12 or newer, which runs its `.ts` files directly, so there is no build.
 
 - **Code** is in `server/src/`, one folder for each part: `core`, `app`, `database`, `executor`, `providers`, `api`, `features` and `start`. The [architecture model](./architecture/README.md) says which may import which. A folder appears with its first file.
 - **Imports** are relative and name the file, such as `../core/clock.ts`. There is no `@/`. `import()` takes its path in plain quotes, because the checks read only those. Every code file ends in `.ts`, and what Node cannot run directly, such as enums and decorators, fails.
@@ -262,16 +263,14 @@ To try the backend API without Podman or real CLI credentials:
 npm run demo
 ```
 
-This runs `backend/demo/server.py` (temporary SQLite DB, temporary Git repos, simulated responses of `claude` and `codex`; `audio_notifications` is disabled), waits for `http://127.0.0.1:8000/api/health`, then launches Vite and opens **[http://localhost:5173](http://localhost:5173)**.
-
-Interactive API docs are available at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) (opening `http://127.0.0.1:8000/` directly returns `404 Not Found` because port `8000` serves only the API).
+This runs `server/src/test/demo/main.ts` (temporary database, pretend Git repositories, simulated responses of `claude` and `codex`), waits for its answer, then launches Vite and opens **[http://localhost:5173](http://localhost:5173)**. It needs neither Python nor Git. Port `8000` serves only the API, so `http://127.0.0.1:8000/` itself answers `404 Not Found`.
 
 Useful simulated prompts:
 - `Wait for my reply` — pauses in `waiting_input` to test replies and file uploads.
 - `Capture a screenshot` — writes a sample PNG artifact.
 - `Read the worktree` — verifies that the selected worktree was cloned.
 
-The new server has such a demo too: `NIGHTDOKK_BACKEND_PORT=8100 node server/src/test/demo/main.ts` starts it on port 8100. It needs neither Python nor Git, its second worktree is `feature/demo`, and it has no `/docs`. `npm run demo` starts the Python one until the move ends.
+To start only its backend on another port: `NIGHTDOKK_BACKEND_PORT=8100 node server/src/test/demo/main.ts`. Its second worktree is `feature/demo`.
 
 ## Processes that tests start
 
@@ -341,7 +340,7 @@ npm run api-types
 
 ## Messages to the executor
 
-The TypeScript server will leave Podman, Git and the files of sessions to a Python process, the executor in `backend/src/nightdokk/executor/`. It answers every message that `messages.py` lists. Nothing starts it except the tests.
+The TypeScript server leaves Podman, Git and the files of sessions to a Python process, the executor in `backend/src/nightdokk/executor/`. It answers every message that `messages.py` lists.
 
 - **Where they are described.** [`messages.py`](../backend/src/nightdokk/executor/messages.py) has the list of methods. The messages are there, in `git_messages.py`, `github_messages.py` and `code_messages.py`. After a change, raise `PROTOCOL` in `fields.py`, run `npm run executor-messages` and commit `messages.schema.json` and `messages.ts` in `server/src/executor/`. Never edit those two by hand. `npm run check:executor-messages`, part of `npm run check`, the commit hook and CI's Repository checks job, fails when they are out of date.
 - **Examples.** [`executor_messages.json`](../backend/tests/fixtures/executor_messages.json) has valid and broken messages, with the answer written by hand. The tests of both sides read it. Zod ignores a keyword of JSON Schema that it does not know, so a keyword fails the server's tests until an example breaks it and both sides refuse that example. A rule for a value belongs in a named type in `fields.py`, because a validator never reaches Zod.
@@ -388,14 +387,14 @@ To run other code with the same project and data, set `NIGHTDOKK_PROJECT_DIR` to
 NIGHTDOKK_PROJECT_DIR=/path/to/nightdokk npm start
 ```
 
-- `npm start`, `npm run backend` and `npm run doctor` then use `data/nightdokk.db` in that folder, unless `NIGHTDOKK_DB_PATH` names another database.
+- `npm start`, `npm run backend` and `npm run doctor` then use `data/server/nightdokk.db` in that folder, unless `NIGHTDOKK_DB_PATH` names another database.
 - The frontend, the session image's `containers/` and the migrations still come from the folder the command runs in. Newer code updates the database schema, after [making a copy](#restoring-the-database-after-an-update).
 - Keep the database at the same path. Nightdokk recognizes its running containers by that path, and it never moves or copies a database to a new place by itself.
 - `npm run demo` ignores these settings. It makes a temporary repository and database each time.
 
 ## Restarting the backend
 
-`npm start` and `npm run backend` can start the backend again without ending themselves. Its process id is in the line `Started server process`:
+`npm start` and `npm run backend` can start the backend again without ending themselves. `lsof -ti tcp:8000 -sTCP:LISTEN` prints its process id, with the port that the start printed:
 
 ```sh
 kill -USR1 <process id>
@@ -419,7 +418,7 @@ NIGHTDOKK_REQUEST_LOG=on npm start
 
 ## Updating Nightdokk
 
-`npm run update` downloads the newest commit of `main` from the `origin` remote of the project folder and prepares it in a folder of its own, in `data/nightdokk.db.versions/` next to the database. Your checkout stays as it is, so it does not matter that it is behind or has changes. It tries the new version on a temporary copy of the database, and a version that fails there is not used. Nightdokk switches when everything is ready: a running one at once, a stopped one at the next `npm start`. If only the page changed, a running one shows the new page without a restart. Agents keep working. If the new version does not start, the old one comes back, unless the new one has already changed the database schema. The [specification](../SPEC.md#29-updating-nightdokk) describes each step.
+`npm run update` downloads the newest commit of `main` from the `origin` remote of the project folder and prepares it in a folder of its own, in `data/server/nightdokk.db.versions/` next to the database. Your checkout stays as it is, so it does not matter that it is behind or has changes. It does not try the new version on a copy of the database until the new server gets its second migration. Nightdokk switches when everything is ready: a running one at once, a stopped one at the next `npm start`. If only the page changed, a running one shows the new page without a restart. Agents keep working. If the new version does not start, the old one comes back, unless the new one has already changed the database schema. The [specification](../SPEC.md#29-updating-nightdokk) describes each step.
 
 After an update, `npm start` in the project folder starts the version it switched to, not the code of the checkout, also after a `git pull`. To get the newest version, update again. To run the checkout's own code:
 
@@ -439,15 +438,60 @@ This is refused while an update is not finished.
 - If the running code has commits that `main` does not have, the command stops and prints the `--to` it needs to leave them.
 - For an older commit of `main`, name it: `npm run update -- --to <commit>`. A version that does not know a migration your database already has is refused, and so is one that is too old to check the database before it starts.
 
-To test a good update, one of only the page and three failed ones while a real container works, with a throwaway project, database and image (about 5 minutes and 2 GB of disk space, and it downloads packages that are not in the cache):
+The next test tries a good update, one of only the page and two failed ones while a real container works. It has a throwaway project, database, volumes and image, and ports of its own, so it can run beside your Nightdokk. It takes about 5 minutes and 2 GB of disk space, and it downloads packages that are not in the cache:
 
 ```sh
-NIGHTDOKK_SMOKE_IMAGE=localhost/nightdokk-session:dev uv --directory backend run pytest tests/test_update_podman.py
+NIGHTDOKK_SMOKE_IMAGE=localhost/nightdokk-session:dev node --test scripts/updates/with-podman.test.mjs
 ```
 
-CI builds no session image, so it skips this test. `tests/test_update_continuity.py` runs there instead: with a simulated container, it starts Nightdokk again with one more migration and checks that a working agent is followed to its end and that a connected device keeps its access.
+CI builds no session image, so it skips this test. `server/src/start/updateContinuity.test.ts` runs there instead: with a simulated container, it starts Nightdokk again with one more migration and checks that a working agent is followed to its end and that a connected device keeps its access.
+
+### Changing to the new server
+
+Nightdokk's server moved from Python to TypeScript. The new one begins with an empty database, so an update cannot bring you there. You change once, by hand.
+
+**What you keep and what begins again.** The sign-ins of Claude, Codex and Antigravity stay, and so do your repositories, branches and pull requests. Projects, theme, backups, connected devices, sessions, runs and statistics begin empty. The old data stays in `data/`, and the new data goes to `data/server/`.
+
+1. Let all runs and sessions finish, or cancel them.
+2. Stop Nightdokk with Ctrl+C in its terminal.
+3. Install Node.js 24.12 or newer if `node --version` shows an older one.
+4. In the project folder, run:
+
+   ```sh
+   git pull && npm run move-server
+   ```
+
+   The command checks that no agent is left, installs the packages, copies the old database to a new file `data/backups/before-the-new-server-<date>-<id>.db`, and starts the new server.
+5. Add your projects, choose your settings and connect your devices again.
+
+From then on, use `npm start` and `npm run update` as before.
+
+| If | Then |
+|---|---|
+| `git pull` fails, because the folder is on another branch or has changes | Nothing has changed. Commit your changes, run `git switch main`, and do step 4 again |
+| The command names runs, sessions or containers that are not finished | Nothing has moved. Run `npm run move-server -- --old`, finish or cancel them in the old version, stop it, and run `npm run move-server` again |
+| The command names sessions whose commits are not in your project yet | Nothing has moved. Do the same as in the row above, and leave the old version running for a minute. If it does not help, or you do not need the commits, run `npm run move-server -- --leave-commits`. Their folders stay in `data/sessions/` |
+| Podman does not answer, or the packages cannot be installed | Nothing has moved. Repair what the message names and run `npm run move-server` again |
+| `npm start` says that your data is still that of the old server | The change is not finished, or you went back. Run `npm run move-server`, or `npm run move-server -- --old` to go on with the old version |
+| The command says that it works only with the normal folders | Nothing has moved. Remove `NIGHTDOKK_DB_PATH` and `NIGHTDOKK_BACKUP_DIR` from your settings and run it again |
+| A command says that it cannot move the data that `NIGHTDOKK_DB_PATH` names | Nothing has moved. The move knows only `data/nightdokk.db`. Keep the setting and go on with the old version: take the last one from Git as shown below |
+| `npm start` says that the old version still runs | Stop the old version with Ctrl+C in its terminal |
+| A command says that a Nightdokk still runs without its start scripts | End that process as the message says, then run the command again |
+| The new server does not start | Your old data is untouched. Run `npm run doctor`. To work with the old version meanwhile, run `npm run move-server -- --old` |
+
+**The way back.** Stop Nightdokk and run `npm run move-server -- --old`. It starts the old version with the old data. Finish or cancel the agents of the new server first, because they go on without being shown. Nothing from the new server appears in the old one. The list of devices and the setting of remote access are again those of the old version too: a device that you removed since then has access again, and remote access that you turned off since then is on again. Check both in Settings. Until you change again, start the old version with this command each time, because `npm start` refuses. If you change to the new server again later, it goes on with the data it had.
+
+If the command says that no installed version is left, take the last version with the old server from Git:
+
+```sh
+git checkout "$(git log -1 --format=%h main -- backend/src/nightdokk/adapters/sqlite/known_database.py)^"
+```
+
+Then run `npm run setup` and `npm start`. To leave it again, run `git switch main`.
 
 ## Database schema
+
+The schema of the new server is [`001_start.sql`](../server/src/database/migrations/001_start.sql). What follows is about the Python server, whose code stays until it is removed.
 
 [`schema.sql`](../backend/src/nightdokk/adapters/sqlite/schema.sql) is the schema that all migrations give an empty database. After adding a migration, run this and commit the file, so the pull request shows what changes:
 
@@ -458,6 +502,8 @@ npm run schema
 [`test_schema.py`](../backend/tests/test_schema.py) fails in `check:backend` when the two disagree. Never edit the file by hand.
 
 ## Restoring the database after an update
+
+This is about a version with the Python server. The new server makes such copies from its second migration on.
 
 Before an update changes the database schema, Nightdokk copies the database to `schema-<version>-<id>.db` in `backups/` next to it, or in `NIGHTDOKK_BACKUP_DIR`, and logs the path. `<version>` is the number or time that starts the name of the newest migration the copy holds, and `<id>` differs between sets of migrations, so two schemas never share a copy. The 3 newest copies are kept, whether `auto_backup` is on or not.
 
@@ -474,6 +520,12 @@ Before an update changes the database schema, Nightdokk copies the database to `
 
    ```sh
    npm run update -- --status
+   ```
+
+   If your checkout already has the new server, this reads the record of the new server. Read the one of the old server with:
+
+   ```sh
+   NIGHTDOKK_DB_PATH="$PWD/data/nightdokk.db" npm run update -- --status
    ```
 
 4. Check out that commit and install its packages:

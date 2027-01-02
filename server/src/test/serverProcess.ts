@@ -207,10 +207,17 @@ export class ServerPlace {
     const backend = path.join(this.#code, 'backend');
     rmSync(backend);
     mkdirSync(path.join(backend, '.venv/bin'), { recursive: true });
-    this.#program(
-      path.join(backend, '.venv/bin/python'),
-      `#!/bin/sh\ntouch '${path.join(this.#programs, 'executor-asked')}'\nexec sleep 60\n`,
-    );
+    this.#silentPython(path.join(backend, '.venv/bin/python'));
+  }
+
+  ownPython(): string {
+    const python = path.join(this.folder, 'own-python');
+    this.#silentPython(python);
+    return python;
+  }
+
+  #silentPython(file: string): void {
+    this.#program(file, `#!/bin/sh\ntouch '${path.join(this.#programs, 'executor-asked')}'\nexec sleep 60\n`);
   }
 
   withoutGit(): { readonly PATH: string } {

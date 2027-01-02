@@ -5,8 +5,8 @@ Nightdokk is a local web dashboard for running Claude Code, Codex, and Antigravi
 ## Prerequisites
 
 - [Git](https://git-scm.com/)
+- Node.js 24.12+ and npm 10+, which run the server. The `npm` package of Ubuntu 26.04 is older, so install Node.js from [nodejs.org](https://nodejs.org/) there
 - Python 3.12+ and [uv](https://docs.astral.sh/uv/). The `uv` package of Fedora does not download Python by itself, so run `uv python install 3.12` there before `npm run setup`
-- Node.js 22.13+ and npm 10+. The `npm` package of Ubuntu 26.04 is older, so install Node.js from [nodejs.org](https://nodejs.org/) there
 - Rootless [Podman](https://podman.io/)
 
 ## Quick Start
@@ -50,11 +50,13 @@ To use Nightdokk from a tablet or phone on your home network, turn on **Settings
 
 If something does not work, run `npm run doctor`. It checks Podman, the session image, the database, backups, provider sign-ins and ports, and prints the fix for each problem.
 
-To override defaults, set `NIGHTDOKK_DB_PATH` (an absolute path, default: `data/nightdokk.db` in this folder) or `NIGHTDOKK_SESSION_IMAGE` (default: `localhost/nightdokk-session:dev`) before running `npm start`. To re-open the running dashboard in your browser at any time, run:
+To override defaults, set `NIGHTDOKK_DB_PATH` (an absolute path, default: `data/server/nightdokk.db` in this folder) or `NIGHTDOKK_SESSION_IMAGE` (default: `localhost/nightdokk-session:dev`) before running `npm start`. To re-open the running dashboard in your browser at any time, run:
 
 ```sh
 npm run open
 ```
+
+If you used Nightdokk before its new server, `npm start` asks you to [change to it](./docs/development.md#changing-to-the-new-server) first.
 
 ### 4. Register a Git repository
 
@@ -104,7 +106,7 @@ An approval counts only for that session. If the run waits for something else, t
 ## Storage & Backups
 
 - By default, Nightdokk keeps session and usage records for analytics, prunes detailed events after 90 days, removes the clones of sessions 7 days after they were archived once their commits are fetched, and removes unpinned artifacts 30 days after the session was archived.
-- Daily SQLite online backups (7 daily + 4 weekly), each checked before it counts, go to `backups/` next to the database (override with `NIGHTDOKK_BACKUP_DIR`; the new server in `server/` then uses the folder `server/` inside it, so it never touches the copies of the old one). They are on for a new installation; an older one keeps its setting. The Settings page switches them.
+- Daily SQLite online backups (7 daily + 4 weekly), each checked before it counts, go to `backups/` next to the database (override with `NIGHTDOKK_BACKUP_DIR`; the backups then go to the folder `server/` inside it, so the copies of the old Python server stay untouched). They are on for a new installation; an older one keeps its setting. The Settings page switches them.
 - Before an update changes the database schema, Nightdokk copies the database to the same folder. To go back to the old version, see [restoring the database](docs/development.md#restoring-the-database-after-an-update).
 
 ## Development & Architecture

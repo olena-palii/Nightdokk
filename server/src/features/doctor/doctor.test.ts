@@ -365,6 +365,7 @@ it.each([
   ['node --watch src/start/main.ts', 'server'],
   ['node ../server/src/start/main.ts --port 8000', 'server'],
   ['node main.ts --port 8000', 'server/src/start'],
+  ['node server/src/test/demo/main.ts', '.'],
 ])('the new server is found by a command typed in its checkout: %s', async (command, folder) => {
   const world = doctorWorld();
   const held = { program: 'node', command, folder: path.join(world.repository, folder) };

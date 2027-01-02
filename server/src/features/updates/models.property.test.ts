@@ -4,21 +4,20 @@ import { run } from '../../test/realExecutor.ts';
 import { kindsOf } from './models.ts';
 
 const STARTS = ['scripts/run.mjs', 'scripts/site.mjs'];
-const MIGRATIONS = 'backend/src/nightdokk/adapters/sqlite/migrations';
 const EXAMPLES = {
   'frontend/src/App.tsx': 'page',
   'frontend/index.html': 'page',
   'frontend/package-lock.json': 'packages',
   'backend/uv.lock': 'packages',
   'backend/.python-version': 'packages',
-  [`${MIGRATIONS}/001_initial.sql`]: 'migration',
-  'backend/src/nightdokk/features/issues/migrations/202612221336_issues.sql': 'migration',
+  'server/package-lock.json': 'packages',
+  'server/src/database/migrations/001_start.sql': 'migration',
+  'server/src/start/main.ts': 'code',
   'backend/src/nightdokk/bootstrap.py': 'code',
   'scripts/updates/command.mjs': 'code',
   'package.json': 'code',
   'containers/Containerfile': 'image',
   'containers/agy/hooks.json': 'image',
-  'server/src/database/migrations/001_start.sql': 'code',
 };
 const NEVER_RUN = [
   'README.md',
@@ -30,6 +29,10 @@ const NEVER_RUN = [
   'frontend/e2e/page-states.ts',
   'frontend/src/App.test.tsx',
   'frontend/src/test/setup.ts',
+  'server/moved/F3.txt',
+  'server/stories/waiting.txt',
+  'server/src/start/main.test.ts',
+  'server/src/test/serverProcess.ts',
   'scripts/supervisor.test.mjs',
   'scripts/run.mjs',
 ];
@@ -54,8 +57,8 @@ it('a file that no rule knows is code', () => {
 });
 
 it('every SQL file that changes the database is a migration', () => {
-  const scripts = tracked.filter((path) => path.startsWith('backend/') && path.endsWith('.sql') && !path.includes('schema.sql'));
-  expect(scripts.length).toBeGreaterThan(10);
+  const scripts = tracked.filter((path) => path.startsWith('server/src/database/') && path.endsWith('.sql'));
+  expect(scripts).not.toEqual([]);
   expect(scripts.filter((path) => kindsOf([path], { startScripts }).join() !== 'migration')).toEqual([]);
 });
 

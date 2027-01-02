@@ -13,7 +13,7 @@ backend/src/nightdokk/adapters/sqlite/schema.sql | 2f60f4fdb110 | moved to serve
   inbox_items index inbox_items_shown | left out, because its feature is gone and no code reads it
   sessions.pr_url | left out, because nothing writes it. run_pull_requests holds the address
 backend/src/nightdokk/adapters/sqlite/schema.py | ea970a96d06d | left out, because the starting schema is one file, so nothing has to be put together from migrations
-backend/src/nightdokk/adapters/sqlite/known_database.py | 9d6b75fa6cde | moved to server/src/database/migrations.ts
+backend/src/nightdokk/adapters/sqlite/unknown_migrations.py | 9d6b75fa6cde | moved to server/src/database/migrations.ts
   UnknownMigrationsError | replaced by NewerDatabaseError in server/src/database/migrations.ts
   refuse_unknown_migrations | replaced by migrate in server/src/database/migrations.ts
 backend/src/nightdokk/adapters/sqlite/database.py | 0ba884fc7671 | moved to server/src/database/database.ts, server/src/database/migrations.ts
@@ -55,6 +55,6 @@ backend/tests/test_sqlite_sessions.py | d17a44dd9666 | parts moved to server/src
   test_event_limit_counts_utf8_bytes
   test_two_steps_of_one_run_can_share_a_tag
 backend/tests/test_schema.py | 0054c3a648d4 | left out, because the starting schema is one file, so there is no second copy to compare
-backend/tests/test_known_database.py | d6d86b6efc6f | parts moved to server/src/database/openDatabase.test.ts
+backend/tests/test_unknown_migrations.py | d6d86b6efc6f | parts moved to server/src/database/openDatabase.test.ts
   test_the_database_is_compared_only_while_no_other_backend_can_change_it
 backend/tests/test_migration_backup.py | ac26989988a0 | left out, because the copy before a migration comes with the first later migration

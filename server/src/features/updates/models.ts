@@ -18,9 +18,15 @@ export const ChangeKind = z.enum(['page', 'code', 'migration', 'packages', 'imag
 export type ChangeKind = z.infer<typeof ChangeKind>;
 
 const SHORT_COMMIT = 7;
-const NEVER_RUNS = /^(docs|reports|\.github|\.claude|backend\/(tests|models)|frontend\/(e2e|src\/test))\/|\.md$|\.test\.\w+$/;
-const MIGRATION = /^backend\/src\/nightdokk\/(.+\/)?migrations\/[^/]+\.sql$/;
-const PACKAGES: ReadonlySet<string> = new Set(['backend/uv.lock', 'backend/.python-version', 'frontend/package-lock.json']);
+const NEVER_RUNS =
+  /^(docs|reports|\.github|\.claude|backend\/(tests|models)|frontend\/(e2e|src\/test)|server\/(moved|stories|src\/test))\/|\.md$|\.test\.\w+$/;
+const MIGRATION = /^server\/src\/database\/migrations\/[^/]+\.sql$/;
+const PACKAGES: ReadonlySet<string> = new Set([
+  'backend/uv.lock',
+  'backend/.python-version',
+  'frontend/package-lock.json',
+  'server/package-lock.json',
+]);
 
 function kindOf(path: string, startScripts: readonly string[]): ChangeKind | null {
   if (startScripts.includes(path)) return null;

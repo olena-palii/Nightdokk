@@ -1,4 +1,4 @@
-backend/src/nightdokk/bootstrap.py | 66b7056c43f5 | parts moved to server/src/start/server.ts, server/src/start/serve.ts, server/src/start/updates.ts
+backend/src/nightdokk/bootstrap.py | 4032005938c3 | parts moved to server/src/start/server.ts, server/src/start/serve.ts, server/src/start/updates.ts
   _compose | replaced by joinServer in server/src/start/server.ts
   build_app | replaced by startServer in server/src/start/server.ts
   _compose_from_env | replaced by partsFrom in server/src/start/serve.ts

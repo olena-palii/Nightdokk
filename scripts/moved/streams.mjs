@@ -9,8 +9,8 @@ const PLAN = [
   ['F2', 'core/(models|ports)', 'test_models|test_event_payloads|properties/test_core_models'],
   [
     'F3',
-    'adapters/sqlite/(database|sessions|schema|known_database)',
-    'test_sqlite_(database|sessions)|test_schema|test_migration_backup|test_known_database',
+    'adapters/sqlite/(database|sessions|schema|unknown_migrations)',
+    'test_sqlite_(database|sessions)|test_schema|test_migration_backup|test_unknown_migrations',
   ],
   ['F4', 'api/(errors|routes)|api_schema', 'test_health_api'],
   ['N1', 'bootstrap|server|__main__|__init__', 'test_graceful_stop|test_server(_stop)?|test_instances|test_background'],

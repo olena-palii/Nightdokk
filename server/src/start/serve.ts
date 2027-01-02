@@ -44,6 +44,7 @@ interface ServeOptions {
   readonly host: string;
   readonly port: number;
   readonly stopSeconds: number;
+  readonly python: string | undefined;
 }
 
 function wholeNumber(name: string, raw: string | undefined): number {
@@ -60,7 +61,12 @@ function portOf(raw: string | undefined): number {
 export function readServeOptions(args: readonly string[]): ServeOptions {
   const { values } = parseArgs({
     args: [...args],
-    options: { host: { type: 'string' }, port: { type: 'string' }, 'stop-seconds': { type: 'string', default: String(STOP_SECONDS) } },
+    options: {
+      host: { type: 'string' },
+      port: { type: 'string' },
+      'stop-seconds': { type: 'string', default: String(STOP_SECONDS) },
+      python: { type: 'string' },
+    },
   });
   if (values.host === undefined) throw new ExpectedError('--host is missing');
   if (!OWN_ADDRESSES.includes(values.host)) {
@@ -70,6 +76,7 @@ export function readServeOptions(args: readonly string[]): ServeOptions {
     host: values.host === 'localhost' ? '127.0.0.1' : values.host,
     port: portOf(values.port),
     stopSeconds: wholeNumber('stop-seconds', values['stop-seconds']),
+    python: values.python,
   };
 }
 
@@ -92,11 +99,16 @@ class NewNodeExecutors extends NodeExecutors {
 
 type Kept = Pick<ServerParts, 'open' | 'clock'> & { readonly log: Log };
 
-function executorOf(code: string, data: string, { open, clock, log }: Kept): ServerParts['keepExecutor'] {
+interface Code {
+  readonly code: string;
+  readonly python: string | undefined;
+}
+
+function executorOf({ code, python }: Code, data: string, { open, clock, log }: Kept): ServerParts['keepExecutor'] {
   const backend = path.join(code, 'backend');
   const projects = new SqliteProjectRepository(open.database);
   const program = {
-    python: path.join(backend, '.venv/bin/python'),
+    python: python ?? path.join(backend, '.venv/bin/python'),
     folder: backend,
     data,
     gitleaksInstaller: path.join(code, 'scripts/security/gitleaks.mjs'),
@@ -114,7 +126,8 @@ function executorOf(code: string, data: string, { open, clock, log }: Kept): Ser
   };
 }
 
-function partsFrom(env: Environment, code: string, log: ConsoleLog): Omit<ServerParts, 'starts' | 'network'> {
+function partsFrom(env: Environment, own: Code, log: ConsoleLog): Omit<ServerParts, 'starts' | 'network'> {
+  const { code } = own;
   const home = projectFolder(env, code);
   const { database, backups } = databaseFiles(env);
   const image = required(env, 'NIGHTDOKK_SESSION_IMAGE');
@@ -142,7 +155,7 @@ function partsFrom(env: Environment, code: string, log: ConsoleLog): Omit<Server
     connection: new TlsConnection(),
     holdAwake: (isAwake) => guard.hold(isAwake),
     providers: agents(),
-    keepExecutor: executorOf(code, data, { open, clock, log }),
+    keepExecutor: executorOf(own, data, { open, clock, log }),
     log,
   };
 }
@@ -181,9 +194,9 @@ export async function serve(args: readonly string[], env: Environment, code: str
   const log = new ConsoleLog();
   const starts = new ServerStartGate();
   try {
-    const { stopSeconds, ...address } = readServeOptions(args);
+    const { stopSeconds, python, ...address } = readServeOptions(args);
     const stop = new StopRequest(starts, stopSeconds * 1000);
-    const parts = partsFrom(env, code, log);
+    const parts = partsFrom(env, { code, python }, log);
     const { stoppedBy } = listenForSignals(stop, log);
     const server = await startServer({ ...parts, starts, network }, stop, address);
     await stop.asked;
