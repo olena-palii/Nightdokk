@@ -7,6 +7,7 @@ import type { SynchronousWork, TransactionPort } from '../core/repositories.ts';
 import type { Sql } from './sql.ts';
 
 const BUSY = 5;
+const LOCKED = 6;
 const CONSTRAINT = 19;
 const CONSTRAINT_FOREIGNKEY = 787;
 const BUSY_TIMEOUT_MS = 5000;
@@ -19,6 +20,8 @@ export const isDatabaseError = (error: unknown): error is Error & { readonly err
   error instanceof Error && 'code' in error && error.code === 'ERR_SQLITE_ERROR';
 
 const hasResult = (error: unknown, result: number): boolean => isDatabaseError(error) && (error.errcode & 0xff) === result;
+
+export const isBusyError = (error: unknown): boolean => hasResult(error, BUSY) || hasResult(error, LOCKED);
 
 export const isConstraintError = (error: unknown): boolean => hasResult(error, CONSTRAINT);
 
@@ -130,6 +133,18 @@ export function readOnce(file: string | URL, query: Sql, waitMs = BUSY_TIMEOUT_M
   const connection = new DatabaseSync(file, { readOnly: true, timeout: waitMs });
   try {
     return connection.prepare(query.text).all(...query.values);
+  } finally {
+    connection.close();
+  }
+}
+
+export function checkWritable(file: string, waitMs: number, query: Sql | null): Row[] {
+  const location = pathToFileURL(file);
+  location.searchParams.set('mode', 'rw');
+  const connection = new DatabaseSync(location, { timeout: waitMs });
+  try {
+    connection.exec('BEGIN IMMEDIATE; CREATE TABLE doctor_write_probe (value); ROLLBACK');
+    return query === null ? [] : connection.prepare(query.text).all(...query.values);
   } finally {
     connection.close();
   }

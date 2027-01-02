@@ -73,7 +73,7 @@ In the tables, ✓: allowed and used; T: only types are allowed, and used; ○: 
 | 4 | app/ | `server/src/app` | Use cases: sessions, runs and the queue |
 | 5 | core/ `#shared` | `server/src/core` | Types, rules and the interfaces between the parts; imports none of them, and all may import it |
 | 6 | database/ | `server/src/database` | The database, its migrations and what is stored in it |
-| 7 | executor/ | `server/src/executor` | Starts the Python executor for Podman, Git and the files of agents, and talks to it |
+| 7 | executor/ | `server/src/executor` | Starts and asks the Python executor for Podman, Git and the files of agents, and starts the few other programs |
 | 8 | providers/ | `server/src/providers` | Builds each agent CLI command and reads its output: Claude, Codex, Antigravity |
 | 9 | Tests `#closed` | `server/src/test`<br>`server/src/**/*.test.ts` | Unit tests next to the code, and their setup; they may import any part of the server |
 | 10 | *hono* | package `hono`<br>package `@hono/zod-openapi`<br>package `@hono/node-server`<br>package `@fastify/busboy` | The web framework: only the HTTP parts and start/ use it |

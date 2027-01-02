@@ -1,7 +1,7 @@
 import { performance } from 'node:perf_hooks';
 import { createApi } from '../api/app.ts';
 import { listen } from '../api/listen.ts';
-import { type BackgroundJob, guarded, spawnWith } from '../app/background.ts';
+import { type BackgroundJob, endsWithin, guarded, spawnWith } from '../app/background.ts';
 import { HomeProject } from '../app/homeProject.ts';
 import { NodeLoop } from '../app/nodeLoop.ts';
 import { ProjectService } from '../app/projectService.ts';
@@ -13,7 +13,7 @@ import { SqliteRetentionRepository } from '../database/retention.ts';
 import { noPullRequests } from '../features/pull-requests/pullRequests.ts';
 import { noCopies } from '../features/run-copies/runCopies.ts';
 import type { ConsoleLog } from './consoleLog.ts';
-import { endInOrder, endsWithin } from './endInOrder.ts';
+import { endInOrder } from './endInOrder.ts';
 import { recordsOf } from './records.ts';
 import { RequestsUnderWay } from './requestsUnderWay.ts';
 import { routesOf } from './routes.ts';
@@ -104,10 +104,10 @@ export async function startServer(parts: ServerParts, stop: StopRequest, address
         return kept;
       },
     });
-  await endsWithin(Promise.race([Promise.all([loop.firstLook, registered]), ended]), FIRST_LOOK_MS);
+  await endsWithin(Promise.race([Promise.all([loop.firstLook, registered]), ended, stop.asked]), FIRST_LOOK_MS);
   try {
     const listening = await listen(api, address.port, address.host);
-    log.info(`Nightdokk serves on http://${address.host}:${String(listening.port)}`);
+    log.info(`Nightdokk serves on http://${address.host.includes(':') ? `[${address.host}]` : address.host}:${String(listening.port)}`);
     const endRequests = async (waitMs: number): Promise<void> => {
       await listening.close(waitMs);
       await endsWithin(api.allAnswered(), stop.deadline - performance.now());

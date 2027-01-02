@@ -29,11 +29,15 @@ function aStop(given: Partial<ServerEnds> = {}, waitMs = 30) {
 
 it('closes the database after all work and before the executor, so that a lost executor cannot be saved', async () => {
   const jobs = Promise.withResolvers<undefined>();
-  const { order, ends } = aStop({ jobs: jobs.promise }, 10_000);
+  const { order, ends, starts } = aStop({ jobs: jobs.promise }, 10_000);
   const ended = endInOrder(ends);
   await new Promise(setImmediate);
   expect(order).toEqual(['requests']);
+  const letGo = starts.holdStop();
   jobs.resolve(undefined);
+  await new Promise(setImmediate);
+  expect(order).toEqual(['requests']);
+  letGo();
   expect(await ended).toBe(true);
   expect(order).toEqual(['requests', 'database', 'executor']);
 });

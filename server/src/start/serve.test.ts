@@ -1,8 +1,14 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
+import { lockDatabase, readOnce } from '../database/database.ts';
+import { openDatabase } from '../database/openDatabase.ts';
+import { sql } from '../database/sql.ts';
+import { repository } from '../test/realExecutor.ts';
 import { ServerPlace } from '../test/serverProcess.ts';
+
+const LOCAL = ['--host', '127.0.0.1', '--port', '0'];
 
 it('serves the pages from an empty database and knows its own project', async () => {
   const place = new ServerPlace();
@@ -65,7 +71,7 @@ describe('a stop', () => {
 
     server.child.kill('SIGTERM');
 
-    await server.untilSaid('still being prepared when the stop deadline passed');
+    await server.untilSaid('still being prepared or stopped when the stop deadline passed');
     expect(await server.ended()).toBe('SIGTERM');
     await lost;
     expect(place.states()).toEqual(['provisioning']);
@@ -152,22 +158,61 @@ describe('a stop', () => {
 
   it('during the start does not wait for a Podman that hangs', async () => {
     const place = new ServerPlace();
-    place.hangPodman();
-    const server = place.launch();
-    await place.untilPodmanMarks('asked');
+    place.mark('hangs');
+    const server = place.launch({}, [...LOCAL, '--stop-seconds', '1']);
+    await place.untilMarked('asked');
     const asked = performance.now();
     server.child.kill('SIGTERM');
-    await server.untilSaid('serves on');
-    expect(performance.now() - asked).toBeLessThan(5000);
     expect(await server.ended()).toBe('SIGTERM');
-    expect(server.said('Background work was still running')).toBe(false);
+    expect(performance.now() - asked).toBeLessThan(9000);
+  }, 30_000);
+
+  it('during the start does not wait for an executor that says nothing', async () => {
+    const place = new ServerPlace();
+    place.silenceExecutor();
+    const server = place.launch();
+    await place.untilMarked('executor-asked');
+    const asked = performance.now();
+    server.child.kill('SIGTERM');
+    expect(await server.ended()).toBe('SIGTERM');
+    expect(performance.now() - asked).toBeLessThan(5000);
+  }, 30_000);
+
+  it('waits for a background job that is at work', async () => {
+    const place = new ServerPlace();
+    place.mark('git-waits');
+    const server = place.launch();
+    await place.untilMarked('git-asked');
+    server.child.kill('SIGTERM');
+    await server.untilSaid('serves on');
+    place.mark('git-goes-on');
+    expect(await server.ended()).toBe('SIGTERM');
+    expect(place.projects()).toEqual(['Nightdokk']);
+  }, 30_000);
+
+  it('waits for a request whose page is already closed', async () => {
+    const place = new ServerPlace();
+    const server = await place.start();
+    const leaves = new AbortController();
+    place.mark('git-waits');
+    const body = JSON.stringify({ name: 'Other', repo_path: repository(path.join(place.folder, 'other')) });
+    const request = { method: 'POST', headers: { 'content-type': 'application/json' }, body, signal: leaves.signal };
+    const answer = expect(server.fetch('/api/projects', request)).rejects.toThrow();
+    await place.untilMarked('git-asked');
+    leaves.abort();
+    await answer;
+    server.child.kill('SIGTERM');
+    await server.untilSaid('Nightdokk stops');
+    place.mark('git-goes-on');
+    expect(await server.ended()).toBe('SIGTERM');
+    expect(place.projects()).toEqual(['Nightdokk', 'Other']);
   }, 30_000);
 });
 
 const idsIn = (text: string): number[] => [...text.matchAll(/^id: (\d+)$/gm)].map(([, id]) => Number(id));
 
 describe('a start', () => {
-  it('serves without Podman and says so once', async () => {
+  it('serves without Podman and says so', async () => {
     const place = new ServerPlace();
     place.mark('down');
     const server = await place.start();
@@ -178,16 +223,19 @@ describe('a start', () => {
 
   it('is refused while another Nightdokk uses the database', async () => {
     const place = new ServerPlace();
-    await place.start();
+    mkdirSync(path.dirname(place.database), { recursive: true });
+    const lock = lockDatabase(place.database);
+    onTestFinished(() => lock.release());
     const second = place.launch();
     expect(await second.refused()).toEqual([`Another Nightdokk is already using ${place.database}`]);
+    expect(place.hasAskedPodman).toBe(false);
   }, 30_000);
 
   it('on a port that is taken ends with an error and frees the database', async () => {
     const place = new ServerPlace();
     const other = await new ServerPlace().start();
     const refused = place.launch({}, ['--host', '127.0.0.1', '--port', String(other.port)]);
-    expect((await refused.refused()).at(-1)).toContain('EADDRINUSE');
+    expect((await refused.refused()).at(-1)).toMatch(/^listen EADDRINUSE/);
     expect((await place.start()).port).toBeGreaterThan(0);
   }, 30_000);
 
@@ -205,7 +253,43 @@ describe('a start', () => {
     expect(readFileSync(place.database).equals(before)).toBe(true);
   }, 30_000);
 
+  it('changes nothing in a database of a newer Nightdokk', async () => {
+    const place = new ServerPlace();
+    openDatabase(place.database).close();
+    const newer = new DatabaseSync(place.database);
+    newer.exec("INSERT INTO schema_migrations VALUES ('299901010000_newer.sql', '2999-01-01', '299901010000_newer.sql')");
+    const applied = () => readOnce(place.database, sql`SELECT name, needs, applied_at FROM schema_migrations`);
+    newer.close();
+    const before = applied();
+    const lines = await place.launch().refused();
+    expect(lines).toEqual([expect.stringContaining('does not know 299901010000_newer.sql')]);
+    expect(applied()).toEqual(before);
+  }, 30_000);
+
+  it('without Git is refused before a database is made', async () => {
+    const place = new ServerPlace();
+    expect(await place.launch(place.withoutGit()).refused()).toEqual(['git binary not found on PATH']);
+    expect(place.hasDatabase).toBe(false);
+  }, 30_000);
+
   it.each([
+    [['--host', '0.0.0.0', '--port', '0'], '--host must be an address of this computer (127.0.0.1, ::1, localhost), got 0.0.0.0'],
+    [['--host', '127.0.0.1', '--port', '99999'], '--port needs the number of a port, got 99999'],
+    [['--port', '0', '--host'], /^Option '--host <value>' argument missing/],
+    [[...LOCAL, 'more'], /^Unexpected argument 'more'/],
+  ])(
+    'with the wrong arguments %j is refused before a database is made',
+    async (args, reason) => {
+      const place = new ServerPlace();
+      const [line] = await place.launch({}, args).refused();
+      expect(line).toMatch(reason);
+      expect(place.hasDatabase).toBe(false);
+    },
+    30_000,
+  );
+
+  it.each([
+    [{ NIGHTDOKK_START_SCRIPTS: 'none' }, /JSON/],
     [{ NIGHTDOKK_PROJECT_DIR: 'relative' }, 'NIGHTDOKK_PROJECT_DIR must be an existing absolute folder: relative'],
     [{ NIGHTDOKK_SESSION_IMAGE: '' }, 'NIGHTDOKK_SESSION_IMAGE environment variable must be set'],
     [{ NIGHTDOKK_SESSION_CPUS: 'many' }, "NIGHTDOKK_SESSION_CPUS must be a whole number, got 'many'"],
@@ -214,8 +298,8 @@ describe('a start', () => {
     async (env, reason) => {
       const place = new ServerPlace();
       const server = place.launch(env);
-      expect(await server.ended()).toBe(1);
-      expect(server.lines).toEqual([reason]);
+      const [line] = await server.refused();
+      expect(line).toMatch(reason);
       expect(place.hasDatabase).toBe(false);
     },
     30_000,

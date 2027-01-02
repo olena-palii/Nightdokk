@@ -7,7 +7,6 @@ backend/src/nightdokk/bootstrap.py | 66b7056c43f5 | parts moved to server/src/st
   _CODE_FOLDER | replaced by CODE in server/src/start/main.ts
   _RESTART_EXIT_CODE
   _migrated | replaced by openDatabase in server/src/database/openDatabase.ts
-  _compose_from_env | replaced by partsFrom in server/src/start/serve.ts
   start_headers | replaced by startId in server/src/start/server.ts
   NIGHTDOKK_SESSION_IMAGE
   NIGHTDOKK_START
@@ -35,9 +34,8 @@ backend/tests/test_server_stop.py | 8be21d6f5df3 | parts moved to server/src/sta
   test_a_restart_waits_for_a_session_being_prepared_and_asks_to_be_started_again | replaced by 'for a restart waits too' in server/src/start/serve.test.ts
   test_a_stop_during_a_restart_waits_too_and_does_not_ask_to_be_started_again | replaced by 'during a restart waits' in server/src/start/serve.test.ts
 backend/tests/test_graceful_stop.py | b335fdbb98df | parts moved to server/src/start/serve.test.ts
-  test_restart_waits_for_a_session_being_prepared | replaced by 'for a restart waits too' in server/src/start/serve.test.ts
+  test_restart_waits_for_a_session_being_prepared | replaced by 'for a restart waits too' in server/src/start/serve.test.ts, and 'a server that is stopping starts nothing and saves nothing' in server/src/app/sessionService.test.ts
 backend/tests/test_instances.py | 41579a5715ba | parts moved to server/src/start/serve.test.ts
   test_a_database_is_used_by_one_copy_at_a_time | replaced by 'is refused while another Nightdokk uses the database' in server/src/start/serve.test.ts
-  test_a_wrong_project_folder_is_refused_before_a_database_is_made | replaced by 'with a wrong setting is refused' in server/src/start/serve.test.ts
 backend/tests/test_known_database.py | d6d86b6efc6f | parts moved to server/src/start/serve.test.ts
-  test_a_guarded_start_changes_nothing_in_a_database_that_it_does_not_know | replaced by 'changes nothing in a database that it does not know' in server/src/start/serve.test.ts
+  test_a_guarded_start_changes_nothing_in_a_database_that_it_does_not_know | replaced by 'changes nothing in a database of a newer Nightdokk' in server/src/start/serve.test.ts

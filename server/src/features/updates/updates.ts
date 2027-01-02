@@ -28,6 +28,11 @@ export class CheckStoppedError extends ExpectedError {
   }
 }
 
+export async function kindsSince(code: CodeRepository, before: string): Promise<ChangeKind[]> {
+  const { commit: latest } = await code.runningCode();
+  return kindsOf((await code.compareWithMain({ commit: before, latest, limit: 0 })).changed_files);
+}
+
 function stateOf({ ahead, behind }: MainComparison, isChanged: boolean): UpdateState {
   if (ahead > 0) return 'diverged';
   if (behind > 0) return 'behind';

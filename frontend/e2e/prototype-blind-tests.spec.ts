@@ -103,10 +103,10 @@ test('saved profiles restore the manager and stages and remain blind through jud
   await page.getByLabel('Profile name').fill('Compact');
   await page.getByRole('button', { name: 'Save as profile' }).click();
   await expect(profile(page)).toHaveText('Compact');
-  await page.getByRole('button', { name: 'Set as default' }).click();
-  await expect(profile(page)).toHaveText('CompactDefault');
+  await page.getByRole('group', { name: 'Default for' }).getByRole('button', { name: 'General default' }).click();
+  await expect(profile(page)).toHaveText('CompactGeneral default');
   await page.reload();
-  await expect(profile(page)).toHaveText('CompactDefault');
+  await expect(profile(page)).toHaveText('CompactGeneral default');
   await expect(step).toHaveAttribute('aria-checked', 'false');
   await pick(profile(page), 'Standard');
   await expect(step).toHaveAttribute('aria-checked', 'true');

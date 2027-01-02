@@ -1,7 +1,6 @@
 import { type ChildProcessByStdio, spawn } from 'node:child_process';
 import { EventEmitter, once } from 'node:events';
-import { chmodSync, existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
-import { watch } from 'node:fs/promises';
+import { chmodSync, existsSync, mkdirSync, rmSync, symlinkSync, watch, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { createInterface } from 'node:readline';
@@ -10,7 +9,7 @@ import { expect, onTestFinished } from 'vitest';
 import { readOnce } from '../database/database.ts';
 import { sql } from '../database/sql.ts';
 import { EXECUTOR_PROGRAM } from './executorProgram.ts';
-import { repository } from './realExecutor.ts';
+import { onPath, repository } from './realExecutor.ts';
 import { temporaryFolder } from './storedSession.ts';
 
 const PODMAN = `#!/bin/sh
@@ -26,8 +25,16 @@ case "$1 $2" in
   'create '*) echo agent ;;
   'logs --follow') case "$*" in *egress*) echo '{"listening": 3128}' ;; *) exec sleep 60 ;; esac ;;
   'container inspect') echo 10.89.0.2 ;;
-  'start --') case "$3" in agent) touch "$here/preparing"; while [ ! -e "$here/release" ]; do sleep 0.02; done ;; esac ;;
+  'start --') case "$3" in agent) touch "$here/preparing"; while [ -e "$here/podman" ] && [ ! -e "$here/release" ]; do sleep 0.02; done ;; esac ;;
 esac
+`;
+const GIT = `#!/bin/sh
+here=$(dirname "$0")
+if [ -e "$here/git-waits" ]; then
+  touch "$here/git-asked"
+  while [ -e "$here/podman" ] && [ ! -e "$here/git-goes-on" ]; do sleep 0.02; done
+fi
+exec '${onPath('git')}' "$@"
 `;
 const MAIN = path.join(import.meta.dirname, 'serverOwner.ts');
 
@@ -100,26 +107,50 @@ export class ServerPlace {
     for (const folder of [this.#programs, path.join(this.code, 'scripts/security')]) mkdirSync(folder, { recursive: true });
     symlinkSync(EXECUTOR_PROGRAM.folder, path.join(this.code, 'backend'));
     writeFileSync(path.join(this.code, 'scripts/security/gitleaks.mjs'), 'process.exit(1);\n');
-    writeFileSync(path.join(this.#programs, 'podman'), PODMAN);
-    chmodSync(path.join(this.#programs, 'podman'), 0o755);
+    this.#program(path.join(this.#programs, 'podman'), PODMAN);
+    this.#program(path.join(this.#programs, 'git'), GIT);
   }
 
-  hangPodman(): void {
-    this.mark('hangs');
+  silenceExecutor(): void {
+    const backend = path.join(this.code, 'backend');
+    rmSync(backend);
+    mkdirSync(path.join(backend, '.venv/bin'), { recursive: true });
+    this.#program(
+      path.join(backend, '.venv/bin/python'),
+      `#!/bin/sh\ntouch '${path.join(this.#programs, 'executor-asked')}'\nexec cat > /dev/null\n`,
+    );
+  }
+
+  withoutGit(): { readonly PATH: string } {
+    rmSync(path.join(this.#programs, 'git'));
+    return { PATH: this.#programs };
+  }
+
+  #program(file: string, text: string): void {
+    writeFileSync(file, text);
+    chmodSync(file, 0o755);
+  }
+
+  get hasAskedPodman(): boolean {
+    return existsSync(path.join(this.#programs, 'asked'));
   }
 
   get hasDatabase(): boolean {
     return existsSync(path.dirname(this.database));
   }
 
-  mark(name: 'down' | 'hangs' | 'release'): void {
+  mark(name: 'down' | 'hangs' | 'release' | 'git-waits' | 'git-goes-on'): void {
     writeFileSync(path.join(this.#programs, name), '');
   }
 
-  async untilPodmanMarks(name: 'asked' | 'preparing'): Promise<void> {
+  async untilMarked(name: 'asked' | 'preparing' | 'git-asked' | 'executor-asked'): Promise<void> {
     const changes = watch(this.#programs);
-    if (existsSync(path.join(this.#programs, name))) return;
-    for await (const { filename } of changes) if (filename === name) return;
+    while (!existsSync(path.join(this.#programs, name))) await once(changes, 'change');
+    changes.close();
+  }
+
+  projects(): unknown[] {
+    return readOnce(this.database, sql`SELECT name FROM projects ORDER BY name`).map(({ name }) => name);
   }
 
   launch(env: Record<string, string> = {}, args = ['--host', '127.0.0.1', '--port', '0', '--stop-seconds', '20']): ServerProcess {
@@ -145,7 +176,7 @@ export class ServerPlace {
     const projects = (await (await server.fetch('/api/projects')).json()) as { id: string }[];
     const body = { project_id: projects[0]?.id, title: 'Session', provider: 'codex', agent: 'coder', prompt: 'Run tests' };
     const answer = server.post('/api/sessions', body);
-    await this.untilPodmanMarks('preparing');
+    await this.untilMarked('preparing');
     return { answer };
   }
 

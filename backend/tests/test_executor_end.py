@@ -1,6 +1,7 @@
 import json
 import os
 import select
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -267,13 +268,37 @@ def test_a_program_that_hangs_ends_with_the_executor_and_leaves_no_text_behind(
         hanging.begin(program)
     process = hanging.process_id()
     assert _is_running(process)
-    assert any(hanging.temporary.iterdir()) == (program == "gitleaks")
+    searches = tmp_path / "data" / "searches"
+    assert any(searches.iterdir()) == (program == "gitleaks")
 
     hanging.executor.close_its_input()
     hanging.executor.wait_for_everything_it_started()
 
     assert not _is_running(process)
+    assert list(searches.iterdir()) == []
     assert list(hanging.temporary.iterdir()) == []
+
+
+def test_the_next_executor_deletes_the_texts_of_a_search_that_was_cut_off(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    hanging = Hanging(tmp_path, "gitleaks", monkeypatch)
+    hanging.begin("gitleaks")
+    search = hanging.process_id()
+    hanging.executor.process.kill()
+    hanging.executor.process.wait()
+    os.kill(search, signal.SIGKILL)
+    searches = tmp_path / "data" / "searches"
+    assert any(searches.iterdir())
+    (searches / "mine").mkdir()
+    (searches / "nightdokk-secrets-stuck").touch()
+
+    following = Started(tmp_path)
+    following.read()
+
+    assert {entry.name for entry in searches.iterdir()} == {"mine", "nightdokk-secrets-stuck"}
+    following.close_its_input()
+    following.wait_for_everything_it_started()
 
 
 @pytest.mark.parametrize(

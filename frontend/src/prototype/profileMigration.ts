@@ -146,7 +146,12 @@ function seedRename(saved: readonly unknown[]): Rename {
 function migrateMarks(data: Record<string, unknown>, names: readonly unknown[], rename: Rename) {
   const deprecated: unknown[] = Array.isArray(data.deprecated) ? data.deprecated.map(rename) : [];
   const chosen = data.default ?? data.preferred ?? data.active;
-  return { default: chosen ? rename(chosen) : names.find((name) => !deprecated.includes(name)), deprecated };
+  return {
+    default: chosen ? rename(chosen) : names.find((name) => !deprecated.includes(name)),
+    projectDefaults: data.projectDefaults ?? {},
+    projects: data.projects ?? {},
+    deprecated,
+  };
 }
 
 export function migrateLibrary(data: unknown): unknown {

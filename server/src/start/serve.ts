@@ -10,7 +10,7 @@ import type { Log } from '../core/log.ts';
 import type { ProviderPort } from '../core/providers.ts';
 import { SqliteProjectRepository } from '../database/catalog.ts';
 import { NewerDatabaseError, UnknownDatabaseError } from '../database/migrations.ts';
-import { type OpenDatabase, openDatabase } from '../database/openDatabase.ts';
+import { openDatabase } from '../database/openDatabase.ts';
 import { keepExecutor } from '../executor/keptExecutor.ts';
 import { NodeExecutors } from '../executor/nodeExecutors.ts';
 import { startExecutor } from '../executor/startExecutor.ts';
@@ -19,11 +19,22 @@ import { ClaudeProvider } from '../providers/claude.ts';
 import { CodexProvider } from '../providers/codex.ts';
 import { ConsoleLog } from './consoleLog.ts';
 import { type ServerParts, startServer } from './server.ts';
-import { databaseFiles, type Environment, logsRequests, projectFolder, required, sessionLimits } from './settings.ts';
+import {
+  databaseFiles,
+  type Environment,
+  logsRequests,
+  projectFolder,
+  requireGit,
+  required,
+  sessionLimits,
+  startScripts,
+} from './settings.ts';
 import { StopRequest } from './stopRequest.ts';
 
 const RESTART_EXIT_CODE = 75;
 const STOP_SECONDS = 60;
+const OWN_ADDRESSES: readonly string[] = ['127.0.0.1', '::1', 'localhost'];
+const REFUSED_ADDRESSES: readonly unknown[] = ['EADDRINUSE', 'EADDRNOTAVAIL'];
 
 interface ServeOptions {
   readonly host: string;
@@ -36,13 +47,22 @@ function wholeNumber(name: string, raw: string | undefined): number {
   return Number(raw);
 }
 
+function portOf(raw: string | undefined): number {
+  const port = wholeNumber('port', raw);
+  if (port > 65_535) throw new ExpectedError(`--port needs the number of a port, got ${String(port)}`);
+  return port;
+}
+
 export function readServeOptions(args: readonly string[]): ServeOptions {
   const { values } = parseArgs({
     args: [...args],
     options: { host: { type: 'string' }, port: { type: 'string' }, 'stop-seconds': { type: 'string', default: String(STOP_SECONDS) } },
   });
   if (values.host === undefined) throw new ExpectedError('--host is missing');
-  return { host: values.host, port: wholeNumber('port', values.port), stopSeconds: wholeNumber('stop-seconds', values['stop-seconds']) };
+  if (!OWN_ADDRESSES.includes(values.host)) {
+    throw new ExpectedError(`--host must be an address of this computer (${OWN_ADDRESSES.join(', ')}), got ${values.host}`);
+  }
+  return { host: values.host, port: portOf(values.port), stopSeconds: wholeNumber('stop-seconds', values['stop-seconds']) };
 }
 
 const agents = (): ReadonlyMap<string, ProviderPort> =>
@@ -62,9 +82,11 @@ class NewNodeExecutors extends NodeExecutors {
   }
 }
 
-function executorOf(code: string, data: string, { database }: OpenDatabase, log: ConsoleLog): ServerParts['keepExecutor'] {
+type Kept = Pick<ServerParts, 'open' | 'clock'> & { readonly log: Log };
+
+function executorOf(code: string, data: string, { open, clock, log }: Kept): ServerParts['keepExecutor'] {
   const backend = path.join(code, 'backend');
-  const projects = new SqliteProjectRepository(database);
+  const projects = new SqliteProjectRepository(open.database);
   const program = {
     python: path.join(backend, '.venv/bin/python'),
     folder: backend,
@@ -75,7 +97,11 @@ function executorOf(code: string, data: string, { database }: OpenDatabase, log:
     const executors = new NewNodeExecutors(isRecovered);
     const folders = () => projects.listProjects().map((each) => ({ id: each.id, folder: each.repo_path, worktrees: each.worktrees_root }));
     const start = (signal: AbortSignal) => startExecutor({ ...program, node: id }, signal);
-    return { executors, ready: executors.connected, keep: (stopped) => keepExecutor({ id, start, folders, executors, log }, stopped) };
+    return {
+      executors,
+      ready: executors.connected,
+      keep: (stopped) => keepExecutor({ id, start, folders, executors, clock, log }, stopped),
+    };
   };
 }
 
@@ -85,6 +111,9 @@ function partsFrom(env: Environment, code: string, log: ConsoleLog): Omit<Server
   const image = required(env, 'NIGHTDOKK_SESSION_IMAGE');
   const flags = flagsFromEnv(env);
   sessionLimits(env);
+  startScripts(env);
+  requireGit(env);
+  const clock = new SystemClock();
   const open = openDatabase(database);
   const data = path.dirname(database);
   return {
@@ -97,10 +126,10 @@ function partsFrom(env: Environment, code: string, log: ConsoleLog): Omit<Server
     startId: env['NIGHTDOKK_START'] ?? '',
     logsRequests: logsRequests(env),
     environment: env,
-    clock: new SystemClock(),
+    clock,
     connection: new TlsConnection(),
     providers: agents(),
-    keepExecutor: executorOf(code, data, open, log),
+    keepExecutor: executorOf(code, data, { open, clock, log }),
     log,
   };
 }
@@ -131,7 +160,9 @@ const isRefusal = (error: unknown): error is Error =>
   error instanceof ExpectedError ||
   error instanceof UnknownDatabaseError ||
   error instanceof NewerDatabaseError ||
-  (error instanceof Error && 'code' in error && (error.code === 'EADDRINUSE' || error.code === 'ERR_PARSE_ARGS_UNKNOWN_OPTION'));
+  (error instanceof Error &&
+    'code' in error &&
+    (REFUSED_ADDRESSES.includes(error.code) || String(error.code).startsWith('ERR_PARSE_ARGS')));
 
 export async function serve(args: readonly string[], env: Environment, code: string): Promise<void> {
   const log = new ConsoleLog();

@@ -22,10 +22,19 @@ class Reader(Enum):
     SAVED_AS_WAITING = auto()
 
 
+class Cancel(Enum):
+    NONE = auto()
+    ASKED = auto()
+    SAVED = auto()
+    STOPPING_AGENT = auto()
+    DONE = auto()
+
+
 class Phase(Enum):
     SERVING = auto()
     ENDING_REQUESTS = auto()
     ENDING_JOBS = auto()
+    ENDING_STARTS = auto()
     CLOSING_DATABASE = auto()
     ENDING_EXECUTOR = auto()
     RELEASING_LOCK = auto()
@@ -35,8 +44,13 @@ class Phase(Enum):
 
 class Protection(Enum):
     REFUSE_NEW_STARTS = auto()
-    WAIT_FOR_STARTS = auto()
+    WAIT_FOR_REQUESTS = auto()
     WAIT_FOR_JOBS = auto()
+    WAIT_FOR_LOOK = auto()
+    WAIT_FOR_STARTS = auto()
+    CANCEL_COUNTS_AT_ONCE = auto()
+    CANCEL_DURING_THE_STOP = auto()
+    STARTS_AFTER_JOBS = auto()
     DATABASE_BEFORE_EXECUTOR = auto()
     LOCK_LAST = auto()
     DEADLINE = auto()
@@ -53,6 +67,8 @@ class State:
     is_up: bool = False
     start: Work = Work.NONE
     job: Work = Work.NONE
+    look: Work = Work.NONE
+    cancel: Cancel = Cancel.NONE
     compressing: bool = False
     reader: Reader = Reader.READS
     hangs: int = 1
@@ -70,11 +86,16 @@ class State:
 
 _NEXT = {
     Phase.ENDING_REQUESTS: Phase.ENDING_JOBS,
-    Phase.ENDING_JOBS: Phase.CLOSING_DATABASE,
+    Phase.ENDING_JOBS: Phase.ENDING_STARTS,
+    Phase.ENDING_STARTS: Phase.CLOSING_DATABASE,
     Phase.CLOSING_DATABASE: Phase.ENDING_EXECUTOR,
     Phase.ENDING_EXECUTOR: Phase.RELEASING_LOCK,
     Phase.RELEASING_LOCK: Phase.LEAVING,
 }
+
+
+def _works(state: State) -> tuple[tuple[str, Work], ...]:
+    return (("start", state.start), ("job", state.job), ("look", state.look))
 
 
 @dataclass(frozen=True)
@@ -94,6 +115,7 @@ class Model:
             return
         yield from self._signals(state)
         yield from self._requests(state)
+        yield from self._cancels(state)
         yield from self._background(state)
         yield from self._ends(state)
         yield from self._stop(state)
@@ -132,7 +154,7 @@ class Model:
             yield replace(state, start=Work.DOING, late_start=late)
 
     def _ends(self, state: State) -> Iterator[State]:
-        for name, work in (("start", state.start), ("job", state.job)):
+        for name, work in _works(state):
             if work is not Work.DOING or state.hung:
                 continue
             can_end = state.database_open and state.executor
@@ -140,9 +162,27 @@ class Model:
             if state.hangs:
                 yield replace(state, hung=True, hangs=state.hangs - 1)
 
+    def _cancels(self, state: State) -> Iterator[State]:
+        by_request = state.is_up and state.asked is Asked.NOTHING
+        by_job = state.job is Work.DOING and not state.hung
+        if state.cancel is Cancel.NONE:
+            if by_request:
+                yield replace(state, cancel=Cancel.ASKED)
+            if by_job and state.database_open:
+                yield replace(state, cancel=Cancel.SAVED)
+        if state.cancel is Cancel.ASKED and state.database_open:
+            yield replace(state, cancel=Cancel.SAVED)
+        may_begin = state.asked is Asked.NOTHING or self._has(Protection.CANCEL_DURING_THE_STOP)
+        if state.cancel is Cancel.SAVED and may_begin and state.database_open:
+            yield replace(state, cancel=Cancel.STOPPING_AGENT)
+        if state.cancel is Cancel.STOPPING_AGENT and state.executor and state.database_open:
+            yield replace(state, cancel=Cancel.DONE)
+
     def _background(self, state: State) -> Iterator[State]:
         if state.is_up and state.asked is Asked.NOTHING and state.job is Work.NONE:
             yield replace(state, job=Work.DOING)
+        if state.asked is Asked.NOTHING and state.look is Work.NONE:
+            yield replace(state, look=Work.DOING)
         if not state.compressing and state.phase is Phase.SERVING and state.is_up:
             yield replace(state, compressing=True)
         if state.compressing:
@@ -175,21 +215,40 @@ class Model:
         yield after
 
     def _may_leave(self, state: State) -> bool:
-        if state.phase is Phase.ENDING_REQUESTS and self._has(Protection.WAIT_FOR_STARTS):
-            return state.start is not Work.DOING
-        if state.phase is Phase.ENDING_JOBS and self._has(Protection.WAIT_FOR_JOBS):
-            return state.job is not Work.DOING
-        return True
+        match state.phase:
+            case Phase.ENDING_REQUESTS:
+                if not self._has(Protection.STARTS_AFTER_JOBS) and not self._starts_ended(state):
+                    return False
+                return state.cancel is not Cancel.ASKED or not self._has(
+                    Protection.WAIT_FOR_REQUESTS
+                )
+            case Phase.ENDING_JOBS:
+                return self._jobs_ended(state)
+            case Phase.ENDING_STARTS if self._has(Protection.STARTS_AFTER_JOBS):
+                return self._starts_ended(state)
+            case _:
+                return True
+
+    def _jobs_ended(self, state: State) -> bool:
+        job_ended = state.job is not Work.DOING or not self._has(Protection.WAIT_FOR_JOBS)
+        look_ended = state.look is not Work.DOING or state.hung
+        return job_ended and (look_ended or not self._has(Protection.WAIT_FOR_LOOK))
+
+    def _starts_ended(self, state: State) -> bool:
+        if not self._has(Protection.WAIT_FOR_STARTS):
+            return True
+        counted = {Cancel.STOPPING_AGENT}
+        if self._has(Protection.CANCEL_COUNTS_AT_ONCE) and self._has(
+            Protection.CANCEL_DURING_THE_STOP
+        ):
+            counted.add(Cancel.SAVED)
+        return state.start is not Work.DOING and state.cancel not in counted
 
     def _closed(self, state: State) -> State:
         return replace(state, database_open=False, locked=self._has(Protection.LOCK_LAST))
 
     def _gone(self, state: State) -> State:
-        cut = {
-            name: Work.CUT
-            for name, work in (("start", state.start), ("job", state.job))
-            if work is Work.DOING
-        }
+        cut = {name: Work.CUT for name, work in _works(state) if work is Work.DOING}
         return replace(
             state,
             phase=Phase.GONE,
@@ -201,11 +260,20 @@ class Model:
         )
 
 
+def _cancelled_agent_goes_on(state: State) -> bool:
+    is_saved = state.cancel in {Cancel.SAVED, Cancel.STOPPING_AGENT}
+    return is_saved and not state.database_open and not state.late
+
+
 def broken(state: State) -> set[str]:
     checks = {
         "a start begins after the stop": state.late_start,
         "a start is cut off before the deadline": state.start is Work.CUT and not state.late,
         "a job is cut off before the deadline": state.job is Work.CUT and not state.late,
+        "a look is cut off although it answers": (
+            state.look is Work.CUT and not state.late and not state.hung
+        ),
+        "an agent goes on after its cancel": _cancelled_agent_goes_on(state),
         "a working agent is saved as waiting": state.reader is Reader.SAVED_AS_WAITING,
         "two servers write one log": state.next_server and state.compressing,
         "two executors work at once": state.next_executor and state.executor,

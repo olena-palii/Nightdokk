@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { type Database, readWithoutTrace } from './database.ts';
-import { inserted, sql } from './sql.ts';
+import { type Database, readWithoutTrace, type Row } from './database.ts';
+import { inserted, type Sql, sql } from './sql.ts';
 import { timeOf } from '../core/time.ts';
 
 export const MIGRATIONS_FOLDER = path.join(import.meta.dirname, 'migrations');
@@ -56,18 +56,26 @@ const MIGRATIONS_TABLE = `
   )
 `;
 
-function appliedMigrations(database: Database): ReadonlyMap<string, string> {
-  if (database.get(sql`SELECT name FROM sqlite_master WHERE name = 'schema_migrations'`) === undefined) return new Map();
-  const rows = database.all(sql`SELECT name, needs FROM schema_migrations ORDER BY name`);
+type AppliedMigrations = ReadonlyMap<string, string>;
+
+export function readAppliedMigrations(read: (query: Sql) => readonly Row[]): AppliedMigrations {
+  if (read(sql`SELECT name FROM sqlite_master WHERE name = 'schema_migrations'`).length === 0) return new Map();
+  const rows = read(sql`SELECT name, needs FROM schema_migrations ORDER BY name`);
   return new Map(rows.map(({ name, needs }) => [String(name), String(needs)]));
 }
 
-export function migrate(database: Database, migrations: readonly Migration[] = MIGRATIONS): string[] {
-  const applied = appliedMigrations(database);
+export function compareMigrations(applied: AppliedMigrations, migrations: readonly Migration[] = MIGRATIONS) {
   const known = new Set(migrations.map(({ name }) => name));
-  const unreadable = [...applied].filter(([name, needs]) => !known.has(name) && !known.has(needs)).map(([name]) => name);
+  return {
+    pending: migrations.filter(({ name }) => !applied.has(name)),
+    unreadable: [...applied].filter(([name, needs]) => !known.has(name) && !known.has(needs)).map(([name]) => name),
+  };
+}
+
+export function migrate(database: Database, migrations: readonly Migration[] = MIGRATIONS): string[] {
+  const applied = readAppliedMigrations((query) => database.all(query));
+  const { pending, unreadable } = compareMigrations(applied, migrations);
   if (unreadable.length > 0) throw new NewerDatabaseError(unreadable);
-  const pending = migrations.filter(({ name }) => !applied.has(name));
   for (const { name, needs, script } of pending) {
     database.transaction(() => {
       database.runScript(MIGRATIONS_TABLE);
