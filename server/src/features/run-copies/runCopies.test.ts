@@ -152,6 +152,42 @@ describe('fetching', () => {
     expect(await world.folder()).toBe(FETCHING);
   });
 
+  it('the reason goes away when the computer answers again', async () => {
+    const world = new CopyWorld();
+    world.remoteUrl = () => Promise.reject(new NodeUnavailableError());
+    await world.look();
+    world.remoteUrl = () => Promise.resolve(GITHUB);
+    expect(await world.folder()).toBe('github: Podman is not responding');
+    await world.look(MINUTE);
+    expect(await world.folder()).toBe('copy');
+    world.pass(10 * MINUTE);
+    expect(await world.folder()).toBe(FETCHING);
+  });
+
+  it('a copy is old or new as of the start of a look', async () => {
+    const world = new CopyWorld();
+    await world.look();
+    world.pass(4 * MINUTE - 1);
+    const older = aRun(1, { id: idOf(3) });
+    world.stored.runs.createRun(older);
+    world.database.run(sql`UPDATE orchestrator_runs SET rowid = 0 WHERE id = ${older.id}`);
+    world.git.whileAsked = () => world.pass(2);
+    await world.look();
+    expect(world.git.refreshed).toHaveLength(2);
+    await world.look();
+    expect(world.git.refreshed).toHaveLength(3);
+  });
+
+  it('a stop during a fetch is no error and no problem', async () => {
+    const world = new CopyWorld();
+    world.github.before = () => {
+      world.stopped.abort();
+      world.stopped.signal.throwIfAborted();
+    };
+    await world.look();
+    expect(await world.folder()).toBe(FETCHING);
+  });
+
   it('a computer that does not answer is asked again after a minute', async () => {
     const world = new CopyWorld();
     let asked = 0;

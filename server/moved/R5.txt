@@ -7,9 +7,9 @@ backend/src/nightdokk/features/request_merges/service.py | 67463b84bdab | moved 
   _ASK_AGAIN | replaced by ASK_AGAIN_MS in server/src/features/request-merges/requestMerges.ts
   _TRY_AGAIN | replaced by TRY_AGAIN_MS in server/src/app/repeatedLooks.ts
   _WAITS_FOR_GITHUB | replaced by saveProblem in server/src/features/request-merges/requestMerges.ts
-  RequestMerges.at_what | replaced by what of looked in server/src/features/request-merges/requestMerges.ts
-  RequestMerges._listed | replaced by listed of looked in server/src/features/request-merges/requestMerges.ts
-  RequestMerges._key | replaced by keyOf of looked in server/src/features/request-merges/requestMerges.ts
+  RequestMerges.at_what | replaced by what of looks in server/src/features/request-merges/requestMerges.ts
+  RequestMerges._listed | replaced by listed of looks in server/src/features/request-merges/requestMerges.ts
+  RequestMerges._key | replaced by keyOf of looks in server/src/features/request-merges/requestMerges.ts
 backend/src/nightdokk/features/request_merges/sqlite.py | 1a9e9487af16 | moved to server/src/features/request-merges/repository.ts
   SqliteRequestMergesRepository._is_reopening | replaced by reopening in server/src/features/request-merges/repository.ts
 backend/src/nightdokk/features/run_copies/feature.py | bb7ba8ffd432 | moved to server/src/features/run-copies/runCopies.ts
@@ -23,7 +23,7 @@ backend/src/nightdokk/features/run_copies/service.py | 44b2b98cab0f | moved to s
   _FETCH_AGAIN | replaced by FETCH_AGAIN_MS in server/src/features/run-copies/runCopies.ts
   _TOO_OLD | replaced by TOO_OLD_MS in server/src/features/run-copies/runCopies.ts
   _TRY_AGAIN | replaced by TRY_AGAIN_MS in server/src/features/run-copies/runCopies.ts
-  RunCopies.copy_for_run | replaced by folderOf in server/src/features/run-copies/runCopies.ts
+  RunCopies.copy_for_run | replaced by folderOf for a start, and by hasCopy for the place of a session, in server/src/features/run-copies/runCopies.ts, server/src/features/run-copies/repository.ts
   RunCopies.source | replaced by folderOf in server/src/features/run-copies/runCopies.ts
 backend/src/nightdokk/features/run_copies/sqlite.py | 68296b618cb1 | moved to server/src/features/run-copies/repository.ts
   SqliteRunCopyRepository.project_of | replaced by hasCopy in server/src/features/run-copies/repository.ts

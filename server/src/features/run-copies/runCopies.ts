@@ -39,6 +39,9 @@ export const noCopies: RunSources = { folderOf: () => Promise.resolve('owner') }
 
 type ErrorKind = abstract new (...args: never) => Error;
 
+const isFresh = (fetchedAt: Time | null, milliseconds: number, now: Time): boolean =>
+  fetchedAt !== null && now < later(fetchedAt, milliseconds);
+
 type Place = Pick<RunStart, 'node' | 'project'>;
 
 const keyOf = ({ node, project }: Place): string => `${node} ${project}`;
@@ -58,7 +61,7 @@ export class RunCopies implements RunSources, BackgroundJob {
       const remote = await this.#repositoryOf(place);
       const fetchedAt = this.#startOf(run.id)?.fetched_at ?? null;
       if (remote === null) return fetchedAt === null ? 'owner' : held(MOVED);
-      return this.#isFresh(fetchedAt, TOO_OLD_MS) ? 'copy' : this.#holdOf(place);
+      return isFresh(fetchedAt, TOO_OLD_MS, this.#parts.clock.now()) ? 'copy' : this.#holdOf(place);
     } catch (error) {
       if (error instanceof NodeUnavailableError) return held(error.message);
       throw error;
@@ -85,16 +88,12 @@ export class RunCopies implements RunSources, BackgroundJob {
   }
 
   #isDue(start: RunStart, now: Time, fetched: ReadonlySet<string>): boolean {
-    if (this.#isFresh(start.fetched_at, FETCH_AGAIN_MS)) return false;
+    if (isFresh(start.fetched_at, FETCH_AGAIN_MS, now)) return false;
     return fetched.has(keyOf(start)) || (this.#problems.get(keyOf(start))?.retry_at ?? now) <= now;
   }
 
   #holdOf(place: Place): QueueHold {
     return held(this.#problems.get(keyOf(place))?.message ?? FETCHING);
-  }
-
-  #isFresh(fetchedAt: Time | null, milliseconds: number): boolean {
-    return fetchedAt !== null && this.#parts.clock.now() < later(fetchedAt, milliseconds);
   }
 
   #startOf(runId: string): RunStart | undefined {
@@ -105,7 +104,16 @@ export class RunCopies implements RunSources, BackgroundJob {
     return gitHubRepository(await this.#parts.executors.of(node).projects.remoteUrl({ id: project, folder: 'owner' }));
   }
 
-  async #fetch({ run, node, project, base }: RunStart, stopped: AbortSignal): Promise<boolean> {
+  async #fetch(start: RunStart, stopped: AbortSignal): Promise<boolean> {
+    try {
+      return await this.#refresh(start, stopped);
+    } catch (error) {
+      if (stopped.aborted) return false;
+      throw error;
+    }
+  }
+
+  async #refresh({ run, node, project, base }: RunStart, stopped: AbortSignal): Promise<boolean> {
     const key = keyOf({ node, project });
     return this.#noting(key, [NodeUnavailableError], async () => {
       const remote = await this.#repositoryOf({ node, project });

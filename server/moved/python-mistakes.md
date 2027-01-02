@@ -27,3 +27,4 @@ The move carries these over as they are, so that a difference always means a mis
 | If a newer commit is added while GitHub starts the checks of the older one again, the newer one shows "waiting" and loses its saved problem until it is published | `SqliteRequestChecksRepository.save_started_again` | kept |
 | If a newer commit is added while broken checks of the older one are read, a refused merge is forgotten although no check starts again | `SqliteRequestChecksRepository.want_recheck` | kept |
 | One saved answer about checks that cannot be read stops the reading of the checks of all runs | `SqliteRequestChecksRepository.published` | kept |
+| One project whose folder cannot be read stops the fetches of the runs after it in the queue | `RunCopies._fetch` | kept |

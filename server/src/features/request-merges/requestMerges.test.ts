@@ -200,6 +200,15 @@ describe('a merge that may not be sent', () => {
 describe('a new problem', () => {
   const readAt = (world: MergeWorld) => world.database.get(sql`SELECT read_at FROM run_pull_requests`)?.read_at;
 
+  it('a check that fails while another is silent is not merged, although the owner chose to go on without checks', async () => {
+    const world = await readyWorld();
+    world.database.run(sql`UPDATE run_commits SET unchecked = 1`);
+    world.github.checks('failed', 'pending');
+    world.approve();
+    await world.look(121 * MINUTE);
+    expect([world.github.merges, world.approval()[1]]).toEqual([[], 'These checks failed: check 0']);
+  });
+
   it('a conflict ends the approval, and the checks are read at once', async () => {
     const world = await readyWorld();
     world.github.reading = { ...world.github.reading, has_conflict: true };
