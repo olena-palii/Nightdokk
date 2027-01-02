@@ -11,7 +11,8 @@ interface ApprovalPanelProps {
 
 function ApprovalRequest({ design, onCompare }: ApprovalPanelProps) {
   const { approveVersion } = useDesignsStore();
-  const approved = lastApproval(design) !== null;
+  const approval = lastApproval(design);
+  const approved = approval !== null;
   const changes = changesSinceApproval(design);
   const refusal = approvalRefusal(design);
   const waits = !approved || changesToApprove(design).length > 0;
@@ -24,7 +25,7 @@ function ApprovalRequest({ design, onCompare }: ApprovalPanelProps) {
       className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
       <div className="min-w-0 flex-[1_1_18rem] space-y-1">
         <h2 className="text-style-subheading">
-          {approved ? `${count(changes.length, 'change')} since your approval` : 'Not approved yet'}
+          {approval ? `${count(changes.length, 'change')} since ${approval.by ? 'the approval' : 'your approval'}` : 'Not approved yet'}
         </h2>
         {approved ? (
           <ul className="space-y-0.5 text-style-body">
@@ -35,7 +36,7 @@ function ApprovalRequest({ design, onCompare }: ApprovalPanelProps) {
             ))}
           </ul>
         ) : (
-          <p className="text-style-body">The work does not wait for you. Approve the text when you have read it.</p>
+          <p className="text-style-body">The design reviewer has checked it. Approve the text when you have read it.</p>
         )}
         {refusal ? <p className="text-style-body">{refusal}</p> : null}
       </div>
@@ -64,7 +65,12 @@ export function ApprovalPanel(props: ApprovalPanelProps) {
   const approval = lastApproval(design);
   if (!approval && refusal !== null) return <p className="text-style-caption">Not approved yet. {refusal}</p>;
   if (approval && changesSinceApproval(design).length === 0) {
-    return <p className="text-style-caption">You approved this text: {momentLabel(approval.at)}. No changes since then.</p>;
+    return (
+      <p className="text-style-caption">
+        {approval.by ?? 'You'} approved this text: {momentLabel(approval.at)}. No changes since then.
+        {approval.by ? ' You can still object: tell the lead, and it makes a task.' : null}
+      </p>
+    );
   }
   return <ApprovalRequest {...props} />;
 }

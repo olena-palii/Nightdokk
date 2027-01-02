@@ -1,0 +1,21 @@
+{
+  "about": "A comment after your approval stops the merge and goes to the agent.",
+  "steps": [
+    {"origin": "GitHub"},
+    {"call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run"},
+    {"pass_seconds": 20},
+    {"container": 1, "commits": "feat: one", "says": ["id", "done"], "exits": 0},
+    {"pass_seconds": 20},
+    {"pull_request": 7, "checks": {"tests": "passed"}},
+    {"pass_seconds": 30},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"hold": "read"},
+    {"call": "POST /api/runs/{run.id}/merge", "body": {"commit": "{shown.pull_request.commit}"}},
+    {"pass_seconds": 10},
+    {"pull_request": 7, "comment": {"says": "Wait, please change this", "thread": "T1"}},
+    {"pass_seconds": 370},
+    {"let_go": "read"},
+    {"pass_seconds": 70},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"}
+  ]
+}

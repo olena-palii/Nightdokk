@@ -1,0 +1,14 @@
+{
+  "about": "Without a sign-in the run waits in the queue and says why. It starts when GitHub answers.",
+  "steps": [
+    {"origin": "GitHub"},
+    {"next": "find", "gets": "signed out"},
+    {"call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run"},
+    {"pass_seconds": 20},
+    {"call": "GET /api/queue"},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"pass_seconds": 60},
+    {"call": "GET /api/queue"},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"}
+  ]
+}

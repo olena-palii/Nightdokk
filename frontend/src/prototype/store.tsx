@@ -1,5 +1,6 @@
 import { provideHome } from '@/store/home';
 import { useCallback, useMemo, type ReactNode } from 'react';
+import type { LeadProfile } from '@/domain/leadSetup';
 import type { Manager } from '@/domain/managers';
 import { reviewRuns } from './managerReview';
 import type { ProjectClone } from '@/domain/newProject';
@@ -20,6 +21,7 @@ import { provideDemoControls } from '@/store/demo';
 import { provideDesigns } from '@/store/designs';
 import { provideExperiments } from '@/store/experiments';
 import { provideInsights } from '@/store/insights';
+import { provideLeadSetup } from '@/store/leadSetup';
 import { provideIssues } from '@/store/issues';
 import { provideLibrary } from '@/store/library';
 import { provideLimits } from '@/store/limits';
@@ -47,6 +49,7 @@ import { useMockDemo } from './slices/demo';
 import { useMockExperiments } from './slices/experiments';
 import { MOCK_INSIGHTS } from './slices/insights';
 import { useMockIssues } from './slices/issues';
+import { useMockLeadSetup } from './slices/leadSetup';
 import { useMockLibrary } from './slices/library';
 import { useMockHome } from './slices/home';
 import { useMockLimits } from './slices/limits';
@@ -67,10 +70,11 @@ export interface PrototypeStoreProviderProps {
   initialRuns?: Run[];
   /** @galleryOnly */
   initialProjectClones?: ProjectClone[];
+  initialLeadProfiles?: readonly LeadProfile[];
   children: ReactNode;
 }
 
-function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[]): Provide[] {
+function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[], initialLeadProfiles?: readonly LeadProfile[]): Provide[] {
   const projects = useMockProjects(initialProjectClones);
   const { nextKey } = projects;
   const { projects: projectList } = projects.store;
@@ -86,13 +90,28 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
     messageRun: runs.store.messageRun,
     nextKey,
   });
-  const designs = useMockDesigns(boards.store);
+  const leadSetup = useMockLeadSetup(initialLeadProfiles);
+  const { profileOf } = leadSetup;
+  const approvalOf = useCallback(
+    (projectId: string) => ({
+      approver: profileOf(projectId).approver,
+      lead: `${projectList.find(({ id }) => id === projectId)?.name ?? projectId} lead`,
+    }),
+    [profileOf, projectList],
+  );
+  const designs = useMockDesigns(boards.store, approvalOf);
   const { tickets } = boards.store;
   const reviewWaitingRuns = useCallback(
     (list: readonly Manager[], managerId: string) => setRuns((previous) => reviewRuns(previous, managerId, { managers: list, tickets })),
     [setRuns, tickets],
   );
-  const managers = useMockManagers({ projects: projectList, boards: boards.store.boards, setBoards: boards.setBoards, reviewWaitingRuns });
+  const managers = useMockManagers({
+    projects: projectList,
+    boards: boards.store.boards,
+    setBoards: boards.setBoards,
+    reviewWaitingRuns,
+    leadSetup,
+  });
   const boardsStore = useMemo(() => ({ ...boards.store, ...managers.boardArchive }), [boards.store, managers.boardArchive]);
   const issues = useMockIssues({ ...boards.store, runs: runs.store.runs, nextKey });
   const experiments = useMockExperiments();
@@ -137,6 +156,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
     provideRunPlans(MOCK_RUN_PLANS),
     provideDemoControls(demo.store),
     provideManagers(managers.store),
+    provideLeadSetup(leadSetup),
   ];
 }
 
@@ -145,8 +165,13 @@ const MOCK_RUN_PLANS = { planOf: mockPlanOf };
 
 const DEFAULT_RUNS: Run[] = withHomeRuns([...INITIAL_RUNS, ...MANAGER_BOT_RUNS, ...INITIAL_BLIND_RUNS]);
 
-export function PrototypeStoreProvider({ initialRuns = DEFAULT_RUNS, initialProjectClones = [], children }: PrototypeStoreProviderProps) {
-  const slices = useMockSlices(initialRuns, initialProjectClones);
+export function PrototypeStoreProvider({
+  initialRuns = DEFAULT_RUNS,
+  initialProjectClones = [],
+  initialLeadProfiles,
+  children,
+}: PrototypeStoreProviderProps) {
+  const slices = useMockSlices(initialRuns, initialProjectClones, initialLeadProfiles);
   return (
     <StoreProviders slices={slices}>
       <ChatDraftProvider>{children}</ChatDraftProvider>

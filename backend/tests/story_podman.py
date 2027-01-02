@@ -1,10 +1,11 @@
+import json
 import os
+import re
 import subprocess
 from collections.abc import Callable, Iterator
 from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Literal
 from uuid import UUID
 
 from nightdokk.adapters.vcs import GitVcsAdapter
@@ -16,10 +17,9 @@ from nightdokk.core.ports import (
     FetchedBranch,
     NodeTimeoutError,
 )
-from story_turns import StoryTurns
+from story_requests import GitHubTrouble, StoryRequests
 from support import GIT
 
-type Trouble = Literal["refused", "no answer"]
 type Change = Callable[[ContainerInfo], ContainerInfo]
 
 STOPPED = 137
@@ -33,22 +33,20 @@ class _Container:
 
 
 class StoryPodman:
-    def __init__(self, turns: StoryTurns) -> None:
-        self.turns = turns
-        self.requests: list[dict[str, object]] = []
+    def __init__(self, requests: StoryRequests) -> None:
+        self._requests = requests
         self.is_gone = False
-        self.held: set[str] = set()
-        self.troubles: dict[str, Trouble] = {}
         self._containers: dict[str, _Container] = {}
         self._created = 0
         self._commits = 0
 
-    def request(self, name: str, about: object) -> Trouble | None:
-        self.turns.pause("ask")
-        self.requests.append({name: about})
-        self.turns.pause(name, lambda: name not in self.held)
+    def brings_to_the_owner(self, branch: str) -> None:
+        self._requests.owners_branches.add(f"refs/heads/{branch}")
+
+    def request(self, name: str, about: object) -> GitHubTrouble | None:
+        self._requests.arrive(name, about)
         self._require_podman()
-        trouble = self.troubles.pop(name, None)
+        trouble = self._requests.troubles.pop(name, None)
         if trouble == "refused":
             raise RuntimeError(f"Podman refused: {name}")
         return trouble
@@ -68,7 +66,7 @@ class StoryPodman:
             raise NodeTimeoutError
 
     def is_available(self) -> bool:
-        self.turns.pause("look")
+        self._requests.turns.pause("look")
         return not self.is_gone
 
     def has_image(self, image: str) -> bool | None:
@@ -156,7 +154,9 @@ class StoryPodman:
     def stream_logs(self, container_id: str) -> Iterator[str]:
         read = 0
         while True:
-            self.turns.pause("read the log", lambda at=read: self._has_news(container_id, at))
+            self._requests.turns.pause(
+                "read the log", lambda at=read: self._has_news(container_id, at)
+            )
             self._require_podman()
             found = self._containers.get(container_id)
             if found is None:
@@ -202,21 +202,34 @@ class StoryPodman:
     def provider_of(self, container_id: str) -> str | None:
         return self._containers[container_id].spec.provider
 
+    def answers(self, container_id: str, texts: tuple[str, ...]) -> None:
+        spec = self._running(container_id).spec
+        keys = re.findall(r"^\[(\d+)\]", spec.command[-1], re.MULTILINE)
+        if len(texts) > len(keys):
+            raise ValueError(f"{container_id} was told only {len(keys)} comments")
+        answers = json.dumps(dict(zip(keys, texts, strict=False)))
+        (spec.artifacts / "comment-answers.json").write_text(answers, encoding="utf-8")
+
 
 def _exited(info: ContainerInfo, code: int) -> ContainerInfo:
     return replace(info, running=False, exit_code=code) if info.running else info
 
 
 class StoryGit(GitVcsAdapter):
-    def __init__(self, git_binary: Path, podman: StoryPodman) -> None:
+    def __init__(self, git_binary: Path, podman: StoryPodman, home: Path) -> None:
         super().__init__(git_binary)
         self._podman = podman
+        self._home = home.resolve()
 
-    def _request(self, name: str, about: dict[str, object]) -> Trouble | None:
+    def _project(self, folder: Path) -> dict[str, object]:
+        return {} if folder.resolve() == self._home else {"project": "copy"}
+
+    def _request(self, name: str, about: dict[str, object]) -> GitHubTrouble | None:
         return self._podman.request(name, about)
 
     def create_isolated_clone(self, source_path: Path, branch_name: str, target_dir: Path) -> None:
-        trouble = self._request("clone", {"workspace": _owner(target_dir), "branch": branch_name})
+        about = {"workspace": _owner(target_dir), "branch": branch_name}
+        trouble = self._request("clone", about | self._project(source_path))
         super().create_isolated_clone(source_path, branch_name, target_dir)
         if trouble is not None:
             raise NodeTimeoutError
@@ -230,8 +243,11 @@ class StoryGit(GitVcsAdapter):
     def fetch_branch(
         self, target_repo: Path, source_clone: Path, branch_name: str, checked: str | None = None
     ) -> FetchedBranch:
-        about: dict[str, object] = {"workspace": _owner(source_clone), "branch": branch_name}
-        trouble = self._request("fetch", about)
+        about = {"workspace": _owner(source_clone), "branch": branch_name}
+        project = self._project(target_repo)
+        trouble = self._request("fetch", about | project)
+        if not project:
+            self._podman.brings_to_the_owner(branch_name)
         fetched = super().fetch_branch(target_repo, source_clone, branch_name, checked)
         if trouble is not None:
             raise NodeTimeoutError

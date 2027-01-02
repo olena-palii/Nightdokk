@@ -16,6 +16,8 @@ const OTHER = 'b'.repeat(40);
 const SCRIPT = [
   `printf '%s\\n' '$ npm ci --prefix frontend' && npm ci --prefix frontend || exit 1`,
   `printf '%s\\n' '$ npm run check:frontend' && npm run check:frontend || exit 1`,
+  `printf '%s\\n' '$ npm ci --prefix server' && npm ci --prefix server || exit 1`,
+  `printf '%s\\n' '$ npm run check:server' && npm run check:server || exit 1`,
 ].join('\n');
 
 const answering = (world: CheckWorld, answers: Partial<Record<string, Outcome[]>>): void => {

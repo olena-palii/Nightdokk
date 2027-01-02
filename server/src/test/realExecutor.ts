@@ -11,7 +11,7 @@ import { temporaryFolder } from './storedSession.ts';
 
 const IDENTITY = ['-c', 'user.name=Test', '-c', 'user.email=test@nightdokk.local'];
 
-function onPath(name: string): string {
+export function onPath(name: string): string {
   const folder = (env.PATH ?? '').split(path.delimiter).find((each) => existsSync(path.join(each, name)));
   if (folder === undefined) throw new Error(`${name} is not on PATH`);
   return path.join(folder, name);

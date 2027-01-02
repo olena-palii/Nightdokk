@@ -1,6 +1,6 @@
 # When a limit ends, another AI goes on
 
-Status: approved on 2027-01-01. Built in the prototype, without the helper agents of the lead, not yet in the product (`model-fallback` in the [roadmap](../roadmap.md)).
+Status: approved on 2027-01-01. Built in the prototype, not yet in the product (`model-fallback` in the [roadmap](../roadmap.md)).
 
 ## Goal
 
@@ -12,7 +12,7 @@ A profile can use Claude for the code and Codex for the review. When one limit e
 
 ## Words
 
-- **Profile:** the saved settings of a run, with an agent for each job.
+- **Profile:** the saved settings of a run, with the run agent and the review steps.
 - **Limit:** how much of an AI you may use in 5 hours and in a week.
 - **Reset:** the moment when a limit is full again.
 - **Fallback:** the second model, which works when the first has no limit left.
@@ -32,7 +32,7 @@ A profile can use Claude for the code and Codex for the review. When one limit e
 
 ### Agents of Agent review
 
-Each review agent gets its own block with **Edit**, as the agents in Work have. Behind it are its fallback, its statistics, and how long it may work.
+Each review agent gets its own block with **Edit**, as the run agent in Work has. Behind it are its fallback, its statistics, and how long it may work.
 
 The order of the reviews and the switch for each stay in the overview.
 

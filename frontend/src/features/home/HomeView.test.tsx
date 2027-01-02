@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PrototypeApp } from '@/prototype/PrototypeShell';
+import { ALWAYS_YOU } from '@/test/alwaysYou';
 
 const list = (name: RegExp) => within(screen.getByRole('region', { name }));
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
@@ -42,7 +43,7 @@ describe('Home', () => {
   });
 
   it('lists what needs you, what is done and what works, in this order', () => {
-    render(<PrototypeApp />);
+    render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
     expect(screen.getAllByRole('heading', { level: 2 }).map(({ textContent }) => textContent)).toEqual([
       'Needs you · 5',
       'Done · 15 new',
@@ -62,7 +63,7 @@ describe('Home', () => {
   });
 
   it('opens one row for each manager to show its tasks', () => {
-    render(<PrototypeApp />);
+    render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
     expect(screen.queryByText('Split the run store into slices')).not.toBeInTheDocument();
     expect(list(/^Done/).getByRole('button', { name: 'Run reliability, 12 tasks' })).toBeVisible();
     press('Nightdokk lead, 3 small tasks');
@@ -70,7 +71,7 @@ describe('Home', () => {
   });
 
   it('takes one finished task, or all of a manager, off Home with Got it', () => {
-    render(<PrototypeApp />);
+    render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
     press('Nightdokk lead, 3 small tasks');
     press('Got it: Split the run store into slices');
     expect(screen.queryByText('Split the run store into slices')).not.toBeInTheDocument();
@@ -82,7 +83,7 @@ describe('Home', () => {
   });
 
   it('opens the report of finished work, and drops its row once you approve it', async () => {
-    render(<PrototypeApp />);
+    render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
     press('See result: Move the run filters into one menu');
     const pane = within(screen.getByRole('region', { name: 'Move the run filters into one menu' }));
     expect(pane.getByRole('article', { name: 'Agent report' })).toBeVisible();
@@ -97,7 +98,7 @@ describe('Home', () => {
   });
 
   it('keeps a change request you typed when you close the report and open it again', async () => {
-    render(<PrototypeApp />);
+    render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
     press('See result: Move the run filters into one menu');
     fireEvent.change(screen.getByRole('textbox', { name: 'Review comment' }), { target: { value: 'Add the dialogs' } });
     await returnBy(() => press('Close'));
@@ -107,7 +108,7 @@ describe('Home', () => {
   });
 
   it('sends the answer to the question of the project lead and drops the row', async () => {
-    render(<PrototypeApp />);
+    render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
     press('Answer: May the agent push the review fix of the hover colors? of Nightdokk lead');
     press(/Yes, push it/);
     await returnBy(() => press('Send 1 answer'));
@@ -117,7 +118,7 @@ describe('Home', () => {
   });
 
   it('keeps the other questions open after you send one of five', () => {
-    render(<PrototypeApp />);
+    render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
     press('Answer: 5 questions of Run reliability');
     press(/After 30 days/);
     press('Send 1 answer');
@@ -125,7 +126,7 @@ describe('Home', () => {
   });
 
   it('opens the report of a finished task, and Escape returns to its row', async () => {
-    render(<PrototypeApp />);
+    render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
     press('Nightdokk lead, 3 small tasks');
     press('Write the how-to for adding a project');
     expect(screen.getByRole('region', { name: 'Write the how-to for adding a project' })).toBeVisible();
@@ -136,7 +137,7 @@ describe('Home', () => {
   });
 
   it('lists the project of the lead you choose, and offers only leads', () => {
-    render(<PrototypeApp />);
+    render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
     chooseLead('GrandCapital');
     expect(screen.queryByRole('button', { name: 'See result: Move the run filters into one menu' })).not.toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'GrandCapital lead' })).toBeVisible();
@@ -149,14 +150,14 @@ describe('Home', () => {
   });
 
   it('opens the manager of the page again after you leave Home', () => {
-    render(<PrototypeApp />);
+    render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
     chooseLead('GrandCapital');
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Pages' })).getByRole('button', { name: 'Designs' }));
     expect(screen.getByRole('button', { name: 'Open Statement import · Manager' })).toBeVisible();
   });
 
   it('keeps the chat open when another lead chosen over a report closes it', async () => {
-    render(<PrototypeApp />);
+    render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
     press('See result: Move the run filters into one menu');
     const option = leadOption('GrandCapital');
     await returnBy(() => fireEvent.click(option));
@@ -167,7 +168,7 @@ describe('Home', () => {
   });
 
   it('closes the report of a finished task when you choose another lead', async () => {
-    render(<PrototypeApp />);
+    render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
     press('Nightdokk lead, 3 small tasks');
     press('Write the how-to for adding a project');
     const option = leadOption('GrandCapital');
@@ -178,14 +179,14 @@ describe('Home', () => {
 
   it('keeps the open report in Back history when you open a task from beside it', () => {
     window.location.hash = '#/home/report/run-075';
-    render(<PrototypeApp />);
+    render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
     press('Nightdokk lead, 2 queued, 1 failed');
     press('Warn when the disk is almost full');
     expect(screen.getByRole('button', { name: '← Back to Home' })).toBeVisible();
   });
 
   it('counts the tasks of a manager by state, and shows the state of each task in this order', () => {
-    render(<PrototypeApp />);
+    render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
     expect(list(/^Working/).getByRole('button', { name: 'Run reliability, 2 running' })).toBeVisible();
     press('Nightdokk lead, 2 queued, 1 failed');
     expect(
@@ -196,7 +197,7 @@ describe('Home', () => {
   });
 
   it('shows a task that asks you in Needs you, and not in Working', () => {
-    render(<PrototypeApp />);
+    render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
     expect(
       list(/^Needs you/).getByRole('button', { name: 'Answer: May the agent push the review fix of the hover colors? of Nightdokk lead' }),
     ).toBeVisible();
@@ -208,7 +209,7 @@ describe('Home', () => {
 
   it('links each open panel to where it comes from', () => {
     window.location.hash = '#/home/report/run-075';
-    render(<PrototypeApp />);
+    render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
     expect(screen.getByRole('link', { name: 'Open run' })).toHaveAttribute('href', '#/run/run-075');
     go('#/home/questions/lead-nightdokk');
     expect(screen.getByRole('link', { name: 'Open manager' })).toHaveAttribute('href', '#/manager/lead-nightdokk/overview');
@@ -220,13 +221,13 @@ describe('Home', () => {
 
   it('says No review instead of rounds of review for a run that no step read', () => {
     window.location.hash = '#/home/report/run-116';
-    render(<PrototypeApp />);
+    render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
     expect(screen.getByText('Report · checks passed · No review')).toBeVisible();
   });
 
   it('offers on the page of a project lead only what works for a lead', () => {
     window.location.hash = '#/manager/lead-nightdokk/settings';
-    render(<PrototypeApp />);
+    render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
     expect(screen.getByRole('tab', { name: 'Log' })).toBeVisible();
     expect(screen.queryByRole('tab', { name: 'Plan' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Change the emoji/ })).toBeVisible();
@@ -236,7 +237,7 @@ describe('Home', () => {
   });
 
   it('opens a design in the panel, and drops its row once you approve it there', async () => {
-    render(<PrototypeApp />);
+    render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
     press('Read: Sort the inbox with the keyboard');
     expect(window.location.hash).toBe('#/home/design/design-38');
     const pane = within(screen.getByRole('region', { name: 'Sort the inbox with the keyboard' }));
@@ -248,7 +249,7 @@ describe('Home', () => {
 
   it('opens the discussion of a design without a second chat button', () => {
     window.location.hash = '#/home/design/design-34';
-    render(<PrototypeApp />);
+    render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
     press('Continue discussion');
     expect(screen.getByRole('dialog', { name: 'Run reliability' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Open Run reliability' })).not.toBeInTheDocument();
@@ -256,7 +257,7 @@ describe('Home', () => {
   });
 
   it('opens the task of work that still goes on', () => {
-    render(<PrototypeApp />);
+    render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
     press('Nightdokk lead, 2 queued, 1 failed');
     press('Warn when the disk is almost full');
     expect(window.location.hash).toMatch(/^#\/task\/tsk-78/);
@@ -265,7 +266,7 @@ describe('Home', () => {
 
   it('calls the manager of Notes by a name that fits the page', () => {
     window.location.hash = '#/notes';
-    render(<PrototypeApp />);
+    render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
     expect(screen.getByRole('button', { name: 'Open Documentation · Manager' })).toBeVisible();
   });
 });

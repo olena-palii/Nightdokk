@@ -1,4 +1,4 @@
-import { realpathSync, statSync } from 'node:fs';
+import { accessSync, constants, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { InvalidValueError } from '../core/errors.ts';
@@ -38,6 +38,22 @@ export function projectFolder({ NIGHTDOKK_PROJECT_DIR: folder }: Environment, co
   }
   return realpathSync(folder);
   /* eslint-enable security/detect-non-literal-fs-filename */
+}
+
+function isProgram(file: string): boolean {
+  try {
+    accessSync(file, constants.X_OK);
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- the folders come from our own PATH
+    return statSync(file).isFile();
+  } catch {
+    return false;
+  }
+}
+
+export function requireGit({ PATH: folders = '' }: Environment): void {
+  if (!folders.split(path.delimiter).some((folder) => isProgram(path.join(folder, 'git')))) {
+    throw new InvalidValueError('git binary not found on PATH');
+  }
 }
 
 export const startScripts = ({ NIGHTDOKK_START_SCRIPTS: scripts }: Environment): FileIds | null =>

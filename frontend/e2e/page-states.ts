@@ -57,7 +57,7 @@ export const pageStates: PageState[] = [
   { name: 'Home, a report to approve', route: 'home/report/run-075' },
   { name: 'Home, the questions of a manager', route: 'home/questions/run-reliability' },
   { name: 'Home, a design with questions', route: 'home/design/design-34' },
-  { name: 'Home, a design to read', route: 'home/design/design-38' },
+  { name: 'Home, a design to read', route: 'home/design/design-28' },
   { name: 'Home, the work of the project lead', route: 'home', open: press('Nightdokk lead, 2 queued, 1 failed') },
   { name: 'Designs', route: 'designs' },
   { name: 'Designs, new idea', route: 'designs', open: press('New idea'), modal: true },
@@ -323,6 +323,18 @@ export const pageStates: PageState[] = [
   { name: 'Manager setup, permanent manager', route: 'manager-setup/Prevention' },
   { name: 'Manager with regular work, plan', route: 'managers/documentation/plan' },
   { name: 'Manager plan', route: 'managers/run-reliability/plan' },
+  { name: 'Lead setup', route: 'lead-setup/nightdokk' },
+  { name: 'Lead setup, adding a helper agent', route: 'lead-setup/nightdokk', open: press('Add helper agent') },
+  {
+    name: 'Lead setup, change of company',
+    route: 'lead-setup/nightdokk',
+    open: async (page: Page) => {
+      await page.getByRole('combobox', { name: 'Project lead model' }).click();
+      await page.getByRole('option', { name: /^GPT Sol/ }).click();
+    },
+    modal: true,
+  },
+  { name: 'Lead setup, unknown project', route: 'lead-setup/unknown' },
   { name: 'Projects', route: 'projects' },
   { name: 'Project docs', route: 'docs' },
   { name: 'Project docs, a branch', route: 'docs/grand-capital/fix%2Fstatement-rounding' },

@@ -1,0 +1,15 @@
+{
+  "about": "The agent asks, and you answer with a file. A file with a bad name is refused.",
+  "steps": [
+    {"call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run"},
+    {"container": 1, "says": ["id", "wait"], "exits": 0},
+    {"pass_seconds": 10},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"call": "GET /api/sessions/{run.session_ids.0}", "save_as": "asked"},
+    {"call": "POST /api/sessions/{asked.id}/reply", "form": {"question": "{asked.question_id}", "text": "This one"}, "files": [{"name": "../notes.txt", "type": "text/plain", "content": "no"}]},
+    {"call": "POST /api/sessions/{asked.id}/reply", "form": {"question": "{asked.question_id}", "text": "This one"}, "files": [{"name": "notes.txt", "type": "text/plain", "content": "Grüße\n"}]},
+    {"call": "GET /api/sessions/{asked.id}/artifacts", "save_as": "files"},
+    {"call": "GET /api/sessions/{asked.id}/artifacts/{files.0.id}/content"},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"}
+  ]
+}

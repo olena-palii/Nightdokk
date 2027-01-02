@@ -1,0 +1,17 @@
+{
+  "about": "A run never falls back to the folder of the owner when the project leaves GitHub.",
+  "steps": [
+    {"origin": "GitHub"},
+    {"call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run"},
+    {"pass_seconds": 10},
+    {"origin": "elsewhere"},
+    {"pass_seconds": 1200},
+    {"call": "GET /api/queue"},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"origin": "GitHub"},
+    {"pass_seconds": 70},
+    {"container": 1, "commits": "feat: one", "says": ["id", "done"], "exits": 0},
+    {"pass_seconds": 20},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"}
+  ]
+}

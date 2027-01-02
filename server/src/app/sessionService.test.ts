@@ -611,11 +611,18 @@ it('an action that fails again and again is named once in the log until it works
   world.service.archive(world.session.id);
   await world.runJobs();
   expect(failures()).toHaveLength(2);
-  world.starts.stop(0);
-  world.waitingActions.carryOutWaiting();
+});
+
+it.each(['cancel', 'archive'] as const)('the stop of Nightdokk waits until an accepted %s has ended the agent', async (action) => {
+  const world = aNewSession();
+  await world.start();
+  const { podman } = world.world;
+  expect(podman.running(world.session.id)).not.toEqual([]);
+  world.starts.stop(60_000);
+  world.service[action](world.session.id);
+  const ended = world.starts.allStartsEnded().then((areEnded) => [areEnded, podman.running(world.session.id)]);
   await world.runJobs();
-  expect(failures()).toHaveLength(2);
-  expect(log.info).toHaveBeenCalledWith(`The action of session ${world.session.id} waits for the next start`);
+  expect(await ended).toEqual([true, []]);
 });
 
 it('a stop is acknowledged once, and an outdated number is refused', async () => {
