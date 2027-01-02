@@ -56,7 +56,7 @@ beforeEach(() => {
   tried = [];
   down = null;
   browserAhead = 0;
-  window.location.hash = '#/agents';
+  window.location.hash = '#/runs';
   vi.stubGlobal('fetch', (url: string) => {
     if (url === down) return Promise.reject(new TypeError('Failed to fetch'));
     if (url === '/api/nodes') return reply(nodes);

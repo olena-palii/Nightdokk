@@ -11,7 +11,7 @@ const openDialog = () =>
 const type = (value: string) => fireEvent.change(screen.getByRole('textbox', { name: 'Task' }), { target: { value } });
 const press = () =>
   act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Start orchestrator' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start run' }));
     await Promise.resolve();
   });
 const keys = () => start.mock.calls.map(([, , key]) => key);

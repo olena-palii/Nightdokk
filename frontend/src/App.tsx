@@ -193,7 +193,7 @@ const NO_ADDRESS = /^#?\/?$/;
 const REMOVED_ADDRESS = /^#\/inbox(\/|\?|$)/;
 
 function pageAt(hash: string) {
-  if (NO_ADDRESS.test(hash) || REMOVED_ADDRESS.test(hash) || /^#\/agents(\/|\?|$)/.test(hash)) return 'agents';
+  if (NO_ADDRESS.test(hash) || REMOVED_ADDRESS.test(hash) || /^#\/(runs|agents)(\/|\?|$)/.test(hash)) return 'agents';
   if (sessionAt(hash)) return 'session';
   const { page } = parseRoute(hash.split('?')[0] ?? '');
   return page === 'settings' || page === 'run' || page === 'sessions' ? page : 'unknown';
@@ -278,7 +278,7 @@ function navGroups(page: ReturnType<typeof pageAt>, counts: RunCounts | null): W
   const agents = {
     id: 'agents',
     page: 'agents',
-    label: 'Agents',
+    label: 'Runs',
     active: page === 'agents' || page === 'run',
     count: counts === null ? undefined : counts.requests + counts.ready,
     tone: 'attention',

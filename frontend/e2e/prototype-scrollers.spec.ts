@@ -2,14 +2,14 @@ import { expect, test } from '@playwright/test';
 import { laptop, phone } from './screens';
 
 const PAGES = [
-  '#/agents/requests',
-  '#/agents/orchestrators/run-110/chat',
-  '#/agents/orchestrators/run-110/overview',
-  '#/agents/orchestrators/run-103/report',
-  '#/agents/orchestrators/run-105/stream',
-  '#/agents/orchestrators/run-105/changes',
-  '#/agents/orchestrators/run-105/effort',
-  '#/agents/orchestrators/run-105/issues',
+  '#/runs/requests',
+  '#/runs/orchestrators/run-110/chat',
+  '#/runs/orchestrators/run-110/overview',
+  '#/runs/orchestrators/run-103/report',
+  '#/runs/orchestrators/run-105/stream',
+  '#/runs/orchestrators/run-105/changes',
+  '#/runs/orchestrators/run-105/effort',
+  '#/runs/orchestrators/run-105/issues',
   '#/sessions/active',
   '#/run/run-104/chat',
   '#/projects',

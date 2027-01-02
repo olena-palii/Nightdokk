@@ -4,5 +4,5 @@ import { useFollowLatest } from '@/ui';
 
 export function RunQuestion(chat: Pick<AnswerChatProps, 'title' | 'onAnswer'> & { question: OpenQuestion }) {
   const follow = useFollowLatest(chat.question.id);
-  return <AnswerChat {...chat} follow={follow} />;
+  return <AnswerChat {...chat} author="Run agent" follow={follow} />;
 }

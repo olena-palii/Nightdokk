@@ -56,7 +56,7 @@ async function open(runs: Runs) {
 describe('the runs on the Agents page', () => {
   it('starts on Requests when a run waits for you, and shows its question', async () => {
     await open([working, asking, finished]);
-    expect(window.location.hash).toBe('#/agents/requests');
+    expect(window.location.hash).toBe('#/runs/requests');
     expect(titles()).toEqual(['Fix the login']);
     expect(screen.getByRole('row', { name: /Fix the login/ })).toHaveTextContent('Answer · Which file?');
     expect(screen.getByRole('button', { name: '1 requests' })).toBeInTheDocument();
@@ -64,12 +64,12 @@ describe('the runs on the Agents page', () => {
 
   it('starts on Running when nothing waits for you', async () => {
     await open([working, finished]);
-    expect(window.location.hash).toBe('#/agents/orchestrators');
+    expect(window.location.hash).toBe('#/runs/orchestrators');
     expect(titles()).toEqual(['Speed up the page']);
   });
 
   it('keeps the tab of an address that names one', async () => {
-    window.location.hash = '#/agents/done';
+    window.location.hash = '#/runs/done';
     await open([working, asking, finished]);
     expect(titles()).toEqual(['Show the version']);
   });
@@ -87,7 +87,7 @@ describe('the runs on the Agents page', () => {
     await open([working, asking, finished]);
     fireEvent.change(screen.getByRole('searchbox', { name: 'Filter runs' }), { target: { value: 'nothing like it' } });
     expect(screen.getByText('No matching requests.')).toBeInTheDocument();
-    const tabs = within(screen.getByRole('tablist', { name: 'Agents view sections' })).getAllByRole('tab');
+    const tabs = within(screen.getByRole('tablist', { name: 'Runs view sections' })).getAllByRole('tab');
     expect(tabs.map((tab) => tab.textContent)).toEqual(['Requests1', 'Ready for reviewReady0', 'Running1', 'Done1']);
   });
 
@@ -117,7 +117,7 @@ describe('the runs on the Agents page', () => {
     await open([finished]);
     fireEvent.click(screen.getByRole('button', { name: 'Create new' }));
     const box = screen.getByRole('textbox', { name: 'Task' });
-    const submit = () => screen.getByRole('button', { name: 'Start orchestrator' });
+    const submit = () => screen.getByRole('button', { name: 'Start run' });
     expect(submit()).toBeDisabled();
     fireEvent.change(box, { target: { value: task } });
     fireEvent.click(submit());
@@ -131,7 +131,7 @@ describe('the runs on the Agents page', () => {
     await act(() => vi.advanceTimersByTimeAsync(0));
     expect(start).toHaveBeenLastCalledWith(task, [], expect.any(String));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(window.location.hash).toBe('#/agents/orchestrators/44444444-dddd/chat');
+    expect(window.location.hash).toBe('#/runs/orchestrators/44444444-dddd/chat');
     expect(screen.getByRole('heading', { level: 2, name: 'Sort the projects' })).toBeInTheDocument();
   });
 
@@ -152,11 +152,11 @@ describe('the runs on the Agents page', () => {
     const box = () => screen.getByRole('textbox', { name: 'Task' });
     openDialog();
     fireEvent.change(box(), { target: { value: 'Sort the projects' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Start orchestrator' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start run' }));
     fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
     if (again) {
       openDialog();
-      expect(screen.getByRole('button', { name: 'Start orchestrator' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Start run' })).toBeDisabled();
       fireEvent.change(box(), { target: { value: 'Something else' } });
     }
     vi.mocked(api.runs).mockResolvedValue([started, finished]);
@@ -180,7 +180,7 @@ describe('the runs on the Agents page', () => {
     await open([finished]);
     fireEvent.click(screen.getByRole('button', { name: 'Create new' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Task' }), { target: { value: 'Sort the projects' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Start orchestrator' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start run' }));
     fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
     fail();
     await act(() => vi.advanceTimersByTimeAsync(0));

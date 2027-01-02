@@ -28,9 +28,11 @@ function AnswerBox({ title, answer }: { title: string; answer: Answer }) {
   );
 }
 
-function AskedQuestion({ title, question, answer }: { title: string; question: OpenQuestion; answer: Answer }) {
+type AskedProps = { author: string; title: string; question: OpenQuestion; answer: Answer };
+
+function AskedQuestion({ author, title, question, answer }: AskedProps) {
   return (
-    <Message author="Agent" meta="Needs your answer">
+    <Message author={author} meta="Needs your answer">
       <QuestionPrompt
         question={question.prompt}
         targetId={title}
@@ -46,6 +48,7 @@ function AskedQuestion({ title, question, answer }: { title: string; question: O
 }
 
 export interface AnswerChatProps {
+  author: string;
   title: string;
   question: OpenQuestion | null;
   onAnswer: (question: OpenQuestion, text: string) => Promise<void>;
@@ -54,7 +57,7 @@ export interface AnswerChatProps {
   children?: ReactNode;
 }
 
-export function AnswerChat({ title, question, onAnswer, follow, note, children }: AnswerChatProps) {
+export function AnswerChat({ author, title, question, onAnswer, follow, note, children }: AnswerChatProps) {
   const answer = useAnswer(question, onAnswer);
   return (
     <section aria-label="Session chat" className="run-chat @container flex min-h-0 flex-1 flex-col gap-3">
@@ -63,7 +66,7 @@ export function AnswerChat({ title, question, onAnswer, follow, note, children }
           {title}
         </Message>
         {children}
-        {question && <AskedQuestion title={title} question={question} answer={answer} />}
+        {question && <AskedQuestion author={author} title={title} question={question} answer={answer} />}
       </ChatScroll>
       <div className="shrink-0" data-chat-footer>
         {question ? <AnswerBox title={title} answer={answer} /> : <p className="border-t border-divider pt-3 text-style-caption">{note}</p>}

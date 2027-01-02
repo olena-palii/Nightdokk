@@ -8,6 +8,10 @@ class NoSuchArtifactError(Exception):
     pass
 
 
+class NoSuchContainerError(Exception):
+    pass
+
+
 class NotReadyError(Exception):
     pass
 
@@ -18,6 +22,7 @@ _KINDS: tuple[tuple[type[Exception], ErrorKind], ...] = (
     (NodeTimeoutError, "node_timeout"),
     (NodeUnavailableError, "node_unavailable"),
     (NoSuchArtifactError, "no_such_artifact"),
+    (NoSuchContainerError, "no_such_container"),
     (BranchMovedError, "branch_moved"),
     (VcsError, "vcs"),
     (RemoteError, "remote"),

@@ -1,6 +1,6 @@
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from pydantic import TypeAdapter
@@ -64,6 +64,10 @@ def _whole_number(name: str, raw: str) -> int:
 
 def logs_requests_from_env(environment: Mapping[str, str]) -> bool:
     return environment.get("NIGHTDOKK_REQUEST_LOG") != "off"
+
+
+def podman_limits(min_free_bytes: int) -> PodmanLimits:
+    return replace(load_podman_limits_from_env(os.environ), min_free_bytes=min_free_bytes)
 
 
 def load_podman_limits_from_env(environment: Mapping[str, str]) -> PodmanLimits:

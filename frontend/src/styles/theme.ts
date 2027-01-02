@@ -134,7 +134,7 @@ export interface TypographySpecimen {
 /** @galleryOnly */
 export const TYPOGRAPHY_SPECIMENS: TypographySpecimen[] = [
   { name: 'Title', className: 'text-style-title', sample: 'Nightdokk Control Plane' },
-  { name: 'Heading', className: 'text-style-heading', sample: 'Active Orchestrators' },
+  { name: 'Heading', className: 'text-style-heading', sample: 'Active Runs' },
   { name: 'Subheading', className: 'text-style-subheading', sample: 'Waiting for your reply' },
   { name: 'Body', className: 'text-style-body', sample: 'Each session runs in an isolated Podman container with its own git worktree.' },
   { name: 'Label', className: 'text-style-label', sample: 'Provider quota (5h / 7d)' },

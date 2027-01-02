@@ -99,7 +99,7 @@ export function ProfileChooser() {
   return (
     <div className="space-y-3">
       <div className="space-y-1">
-        <h2 className="text-style-heading">Orchestrator profile</h2>
+        <h2 className="text-style-heading">Run profile</h2>
         <p className="text-style-caption">
           Everything below belongs to the profile you choose here. New runs start with the default one. A deprecated one is not offered for
           them.
@@ -107,7 +107,7 @@ export function ProfileChooser() {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Select
-          aria-label="Orchestrator profile"
+          aria-label="Run profile"
           className="w-80 max-w-full"
           value={profiles.current.name}
           options={allProfileOptions(profiles)}

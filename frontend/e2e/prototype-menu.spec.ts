@@ -15,7 +15,7 @@ const names = (page: Page) => menu(page).getByText('Notes', { exact: true });
 for (const screen of [monitor, laptop, tabletLandscape]) {
   test(`the menu collapses to icons and stays so after a reload at ${String(screen.width)}px`, async ({ page }) => {
     await page.setViewportSize(screen);
-    await page.goto('/prototype.html#/agents/orchestrators');
+    await page.goto('/prototype.html#/runs/orchestrators');
     await expect(names(page)).toBeVisible();
     await expectOneColumn(page);
 
@@ -35,7 +35,7 @@ for (const screen of [monitor, laptop, tabletLandscape]) {
 for (const screen of [tabletPortrait, phone]) {
   test(`there is no button for the menu at ${String(screen.width)}px`, async ({ page }) => {
     await page.setViewportSize(screen);
-    await page.goto('/prototype.html#/agents/orchestrators');
+    await page.goto('/prototype.html#/runs/orchestrators');
     await expect(page.locator('main:visible')).toBeVisible();
     await expect(toggle(page)).toBeHidden();
   });

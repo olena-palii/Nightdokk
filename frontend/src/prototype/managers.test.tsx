@@ -247,7 +247,7 @@ describe('managers', () => {
 
   it('opens the default profile of orchestrators, whichever one was open there, and leads back', async () => {
     open('#/stages');
-    const shown = () => screen.getByRole('combobox', { name: 'Orchestrator profile' });
+    const shown = () => screen.getByRole('combobox', { name: 'Run profile' });
     chooseValue(shown(), 'Low cost');
     fireEvent.click(screen.getByRole('tab', { name: 'Managers' }));
     fireEvent.click(screen.getByRole('link', { name: 'Standard' }));

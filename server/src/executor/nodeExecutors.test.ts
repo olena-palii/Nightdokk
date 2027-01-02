@@ -9,7 +9,7 @@ const [FIRST, SECOND] = [idOf(1), idOf(2)];
 const WITHOUT_END = { lines: ['still here'], repeat: 1_000_000_000 };
 
 it('asks the executor of the node, and says when the node has none', async () => {
-  const executors = new NodeExecutors();
+  const executors = new NodeExecutors(() => true);
   const first = await startedNode(FIRST, executors);
   const second = await startedNode(SECOND, executors);
   await executors.of(SECOND).files.createFolders(idOf(9));
@@ -19,7 +19,7 @@ it('asks the executor of the node, and says when the node has none', async () =>
 });
 
 it('ends only the requests of the executor that ended, and goes on with the next one', async () => {
-  const executors = new NodeExecutors();
+  const executors = new NodeExecutors(() => true);
   const first = await startedNode(FIRST, executors);
   const second = await startedNode(SECOND, executors);
   const stop = new AbortController();

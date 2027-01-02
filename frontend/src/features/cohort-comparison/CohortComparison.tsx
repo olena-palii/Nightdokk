@@ -62,7 +62,7 @@ export function CohortComparison({ runs, skillInvocations, filterA, filterB, onC
     <Panel padding="md" className="space-y-4">
       <div>
         <h2 className="text-style-heading">Which of two groups of runs does better?</h2>
-        <p className="text-style-caption">Compare providers, models, orchestrators vs jobs, or custom filtered sets of runs.</p>
+        <p className="text-style-caption">Compare providers, models, runs vs jobs, or custom filtered sets of runs.</p>
       </div>
 
       <div className="grid gap-3 lg:grid-cols-2">

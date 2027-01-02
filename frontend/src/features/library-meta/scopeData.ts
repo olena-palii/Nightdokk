@@ -23,7 +23,7 @@ export const SCOPE_OPTIONS: readonly ScopeOption[] = [
   },
   { value: 'manager:every', label: 'Manager', kind: 'manager', description: 'Used by managers in all their work' },
   { value: 'manager:boards', label: 'Manager · Boards', kind: 'manager', description: 'Used by managers on the Boards page' },
-  { value: 'session', label: 'Session', kind: 'session', description: 'Standalone session jobs outside orchestrators' },
+  { value: 'session', label: 'Session', kind: 'session', description: 'Standalone session jobs outside runs' },
   { value: 'general', label: 'General · Project-wide', kind: 'general', description: 'Available in any stage, manager, or chat' },
 ];
 

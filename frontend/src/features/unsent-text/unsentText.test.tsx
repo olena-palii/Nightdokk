@@ -10,7 +10,7 @@ const openDialog = () =>
   render(provideOrchestratorRuns(store)(<StartRunDialog open onStarted={() => undefined} onClose={() => undefined} />));
 const field = () => screen.getByRole('textbox', { name: 'Task' });
 const type = (value: string) => fireEvent.change(field(), { target: { value } });
-const press = () => fireEvent.click(screen.getByRole('button', { name: 'Start orchestrator' }));
+const press = () => fireEvent.click(screen.getByRole('button', { name: 'Start run' }));
 
 function pendingStart() {
   let done: (id: string) => void = () => undefined;

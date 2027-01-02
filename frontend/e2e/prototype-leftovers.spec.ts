@@ -109,7 +109,7 @@ function managerProblems(element: Element) {
   return out;
 }
 
-for (const hash of ['#/agents/orchestrators', '#/notes', '#/boards/brd-1', '#/experiments']) {
+for (const hash of ['#/runs/orchestrators', '#/notes', '#/boards/brd-1', '#/experiments']) {
   for (const { name, width, height, stored } of [
     { name: 'its smallest size', ...laptop, stored: { width: 1, height: 1 } },
     { name: 'a phone', ...phone, stored: undefined },
@@ -124,7 +124,7 @@ for (const hash of ['#/agents/orchestrators', '#/notes', '#/boards/brd-1', '#/ex
 
 test('dragging the manager header selects no text', async ({ page }) => {
   await page.setViewportSize(laptop);
-  const win = await openManager(page, '#/agents/orchestrators');
+  const win = await openManager(page, '#/runs/orchestrators');
   const box = await win.boundingBox();
   if (!box) throw new Error('Missing window');
   await page.mouse.move(box.x + box.width / 2, box.y + 30);
@@ -205,10 +205,10 @@ const TOUCH: { name: string; hash: string; prepare?: (page: Page) => Promise<unk
     hash: '#/issues/tags',
     controls: (page) => [page.getByRole('button', { name: /issue tags|^Uncovered/ })],
   },
-  { name: 'run tabs', hash: '#/agents/orchestrators', controls: (page) => [page.getByRole('tab')] },
+  { name: 'run tabs', hash: '#/runs/orchestrators', controls: (page) => [page.getByRole('tab')] },
   {
     name: 'new run dialog',
-    hash: '#/agents/orchestrators',
+    hash: '#/runs/orchestrators',
     prepare: (page) => page.getByRole('button', { name: 'Create new' }).click(),
     controls: (page) => {
       const dialog = page.getByRole('dialog');
@@ -226,7 +226,7 @@ const TOUCH: { name: string; hash: string; prepare?: (page: Page) => Promise<unk
   },
   {
     name: 'manager',
-    hash: '#/agents/orchestrators',
+    hash: '#/runs/orchestrators',
     prepare: (page) => page.getByRole('button', { name: /^Open .*Manager/ }).click(),
     controls: (page) => {
       const win = page.getByRole('dialog', { name: /Manager$/ });
@@ -258,11 +258,11 @@ test.describe('on a touch screen', () => {
 
   for (const hash of [
     '#/notes',
-    '#/agents/requests',
-    '#/agents/ready',
+    '#/runs/requests',
+    '#/runs/ready',
     '#/sessions/active',
-    '#/agents/done',
-    '#/agents/orchestrators/run-110/overview',
+    '#/runs/done',
+    '#/runs/orchestrators/run-110/overview',
     '#/boards',
     '#/statistics/overview',
     '#/statistics/profiles',

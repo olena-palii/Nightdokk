@@ -13,7 +13,7 @@ export interface AgentsHeaderProps {
 export function AgentsHeader({ onOpenSetup, onCreate, runOpen, query, onQuery }: AgentsHeaderProps) {
   return (
     <PageHeader
-      title="Agents"
+      title="Runs"
       actionsClassName={runOpen ? 'max-sm:hidden flex-nowrap' : 'min-[400px]:flex-nowrap'}
       actions={
         <>

@@ -4,7 +4,7 @@ import { runModelIds, runModels, type ProviderId, type RunLimits, type RunModelI
 import { ProfileSummary } from '@/features/blind-test-profiles/ProfilePicker';
 import { workSettings } from '@/features/orchestrator-profiles/profiles';
 
-import { Button, Chip, DialogActions, Input, NumberField, Select, type SelectOption } from '@/ui';
+import { Button, DialogActions, Input, NumberField, Select, type SelectOption } from '@/ui';
 import { providerNames } from './providerNames';
 import { TaskField } from './TaskField';
 import type { NewRunInput } from './newRunTypes';
@@ -12,8 +12,6 @@ import { offeredOptions } from '@/features/orchestrator-profiles/profileOptions'
 import { useProfilesStore } from '@/store/profiles';
 import { useProjectsStore } from '@/store/projects';
 import { useLimitsStore } from '@/store/limits';
-
-type Mode = 'job' | 'orchestrator';
 
 const providers = [...new Set(runModelIds.map((id) => runModels[id].provider))];
 const providerOptions: SelectOption<ProviderId>[] = providers.map((value) => ({ value, label: providerNames[value] }));
@@ -28,24 +26,7 @@ function Field({ label, children, className }: { label: string; children: ReactN
   );
 }
 
-function ModeChips({ only, mode, onChange }: { only: 'job' | undefined; mode: Mode; onChange: (mode: Mode) => void }) {
-  if (only) return null;
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="text-style-caption text-text-muted">Start</span>
-      <Chip selected={mode === 'orchestrator'} onClick={() => onChange('orchestrator')}>
-        Orchestrator
-      </Chip>
-      <Chip selected={mode === 'job'} onClick={() => onChange('job')}>
-        Agent
-      </Chip>
-    </div>
-  );
-}
-
-function useMode(only: 'job' | undefined) {
-  return useState<Mode>(only ?? 'orchestrator');
-}
+const modeOf = (only: 'job' | undefined) => only ?? 'orchestrator';
 
 function AgentChoice({
   model,
@@ -145,7 +126,7 @@ function useFormSources() {
 
 export function NewRunForm({ only, onCreate, onCancel }: { only?: 'job'; onCreate: (input: NewRunInput) => void; onCancel: () => void }) {
   const { profiles, projects, selectedProjectIds, runLimits } = useFormSources();
-  const [mode, setMode] = useMode(only);
+  const mode = modeOf(only);
   const [prompt, setPrompt] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [projectId, setProjectId] = useState(selectedProjectIds[0] ?? projects[0]?.id ?? '');
@@ -171,8 +152,6 @@ export function NewRunForm({ only, onCreate, onCancel }: { only?: 'job'; onCreat
         event.preventDefault();
         submit();
       }}>
-      <ModeChips only={only} mode={mode} onChange={setMode} />
-
       <TaskField
         placeholder="Describe the task. Drop or attach images and files."
         value={prompt}
@@ -223,7 +202,7 @@ export function NewRunForm({ only, onCreate, onCancel }: { only?: 'job'; onCreat
           Cancel
         </Button>
         <Button type="submit" variant="primary" disabled={!canSubmit}>
-          {mode === 'job' ? 'Start agent' : 'Start orchestrator'}
+          {mode === 'job' ? 'Start agent' : 'Start run'}
         </Button>
       </DialogActions>
     </form>

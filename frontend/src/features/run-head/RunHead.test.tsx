@@ -36,7 +36,7 @@ describe('the run head', () => {
   );
 
   it('speaks for the new state after you pause and cancel the run', () => {
-    window.location.hash = '#/agents/orchestrators/run-114/chat';
+    window.location.hash = '#/runs/orchestrators/run-114/chat';
     render(<PrototypeApp />);
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
