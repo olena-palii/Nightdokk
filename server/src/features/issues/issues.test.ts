@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { later } from '../../core/time.ts';
 import { featureApi } from '../../test/featureApi.ts';
 import { ID, idOf, NOW } from '../../test/samples.ts';
+import { sql } from '../../database/sql.ts';
 import { storedRuns } from '../../test/storedRuns.ts';
 import { issueRoutes } from './feature.ts';
 import type { Issue } from './models.ts';
@@ -15,7 +16,9 @@ const ISSUE = { title: 'Login fails', priority: 'P1', tags: ['auth', ' auth ', '
 
 function world() {
   const clock = { time: NOW, now: () => clock.time };
-  const ask = featureApi(issueRoutes(new IssueService(new SqliteIssueRepository(storedRuns(2, 3).database), clock)));
+  const { database } = storedRuns(2, 3);
+  const repository = new SqliteIssueRepository(database);
+  const ask = featureApi(issueRoutes(new IssueService(repository, clock)));
   const add = async (body: object = ISSUE): Promise<Issue> => {
     const added = await ask('POST', ISSUES, body);
     expect(added.status).toBe(201);
@@ -23,7 +26,7 @@ function world() {
   };
   const list = async (): Promise<unknown> => (await ask('GET', ISSUES)).body;
   const decide = (issue: Issue, decision: object) => ask('PUT', `/api/issues/${issue.id}/decision`, decision);
-  return { ask, add, list, decide, clock };
+  return { ask, add, list, decide, clock, database, repository };
 }
 
 it('an issue added by the user is listed with its source and no decision', async () => {
@@ -97,6 +100,16 @@ it('deciding again replaces the whole decision', async () => {
   await decide(issue, { kind: 'deferred', reason: 'Later', useful: true });
   const again = await decide(issue, { kind: 'fix_now', reason: 'Now' });
   expect(again.body).toEqual({ ...issue, decision: { kind: 'fix_now', reason: 'Now', useful: null } });
+});
+
+it('a change that fails in the middle leaves nothing behind', async () => {
+  const { add, list, database, repository } = world();
+  const issue = await add();
+  expect(() => repository.add({ ...issue, id: idOf(50), tags: ['same', 'same'], decision: null })).toThrow('UNIQUE');
+  expect(await list()).toEqual([issue]);
+  database.run(sql`UPDATE issues SET created_at = 'damaged'`);
+  expect(() => repository.setDecision(issue.id, { kind: 'fix_now', reason: 'Now', useful: null })).toThrow('created_at');
+  expect(database.get(sql`SELECT decision FROM issues`)).toEqual({ decision: null });
 });
 
 it.each([

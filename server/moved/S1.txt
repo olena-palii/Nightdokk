@@ -53,9 +53,8 @@ backend/src/nightdokk/features/settings/service.py | 2afce9137c5c | moved to ser
   SettingsService.change_theme | replaced by settingsRoutes in server/src/features/settings/feature.ts
 backend/src/nightdokk/features/settings/sqlite.py | 2a5d22c9acb3 | moved to server/src/features/settings/repository.ts
 backend/tests/properties/test_features_issues_models.py | 245069689a3d | moved to server/src/features/issues/models.property.test.ts
-backend/tests/test_analytics.py | bacf7aedc1f4 | moved to server/src/features/analytics/analytics.test.ts
+backend/tests/test_analytics.py | bacf7aedc1f4 | parts moved to server/src/features/analytics/analytics.test.ts
   test_tag_analytics | replaced by the test "compares the sessions of each tag" in server/src/features/analytics/analytics.test.ts
-  test_the_control_plane_serves_tag_analytics | replaced by the test "a new database has no tags" in server/src/features/analytics/analytics.test.ts
 backend/tests/test_issues_api.py | af64f9dfc6af | moved to server/src/features/issues/issues.test.ts
   test_a_decision_with_its_reason_and_usefulness_is_kept | replaced by the test "a decision with its reason and usefulness is kept, for this issue only" in server/src/features/issues/issues.test.ts
   test_every_decision_of_the_fixed_list_is_accepted | replaced by the test "the decision %s is accepted" in server/src/features/issues/issues.test.ts

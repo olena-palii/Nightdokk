@@ -43,9 +43,12 @@ export class SqliteIssueRepository {
   }
 
   setDecision(issueId: string, { kind, reason, useful }: Decision): Issue | null {
-    this.#database.run(sql`UPDATE issues SET ${assigned({ decision: kind, decision_reason: reason, useful })} WHERE id = ${issueId}`);
-    const row = this.#database.get(sql`SELECT ${ISSUE_COLUMNS} FROM issues WHERE id = ${issueId}`);
-    return row === undefined ? null : this.#issue(row);
+    const fields = { decision: kind, decision_reason: reason, useful };
+    return this.#database.transaction(() => {
+      this.#database.run(sql`UPDATE issues SET ${assigned(fields)} WHERE id = ${issueId}`);
+      const row = this.#database.get(sql`SELECT ${ISSUE_COLUMNS} FROM issues WHERE id = ${issueId}`);
+      return row === undefined ? null : this.#issue(row);
+    });
   }
 
   #issue({ decision, decision_reason: reason, useful, ...fields }: Readonly<Record<string, unknown>>): Issue {

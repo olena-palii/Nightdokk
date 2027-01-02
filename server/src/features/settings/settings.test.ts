@@ -110,6 +110,12 @@ it.each(['', 'Shift log', 'signal\n', 'a'.repeat(65), 3, undefined])('the defaul
   expect(await ask('GET', THEME)).toEqual(saved({ default_theme: null }));
 });
 
+it('a saved theme that is not a theme name is not shown', async () => {
+  const { ask, database } = started(temporaryFolder());
+  database.run(sql`UPDATE settings SET default_theme = 'Shift log'`);
+  expect(await ask('GET', THEME)).toEqual({ status: 500, body: 'Internal Server Error' });
+});
+
 it('lost settings fail instead of counting as no theme', () => {
   const { database } = started(temporaryFolder());
   database.run(sql`DELETE FROM settings`);

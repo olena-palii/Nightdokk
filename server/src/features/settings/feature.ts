@@ -3,6 +3,7 @@ import { newRoutes } from '../../api/app.ts';
 import { answer, INVALID_INPUT, jsonBody, named, operation } from '../../api/describe.ts';
 import { httpErrors } from '../../api/errors.ts';
 import { BackupFailedError } from '../../core/errors.ts';
+import { read } from '../../core/model.ts';
 import type { DailyBackups } from '../../database/backups.ts';
 import type { SqliteThemeRepository } from './repository.ts';
 
@@ -53,10 +54,11 @@ export function settingsRoutes({ backups, themes }: SettingsParts): OpenAPIHono 
     await httpErrors([[BackupFailedError, 503]], () => backups.setAutoBackup(auto_backup));
     return c.json(backup(), 200);
   });
-  routes.openapi(themeSettings, (c) => c.json({ default_theme: themes.defaultTheme() }, 200));
+  const theme = () => read(ThemeSettings, { default_theme: themes.defaultTheme() });
+  routes.openapi(themeSettings, (c) => c.json(theme(), 200));
   routes.openapi(changeThemeSettings, (c) => {
     themes.setDefaultTheme(c.req.valid('json').default_theme);
-    return c.json({ default_theme: themes.defaultTheme() }, 200);
+    return c.json(theme(), 200);
   });
   return routes;
 }
