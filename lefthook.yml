@@ -118,6 +118,10 @@ pre-commit:
       glob: "{backend/src/**,backend/uv.lock,frontend/src/api/schema.ts,frontend/package-lock.json,scripts/api-types.mjs,scripts/generated-types.mjs}"
       run: npm run check:api-types
 
+    - name: API of the server
+      glob: "{backend/src/**,backend/uv.lock,server/src/{api,core,features,start}/**,server/package-lock.json,frontend/src/api/schema.ts,scripts/server-api.mjs,scripts/server-api/*,scripts/generated-types.mjs}"
+      run: npm run check:server-api
+
     - name: executor messages
       glob: "{backend/src/**,backend/uv.lock,server/src/executor/messages*,frontend/package-lock.json,scripts/executor-messages.mjs,scripts/generated-types.mjs}"
       run: npm run check:executor-messages

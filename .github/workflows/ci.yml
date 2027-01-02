@@ -76,7 +76,7 @@ jobs:
           all='^(\.github/workflows/ci\.yml|package\.json)$'
           has() { grep -qE "$1" <<<"$files" && echo true || echo false; }
           if [ "$(has "$all")" = true ]; then backend=true; models=true; frontend=true; server=true; else
-            backend=$(has '^(backend/|scripts/.*\.py$|scripts/auth-status\.mjs$)')
+            backend=$(has '^(backend/|server/stories/|scripts/.*\.py$|scripts/auth-status\.mjs$)')
             models=$(has '^backend/(models/|pyproject\.toml$|uv\.lock$|\.python-version$)')
             frontend=$(has '^(frontend/|\.prettierrc$|scripts/ports\.mjs$)')
             server=$(has '^(server/|backend/(src/nightdokk/(executor|core)/|tests/fixtures/executor_messages\.json$|pyproject\.toml$|uv\.lock$|\.python-version$)|scripts/parser-recordings/|\.prettierrc$|frontend/eslint-no-comments\.js$)')
@@ -199,6 +199,15 @@ jobs:
 
       - name: Messages to the executor
         run: npm run check:executor-messages
+
+      # Describes the endpoints of the TypeScript server and compares them with Python's, on every
+      # pull request: a change on either side alone can make them differ.
+      - name: Install the server's dependencies
+        working-directory: server
+        run: npm ci
+
+      - name: API of the TypeScript server
+        run: npm run check:server-api
 
       - name: Recorded results of the parsers
         run: npm run check:recordings

@@ -53,9 +53,11 @@ Internal commands for running the mock UI server, individual services, linters, 
 | `npm run check:roadmap` | Check the roadmap's dependencies and that its waves and diagrams are up to date |
 | `npm run api-types` | Write `frontend/src/api/schema.ts` from the backend; see [API types](#api-types) |
 | `npm run check:api-types` | Fail when `schema.ts` does not match the backend |
+| `npm run check:server-api` | Compare the [endpoints](#endpoints) of the TypeScript server with the Python ones |
 | `npm run executor-messages` | Write the schema and the TypeScript types of the [messages to the executor](#messages-to-the-executor) |
 | `npm run check:executor-messages` | Fail when those two files do not match the Python models, or when a port has no fitting message |
 | `npm run recordings` | Write the [recorded results](#the-move-to-typescript) of the Python parsers |
+| `npm run stories` | Write the results of the [stories for both servers](#stories-for-both-servers) from the Python server |
 | `npm run check:recordings` | Fail when the recorded results no longer match the Python parsers |
 | `npm run schema` | Write `backend/src/nightdokk/adapters/sqlite/schema.sql` from the migrations; see [database schema](#database-schema) |
 
@@ -67,7 +69,7 @@ Internal commands for running the mock UI server, individual services, linters, 
 - **Imports** are relative and name the file, such as `../core/clock.ts`. There is no `@/`. `import()` takes its path in plain quotes, because the checks read only those. Every code file ends in `.ts`, and what Node cannot run directly, such as enums and decorators, fails.
 - **Tests** are next to the code, in `*.test.ts`. On your computer Vitest uses at most 2 workers, in CI all it can.
 - **Unused code:** knip starts from the tests and from the shared types, because nothing else uses the server yet. Other code that no test reaches fails.
-- **A new package:** pick a version at least 7 days old and run `npm --prefix server install <package>@<version>`. `@hono/node-server` and `@fastify/busboy` are installed but not used yet, so remove each from `ignoreDependencies` in `server/knip.json` with its first import.
+- **A new package:** pick a version at least 7 days old and run `npm --prefix server install <package>@<version>`.
 - **Labels:** the first feature adds `server/src/features/{feature}/**` to `features` in `projects-configs/nightdokk.yml`, and `npm run check:projects` fails until then. The first file in `server/src/database/` adds `server/src/database/**` to the area `data`, which no check asks for. A pattern that matches no file yet is refused.
 
 ### Shared types and interfaces
@@ -80,7 +82,7 @@ Internal commands for running the mock UI server, individual services, linters, 
 - **Length of a text:** `textOf(1, 100)` and `countCharacters` count an emoji as one character. `length` and `max` of Zod do not.
 - **Errors** have the words of the Python ones. `NotFoundError` stands for `LookupError` and `InvalidValueError` for `ValueError`, also when data breaks a rule. `ExpectedError` stands for what Python catches as `LookupError`, `ValueError`, `OSError` or `RuntimeError`. `StoppingError`, `StartRefusedError`, `UnsavedFailedStartError` and an error of the database are not among them. The code that talks to the executor turns its `ExecutorError` into these errors, and every kind without a class of its own into `ExecutorFailedError`. Code that uses files of the server, such as `ServerDisk`, `CheckLogs` and the saved log, turns an error of `node:fs` into an `ExpectedError` too. Only the check of the free space fails with `DiskFullError`.
 - **Database calls are synchronous.** A function that decides and writes does both inside `transaction`, without `await`. A `transaction` inside another one joins it. A function that returns a promise does not compile there, and neither does an asynchronous `saveWith` or `endRun`.
-- **Calls to the executor return promises** and go through `executors.of(nodeId)`. Before a node is recovered they fail with `NodeUnavailableError`, but `isAvailable` never fails: it answers `false` then, and also when the executor is gone. Only the recovery gets `ExecutorsForRecovery`, which does not wait for that. Between the last look for a cancel and the sending of `start` there is no `await`, also not in the code behind `executors`. After a call with a signal fails, look at `signal.aborted` first.
+- **Calls to the executor return promises** and go through `executors.of(nodeId)`. Before a node is recovered, calls about its containers, images and free space fail with `NodeUnavailableError`. Git and files only need a connected executor, so a job that has to wait for the recovery before it touches them does that itself. `isAvailable` never fails: it answers `false` before the recovery, and also when the executor is gone. Only the recovery gets `ExecutorsForRecovery`, which does not wait for that. Between the last look for a cancel and the sending of `start` there is no `await`, also not in the code behind `executors`. After a call with a signal fails, look at `signal.aborted` first.
 - **`lookAt`** answers `exists` only for a folder, not for a file.
 - **The stop** has one deadline, the one of the first `stop`, on the clock of `performance.now()`. Each `stop` returns it.
 - **`Place`** of a workspace has the id from `workspaceId(session)`. In a run that is the id of the run, because its sessions share one. `clone` creates the folder.
@@ -90,6 +92,30 @@ Internal commands for running the mock UI server, individual services, linters, 
 - **Background jobs** run until their signal stops them. Use `repeat` for the wait and `guarded` for each look, so that one failure does not end the job.
 
 Differences from Python on purpose are in [`wanted.md`](../server/moved/wanted.md), and mistakes that are carried over in [`python-mistakes.md`](../server/moved/python-mistakes.md).
+
+### Endpoints
+
+The endpoints are in `server/src/api/` and in `feature.ts` of each feature. Copy the example of the kind you need:
+
+| Kind | Example |
+|---|---|
+| An answer without input | [`health.ts`](../server/src/api/health.ts) |
+| A list that the page narrows down | `listRuns` in [`runs.ts`](../server/src/api/runs.ts) |
+| A download | `artifactContent` in [`sessionReading.ts`](../server/src/api/sessionReading.ts), with [`download.ts`](../server/src/api/download.ts) |
+| An action with a JSON body | `acknowledgeStop` in [`sessions.ts`](../server/src/api/sessions.ts) |
+| A live stream | `stream` in `sessions.ts`, with [`liveEvents.ts`](../server/src/api/liveEvents.ts) |
+| An upload | `reply` in `sessions.ts`, with [`forms.ts`](../server/src/api/forms.ts) |
+
+- **Describe** it with `createRoute` and `operation({ name, method, path })`. `name` is the name of the Python function, because the pages' types contain it. Take the input with `c.req.valid`. Add `INVALID_INPUT` to the responses when there is input.
+- **Name** each schema that Python names, with `named('Session', schema)`. [`sessionSchemas.ts`](../server/src/api/sessionSchemas.ts) does this for the types of sessions and events in `core/`, [`runSchemas.ts`](../server/src/api/runSchemas.ts) for runs, and [`answers.ts`](../server/src/api/answers.ts) for the rest. A schema that differs between a request and an answer needs two names, as in Python.
+- **Body:** always use `jsonBody`, which makes it required. Without that, a request without a `Content-Type` skips the check.
+- **Query and form values** arrive as text. Wrap the schema of a number in `numberFromText`. Wrap a yes or no in `yesOrNoFromText`.
+- **A value that may be null** in a query, or as the whole answer, is `orNull(schema)`. `.nullable()` there gives a wrong description. Inside a named schema both work.
+- **Errors:** `httpErrors([[NotFoundError, 404]], () => ...)` gives an error its status, and the first line that fits counts. The pages read `{"detail": ...}`. Any other error is logged and answers 500.
+- **Live stream:** look at the session before its events, or the last event can get lost. End when `stream.aborted` or the server stops. Each event has an id, and the browser sends the last one as `Last-Event-ID` after a lost connection.
+- **Upload:** never give the form's schema to the route, because Hono would then read the whole form into memory. Refer to it with `reference`, and read the form with `withForm`. It writes the files to a temporary folder, stops writing at the limit, and deletes the folder when your function ends.
+- **Who may ask:** [`visitors.ts`](../server/src/api/visitors.ts) has one line for each endpoint. `createApi` fails for an endpoint without a line, so decide there first. All endpoints of Python have theirs. `EVERYONE` checks nothing more: behind the gate for other devices only connected ones get that far, but on this computer a page of another site can send such a request too.
+- **Compare with Python:** add your routes to [`apiSchema.ts`](../server/src/start/apiSchema.ts), delete their lines from [`missing-paths.txt`](../scripts/server-api/missing-paths.txt), and run `npm run check:server-api`. It fails when an endpoint or a limit of a field differs, or when the types for the pages would change. Never add a line to that list, except for a new endpoint of the Python backend.
 
 ### The database
 
@@ -115,6 +141,7 @@ listArtifacts(sessionId: string): Artifact[] {
 - **A transaction** is needed as soon as two statements belong together. An error rolls back the outermost one. Inside one, catch only an error of a single statement for which `isConstraintError` is true. If you catch an error of an inner `transaction`, what it wrote before the error is saved. After an error such as a full disk, SQLite ends the whole transaction, and every later call in it fails.
 - **A repository that offers `transaction`** extends `TransactionalRepository`. One transaction covers all repositories of the same `Database`.
 - **Rows** are checked when they are read, with `read` and the Zod schema of the type. Sessions come from `SESSION_COLUMNS` and `rowToSession`, also in a query of another repository.
+- **Backups** go through `DailyBackups` of `backups.ts`, and so does `compact`, because the two must never run at the same time: compacting would block the server until the copy is done, and fail after 5 seconds. Do not call `compact` or `backupTo` of a repository directly.
 - **Errors:** `isConstraintError` tells a broken `UNIQUE`, `CHECK` or foreign key from other errors, `isForeignKeyError` only a broken foreign key, and `isDatabaseError` an error of SQLite from others. Only `database.ts` imports `node:sqlite`.
 - **Tests** use a real database: `emptyDatabase()` or `storedSession()` of `src/test/storedSession.ts`.
 - **The files.** Never open the database or its lock file with `node:fs` in the server. On macOS and Linux, closing such a file frees the locks that SQLite holds on it in the same process.
@@ -291,16 +318,22 @@ npm run api-types
 
 ## Messages to the executor
 
-The TypeScript server will leave Podman, Git and the files of sessions to a Python process, the executor in `backend/src/nightdokk/executor/`. So far the executor only sends lines back, and nothing starts it except the tests.
+The TypeScript server will leave Podman, Git and the files of sessions to a Python process, the executor in `backend/src/nightdokk/executor/`. So far it answers the messages about Git, the folders of projects and the files of sessions. It refuses the others with `not_supported`, and nothing starts it except the tests.
 
 - **Where they are described.** [`messages.py`](../backend/src/nightdokk/executor/messages.py) has the list of methods. The messages are there, in `git_messages.py` and in `github_messages.py`. After a change, raise `PROTOCOL` in `fields.py`, run `npm run executor-messages` and commit `messages.schema.json` and `messages.ts` in `server/src/executor/`. Never edit those two by hand. `npm run check:executor-messages`, part of `npm run check`, the commit hook and CI's Repository checks job, fails when they are out of date.
 - **Examples.** [`executor_messages.json`](../backend/tests/fixtures/executor_messages.json) has valid and broken messages, with the answer written by hand. The tests of both sides read it. Zod ignores a keyword of JSON Schema that it does not know, so a keyword fails the server's tests until an example breaks it and both sides refuse that example. A rule for a value belongs in a named type in `fields.py`, because a validator never reaches Zod.
 - **Ports.** `npm run check:executor-messages` also compares the ports that stay in Python with the messages. It fails when a method has no message, or when a parameter or an answer no longer matches. [`executor_port_table.py`](../backend/src/repo_checks/executor_port_table.py) says which message belongs to which method, what differs and why, and which ports need no message. Every `Protocol` class in `backend/src/nightdokk/` has to be there.
 - **How they travel.** One JSON object per line, at most 8 MiB, over the standard input and output of the executor. Its first line is `hello`. Each request has an id, and its answer is a result or an error with a kind. Some methods send lines before the result. A long line travels in pieces.
 - **Cancel.** The answer still comes after a cancel, and says what was done.
-- **The end.** When one side ends, the other notices that the connection closed. The executor then ends too. In the server every waiting request fails with "Podman is not responding". The same happens after a message that cannot be read.
+- **The end.** When one side ends, the other notices that the connection closed. The executor then lets its running work finish for 10 seconds (`--finish-seconds`), tells the programs it started to stop, and ends after 10 more seconds at the latest. It never kills them, because a killed Git leaves lock files behind. It holds `executor.lock` in its data folder until then, so a new executor on that folder says `hello` only after the old one has ended. In the server every waiting request fails with "Podman is not responding". The same happens after a message that cannot be read.
 - **Paths.** A message names a session, a check or a project by its id. Only a field whose description says so holds a path, and it belongs to the computer of that executor.
 - **Two folders of a project.** A Git message says `owner` for the folder that you chose, or `copy` for the copy that the executor fetches from GitHub for runs. A message that has only the id of a project says in its name or its description which folder it means.
+
+The code in between:
+
+- **In Python,** `git_answers.py` and `file_answers.py` answer the messages with the adapters that the Python server uses too. `--data` names the folder that holds `sessions/`, `artifacts/`, `uploads/` and `projects/`, and only `folders.py` turns an id into a path in it. A new message needs a line in `handlers` of its file, and the executor does not start if the types there are not those in `messages.py`.
+- **In the server,** `NodeExecutors` in `server/src/executor/` gives the executor of a node, and `ownErrors.ts` turns the kinds of errors into the errors of `core/errors.ts`.
+- **Tests.** The tests of Git in `backend/tests/` take the fixture `vcs`, so each runs twice: with the adapter directly and through the process.
 
 The code that uses these messages has to follow these rules:
 
@@ -308,6 +341,8 @@ The code that uses these messages has to follow these rules:
 - **Secrets and forbidden phrases.** `secrets.find_in_branch` and `git.added_by_branch` read the branch one after the other. Compare the `head` of both answers, and fetch the branch only with that commit as `checked`.
 - **Time limits.** The client waits for an answer without a limit. Each caller needs its own.
 - **A new start.** Nothing starts the executor again after it ends. Until the new one has said `hello`, the server treats it as "Podman is not responding".
+- **Folders of projects.** The executor forgets them when it ends, and answers requests at the same time. So send `project.set_folder` for each project after every start, and wait for the answer before the next request about that project. A project without a folder gives the kind `not_ready`, which the server also treats as "Podman is not responding". The kind has a second meaning only in methods that start with `secrets.`: the search itself is not ready. So those keep their message.
+- **Attachments.** The pieces of `writeAttachment` go to `uploads/` first. The file appears under its name only after the last piece, and never replaces another one. A second upload with the same name fails until the executor starts again, so give each try a new name. `uploads/` and `artifacts/` have to be on one disk that knows hard links. The executor empties `uploads/` when it starts. When the last answer is lost, the whole file can be there without an entry in the database.
 - **Errors.** `errors.py` turns the exception classes of `core/` into kinds of errors. `files.read_artifact` raises `NoSuchArtifactError` when the file, or a folder on the way to it, does not exist. Every other problem with the file stays `failed`. Move those classes together with the Podman and Git code.
 
 The tests in `server/src/executor/` start the real Python process from `backend/.venv`, which `npm run setup` creates.
@@ -642,6 +677,29 @@ An `__init__`, a field and a member of an enum have no entry, because they go wi
 
 The parsers of agent output are checked against recordings in `scripts/parser-recordings/`: what the Python parser makes of each line of the fixtures and of the lines written by hand in `*.lines.json`. The test `recordings.test.ts` feeds the same lines to the TypeScript parser. After a change to a Python parser or to its lines, write the results again with `npm run recordings`. CI fails when they are out of date. The folder is deleted together with the Python parsers.
 
+### Stories for both servers
+
+A story in `server/stories/` is a list of steps: calls of the API, what the pretend agents and Podman do, and time that passes. Both servers play it, and the answers of the API and the requests to Podman and Git must be the same. Python writes them to `results/`. `backend/tests/test_stories.py` fails when Python does something else than recorded, and `server/src/test/stories/stories.test.ts` compares the new server with the same files.
+
+| Step | What happens |
+|---|---|
+| `{ "call": "POST /api/runs", "body": {}, "save_as": "run" }` | A call of the API. Later steps use the saved answer, such as `{run.id}` or `{run.session_ids.0}` |
+| `{ "at_once": [call, call] }` | Calls that overlap. Their answers are sorted by status, because either may win |
+| `{ "container": 1, "commits": "Subject", "says": ["id", "done"], "exits": 0 }` | The first container that was created commits, prints lines and ends. Checks are containers too. What a line means is in `FakeProvider` |
+| `{ "pass_seconds": 60 }` | Time passes in rounds of 10 seconds. In each, every background job runs once |
+| `{ "hold": "start" }`, `{ "let_go": "start" }` | Requests of this kind are sent, but do nothing until they are let go. A restart in between is refused |
+| `{ "next": "start", "gets": "no answer" }` | The next request does its work, but its answer is lost. With `"refused"` it does nothing |
+| `{ "podman": "gone" }`, `{ "podman": "back" }` | Podman does not answer |
+| `{ "restart": true }` | The server is killed and starts again. The containers keep running |
+
+After each step, both wait until nothing more can happen without the next one. No step sleeps. Ids and commits are replaced by their order of appearance, such as `<id 1>`, and times by the seconds since the story began, such as `<time +70s>`. The fields of an answer are sorted by name.
+
+- **Add a story:** write the file, run `npm run stories`, and read its result line by line: it is what the new server will have to do. Put a mistake into Python and see the story fail. If Python gives a random order, change the story: two runs need time between them, for example.
+- **Take one off the waiting list:** `waiting.txt` names the stories that the new server cannot play yet, with the pieces of the plan that each needs. Delete the line, and the test plays the story on the server of `newServer.ts`. A test fails when all pieces of a waiting story are finished. Only the review sees that a story came back, so never put one back.
+- **Differ on purpose:** a story with `differs` and a reason has a second result in `new-server/`, written by hand. The reason also has to be in `server/moved/wanted.md`.
+
+The Python part is deleted together with the Python server. The stories and their results stay.
+
 ## Test speed
 
 Vitest runs many frontend test files in one worker, and those files share the loaded modules and the page. Loading them once per worker instead of once per file is what makes the tests fast.
@@ -687,10 +745,10 @@ Review notes, checks and screenshots go in a comment.
 - A new push cancels the run of the previous one.
 - `Changed files` decides which of the backend, frontend and server jobs the changed files need, and makes sure `main` has the frontend caches. Those jobs wait only for it, and then run at the same time.
 - `Repository checks` runs beside them on every pull request: it checks the title and description, runs `npm run check:repo` and `npm run check:architecture`, and labels the pull request.
-- `Backend Quality & Tests` runs only when `backend/` changed. It also runs the [design models](#design-models) when they, the backend's dependencies, its settings or its Python version changed.
+- `Backend Quality & Tests` runs only when `backend/`, `server/stories/`, a Python script in `scripts/` or `scripts/auth-status.mjs` changed. It also runs the [design models](#design-models) when they, the backend's dependencies, its settings or its Python version changed.
 - `Frontend Quality`, `Build the prototype` and the four parts of the layout tests run only when `frontend/`, `.prettierrc` or `scripts/ports.mjs` changed. The first runs `npm run check:frontend`. The second builds the prototype once, and each part downloads that build and runs its share of the Playwright layout suite, so one push reports failures of the checks and of every part. Playwright splits by the number of tests, not by their time, so the tests of `prototype-states.spec.ts` (project `page-states`, 1 part) run apart from the others (project `behavior`, 3 parts). `Layout tests` then passes only if no part failed and `Changed files` passed; the ruleset requires it, not the parts, so their number can change. They need no backend; full-stack browser tests come back with the first feature moved from the prototype. To run one part locally: `npm --prefix frontend run test:layout -- --project=behavior --shard=1/3`.
 - `Server Quality & Tests` runs only when `server/`, the Python executor, `backend/src/nightdokk/core/`, the example messages, `scripts/parser-recordings/`, the backend's dependencies, settings or Python version, `.prettierrc` or `frontend/eslint-no-comments.js` changed, with Node.js 24 and the Python executor that the tests start. It runs `npm run check:server` and `npm run test:server`.
-- `Repository checks` also runs `npm run check:architecture`, `npm run check:duplicates`, `npm run check:format`, `npm run check:hook`, `npm run check:property-tests`, `npm run check:executor-messages`, `npm run check:recordings` and `npm run check:moved`. It installs `docs/architecture` with npm's download cache and unpacks the frontend jobs' `node_modules`, whose TypeScript compiler the check uses, so every pull request is checked against the import rules and for copied code, also one whose commits skipped the hooks. Last, it runs `npm run check:security`, with the whole history checked out for gitleaks.
+- `Repository checks` also runs `npm run check:architecture`, `npm run check:duplicates`, `npm run check:format`, `npm run check:hook`, `npm run check:property-tests`, `npm run check:executor-messages`, `npm run check:server-api`, `npm run check:recordings` and `npm run check:moved`. It installs `server/` and `docs/architecture` with npm's download cache and unpacks the frontend jobs' `node_modules`, whose TypeScript compiler the check uses, so every pull request is checked against the import rules and for copied code, also one whose commits skipped the hooks. Last, it runs `npm run check:security`, with the whole history checked out for gitleaks.
 - The frontend jobs unpack `frontend/node_modules` (about 50 MB packed), and the layout jobs also the Playwright browsers, from the Actions cache, keyed by the hash of `frontend/package-lock.json`, and install only what no cache holds. A pull request can read the caches of `main`, not of other pull requests, so [`.github/workflows/cache-frontend-dependencies.yml`](../.github/workflows/cache-frontend-dependencies.yml) makes them on `main`. Nobody starts it by hand, on a schedule, or after a merge: when a pull request keeps `main`'s lock file and `main` has no cache for it, such as after a lock change or 7 days unused, `Changed files` starts it, or waits for the run already going, and the frontend jobs then unpack. A pull request that changes the lock file saves its own caches once, for its later pushes.
 - Each run of that workflow deletes the caches of closed and merged pull requests and of other branches, and keeps the 4 newest versions of each frontend cache on `main`. GitHub itself deletes a cache unused for 7 days, and the oldest ones when the repository passes 10 GB.
 - A change to `ci.yml` or the root `package.json` runs every job. A skipped job counts as passed for the required checks.

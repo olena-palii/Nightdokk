@@ -8,6 +8,10 @@ class NoSuchArtifactError(Exception):
     pass
 
 
+class NotReadyError(Exception):
+    pass
+
+
 _START_CHARACTERS = 4 * 1024
 _END_CHARACTERS = 12 * 1024
 _KINDS: tuple[tuple[type[Exception], ErrorKind], ...] = (
@@ -18,6 +22,7 @@ _KINDS: tuple[tuple[type[Exception], ErrorKind], ...] = (
     (VcsError, "vcs"),
     (RemoteError, "remote"),
     (DiskFullError, "disk_full"),
+    (NotReadyError, "not_ready"),
 )
 
 

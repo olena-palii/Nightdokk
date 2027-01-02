@@ -6,9 +6,9 @@ The TypeScript server differs from the Python one in these points, and a review 
 
 - **A whole number written as `1000.0`** is accepted wherever a whole number is expected, such as a token count, a status, the number of turns or a reset time. Python refuses it. No agent prints it, and JavaScript cannot tell it from `1000`.
 - **JSON nested more than about 200 levels deep** is read. Python refuses it, in the stream as `non_json`. No agent prints it.
-- **The names in `modelUsage` of Claude:** a name that is a whole number comes first, and `__proto__` is left out. No model has such a name.
-- **A number with more than about 300 digits** as a `resetsAt`, a status or a number of turns gives a warning with the plain shape of the line, because JavaScript reads it as infinite. Python reads the line, and for a `resetsAt` adds "with an impossible resetsAt".
-- **A reset time in the answer about Claude's limits** is read only as a date with a time and a zone. Python also takes seconds or milliseconds since 1970 in a string, a minus sign as U+2212, and a time that is outside the years 1 to 9999 in UTC. The other way round, a time written in the year 0000 that is in year 1 in UTC is read, and Python refuses it. One time that is not read makes the whole answer count as none, with the other window. We know of no answer of Claude with such a time.
+- **The names in `modelUsage` of Claude:** a name that is a whole number comes first, and `__proto__` is left out. No model has such a name. In the answer about the limits of Codex, a limit named `__proto__` is left out too, where Python checks it and can refuse the whole answer.
+- **A number with more than about 300 digits** as a `resetsAt`, a status or a number of turns gives a warning with the plain shape of the line, because JavaScript reads it as infinite. Python reads the line, and for a `resetsAt` adds "with an impossible resetsAt". As the length of a window in the answer about the limits of Codex, it makes the whole answer count as none. Python leaves out only that window.
+- **A reset time in the answer about the limits of an agent** is read as a date only with a time and a zone. Python also takes seconds or milliseconds since 1970 in a string, a minus sign as U+2212, and a time that is outside the years 1 to 9999 in UTC. The other way round, a time written in the year 0000 that is in year 1 in UTC is read, and Python refuses it. One time that is not read makes the whole answer count as none, with the other window. A plain number is read for Codex only, as in Python: as seconds, or as milliseconds above 20,000,000,000. We know of no answer of an agent with a time that is not read.
 - **Half of a surrogate pair** in JSON is accepted, for Python it is not JSON. `JSON.parse` takes it, and no agent prints it.
 - **A byte order mark before a line** of an agent gives a warning with the real shape of the line instead of `non_json`, because `trim()` removes the mark.
 - **Blank characters:** `trim()` and `\s` keep `\x1c` to `\x1f` and `\x85`, which Python takes as blank, and take a byte order mark as blank, which Python does not. This holds wherever a text is trimmed, split or matched at blanks. `\x1c` to `\x1e` do not end a line in the title of a run. They are rare in any text. The check for forbidden phrases is not covered: it has to find all that Python finds, except beside a letter that is newer than Unicode 15.0, or for an entry with such a letter.
@@ -43,6 +43,8 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **One connection instead of several**, because the server has one thread. Only the check before the start and a backup open their own. After `close` no call that reads or writes works, while Python opens a new connection for work that still runs. So the stop (N1) closes the database last.
 - **After an error that ends the whole transaction**, such as a full disk, every later call in the same transaction fails. Python would save what the code writes after it caught the error. No code does that today.
 - **The lock of the database is an open SQLite transaction** on `<database>.lock` instead of `flock`, which Node does not have. A start waits for it for half a second, because two starts at the same moment could otherwise refuse each other.
+- **Compacting the database waits for a running backup**, and a backup for compacting. Python runs both at once if the owner switches backups on at that moment, and the compacting fails if the backup takes longer than 5 seconds. Here those 5 seconds would block the whole server.
+- **The reason in "The backup folder could not be written"** has the words of Node instead of Python, such as `EEXIST: file already exists`.
 
 ## The executor
 
@@ -50,6 +52,7 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **Times of the processor** are in microseconds instead of nanoseconds, because nanoseconds since the start can pass 2^53.
 - **A failed look at the free space** holds the queue as `disk_unchecked`, whatever the reason was. Python holds it only for an `OSError`, and the message does not say which kind it was.
 - **`create` and `start` are two calls.** A function that decides in between, such as `may_start`, cannot be sent to another process.
+- **A start whose answer is lost** is not sent again. The server looks at the container. If it has started, the server keeps it and the run goes on. If not, it removes the container first and only then creates another one. Python discards the container and the run fails. The story is `lost-answer-to-a-start.json`.
 - **The lines of a log come after an offset.** The executor keeps no position, so a new connection can go on.
 - **The saved log is written before the transaction**, not inside it, because a flush blocks Node for too long.
 - **The saved log is in `data/server/logs/<session>/`**, and the logs of checks are `data/server/check-logs/<run>/<commit>.log`. Both belong to the server. An agent can no longer change its own log.
@@ -57,6 +60,24 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **The disk of the server has its own check for free space.** The check of the node no longer covers it.
 - **Half a line at the end of a saved log is removed** when the log is opened or archived, also one that another container wrote. Order: cut the line, flush the file, then remove the marker.
 - **The folder of the log is flushed** after the marker is renamed and before the line is written, and when the first line creates the log. Without this and the line above, a power cut can damage the log. Both are in [python-mistakes.md](./python-mistakes.md).
+- **A log that has a marker is flushed when it is opened.** A line can be written whole while its flush failed or the server stopped before it. The next reader finds that line and the database moves past it, so without the flush a power cut could lose a saved line.
+- **The folder is flushed after the archive gets its name and before the log is deleted.** Without it, a power cut could leave neither of them.
+- **`archive_stream` always keeps an archive that is there.** Python has a second way that replaces it, which only tests use.
+- **The markers of Python are not read**, neither those with two numbers nor those with four. The logs of the new server start empty, and the marker is JSON now.
+- **The text of an error of the disk** is the one of Node, such as `ENOSPC: no space left on device, write`. Python writes `[Errno 28] No space left on device`. It can appear in the error of a session.
+- **The first line creates the folder and an empty log before the marker**, so that one flush of the folder covers the log and its marker. After a stop before the first line is written, the archive holds an empty log, where Python makes none.
+- **A project whose folder the executor does not know yet** counts as "Podman is not responding". In Python the folder comes with every call, so this cannot happen. Methods that start with `secrets.` keep the message instead, because there the kind also means that the search is not ready.
+- **Removing a workspace that is not there** counts as done, so a repeated request does not fail. Python refuses it. A folder that is no clone of Nightdokk is still refused.
+- **A clone from a worktree** is made only if the executor finds the path in the list of the project's worktrees at that moment. Python looks it up before the start only.
+- **A file is read in pieces.** When the file changes or a new one takes its name during a download, the download has to start again. If it changes during each of five tries to read one piece, the piece fails. Python keeps the old file open and sends the rest of it.
+- **Attachments travel in pieces of 1 MiB** through the folder `uploads/`. A file that was not written to the end never appears under its name. In Python a part of it can stay. So `uploads/` and `artifacts/` have to be on one disk that knows hard links. Python needs neither.
+- **Without its executor, Git and files do not answer either.** They count as "Podman is not responding", although they do not use Podman. In Python they are part of the server.
+- **The path of an artifact** may not be absolute or contain `..`. Python has no such check, but it saves no such path.
+- **An error of Git over 16,384 characters is shortened** to its start and its end, because a message has a limit.
+- **The error "Run workspace is missing"** cannot name the path, because the executor gives no path for a folder that is not there.
+- **A folder that cannot be looked at**, because a folder above it is closed or its name is too long, counts as not there and not readable. Python ends such a request with an internal error when a project is added.
+- **A worktree whose path is not valid UTF-8** is left out of the list, because JSON cannot carry it.
+- **A `SavedLog` refuses a line until it is opened, and again after a failed write.** Python allows both, but no code does it. The model needs the log to be opened again.
 
 ## HTTP
 
@@ -64,6 +85,20 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A body that is not JSON** gets 400, and a JSON body sent as another type gets 415. Python answers 422 for both. Invalid UTF-8 in a JSON body gets 400 in both, and is never replaced by `�`. The pages and the commands in the README send JSON as JSON.
 - **A form that ends in the middle** gets 400. Python takes the fields that arrived whole and drops the rest, so an upload could be missing without an error.
 - **A wrong method on a known path** gets 404 instead of 405, and a path with a slash at its end gets 404 instead of a redirect. `HEAD` on the path of a `GET` gets 200 instead of 405. The pages use none of them.
+- **While the executor does not answer**, the endpoints that need the disk of its computer answer 503: the worktrees of a project, and the folder, the archive question and the content of an artifact of a session. In Python the server reads that disk itself, so this cannot happen there.
+- **A query parameter given twice**, such as `?tag=a&tag=b`, is refused with 422. Python takes the last one. The pages never send one twice.
+- **A number in a query** has only digits and a sign. Python also takes `50.0` and `1_0`. The pages never write them like that.
+- **Broken UTF-8 in a query**, such as `?tag=%FF`, is kept as the text `%FF`. Python replaces it by `�`. No page sends it.
+
+## Other devices
+
+- **Each endpoint needs a decision** about who may ask for it, in `api/visitors.ts`. Without one the server does not start. Python lets every visitor use an endpoint without a rule. The decisions are those of Python.
+- **Every address in `X-Forwarded-For` has to be of this computer**, without a port, a bracket or an empty part. Python (uvicorn) judges the last address that is neither `127.0.0.1` nor `::1`, so a foreign one before `127.0.0.2` is not seen. Here such a request does not count as coming from this computer. `FORWARDED_ALLOW_IPS` of uvicorn, which nothing sets, is not read.
+- **A device that is removed loses its connection**, and an upload still on its way fails. An action whose request had arrived whole goes on to its end. In Python this holds only for work that runs in a thread, which is most of it. Python cancels other work at its next `await`. If nothing was sent yet, Python answers 500, and here the connection just ends.
+- **An open request ends when its 30 days are over, also if the computer slept meanwhile**, then within an hour after it wakes up. Python waits the time that was left at the start, and its clock stands still during the sleep.
+- **The visitor is checked before the body** of `PUT /api/remote-access`. Python answers 422 first if the body is not JSON.
+- **Requests that our pages do not send** are read by Node and Hono: a path with `..`, `%2F` or a backslash, a whole address as the path, an unknown method or `CONNECT`, more than 16 KB of headers, an unusual or second name of the host, the same cookie or `Accept` twice, or a cookie with `%`. Some get another refusal, and a few work in only one of the two servers. Each still needs the exact host and a working link or cookie.
+- **An error in the gate** has our own text in the log, without the path, because it can hold a link. Its answer has the shared headers too. The warning about the list of devices ends with the reason instead of a traceback.
 
 ## Several computers
 
@@ -78,4 +113,5 @@ The length of a text is not a difference: an emoji counts as one character in bo
 
 - **Taking the same lock twice fails at once.** Python has an `RLock` for the branches and for the runs, and `fetch_once` takes the first one twice through `fetch`. In TypeScript the inner function does not take the lock.
 - **A session turn inside a log turn fails at once**, and so do two turns of one kind, because they could wait for each other for ever.
+- **Turns of a session are first come, first served.** In Python any waiting thread may get the turn next. Two exceptions stay as in Python: after a cancel is asked, all others that wait give up, and a stop lets a waiting report go first. For that the stop gives the turn back, waits until the reports have ended, and then joins the end of the line.
 - **Spawned work that fails is logged.** In Python the thread ends, and the error is only printed.

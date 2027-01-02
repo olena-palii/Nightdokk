@@ -463,6 +463,10 @@ views {
       title 'imports'
       line solid
     }
+    include nightdokk.control.executor -> nightdokk.control.adapters with {
+      title 'imports'
+      line solid
+    }
     include nightdokk.control.checks -> nightdokk.control.adapters with {
       title 'imports'
       line solid
@@ -523,7 +527,7 @@ views {
     include nightdokk.server.libraries.childProcess
     include nightdokk.server.start -> nightdokk.server.api with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.start -> nightdokk.server.features with {
       title 'imports'
@@ -563,15 +567,15 @@ views {
     }
     include nightdokk.server.features -> nightdokk.server.database with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.features -> nightdokk.server.api with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.features -> nightdokk.server.libraries.hono with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.tests -> nightdokk.server.start with {
       title 'imports'
@@ -579,11 +583,11 @@ views {
     }
     include nightdokk.server.tests -> nightdokk.server.api with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.tests -> nightdokk.server.features with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.tests -> nightdokk.server.services with {
       title 'imports'
@@ -603,7 +607,7 @@ views {
     }
     include nightdokk.server.tests -> nightdokk.server.libraries.hono with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.tests -> nightdokk.server.libraries.sqlite with {
       title 'imports'
@@ -784,6 +788,10 @@ views {
     title 'Layers · Control Plane · 06 executor∕'
     description 'A process for the TypeScript server: describes their messages and answers them. The Control Plane never starts it'
     include nightdokk.control.executor
+    include nightdokk.control.executor -> nightdokk.control.adapters with {
+      title 'imports'
+      line solid
+    }
     include nightdokk.control.executor -> nightdokk.control.core with {
       line solid
     }
@@ -824,7 +832,7 @@ views {
     include nightdokk.server.start
     include nightdokk.server.start -> nightdokk.server.api with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.start -> nightdokk.server.features with {
       title 'imports'
@@ -872,7 +880,7 @@ views {
       line solid
     }
     include nightdokk.server.api -> nightdokk.server.core with {
-      line dashed
+      line solid
     }
     exclude * -> * where kind is uses
     exclude * -> * where kind is implements
@@ -890,18 +898,18 @@ views {
     }
     include nightdokk.server.features -> nightdokk.server.database with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.features -> nightdokk.server.api with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.features -> nightdokk.server.libraries.hono with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.features -> nightdokk.server.core with {
-      line dashed
+      line solid
     }
     exclude * -> * where kind is uses
     exclude * -> * where kind is implements
@@ -948,7 +956,7 @@ views {
       line solid
     }
     include nightdokk.server.executor -> nightdokk.server.core with {
-      line dashed
+      line solid
     }
     exclude * -> * where kind is uses
     exclude * -> * where kind is implements
@@ -979,11 +987,11 @@ views {
     }
     include nightdokk.server.tests -> nightdokk.server.api with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.tests -> nightdokk.server.features with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.tests -> nightdokk.server.services with {
       title 'imports'
@@ -1003,7 +1011,7 @@ views {
     }
     include nightdokk.server.tests -> nightdokk.server.libraries.hono with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.tests -> nightdokk.server.libraries.sqlite with {
       title 'imports'

@@ -7,10 +7,9 @@
     "src/test/{databaseOwner,executorOwner}.ts",
     "src/core/*.ts",
     "src/app/{background,nodes,runs,sessions,starting}.ts",
-    "src/api/feature.ts"
+    "src/api/feature.ts",
+    "src/start/apiSchema.ts"
   ],
   "project": ["src/**/*.ts"],
-  "ignoreExportsUsedInFile": true,
-  // Installed for the first endpoints. Remove each from here with its first import.
-  "ignoreDependencies": ["@fastify/busboy", "@hono/node-server"]
+  "ignoreExportsUsedInFile": true
 }

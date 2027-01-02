@@ -3,16 +3,21 @@ import json
 import os
 import tempfile
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
 import pytest
 
-from nightdokk.core.models import DiskFullError
+from nightdokk.adapters.vcs import GitVcsAdapter
+from nightdokk.core.models import DiskFullError, WorktreeInfo
 from nightdokk.core.ports import BranchMovedError, NodeTimeoutError, NodeUnavailableError, VcsError
 from nightdokk.core.pull_requests import RemoteError, RemoteProblem
 from nightdokk.executor.channel import BadMessageError, Call, Channel, Handler, Spawn
 from nightdokk.executor.errors import NoSuchArtifactError
+from nightdokk.executor.folders import DataFolder, ProjectFolders
+from nightdokk.executor.git_answers import GitAnswers
+from nightdokk.executor.git_messages import ProjectFolder
 from nightdokk.executor.messages import (
     ECHO,
     AttachmentPiece,
@@ -43,7 +48,7 @@ def _answers(
         Channel(output.fileno(), handlers, spawn).serve(_NODE, io.BytesIO(requests))
         output.seek(0)
         hello, *answers = [json.loads(line) for line in output]
-    assert hello == {"hello": {"protocol": 3, "node": str(_NODE)}}
+    assert hello == {"hello": {"protocol": 4, "node": str(_NODE)}}
     return answers
 
 
@@ -113,7 +118,7 @@ def test_bytes_arrive_as_they_were_sent() -> None:
         taken.append(params.content)
         return Nothing()
 
-    piece = {"session": str(_NODE), "name": "a", "offset": 0, "content": "//79"}
+    piece = {"session": str(_NODE), "name": "a", "offset": 0, "content": "//79", "is_last": True}
     assert _answers(_request(1, write.name, **piece), Handler(write, take)) == [
         {"id": 1, "result": {}}
     ]
@@ -202,3 +207,24 @@ def test_work_learns_that_the_server_is_gone() -> None:
     job()
     os.close(output)
     assert stopped == [True]
+
+
+def test_a_worktree_whose_name_cannot_be_sent_does_not_hide_the_others(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    found = [
+        WorktreeInfo(path=Path(path), branch="main", head_sha="0" * 40)
+        for path in ("/owner/\udcff", "/owner/ї")
+    ]
+
+    def listed(_vcs: GitVcsAdapter, _repo: Path, _root: Path | None) -> list[WorktreeInfo]:
+        return found
+
+    monkeypatch.setattr(GitVcsAdapter, "list_worktrees", listed)
+    projects = ProjectFolders(DataFolder(tmp_path))
+    projects.remember(ProjectFolder(project=_NODE, folder="/owner", worktrees=None))
+    handlers = GitAnswers(Path("git"), DataFolder(tmp_path), projects).handlers
+    readable = {"path": "/owner/ї", "branch": "main", "head": "0" * 40}
+    assert _answers(_request(1, "git.list_worktrees", project=str(_NODE)), *handlers) == [
+        {"id": 1, "result": {"worktrees": [readable]}}
+    ]
