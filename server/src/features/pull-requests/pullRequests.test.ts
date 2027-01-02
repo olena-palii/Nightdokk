@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { VcsError } from '../../core/errors.ts';
 import { inserted, sql } from '../../database/sql.ts';
-import { BRANCH, ONE, RequestWorld, TWO } from '../../test/requestWorld.ts';
+import { BRANCH, ONE, RequestWorld, THREE, TWO } from '../../test/requestWorld.ts';
 import { NOW } from '../../test/samples.ts';
 import { noPullRequests } from './pullRequests.ts';
 
@@ -71,6 +71,34 @@ describe('publishing', () => {
     expect(world.row()).toEqual([ONE, 7, ended, null]);
     expect(world.git.branches).toEqual(new Map([[BRANCH, ONE]]));
     expect(world.github.states()).toEqual([ended]);
+  });
+
+  it('a commit that is added during the push of another one is published next', async () => {
+    const world = new RequestWorld();
+    world.add(ONE);
+    await world.tick();
+    world.add(TWO);
+    world.git.before = () => {
+      world.git.before = () => undefined;
+      world.add(THREE);
+    };
+    await world.requests.looks.tick(world.stopped.signal);
+    expect(world.row()).toEqual([TWO, 7, 'open', null]);
+    await world.requests.looks.tick(world.stopped.signal);
+    expect(world.row()).toEqual([THREE, 7, 'open', null]);
+    expect(world.git.branches).toEqual(new Map([[BRANCH, THREE]]));
+  });
+
+  it('a pull request that is merged just before its close stays merged', async () => {
+    const world = new RequestWorld();
+    world.add(ONE);
+    await world.tick();
+    world.setState('cancelled');
+    world.github.before = (call) => {
+      if (call === 'close') world.github.end(7, 'merged');
+    };
+    await world.tick();
+    expect(world.row()).toEqual([ONE, 7, 'merged', null]);
   });
 
   it('a run cancelled during the look or the push opens no pull request', async () => {
@@ -206,6 +234,14 @@ describe('what a run asks about its pull request', () => {
     await world.tick();
     expect(await world.requests.facts(world.run, TWO)).toEqual({ ...facts, state: 'open', wanted: ONE, has_work: true });
     expect(world.git.asked).toHaveLength(1);
+  });
+
+  it('a run without work has none, unless a commit was added while Git was asked', async () => {
+    const world = copiedWorld();
+    world.git.knowsWork = false;
+    expect(await world.requests.facts(world.run, ONE)).toMatchObject({ wanted: null, has_work: false });
+    world.git.whileAsked = () => world.add(ONE);
+    expect(await world.requests.facts(world.run, ONE)).toMatchObject({ wanted: ONE, has_work: true });
   });
 
   it('a cancelled run without a pull request has no state', async () => {

@@ -73,6 +73,15 @@ describe('when the checks are read', () => {
     expect(world.github.reads).toBe(reads);
   });
 
+  it('an answer that arrives after the pull request was closed does not open it again', async () => {
+    const world = publishedWorld('passed');
+    world.github.before = (call) => {
+      if (call === 'read') world.set(sql`state = 'closed'`);
+    };
+    await world.tick();
+    expect(world.judged()).toEqual([null, 'closed', null]);
+  });
+
   it('a pull request is read where it is after the project got another address', async () => {
     const world = publishedWorld();
     await world.tick();
@@ -223,7 +232,10 @@ describe('what the checks say', () => {
     expect(world.git.refreshed).toEqual([copy]);
     expect(world.recheck()).toEqual([null, null, null]);
     world.set(sql`conflict_fix = 'wanted'`);
+    const during: unknown[] = [];
+    world.git.whileAsked = () => during.push(world.recheck()[2]);
     await world.after(1);
+    expect(during).toEqual(['wanted']);
     expect(world.recheck()).toEqual([null, null, 'ready']);
     world.github.checks('passed');
     await world.after(5 * MINUTE);
@@ -237,9 +249,9 @@ describe('checks that start again', () => {
     await world.tick();
     expect([world.judged()[0], ...world.recheck()]).toEqual(['waiting', 'wanted', ONE, null]);
     await world.tick();
-    expect([world.github.reruns, ...world.recheck()]).toEqual([1, null, ONE, null]);
+    expect([world.github.reruns, ...world.recheck()]).toEqual([[ONE], null, ONE, null]);
     await world.after(30);
-    expect([world.github.reruns, world.judged()[0]]).toEqual([1, 'broken']);
+    expect([world.github.reruns, world.judged()[0]]).toEqual([[ONE], 'broken']);
   });
 
   const again = async (): Promise<RequestWorld> => {
@@ -285,7 +297,7 @@ describe('checks that start again', () => {
     world.github.end(7, ended);
     await world.after(1);
     expect(world.judged()).toEqual([ended, ended, null]);
-    expect(world.github.reruns).toBe(0);
+    expect(world.github.reruns).toEqual([]);
   });
 
   const closedByNightdokk = async (): Promise<RequestWorld> => {

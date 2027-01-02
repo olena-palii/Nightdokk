@@ -22,7 +22,7 @@ export class PretendGitHub implements GitHubPort {
   after: (call: string) => void = () => undefined;
   canRerun = true;
   reads = 0;
-  reruns = 0;
+  readonly reruns: string[] = [];
   reading: PullRequestReading = {
     state: 'open',
     head: 'a'.repeat(40),
@@ -63,6 +63,11 @@ export class PretendGitHub implements GitHubPort {
     return this.#made().map(({ state }) => state);
   }
 
+  #change(number: number, state: 'open' | 'closed'): PullRequest {
+    const isMerged = this.#made().some((each) => each.number === number && each.state === 'merged');
+    return this.end(number, isMerged ? 'merged' : state);
+  }
+
   end(number: number, state: PullRequestState): PullRequest {
     for (const made of this.requests.values()) {
       const index = made.findIndex((each) => each.number === number);
@@ -101,11 +106,11 @@ export class PretendGitHub implements GitHubPort {
   }
 
   close(repository: GitHubRepository, number: number): Promise<PullRequest> {
-    return this.#does('close', repository, () => this.end(number, 'closed'));
+    return this.#does('close', repository, () => this.#change(number, 'closed'));
   }
 
   reopen(repository: GitHubRepository, number: number): Promise<PullRequest> {
-    return this.#does('reopen', repository, () => this.end(number, 'open'));
+    return this.#does('reopen', repository, () => this.#change(number, 'open'));
   }
 
   merge(repository: GitHubRepository, { number, commit, title }: { number: number; commit: string; title: string }): Promise<string> {
@@ -117,9 +122,9 @@ export class PretendGitHub implements GitHubPort {
     });
   }
 
-  rerun(repository: GitHubRepository): Promise<boolean> {
+  rerun(repository: GitHubRepository, commit: string): Promise<boolean> {
     return this.#does('rerun', repository, () => {
-      this.reruns += 1;
+      this.reruns.push(commit);
       return this.canRerun;
     });
   }
@@ -165,7 +170,9 @@ export class PretendRemoteGit implements RemoteGitPort {
   problem: RemoteProblem | null = null;
   hasForeignCommit = false;
   isNewer = true;
+  knowsWork = true;
   before: () => void = () => undefined;
+  whileAsked: () => void = () => undefined;
 
   async push(order: Push): Promise<boolean> {
     await Promise.resolve();
@@ -183,11 +190,13 @@ export class PretendRemoteGit implements RemoteGitPort {
 
   hasWork(...asked: Parameters<RemoteGitPort['hasWork']>): Promise<boolean> {
     this.asked.push(asked);
-    return Promise.resolve(true);
+    this.whileAsked();
+    return Promise.resolve(this.knowsWork);
   }
 
   refreshCopy(copy: Parameters<RemoteGitPort['refreshCopy']>[0]): Promise<void> {
     this.refreshed.push(copy);
+    this.whileAsked();
     return Promise.resolve();
   }
 

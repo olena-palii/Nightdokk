@@ -15,6 +15,7 @@ import { aRun, storedRuns } from './storedRuns.ts';
 
 export const ONE = 'a'.repeat(40);
 export const TWO = 'b'.repeat(40);
+export const THREE = 'c'.repeat(40);
 const RUN = idOf(2);
 export const BRANCH = `nightdokk/${RUN}`;
 

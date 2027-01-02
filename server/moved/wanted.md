@@ -115,3 +115,5 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A session turn inside a log turn fails at once**, and so do two turns of one kind, because they could wait for each other for ever.
 - **Turns of a session are first come, first served.** In Python any waiting thread may get the turn next. Two exceptions stay as in Python: after a cancel is asked, all others that wait give up, and a stop lets a waiting report go first. For that the stop gives the turn back, waits until the reports have ended, and then joins the end of the line.
 - **Spawned work that fails is logged.** In Python the thread ends, and the error is only printed.
+- **An unexpected error while the server works on a pull request or reads its checks is not logged during a stop**, because every call that the stop cuts off fails then. Python logs it. Before a stop, both log it.
+- **The facts of a run about its pull request are read again after Git has answered**, so what was saved meanwhile counts, such as a new commit or an approval. Python uses the older ones.
