@@ -1,8 +1,8 @@
-import type { Proof } from '@/domain/proofs';
+import type { ProofState } from '@/domain/proofs';
 import type { StatusTone } from '@/ui';
 
-export const PROOF_STATES: Record<Proof['state'], { label: string; tone: StatusTone }> = {
-  review: { label: 'Ready for your review', tone: 'review' },
-  proven: { label: 'Proven', tone: 'done' },
-  missing: { label: 'No proof yet', tone: 'quiet' },
+export const PROOF_STATES: Record<ProofState, { label: string; tone: StatusTone }> = {
+  review: { label: 'Waits for the manager', tone: 'attention' },
+  missing: { label: 'Not proven', tone: 'attention' },
+  proven: { label: 'Accepted', tone: 'quiet' },
 };

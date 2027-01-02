@@ -39,6 +39,10 @@ import { provideInstallation } from '@/store/installation';
 import { provideUpdates } from '@/store/updates';
 import { provideVersionRollback } from '@/store/versionRollback';
 import { provideSounds } from '@/store/sounds';
+import { provideAccounts } from '@/store/accounts';
+import { provideModels } from '@/store/models';
+import { useMockAccounts } from './slices/accounts';
+import { useMockModels } from './slices/models';
 import { useMockBackups } from './slices/backups';
 import { INITIAL_BLIND_RUNS, useMockBlindTests } from './slices/blindTests';
 import { useMockBoards } from './slices/boards';
@@ -80,9 +84,11 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[],
   const projects = useMockProjects(initialProjectClones);
   const { nextKey } = projects;
   const { projects: projectList } = projects.store;
-  const runs = useMockRuns(initialRuns);
+  const models = useMockModels();
+  const runs = useMockRuns(initialRuns, models.settings);
   const { setRuns } = runs;
-  const limits = useMockLimits();
+  const accounts = useMockAccounts();
+  const limits = useMockLimits(accounts.store.accounts);
   const home = useMockHome();
   const profiles = useMockProfiles(projects.store.projects.map((project) => project.id));
   const notes = useMockNotes();
@@ -101,7 +107,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[],
     }),
     [profileOf, projectList],
   );
-  const designs = useMockDesigns(boards.store, approvalOf);
+  const designs = useMockDesigns(boards.store.tickets, approvalOf, runs.store.runs);
   const { tickets } = boards.store;
   const reviewWaitingRuns = useCallback(
     (list: readonly Manager[], managerId: string) => setRuns((previous) => reviewRuns(previous, managerId, { managers: list, tickets })),
@@ -116,7 +122,14 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[],
   });
   const boardsStore = useMemo(() => ({ ...boards.store, ...managers.boardArchive }), [boards.store, managers.boardArchive]);
   const issues = useMockIssues({ ...boards.store, runs: runs.store.runs, nextKey });
-  const runsStore = useQueuedRuns(runs.store, tickets, limits.store);
+  const runsStore = useQueuedRuns(runs.store, tickets, {
+    load: limits.store,
+    accounts: accounts.store.accounts,
+    limits: limits.store.limits,
+    models: models.settings,
+    waitMin: limits.store.runLimits.fallbackWaitMin,
+    setRuns,
+  });
   const experiments = useMockExperiments();
   const chats = useMockChats();
   const sounds = useMockSounds();
@@ -127,7 +140,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[],
   const versionRollback = useMockVersionRollback(rollbacks.rollbacks);
   const updates = useMockUpdates(versionRollback.rolledBack);
   const installation = useMockInstallation(versionRollback.rolledBack);
-  const blindTests = useMockBlindTests(setRuns, runs.nextSessionId);
+  const blindTests = useMockBlindTests(setRuns, runs.nextSessionId, models.settings, limits.store.runLimits);
   const library = useMockLibrary();
   const demo = useMockDemo(blindTests.completeBlindRounds);
 
@@ -137,6 +150,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[],
     provideProjectDocs(MOCK_PROJECT_DOCS),
     provideRuns(runsStore),
     provideLimits(limits.store),
+    provideAccounts(accounts.store),
     provideProfiles(profiles),
     provideNotes(notes.store),
     provideBoards(boardsStore),
@@ -160,6 +174,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[],
     provideDemoControls(demo.store),
     provideManagers(managers.store),
     provideLeadSetup(leadSetup),
+    provideModels(models),
   ];
 }
 

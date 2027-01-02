@@ -67,7 +67,7 @@ describe('task priority', () => {
         .map((card) => card.getAttribute('aria-label'));
     expect(titles()).toEqual(['Group statement lines by merchant', 'First new task', 'Second new task']);
     const second = within(ready).getByRole('group', { name: 'Second new task' });
-    expect(within(second).getByText('GC-22')).toBeInTheDocument();
+    expect(within(second).getByText('GC-24')).toBeInTheDocument();
 
     const picker = within(second).getByRole('combobox', { name: 'Priority of Second new task' });
     expect(picker).toHaveAttribute('data-value', 'none');

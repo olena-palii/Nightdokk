@@ -11,7 +11,6 @@ const GENERATED_FILES = ['api/schema.ts', 'executor/messages.ts'];
 const LARGER_FOLDERS = {
   agents: 1300,
   experiments: 600,
-  'run-report': 500,
 };
 
 const namesIn = (pattern) => (_path, text) => [...text.matchAll(pattern)].map(([, folder]) => folder);

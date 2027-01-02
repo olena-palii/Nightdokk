@@ -1,11 +1,16 @@
 import logging
+import os
+import select
 import subprocess
 import threading
-from collections.abc import Callable, Generator, Iterator
+from collections.abc import Buffer, Callable, Generator, Iterator
 from contextlib import suppress
 from dataclasses import dataclass
 from functools import partial
+from io import BufferedReader, RawIOBase, TextIOWrapper
+from math import inf
 from pathlib import Path
+from time import monotonic
 from typing import IO, NamedTuple
 
 from pydantic import TypeAdapter
@@ -16,6 +21,7 @@ from nightdokk.core.ports import NodeTimeoutError
 ANSWER_SECONDS = 5
 COMMAND_SECONDS = 30
 TERMINATE_SECONDS = 5
+_LOOK_SECONDS = 0.2
 LONGEST_PIECE = 64 * 1024
 _LONGEST_ANSWER = 1024 * 1024
 _LONGER_LIMITS = {"create": 300, "start": 60}
@@ -24,7 +30,15 @@ _Controllers = TypeAdapter(list[str])
 _HAS_SELINUX = Path("/sys/fs/selinux/enforce").exists()
 
 type PodmanRunner = Callable[[tuple[str, ...]], str]
-type PodmanFollower = Callable[[tuple[str, ...], float | None], Iterator[str]]
+
+
+type Errors = int | IO[bytes]
+type PodmanFollower = Callable[[tuple[str, ...], float | None, Errors], Iterator[str]]
+
+WITH_OUTPUT = subprocess.STDOUT
+DROPPED = subprocess.DEVNULL
+
+
 type OnStop = Callable[[Callable[[], None]], None]
 type PodmanConversation = Callable[
     [tuple[str, ...], tuple[str, ...], float, OnStop], Generator[str]
@@ -89,23 +103,108 @@ def never_stopped(_stop: Callable[[], None]) -> None:
     pass
 
 
-def _type(lines: tuple[str, ...], into: IO[str]) -> None:
+def _type(lines: tuple[str, ...], into: IO[bytes]) -> None:
     try:
-        into.write("".join(f"{line}\n" for line in lines))
+        into.write("".join(f"{line}\n" for line in lines).encode())
         into.flush()
     except BrokenPipeError:
         _logger.debug("The program ended before it read its input")
 
 
+def _nothing() -> None:
+    pass
+
+
 class Talk(NamedTuple):
     typed: tuple[str, ...] = ()
     on_stop: OnStop = never_stopped
+    longest: int = -1
+    is_renewed_by_output: bool = True
 
 
 _SILENT = Talk()
 
 
-def _end(process: subprocess.Popen[str], is_killed: bool) -> None:
+class _Patience:
+    def __init__(self, seconds: float | None, give_up: Callable[[], None]) -> None:
+        self._seconds = inf if seconds is None else seconds
+        self._give_up = give_up
+        self._lock = threading.Lock()
+        self._is_over = False
+        self._timer: threading.Timer | None = None
+        self.renew()
+
+    def renew(self) -> None:
+        self._until = monotonic() + self._seconds
+
+    def start(self) -> None:
+        with self._lock:
+            if self._is_over:
+                return
+            left = self._until - monotonic()
+            if left <= 0:
+                self._give_up()
+            elif left < inf:
+                self._timer = threading.Timer(left, self.start)
+                self._timer.daemon = True
+                try:
+                    self._timer.start()
+                except RuntimeError:
+                    self._give_up()
+                    raise
+
+    def cancel(self) -> None:
+        with self._lock:
+            self._is_over = True
+            if self._timer is not None:
+                self._timer.cancel()
+
+
+class _Outputs(RawIOBase):
+    def __init__(
+        self,
+        process: subprocess.Popen[bytes],
+        errors: Errors,
+        on_read: Callable[[], None],
+        is_over: Callable[[], bool],
+    ) -> None:
+        if process.stdout is None:
+            raise RuntimeError("podman logs started without a pipe")
+        self._stdout = process.stdout.fileno()
+        self._open = {self._stdout}
+        self._errors = errors
+        if process.stderr is not None:
+            self._open.add(process.stderr.fileno())
+        self._on_read = on_read
+        self._is_over = is_over
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, buffer: Buffer, /) -> int:
+        while self._open and not self._is_over():
+            ready, _, _ = select.select(self._open, [], [], _LOOK_SECONDS)
+            for errors in set(ready) - {self._stdout}:
+                self._keep_errors(errors)
+            if self._stdout in ready:
+                if count := os.readv(self._stdout, [buffer]):
+                    self._on_read()
+                    return count
+                self._open.remove(self._stdout)
+        return 0
+
+    def _keep_errors(self, pipe: int) -> None:
+        if isinstance(self._errors, int):
+            raise TypeError("The error output has no file")
+        if piece := os.read(pipe, LONGEST_PIECE):
+            self._on_read()
+            self._errors.write(piece)
+        else:
+            self._errors.flush()
+            self._open.remove(pipe)
+
+
+def _end(process: subprocess.Popen[bytes], is_killed: bool) -> None:
     if is_killed and process.stdin is not None:
         with suppress(BrokenPipeError):
             process.stdin.close()
@@ -121,7 +220,7 @@ def _end(process: subprocess.Popen[str], is_killed: bool) -> None:
 def follow_within(
     arguments: tuple[str, ...],
     seconds: float | None,
-    longest: int = -1,
+    errors: Errors = subprocess.STDOUT,
     talk: Talk = _SILENT,
 ) -> Iterator[str]:
     expired, stopped = threading.Event(), threading.Event()
@@ -129,12 +228,8 @@ def follow_within(
         arguments,
         stdin=subprocess.PIPE if talk.typed else None,
         stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        encoding="utf-8",
+        stderr=errors if isinstance(errors, int) else subprocess.PIPE,
     ) as process:
-        if process.stdout is None:
-            raise RuntimeError("podman logs started without a stdout pipe")
 
         def give_up() -> None:
             expired.set()
@@ -144,32 +239,35 @@ def follow_within(
             stopped.set()
             process.kill()
 
-        timer = None if seconds is None else threading.Timer(seconds, give_up)
+        patience = _Patience(seconds, give_up)
+        on_read = patience.renew if talk.is_renewed_by_output else _nothing
+        outputs = _Outputs(process, errors, on_read, lambda: expired.is_set() or stopped.is_set())
+        output = TextIOWrapper(BufferedReader(outputs), encoding="utf-8", errors="replace")
         try:
             talk.on_stop(stop)
-            if timer is not None:
-                timer.start()
+            patience.start()
             if process.stdin is not None and not stopped.is_set():
                 _type(talk.typed, process.stdin)
-            yield from iter(partial(process.stdout.readline, longest), "")
+            yield from iter(partial(output.readline, talk.longest), "")
             status = process.wait()
             if expired.is_set():
                 raise NodeTimeoutError
             if status and not stopped.is_set():
                 raise subprocess.CalledProcessError(status, arguments)
         finally:
-            if timer is not None:
-                timer.cancel()
+            patience.cancel()
             _end(process, stopped.is_set())
 
 
-_read = partial(follow_within, longest=LONGEST_PIECE)
+_read = partial(follow_within, talk=Talk(longest=LONGEST_PIECE))
 
 
 def _converse(
     arguments: tuple[str, ...], typed: tuple[str, ...], seconds: float, on_stop: OnStop
 ) -> Generator[str]:
-    yield from follow_within(arguments, seconds, _LONGEST_ANSWER, Talk(typed, on_stop))
+    yield from follow_within(
+        arguments, seconds, talk=Talk(typed, on_stop, _LONGEST_ANSWER, is_renewed_by_output=False)
+    )
 
 
 @dataclass(frozen=True)
@@ -191,7 +289,7 @@ class PodmanCli:
         return self._commands.run((self._binary, *arguments))
 
     def follow(self, seconds: float, *arguments: str) -> Iterator[str]:
-        return self._commands.follow((self._binary, *arguments), seconds)
+        return self._commands.follow((self._binary, *arguments), seconds, subprocess.STDOUT)
 
     def converse(
         self, seconds: float, typed: tuple[str, ...], on_stop: OnStop, *arguments: str

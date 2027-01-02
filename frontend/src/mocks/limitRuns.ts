@@ -12,7 +12,7 @@ export const LIMIT_RUNS: Run[] = [
     now: "Verify sent the work back again: a refund split into three payments is still unmatched",
     branch: "fix/split-transfers",
     maxRounds: 3,
-    budget: { unit: "tokens", max: 2_000_000 },
+    budget: { tokens: 3_000_000, minutes: 180 },
     updatedMinAgo: 6,
     elapsedSec: 4920,
     loops: [
@@ -33,15 +33,15 @@ export const LIMIT_RUNS: Run[] = [
     model: "claude-sonnet", modelVersion: "5.6", effort: "medium",
     status: { state: "waiting_input", reason: "cost_limit" },
     stage: "verify",
-    now: "Stopped at the budget of $5.00 while checking the grouped list",
+    now: "Stopped at the limit of 3M tokens while checking the grouped list",
     branch: "feat/history-by-day",
     maxRounds: 7,
-    budget: { unit: "usd", max: 5 },
+    budget: { tokens: 3_000_000, minutes: 180 },
     updatedMinAgo: 2,
     elapsedSec: 2580,
     steps: [
-      { id: "s1", stage: "work", label: "Group history entries by day", model: "claude-sonnet", modelVersion: "5.6", effort: "medium", agent: "coder", state: "done", attempts: 1, minutes: 31, tokens: 690_000, costUsd: 3.9 },
-      { id: "s2", stage: "verify", label: "Check the grouped list", model: "claude-sonnet", modelVersion: "5.6", effort: "medium", agent: "verifier", state: "waiting", attempts: 1, minutes: 12, tokens: 260_000, costUsd: 1.1 },
+      { id: "s1", stage: "work", label: "Group history entries by day", model: "claude-sonnet", modelVersion: "5.6", effort: "medium", agent: "coder", state: "done", attempts: 1, minutes: 31, tokens: 2_400_000, costUsd: 3.9 },
+      { id: "s2", stage: "verify", label: "Check the grouped list", model: "claude-sonnet", modelVersion: "5.6", effort: "medium", agent: "verifier", state: "waiting", attempts: 1, minutes: 12, tokens: 620_000, costUsd: 1.1 },
     ],
   }),
   createRun({
@@ -54,7 +54,7 @@ export const LIMIT_RUNS: Run[] = [
     now: "CI cannot start: the GitHub Actions minutes ran out",
     branch: "feat/last-backup-time",
     maxRounds: 7,
-    budget: { unit: "usd", max: 5 },
+    budget: { tokens: 3_000_000, minutes: 180 },
     updatedMinAgo: 4,
     elapsedSec: 1320,
     steps: [

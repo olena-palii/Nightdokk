@@ -3,7 +3,6 @@ import { VcsError } from '../../core/errors.ts';
 import { inserted, sql } from '../../database/sql.ts';
 import { BRANCH, ONE, RequestWorld, THREE, TWO } from '../../test/requestWorld.ts';
 import { NOW } from '../../test/samples.ts';
-import { noPullRequests } from './pullRequests.ts';
 
 const MINUTE = 60;
 
@@ -291,14 +290,5 @@ describe('what a run asks about its pull request', () => {
     expect(approvals(world)).toEqual(['sending']);
     world.add(TWO);
     world.requests.stopMerge(world.run.id);
-  });
-
-  it('without github no run has a pull request and none is asked for', async () => {
-    const { run } = new RequestWorld();
-    expect(await noPullRequests.facts(run, ONE)).toBeNull();
-    expect(await noPullRequests.remarks(run, 'session')).toEqual([]);
-    noPullRequests.sentBack(run.id);
-    noPullRequests.stopMerge(run.id);
-    expect(() => noPullRequests.add(run.id, ONE)).toThrow(`Run ${run.id} has no pull request, so ${ONE} cannot be published`);
   });
 });

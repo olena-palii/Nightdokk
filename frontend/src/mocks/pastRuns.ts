@@ -1,3 +1,4 @@
+import { PAST_POINTS } from './donePoints';
 import type { HistoryEntry } from "@/domain/history";
 import { TODAY } from "@/domain/today";
 import { runModels, type AgentTelemetry, type ReviewFinding, type Run, type RunModelId, type RunStep, type StageId, type StageLoop } from "@/domain/types";
@@ -29,9 +30,10 @@ const LOOP_FROM: Record<Gate, Pick<StageLoop, "from"> & Partial<StageLoop>> = {
   you: { from: "review", byOwner: true },
 };
 
-const priced = (model: RunModelId) => runModels[model].provider === "claude";
 const SEEDS = PAST_SEEDS;
 const VERSIONS: Readonly<Record<RunModelId, string>> = { ...CURRENT_VERSIONS, "claude-opus": "5.5", "claude-sonnet": "5.5" };
+
+const CUT_OFF: Readonly<Record<string, Readonly<Record<number, RunStep["cutOff"]>>>> = { "run-072": { 2: "tokens" } };
 
 function findings(seed: PastSeed): ReviewFinding[] {
   return (seed.issues ?? []).map(([priority, title, tags, status], index) => ({
@@ -62,6 +64,7 @@ function steps(seed: PastSeed): RunStep[] {
     agent,
     reviewer: REVIEWER_OF[agent],
     fallbackFor: FALLBACKS[seed.id]?.[index],
+    cutOff: CUT_OFF[seed.id]?.[index],
     state: seed.failed && index === seed.steps.length - 1 ? "failed" : "done",
     attempts: 1 + (seed.back?.length ?? 0),
     minutes,
@@ -77,14 +80,17 @@ function events(seed: PastSeed): Run["events"] {
   const end: Run["events"] = seed.failed
     ? [{ atMin: minutesOf(seed), kind: "fail", label: seed.failed[1] }]
     : [{ atMin: minutesOf(seed) - 2, kind: "pr", label: `PR #${String(seed.pr)} opened` }];
-  return [...asked, ...end];
+  const cut: Run["events"] = CUT_OFF[seed.id]
+    ? [{ atMin: minutesOf(seed) - 3, kind: "limit", label: "Security review was cut off at its token limit. Its findings went to the run agent" }]
+    : [];
+  return [...asked, ...cut, ...end];
 }
 
 function pastRun(seed: PastSeed): Run {
   const { id, profile, report, projectId, title, model, effort, failed, pr } = seed;
   const [path, added, removed] = seed.file;
   const loops = (seed.back ?? []).map(([gate, reason], index) => ({ ...LOOP_FROM[gate], to: "work" as const, reason, atMin: 12 * (index + 1) }));
-  return createRun({
+  const run = createRun({
     id,
     profile,
     report,
@@ -102,7 +108,7 @@ function pastRun(seed: PastSeed): Run {
     events: events(seed),
     stream: failed ? [{ stage: failed[0], minutesAgo: finishedMinAgo(seed), at: `${seed.time}:00`, kind: "error", text: failed[1] }] : [],
     maxRounds: seed.maxRounds ?? 7,
-    budget: priced(model) ? { unit: "usd", max: seed.budget } : { unit: "tokens", max: seed.budget },
+    budget: { tokens: 3_000_000, minutes: 180 },
     steps: steps(seed),
     files: [{ path, added, removed, uncommitted: false }],
     findings: findings(seed),
@@ -112,6 +118,8 @@ function pastRun(seed: PastSeed): Run {
       ? { number: pr, title, state: "merged", checks: { passed: 8, failed: 0, pending: 0 }, review: "approved", conflict: false, unresolvedComments: 0, unavailableReason: null }
       : null,
   });
+  const points = PAST_POINTS[id];
+  return points ? { ...run, review: { ...run.review, criteria: points, blocks: [{ kind: 'criteria' }] } } : run;
 }
 
 export const PAST_RUNS: Run[] = SEEDS.map(pastRun);

@@ -15,10 +15,17 @@ Do steps 1 to 6 before the code.
 6. **Model.** Prefer a design where the bad order cannot happen to one that repairs it afterwards. Then build a small program that tries every order of these steps with failures. Follow the `modeling-a-design` skill. Compare the model with the list from step 2.
 7. **Code and tests.** Name the code behind each step of the model. Test each guarantee on the real code, because the model does not run it.
 
-When two fixes have failed to protect the same guarantee, even in different scenarios, stop. Find the assumption they share, and change the design and the model before the next fix.
-
 After fixing a bug that depends on the order of events or a failure halfway, follow the `prevention-tests` skill.
 
 After every change to the design, also one that answers a review, open this skill again and repeat steps 2 to 6. Add each reported gap to the model, also one called theoretical.
 
 Put the guarantees and the list from step 2 in a comment on the pull request. For each action and failure, say which step of the model covers it, or why none does.
+
+## When fixes do not help
+
+When two fixes have failed to protect the same guarantee, even in different scenarios, stop fixing.
+
+1. **Collect the facts.** Write down the guarantees, the actions, what you measured, and every order of events that broke the design.
+2. **Ask for a second design.** Start a new subagent and give it only these facts. Do not tell it about your design, so that it finds its own. It only designs and changes no code.
+3. **Compare.** Model both designs. Take the simpler one that keeps every guarantee.
+4. **Improve it.** If a part of the other design is better, build it in and run the model again.

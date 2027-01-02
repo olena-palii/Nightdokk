@@ -50,6 +50,7 @@ case "$1 $2" in
     echo agent ;;
   'logs --follow') case "$*" in *egress*) echo '{"listening": 3128}' ;; *) exec sleep 60 ;; esac ;;
   'container inspect') echo 10.89.0.2 ;;
+  'wait '*) exec sleep 60 ;;
   'start --') case "$3" in agent) touch "$here/preparing"; while [ -e "$here/podman" ] && [ ! -e "$here/release" ]; do sleep 0.02; done ;; esac ;;
 esac
 `;
@@ -97,6 +98,20 @@ export class Visitor {
   post(address: string, body: unknown): Promise<Response> {
     return this.send('POST', address, body);
   }
+
+  async openToDevices(): Promise<void> {
+    const { status } = await this.send('PUT', '/api/remote-access', { enabled: true });
+    expect(status).toBe(200);
+  }
+
+  async connectDevice(): Promise<Visitor> {
+    await this.openToDevices();
+    const { url } = (await (await this.post('/api/remote-access/links', {})).json()) as { url: string };
+    const { origin, port } = new URL(url);
+    const answer = await fetch(url, { method: 'POST', headers: { origin }, redirect: 'manual' });
+    const [cookie = ''] = (answer.headers.get('set-cookie') ?? '').split(';');
+    return new Visitor(() => Number(port), { origin, cookie });
+  }
 }
 
 export class ServerProcess extends Visitor {
@@ -134,20 +149,6 @@ export class ServerProcess extends Visitor {
     const [, port] = /serves on http:\/\/127\.0\.0\.1:(\d+)/.exec(this.lines.join('\n')) ?? [];
     if (port === undefined) throw new Error(`It does not serve: ${this.lines.join('\n')}`);
     return Number(port);
-  }
-
-  async openToDevices(): Promise<void> {
-    const { status } = await this.send('PUT', '/api/remote-access', { enabled: true });
-    expect(status).toBe(200);
-  }
-
-  async connectDevice(): Promise<Visitor> {
-    await this.openToDevices();
-    const { url } = (await (await this.post('/api/remote-access/links', {})).json()) as { url: string };
-    const { origin, port } = new URL(url);
-    const answer = await fetch(url, { method: 'POST', headers: { origin }, redirect: 'manual' });
-    const [cookie = ''] = (answer.headers.get('set-cookie') ?? '').split(';');
-    return new Visitor(() => Number(port), { origin, cookie });
   }
 
   async ended(): Promise<number | NodeJS.Signals | null> {

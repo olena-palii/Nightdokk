@@ -1,17 +1,14 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  // npm start does not start this server yet, so the tests are entries too: code that no test reaches is unused.
+  // `npm run knip` runs twice. The first run finds what neither the server nor a test uses.
+  // The second, with --production, reads only what ends with "!" and finds what only tests use.
   // Some tests start executorOwner.ts, databaseOwner.ts, prototypeOwner.ts, serverOwner.ts and updateOwner.ts as processes.
-  // The types and interfaces that the streams share are entries until N1 joins the parts.
   "entry": [
     "src/test/{databaseOwner,executorOwner,prototypeOwner,serverOwner,updateOwner}.ts",
     "src/test/demo/main.ts",
     "src/test/trial/{executorTrial,serverTrial,trialServer}.ts",
-    "src/core/*.ts",
-    "src/app/{background,nodes,runs,sessions,starting}.ts",
-    "src/api/feature.ts",
-    "src/start/{apiSchema,main}.ts"
+    "src/start/{apiSchema,main}.ts!"
   ],
-  "project": ["src/**/*.ts"],
+  "project": ["src/**/*.ts!", "!src/test/**!", "!src/**/*.test.ts!"],
   "ignoreExportsUsedInFile": true
 }

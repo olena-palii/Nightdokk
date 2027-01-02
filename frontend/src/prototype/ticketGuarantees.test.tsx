@@ -34,6 +34,7 @@ type Action = (stores: Stores, task: BoardTask, other: BoardTask, choice: number
 
 const ANY_TICKET = new Set(['move', 'wait', 'stopWaiting', 'putInside', 'takeOut', 'retype', 'wontDo']);
 const CAN_UNBLOCK = new Set(['stopWaiting', 'finishParts', 'putInside', 'takeOut', 'wontDo']);
+const CAN_ADD_PART = new Set(['splitTask', 'addPart']);
 
 const runOf = ({ runs }: Stores, task: BoardTask): Run | undefined =>
   task.work.kind === 'agent' ? runs.find(({ id }) => task.work.kind === 'agent' && id === task.work.runId) : undefined;
@@ -227,13 +228,15 @@ it('keeps the guarantees of tickets after any sequence of actions', () => {
           const { tickets, tasks } = stores();
           const before = pick(ANY_TICKET.has(name) ? tickets : tasks, task);
           const wasWaiting = boardColumnOf(stores(), before) === 'backlog';
+          const wasBlocked = waitsForBlockers(stores(), before);
           act(() => actions[name]?.(stores(), before, pick(name === 'wait' || name === 'putInside' ? tickets : tasks, other), choice));
           checkGuarantees(stores());
           const linked = stores().tickets.flatMap(runIdsOf);
           if (name !== 'unlink')
             expect(linked, `${name} on ${before.key} lost a run`).toEqual(expect.arrayContaining(tickets.flatMap(runIdsOf)));
           const after = stores().tickets.find(({ id }) => id === before.id) as BoardTask;
-          if (wasWaiting && !CAN_UNBLOCK.has(name)) expect(boardColumnOf(stores(), after), `${name} started ${before.key}`).toBe('backlog');
+          if (mustStillWait(name, wasWaiting, wasBlocked))
+            expect(boardColumnOf(stores(), after), `${name} started ${before.key}`).toBe('backlog');
         }
       } finally {
         cleanup();
@@ -245,4 +248,14 @@ it('keeps the guarantees of tickets after any sequence of actions', () => {
 
 function boardColumnOf({ tickets, runs }: Stores, ticket: BoardTask) {
   return ticketBook(tickets, runs).columnOf(ticket);
+}
+
+function mustStillWait(name: string, wasWaiting: boolean, wasBlocked: boolean) {
+  if (CAN_UNBLOCK.has(name)) return false;
+  return wasBlocked || (wasWaiting && !CAN_ADD_PART.has(name));
+}
+
+function waitsForBlockers(stores: Stores, ticket: BoardTask) {
+  const { blockersOf } = ticketBook(stores.tickets, stores.runs);
+  return boardColumnOf(stores, ticket) === 'backlog' && blockersOf(ticket).length > 0;
 }

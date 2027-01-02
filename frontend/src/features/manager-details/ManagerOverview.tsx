@@ -1,14 +1,17 @@
-import { DesignStatusIcon } from '@/features/design-parts/DesignStatusIcon';
+import { DesignStateIcon } from '@/features/design-parts/DesignStateIcon';
+import { useDesignState } from '@/features/design-parts/useDesignState';
 import { useDesignManager } from '@/features/design-parts/useDesignManager';
 import { RecordLink } from '@/features/linked-text/RecordLink';
 import { useDesignsStore } from '@/store/designs';
 import { criterionDone, type DoneCriterion, type Manager } from '@/domain/managers';
+import type { ShownProof } from '@/domain/proofs';
+import { useShownProofs } from '@/features/proof-card/useShownProofs';
 import { CriterionMark, type CriterionState } from '@/features/proof-card/CriterionMark';
 import { RecordText } from '@/features/record-text/RecordText';
 import { Part } from '@/features/page-part/Part';
 import { WakesUpFor } from '@/features/wakes-up-for/WakesUpFor';
 
-function criterionState(criterion: DoneCriterion, { proofs }: Manager): CriterionState {
+function criterionState(criterion: DoneCriterion, proofs: readonly ShownProof[]): CriterionState {
   if (criterionDone(criterion, proofs)) return 'done';
   return proofs.some(({ id, state }) => id === criterion.proofId && state === 'review') ? 'review_ready' : 'not_started';
 }
@@ -27,6 +30,7 @@ function OutOfScope({ items }: { items: Manager['outOfScope'] }) {
 
 function ManagerDesigns({ manager }: { manager: Manager }) {
   const managerOf = useDesignManager();
+  const stateOf = useDesignState();
   const designs = useDesignsStore()
     .designs.filter((design) => managerOf(design)?.id === manager.id)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -34,12 +38,12 @@ function ManagerDesigns({ manager }: { manager: Manager }) {
   return (
     <Part title="Designs">
       <ul className="space-y-1.5">
-        {designs.map(({ id, title, status }) => (
-          <li key={id} className="flex items-start gap-2.5 text-style-body">
+        {designs.map((design) => (
+          <li key={design.id} className="flex items-start gap-2.5 text-style-body">
             <span className="mt-0.5 flex">
-              <DesignStatusIcon status={status} />
+              <DesignStateIcon state={stateOf(design)} />
             </span>
-            <RecordLink to={{ page: 'designs', designId: id }}>{title}</RecordLink>
+            <RecordLink to={{ page: 'designs', designId: design.id }}>{design.title}</RecordLink>
           </li>
         ))}
       </ul>
@@ -48,6 +52,7 @@ function ManagerDesigns({ manager }: { manager: Manager }) {
 }
 
 export function ManagerOverview({ manager }: { manager: Manager }) {
+  const proofs = useShownProofs(manager.proofs);
   return (
     <div className="space-y-8">
       <Part title="Goal">
@@ -60,7 +65,7 @@ export function ManagerOverview({ manager }: { manager: Manager }) {
             {manager.criteria.map((criterion) => {
               return (
                 <li key={criterion.text} className="flex items-start gap-2.5 text-style-body">
-                  <CriterionMark state={criterionState(criterion, manager)} />
+                  <CriterionMark state={criterionState(criterion, proofs)} />
                   <span>
                     {criterion.text} {criterion.proofId ? <RecordText manager={manager}>{criterion.proofId}</RecordText> : null}
                   </span>

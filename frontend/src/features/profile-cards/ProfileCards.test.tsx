@@ -47,5 +47,5 @@ it('explains how the score is counted only in a hint', () => {
   expect(screen.queryByText(/Score is the mean/)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'How the score is counted' }));
   const note = screen.getByRole('note', { name: 'How the score is counted' });
-  for (const axis of ['No asks', 'Budget', 'Checks', 'Agent review', 'Your review']) expect(within(note).getByText(axis)).toBeVisible();
+  for (const axis of ['No asks', 'Limits', 'Checks', 'Agent review', 'Your review']) expect(within(note).getByText(axis)).toBeVisible();
 });

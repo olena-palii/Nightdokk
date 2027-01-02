@@ -18,8 +18,13 @@ export function LeadSetupView({ back, projectId }: { back: ReactNode; projectId:
       {project && profile ? (
         <>
           <LeadProfileChooser project={project} />
-          <LeadPart key={`lead ${profile.name}`} profile={profile} update={(patch) => update(profile.name, patch)} />
-          <HelperAgents key={`helpers ${profile.name}`} profile={profile} update={(patch) => update(profile.name, patch)} />
+          <LeadPart key={`lead ${profile.name}`} profile={profile} projectId={project.id} update={(patch) => update(profile.name, patch)} />
+          <HelperAgents
+            key={`helpers ${profile.name}`}
+            profile={profile}
+            projectId={project.id}
+            update={(patch) => update(profile.name, patch)}
+          />
         </>
       ) : (
         <EmptyState>There is no such project.</EmptyState>

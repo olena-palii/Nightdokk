@@ -23,7 +23,7 @@ const run: fc.Arbitrary<Run> = fc
     events: fc.array(fc.record({ atMin: fc.nat(500), kind: fc.constantFrom('ask' as const, 'reply' as const), label: fc.constant('a') }), {
       maxLength: 3,
     }),
-    budget: fc.option(fc.record({ unit: fc.constantFrom('usd' as const, 'tokens' as const), max: fc.integer({ min: 1, max: 1000 }) })),
+    budget: fc.option(fc.record({ tokens: fc.integer({ min: 1, max: 1000 }), minutes: fc.integer({ min: 1, max: 1000 }) })),
   })
   .map((fields) => ({ ...seed, ...fields }));
 const runs = fc.array(run, { maxLength: 16 });

@@ -1,10 +1,10 @@
 import { openQuestions, type Design } from '@/domain/designs';
+import { useDesignFinished } from '@/features/design-parts/useDesignState';
 import type { HomeDetail as Opened } from '@/domain/route';
 import { hasNoReview } from '@/domain/stages';
 import type { Run } from '@/domain/types';
 import { DesignBody } from '@/features/design-page/DesignBody';
 import { askersOf, countedQuestions } from '@/features/design-questions/askers';
-import { DesignQuestions } from '@/features/design-questions/DesignQuestions';
 import { QuestionsTab } from '@/features/manager-questions/QuestionsTab';
 import { PrReviewActions } from '@/features/pr-problems/PrReviewActions';
 import type { ReviewDraft } from '@/features/pr-problems/useReviewDraft';
@@ -97,10 +97,11 @@ function QuestionsPane({ managerId, ...pane }: PaneProps & { managerId: string }
 
 function AskedBy({ design }: { design: Design }) {
   const { managers, leads } = useManagersStore();
+  const finished = useDesignFinished()(design);
   return (
     <span className="flex flex-wrap items-center gap-x-1.5">
-      {countedQuestions(openQuestions(design).length)} of
-      {askersOf(design, [...managers, ...leads]).map(({ id, emoji, name }) => (
+      {countedQuestions(openQuestions(design, finished).length)} of
+      {askersOf(design, finished, [...managers, ...leads]).map(({ id, emoji, name }) => (
         <span key={id} className="inline-flex items-center gap-1.5">
           <Portrait emoji={emoji} small />
           {name}
@@ -112,6 +113,7 @@ function AskedBy({ design }: { design: Design }) {
 
 function DesignPane({ designId, ...pane }: PaneProps & { designId: string }) {
   const design = useDesignsStore().designs.find(({ id }) => id === designId);
+  const finished = useDesignFinished();
   if (!design) {
     return (
       <HomePane title="Design" kind="design" {...pane}>
@@ -119,7 +121,7 @@ function DesignPane({ designId, ...pane }: PaneProps & { designId: string }) {
       </HomePane>
     );
   }
-  const asks = openQuestions(design).length > 0;
+  const asks = openQuestions(design, finished(design)).length > 0;
   return (
     <HomePane
       title={design.title}
@@ -127,11 +129,6 @@ function DesignPane({ designId, ...pane }: PaneProps & { designId: string }) {
       kind="design"
       link={{ label: 'Open page', to: { page: 'designs', designId } }}
       {...pane}>
-      {asks ? (
-        <div className="mb-4 border-b border-divider pb-4">
-          <DesignQuestions design={design} />
-        </div>
-      ) : null}
       <DesignBody design={design} talk={pane.size ? 'beside' : 'over'} questionsAbove />
     </HomePane>
   );

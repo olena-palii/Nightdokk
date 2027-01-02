@@ -1,9 +1,11 @@
 import { useState, type ReactNode } from 'react';
+import { designOfStory } from '@/domain/designStories';
 import { formatRoute } from '@/domain/route';
 import { ticketProjectId } from '@/domain/tasks';
 import { TypePicker } from '@/features/ticket-type/TypePicker';
 import { useTicketType } from '@/features/ticket-type/useTicketType';
 import type { BoardTask } from '@/domain/types';
+import { DesignBody } from '@/features/design-page/DesignBody';
 import { ItemKey } from '@/features/item-keys/ItemKey';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
 import { TaskComments } from '@/features/task-comments/TaskComments';
@@ -13,9 +15,10 @@ import { TaskFiles } from '@/features/task-files/TaskFiles';
 import { TaskRelations } from '@/features/task-relations/TaskRelations';
 import { useRelations } from '@/features/task-relations/useRelations';
 import { TaskTitle } from '@/features/task-title/TaskTitle';
-import { TicketHistory } from '@/features/status-history/TicketHistory';
+import { TicketHistory, useHistoryCount } from '@/features/status-history/TicketHistory';
 import { TicketVersions } from '@/features/ticket-versions/TicketVersions';
 import { useBoardsStore } from '@/store/boards';
+import { useDesignsStore } from '@/store/designs';
 import { DesignPlaces } from './DesignPlaces';
 import { Button, Panel, Tabs } from '@/ui';
 
@@ -26,10 +29,11 @@ export interface TaskDetailsProps {
   onClose: () => void;
 }
 
-type DetailsTab = 'overview' | 'relations' | 'comments' | 'history' | 'versions';
+type DetailsTab = 'overview' | 'design' | 'relations' | 'comments' | 'history' | 'versions';
 
 const TAB_LABELS: Record<DetailsTab, string> = {
   overview: 'Overview',
+  design: 'Design',
   relations: 'Relations',
   comments: 'Comments',
   history: 'History',
@@ -40,6 +44,8 @@ export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetail
   const { boards } = useBoardsStore();
   const [tab, setTab] = useState<DetailsTab>('overview');
   const typing = useTicketType(ticket);
+  const design = designOfStory(ticket, useDesignsStore().designs);
+  const history = useHistoryCount(ticket);
   const openFullView = () => {
     window.location.hash = formatRoute({ page: 'task', taskId: ticket.id });
   };
@@ -54,6 +60,7 @@ export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetail
         <TaskFiles ticket={ticket} />
       </>
     ),
+    design: () => (design ? <DesignBody key={design.id} design={design} talk="over" onStoryPage /> : null),
     relations: () => <TaskRelations ticket={ticket} onOpenTicket={onOpenTicket} />,
     comments: () => <TaskComments ticket={ticket} />,
     history: () => <TicketHistory ticket={ticket} />,
@@ -90,9 +97,10 @@ export function TaskDetails({ ticket, facts, onOpenTicket, onClose }: TaskDetail
         label="Task details sections"
         tabs={[
           { id: 'overview', label: TAB_LABELS.overview },
+          ...(design ? [{ id: 'design' as const, label: TAB_LABELS.design }] : []),
           { id: 'relations', label: TAB_LABELS.relations, count: relationCount },
           { id: 'comments', label: TAB_LABELS.comments, count: ticket.comments?.length ?? 0 },
-          { id: 'history', label: TAB_LABELS.history, count: ticket.history?.length ?? 0 },
+          { id: 'history', label: TAB_LABELS.history, count: history },
           { id: 'versions', label: TAB_LABELS.versions, count: ticket.versions?.length ?? 0 },
         ]}
         value={tab}

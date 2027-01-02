@@ -1,3 +1,4 @@
+import { tabled, tested } from './donePoints';
 import type { Run } from "@/domain/types";
 import { planArtifact } from "@/domain/planning";
 import { createRun } from "./createRun";
@@ -15,7 +16,7 @@ export const CONFLICT_RUNS: Run[] = [
     now: "main changed the same lines after the checks passed",
     branch: "feat/transfer-account-names",
     events: [{ atMin: 22, kind: "pr", label: "PR #221 opened" }],
-    budget: { unit: "usd", max: 2 },
+    budget: { tokens: 3_000_000, minutes: 180 },
     proof: {
       reproduce: null,
       verify: {
@@ -52,7 +53,9 @@ export const CONFLICT_RUNS: Run[] = [
     },
     review: {
       summary: "Every transfer now shows the names of both accounts instead of their numbers.",
-      criteria: [{ text: "Both account names are visible", met: true, evidence: "TransferList.test.tsx" }],
+      criteria: [
+        tabled('Transfers show the names of both accounts, or the IBAN when there is no name', 'The list shows names instead of IBANs. 14 of 14 test transfers.', { columns: ['Title', 'Before', 'After'], rows: [['Rent', 'DE44 … 49 31', 'Main account'], ['Savings', 'DE44 … 49 32', 'Savings'], ['Refund', 'FR76 … 78 90', 'Card account']] }, { design: 'design-28' }),
+      ],
       blocks: [
         {
           kind: "text",
@@ -86,7 +89,7 @@ export const CONFLICT_RUNS: Run[] = [
     branch: "feat/account-order",
     events: [{ atMin: 18, kind: "pr", label: "PR #223 opened" }],
     loops: [{ from: "review", to: "work", reason: "Merge main and resolve the conflict", atMin: 21, byOwner: true }],
-    budget: { unit: "usd", max: 2 },
+    budget: { tokens: 3_000_000, minutes: 180 },
     commits: [
       { sha: "a90c4e1", message: "feat: sort accounts by last activity" },
       { sha: "3fd7b52", message: "merge: main into feat/account-order" },
@@ -118,7 +121,9 @@ export const CONFLICT_RUNS: Run[] = [
     },
     review: {
       summary: "The account list shows the most recently used account first. Accounts without transactions come last.",
-      criteria: [{ text: "The account with the newest transaction is first", met: true, evidence: "AccountList.test.tsx" }],
+      criteria: [
+        tested('The account with the newest transaction is first', 'Accounts are sorted by their last transaction.', 'puts the account with the newest transaction first'),
+      ],
       blocks: [
         {
           kind: "text",

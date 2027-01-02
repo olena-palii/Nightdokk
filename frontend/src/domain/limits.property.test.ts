@@ -13,12 +13,13 @@ const status: fc.Arbitrary<RunStatus> = fc.oneof(
   fc.constantFrom('running' as const, 'completed' as const).map((state) => ({ state })),
 );
 const budget: fc.Arbitrary<RunBudget> = fc.record({
-  unit: fc.constantFrom('usd' as const, 'tokens' as const),
-  max: fc.integer({ min: 1, max: 10_000_000 }),
+  tokens: fc.integer({ min: 1, max: 10_000_000 }),
+  minutes: fc.integer({ min: 1, max: 10_000 }),
 });
 const step = fc.record({
   state: fc.constantFrom('done' as const, 'running' as const, 'waiting' as const, 'pending' as const),
   tokens: fc.nat(5_000_000),
+  minutes: fc.nat(1000),
   costUsd: fc.option(fc.double({ min: 0, max: 100, noNaN: true })),
 });
 const run: fc.Arbitrary<Run> = fc
@@ -53,21 +54,20 @@ it('raises at most one limit and never lowers one', () => {
     fc.property(run, (waiting) => {
       const next = continuePastLimit(waiting);
       const rounds = next.maxRounds - waiting.maxRounds;
-      const money = (next.budget?.max ?? 0) - (waiting.budget?.max ?? 0);
+      const tokens = (next.budget?.tokens ?? 0) - (waiting.budget?.tokens ?? 0);
+      const minutes = (next.budget?.minutes ?? 0) - (waiting.budget?.minutes ?? 0);
       expect([0, 1]).toContain(rounds);
-      expect(money).toBeGreaterThanOrEqual(0);
-      expect(rounds > 0 && money > 0).toBe(false);
-      expect(next.budget?.unit).toBe(waiting.budget?.unit);
+      expect(Math.min(tokens, minutes)).toBeGreaterThanOrEqual(0);
+      expect([rounds, tokens, minutes].filter((raise) => raise > 0).length).toBeLessThanOrEqual(1);
     }),
   );
 });
 
-it('starts a budget from the limit that matches its unit', () => {
-  const limits = fc.record({ maxRounds: fc.nat(), maxBudgetUsd: fc.nat(), maxTokens: fc.nat(), fallbackWaitMin: fc.nat() });
+it('gives a new run the tokens and the time that were chosen', () => {
+  const limits = fc.record({ maxRounds: fc.nat(), maxTokens: fc.nat(), maxHours: fc.nat(1000), fallbackWaitMin: fc.nat() });
   fc.assert(
-    fc.property(limits, fc.constantFrom('claude' as const, 'codex' as const, 'antigravity' as const), (chosen, provider) => {
-      const started = startingBudget(chosen, provider);
-      expect(started.max).toBe(started.unit === 'usd' ? chosen.maxBudgetUsd : chosen.maxTokens);
+    fc.property(limits, (chosen) => {
+      expect(startingBudget(chosen)).toEqual({ tokens: chosen.maxTokens, minutes: chosen.maxHours * 60 });
     }),
   );
 });

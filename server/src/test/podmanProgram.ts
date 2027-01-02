@@ -15,7 +15,7 @@ case "$1 $2" in
   'image inspect') echo source=one ;;
   'create --name') echo proxy ;;
   'create '*) echo agent ;;
-  'logs --follow') echo '{"listening": 3128}' ;;
+  'logs --follow' | 'logs --') echo '{"listening": 3128}' ;;
   'logs --tail') echo '{"refused": [{"host": "evil.example", "count": 2}], "more_hosts": 1}' ;;
   'container inspect') case "$4" in *NetworkSettings*) echo 10.89.0.2 ;; *) cat "$here/inspected" ;; esac ;;
   'container exists' | 'image exists') [ "$3" != gone ] && [ "$3" != localhost/gone:dev ] ;;

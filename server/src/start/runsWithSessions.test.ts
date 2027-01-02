@@ -9,7 +9,7 @@ import type { Session } from '../core/session.ts';
 import type { SessionState } from '../core/stateMachine.ts';
 import { SqliteRunRepository } from '../database/runs.ts';
 import { sql } from '../database/sql.ts';
-import { noPullRequests } from '../features/pull-requests/pullRequests.ts';
+import { noPullRequests } from '../test/withoutGitHub.ts';
 import { JoinedWorld } from '../test/joinedWorld.ts';
 import { WORK } from '../test/runWorld.ts';
 import { idOf } from '../test/samples.ts';

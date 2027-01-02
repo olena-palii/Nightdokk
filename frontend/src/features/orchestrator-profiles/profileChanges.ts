@@ -3,9 +3,8 @@ import { formatStageLimits, type StageDefinition, type StageStepConfig, type Sta
 import { mainVersion, type OrchestratorProfile } from './profiles';
 
 const stepSettings = (step: StageStepConfig) => [
-  runModels[step.model].name,
+  step.model === 'default' ? 'Default' : runModels[step.model].name,
   `${step.effort} effort`,
-  step.fallback ? `fallback ${runModels[step.fallback.model].name} ${step.fallback.effort}` : 'no fallback',
   step.agent,
   [...step.skills].sort().join(' + ') || 'no skills',
   formatStageLimits(step.limits) ?? 'no limit',
@@ -43,10 +42,6 @@ function stageChanged(pair: { before: StageDefinition; stage: StageDefinition },
   const changes: string[] = [];
   if (before.enabled !== stage.enabled) changes.push(`${stage.name}: turned ${stage.enabled ? 'on' : 'off'}`);
   if (before.main !== stage.main) changes.push(`${stage.name}: v${String(before.main)} → v${String(stage.main)}`);
-  if (formatStageLimits(from.limits) !== formatStageLimits(to.limits)) {
-    const what = stage.kind === 'work' ? 'Run limits:' : `${stage.name}: limits`;
-    changes.push(`${what} ${formatStageLimits(from.limits) ?? 'none'} → ${formatStageLimits(to.limits) ?? 'none'}`);
-  }
   if (from.instructions !== to.instructions) changes.push(`${stage.name}: instructions rewritten`);
   return changes;
 }

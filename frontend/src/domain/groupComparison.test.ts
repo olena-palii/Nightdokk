@@ -16,7 +16,7 @@ function run(group: string, overrides: Partial<Run> = {}): Run {
     stage: 'review',
     now: 'Merged',
     branch: 'feat/launch-button',
-    budget: { unit: 'usd', max: 2 },
+    budget: { tokens: 2_000_000, minutes: 180 },
     steps: [
       {
         id: 's1',
@@ -53,7 +53,7 @@ describe('compareAgents', () => {
       run('Beige'),
       run('Beige', { loops: [sentBack('verify')] }),
       run('Beige', { loops: [sentBack('review')], events: [{ atMin: 2, kind: 'ask', label: 'Which colour?' }] }),
-      run('Beige', { loops: [sentBack('review', true)], budget: { unit: 'usd', max: 0.5 } }),
+      run('Beige', { loops: [sentBack('review', true)], budget: { tokens: 1, minutes: 180 } }),
     ];
     const [cove] = compareGroups(runs, groupOf).compared;
     expect(cove?.finished).toBe(4);

@@ -1,12 +1,13 @@
 import type { ListedState } from './orchestratorRuns';
+import { runModels, type ProviderId, type RunModelId } from './runModels';
 import type { SessionRecord, SessionOfRun } from './sessionTypes';
-import { claudeEfforts, standardEfforts, type EffortLevel } from './effort';
+import type { EffortLevel } from './effort';
+
+export * from './runModels';
 import type { NoteProperties } from './vault';
 import type { Priority } from './priority';
 import type { IssueOrigin, RunIssueDecision } from './runIssues';
 import type { ChangeDiagramSpec, ChangeGroup, PlanDeviation, PlanOmission } from './runInsights';
-
-export type ProviderId = 'claude' | 'codex' | 'antigravity';
 
 export const waitingReasons = [
   'question',
@@ -58,55 +59,6 @@ export interface PrototypeProject {
 
 export type StepState = 'done' | 'running' | 'waiting' | 'failed' | 'cancelled' | 'pending';
 
-const claudeModel = (name: string) => ({
-  provider: 'claude' as const,
-  name,
-  versionName: (version: string) => `${name} ${version}`,
-  efforts: claudeEfforts,
-  defaultEffort: 'medium' as const,
-});
-
-export const runModels = {
-  'claude-opus': claudeModel('Opus'),
-  'claude-sonnet': claudeModel('Sonnet'),
-  'claude-haiku': claudeModel('Haiku'),
-  'gpt-sol': {
-    provider: 'codex',
-    name: 'GPT Sol',
-    versionName: (version: string) => `GPT-${version} Sol`,
-    efforts: standardEfforts,
-    defaultEffort: 'medium',
-  },
-  'gemini-neon': {
-    provider: 'antigravity',
-    name: 'Gemini Neon',
-    versionName: (version: string) => `Gemini ${version} Neon`,
-    efforts: standardEfforts,
-    defaultEffort: 'medium',
-  },
-} as const satisfies Record<
-  string,
-  {
-    provider: ProviderId;
-    name: string;
-    versionName: (version: string) => string;
-    efforts: readonly EffortLevel[];
-    defaultEffort: EffortLevel;
-  }
->;
-
-export type RunModelId = keyof typeof runModels;
-export const runModelIds = Object.keys(runModels) as RunModelId[];
-
-export interface ModelRecord {
-  model: RunModelId;
-  modelVersion: string | null;
-}
-
-export function modelName(model: RunModelId, version: string | null | undefined): string {
-  return version ? runModels[model].versionName(version) : runModels[model].name;
-}
-
 export const runProvider = (run: Pick<Run, 'model'>): ProviderId => runModels[run.model].provider;
 
 export interface RunStep {
@@ -123,7 +75,10 @@ export interface RunStep {
   tokens: number;
   costUsd: number | null;
   reviewer?: string;
+  onDefault?: true;
   fallbackFor?: RunModelId;
+  fallbackWhy?: 'off' | 'limit';
+  cutOff?: 'rounds' | 'tokens' | 'time';
 }
 
 type ActivityKind = 'text' | 'ask' | 'reply' | 'warn' | 'error' | 'done';
@@ -219,12 +174,15 @@ export interface PullRequestSummary {
   unavailableReason: string | null;
 }
 
-export type RunBudget = { unit: 'usd'; max: number } | { unit: 'tokens'; max: number };
+export interface RunBudget {
+  tokens: number;
+  minutes: number;
+}
 
 export interface RunLimits {
   maxRounds: number;
-  maxBudgetUsd: number;
   maxTokens: number;
+  maxHours: number;
   fallbackWaitMin: number;
 }
 
@@ -237,20 +195,25 @@ export interface RunProof {
   } | null;
 }
 
-export type ScreenKind = 'table' | 'dialog' | 'chart';
+export type ScreenKind = 'table' | 'dialog' | 'chart' | 'settings';
 
-export interface ReviewScreen {
-  id: string;
-  title: string;
-  caption: string;
-  kind: ScreenKind;
-  change: 'new' | 'changed' | 'unchanged';
+export type ProofEvidence =
+  | { kind: 'pictures'; screen: ScreenKind; added?: true }
+  | { kind: 'test'; name: string }
+  | { kind: 'table'; columns: readonly string[]; rows: readonly (readonly string[])[] }
+  | { kind: 'place'; file: string; text: string; was?: string };
+
+export interface PointProof {
+  claim: string;
+  evidence: ProofEvidence;
+  log?: true;
 }
 
-export interface AcceptanceCriterion {
+export interface DonePoint {
   text: string;
-  met: boolean;
-  evidence: string;
+  design?: string;
+  proof: PointProof | null;
+  why?: string;
 }
 
 export const choiceKeys = ['A', 'B', 'C', 'D'] as const;
@@ -266,7 +229,6 @@ export type ReportBlock =
   | { kind: 'criteria' }
   | { kind: 'deviations'; items: readonly PlanDeviation[] }
   | { kind: 'omissions'; items: readonly PlanOmission[] }
-  | { kind: 'comparison'; screens: readonly [ReviewScreen, ...ReviewScreen[]] }
   | { kind: 'choices'; title: string; options: Record<ChoiceKey, ReportOption>; selected: ChoiceKey | null }
   | {
       kind: 'chart';
@@ -280,7 +242,7 @@ export type ReportBlock =
 
 export interface RunReviewReport {
   summary: string;
-  criteria: AcceptanceCriterion[];
+  criteria: DonePoint[];
   blocks: readonly ReportBlock[];
 }
 
@@ -470,6 +432,8 @@ export interface ProviderLimit {
   provider: ProviderId;
   windows: { kind: '5h' | '7d'; remainingPct: number; resetsIn?: string }[] | null;
   reachedResetsIn?: string;
+  reachedUntil?: string;
+  off?: boolean;
   signIn?: 'missing' | 'trying';
 }
 export type { AgentTelemetry, SkillInvocation, SkillInvocations } from './runInsights';

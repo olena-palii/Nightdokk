@@ -18,7 +18,7 @@ from nightdokk.app.check_logs import check_log
 from nightdokk.app.session_host import SessionHost
 from nightdokk.app.stopping import StartGate
 from nightdokk.core.models import OrchestratorRun, OrchestratorRunState, Session
-from nightdokk.core.ports import ContainerSpec, NodeTimeoutError, VcsPort
+from nightdokk.core.ports import ContainerInfo, ContainerSpec, NodeTimeoutError, VcsPort
 from nightdokk.core.runs import WorkflowRun, build_runs
 from nightdokk.features.local_checks.models import NIGHTDOKK_CHECKS, CheckSet
 from nightdokk.features.local_checks.service import (
@@ -248,6 +248,9 @@ class HangingNode(RecordingNode):
         self.stopping.set()
         super().stop_container(container_id)
 
+    def inspect_container(self, container_id: str) -> ContainerInfo:
+        return replace(super().inspect_container(container_id), running=not self.stopping.is_set())
+
     def stream_logs(self, container_id: str) -> Iterator[str]:
         yield "still running"
         self.stopping.wait()
@@ -265,6 +268,73 @@ def test_checks_that_do_not_finish_in_time_are_red(checked: Checked, exit_code: 
 
     assert checked.verdicts() == [(commit, 0)]
     assert checked.log(commit).endswith("did not finish within 0:00:00.\n")
+
+
+class EndedNode(RecordingNode):
+    def __init__(self) -> None:
+        super().__init__()
+        self.time_is_up = Event()
+
+    def stop_container(self, container_id: str) -> None:
+        self.time_is_up.set()
+        super().stop_container(container_id)
+
+    def inspect_container(self, container_id: str) -> ContainerInfo:
+        self.time_is_up.set()
+        return super().inspect_container(container_id)
+
+    def stream_logs(self, container_id: str) -> Iterator[str]:
+        yield "all green"
+        self.time_is_up.wait()
+
+
+def test_checks_that_ended_in_time_stay_green_while_their_log_is_still_read(
+    checked: Checked,
+) -> None:
+    checked.node = EndedNode()
+    commit = checked.commit("just in time")
+    checked.hand_over(commit)
+    checked.node.check_exit_code = 0
+
+    checked.checks(time_limit=timedelta(0)).tick()
+
+    assert checked.verdicts() == [(commit, 1)]
+    assert checked.log(commit).endswith("The checks passed.\n")
+
+
+class SlowlyLookingNode(EndedNode):
+    def __init__(self) -> None:
+        super().__init__()
+        self.is_looking = False
+        self.removal_begins = Event()
+        self.looked_during_removal: bool | None = None
+
+    def inspect_container(self, container_id: str) -> ContainerInfo:
+        if self.time_is_up.is_set():
+            return super().inspect_container(container_id)
+        self.is_looking = True
+        self.time_is_up.set()
+        self.removal_begins.wait(0.5)
+        self.is_looking = False
+        return super().inspect_container(container_id)
+
+    def remove_container(self, container_id: str) -> None:
+        self.looked_during_removal = self.is_looking
+        self.removal_begins.set()
+        super().remove_container(container_id)
+
+
+def test_a_check_container_is_removed_only_after_the_last_look_at_it(checked: Checked) -> None:
+    node = SlowlyLookingNode()
+    checked.node = node
+    commit = checked.commit("just in time")
+    checked.hand_over(commit)
+    node.check_exit_code = 0
+
+    checked.checks(time_limit=timedelta(0)).tick()
+
+    assert node.looked_during_removal is False
+    assert checked.verdicts() == [(commit, 1)]
 
 
 @pytest.mark.parametrize("start_fails", [True, False])
@@ -494,12 +564,18 @@ def test_a_check_set_needs_a_command() -> None:
 
 
 def test_a_red_command_stops_the_script_with_the_red_exit_code(tmp_path: Path) -> None:
-    script = CheckSet(commands=(("true",), ("sh", "-c", "exit 7"), ("touch", "never"))).script()
+    script = CheckSet(
+        commands=(("true",), ("sh", "-c", "echo wrong >&2; exit 7"), ("touch", "never"))
+    ).script()
 
     result = subprocess.run(["/bin/sh", "-c", script], cwd=tmp_path, capture_output=True)
 
     assert result.returncode == 1
-    assert result.stdout.decode().splitlines() == ["$ true", "$ sh -c 'exit 7'"]
+    assert result.stdout.decode().splitlines() == [
+        "$ true",
+        "$ sh -c 'echo wrong >&2; exit 7'",
+        "wrong",
+    ]
     assert not (tmp_path / "never").exists()
 
 

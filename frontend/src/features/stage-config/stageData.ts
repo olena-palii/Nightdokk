@@ -1,6 +1,7 @@
 import type { ChangeSize } from '@/domain/changeSizes';
 import type { ProjectArea } from '@/domain/projectAreas';
 import type { EffortLevel } from '@/domain/effort';
+import type { ModelChoice } from '@/domain/models';
 import type { runModels, StageId } from '@/domain/types';
 
 export type StageConfigId = StageId;
@@ -8,14 +9,8 @@ export type StageModelId = keyof typeof runModels;
 
 export interface StageLimits {
   maxRounds?: number;
-  maxStarts?: number;
   maxMinutes?: number;
   maxTokens?: number;
-}
-
-export interface ModelPick {
-  model: StageModelId;
-  effort: EffortLevel;
 }
 
 export interface StageStepConfig {
@@ -23,9 +18,8 @@ export interface StageStepConfig {
   name: string;
   description: string;
   enabled: boolean;
-  model: StageModelId;
+  model: ModelChoice;
   effort: EffortLevel;
-  fallback?: ModelPick;
   agent: string;
   skills: string[];
   limits?: StageLimits;
@@ -35,7 +29,6 @@ export interface StageStepConfig {
 
 export interface StageVersionEntry {
   instructions: string;
-  limits?: StageLimits;
   steps: StageStepConfig[];
 }
 
@@ -61,8 +54,7 @@ export function hasOneAgent(kind: StageDefinition['kind']): boolean {
 export function formatStageLimits(limits?: StageLimits): string | null {
   if (!limits) return null;
   const parts: string[] = [];
-  if (limits.maxRounds) parts.push(`${String(limits.maxRounds)} rounds`);
-  if (limits.maxStarts) parts.push(`${String(limits.maxStarts)} ${limits.maxStarts === 1 ? 'start' : 'starts'}`);
+  if (limits.maxRounds) parts.push(`${String(limits.maxRounds)} ${limits.maxRounds === 1 ? 'round' : 'rounds'}`);
   if (limits.maxMinutes) parts.push(`${String(limits.maxMinutes)}m`);
   if (limits.maxTokens) parts.push(`${String(Math.round(limits.maxTokens / 1000))}k tok`);
   return parts.length > 0 ? parts.join(' · ') : null;

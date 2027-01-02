@@ -4,13 +4,11 @@ import { RUN_STAGE_LABELS } from '@/domain/orchestratorRuns';
 import { SetupHead, type SetupTab } from '@/features/agent-setup/SetupHead';
 import { InstructionsEditor } from '@/features/library-meta/DefinitionMeta';
 import { Statistics } from '@/features/statistics/Statistics';
-import { LimitsEditor } from '@/features/stage-config/LimitsEditor';
 import {
   hasOneAgent,
   shownVersion,
   type StageConfigId,
   type StageDefinition,
-  type StageLimits,
   type StageStepConfig,
   type StageVersionEntry,
 } from '@/features/stage-config/stageData';
@@ -36,7 +34,6 @@ function versionOptionsFor(item: StageDefinition) {
 function cloneVersion(entry: StageDefinition['versions'][number] | undefined, instructions: string) {
   return {
     instructions,
-    limits: entry?.limits ? { ...entry.limits } : undefined,
     steps: (entry?.steps ?? []).map((s) => ({ ...s, skills: [...s.skills], limits: s.limits ? { ...s.limits } : undefined })),
   };
 }
@@ -142,7 +139,7 @@ function StageParts({
     if (!agent) return null;
     return (
       <div className="border-t border-divider pt-4">
-        <AgentEditor name={item.name} step={agent} withFallback onChange={(next: StageStepConfig) => patchVersion({ steps: [next] })} />
+        <AgentEditor name={item.name} step={agent} onChange={(next: StageStepConfig) => patchVersion({ steps: [next] })} />
       </div>
     );
   }
@@ -202,17 +199,6 @@ function StageDetail({
           onSaveCurrent={(nextText) => patchVersion({ instructions: nextText })}
         />
       ) : null}
-      {isWork ? null : (
-        <div className="space-y-2 border-t border-divider pt-4">
-          <h2 className="text-style-heading">Limits</h2>
-          <LimitsEditor
-            labelPrefix={item.name}
-            limits={entry.limits}
-            fields={['maxRounds', 'maxMinutes', 'maxTokens']}
-            onChange={(limits: StageLimits) => patchVersion({ limits })}
-          />
-        </div>
-      )}
       <StageParts item={item} entry={entry} patchVersion={patchVersion} onEditStep={(stepId) => onEditStep(stepId, `v${String(shown)}`)} />
     </Panel>
   );

@@ -101,9 +101,9 @@ describe('a design with questions on Home', () => {
 });
 
 describe('the page of a design with questions', () => {
-  it('opens on Overview, and keeps the answered questions in History', () => {
+  it('opens on the text, and keeps the answered questions in the history of the story', () => {
     open('#/designs/design-34');
-    expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Text' })).toHaveAttribute('aria-selected', 'true');
 
     fireEvent.click(screen.getByRole('tab', { name: /^Questions\s*2/ }));
     answer(READ, 'No');
@@ -111,7 +111,7 @@ describe('the page of a design with questions', () => {
     press('Send 2 answers');
 
     expect(screen.queryByRole('tab', { name: /^Questions/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Overview' })).toHaveFocus();
+    expect(screen.getByRole('tab', { name: 'Text' })).toHaveFocus();
     fireEvent.click(screen.getByRole('tab', { name: /^History/ }));
     const answers = within(screen.getByRole('list', { name: 'Your answers' }));
     expect(answers.getByText(FOLDER)).toBeVisible();

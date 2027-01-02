@@ -78,43 +78,41 @@ describe('managers', () => {
     expect(names()).toEqual(['Notification chimes']);
   });
 
-  it('marks a part of the goal as done after its proof is accepted', () => {
-    open('#/managers/statement-import/proof');
-    press('Accept proof-5');
+  it('marks a part of the goal as done after the run behind its proof is approved', async () => {
+    open('#/managers/statement-import/overview');
+    const part = () =>
+      within(details())
+        .getByText(/^A row with two currencies is rejected/)
+        .closest('li');
+    expect(part()).toHaveTextContent(/^Waits for the manager:/);
+    fireEvent.click(screen.getByRole('tab', { name: 'Proof of work' }));
+    fireEvent.click(within(screen.getByRole('region', { name: 'Mixed currencies' })).getByRole('link', { name: 'run-103' }));
+    press('Request changes');
+    press('Approve & merge');
+    await pressBack(/^← Back/);
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
-    expect(screen.getByText(/A row with two currencies/).closest('li')).toHaveTextContent(/^Done:/);
-    expect(screen.getByText(/Totals match the bank/).closest('li')).toHaveTextContent(/^Not done:/);
-  });
-
-  it('merges the run behind a proof when you accept it', () => {
-    open('#/managers/statement-import/proof');
-    expect(screen.getByRole('button', { name: 'Accept proof-5' })).toHaveTextContent('Accept and merge');
-    expect(screen.getByText('run-115 has a conflict')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Accept proof-1' })).toBeNull();
-    press('Accept proof-5');
-    fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
-    const status = (ticket: string) =>
-      within(within(details()).getByRole('row', { name: (name) => name.includes(ticket) })).queryByRole('img', { name: 'Done' });
-    expect(status('GC-5')).toBeVisible();
-    expect(status('GC-8')).toBeNull();
+    expect(part()).toHaveTextContent(/^Done:/);
+    expect(
+      within(details())
+        .getByText(/Totals match the bank/)
+        .closest('li'),
+    ).toHaveTextContent(/^Not done:/);
   });
 
   it('shows only proofs of the chosen state', () => {
     open('#/managers/statement-import/proof');
-    press('No proof yet');
+    press('Not proven');
     expect(screen.getByRole('region', { name: 'Totals match the bank' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Large statement' })).toBeNull();
   });
 
   it('shows every proof when a link opens one of them, and then filters from there', () => {
     open('#/managers/statement-import/proof');
-    press('Ready for your review');
+    press('Waits for the manager');
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
     fireEvent.click(within(details()).getByRole('link', { name: 'proof-3' }));
     expect(details().querySelector('#proof-3')).toBeInTheDocument();
-    press('Ready for your review');
-    expect(details().querySelector('#proof-3')).toBeNull();
-    press('Accept proof-5');
+    press('Waits for the manager');
     expect(details().querySelector('#proof-3')).toBeNull();
   });
 
@@ -155,18 +153,12 @@ describe('managers', () => {
     expect(details()).not.toHaveTextContent('Started GC-5, GC-7 and GC-8.');
   });
 
-  it('writes an accepted proof to the log', () => {
-    open('#/managers/statement-import/proof');
-    press('Accept proof-5');
-    fireEvent.click(screen.getByRole('tab', { name: 'Log' }));
-    expect(details()).toHaveTextContent('Accepted proof-5.');
-  });
-
-  it('lists the designs of a manager with their status, and each design leads back to its manager', () => {
+  it('lists the designs of a manager with their state, and each design leads back to its manager', () => {
     open('#/managers/statement-import');
     const designs = within(within(details()).getByRole('region', { name: 'Designs' }));
-    expect(designs.getAllByRole('img').map((icon) => icon.getAttribute('aria-label'))).toEqual(['In progress']);
+    expect(designs.getAllByRole('img').map((icon) => icon.getAttribute('aria-label'))).toEqual(['Waits for you', 'Draft']);
     fireEvent.click(designs.getByRole('link', { name: 'Import statements in several currencies' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
     fireEvent.click(screen.getByRole('link', { name: 'Statement import' }));
     expect(window.location.hash).toBe('#/managers/statement-import/overview');
   });
@@ -207,31 +199,31 @@ describe('managers', () => {
   it('lets one manager differ from its profile, and keeps the others as they were', () => {
     open('#/managers/run-reliability/settings');
     const list = (name: string) => screen.getByRole('combobox', { name });
-    expect(list('Model')).toHaveTextContent(/Opus.*5\.6/);
-    chooseValue(list('Model'), 'claude-sonnet');
+    expect(list('Effort')).toHaveAttribute('data-value', 'medium');
+    chooseValue(list('Effort'), 'high');
     chooseValue(list('When a run asks'), 'leave');
     const mostRuns = () => screen.getByRole('spinbutton', { name: 'Most runs at once' });
     fireEvent.change(mostRuns(), { target: { value: '2' } });
     fireEvent.blur(mostRuns());
     press('Notification chimes');
     expect(mostRuns()).toHaveValue('5');
-    expect(list('Model')).toHaveAttribute('data-value', 'claude-opus');
+    expect(list('Effort')).toHaveAttribute('data-value', 'medium');
     expect(list('When a run asks')).toHaveAttribute('data-value', 'answer');
     press('Run reliability');
-    expect(list('Model')).toHaveAttribute('data-value', 'claude-sonnet');
+    expect(list('Effort')).toHaveAttribute('data-value', 'high');
     expect(list('When a run asks')).toHaveAttribute('data-value', 'leave');
     expect(mostRuns()).toHaveValue('2');
   });
 
-  it('gives the model of a profile only to new managers, and its other settings to every manager', () => {
+  it('gives the effort of a profile only to new managers, and its other settings to every manager', () => {
     open('#/managers');
     press('Setup');
-    chooseValue(screen.getByRole('combobox', { name: 'Manager model' }), 'claude-sonnet');
+    chooseValue(screen.getByRole('combobox', { name: 'Manager effort' }), 'low');
     chooseValue(screen.getByRole('combobox', { name: 'When a run asks' }), 'leave');
     fireEvent.click(pages().getByRole('button', { name: /^Managers/ }));
     press('Run reliability');
     fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
-    expect(screen.getByRole('combobox', { name: 'Model' })).toHaveAttribute('data-value', 'claude-opus');
+    expect(screen.getByRole('combobox', { name: 'Effort' })).toHaveAttribute('data-value', 'medium');
     expect(screen.getByRole('combobox', { name: 'When a run asks' })).toHaveAttribute('data-value', 'leave');
     press('Create new');
     const dialog = within(screen.getByRole('dialog', { name: 'New manager' }));
@@ -240,14 +232,14 @@ describe('managers', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Create manager' }));
     fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
     expect(screen.getByRole('region', { name: 'Phone layout' })).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Model' })).toHaveAttribute('data-value', 'claude-sonnet');
+    expect(screen.getByRole('combobox', { name: 'Effort' })).toHaveAttribute('data-value', 'low');
     expect(screen.getByRole('combobox', { name: 'When a run asks' })).toHaveAttribute('data-value', 'leave');
     fireEvent.click(screen.getByRole('link', { name: 'Feature lead' }));
-    chooseValue(screen.getByRole('combobox', { name: 'Manager model' }), 'claude-opus');
+    chooseValue(screen.getByRole('combobox', { name: 'Manager effort' }), 'high');
     fireEvent.click(pages().getByRole('button', { name: /^Managers/ }));
     press('Phone layout');
     fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
-    expect(screen.getByRole('combobox', { name: 'Model' })).toHaveAttribute('data-value', 'claude-sonnet');
+    expect(screen.getByRole('combobox', { name: 'Effort' })).toHaveAttribute('data-value', 'low');
   });
 
   it('opens the default profile of orchestrators, whichever one was open there, and leads back', async () => {
@@ -297,16 +289,6 @@ describe('managers', () => {
     fireEvent.click(pages().getByRole('button', { name: 'Boards' }));
     expect(screen.getByRole('tab', { name: 'Release v0.2' })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Statement Importer' })).toBeNull();
-  });
-
-  it('accepts no proofs of an archived manager', () => {
-    open('#/managers/statement-import/proof');
-    expect(screen.getByRole('button', { name: 'Accept proof-5' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
-    press('Archive the manager');
-    fireEvent.click(screen.getByRole('tab', { name: 'Proof of work' }));
-    expect(details()).toHaveTextContent('proof-5');
-    expect(screen.queryByRole('button', { name: /^Accept/ })).toBeNull();
   });
 
   it('restores an archived manager with its board', () => {
@@ -389,7 +371,7 @@ describe('managers', () => {
 
   it('keeps the linked proof in full view, also when a filter would hide it', () => {
     open('#/managers/statement-import/proof');
-    press('Ready for your review');
+    press('Waits for the manager');
     expect(details().querySelector('#proof-3')).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
     fireEvent.click(screen.getByRole('link', { name: 'proof-3' }));

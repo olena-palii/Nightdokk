@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { newId } from '@/domain/newId';
 import { lastSessionNumber, sessionId } from '@/domain/sessionIds';
 import { TODAY } from '@/domain/today';
-import type { Run } from '@/domain/types';
+import type { Run, RunLimits } from '@/domain/types';
 import {
   BLIND_OPTION_KEYS,
   type BlindOptionKey,
@@ -15,6 +15,9 @@ import {
   type CreateBlindTestInput,
 } from '@/features/blind-test-data/blindTestTypes';
 import { BLIND_TEST_FIXTURES } from '@/mocks/blindTests';
+import { defaultModel, type ModelSettings } from '@/domain/models';
+import { frozenProfile } from '@/features/orchestrator-profiles/profiles';
+import { INITIAL_MODELS } from '@/mocks/models';
 import { blindRuns, finishBlindRun } from '@/prototype/blindRuns';
 import type { BlindTestsStore } from '@/store/blindTests';
 import type { Setter } from './setter';
@@ -75,15 +78,23 @@ let fixtureSession = lastSessionNumber(
 );
 const nextFixtureSessionId = () => sessionId((fixtureSession += 1));
 
+const keepModels = (variants: readonly BlindVariantConfig[], models: ModelSettings, projectId: string): BlindVariantConfig[] =>
+  variants.map((variant) =>
+    variant.kind === 'orchestrator'
+      ? { ...variant, profile: frozenProfile(variant.profile, defaultModel(models, 'runs', projectId)) }
+      : variant,
+  );
+
 const INITIAL_BLIND_TESTS: BlindTest[] = BLIND_TEST_FIXTURES.map((test) => ({
   ...test,
+  variants: keepModels(test.variants, INITIAL_MODELS, test.projectId),
   rounds: test.rounds.map((round) => ({
     ...round,
     options: round.options.length ? round.options : synthOptions(test, round.roundNumber, round.prompt, nextFixtureSessionId),
   })),
 }));
 
-export const INITIAL_BLIND_RUNS: Run[] = INITIAL_BLIND_TESTS.flatMap(blindRuns);
+export const INITIAL_BLIND_RUNS: Run[] = INITIAL_BLIND_TESTS.flatMap((test) => blindRuns(test));
 
 function buildBlindTest(id: string, input: CreateBlindTestInput, nextSessionId: () => string): BlindTest {
   const rounds: BlindRound[] = Array.from({ length: input.totalRounds }, (_, idx) => {
@@ -106,7 +117,7 @@ function buildBlindTest(id: string, input: CreateBlindTestInput, nextSessionId: 
   };
 }
 
-export function useMockBlindTests(setRuns: Setter<Run[]>, nextSessionId: () => string) {
+export function useMockBlindTests(setRuns: Setter<Run[]>, nextSessionId: () => string, models: ModelSettings, limits: RunLimits) {
   const [blindTests, setBlindTests] = useState<BlindTest[]>(INITIAL_BLIND_TESTS);
 
   const changeRound = useCallback(
@@ -126,12 +137,13 @@ export function useMockBlindTests(setRuns: Setter<Run[]>, nextSessionId: () => s
 
   const createBlindTest = useCallback(
     (input: CreateBlindTestInput): string => {
-      const test = buildBlindTest(`bt-${newId()}`, input, nextSessionId);
-      setRuns((previous) => [...blindRuns(test), ...previous]);
+      const variants = keepModels(input.variants, models, input.projectId);
+      const test = buildBlindTest(`bt-${newId()}`, { ...input, variants }, nextSessionId);
+      setRuns((previous) => [...blindRuns(test, limits), ...previous]);
       setBlindTests((previous) => [test, ...previous]);
       return test.id;
     },
-    [setRuns, nextSessionId],
+    [setRuns, nextSessionId, models, limits],
   );
 
   const completeBlindRounds = useCallback(

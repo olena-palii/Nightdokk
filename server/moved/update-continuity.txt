@@ -1,0 +1,2 @@
+backend/tests/test_update_continuity.py | 1239de71aa4f | parts moved to server/src/start/updateContinuity.test.ts
+  test_a_working_agent_and_a_device_are_kept_by_a_version_with_a_new_migration | replaced by 'a working agent and a connected device are kept by a version with a new migration' in server/src/start/updateContinuity.test.ts. The try on a copy of the database is left out, because it comes back with the first migration after 001_start.sql
