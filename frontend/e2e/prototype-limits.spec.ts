@@ -12,7 +12,7 @@ for (const [name, screen, shown] of [
     await expect(button.getByText('Online')).toBeVisible();
     await expect(button.getByTitle('claude')).toBeVisible({ visible: shown });
     await expect(button.getByTitle('claude')).toHaveText('claude68%84%');
-    await expect(button.getByTitle('antigravity')).toHaveText('antigravity—');
+    await expect(button.getByTitle('antigravity')).toHaveText('antigravitysignedout');
     await button.click();
     await expect(page.getByRole('group', { name: 'Provider limits in detail' })).toBeVisible();
   });

@@ -21,6 +21,7 @@ describe('SettingsView', () => {
       'Run Limits',
       'Sounds',
       'Remote access',
+      'Accounts',
       'Update',
     ]);
     expect(screen.getByRole('tab', { name: 'General' })).toHaveAttribute('aria-selected', 'true');

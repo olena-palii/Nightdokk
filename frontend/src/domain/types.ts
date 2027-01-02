@@ -470,6 +470,8 @@ export interface ProviderLimit {
   provider: ProviderId;
   windows: { kind: '5h' | '7d'; remainingPct: number; resetsIn?: string }[] | null;
   reachedResetsIn?: string;
+  reachedUntil?: string;
+  off?: boolean;
   signIn?: 'missing' | 'trying';
 }
 export type { AgentTelemetry, SkillInvocation, SkillInvocations } from './runInsights';
