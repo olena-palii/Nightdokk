@@ -1,0 +1,33 @@
+backend/src/nightdokk/api/projects.py | 59f0c70487fb | parts moved to server/src/api/projects.ts
+  CreateProjectRequest
+  build_projects_router | replaced by projectRoutes in server/src/api/projects.ts
+  POST /api/projects
+  DELETE /api/projects/{project_id}
+backend/src/nightdokk/api/runs.py | b1dd0a55ad64 | parts moved to server/src/api/runs.ts
+  StartRun
+  ApproveRun
+  build_runs_router | replaced by runRoutes in server/src/api/runs.ts
+  POST /api/runs
+  POST /api/runs/{run_id}/approve
+  POST /api/runs/{run_id}/cancel
+backend/src/nightdokk/api/sign_ins.py | 2b6136120bac | parts moved to server/src/api/catalog.ts
+  build_sign_ins_router | replaced by catalogRoutes in server/src/api/catalog.ts
+  POST /api/sign-ins/{provider}/try-again
+backend/src/nightdokk/api/sessions.py | 58ebb8c1fe99 | parts moved to server/src/api/sessions.ts
+  SessionApi | replaced by SessionParts in server/src/api/sessions.ts
+  _build_end_router | replaced by sessionRoutes in server/src/api/sessions.ts
+  build_sessions_router | replaced by sessionRoutes in server/src/api/sessions.ts
+  POST /api/sessions/{session_id}/cancel
+  POST /api/sessions/{session_id}/archive
+  POST /api/sessions
+backend/src/nightdokk/app/session_requests.py | 2d84ccafae91 | parts moved to server/src/api/sessions.ts
+  CreateSessionRequest
+  REQUEST_ERRORS | replaced by sessionRoutes in server/src/api/sessions.ts
+backend/tests/test_runs_api.py | 5e1529dc3eee | parts moved to server/src/api/sessionActions.test.ts
+  test_only_mistakes_in_a_session_request_are_client_errors
+backend/tests/test_sessions_api.py | 428bcf775ccf | parts moved to server/src/api/runActions.test.ts
+  test_a_single_session_is_not_cancelled_as_a_run
+backend/tests/test_approvals.py | e6457a520270 | parts moved to server/src/api/runActions.test.ts
+  test_an_approval_that_names_no_attempt_is_invalid
+backend/tests/test_start_run_api.py | 6305795095ad | parts moved to server/src/api/runActions.test.ts
+  test_the_response_is_the_run_as_listed

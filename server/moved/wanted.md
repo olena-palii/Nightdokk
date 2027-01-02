@@ -21,7 +21,7 @@ The TypeScript server differs from the Python one in these points, and a review 
 - **`NaN` in JSON** is refused, because it is not JSON.
 - **Whole numbers over 2^53** are refused as a count, because JavaScript would round them.
 - **`\d` in a regular expression** means only 0 to 9, not the digits of other scripts.
-- **Ids** are accepted only as 8-4-4-4-12 characters with hyphens, in small or capital letters. Python also takes them without hyphens or in braces. No page writes them so.
+- **Ids** are accepted only as 8-4-4-4-12 characters with hyphens, in small or capital letters. Python also takes them without hyphens or in braces. Only the key of a new run comes so from a page, see "An id in a request".
 - **Times** have milliseconds, Python has microseconds. Nothing may depend on two events having different times: order by id. `Time` takes only the form with `T`, seconds, a zone and `:` in its offset. Python also takes a space, small letters, `+0000`, a comma or seconds since 1970. What an agent prints in another form, its parser turns into a date first and then calls `timeOf`.
 - **The time in "The usage limit was reached again without progress after"** is written as `2026-12-11T12:05:00.000Z`, the one form of a `Time`. Python writes `2026-12-11T12:05:00+00:00`. No page reads the time out of this text.
 - **The text of an error about wrong data** comes from Zod, not from Pydantic. Our own rules in it, such as `stop must be the latest stop`, keep their words, and all broken rules are named, not only the first.
@@ -108,10 +108,12 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A body that is not JSON** gets 400, and a JSON body sent as another type gets 415. Python answers 422 for both. Invalid UTF-8 in a JSON body gets 400 in both, and is never replaced by `�`. The pages and the commands in the README send JSON as JSON.
 - **A form that ends in the middle** gets 400. Python takes the fields that arrived whole and drops the rest, so an upload could be missing without an error.
 - **A wrong method on a known path** gets 404 instead of 405, and a path with a slash at its end gets 404 instead of a redirect. `HEAD` on the path of a `GET` gets 200 instead of 405. The pages use none of them.
-- **While the executor does not answer**, the endpoints that need the disk of its computer answer 503: the worktrees of a project, and the folder, the archive question and the content of an artifact of a session. In Python the server reads that disk itself, so this cannot happen there.
+- **While the executor does not answer**, the endpoints that need the disk of its computer answer 503: a new project, the worktrees of a project, and the folder, the archive question and the content of an artifact of a session. In Python the server reads that disk itself, so this cannot happen there.
 - **A query parameter given twice**, such as `?tag=a&tag=b`, is refused with 422. Python takes the last one. The pages never send one twice.
 - **A number in a query** has only digits and a sign. Python also takes `50.0` and `1_0`. The pages never write them like that.
 - **Broken UTF-8 in a query**, such as `?tag=%FF`, is kept as the text `%FF`. Python replaces it by `�`. No page sends it.
+- **An id in a request** has its dashes. Only the key of a new run may come without them, and the id in `GET /api/runs/{run_id}`, because the pages send their own key in both. Python takes every id also without dashes, in braces, or after `urn:uuid:`. The pages send all other ids as they got them.
+- **Yes or no in a JSON body** is `true` or `false`. Python also takes texts such as `"yes"`, and `1` and `0`. Only `needs_graphics` of a new session is one, and no page sends it.
 
 ## Other devices
 
@@ -140,6 +142,8 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **The recovery judges only sessions whose node has answered.** The others would fail as missing.
 - **No call hands over a path of the executor.** It names a session, a check or a project, and a name inside the folder. Four calls keep a path, because the owner chose or sees it: `setFolder`, `lookAt`, the list of worktrees with the `worktree` of `clone`, and the folder that `look` shows.
 - **`source_ref` of the first session of a run** without a chosen source is the path of the owner's folder, as in Python, because the project has it. If it starts from the copy of a project, or a later session takes over a workspace, it is the name of the branch, where Python writes the path of the folder. A chosen source stays what was chosen. No page shows it, and nothing reads it after the start.
+- **Each computer fetches its own copy of a project**, and has its own problem and its own time for the next try. Python has one of each for a project.
+- **A run whose computer does not answer waits in the queue with that reason**, and its project is asked for again after a minute. Python reads the address of the project itself, so this cannot happen there.
 
 ## Overlapping work
 
@@ -150,5 +154,5 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A reader whose session ends just before it opens the log** ends without a word. Python logs one error, "A running session with a container is required". The session is the same in both.
 - **Right before a queued run starts, the queue looks again** whether the run still waits, has no session and a place is free. Python counts the free places once for each pass. A session can go on in between, such as after a reply, and Python then starts one run more than the limit.
 - **An approval of an unknown run while the server stops** says that the run is not found. Python says that Nightdokk is stopping. The run is read first, because its computer decides which lock to take.
-- **An error while the server works on a pull request, reads its checks or answers its comments is not logged during a stop**, because every call that the stop cuts off fails then. Python logs it, also the warning that the comments wait for GitHub. Before a stop, both log it.
+- **An error while the server works on a pull request, reads its checks, answers its comments, merges it or fetches the copy of a project is not logged during a stop**, because every call that the stop cuts off fails then. Python logs it, also the warning that the comments wait for GitHub. Before a stop, both log it.
 - **The facts of a run about its pull request are read again after Git has answered**, so what was saved meanwhile counts, such as a new commit or an approval. Python uses the older ones.

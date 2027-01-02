@@ -1,7 +1,6 @@
 import { linesOf } from './lines.ts';
 import { change, create } from './model.ts';
 import { type CheckOutcome, type CheckResult, Judgement, type PullRequestReading, type Verdict } from './pullRequests.ts';
-import { countCharacters } from './text.ts';
 import { millisecondsBetween, type Time } from './time.ts';
 
 const MINUTE = 60_000;
@@ -9,6 +8,8 @@ const NO_CHECKS_AFTER = 15 * MINUTE;
 const SILENT_AFTER = 120 * MINUTE;
 const OTHER_HEAD_AFTER = 5 * MINUTE;
 const LOG_CHARS = 10_000;
+const PIECE_CHARS = 64 * 1024;
+const ERROR = '##[error]';
 
 const distinct = (names: Iterable<string>): string[] => [...new Set(names)].sort();
 
@@ -67,15 +68,44 @@ function withoutColors(log: string): string {
   return [first, ...rest].join('');
 }
 
+const cleanLines = (log: string): string[] => linesOf(withoutColors(withoutTimes(log)));
+const isError = (line: string): boolean => line.startsWith(ERROR);
+
+function endOfErrorBefore(log: string, end: number, size: number): number {
+  let upTo = end;
+  while (upTo > 0) {
+    const start = upTo <= size ? 0 : log.lastIndexOf('\n', upTo - size - 1) + 1;
+    if (cleanLines(log.slice(start, upTo)).some(isError)) return upTo;
+    upTo = start;
+  }
+  return -1;
+}
+
+const endOfLastError = (log: string): number => endOfErrorBefore(log, endOfErrorBefore(log, log.length, PIECE_CHARS), 1);
+
+const startOfEnd = (log: string, size: number): number => (size >= log.length ? 0 : log.lastIndexOf('\n', log.length - size) + 1);
+
+function upToLastError(log: string): string {
+  const lines = cleanLines(log);
+  const lastError = lines.findLastIndex(isError);
+  return (lastError === -1 ? lines : lines.slice(0, lastError + 1)).join('\n');
+}
+
+function cutTo(text: string, limit: number): string | null {
+  const characters = Array.from(text.slice(-2 * (limit + 1)));
+  return characters.length <= limit ? null : `…${characters.slice(characters.length - limit).join('')}`;
+}
+
 function failedPart(log: string, limit: number): string {
-  const lines = linesOf(withoutColors(withoutTimes(log)));
-  const lastError = lines.findLastIndex((line) => line.startsWith('##[error]'));
-  const text = (lastError === -1 ? lines : lines.slice(0, lastError + 1)).join('\n');
-  const length = countCharacters(text);
-  if (length <= limit) return text;
-  return `…${Array.from(text)
-    .slice(length - limit)
-    .join('')}`;
+  const end = endOfLastError(log);
+  const shown = end === -1 ? log : log.slice(0, end);
+  for (let size = 4 * limit + 1; ; size *= 2) {
+    const start = startOfEnd(shown, size);
+    const text = upToLastError(shown.slice(start));
+    const cut = cutTo(text, limit);
+    if (cut !== null) return cut;
+    if (start === 0) return text;
+  }
 }
 
 export interface FailedCheck {

@@ -230,10 +230,11 @@ export class PretendRemoteGit implements RemoteGitPort {
     return Promise.resolve(this.knowsWork);
   }
 
-  refreshCopy(copy: Parameters<RemoteGitPort['refreshCopy']>[0]): Promise<void> {
+  async refreshCopy(...[copy, stopped]: Parameters<RemoteGitPort['refreshCopy']>): Promise<void> {
+    await Promise.resolve();
     this.refreshed.push(copy);
     this.whileAsked();
-    return Promise.resolve();
+    stopped?.throwIfAborted();
   }
 
   writeNewestBase(order: Parameters<RemoteGitPort['writeNewestBase']>[0]): Promise<boolean> {

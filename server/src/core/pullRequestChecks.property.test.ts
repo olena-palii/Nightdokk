@@ -4,6 +4,7 @@ import { NOW } from '../test/samples.ts';
 import { create } from './model.ts';
 import { failedLog, judge, judgeWait } from './pullRequestChecks.ts';
 import { type CheckOutcome, type CheckResult, Judgement, type PullRequestReading, Verdict } from './pullRequests.ts';
+import { linesOf } from './lines.ts';
 import { countCharacters } from './text.ts';
 import { later } from './time.ts';
 
@@ -182,6 +183,64 @@ describe('the log', () => {
     expect(failedLog(failed)).toBe(
       'The check tests failed. https://example.test/1\nred\n##[error]it broke\n\n' +
         'The check lint failed. It has no page.\nIts log is not available.',
+    );
+  });
+
+  const wholeLogRead = (log: string, limit: number): string => {
+    const clean = log
+      .replace(/(?<![^\n])\ufeff?\d{4}-\d\d-\d\dT[\d:.]+Z ?/g, '')
+      .replaceAll('\x1b', '\ue000')
+      .replace(/\ue000\[[0-9;]*[A-Za-z]/g, '')
+      .replaceAll('\ue000', '\x1b');
+    const lines = linesOf(clean);
+    const lastError = lines.findLastIndex((line) => line.startsWith('##[error]'));
+    const text = Array.from((lastError === -1 ? lines : lines.slice(0, lastError + 1)).join('\n'));
+    return text.length <= limit ? text.join('') : `…${text.slice(text.length - limit).join('')}`;
+  };
+
+  it('a log that is read from its end shows the same as one that is read as a whole', () => {
+    const part = fc.constantFrom(
+      '\n',
+      '\n',
+      '\r',
+      '\r\n',
+      '##[error]',
+      '##',
+      '…',
+      '[error]',
+      'boom',
+      '😀',
+      '\x1b[31m',
+      '\x1b',
+      '2027-01-01T00:00:00.1Z ',
+      '\ufeff',
+    );
+    fc.assert(
+      fc.property(fc.array(part, { maxLength: 60 }), fc.constantFrom(1, 400, 1000, 2500), (parts, checks) => {
+        const log = parts.join('');
+        const others = Array.from({ length: checks - 1 }, () => ({ check: aCheck('x', 'failed'), log: '' }));
+        const shown = failedLog([{ check: aCheck('tests', 'failed'), log }, ...others]).split('\n\nThe check x failed.')[0];
+        const expected = wholeLogRead(log, Math.floor(10_000 / checks)) || 'Its log is not available.';
+        expect(shown).toBe(`The check tests failed. It has no page.\n${expected}`);
+      }),
+      { numRuns: 500 },
+    );
+  });
+
+  it('a line that only mentions an error does not hide the last real one', () => {
+    const log = `##[error]it broke\n${'it printed ##[error] here\n'.repeat(5000)}`;
+    expect(failedLog([{ check: aCheck('tests', 'failed'), log }])).toBe('The check tests failed. It has no page.\n##[error]it broke');
+  });
+
+  it('a log has an end also when there are more failed checks than characters to show', () => {
+    const failed = Array.from({ length: 10_001 }, () => ({ check: aCheck('x', 'failed'), log: 'boom' }));
+    expect(failedLog(failed).split('\n\n')).toEqual(failed.map(() => 'The check x failed. It has no page.\n…'));
+  });
+
+  it('an error far from the end is found, also with a color inside its marker', () => {
+    const log = `start\n##\x1b[1m[error]it broke\n${'clean up\n'.repeat(20_000)}`;
+    expect(failedLog([{ check: aCheck('tests', 'failed'), log }])).toBe(
+      'The check tests failed. It has no page.\nstart\n##[error]it broke',
     );
   });
 

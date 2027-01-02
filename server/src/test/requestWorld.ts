@@ -4,7 +4,7 @@ import { SqliteRequestChecksRepository } from '../features/request-checks/reposi
 import { RequestChecks } from '../features/request-checks/requestChecks.ts';
 import { SqliteRequestCommentsRepository } from '../features/request-comments/repository.ts';
 import { RequestComments } from '../features/request-comments/requestComments.ts';
-import type { Executor, Executors } from '../core/executor.ts';
+import type { Executor, Executors, ProjectPlace } from '../core/executor.ts';
 import { ForbiddenPhrases } from '../core/forbidden.ts';
 import type { OrchestratorRun } from '../core/run.ts';
 import { later } from '../core/time.ts';
@@ -34,12 +34,22 @@ export class RequestWorld {
   readonly secrets = new PretendSearch();
   readonly comments = new SqliteRequestCommentsRepository(this.database);
   phrases = () => Promise.resolve(new ForbiddenPhrases([]));
-  remoteUrl: () => Promise<string | null> = () => Promise.resolve('https://github.com/someone/project.git');
+  remoteUrl: (project: ProjectPlace) => Promise<string | null> = () => Promise.resolve('https://github.com/someone/project.git');
+  readonly nodes: string[] = [];
   stopped = new AbortController();
   requests!: PullRequests;
   checks!: RequestChecks;
   reviews!: RequestComments;
   #passed = 0;
+  readonly shared = {
+    executors: { of: (node) => this.#executor(node) } satisfies Executors,
+    clock: { now: () => later(NOW, this.#passed) },
+    log: {
+      info: () => undefined,
+      warning: (told: string) => void this.warnings.push(told),
+      error: (...told: unknown[]) => void this.errors.push(told),
+    },
+  };
   #steps = 10;
 
   constructor() {
@@ -48,25 +58,26 @@ export class RequestWorld {
   }
 
   restart(): void {
-    const { github, git: remoteGit, files, secrets, comments } = this;
-    const projects = { remoteUrl: () => this.remoteUrl() };
-    const executor = { github, remoteGit, files, secrets, projects } as unknown as Executor;
-    const executors: Executors = { of: () => executor };
-    const clock = { now: () => later(NOW, this.#passed) };
-    const log = {
-      info: () => undefined,
-      warning: (told: string) => void this.warnings.push(told),
-      error: (...told: unknown[]) => void this.errors.push(told),
-    };
-    this.github.now = clock.now;
+    const { shared, comments } = this;
+    this.github.now = shared.clock.now;
     const logs = {
       write: (_: string, commit: string, lines: Iterable<string>) => Promise.resolve(void this.logs.set(commit, [...lines].join('\n'))),
       read: (_: string, commit: string) => Promise.resolve(this.logs.get(commit) ?? null),
     };
-    const shared = { executors, clock, log };
     this.requests = new PullRequests({ ...shared, comments, repository: new SqlitePullRequestRepository(this.database) });
     this.checks = new RequestChecks({ ...shared, logs, repository: new SqliteRequestChecksRepository(this.database) });
     this.reviews = new RequestComments({ ...shared, repository: comments, phrases: () => this.phrases() });
+  }
+
+  #executor(node: string): Executor {
+    this.nodes.push(node);
+    const { github, git: remoteGit, files, secrets } = this;
+    const projects = { remoteUrl: (project: ProjectPlace) => this.remoteUrl(project) };
+    return { github, remoteGit, files, secrets, projects } as unknown as Executor;
+  }
+
+  pass(seconds: number): void {
+    this.#passed += seconds * 1000;
   }
 
   add(commit: string): void {
@@ -80,7 +91,7 @@ export class RequestWorld {
   }
 
   async after(seconds: number): Promise<void> {
-    this.#passed += seconds * 1000;
+    this.pass(seconds);
     await this.tick();
   }
 
