@@ -10,7 +10,6 @@ const STATES_WITH_FIELDS = [
   'Designs',
   'Designs, new idea',
   'Idea, discussion with a manager',
-  'Design, cancelling',
   'Notes in reading mode',
   'Notes, new note',
   'Notes, new tag',

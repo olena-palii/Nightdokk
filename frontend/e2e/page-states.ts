@@ -84,31 +84,37 @@ export const pageStates: PageState[] = [
   { name: 'Design, with questions', route: 'designs/design-34' },
   { name: 'Design, questions', route: 'designs/design-34', open: tab(/^Questions/) },
   { name: 'Design, answered questions in the history', route: 'designs/design-34', open: answerAll },
-  { name: 'Design without a story', route: 'designs/design-38' },
+  { name: 'Design of a story without tasks', route: 'designs/design-38' },
   { name: 'Design, mentioned in tickets and designs', route: 'designs/design-12' },
   { name: 'Task, mentions of a design', route: 'task/tsk-13' },
   { name: 'Boards, small tasks', route: 'boards' },
   { name: 'Story with a design', route: 'boards/brd-1', open: press('Full-Page Review & Screenshot Diff') },
   { name: 'Story in full view, with a design', route: 'task/st-4' },
   { name: 'Story without a design', route: 'boards/brd-1', open: press('Modular Feature Architecture') },
-  { name: 'Design, accepted proofs', route: 'designs/design-31', open: tab('Overview') },
-  { name: 'Design, proofs that wait', route: 'designs/design-28', open: tab('Overview') },
+  { name: 'Design, accepted proofs', route: 'designs/design-31', open: tab('Text') },
+  { name: 'Design, proofs that wait', route: 'designs/design-28', open: tab('Text') },
   { name: 'Design, unchanged parts of two versions', route: 'designs/design-31', open: press('6 parts without changes') },
   {
     name: 'Design, one part at a time',
     route: 'designs/design-31',
     open: async (page) => {
-      await tab('Overview')(page);
+      await tab('Text')(page);
       await press('One part at a time')(page);
     },
   },
   { name: 'Design, large picture', route: 'designs/design-34', open: press('Make the picture Folders large'), modal: true },
-  { name: 'Design, not implemented yet', route: 'designs/design-28', open: press('Mark as implemented') },
-  { name: 'Design, cancelling', route: 'designs/design-31', open: press('Cancel design'), modal: true },
-  { name: 'Design, implemented', route: 'designs/design-12' },
+  { name: 'Design of a finished story', route: 'designs/design-23' },
+  {
+    name: 'Story with a design, its tab in the board details',
+    route: 'boards/brd-1',
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Full-Page Review & Screenshot Diff', exact: true }).click();
+      await tab('Design')(page);
+    },
+  },
   { name: 'Design, plan', route: 'designs/design-28', open: tab('Plan') },
   { name: 'Design, history', route: 'designs/design-12', open: tab(/^History/) },
-  { name: 'Design, cancelled', route: 'designs/design-17' },
+  { name: 'Design of a story closed as won’t do', route: 'designs/design-17' },
   {
     name: 'Design, text of a version',
     route: 'designs/design-28',
@@ -122,6 +128,7 @@ export const pageStates: PageState[] = [
     name: 'Manager, opened from a design',
     route: 'designs/design-34',
     open: async (page) => {
+      await tab('Overview')(page);
       await page.getByRole('link', { name: 'Run reliability' }).click();
       await page.getByRole('button', { name: '← Back to Designs' }).waitFor();
     },

@@ -32,7 +32,7 @@ test('a design shows its icon, number, title, label, project and time in this or
   const row = page.getByRole('row', { name: /design-28/ });
   const parts = await Promise.all(
     [
-      row.getByRole('img', { name: 'In progress' }),
+      row.getByRole('img', { name: 'Waits for you' }),
       row.getByText('design-28'),
       row.getByRole('link'),
       row.getByText('6 changes', { exact: true }),
@@ -66,16 +66,13 @@ test('on a phone a title has the whole width and its label stands above it befor
   expect(Math.abs((label?.middle ?? 0) - (time?.middle ?? 0))).toBeLessThanOrEqual(3);
 });
 
-test('on a phone the status tabs stay in one row and the chosen one scrolls into view', async ({ page }) => {
+test('on a phone the state tabs stay in one row, all of them in view', async ({ page }) => {
   await openDesigns(page, phone);
   const tabs = page.getByRole('tab');
-  await expect(tabs).toHaveCount(6);
+  await expect(tabs).toHaveCount(4);
   const middles = await Promise.all((await tabs.all()).map(async (tab) => (await boxOf(tab)).middle));
   expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(1);
-  const last = page.getByRole('tab', { name: /^Cancelled/ });
-  await expect(last).not.toBeInViewport();
-  await page.getByRole('tab', { selected: true }).press('End');
-  await expect(last).toBeInViewport({ ratio: 0.99 });
+  for (const tab of await tabs.all()) await expect(tab).toBeInViewport({ ratio: 0.99 });
 });
 
 test('the project field of a new idea shows the dot of the chosen project', async ({ page }) => {
