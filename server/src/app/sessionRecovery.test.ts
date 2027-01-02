@@ -322,3 +322,10 @@ it.each([true, false])(
     expect([own.session.state, own.session.error_message, own.running]).toEqual(['failed', 'no image', []]);
   },
 );
+
+it('a recovery begins only when Podman answers', async () => {
+  const own = aRecovery('running');
+  own.podman.isThere = () => false;
+  await expect(own.recover()).rejects.toThrow(NodeUnavailableError);
+  expect(own.podman.calls).toEqual([]);
+});
