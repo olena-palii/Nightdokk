@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import { existsSync, readdirSync, rmSync, statfsSync } from 'node:fs';
+import { readdirSync, rmSync, statfsSync } from 'node:fs';
 import path from 'node:path';
-import { isInstalled, unknownMigrations } from './choice.mjs';
+import { hasNodeServer, isInstalled, otherServer, serverOf, unknownMigrations } from './choice.mjs';
 import { TRY_FOLDER, tryOnACopy } from './try.mjs';
 
 const INSTALLED = /^[0-9a-f]{12}-[0-9a-f]{6}$/;
@@ -81,8 +81,10 @@ export class Installer {
 
     await this.#build(folder);
     const keepsBackend = (await this.#changesOnlyThePage(folder, running)) ? running.folder : null;
-    this.#step('trying the new version on a copy of the database');
-    await tryOnACopy({ versions: this.#versions, databasePath, project, folder, env: this.#env, run: this.#run });
+    if (!hasNodeServer(folder)) {
+      this.#step('trying the new version on a copy of the database');
+      await tryOnACopy({ versions: this.#versions, databasePath, project, folder, env: this.#env, run: this.#run });
+    }
     this.#step('building the session image if it changed');
     await this.#program(folder, process.execPath, RUN, 'image:build', '--here', '--if-needed');
     await this.#program(this.#versions, 'sync');
@@ -120,9 +122,9 @@ export class Installer {
   }
 
   #checkFits(folder, databasePath) {
-    if (!existsSync(path.join(folder, 'backend/src/nightdokk/adapters/sqlite/known_database.py'))) {
-      throw new Error('That version is too old: it does not check that it knows the database before it starts');
-    }
+    if (!serverOf(folder)) throw new Error('That version is too old: it does not check that it knows the database before it starts');
+    const other = otherServer(databasePath, folder);
+    if (other) throw new Error(other);
     const unknown = unknownMigrations(databasePath, folder);
     if (unknown.length > 0) throw new Error(`That version does not know these changes of your database: ${unknown.join(', ')}`);
   }
@@ -133,13 +135,14 @@ export class Installer {
     this.#step('installing the dependencies');
     await this.#program(backend, 'uv', 'sync', '--frozen');
     await this.#program(frontend, 'npm', 'ci', '--include=dev', '--no-audit', '--no-fund');
+    if (hasNodeServer(folder)) await this.#program(path.join(folder, 'server'), 'npm', 'ci', '--omit=dev', '--no-audit', '--no-fund');
     this.#step('building the site');
     const vite = path.join(frontend, 'node_modules/vite/bin/vite.js');
     await this.#program(frontend, process.execPath, vite, 'build', '--outDir', 'dist', '--emptyOutDir', '--logLevel', 'error');
   }
 
   async #changesOnlyThePage(folder, running) {
-    if (!isInstalled(this.#versions, running.folder)) return false;
+    if (!isInstalled(this.#versions, running.folder) || hasNodeServer(folder)) return false;
     const backend = path.join(folder, 'backend');
     const python = path.join(backend, '.venv/bin/python');
     const kinds = await this.#program(backend, python, '-m', 'nightdokk', 'update-kinds', running.commit).catch(() => null);
