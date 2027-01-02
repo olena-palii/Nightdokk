@@ -324,6 +324,7 @@ class ContainerInfo:
     exit_code: int | None
     network_open: bool = False
     started: bool = True
+    attempt: UUID | None = None
 
 
 class NodeTimeoutError(RuntimeError):

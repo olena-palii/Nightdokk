@@ -1,23 +1,38 @@
 import { NodeUnavailableError } from '../core/errors.ts';
-import type { Executor } from '../core/executor.ts';
+import type { ContainerPort, Executor } from '../core/executor.ts';
 import type { Ask } from './ask.ts';
 import type { Connection } from './connection.ts';
+import { containers } from './containers.ts';
+import { nodeOf } from './node.ts';
 import { inOwnErrors } from './ownErrors.ts';
 import { projectFolders } from './projectFolders.ts';
 import { sessionFiles } from './sessionFiles.ts';
 import { workspaces } from './workspaces.ts';
 
-type AnsweredPorts = Pick<Executor, 'projects' | 'workspaces' | 'files'>;
+type AnsweredPorts = Pick<Executor, 'node' | 'projects' | 'workspaces' | 'files'> & { containers: Omit<ContainerPort, 'readLines'> };
 
 export class NodeExecutors {
   readonly #connections = new Map<string, Connection>();
+  readonly #isRecovered: (nodeId: string) => boolean;
+
+  constructor(isRecovered: (nodeId: string) => boolean) {
+    this.#isRecovered = isRecovered;
+  }
 
   connect(nodeId: string, connection: Connection): void {
     this.#connections.set(nodeId, connection);
   }
 
   of(nodeId: string): AnsweredPorts {
-    const ask: Ask = async (method, params, options) => {
+    return this.#ports(nodeId, () => this.#isRecovered(nodeId));
+  }
+
+  beforeRecovery(nodeId: string): AnsweredPorts {
+    return this.#ports(nodeId, () => true);
+  }
+
+  #ports(nodeId: string, isOpen: () => boolean): AnsweredPorts {
+    const askAlways: Ask = async (method, params, options) => {
       const connection = this.#connections.get(nodeId);
       if (connection === undefined) throw new NodeUnavailableError();
       try {
@@ -26,6 +41,16 @@ export class NodeExecutors {
         throw inOwnErrors(error, method);
       }
     };
-    return { projects: projectFolders(ask), workspaces: workspaces(ask), files: sessionFiles(ask) };
+    const ask: Ask = async (method, params, options) => {
+      if (!isOpen()) throw new NodeUnavailableError();
+      return askAlways(method, params, options);
+    };
+    return {
+      node: nodeOf(ask, askAlways),
+      containers: containers(ask, askAlways),
+      projects: projectFolders(askAlways),
+      workspaces: workspaces(askAlways),
+      files: sessionFiles(askAlways),
+    };
   }
 }

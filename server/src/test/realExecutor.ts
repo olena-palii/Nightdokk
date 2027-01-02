@@ -39,7 +39,7 @@ export function repository(folder = temporaryFolder()): string {
   return folder;
 }
 
-export async function startedNode(node = EXECUTOR_PROGRAM.node, executors = new NodeExecutors()) {
+export async function startedNode(node = EXECUTOR_PROGRAM.node, executors = new NodeExecutors(() => true)) {
   const data = temporaryFolder();
   const program = await startExecutor({ ...EXECUTOR_PROGRAM, node, data });
   onTestFinished(program.stop);

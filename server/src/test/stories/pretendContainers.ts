@@ -109,12 +109,14 @@ export class PretendContainers {
     inspect: (id) => this.#ask(() => this.#at(id).info),
     list: () => this.#ask(() => [...this.#containers.values()].map(({ info }) => info)),
     readLines: (request, signal) => this.#lines(request, signal),
-    load: () => this.#ask(() => ({ ceiling: { cpus: 1, memory_bytes: 2 ** 30 }, readings: [] })),
+    ceiling: () => Promise.resolve({ cpus: 1, memory_bytes: 2 ** 30 }),
+    load: () => this.#ask(() => []),
   };
 
   readonly node: NodePort = {
     isAvailable: () => Promise.resolve(!this.#requests.isGone),
     hasImage: () => Promise.resolve(this.#requests.isGone ? null : true),
+    isImageOld: () => Promise.resolve(false),
     checkFreeSpace: () => Promise.resolve(10 ** 10),
     workspaceProblem: () => Promise.resolve(null),
     askLimits: () => {
