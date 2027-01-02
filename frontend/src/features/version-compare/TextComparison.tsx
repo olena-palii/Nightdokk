@@ -21,6 +21,16 @@ interface TextComparisonProps {
   renderChanges?: (from: number, to: number) => ReactNode;
 }
 
+function Counts({ lines, between, always }: { lines: readonly DiffLine[]; between: string | null; always: boolean }) {
+  if (!always && lines.every(({ kind }) => kind === 'same')) return null;
+  return (
+    <span className="tabular-nums">
+      {between === null ? null : `${between}: `}
+      <ChangeCounts lines={lines} />
+    </span>
+  );
+}
+
 function Lines({ lines }: { lines: readonly DiffLine[] }) {
   return lines.some(({ kind }) => kind !== 'same') ? <ChangedLines lines={lines} /> : null;
 }
@@ -44,10 +54,11 @@ export function TextComparison({ versions, initial, text, shown, renderChanges }
             onChange={(value) => setChosen(Number(value))}
           />
         </label>
-        <span className="tabular-nums">
-          {base.number === shown ? null : `${(backwards ? ends.reverse() : ends).join(' to ')}: `}
-          <ChangeCounts lines={lines} />
-        </span>
+        <Counts
+          lines={lines}
+          between={base.number === shown ? null : (backwards ? ends.reverse() : ends).join(' to ')}
+          always={!renderChanges}
+        />
       </div>
       {renderChanges && shown !== 'edit' ? (
         renderChanges(Math.min(base.number, shown), Math.max(base.number, shown))

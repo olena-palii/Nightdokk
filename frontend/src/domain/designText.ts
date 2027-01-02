@@ -112,9 +112,17 @@ export function numberedVersions({ versions }: Pick<DesignText, 'versions'>): Nu
   return versions.map((version, index) => ({ ...version, number: index + 1 }));
 }
 
+const NO_PICTURES: DesignPictures = {};
+
+function sameContent(design: DesignText, version: number): boolean {
+  return textOf(design, version) === textOf(design) && sameAs(picturesOf(design, version), picturesOf(design));
+}
+
+const sameAs = (one: DesignPictures, other: DesignPictures) => JSON.stringify(one) === JSON.stringify(other);
+
 export function changesSinceApproval(design: DesignText): NumberedVersion[] {
   const approval = lastApproval(design);
-  if (!approval || textOf(design, approval.version) === textOf(design)) return [];
+  if (!approval || sameContent(design, approval.version)) return [];
   return numberedVersions(design).slice(approval.version);
 }
 
@@ -128,8 +136,6 @@ export function approveText<T extends DesignText>(design: T, version: number, at
   return { ...design, approvals: [...design.approvals, { version, at }] };
 }
 
-const NO_PICTURES: DesignPictures = {};
-
 export function picturesOf(design: Pick<DesignText, 'versions'>, version = currentVersion(design)): DesignPictures {
   return design.versions[version - 1]?.pictures ?? NO_PICTURES;
 }
@@ -137,6 +143,6 @@ export function picturesOf(design: Pick<DesignText, 'versions'>, version = curre
 export function saveVersion<T extends DesignText>(design: T, version: DesignVersion): T {
   const kept = design.versions.at(-1)?.pictures;
   const pictures = version.pictures ?? kept;
-  if (version.text === textOf(design) && JSON.stringify(pictures) === JSON.stringify(kept)) return design;
+  if (version.text === textOf(design) && sameAs(pictures ?? NO_PICTURES, kept ?? NO_PICTURES)) return design;
   return { ...design, versions: [...design.versions, { ...version, ...(pictures ? { pictures } : {}) }] };
 }
