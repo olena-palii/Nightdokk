@@ -1,0 +1,20 @@
+{
+  "about": "Closing the pull request ends the run, although a merge was on its way.",
+  "steps": [
+    {"origin": "GitHub"},
+    {"call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run"},
+    {"pass_seconds": 20},
+    {"container": 1, "commits": "feat: one", "says": ["id", "done"], "exits": 0},
+    {"pass_seconds": 20},
+    {"pull_request": 7, "checks": {"tests": "passed"}},
+    {"pass_seconds": 30},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"next": "merge", "gets": "unreachable"},
+    {"call": "POST /api/runs/{run.id}/merge", "body": {"commit": "{shown.pull_request.commit}"}},
+    {"pass_seconds": 10},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"pull_request": 7, "becomes": "closed"},
+    {"pass_seconds": 70},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"}
+  ]
+}

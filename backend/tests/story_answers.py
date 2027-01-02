@@ -10,7 +10,8 @@ type Json = bool | int | float | str | list[Json] | dict[str, Json] | None
 _ID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 _TIME = r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)"
 _COMMIT = r"(?<![0-9a-zA-Z])[0-9a-f]{40}(?![0-9a-zA-Z])"
-_CHANGING = re.compile(f"(?P<id>{_ID})|(?P<time>{_TIME})|(?P<commit>{_COMMIT})")
+_SHORT = r"(?<=newest-base-)[0-9a-f]{12}(?=\.bundle)"
+_CHANGING = re.compile(f"(?P<id>{_ID})|(?P<time>{_TIME})|(?P<commit>{_COMMIT})|(?P<short>{_SHORT})")
 
 
 class NormalForm:
@@ -43,6 +44,9 @@ class NormalForm:
         kind, text = str(found.lastgroup), found.group()
         if kind == "time":
             return _time_since_the_begin(text)
+        if kind == "short":
+            commits = self._names["commit"]
+            return next(name for commit, name in commits.items() if commit.startswith(text))
         known = self._names[kind]
         return known.setdefault(text, f"<{kind} {len(known) + 1}>")
 

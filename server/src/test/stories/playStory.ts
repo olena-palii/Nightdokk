@@ -34,6 +34,9 @@ async function answerOf(response: Response): Promise<Answer> {
   return { status: response.status, body: type === 'application/json' ? JSON.parse(text) : text };
 }
 
+type GitHubStep = Extract<Step, { origin: unknown } | { main_moves_on: unknown } | { pull_request: unknown }>;
+type RequestStep = Extract<Step, { hold: unknown } | { let_go: unknown } | { next: unknown } | { podman: unknown }>;
+
 const byStatus = (a: { status: number }, b: { status: number }): number => a.status - b.status;
 
 class Player {
@@ -70,12 +73,18 @@ class Player {
     else if ('container' in step) this.#actInContainer(step);
     else if ('pass_seconds' in step) await this.#pass(step.pass_seconds);
     else if ('restart' in step) await this.#restart();
-    else this.#changePodman(step);
+    else if ('origin' in step || 'main_moves_on' in step || 'pull_request' in step) this.#changeGitHub(step);
+    else this.#changeRequests(step);
   }
 
-  #changePodman(
-    step: Exclude<Step, Call | { at_once: unknown } | { container: number } | { pass_seconds: number } | { restart: true }>,
-  ): void {
+  #changeGitHub(step: GitHubStep): void {
+    const { git, github } = this.#parts.executor;
+    if ('origin' in step) git.setOrigin(step.origin === 'GitHub');
+    else if ('main_moves_on' in step) git.moveMainOn(step.main_moves_on);
+    else github.change(step);
+  }
+
+  #changeRequests(step: RequestStep): void {
     const { requests } = this.#parts.executor;
     if ('hold' in step) requests.hold(step.hold);
     else if ('let_go' in step) requests.letGo(step.let_go);
@@ -86,7 +95,8 @@ class Player {
   #actInContainer(step: Extract<Step, { container: number }>): void {
     const { executor } = this.#parts;
     const id = `container-${String(step.container)}`;
-    if (step.commits !== undefined) executor.commit(id);
+    if (step.commits !== undefined) executor.commit(id, step.commits);
+    if (step.answers !== undefined) executor.answer(id, step.answers);
     executor.containers.says(id, step.says ?? []);
     if (step.exits !== undefined) executor.containers.exits(id, step.exits);
   }
@@ -106,11 +116,20 @@ class Player {
     this.#server = await this.#start(this.#parts);
   }
 
-  #call({ call, body, save_as }: Call): void {
+  #bodyOf({ body, form, files }: Call): unknown {
+    if (form === undefined && files === undefined) return filled(body, this.#answers);
+    const sent = new FormData();
+    for (const [name, value] of Object.entries(form ?? {})) sent.append(name, String(filled(value, this.#answers)));
+    for (const { name, type, content } of files ?? []) sent.append('files', new File([content], name, { type }));
+    return sent;
+  }
+
+  #call(asked: Call): void {
+    const { call, save_as } = asked;
     const written = String(filled(call, this.#answers));
     const space = written.indexOf(' ');
     this.#open += 1;
-    const response = this.#server.call(written.slice(0, space), written.slice(space + 1), filled(body, this.#answers));
+    const response = this.#server.call(written.slice(0, space), written.slice(space + 1), this.#bodyOf(asked));
     response.then(answerOf).then(
       (answer) => {
         this.#open -= 1;
@@ -133,8 +152,9 @@ class Player {
 
 export async function playStory(story: Story, folder: string, start: StartServer): Promise<PlayedStep[]> {
   const home = `${folder}/home`;
-  const executor = new PretendExecutor(home);
-  const parts = { folder, home, executor, clock: new PretendClock(), connection: workingConnection, providers: pretendProviders() };
+  const clock = new PretendClock();
+  const executor = new PretendExecutor(home, clock);
+  const parts = { folder, home, executor, clock, connection: workingConnection, providers: pretendProviders() };
   const player = new Player(parts, start, await start(parts));
   try {
     const played: PlayedStep[] = [];

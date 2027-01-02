@@ -1,11 +1,16 @@
 import { ExecutorFailedError, NodeTimeoutError } from '../../core/errors.ts';
-import type { RequestName, Trouble } from './story.ts';
+import { RemoteError, type RemoteProblem } from '../../core/pullRequests.ts';
+import type { GitHubRequest, GitHubTrouble, PodmanRequest, RequestName } from './story.ts';
 
-export type Ask = <T>(name: RequestName, about: unknown, work: () => T) => Promise<T>;
+const PROBLEMS: Record<Exclude<GitHubTrouble, 'no answer'>, readonly [RemoteProblem, string]> = {
+  refused: ['refused', 'GitHub refused'],
+  'signed out': ['signed_out', 'GitHub knows no account'],
+  unreachable: ['unreachable', 'GitHub does not answer'],
+};
 
 export class PretendRequests {
   readonly #held = new Map<RequestName, PromiseWithResolvers<undefined>>();
-  readonly #troubles = new Map<RequestName, Trouble>();
+  readonly #troubles = new Map<RequestName, GitHubTrouble>();
   readonly #watchers = new Set<() => void>();
   #sent: Record<string, unknown>[] = [];
   #isGone = false;
@@ -45,7 +50,7 @@ export class PretendRequests {
     held.resolve(undefined);
   }
 
-  nextGets(name: RequestName, trouble: Trouble): void {
+  nextGets(name: RequestName, trouble: GitHubTrouble): void {
     this.#troubles.set(name, trouble);
   }
 
@@ -65,16 +70,41 @@ export class PretendRequests {
     });
   }
 
-  readonly ask: Ask = async (name, about, work) => {
+  writeDown(name: string, about: unknown): void {
     this.#sent.push({ [name]: about });
+  }
+
+  async #arrive(name: RequestName, about: unknown): Promise<void> {
+    if (about !== null) this.writeDown(name, about);
     await this.#held.get(name)?.promise;
-    this.requirePodman();
+  }
+
+  #takeTrouble(name: RequestName): GitHubTrouble | undefined {
     const trouble = this.#troubles.get(name);
     this.#troubles.delete(name);
+    return trouble;
+  }
+
+  async askGitHub<T>(name: GitHubRequest, about: unknown, work: () => T): Promise<T> {
+    await this.#arrive(name, about);
+    const trouble = this.#takeTrouble(name);
+    if (trouble !== undefined && trouble !== 'no answer') {
+      const [problem, message] = PROBLEMS[trouble];
+      throw new RemoteError(problem, `${message}: ${name}`);
+    }
+    const result = work();
+    if (trouble !== undefined) throw new RemoteError('unreachable', `The answer of GitHub was lost: ${name}`);
+    return result;
+  }
+
+  async ask<T>(name: PodmanRequest, about: unknown, work: () => T): Promise<T> {
+    await this.#arrive(name, about);
+    this.requirePodman();
+    const trouble = this.#takeTrouble(name);
     if (trouble === 'refused') throw new ExecutorFailedError(`Podman refused: ${name}`);
     const result = work();
     this.tell();
     if (trouble !== undefined) throw new NodeTimeoutError();
     return result;
-  };
+  }
 }
