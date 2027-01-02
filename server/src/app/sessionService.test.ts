@@ -548,10 +548,17 @@ it('an action that fails again and again is named once in the log until it works
   world.waitingActions.carryOutWaiting();
   await world.runJobs();
   expect(failures()).toHaveLength(1);
+  podman.isAvailable = true;
+  world.waitingActions.carryOutWaiting();
+  expect((await world.runJobs()).state).toBe('cancelled');
+  podman.isAvailable = false;
+  world.service.archive(world.session.id);
+  await world.runJobs();
+  expect(failures()).toHaveLength(2);
   world.starts.stop(0);
   world.waitingActions.carryOutWaiting();
   await world.runJobs();
-  expect(failures()).toHaveLength(1);
+  expect(failures()).toHaveLength(2);
   expect(log.info).toHaveBeenCalledWith(`The action of session ${world.session.id} waits for the next start`);
 });
 
