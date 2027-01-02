@@ -142,10 +142,12 @@ export class Installer {
   }
 
   async #changesOnlyThePage(folder, running) {
-    if (!isInstalled(this.#versions, running.folder) || hasNodeServer(folder)) return false;
+    if (!isInstalled(this.#versions, running.folder)) return false;
     const backend = path.join(folder, 'backend');
-    const python = path.join(backend, '.venv/bin/python');
-    const kinds = await this.#program(backend, python, '-m', 'nightdokk', 'update-kinds', running.commit).catch(() => null);
+    const nightdokk = hasNodeServer(folder)
+      ? [process.execPath, path.join(folder, 'server/src/start/main.ts')]
+      : [path.join(backend, '.venv/bin/python'), '-m', 'nightdokk'];
+    const kinds = await this.#program(backend, ...nightdokk, 'update-kinds', running.commit).catch(() => null);
     const goesBackToItsPage = kinds === '' && running.shown.commit !== running.commit;
     return kinds === ONLY_THE_PAGE || goesBackToItsPage;
   }

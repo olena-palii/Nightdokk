@@ -25,14 +25,19 @@ const WORKS = `
 const CRASHES = 'process.exit(3);';
 
 class PretendPrograms extends Programs {
+  asked = [];
   installed = [];
+  kinds = 'page';
 
   async run(file, args, options) {
     if (file === 'git') return super.run(file, args, options);
     const name = path.basename(file);
     if (['uv', 'npm'].includes(name)) this.installed.push(`${path.basename(options.cwd)}: ${[name, ...args].join(' ')}`);
     if (args.includes('update-try')) this.installed.push('try on a copy');
-    if (args.includes('update-kinds')) return 'page';
+    if (args.includes('update-kinds')) {
+      this.asked.push([name, ...args]);
+      return this.kinds;
+    }
     if (args.includes('--outDir')) write(options.cwd, { 'dist/index.html': 'the page' });
     return '';
   }
@@ -176,7 +181,7 @@ test('an older new server is installed only when it can read every change of the
   assert.match((await update({ to: older })).problem, /does not know these changes of your database: 004_large\.sql$/);
 });
 
-test('an update of a new server restarts it, also when only the page changed', async (context) => {
+test('an update of a new server restarts it, unless only the page changed', async (context) => {
   const { remote, versions, update, programs } = world(context, 'new server');
   commit(remote, { 'version.txt': 'second' });
   const { to } = await update();
@@ -185,8 +190,13 @@ test('an update of a new server restarts it, also when only the page changed', a
   context.after(() => [store.close(), supervisor.release()]);
   store.change((state) => ({ ...state, current: to, running: to.folder, update: { ...state.update, phase: 'done' } }));
   commit(remote, { 'frontend/index.html': 'new' });
-  const { phase, keepsBackend } = await update();
-  assert.deepEqual([phase, keepsBackend], ['ready', null]);
+  const page = await update();
+  assert.deepEqual([page.phase, page.keepsBackend], ['ready', to.folder]);
+  const main = path.join(page.to.folder, 'server/src/start/main.ts');
+  assert.deepEqual(programs.asked, [[path.basename(process.execPath), main, 'update-kinds', to.commit]]);
+
+  programs.kinds = 'page code';
+  assert.equal((await update()).keepsBackend, null);
   assert.ok(!programs.installed.includes('try on a copy'));
 });
 
