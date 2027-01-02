@@ -45,6 +45,12 @@ const runs = [
 ];
 
 describe('effort in cohorts', () => {
+  it('compares no efforts for a run without a model version, which would take in every version', () => {
+    const unversioned = { ...sonnet('g', 'medium'), steps: [], modelVersion: null };
+    const effortFindings = (of: Run[]) => runDiscoveryAnalysis(of, []).filter(({ id }) => id.startsWith('cluster-effort-'));
+    expect(effortFindings([...runs, unversioned]).map(({ id }) => id)).toEqual(effortFindings(runs).map(({ id }) => id));
+  });
+
   it('compares the same model at different efforts separately', () => {
     const at = (effort: EffortLevel) =>
       filterCohort(runs, { ...EMPTY_COHORT_FILTER, model: 'claude-sonnet', modelVersion: '5.6', effort }).map((run) => run.id);

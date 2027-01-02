@@ -50,7 +50,7 @@ For this, updates follow one rule: something old is removed only when the versio
 
 ### After a rollback
 
-The bad change is still in the project, so the next update would bring it back. **Update** says so until a newer version is there.
+The bad change is still in the project, so an update would bring it back. **Update** says so until the bad change is repaired. A newer version alone does not remove the notice.
 
 So take out the bad change in Project history. Or tell the lead what was broken, and its agents repair it.
 

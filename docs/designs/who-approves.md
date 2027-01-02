@@ -115,7 +115,7 @@ What is already merged stays merged.
 
 | What may happen | What we do about it |
 | --- | --- |
-| The manager approves a mistake, and other work builds on it | Checks and the review by another agent come first. You see who approved it, and your remark becomes a new task |
+| The manager approves a mistake, and other work builds on it | Checks and, when a step fits, the review come first. The run says when there was none. You see who approved it, and your remark becomes a new task |
 | Auto takes a risky change for a safe one | When it is not sure, it leaves the run to you. For work where a mistake is expensive, choose Always you |
 | You choose Always the manager by mistake, and waiting runs are merged | The manager checks them one after another, so you can change it back before the rest |
 

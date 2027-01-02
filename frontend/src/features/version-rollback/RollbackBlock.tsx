@@ -7,7 +7,7 @@ export function RollbackNote() {
   const rollback = useVersionRollbackStore();
   return (
     <>
-      {rollback.rolledBack ? <AfterRollback /> : null}
+      {rollback.rolledBack && !rollback.repaired ? <AfterRollback /> : null}
       <BeforeUpdate next={rollback.next} />
     </>
   );

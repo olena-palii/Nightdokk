@@ -1,5 +1,6 @@
 import { passedGate } from '@/domain/groupComparison';
-import { runProvider, type Run, type SkillInvocations } from '@/domain/types';
+import { type Run, type SkillInvocations } from '@/domain/types';
+import { choosesModel, didWork, modelWork } from '@/domain/modelWork';
 import type { CohortFilter } from './cohortTypes';
 
 function runUsedDefinition(run: Run, definition: string, skillInvocations: SkillInvocations): boolean {
@@ -9,17 +10,7 @@ function runUsedDefinition(run: Run, definition: string, skillInvocations: Skill
   return Object.values(byStep).some((list) => list.some((inv) => inv.name === definition));
 }
 
-function matchesModel(run: Run, { model, modelVersion }: CohortFilter): boolean {
-  return (model === 'all' || run.model === model) && (modelVersion === 'all' || run.modelVersion === modelVersion);
-}
-
-function matchesCore(run: Run, filter: CohortFilter): boolean {
-  if (filter.provider !== 'all' && runProvider(run) !== filter.provider) return false;
-  if (!matchesModel(run, filter)) return false;
-  if (filter.effort !== 'all' && run.effort !== filter.effort) return false;
-  if (filter.kind !== 'all' && run.kind !== filter.kind) return false;
-  return true;
-}
+const usedChoice = (run: Run, filter: CohortFilter) => !choosesModel(filter) || modelWork(run).some((work) => didWork(work, filter));
 
 function matchesExtras(run: Run, filter: CohortFilter, skillInvocations: SkillInvocations): boolean {
   if (filter.workflow !== 'all' && run.workflow !== filter.workflow) return false;
@@ -30,5 +21,7 @@ function matchesExtras(run: Run, filter: CohortFilter, skillInvocations: SkillIn
 }
 
 export function filterCohort(runs: readonly Run[], filter: CohortFilter, skillInvocations: SkillInvocations = {}): Run[] {
-  return runs.filter((run) => matchesCore(run, filter) && matchesExtras(run, filter, skillInvocations));
+  return runs.filter(
+    (run) => (filter.kind === 'all' || run.kind === filter.kind) && matchesExtras(run, filter, skillInvocations) && usedChoice(run, filter),
+  );
 }

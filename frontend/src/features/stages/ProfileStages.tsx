@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { RUN_STAGE_LABELS, RUN_STAGES, type RunStageId } from '@/domain/orchestratorRuns';
 import { STEP_STAGE } from '@/domain/stages';
 import { RunLimits, StageCard } from '@/features/stage-cards/StageCard';
-import type { StageConfigId } from '@/features/stage-config/stageData';
+import { ReviewAgentsOfStage } from '@/features/review-agents/ReviewAgentsOfStage';
+import { PullRequestConditions } from '@/features/stage-cards/PullRequestConditions';
 import { ProfileChooser } from '@/features/orchestrator-profiles/ProfileChooser';
 import { useProfilesStore, type ProfilesStore } from '@/store/profiles';
 import { cx, Panel } from '@/ui';
@@ -14,25 +15,6 @@ const STAGE_NOTE: Record<RunStageId, string> = {
     'Gate 2. The steps that are on and fit the change run at the same time. One with areas or sizes fits only when the change matches them. If none fits, the run goes on and says “No review”.',
   review: 'You or the manager approve the commit or request changes. Each manager says who, on its Settings tab.',
 };
-
-const PULL_REQUEST_CONDITIONS = [
-  { title: 'CI is green', note: 'The checks each project already has on GitHub.' },
-  { title: 'No merge conflicts', note: 'When the main branch changed the same lines, an agent merges it and resolves the conflict.' },
-  { title: 'No unresolved comments', note: 'An agent fixes or answers every open comment, yours included.' },
-];
-
-function PullRequestConditions() {
-  return (
-    <Panel as="ul" aria-label="Pull request conditions" className="divide-y divide-divider">
-      {PULL_REQUEST_CONDITIONS.map(({ title, note }) => (
-        <li key={title} className="space-y-0.5 px-4 py-3">
-          <p className="text-style-subheading">{title}</p>
-          <p className="text-style-caption text-text-secondary">{note}</p>
-        </li>
-      ))}
-    </Panel>
-  );
-}
 
 export function profileTitle({ current, draft }: Pick<ProfilesStore, 'current' | 'draft'>): string {
   return draft && current === draft.profile ? `${draft.base.name}, unsaved edits` : current.name;
@@ -57,7 +39,7 @@ function Block({ order, title, note, children }: { order?: number; title: string
   );
 }
 
-export function ProfileStages({ onSelectStage }: { onSelectStage: (id: StageConfigId) => void }) {
+export function ProfileStages({ onSelectStage }: { onSelectStage: (key: string) => void }) {
   const { current, draft, update } = useProfilesStore();
   const { stages } = current;
   const work = stages.find((item) => item.kind === 'work');
@@ -81,10 +63,13 @@ export function ProfileStages({ onSelectStage }: { onSelectStage: (id: StageConf
             {group.length > 0 ? (
               <div className={cx('grid grid-cols-1 items-start gap-3', group.length > 1 && 'xl:grid-cols-2')}>
                 {group.map((stage) => (
-                  <StageCard key={stage.id} item={stage} onSelect={onSelectStage} update={update} />
+                  <StageCard key={stage.id} item={stage} onSelect={onSelectStage} />
                 ))}
               </div>
             ) : null}
+            {group.map((stage) => (
+              <ReviewAgentsOfStage key={stage.id} stage={stage} update={update} onEdit={onSelectStage} />
+            ))}
           </Block>
         );
       })}

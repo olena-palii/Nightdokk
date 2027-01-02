@@ -30,7 +30,13 @@ function ModelRow({ helper, onChange }: { helper: HelperAgent; onChange: (next: 
           aria-label={`Model for ${helper.name}`}
           value={helper.model}
           options={modelOptions}
-          onChange={(model) => onChange({ ...withModel(helper, model), fallback: helper.fallback === model ? null : helper.fallback })}
+          onChange={(model) =>
+            onChange({
+              ...helper,
+              ...withModel({ model: helper.model, effort: helper.effort }, model),
+              fallback: helper.fallback === model ? null : helper.fallback,
+            })
+          }
         />
       </label>
       <EffortSelect label={`Effort for ${helper.name}`} step={helper} onChange={(effort) => onChange({ ...helper, effort })} />

@@ -9,7 +9,7 @@ const common = {
   prompt: 'Fix it\nmore',
   files: [],
   base: 'develop',
-  limits: { maxRounds: 3, maxBudgetUsd: 2, maxTokens: 1000 },
+  limits: { maxRounds: 3, maxBudgetUsd: 2, maxTokens: 1000, fallbackWaitMin: 30 },
 };
 
 describe('runFromInput', () => {
