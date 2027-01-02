@@ -293,3 +293,37 @@ it.each(['cancel', 'archive'] as const)('after a %s the containers of the sessio
   expect(changes).toBe(1);
   await expect(world.stops.stopContainers(world.session.id, always)).resolves.toBe(true);
 });
+
+const stillEnded = ({ state, container_id }: Session): boolean => state === 'waiting_input' && container_id === 'c1';
+
+it('a stop for others leaves a session alone that is no longer as it was', async () => {
+  const world = aWorld('running');
+  expect(await world.stops.stopContainers(world.session.id, () => false)).toBe(false);
+  expect(world.podman.calls).toEqual([]);
+  expect(world.podman.running(world.session.id)).toEqual(['c1']);
+});
+
+it('a stop for others that waited for a launch leaves the new agent alone', async () => {
+  const world = aWorld('waiting_input');
+  const { reached, goOn } = stopsWhen(world, 'start c2');
+  const launch = world.launch();
+  await reached;
+  const stop = world.stops.stopContainers(world.session.id, stillEnded);
+  goOn('works');
+  expect((await launch).state).toBe('running');
+  expect(await stop).toBe(false);
+  expect(world.podman.running(world.session.id)).toEqual(['c2']);
+});
+
+it.each(['acceptCancel', 'acceptArchive'] as const)(
+  'after a restart a stop for others still leaves the session to its %s',
+  async (accept) => {
+    const world = aWorld('waiting_input');
+    const left = world.podman.add(world.session.id, { running: true, started: true });
+    world.stops[accept](world.session.id);
+    world.restart();
+    await expect(world.stops.stopContainers(world.session.id, always)).rejects.toThrow(SessionIsClosingError);
+    expect(world.podman.calls).toEqual([]);
+    expect(world.podman.running(world.session.id)).toEqual([left]);
+  },
+);

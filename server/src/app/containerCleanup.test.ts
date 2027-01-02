@@ -353,3 +353,18 @@ it('the removal takes only the containers that have ended', async () => {
   expect([...own.podman.all.keys()]).toEqual([lost]);
   expect(own.running).toEqual([lost]);
 });
+
+it('a container that ends by itself is no longer counted as stuck, and the next one is stopped at once', async () => {
+  const own = aRecovery('waiting_input');
+  const stuck = own.podman.add(own.session.id, AGENT);
+  own.refuse('stop');
+  await stopUnneeded(own);
+  expect(own.world.cleanup.hasStopped(own.node, own.session.id)).toBe(false);
+  own.answer();
+  own.podman.set(stuck, ENDED);
+  await stopUnneeded(own);
+  expect(own.world.cleanup.hasStopped(own.node, own.session.id)).toBe(true);
+  own.podman.add(own.session.id, AGENT);
+  await stopUnneeded(own);
+  expect(own.running).toEqual([]);
+});
