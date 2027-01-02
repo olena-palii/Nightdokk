@@ -81,6 +81,7 @@ export function joinServer(parts: ServerParts & { readonly stopping: AbortSignal
     ],
   });
   return {
+    routes: api,
     api: new RequestsUnderWay(api, parts.logsRequests ? log : null),
     keep,
     ready,

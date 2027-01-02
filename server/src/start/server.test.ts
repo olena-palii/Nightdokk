@@ -1,4 +1,8 @@
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+import process from 'node:process';
 import { expect, it, onTestFinished, vi } from 'vitest';
+import { apiDocument } from '../api/document.ts';
 import type { BackgroundJob } from '../app/background.ts';
 import { sql } from '../database/sql.ts';
 import { KeepAwake } from '../app/keepAwake.ts';
@@ -9,7 +13,7 @@ import { ResourceUsage } from '../features/resource-usage/resourceUsage.ts';
 import { serverPartsOf, startNewServer } from '../test/stories/newServer.ts';
 import { pretendPartsIn } from '../test/stories/playStory.ts';
 import { temporaryFolder } from '../test/storedSession.ts';
-import { startServer } from './server.ts';
+import { joinServer, startServer } from './server.ts';
 import { StopRequest } from './stopRequest.ts';
 
 async function aServerWithAQuestion() {
@@ -92,3 +96,19 @@ it.each([NodeLoop, KeepAwake, KeepChecking, LimitReader, ResourceUsage])(
     held.resolve(undefined);
   },
 );
+
+const endpointsOf = ({ paths = {} }: { paths?: object }): string[] =>
+  Object.entries(paths)
+    .flatMap(([address, methods]: [string, object]) => Object.keys(methods).map((method) => `${method} ${address}`))
+    .sort();
+
+it('the joined server has every endpoint that `npm run check:server-api` compares with Python', () => {
+  const parts = serverPartsOf(pretendPartsIn(temporaryFolder()));
+  onTestFinished(() => parts.open.close());
+  const { routes } = joinServer({ ...parts, stopping: new AbortController().signal });
+  const joined = endpointsOf(apiDocument(routes, { title: 'Joined', version: '1' }, []));
+  const printed = execFileSync(process.execPath, [path.join(import.meta.dirname, 'apiSchema.ts')], { encoding: 'utf8' });
+  const compared = endpointsOf(JSON.parse(printed) as { paths?: object });
+  expect(compared.length).toBeGreaterThan(40);
+  expect(joined).toEqual(compared);
+});

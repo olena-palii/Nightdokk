@@ -20,7 +20,7 @@ import { expect, onTestFinished } from 'vitest';
 import { readOnce } from '../database/database.ts';
 import { sql } from '../database/sql.ts';
 import { EXECUTOR_PROGRAM } from './executorProgram.ts';
-import { onPath, repository } from './realExecutor.ts';
+import { git, onPath, repository } from './realExecutor.ts';
 import { temporaryFolder } from './storedSession.ts';
 
 const PODMAN = `#!/bin/sh
@@ -57,6 +57,9 @@ if [ -e "$here/git-waits" ]; then
   touch "$here/git-asked"
   while [ -e "$here/podman" ] && [ ! -e "$here/git-goes-on" ]; do sleep 0.02; done
 fi
+case " $* " in
+  *' fetch '*) [ -e "$here/fetch-hangs" ] && { touch "$here/fetching"; exec sleep 60; } ;;
+esac
 exec '${onPath('git')}' "$@"
 `;
 const MAIN = path.join(import.meta.dirname, 'serverOwner.ts');
@@ -138,6 +141,11 @@ export class ServerPlace {
     this.#program(path.join(this.#programs, 'git'), GIT);
   }
 
+  makeCodeACheckout(): void {
+    repository(this.#code);
+    git(this.#code, 'remote', 'add', 'origin', path.join(this.folder, 'no-such-repository'));
+  }
+
   moveCode(): void {
     const old = this.#code;
     this.#code = path.join(this.folder, 'other-code');
@@ -179,7 +187,7 @@ export class ServerPlace {
     return existsSync(path.dirname(this.database));
   }
 
-  mark(name: 'down' | 'hangs' | 'release' | 'git-waits' | 'git-goes-on' | 'measured'): void {
+  mark(name: 'down' | 'hangs' | 'release' | 'git-waits' | 'git-goes-on' | 'measured' | 'fetch-hangs'): void {
     writeFileSync(path.join(this.#programs, name), '');
   }
 
@@ -187,7 +195,7 @@ export class ServerPlace {
     rmSync(path.join(this.#programs, name));
   }
 
-  async untilMarked(name: 'asked' | 'preparing' | 'git-asked' | 'executor-asked' | 'measuring'): Promise<void> {
+  async untilMarked(name: 'asked' | 'preparing' | 'git-asked' | 'executor-asked' | 'measuring' | 'fetching'): Promise<void> {
     while (!existsSync(path.join(this.#programs, name))) await once(this.#changes, 'change');
   }
 
