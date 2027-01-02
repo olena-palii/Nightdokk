@@ -97,6 +97,7 @@ export class SessionService implements Pick<SessionsForRuns, 'starts' | 'start' 
       this.#replying.hold(sessionId, async () => {
         const read = this.#stored(sessionId);
         requireOpenQuestion(read, question);
+        this.#conversationOf(read);
         const artifacts = await this.#parts.uploads.write(read, files, (written) => {
           const { records, states } = this.#parts;
           records.sessions.transaction(() => {
@@ -193,11 +194,16 @@ export class SessionService implements Pick<SessionsForRuns, 'starts' | 'start' 
     return found;
   }
 
-  #resumeCommand(session: Session, prompt: string): readonly string[] {
+  #conversationOf(session: Session): { readonly provider: ProviderPort; readonly id: string } {
     if (session.provider_session_id === null) {
       throw new InvalidValueError('The provider has not reported a resumable session ID');
     }
-    return this.#providerOf(session).buildCommand(prompt, session.provider_session_id, session.mode);
+    return { provider: this.#providerOf(session), id: session.provider_session_id };
+  }
+
+  #resumeCommand(session: Session, prompt: string): readonly string[] {
+    const { provider, id } = this.#conversationOf(session);
+    return provider.buildCommand(prompt, id, session.mode);
   }
 
   #stored(sessionId: string): Session {

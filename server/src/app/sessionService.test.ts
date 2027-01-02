@@ -13,6 +13,7 @@ import { inNewContext } from '../core/lock.ts';
 import { StartRefusedError } from '../core/providers.ts';
 import { changeSession, type Session } from '../core/session.ts';
 import { later } from '../core/time.ts';
+import { assigned, sql } from '../database/sql.ts';
 import { ClaudeProvider } from '../providers/claude.ts';
 import { IN_FIVE_MINUTES } from '../test/pretendProvider.ts';
 import { idOf } from '../test/samples.ts';
@@ -393,10 +394,19 @@ it('the sign-in is read before the agent starts, and a reply needs no proof of t
   expect(world.session.state).toBe('running');
 });
 
-it('a session without a conversation cannot be resumed', async () => {
+it.each([
+  ['without a conversation', { provider_session_id: null }, 'The provider has not reported a resumable session ID'],
+  ['whose provider is gone', { provider: 'unknown' }, "No provider is configured as 'unknown'"],
+] as const)('a session %s cannot be resumed, and nothing of the reply is saved', async (_, fields, message) => {
   const world = aResumable('waiting_input');
-  world.records.sessions.updateSession({ ...world.session, provider_session_id: null });
-  await expect(world.reply()).rejects.toThrow('The provider has not reported a resumable session ID');
+  world.world.database.run(sql`UPDATE sessions SET ${assigned(fields)} WHERE id = ${world.session.id}`);
+  const before = world.session;
+  expect(before).toMatchObject(fields);
+  await expect(world.reply('go on', [aFile('one')])).rejects.toThrow(message);
+  expect(world.session).toEqual(before);
+  expect(world.world.podman.calls).toEqual([]);
+  expect(world.records.artifacts.listArtifacts(before.id)).toEqual([]);
+  expect(world.world.eventKinds()).toEqual([]);
 });
 
 const FETCHED = { kind: 'fetched', at: later(IN_FIVE_MINUTES, 0), head: 'b'.repeat(40) } as const;

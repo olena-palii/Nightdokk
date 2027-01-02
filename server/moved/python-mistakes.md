@@ -35,3 +35,4 @@ The move carries these over as they are, so that a difference always means a mis
 | If the search for secrets fails for one answer, or the list of forbidden phrases cannot be read, the later answers of that run wait too | `RequestComments._try_to_answer` | kept |
 | If one answer works and another one in the same look fails, the next try comes after 2 seconds instead of a minute. This happens up to twice, or three times if the thread is opened again | `RequestComments._answer` | kept |
 | If a reply with files cannot be saved after the files were written, they stay without an entry. If removing one fails, the others stay too, and its error hides the first one | `UploadStore.store_all`, `SessionService.reply` | done right in E4 |
+| A reply to a session that cannot be resumed, because its conversation has no id or its provider is no longer configured, is refused, but its text and files are already saved | `SessionService.reply` | done right in E4 |
