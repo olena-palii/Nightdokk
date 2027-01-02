@@ -27,6 +27,7 @@ interface SelectBoxProps<T extends string> extends SelectButtonProps {
   several?: boolean;
   quiet?: boolean;
   iconOnly?: boolean;
+  listNote?: string;
 }
 
 const FIELD =
@@ -80,6 +81,7 @@ interface ListProps<T extends string> {
   onActive: (index: number) => void;
   onChoose: (index: number) => void;
   onClose: () => void;
+  note: string | undefined;
 }
 
 function OptionText({ label, note }: { label: string; note: string | undefined }) {
@@ -116,7 +118,7 @@ function OptionMark({ several, chosen, partly }: { several: boolean; chosen: boo
 }
 
 function SelectList<T extends string>(props: ListProps<T>) {
-  const { id, label, options, chosen, several, active, trigger, onActive, onChoose, onClose } = props;
+  const { id, label, options, chosen, several, active, trigger, onActive, onChoose, onClose, note } = props;
   return (
     <Popover
       open
@@ -128,6 +130,7 @@ function SelectList<T extends string>(props: ListProps<T>) {
       role="listbox"
       aria-label={label}
       aria-multiselectable={several || undefined}
+      aria-describedby={note ? `${id}-note` : undefined}
       className="flex min-w-40 flex-col gap-0.5 p-1">
       {options.length === 0 ? (
         <div role="presentation" className="px-3 py-2 text-style-caption text-text-muted">
@@ -155,6 +158,11 @@ function SelectList<T extends string>(props: ListProps<T>) {
           <OptionTag text={option.tag} />
         </div>
       ))}
+      {note ? (
+        <div role="presentation" id={`${id}-note`} className="max-w-56 border-t border-divider px-3 py-2 text-style-caption">
+          {note}
+        </div>
+      ) : null}
     </Popover>
   );
 }
@@ -263,7 +271,20 @@ export function QuietValue({ icon, label }: Pick<SelectOption<string>, 'icon' | 
 }
 
 export function SelectBox<T extends string>(props: SelectBoxProps<T>) {
-  const { shown, value, chosen, options, onPick, several = false, quiet = false, iconOnly = false, className, disabled, ...rest } = props;
+  const {
+    shown,
+    value,
+    chosen,
+    options,
+    onPick,
+    several = false,
+    quiet = false,
+    iconOnly = false,
+    className,
+    disabled,
+    listNote,
+    ...rest
+  } = props;
   const listId = useId();
   const state = useSelectState({ listId, chosen, options, onPick, several });
   const { open, active, selected, trigger } = state;
@@ -304,6 +325,7 @@ export function SelectBox<T extends string>(props: SelectBoxProps<T>) {
           onActive={state.setActive}
           onChoose={state.choose}
           onClose={state.close}
+          note={listNote}
         />
       ) : null}
     </span>

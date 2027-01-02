@@ -83,6 +83,8 @@ describe('Project setup', () => {
     go('#/boards/brd-1');
     press('Open Run reliability · Manager');
     expect(value('Effort of Run reliability')).toBe('High');
+    fireEvent.click(screen.getByRole('combobox', { name: 'Effort of Run reliability' }));
+    expect(screen.getByRole('listbox')).toHaveAccessibleDescription('Counts for every manager of this project.');
     go('#/project-setup/grand-capital');
     expect(value('Effort of the managers')).toMatch(/^Medium/);
     expect(runs()).toHaveValue('3');
@@ -93,6 +95,8 @@ describe('Project setup', () => {
     press('Open Statement import · Manager');
     pick('Manager to talk to', /^Nightdokk lead/);
     pick('Effort of Nightdokk lead', 'High');
+    fireEvent.click(screen.getByRole('combobox', { name: 'Effort of Nightdokk lead' }));
+    expect(screen.getByRole('listbox')).not.toHaveAccessibleDescription();
     go('#/project-setup/nightdokk');
     expect(value('Effort of the lead')).toMatch(/^High/);
   });
