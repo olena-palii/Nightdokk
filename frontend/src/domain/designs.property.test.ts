@@ -1,7 +1,6 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
 import {
-  acceptProof,
   addIdea,
   approvalRefusal,
   approveDesign,
@@ -25,6 +24,8 @@ import {
   type DesignBook,
 } from './designs';
 import { changesToApprove, criteriaOf, currentVersion, designSections, lastApproval, textOf, writeSection } from './designText';
+import type { Run } from './types';
+import { INITIAL_RUNS } from '@/mocks/mockData';
 import { INITIAL_DESIGNS, LAST_DESIGN_NUMBER } from '@/mocks/designs';
 
 const AT = '2026-12-13 23:59';
@@ -48,40 +49,66 @@ const action = fc.oneof(
 );
 type Action = typeof action extends fc.Arbitrary<infer T> ? T : never;
 
-function withProofs(design: Design): Design {
-  if (isClosed(design)) return design;
-  const proofs = criteriaOf(textOf(design)).map((criterion, index) => ({
-    id: `proof-${String(index)}`,
-    title: criterion,
-    refs: '',
-    claim: '',
-    state: 'review' as const,
-    evidence: null,
-    criterion,
-  }));
-  return { ...design, proofs };
+interface World {
+  design: Design;
+  runs: readonly Run[];
 }
 
-function act(design: Design, next: Action): Design {
+const startOf = (design: Design): World => ({ design, runs: INITIAL_RUNS });
+
+const NEW_RUN = 9000;
+
+function withProofs({ design, runs }: World): World {
+  if (isClosed(design)) return { design, runs };
+  const criteria = criteriaOf(textOf(design)).map((text) => ({
+    text,
+    design: design.id,
+    proof: { claim: 'Claim', evidence: { kind: 'test' as const, name: 'name' } },
+  }));
+  const proving: Run = {
+    ...(INITIAL_RUNS[0] as Run),
+    id: `run-${String(NEW_RUN + runs.length)}`,
+    status: { state: 'completed' },
+    pr: {
+      number: 1,
+      title: 'Change',
+      state: 'open',
+      checks: { passed: 1, failed: 0, pending: 0 },
+      review: 'awaiting_you',
+      conflict: false,
+      unresolvedComments: 0,
+      unavailableReason: null,
+    },
+    review: { summary: '', blocks: [], criteria },
+  };
+  return { design, runs: [...runs, proving] };
+}
+
+const approved = (run: Run): Run => (run.pr ? { ...run, pr: { ...run.pr, review: 'approved' } } : run);
+
+function act(world: World, next: Action): World {
+  const { design, runs } = world;
   switch (next.do) {
     case 'write': {
       const text = writeSection(textOf(design), next.section, next.body);
-      return writeDesign(design, { text, author: 'Manager', reason: '', at: AT, ...(next.small ? { small: true } : {}) });
+      const version = { text, author: 'Manager', reason: '', at: AT, ...(next.small ? { small: true as const } : {}) };
+      return { runs, design: writeDesign(design, version) };
     }
     case 'approve':
-      return approveDesign(design, currentVersion(design), AT);
+      return { runs, design: approveDesign(design, currentVersion(design), AT) };
     case 'accept':
-      return design.proofs.reduce((item, { id }) => acceptProof(item, id), design);
+      return { design, runs: runs.map(approved) };
     case 'prove':
-      return withProofs(design);
+      return withProofs(world);
     case 'move':
-      return moveDesign(design, next.status, next.text, AT);
+      return { runs, design: moveDesign(design, next.status, next.text, { at: AT, runs }) };
   }
 }
 
-const anyDesign = fc
+const anyWorld = fc
   .tuple(fc.constantFrom(...INITIAL_DESIGNS), fc.array(action, { maxLength: 12 }))
-  .map(([design, actions]) => actions.reduce(act, design));
+  .map(([design, actions]) => actions.reduce(act, startOf(design)));
+const anyDesign = anyWorld.map(({ design }) => design);
 
 const ALLOWED = [
   'idea>design',
@@ -97,9 +124,9 @@ const ALLOWED = [
 
 it('changes the status only by the named steps', () => {
   fc.assert(
-    fc.property(anyDesign, action, (before, next) => {
-      const after = act(before, next);
-      if (after.status !== before.status) expect(ALLOWED).toContain(`${before.status}>${after.status}`);
+    fc.property(anyWorld, action, (before, next) => {
+      const [from, to] = [before.design.status, act(before, next).design.status];
+      if (to !== from) expect(ALLOWED).toContain(`${from}>${to}`);
     }),
   );
 });
@@ -108,15 +135,15 @@ it('can take every named step', () => {
   const seen = new Set<string>();
   const steps: Action[] = [
     { do: 'write', section: 'Goal', body: '- A new line', small: false },
-    { do: 'write', section: 'Acceptance criteria', body: '- A new line', small: false },
+    { do: 'write', section: 'Done when', body: '- A new line', small: false },
     { do: 'approve' },
     { do: 'prove' },
     { do: 'accept' },
   ];
   for (const design of INITIAL_DESIGNS) {
     for (const status of designStatuses) {
-      const ready = steps.reduce(act, design);
-      const after = act(ready, { do: 'move', status, text: 'Because' });
+      const ready = steps.reduce(act, startOf(design));
+      const after = act(ready, { do: 'move', status, text: 'Because' }).design;
       if (after.status !== design.status) seen.add(`${design.status}>${after.status}`);
     }
   }
@@ -127,18 +154,19 @@ it('never changes anything in a closed design until it is reopened', () => {
   fc.assert(
     fc.property(fc.constantFrom(...INITIAL_DESIGNS.filter(isClosed)), fc.array(action, { maxLength: 8 }), (closed, actions) => {
       const staying = actions.filter((next) => next.do !== 'move' || next.status !== reopenStatus(closed));
-      expect(staying.reduce(act, closed)).toEqual(closed);
+      expect(staying.reduce(act, startOf(closed)).design).toEqual(closed);
     }),
   );
 });
 
 it('is implemented only with an accepted proof of every criterion and a word on what differs', () => {
   fc.assert(
-    fc.property(anyDesign, (design) => {
+    fc.property(fc.constantFrom(...INITIAL_DESIGNS), fc.array(action, { maxLength: 12 }), (seed, actions) => {
+      const { design, runs } = actions.reduce(act, startOf(seed));
       if (design.status !== 'implemented') return;
       const criteria = criteriaOf(textOf(design));
       expect(criteria.length).toBeGreaterThan(0);
-      expect(criteria.filter((criterion) => proofOf(design, criterion)?.state !== 'proven')).toEqual([]);
+      expect(criteria.filter((criterion) => proofOf(design, criterion, runs)?.state !== 'proven')).toEqual([]);
       expect(design.closing?.text.trim()).toBeTruthy();
     }),
   );
@@ -147,14 +175,14 @@ it('is implemented only with an accepted proof of every criterion and a word on 
 it('can go all the way to implemented without an approval', () => {
   fc.assert(
     fc.property(fc.constantFrom(...INITIAL_DESIGNS), (design) => {
-      const written = writeSection(writeSection(textOf(design), 'Goal', 'A goal'), 'Acceptance criteria', '- One');
+      const written = writeSection(writeSection(textOf(design), 'Goal', 'A goal'), 'Done when', '- One');
       const versions = [{ text: written, author: 'You', reason: '', at: AT }];
       const open: Design = { ...design, status: 'design', storyId: null, approvals: [], versions };
-      const started = act(open, { do: 'move', status: 'in_progress', text: '' });
-      expect(started.status).toBe('in_progress');
-      expect(moveRefusal(withProofs(started), 'implemented')).toBe('1 criterion has no accepted proof.');
-      const proven = act(withProofs(started), { do: 'accept' });
-      const done = act(proven, { do: 'move', status: 'implemented', text: 'Nothing.' });
+      const started = act(startOf(open), { do: 'move', status: 'in_progress', text: '' });
+      expect(started.design.status).toBe('in_progress');
+      const proved = withProofs(started);
+      expect(moveRefusal(proved.design, 'implemented', proved.runs)).toBe('1 point has no accepted proof.');
+      const { design: done } = act(act(proved, { do: 'accept' }), { do: 'move', status: 'implemented', text: 'Nothing.' });
       expect([done.status, lastApproval(done)]).toEqual(['implemented', null]);
     }),
   );
@@ -184,7 +212,7 @@ it('goes back to work with its text and its reason when it is reopened', () => {
       const status = reopenStatus(design);
       expect(status !== null).toBe(isClosed(design));
       if (status === null) return;
-      const reopened = moveDesign(design, status, '', AT);
+      const reopened = moveDesign(design, status, '', { at: AT, runs: [] });
       const opened = { at: AT, from: design.status, to: status, by: 'You', reason: 'Opened again' };
       expect(reopened).toEqual({ ...design, status, workedAt: AT, history: [...design.history, opened] });
       expect(isClosed(reopened)).toBe(false);
@@ -192,13 +220,14 @@ it('goes back to work with its text and its reason when it is reopened', () => {
   );
 });
 
-it('has no proof for a criterion once its words changed', () => {
+it('has no proof for a point once its words changed', () => {
   fc.assert(
     fc.property(fc.constantFrom(...INITIAL_DESIGNS.filter((design) => !isClosed(design))), (design) => {
+      const proved = withProofs(startOf(design));
       const criteria = criteriaOf(textOf(design)).map((criterion) => `${criterion}, always`);
-      const text = writeSection(textOf(design), 'Acceptance criteria', criteria.map((criterion) => `- ${criterion}`).join('\n'));
-      const after = writeDesign(act(design, { do: 'accept' }), { text, author: 'Manager', reason: '', at: AT });
-      expect(criteriaOf(textOf(after)).filter((criterion) => proofOf(after, criterion) !== null)).toEqual([]);
+      const text = writeSection(textOf(design), 'Done when', criteria.map((criterion) => `- ${criterion}`).join('\n'));
+      const after = writeDesign(design, { text, author: 'Manager', reason: '', at: AT });
+      expect(criteriaOf(textOf(after)).filter((criterion) => proofOf(after, criterion, proved.runs) !== null)).toEqual([]);
     }),
   );
 });
@@ -207,7 +236,7 @@ it('waits for the user only while the design is open and has a goal and criteria
   fc.assert(
     fc.property(anyDesign, (design) => {
       if (waitsForYou(design)) expect(['design', 'in_progress']).toContain(design.status);
-      for (const text of ['Only words', '## Goal\n\nA goal', '## Acceptance criteria\n\n- One']) {
+      for (const text of ['Only words', '## Goal\n\nA goal', '## Done when\n\n- One']) {
         const versions = [{ text, author: 'You', reason: '', at: AT }];
         expect(waitsForYou({ ...design, approvals: [], questions: [], versions })).toBe(false);
       }
@@ -286,22 +315,6 @@ it('lists the same designs when every area is chosen as when none is, and keeps 
       const applied = withoutFullGroups({ ...EVERY_DESIGN, areas }, INITIAL_DESIGNS);
       expect(applied.areas).toEqual(areas.length === all.length ? [] : areas);
       if (areas.length === all.length) expect(INITIAL_DESIGNS.every((design) => matchesDesign(design, null, applied))).toBe(true);
-    }),
-  );
-});
-
-it('accepts only the chosen proof, and never in a closed design', () => {
-  fc.assert(
-    fc.property(anyDesign, fc.nat({ max: 5 }), (design, index) => {
-      const chosen = design.proofs[index]?.id ?? 'proof-99';
-      const after = acceptProof(design, chosen);
-      if (isClosed(design)) expect(after).toEqual(design);
-      expect(after.proofs.filter(({ id }) => id !== chosen)).toEqual(design.proofs.filter(({ id }) => id !== chosen));
-      for (const criterion of criteriaOf(textOf(after))) {
-        const [before, now] = [proofOf(design, criterion), proofOf(after, criterion)];
-        if (!isClosed(design) && before?.id === chosen && before.state === 'review') expect(now?.state).toBe('proven');
-        else expect(now).toEqual(before);
-      }
     }),
   );
 });

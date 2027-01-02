@@ -205,22 +205,6 @@ export function useMockManagers({ projects, boards, setBoards, reviewWaitingRuns
         changeLead(id, (lead) => ({ questions: withAnswers(lead).questions }));
         setManagers((current) => updateById(current, id, withAnswers));
       },
-      acceptProof: (id, proofId) =>
-        setManagers((current) =>
-          updateById(current, id, (manager) => ({
-            ...manager,
-            proofs: patchById(manager.proofs, proofId, { state: 'proven' }),
-            log: [
-              ...manager.log,
-              logged({
-                by: 'You',
-                kind: 'yours',
-                what: `Accepted ${proofId}.`,
-                result: 'The part of Done when that it proves is done, and its runs are merged.',
-              }),
-            ],
-          })),
-        ),
     }),
     [boards, managers, leads, changeLead, changeLeadSettings, profiles, chosen, chatOpen, language, archive, reviewWaitingRuns],
   );

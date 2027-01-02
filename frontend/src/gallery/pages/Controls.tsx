@@ -147,6 +147,7 @@ export function BadgesChipsPage() {
         </Example>
         <Example title="With an icon">
           <div className="flex flex-wrap items-center gap-1.5">
+            <Badge outlined>Accepted</Badge>
             <Badge tone="done" icon={Check}>
               Expected
             </Badge>

@@ -86,17 +86,17 @@ export function describeMerge(run: Run): string {
   if (run.archived) return `${run.id} is archived and read-only.`;
   if (run.pr.state === 'merged') return `PR #${String(run.pr.number)} is already merged.`;
   const findings = run.findings.filter((finding) => finding.status === 'open' && isBlocking(finding.priority));
-  const unmet = run.review.criteria.filter((criterion) => !criterion.met);
+  const unmet = run.review.criteria.filter((point) => !point.proof);
   const reasons = [
     ...prProblems(run.pr),
     ...findings.map((finding) => finding.title),
     ...(run.pr.checks.failed > 0 ? [`${String(run.pr.checks.failed)} checks failed`] : []),
     ...(run.pr.checks.pending > 0 ? [`${String(run.pr.checks.pending)} checks still running`] : []),
-    ...unmet.map((criterion) => `Not met: ${criterion.text}`),
+    ...unmet.map((criterion) => `Not proven: ${criterion.text}`),
     ...(run.pr.review === 'awaiting_you' ? [] : ['The agent has not handed it over for review']),
   ];
   if (reasons.length > 0) {
     return [`PR #${String(run.pr.number)} is not ready to merge:\n`, ...reasons.map((reason) => `- ${reason}`)].join('\n');
   }
-  return `Nothing blocks PR #${String(run.pr.number)}: ${String(run.pr.checks.passed)} checks passed and every criterion is met. To merge it yourself, use Approve & merge in the report.`;
+  return `Nothing blocks PR #${String(run.pr.number)}: ${String(run.pr.checks.passed)} checks passed and every point of Done when is proven. To merge it yourself, use Approve & merge in the report.`;
 }

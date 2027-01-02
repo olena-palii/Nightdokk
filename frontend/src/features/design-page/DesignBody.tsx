@@ -6,7 +6,7 @@ import { DesignQuestions } from '@/features/design-questions/DesignQuestions';
 import { ClosingNote } from '@/features/design-steps/ClosingNote';
 import { DesignSteps } from '@/features/design-steps/DesignSteps';
 import { DesignTalk } from '@/features/design-talk/DesignTalk';
-import { CriteriaPanel } from '@/features/design-text/CriteriaPanel';
+import { DoneWhenPanel } from '@/features/design-text/DoneWhenPanel';
 import { DesignDocument } from '@/features/design-text/DesignDocument';
 import { DesignVersions, type OpenedPlace } from '@/features/design-versions/DesignVersions';
 import { DesignHistory } from '@/features/status-history/DesignHistory';
@@ -81,7 +81,7 @@ export function DesignBody({ design, place, talk, questionsAbove = false }: Desi
       {tab === 'overview' ? (
         <>
           <DesignDocument design={design} text={textOf(design)} />
-          <CriteriaPanel design={design} />
+          <DoneWhenPanel design={design} />
           <ClosingNote design={design} />
           <MentionedIn design={design} />
         </>

@@ -1,36 +1,56 @@
+import { isReadyForYou } from './attention';
 import { splitReferences } from './references';
-import type { Run } from './types';
+import type { DonePoint, Run } from './types';
 
-export type ProofEvidence =
-  | {
-      kind: 'comparison';
-      title: string;
-      columns: readonly string[];
-      before: readonly (readonly string[])[];
-      after: readonly (readonly string[])[];
-    }
-  | { kind: 'command'; output: string };
+export const MAX_TABLE_ROWS = 10;
 
-export interface Proof {
+export const NO_REASON = 'Not proven, no reason given';
+
+export interface ManagerProof {
   id: string;
   title: string;
   refs: string;
-  claim: string;
-  state: 'proven' | 'review' | 'missing';
-  evidence: ProofEvidence | null;
+  point: string;
 }
 
-export function runsOfProof(proof: Pick<Proof, 'refs'>): string[] {
+export type ProofState = 'proven' | 'review' | 'missing';
+
+export interface RunPoint {
+  run: Run;
+  point: DonePoint;
+  state: ProofState;
+}
+
+export function runsOfProof(proof: Pick<ManagerProof, 'refs'>): string[] {
   return splitReferences(proof.refs).flatMap(({ text }) => (/^(?:run|session)-\d+$/.test(text) ? [text] : []));
 }
 
-export function needsMerge({ pr }: Pick<Run, 'pr'>): boolean {
-  return pr !== null && pr.review !== 'approved' && pr.state !== 'merged';
+export function isAccepted(run: Run): boolean {
+  if (run.pr) return run.pr.state === 'merged' || run.pr.review === 'approved';
+  return run.status.state === 'completed' && !isReadyForYou(run);
 }
 
-export function mergeBlocker({ id, pr }: Pick<Run, 'id' | 'pr'>): string | null {
-  if (!pr || !needsMerge({ pr })) return null;
-  if (pr.conflict) return `${id} has a conflict`;
-  if (pr.unavailableReason !== null) return `The pull request of ${id} is unavailable`;
-  return pr.state === 'open' && pr.review === 'awaiting_you' ? null : `${id} is not ready to merge`;
+const numberOf = ({ id }: Run) => Number(id.replace(/\D/g, ''));
+
+export function runPoint(runs: readonly Run[], matches: (point: DonePoint, run: Run) => boolean): RunPoint | null {
+  const found = [...runs]
+    .sort((a, b) => numberOf(b) - numberOf(a))
+    .flatMap((run) => run.review.criteria.filter((point) => matches(point, run)).map((point) => ({ run, point })));
+  const last = found[0];
+  if (!last) return null;
+  const state = !last.point.proof ? 'missing' : isAccepted(last.run) ? 'proven' : 'review';
+  return { ...last, state };
+}
+
+export interface ShownProof extends ManagerProof {
+  state: ProofState;
+  found: RunPoint | null;
+}
+
+export function shownProofs(proofs: readonly ManagerProof[], runs: readonly Run[]): ShownProof[] {
+  return proofs.map((proof) => {
+    const named = runsOfProof(proof);
+    const found = runPoint(runs, (point, run) => named.includes(run.id) && point.text === proof.point);
+    return { ...proof, found, state: found?.state ?? 'missing' };
+  });
 }

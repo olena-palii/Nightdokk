@@ -116,7 +116,7 @@ it('reads back every section of a text, with the words before the first one', ()
 it('takes only the lines of a list as criteria', () => {
   fc.assert(
     fc.property(fc.array(fc.constantFrom('- one', 'A note', '- two'), { maxLength: 5 }), (all) => {
-      const criteria = criteriaOf(`## Goal\n\n- not this\n\n## Acceptance criteria\n\n${all.join('\n')}`);
+      const criteria = criteriaOf(`## Goal\n\n- not this\n\n## Done when\n\n${all.join('\n')}`);
       expect(criteria).toEqual(all.filter((line) => line.startsWith('- ')).map((line) => line.slice(2)));
     }),
   );

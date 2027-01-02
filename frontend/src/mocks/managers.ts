@@ -152,11 +152,7 @@ const PERMANENT_MANAGERS: readonly Manager[] = [
       { text: "No link in the docs is broken", proofId: "proof-1" },
     ],
     outOfScope: ["Explaining how a feature works inside", "Comments in the code"],
-    proofs: [{
-      id: "proof-1", title: "Links in the docs", refs: "run-096", state: "proven",
-      claim: "All 412 links in the docs of three projects open.",
-      evidence: { kind: "command", output: "$ npm run check:links\n\n nightdokk     268 links, 0 broken\n grand-capital 97 links, 0 broken\n orbit-audio   47 links, 0 broken" },
-    }],
+    proofs: [{ id: "proof-1", title: "Links in the docs", refs: "run-096", point: "No link in the docs is broken" }],
     questions: [{
       question: "Should the docs of archived projects stay up to date too?", reason: "No work waits for it yet.",
       options: ["No, only active projects", "Yes, once a month"],

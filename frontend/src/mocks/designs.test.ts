@@ -4,7 +4,9 @@ import { designOfTicket } from '@/domain/designStories';
 import { runIdsOf } from '@/domain/tasks';
 import { changesSinceApproval, criteriaOf, designSections, sectionsOf, textOf } from '@/domain/designText';
 import { INITIAL_DESIGNS, LAST_DESIGN_NUMBER } from './designs';
-import { INITIAL_NOTES, INITIAL_TASKS, INITIAL_TICKETS } from './mockData';
+import { withHomeRuns } from './homeRuns';
+import { INITIAL_NOTES, INITIAL_RUNS, INITIAL_TASKS, INITIAL_TICKETS } from './mockData';
+import { MAX_TABLE_ROWS } from '@/domain/proofs';
 
 const repeated = (ids: readonly string[]) => ids.filter((id, index) => ids.indexOf(id) !== index);
 
@@ -45,10 +47,23 @@ it('changes the text in every version, and uses only the known sections', () => 
   }
 });
 
-it('gives every proof a criterion of its design, and every picture a place in the text', () => {
+it('gives every proof of a run a point of its design, and no table more than 10 rows', () => {
+  const points = withHomeRuns(INITIAL_RUNS).flatMap((run) => run.review.criteria);
+  const ofDesigns = points.filter(({ design }) => design !== undefined);
+  expect(ofDesigns.length).toBeGreaterThan(0);
+  const stray = ofDesigns.filter(({ text, design }) => {
+    const found = INITIAL_DESIGNS.find(({ id }) => id === design);
+    return !found || !criteriaOf(textOf(found)).includes(text);
+  });
+  expect(stray).toEqual([]);
+  const tables = points.flatMap(({ proof }) => (proof?.evidence.kind === 'table' ? [proof.evidence.rows.length] : []));
+  expect(tables.length).toBeGreaterThan(0);
+  expect(Math.max(...tables)).toBeLessThanOrEqual(MAX_TABLE_ROWS);
+});
+
+it('gives every picture a place in the text', () => {
   for (const design of INITIAL_DESIGNS) {
     const text = textOf(design);
-    expect(design.proofs.filter(({ criterion }) => !criteriaOf(text).includes(criterion)), design.id).toEqual([]);
     expect(Object.keys(design.pictures).filter((name) => !text.includes(`](${name})`)), design.id).toEqual([]);
   }
 });

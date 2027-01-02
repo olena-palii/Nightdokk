@@ -1,9 +1,7 @@
-import type { ProofEvidence } from '@/domain/proofs';
-import { CodeBlock, SwipeCompare } from '@/ui';
+import type { DesignPicture } from '@/domain/designs';
+import { SwipeCompare } from '@/ui';
 
-type Comparison = Extract<ProofEvidence, { kind: 'comparison' }>;
-
-function Screen({ title, columns, rows }: Pick<Comparison, 'title' | 'columns'> & { rows: Comparison['before'] }) {
+function Screen({ title, columns, rows }: Pick<DesignPicture, 'title' | 'columns'> & { rows: DesignPicture['before'] }) {
   return (
     <div className="bg-surface-elevated p-4">
       <p className="mb-2 text-style-heading">{title}</p>
@@ -33,9 +31,7 @@ function Screen({ title, columns, rows }: Pick<Comparison, 'title' | 'columns'> 
   );
 }
 
-export function Evidence({ evidence }: { evidence: ProofEvidence }) {
-  if (evidence.kind === 'command') return <CodeBlock code={evidence.output} />;
-  const { title, columns, before, after } = evidence;
+export function Evidence({ evidence: { title, columns, before, after } }: { evidence: DesignPicture }) {
   return (
     <div className="max-w-3xl">
       <SwipeCompare
