@@ -56,7 +56,12 @@ describe('managers', () => {
     const state = (text: RegExp) => screen.getByText(text).closest('li');
     expect(state(/A large statement imports/)).toHaveTextContent(/^Done:/);
     expect(state(/Totals match the bank/)).toHaveTextContent(/^Not done:/);
-    fireEvent.click(screen.getByRole('link', { name: /^Board .* Statement Importer$/ }));
+    const [inHead, ...inList] = screen.getAllByRole('link', { name: /^Board .* Statement Importer$/ });
+    expect(inList).toHaveLength(1);
+    expect(inHead).toHaveAttribute('href', '#/boards/brd-2');
+    fireEvent.click(
+      within(screen.getByRole('region', { name: 'Wakes up for' })).getByRole('link', { name: /^Board .* Statement Importer$/ }),
+    );
     expect(screen.getByRole('tab', { name: 'Statement Importer' })).toHaveAttribute('aria-selected', 'true');
   });
 
@@ -195,7 +200,7 @@ describe('managers', () => {
     expect(emojisOf(screen.getByRole('button', { name: 'Change the emoji of Phone layout' }))).toEqual(['📱']);
     expect(screen.getByRole('region', { name: 'Phone layout' })).toHaveTextContent('Every page fits a phone.');
     expect(screen.getByRole('region', { name: 'Phone layout' })).toHaveTextContent('OrbitAudio');
-    fireEvent.click(screen.getByRole('link', { name: /^Board .* Phone layout$/ }));
+    fireEvent.click(within(screen.getByRole('region', { name: 'Wakes up for' })).getByRole('link', { name: /^Board .* Phone layout$/ }));
     expect(screen.getByRole('tab', { name: 'Phone layout' })).toHaveAttribute('aria-selected', 'true');
   });
 
@@ -434,7 +439,7 @@ it('gives a manager to a board without one, and then offers no other', async () 
   fireEvent.click(screen.getByRole('button', { name: 'Update the screenshots in the README' }));
   fireEvent.click(screen.getByRole('button', { name: 'Full view' }));
   fireEvent.click(await screen.findByRole('link', { name: 'Release lead' }));
-  expect(screen.getByRole('link', { name: 'Board ND-29 Release v0.2' })).toBeVisible();
+  expect(screen.getAllByRole('link', { name: 'Board ND-29 Release v0.2' })).toHaveLength(2);
 });
 
 it('closes the dialog of a board when you go to another board', () => {

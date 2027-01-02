@@ -48,7 +48,7 @@ describe('the chat with a manager', () => {
     expect(picker).toHaveTextContent(caption);
     fireEvent.click(picker);
     expect(screen.getByRole('option', { name: /^Run reliability/ })).toHaveTextContent(caption);
-    expect(within(screen.getByRole('dialog', { name: 'Run reliability · Manager' })).getByText('Manager')).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog', { name: 'Run reliability · Manager' })).getAllByText('Manager')).toHaveLength(3);
   });
 
   it('changes the emoji of the manager from the head of its chat, and leaves the list of managers closed', () => {

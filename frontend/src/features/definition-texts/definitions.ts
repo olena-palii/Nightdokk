@@ -130,6 +130,18 @@ Give the file, the steps of the attack and the smallest fix.`,
 
 - Separate what you saw from what you assume.
 - Do not change code.`,
+  'picture-maker': `Make the pictures of a design.
+
+## Steps
+
+1. Read the design and find the pages it changes.
+2. Change each page in your own copy of the project.
+3. Take the pictures and mark what is new.
+
+## Rules
+
+- Your changes are thrown away. Only your report and pictures stay.
+- Say which part of the design no picture shows.`,
   reviewer: `Review changed behavior and rank regressions by impact.
 
 ## What to check
@@ -250,6 +262,18 @@ The change works, but its code is hard to understand.
 
 - Add a screenshot for every problem.
 - Name the token that should be used.`,
+  'design-pictures': `Take the pictures that show what a design changes.
+
+## When to use
+
+A design needs a picture of a page.
+
+## Steps
+
+1. Use the script of the project. It starts the program with made-up data.
+2. Without a script, draw a simple page in the look of the project.
+3. Mark what is new in each picture.
+4. Return the pictures with your report. The lead checks them before the owner sees them.`,
   'test-suite': `Run the relevant suites and summarize reproducible failures.
 
 ## Steps

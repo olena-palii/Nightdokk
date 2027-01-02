@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { PROJECT_AREA_NAMES } from '@/domain/projectAreas';
 import { EVERYWHERE, needsLook, type SkillCheck, type SkillExpectation, type SkillOutcome } from '@/domain/skillExpectation';
-import { agents } from '@/features/definition-link/definitions';
+import { agents } from '@/features/definition-texts/definitions';
 import { useLibraryStore } from '@/store/library';
 import { useProjectsStore } from '@/store/projects';
 import { useRunsStore } from '@/store/runs';

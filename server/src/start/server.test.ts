@@ -5,7 +5,9 @@ import { KeepAwake } from '../app/keepAwake.ts';
 import { KeepChecking } from '../app/connectionWatch.ts';
 import { LimitReader } from '../app/limitReader.ts';
 import { NodeLoop } from '../app/nodeLoop.ts';
+import { RepeatedLooks } from '../app/repeatedLooks.ts';
 import { ResourceUsage } from '../features/resource-usage/resourceUsage.ts';
+import { RunCopies } from '../features/run-copies/runCopies.ts';
 import { serverPartsOf } from '../test/stories/newServer.ts';
 import { pretendPartsIn } from '../test/stories/playStory.ts';
 import { temporaryFolder } from '../test/storedSession.ts';
@@ -55,23 +57,28 @@ it('sessions, runs, approvals and replies are refused after the stop, and nothin
   expect([(await ask('GET /api/sessions')).body, (await ask('GET /api/runs')).body]).toEqual(before);
 });
 
-it.each([NodeLoop, KeepAwake, KeepChecking, LimitReader, ResourceUsage])(
-  'the database stays open while a job is at work: %o',
-  async (Job) => {
-    const parts = serverPartsOf(pretendPartsIn(temporaryFolder()));
-    onTestFinished(() => parts.open.close());
-    const held = Promise.withResolvers<undefined>();
-    const run = Reflect.get(Job.prototype, 'run');
-    const isHeld = vi.spyOn(Job.prototype, 'run').mockImplementation(async function (this: BackgroundJob, stopped) {
-      await run.call(this as never, stopped);
-      await held.promise;
-    });
-    const stop = new StopRequest(parts.starts, 500);
-    const server = await startServer(parts, stop, { host: '127.0.0.1', port: 0 });
-    stop.askToStop();
-    expect(await server.end()).toBe(false);
-    expect(isHeld).toHaveBeenCalledExactlyOnceWith(stop.signal);
-    expect(parts.open.database.all(sql`SELECT 1 AS one`)).toEqual([{ one: 1 }]);
-    held.resolve(undefined);
-  },
-);
+it.each([
+  [NodeLoop, 1],
+  [KeepAwake, 1],
+  [KeepChecking, 1],
+  [LimitReader, 1],
+  [ResourceUsage, 1],
+  [RunCopies, 1],
+  [RepeatedLooks, 4],
+])('the database stays open while a job is at work: %o', async (Job, count) => {
+  const parts = serverPartsOf(pretendPartsIn(temporaryFolder()));
+  onTestFinished(() => parts.open.close());
+  const held = Promise.withResolvers<undefined>();
+  const run = Reflect.get(Job.prototype, 'run');
+  const isHeld = vi.spyOn(Job.prototype, 'run').mockImplementation(async function (this: BackgroundJob, stopped) {
+    await run.call(this as never, stopped);
+    await held.promise;
+  });
+  const stop = new StopRequest(parts.starts, 500);
+  const server = await startServer(parts, stop, { host: '127.0.0.1', port: 0 });
+  stop.askToStop();
+  expect(await server.end()).toBe(false);
+  expect(isHeld.mock.calls).toEqual(Array.from({ length: count }, () => [stop.signal]));
+  expect(parts.open.database.all(sql`SELECT 1 AS one`)).toEqual([{ one: 1 }]);
+  held.resolve(undefined);
+});
