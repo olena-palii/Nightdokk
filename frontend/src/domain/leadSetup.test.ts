@@ -4,6 +4,7 @@ import { anotherCompany, copyNameProblem, type LeadProfile } from './leadSetup';
 const coding: LeadProfile = {
   name: 'Coding',
   approver: 'auto',
+  rollbacks: 'auto',
   model: 'claude-opus',
   effort: 'medium',
   agent: 'project-lead',

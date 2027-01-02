@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { settingsOf } from '@/domain/managers';
+import { useLeadRollback } from '@/features/lead-rollback/useLeadRollback';
 import { usePlanOf } from '@/features/manager-plan/usePlan';
 import { EffortSelect } from '@/features/stage-config/stepEffort';
 import { useChatDraft } from '@/store/chatDrafts';
@@ -16,6 +17,7 @@ export function useManagerChat(startsOpen: boolean, pageReply?: (prompt: string)
   const [ownOpen, setOwnOpen] = useState(startsOpen);
   const planOf = usePlanOf();
   const chosen = leadChoice?.lead ?? kept;
+  const rollback = useLeadRollback(chosen);
   const profile = profiles.find((item) => item.name === chosen.profile);
   if (!profile) throw new Error(`Manager ${chosen.name} has an unknown profile`);
   const context: DirectionContext = {
@@ -26,7 +28,7 @@ export function useManagerChat(startsOpen: boolean, pageReply?: (prompt: string)
   };
   const { messages, send } = useChatLog(chosen.id, (prompt) =>
     chosen.lead
-      ? (pageReply?.(prompt) ?? LEAD_REPLY)
+      ? (rollback.reply(prompt) ?? pageReply?.(prompt) ?? LEAD_REPLY)
       : (directionReply(prompt, context) ?? pageReply?.(prompt) ?? directionSummary(context)),
   );
   const settings = settingsOf(chosen, profile);
@@ -49,7 +51,7 @@ export function useManagerChat(startsOpen: boolean, pageReply?: (prompt: string)
       />
     ),
     inputLabel: `Ask ${title}`,
-    quickActions: chosen.lead ? [] : DIRECTION_ACTIONS,
+    quickActions: chosen.lead ? rollback.suggestions : DIRECTION_ACTIONS,
     open: startsOpen ? ownOpen : chatOpen,
     onOpenChange: startsOpen ? setOwnOpen : setChatOpen,
   };
