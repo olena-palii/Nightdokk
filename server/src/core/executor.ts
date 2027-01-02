@@ -41,15 +41,17 @@ export interface LogRequest {
   readonly max_bytes: number | null;
 }
 
-export interface ContainerLoad {
-  readonly ceiling: { readonly cpus: number; readonly memory_bytes: number };
-  readonly readings: readonly {
-    readonly container: string;
-    readonly session: string;
-    readonly cpu_micros: number;
-    readonly taken_micros: number;
-    readonly memory_bytes: number;
-  }[];
+export interface ContainerCeiling {
+  readonly cpus: number;
+  readonly memory_bytes: number;
+}
+
+export interface ContainerReading {
+  readonly container: string;
+  readonly session: string;
+  readonly cpu_micros: number;
+  readonly taken_micros: number;
+  readonly memory_bytes: number;
 }
 
 export class NoSuchContainerError extends ExpectedError {
@@ -67,7 +69,8 @@ export interface ContainerPort {
   inspect(containerId: string): Promise<ContainerInfo>;
   list(): Promise<ContainerInfo[]>;
   readLines(request: LogRequest, signal?: AbortSignal): AsyncIterable<string>;
-  load(): Promise<ContainerLoad>;
+  ceiling(): Promise<ContainerCeiling>;
+  load(): Promise<ContainerReading[]>;
 }
 
 export interface LimitRequest {
@@ -81,6 +84,7 @@ export interface LimitRequest {
 export interface NodePort {
   isAvailable(): Promise<boolean>;
   hasImage(image: string): Promise<boolean | null>;
+  isImageOld(image: string, label: string): Promise<boolean>;
   checkFreeSpace(): Promise<number>;
   workspaceProblem(provider: string, workspace: Place): Promise<string | null>;
   askLimits(request: LimitRequest, signal?: AbortSignal): AsyncIterable<string>;
