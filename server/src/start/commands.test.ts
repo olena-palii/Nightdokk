@@ -1,0 +1,80 @@
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
+import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
+import { doctorWorld } from '../test/doctorWorld.ts';
+import { EXECUTOR_PROGRAM } from '../test/executorProgram.ts';
+import { git, withoutOwnGitSettings } from '../test/realExecutor.ts';
+import { temporaryFolder } from '../test/storedSession.ts';
+import { commitFile } from '../test/updates.ts';
+import { doctorCommand } from './doctor.ts';
+import { updateKindsCommand } from './updateKinds.ts';
+
+beforeEach(withoutOwnGitSettings);
+
+function printed() {
+  const [log, error] = [vi.spyOn(console, 'log'), vi.spyOn(console, 'error')].map((each) => each.mockImplementation(() => undefined));
+  onTestFinished(() => void vi.restoreAllMocks());
+  return { log, error };
+}
+
+it('the update command reads the kinds between two commits, and leaves nothing behind', async () => {
+  const { log } = printed();
+  const [temporary, code] = [temporaryFolder(), temporaryFolder()];
+  vi.stubEnv('TMPDIR', temporary);
+  vi.stubEnv('PYTHONPATH', path.join(EXECUTOR_PROGRAM.folder, 'src'));
+  git(code, 'init', '--quiet', '-b', 'main');
+  const before = commitFile(code, 'backend/code.py', 'first');
+  const kinds = async () => {
+    await updateKindsCommand({ python: EXECUTOR_PROGRAM.python, code, before });
+    return log?.mock.lastCall;
+  };
+
+  expect(await kinds()).toEqual(['']);
+  commitFile(code, 'frontend/src/new.tsx', 'page');
+  commitFile(code, 'docs/new.md', 'text');
+  expect(await kinds()).toEqual(['page']);
+  commitFile(code, 'scripts/supervisor.mjs', 'changed');
+  expect(await kinds()).toEqual(['page code']);
+
+  const unknown = { python: EXECUTOR_PROGRAM.python, code, before: 'f'.repeat(40) };
+  await expect(updateKindsCommand(unknown)).rejects.toThrow('f'.repeat(40));
+  expect(readdirSync(temporary)).toEqual([]);
+});
+
+const PORTS = ['--backend-port', '8000', '--frontend-port', '5173'];
+
+it('the doctor reads its setup from the environment', async () => {
+  const { log } = printed();
+  const { files, repository, computer } = doctorWorld();
+  const env = { NIGHTDOKK_DB_PATH: files.database, NIGHTDOKK_SESSION_IMAGE: 'an-image', NIGHTDOKK_SESSION_MEMORY_MB: '9000' };
+  const place = { env, code: repository, host: computer };
+
+  expect(await doctorCommand([...PORTS, '--json'], place)).toBe(0);
+  const { checks } = JSON.parse(String(log?.mock.lastCall?.[0])) as { checks: { name: string; message: string }[] };
+  const messages = Object.fromEntries(checks.map(({ name, message }) => [name, message]));
+  expect(messages).toMatchObject({
+    'session image': 'an-image matches containers/',
+    database: `${files.database} is writable and migrated`,
+    'backend port': '8000 is free',
+    'frontend port': '5173 is free',
+  });
+
+  expect(await doctorCommand(PORTS, place)).toBe(0);
+  expect(log?.mock.lastCall?.[0]).toMatch(/^OK {4}git: installed\n/);
+  const wrong = { ...env, NIGHTDOKK_PROJECT_DIR: 'relative' };
+  await expect(doctorCommand(PORTS, { ...place, env: wrong })).rejects.toThrow('NIGHTDOKK_PROJECT_DIR');
+  await expect(doctorCommand(PORTS, { ...place, env: { ...env, NIGHTDOKK_SESSION_IMAGE: '' } })).rejects.toThrow('NIGHTDOKK_SESSION_IMAGE');
+});
+
+it.each([
+  [[], '--backend-port needs the number of a port'],
+  [['--backend-port', '8000', '--frontend-port', 'x'], '--frontend-port needs the number of a port'],
+  [['--backend-port', '8000', '--frontend-port', '70000'], '--frontend-port needs the number of a port'],
+  [[...PORTS, '--wrong'], "Unknown option '--wrong'"],
+])('a wrong use of the doctor says what it needs: %j', async (args, problem) => {
+  const { error } = printed();
+  const { repository, computer } = doctorWorld();
+  expect(await doctorCommand(args, { env: {}, code: repository, host: computer })).toBe(2);
+  expect(error?.mock.lastCall?.[0]).toContain(problem);
+  expect(computer.commands).toEqual([]);
+});

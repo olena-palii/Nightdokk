@@ -3,9 +3,16 @@ import type { Log } from '../core/log.ts';
 import type { BackupPort, RetentionRepositoryPort } from '../core/repositories.ts';
 import type { Session } from '../core/session.ts';
 import type { Time } from '../core/time.ts';
-import { Database, isDatabaseError } from './database.ts';
+import { Database, isDatabaseError, type Row } from './database.ts';
 import { rowToSession, SESSION_COLUMNS } from './sessions.ts';
 import { assigned, sql } from './sql.ts';
+
+export const BACKUP_STATE = sql`SELECT auto_backup, backup_failure FROM settings WHERE id = 1`;
+
+export function backupStateIn(row: Row | undefined): { enabled: boolean; failure: string | null } {
+  if (row === undefined) throw new Error('The database has lost its settings');
+  return { enabled: row.auto_backup === 1, failure: row.backup_failure === null ? null : String(row.backup_failure) };
+}
 
 function checkedCopy(file: string): string {
   const copy = new Database(file);
@@ -72,10 +79,8 @@ export class SqliteRetentionRepository implements RetentionRepositoryPort, Backu
   }
 
   backupState(): { enabled: boolean; failure: string | null } {
-    const row = this.#database.get(sql`SELECT auto_backup, backup_failure FROM settings WHERE id = 1`);
-    if (row === undefined) throw new Error('The database has lost its settings');
-    const saved = row.backup_failure === null ? null : String(row.backup_failure);
-    return { enabled: row.auto_backup === 1, failure: this.#unsaved === null ? saved : this.#unsaved.failure };
+    const saved = backupStateIn(this.#database.get(BACKUP_STATE));
+    return this.#unsaved === null ? saved : { ...saved, failure: this.#unsaved.failure };
   }
 
   setBackupFailure(failure: string | null): void {
