@@ -1,6 +1,6 @@
 import { chmodSync, existsSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { expect, it, onTestFinished } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { later } from '../../core/time.ts';
 import { Database, lockDatabase } from '../../database/database.ts';
 import { migrate } from '../../database/migrations.ts';
@@ -86,6 +86,21 @@ it('the doctor leaves no trace in a database, and no file beside it', async () =
   stopped.close();
   expect(inspectDatabase(file)).toMatchObject({ kind: 'current', isInUse: false });
   expect(readdirSync(folder)).toEqual(['nightdokk.db']);
+});
+
+describe.each(['DELETE FROM settings', 'DROP TABLE settings'])('a damaged database: %s', (damage) => {
+  it('is busy while it is locked', () => {
+    const { files, stored } = doctorWorld();
+    stored.runScript(damage);
+    expect(stored.transaction(() => inspectDatabase(files.database, 0))).toEqual({ kind: 'busy' });
+  });
+
+  it('cannot be written while it is read-only', () => {
+    const { files, stored } = doctorWorld();
+    stored.runScript(damage);
+    chmodSync(files.database, 0o400);
+    expect(inspectDatabase(files.database)).toEqual({ kind: 'unusable', reason: 'attempt to write a readonly database' });
+  });
 });
 
 it('an empty file has no migrations yet', async () => {

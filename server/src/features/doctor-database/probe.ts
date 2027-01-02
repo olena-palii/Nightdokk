@@ -20,11 +20,11 @@ function inspectExisting(file: string, waitMs: number): DatabaseState {
   const read = (query: Sql) => readOnce(file, query, waitMs);
   const { pending, unreadable } = compareMigrations(readAppliedMigrations(read));
   const isCurrent = unreadable.length === 0 && pending.length === 0;
-  const backups = isCurrent ? backupStateIn(read(BACKUP_STATE)[0]) : { enabled: false, failure: null };
-  checkWritable(file, waitMs);
+  const settings = checkWritable(file, waitMs, isCurrent ? BACKUP_STATE : null);
   if (unreadable.length > 0) return { kind: 'newer', unknown: unreadable };
   if (pending.length > 0) return { kind: 'outdated', pending: pending.map(({ name }) => name) };
-  return { kind: 'current', hasBackups: backups.enabled, isInUse: isLocked(file), backupFailure: backups.failure };
+  const { enabled, failure } = backupStateIn(settings[0]);
+  return { kind: 'current', hasBackups: enabled, isInUse: isLocked(file), backupFailure: failure };
 }
 
 export function inspectDatabase(file: string, waitMs = BUSY_MS): DatabaseState {

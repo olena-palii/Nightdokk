@@ -137,12 +137,13 @@ export function readOnce(file: string | URL, query: Sql, waitMs = BUSY_TIMEOUT_M
   }
 }
 
-export function checkWritable(file: string, waitMs: number): void {
+export function checkWritable(file: string, waitMs: number, query: Sql | null): Row[] {
   const location = pathToFileURL(file);
   location.searchParams.set('mode', 'rw');
   const connection = new DatabaseSync(location, { timeout: waitMs });
   try {
     connection.exec('BEGIN IMMEDIATE; CREATE TABLE doctor_write_probe (value); ROLLBACK');
+    return query === null ? [] : connection.prepare(query.text).all(...query.values);
   } finally {
     connection.close();
   }
