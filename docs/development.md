@@ -268,6 +268,8 @@ Useful simulated prompts with **Codex**:
 - `Capture a screenshot` — writes a sample PNG artifact.
 - `Read the worktree` — verifies that the selected worktree was cloned.
 
+The new server has the same demo: `NIGHTDOKK_BACKEND_PORT=8100 node server/src/test/demo/main.ts` starts it on port 8100. It needs neither Python nor Git, its second worktree is `feature/demo`, and `claude` and `codex` answer alike. `npm run demo` starts the Python one until the move ends.
+
 ## Processes that tests start
 
 A backend test run fails when a process that it started is still alive at its end, and ends that process. A separate watcher (`backend/tests/leftovers.py`) does both, also after pytest is interrupted or killed. It looks only at the run's own processes: those with their working directory in the run's temporary folder, and those that inherited the run's environment mark. So a test that starts a program with another working directory must not clear its environment.
