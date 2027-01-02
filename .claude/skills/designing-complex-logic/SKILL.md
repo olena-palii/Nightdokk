@@ -21,8 +21,6 @@ Then start a new subagent, without the conversation, to design the logic from th
 
 Model its design too, and compare states, waits and special cases. Take the simpler one that keeps every guarantee as the base. Then read the other one again. If one or two parts of it are better, build them into the base, and run the model again.
 
-When a mistake would be expensive and hard to undo, you may do this before your first design. Only then use two or more agents: each costs as much as a whole design.
-
 After fixing a bug that depends on the order of events or a failure halfway, follow the `prevention-tests` skill.
 
 After every change to the design, also one that answers a review, open this skill again and repeat steps 2 to 6. Add each reported gap to the model, also one called theoretical.
