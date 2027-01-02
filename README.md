@@ -106,7 +106,7 @@ An approval counts only for that session. If the run waits for something else, t
 ## Storage & Backups
 
 - By default, Nightdokk keeps session and usage records for analytics, prunes detailed events after 90 days, removes the clones of sessions 7 days after they were archived once their commits are fetched, and removes unpinned artifacts 30 days after the session was archived.
-- Daily SQLite online backups (7 daily + 4 weekly), each checked before it counts, go to `backups/` next to the database (override with `NIGHTDOKK_BACKUP_DIR`). They are on for a new installation; an older one keeps its setting. The Settings page switches them.
+- Daily SQLite online backups (7 daily + 4 weekly), each checked before it counts, go to `backups/` next to the database (override with `NIGHTDOKK_BACKUP_DIR`; the new server in `server/` then uses the folder `server/` inside it, so it never touches the copies of the old one). They are on for a new installation; an older one keeps its setting. The Settings page switches them.
 - Before an update changes the database schema, Nightdokk copies the database to the same folder. To go back to the old version, see [restoring the database](docs/development.md#restoring-the-database-after-an-update).
 
 ## Development & Architecture
