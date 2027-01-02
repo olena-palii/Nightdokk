@@ -7,6 +7,7 @@ import { sql } from '../../database/sql.ts';
 import { askAt, DAY_MS, MINUTE_MS } from '../../test/devices.ts';
 import { API, type Computer, type ConnectedTablet, startComputer, type State, visitorAt, writePages } from '../../test/remoteAccess.ts';
 import { temporaryFolder } from '../../test/storedSession.ts';
+import { RemoteAccessService } from './service.ts';
 
 const REFUSED_CONNECTION = { code: 'ECONNREFUSED' };
 const stateIn = ({ text }: { text: string }): State => JSON.parse(text) as State;
@@ -399,8 +400,16 @@ it('a change that waits at the limit of the stop is still made', async () => {
   const computer = await startComputer({ building: built.promise });
   const turnedOn = computer.change(true);
   await computer.untilBuilds(1);
+  const arrived = Promise.withResolvers<undefined>();
+  const turnOff = Reflect.get(RemoteAccessService.prototype, 'turnOff');
+  const watched = vi.spyOn(RemoteAccessService.prototype, 'turnOff').mockImplementation(function (this: RemoteAccessService) {
+    const turning = turnOff.call(this);
+    arrived.resolve(undefined);
+    return turning;
+  });
   const turnedOff = computer.change(false);
-  await computer.state();
+  await arrived.promise;
+  watched.mockRestore();
   const stopped = computer.stop(0);
   built.resolve(undefined);
   const answers = await Promise.all([turnedOn, turnedOff]);
