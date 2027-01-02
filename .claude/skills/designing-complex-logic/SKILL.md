@@ -17,7 +17,7 @@ Do steps 1 to 6 before the code.
 
 When two fixes have failed to protect the same guarantee, even in different scenarios, stop. Find the assumption they share, and change the design and the model before the next fix.
 
-Then ask a new agent that has not seen the conversation to design the logic from the start. Use another company's AI if one is at hand. Give it the guarantees, the actions, the measured facts and the event orders that broke earlier designs. Do not give it your design or code, or say what you would choose.
+Then start a new subagent, without the conversation, to design the logic from the start. Give it the guarantees, the actions, the measured facts and the event orders that broke earlier designs. Do not give it your design or code, or say what you would choose. If you cannot start one, say so and ask for one.
 
 Model its design too. Compare states, waits and special cases. Take the simpler one that keeps every guarantee. Do not mix the two, except one part that clearly fits.
 
