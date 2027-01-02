@@ -5,7 +5,7 @@ import { runModels } from '@/domain/types';
 import { ProviderLabel } from '@/features/ai-limits/ProviderLabel';
 import { DefinitionLink } from '@/features/definition-link/DefinitionLink';
 import { SkillLinks } from '@/features/definition-link/SkillLinks';
-import { agents, skills } from '@/features/definition-link/definitions';
+import { agents, skills } from '@/features/definition-texts/definitions';
 import { useModelOptions } from '@/features/model-options/useModelOptions';
 import { EffortSelect, withModel } from '@/features/stage-config/stepEffort';
 import type { StageStepConfig } from '@/features/stage-config/stageData';

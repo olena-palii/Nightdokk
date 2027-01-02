@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 import { formatRoute } from '@/domain/route';
 import { cx, focusRing } from '@/ui';
-import { agents, skills } from './definitions';
+import { agents, skills } from '@/features/definition-texts/definitions';
 
 export const PreventionOrigin = createContext<string | undefined>(undefined);
 
