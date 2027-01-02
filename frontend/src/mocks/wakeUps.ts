@@ -54,10 +54,10 @@ export const WAKES: Readonly<Record<string, readonly Wake[]>> = {
     },
     {
       at: '09:14',
-      events: [run('run-104', 'asks a question'), run('run-118', 'stops at its cost limit'), run('run-080', 'is merged')],
+      events: [run('run-104', 'asks a question'), run('run-118', 'stops at its token limit'), run('run-080', 'is merged')],
       reply: [
         '09:16',
-        'I answered **run-104**: keep the old file names, so that saved links still work.\n\n**run-118** needs more money than I may give. I left that question for you.',
+        'I answered **run-104**: keep the old file names, so that saved links still work.\n\n**run-118** needs more tokens than I may give. I left that question for you.',
       ],
     },
   ],

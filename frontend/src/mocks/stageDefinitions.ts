@@ -31,12 +31,11 @@ function step(
 function versioned(
   base: string,
   extra: string,
-  limits: StageLimits,
   pair: { v1: StageStepConfig[]; v2: StageStepConfig[] },
 ): StageVersionEntry[] {
   return [
-    { instructions: base, limits, steps: pair.v1 },
-    { instructions: `${base} ${extra}`, limits, steps: pair.v2 },
+    { instructions: base, steps: pair.v1 },
+    { instructions: `${base} ${extra}`, steps: pair.v2 },
   ];
 }
 
@@ -58,7 +57,6 @@ export const INITIAL_STAGE_DEFINITIONS: StageDefinition[] = [
     versions: versioned(
       "Check that the task has enough input and ask the owner when it does not. Write a short plan. Change the code, then fix each finding of the review or write why not. Write the report.",
       "For a bug, write a failing test first. Ask only what you cannot find out yourself.",
-      { maxRounds: 7, maxMinutes: 90, maxTokens: 500_000 },
       { v1: [workStep("claude-sonnet", "medium")], v2: [workStep("default", "medium")] },
     ),
   },
@@ -72,15 +70,14 @@ export const INITIAL_STAGE_DEFINITIONS: StageDefinition[] = [
     versions: versioned(
       "Read the whole diff and the list of decided issues. Report each issue with its place and its reason. Change no file.",
       "Report only what the run agent can act on.",
-      { maxRounds: 2, maxMinutes: 30, maxTokens: 120_000 },
       {
         v1: [
-          step("rev-diff", "Diff & risk summary", "Read the diff and name the risky layers.", { model: "claude-opus", effort: "high", agent: "reviewer", skills: ["code-review"], limits: { maxStarts: 3, maxMinutes: 15, maxTokens: 60_000 } }),
+          step("rev-diff", "Diff & risk summary", "Read the diff and name the risky layers.", { model: "claude-opus", effort: "high", agent: "reviewer", skills: ["code-review"] }),
         ],
         v2: [
-          step("rev-diff", "Diff & risk summary", "Read the diff and name the risky layers.", { model: "default", effort: "high", agent: "reviewer", skills: ["code-review"], limits: { maxStarts: 3, maxMinutes: 15, maxTokens: 60_000 } }),
-          step("rev-design", "Visual & UX review pass", "Check the look and the theme of changed screens.", { model: "claude-sonnet", effort: "medium", agent: "reviewer", skills: ["design-review"], limits: { maxStarts: 2, maxMinutes: 10, maxTokens: 30_000 }, areas: ["ui"] }),
-          step("rev-criteria", "Acceptance criteria check", "Compare the result with the plan and name what is missing.", { model: "gpt-sol", effort: "medium", agent: "verifier", skills: ["test-suite"], limits: { maxStarts: 1, maxMinutes: 10, maxTokens: 30_000 } }),
+          step("rev-diff", "Diff & risk summary", "Read the diff and name the risky layers.", { model: "default", effort: "high", agent: "reviewer", skills: ["code-review"] }),
+          step("rev-design", "Visual & UX review pass", "Check the look and the theme of changed screens.", { model: "claude-sonnet", effort: "medium", agent: "reviewer", skills: ["design-review"], areas: ["ui"] }),
+          step("rev-criteria", "Acceptance criteria check", "Compare the result with the plan and name what is missing.", { model: "gpt-sol", effort: "medium", agent: "verifier", skills: ["test-suite"] }),
         ],
       },
     ),

@@ -25,7 +25,7 @@ const run: fc.Arbitrary<Run> = fc
     stage: fc.constantFrom('work' as const, 'ci' as const, 'review' as const),
     loops: fc.array(loop, { maxLength: 2 }),
     events: fc.constantFrom([], [{ atMin: 1, kind: 'ask' as const, label: 'Asked' }]),
-    budget: fc.option(fc.record({ unit: fc.constant('usd' as const), max: fc.nat(10) })),
+    budget: fc.option(fc.record({ tokens: fc.nat(10), minutes: fc.nat(10) })),
     updatedMinAgo: fc.nat(30_000),
   })
   .map((fields) => ({ ...seed, ...fields }));

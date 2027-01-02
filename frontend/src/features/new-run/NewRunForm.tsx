@@ -1,13 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import { effortLabel, type EffortLevel } from '@/domain/effort';
-import { runModelIds, runModels, type ProviderId, type RunLimits, type RunModelId } from '@/domain/types';
+import { runModelIds, runModels, type ProviderId, type RunModelId } from '@/domain/types';
 import { ProfileSummary } from '@/features/blind-test-profiles/ProfilePicker';
-import { workSettings, type OrchestratorProfile } from '@/features/orchestrator-profiles/profiles';
+import type { OrchestratorProfile } from '@/features/orchestrator-profiles/profiles';
 
-import { Button, DialogActions, Input, NumberField, Select, type SelectOption } from '@/ui';
+import { Button, DialogActions, Input, Select, type SelectOption } from '@/ui';
 import { COMPANY_NAMES } from '@/domain/companies';
 import { useIsOff } from '@/store/accounts';
-import { useModelChoices } from '@/features/model-options/useModelOptions';
 import { TaskField } from './TaskField';
 import type { NewRunInput } from './newRunTypes';
 import { offeredOptions } from '@/features/orchestrator-profiles/profileOptions';
@@ -83,49 +82,6 @@ function AgentChoice({
   );
 }
 
-function LimitsRow({ limits, priced, onChange }: { limits: RunLimits; priced: boolean; onChange: (limits: RunLimits) => void }) {
-  return (
-    <div className="grid grid-cols-1 gap-3 @sm:grid-cols-2">
-      <div className="flex min-w-0 flex-col gap-1.5 text-style-caption">
-        <span className="text-text-muted">Rounds</span>
-        <NumberField
-          label="Rounds"
-          aria-label="Rounds"
-          min={1}
-          step={1}
-          suffix="rounds"
-          value={limits.maxRounds}
-          onChange={(maxRounds) => onChange({ ...limits, maxRounds })}
-        />
-      </div>
-      <div className="flex min-w-0 flex-col gap-1.5 text-style-caption">
-        <span className="text-text-muted">{priced ? 'Budget' : 'Tokens'}</span>
-        {priced ? (
-          <NumberField
-            label="Budget"
-            aria-label="Budget"
-            min={0.5}
-            step={0.5}
-            prefix="$"
-            value={limits.maxBudgetUsd}
-            onChange={(maxBudgetUsd) => onChange({ ...limits, maxBudgetUsd })}
-          />
-        ) : (
-          <NumberField
-            label="Tokens"
-            aria-label="Tokens"
-            min={10_000}
-            step={100_000}
-            suffix="tokens"
-            value={limits.maxTokens}
-            onChange={(maxTokens) => onChange({ ...limits, maxTokens })}
-          />
-        )}
-      </div>
-    </div>
-  );
-}
-
 function ProfileField({
   profile,
   projectId,
@@ -176,17 +132,14 @@ export function NewRunForm({ only, onCreate, onCancel }: { only?: 'job'; onCreat
   const [files, setFiles] = useState<File[]>([]);
   const [projectId, setProjectId] = useState(selectedProjectIds[0] ?? projects[0]?.id ?? '');
   const [base, setBase] = useState('main');
-  const [limits, setLimits] = useState<RunLimits>(runLimits);
   const [model, setModel] = useState<RunModelId>('claude-sonnet');
   const [effort, setEffort] = useState<EffortLevel>(runModels['claude-sonnet'].defaultEffort);
   const { profile, defaultProfile, setPicked, pickProject } = useProfileChoice(profiles, projectId, setProjectId);
 
-  const { resolve } = useModelChoices('runs', projectId);
-  const provider = runModels[mode === 'job' ? model : resolve(workSettings(profile).model)].provider;
   const canSubmit = (prompt.trim() !== '' || files.length > 0) && base.trim() !== '';
   const submit = () => {
     if (!canSubmit) return;
-    const common = { projectId, prompt, files, base: base.trim(), limits, profile: mode === 'job' ? defaultProfile : profile };
+    const common = { projectId, prompt, files, base: base.trim(), limits: runLimits, profile: mode === 'job' ? defaultProfile : profile };
     onCreate(mode === 'job' ? { ...common, kind: 'job', model, effort } : { ...common, kind: 'orchestrator' });
   };
 
@@ -232,10 +185,7 @@ export function NewRunForm({ only, onCreate, onCancel }: { only?: 'job'; onCreat
         <ProfileField profile={profile} projectId={projectId} onChange={setPicked} />
       )}
 
-      <LimitsRow limits={limits} priced={provider === 'claude'} onChange={setLimits} />
-      <p className="text-style-caption text-text-muted">
-        Limits apply to this run only; Settings keeps its defaults. The run gets its own container.
-      </p>
+      <p className="text-style-caption text-text-muted">The run gets its own container. Its limits are in Settings, Run Limits.</p>
 
       <DialogActions>
         <Button variant="ghost" onClick={onCancel}>

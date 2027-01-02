@@ -7,6 +7,7 @@ import { useModelsStore } from '@/store/models';
 import { useProjectsStore } from '@/store/projects';
 import { Button, ColorDot, Panel, Popover } from '@/ui';
 import { ModelChips } from './ModelChips';
+import { SlimButton } from './SlimButton';
 
 const BLOCKS: Record<ModelBlock, { title: string; note: string }> = {
   runs: { title: 'Runs', note: 'Run agents and review agents' },
@@ -77,20 +78,20 @@ export function BlockCard({ block }: { block: ModelBlock }) {
               <ColorDot color={projectColor(project.paletteId)} />
               <span className="truncate">{project.name}</span>
             </span>
-            <ModelChips
-              name={`${title}, ${project.name}`}
-              models={listFor(settings, block, project.id)}
-              keepOne
-              onChange={(models) => change(withBlockList(settings, block, project.id, models))}
-            />
-            <Button
-              size="sm"
-              variant="ghost"
+            <div className="min-w-0 flex-1 basis-56">
+              <ModelChips
+                name={`${title}, ${project.name}`}
+                models={listFor(settings, block, project.id)}
+                keepOne
+                onChange={(models) => change(withBlockList(settings, block, project.id, models))}
+              />
+            </div>
+            <SlimButton
               className="ml-auto"
               aria-label={`Remove ${project.name} from ${title}`}
               onClick={() => change(withoutProject(settings, block, project.id))}>
               <Trash2 size={14} aria-hidden />
-            </Button>
+            </SlimButton>
           </li>
         ))}
       </Panel>

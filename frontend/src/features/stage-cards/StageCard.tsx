@@ -1,19 +1,11 @@
 import { Pencil } from 'lucide-react';
-import { LimitsEditor } from '@/features/stage-config/LimitsEditor';
-import {
-  formatStageLimits,
-  hasOneAgent,
-  type StageConfigId,
-  type StageDefinition,
-  type StageLimits,
-} from '@/features/stage-config/stageData';
+import { hasOneAgent, type StageConfigId, type StageDefinition } from '@/features/stage-config/stageData';
 import { AgentSummary } from '@/features/stage-steps/StageStepList';
 import { Button, cx, focusRing, Panel } from '@/ui';
 
 export function StageCard({ item, onSelect }: { item: StageDefinition; onSelect: (id: StageConfigId) => void }) {
   const entry = item.versions[item.main - 1];
   if (!entry) return null;
-  const limitsText = item.kind === 'work' ? null : formatStageLimits(entry.limits);
   const [agent] = entry.steps;
 
   return (
@@ -39,20 +31,7 @@ export function StageCard({ item, onSelect }: { item: StageDefinition; onSelect:
         </div>
       </div>
       <p className="text-style-caption text-text-secondary">{item.summary}</p>
-      {limitsText ? <p className="text-style-caption tabular-nums text-text-muted">Limits: {limitsText}</p> : null}
       {hasOneAgent(item.kind) && agent ? <AgentSummary step={agent} /> : null}
     </Panel>
-  );
-}
-
-export function RunLimits({ work, update }: { work: StageDefinition; update: (next: StageDefinition) => void }) {
-  const setLimits = (limits: StageLimits) => update({ ...work, versions: work.versions.map((version) => ({ ...version, limits })) });
-  return (
-    <LimitsEditor
-      labelPrefix="Run"
-      fields={['maxRounds', 'maxMinutes', 'maxTokens']}
-      limits={work.versions[work.main - 1]?.limits}
-      onChange={setLimits}
-    />
   );
 }

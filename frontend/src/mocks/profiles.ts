@@ -31,7 +31,7 @@ const SECURITY_REVIEW: StageStepConfig = {
   effort: "medium",
   agent: "security-audit",
   skills: ["code-review"],
-  limits: { maxStarts: 1, maxMinutes: 10, maxTokens: 40_000 },
+  limits: { maxRounds: 1, maxMinutes: 10, maxTokens: 40_000 },
   sizes: ["m", "l", "xl"],
 };
 

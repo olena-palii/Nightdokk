@@ -95,7 +95,6 @@ function workStage(coordinator: OldStage, roles: readonly OldStage[]) {
     const { model, effort, agent } = picked ?? {};
     return {
       instructions: own ?? base?.instructions,
-      limits: record(led) ? led.limits : undefined,
       steps: [{ ...base?.steps[0], ...(picked && { model, effort, agent }), skills }],
     };
   });
@@ -111,11 +110,29 @@ function toWorkAgent(stages: readonly unknown[]): unknown[] {
   return work ? [work, ...rest] : [...stages];
 }
 
+function ownLimits(step: unknown) {
+  if (!record(step) || !record(step.limits)) return step;
+  const { maxStarts, ...limits } = step.limits;
+  return { ...step, limits: maxStarts === undefined ? limits : { ...limits, maxRounds: maxStarts } };
+}
+
+function withoutStageLimits(stage: unknown) {
+  if (!record(stage) || !Array.isArray(stage.versions)) return stage;
+  const versions = stage.versions.map((version: unknown) => {
+    if (!record(version) || !Array.isArray(version.steps)) return version;
+    const kept: Record<string, unknown> = { ...version, steps: version.steps.map(ownLimits) };
+    delete kept.limits;
+    return kept;
+  });
+  return { ...stage, versions };
+}
+
 const REMOVED_STAGES: readonly unknown[] = ['verify', 'ci'];
 
 function migrateStages(stages: unknown): unknown {
   if (!Array.isArray(stages)) return stages;
-  return toWorkAgent(stages.filter((stage) => !record(stage) || !REMOVED_STAGES.includes(stage.id)).map(migrateStage));
+  const kept = stages.filter((stage) => !record(stage) || !REMOVED_STAGES.includes(stage.id)).map(migrateStage);
+  return toWorkAgent(kept).map(withoutStageLimits);
 }
 
 type Rename = (name: unknown) => unknown;

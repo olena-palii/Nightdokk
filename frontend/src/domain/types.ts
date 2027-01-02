@@ -78,6 +78,7 @@ export interface RunStep {
   onDefault?: true;
   fallbackFor?: RunModelId;
   fallbackWhy?: 'off' | 'limit';
+  cutOff?: 'rounds' | 'tokens' | 'time';
 }
 
 type ActivityKind = 'text' | 'ask' | 'reply' | 'warn' | 'error' | 'done';
@@ -173,12 +174,15 @@ export interface PullRequestSummary {
   unavailableReason: string | null;
 }
 
-export type RunBudget = { unit: 'usd'; max: number } | { unit: 'tokens'; max: number };
+export interface RunBudget {
+  tokens: number;
+  minutes: number;
+}
 
 export interface RunLimits {
   maxRounds: number;
-  maxBudgetUsd: number;
   maxTokens: number;
+  maxHours: number;
   fallbackWaitMin: number;
 }
 

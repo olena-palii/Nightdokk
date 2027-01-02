@@ -1,14 +1,14 @@
 import { reported } from '@/domain/runReports';
-import { DEFAULT_RUN_LIMITS } from '@/domain/limits';
-import type { Run } from '@/domain/types';
+import { DEFAULT_RUN_LIMITS, startingBudget } from '@/domain/limits';
+import type { Run, RunLimits } from '@/domain/types';
 import type { BlindOptionResult, BlindRound, BlindTest } from '@/features/blind-test-data/blindTestTypes';
-import { profilePlan, workSettings } from '@/features/orchestrator-profiles/profiles';
+import { profilePlan } from '@/features/orchestrator-profiles/profiles';
 import { createRun } from '@/mocks/createRun';
 import { ranOn } from '@/mocks/modelVersions';
 import { INITIAL_MODELS } from '@/mocks/models';
 import { defaultModel } from '@/domain/models';
 
-function optionRun(test: BlindTest, round: BlindRound, option: BlindOptionResult): Run {
+function optionRun(test: BlindTest, round: BlindRound, option: BlindOptionResult, limits: RunLimits): Run {
   const variant = test.variants.find((item) => item.id === option.variantId);
   if (!variant) throw new Error(`Missing configuration for ${option.runId}`);
   const done = round.status === 'done';
@@ -16,7 +16,8 @@ function optionRun(test: BlindTest, round: BlindRound, option: BlindOptionResult
     variant.kind === 'orchestrator'
       ? {
           ...profilePlan(variant.profile, [], defaultModel(INITIAL_MODELS, 'runs', test.projectId)),
-          maxRounds: workSettings(variant.profile).limits?.maxRounds ?? DEFAULT_RUN_LIMITS.maxRounds,
+          maxRounds: limits.maxRounds,
+          budget: startingBudget(limits),
         }
       : { model: variant.model, modelVersion: null, effort: variant.effort, workflow: null, steps: [], stage: 'work' as const };
   const run = createRun({
@@ -52,6 +53,6 @@ export function finishBlindRun(run: Run): Run {
   };
 }
 
-export function blindRuns(test: BlindTest) {
-  return test.rounds.flatMap((round) => round.options.map((option) => optionRun(test, round, option)));
+export function blindRuns(test: BlindTest, limits: RunLimits = DEFAULT_RUN_LIMITS) {
+  return test.rounds.flatMap((round) => round.options.map((option) => optionRun(test, round, option, limits)));
 }

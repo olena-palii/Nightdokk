@@ -11,43 +11,42 @@ interface LimitField {
   hint: string;
   min: number;
   step: number;
-  prefix?: string;
-  suffix?: string;
+  suffix: string;
   width: string;
 }
 
 const FIELDS: readonly LimitField[] = [
   {
     key: 'maxRounds',
-    label: 'Rounds per run',
-    hint: 'A round ends when a later stage sends the work back.',
+    label: 'Max rounds',
+    hint: 'A round is the work, its checks and its review, once.',
     min: 1,
     step: 1,
     suffix: 'rounds',
     width: 'w-40',
   },
   {
-    key: 'maxBudgetUsd',
-    label: 'Budget per run',
-    hint: 'For providers that report a price, such as Claude.',
-    min: 0.5,
-    step: 0.5,
-    prefix: '$',
-    width: 'w-40',
-  },
-  {
     key: 'maxTokens',
-    label: 'Tokens per run',
-    hint: 'For providers that report only tokens, such as Codex.',
+    label: 'Max tokens',
+    hint: 'What the AI read for the first time, and wrote. For every AI.',
     min: 10_000,
     step: 100_000,
     suffix: 'tokens',
     width: 'w-64',
   },
   {
+    key: 'maxHours',
+    label: 'Max time',
+    hint: 'Only while agents work, not while the run waits.',
+    min: 1,
+    step: 1,
+    suffix: 'hours',
+    width: 'w-40',
+  },
+  {
     key: 'fallbackWaitMin',
     label: 'Wait before a fallback',
-    hint: 'An agent waits for a limit that resets this soon. For a later or unknown reset, its fallback takes over.',
+    hint: 'An agent waits for a limit that resets this soon. For a later or unknown reset, another model takes over.',
     min: 0,
     step: 5,
     suffix: 'min',
@@ -57,8 +56,7 @@ const FIELDS: readonly LimitField[] = [
 
 const isDefault = (limits: RunLimits) => FIELDS.every(({ key }) => limits[key] === DEFAULT_RUN_LIMITS[key]);
 
-const shownLimit = ({ key, prefix = '', suffix }: LimitField, limits: RunLimits) =>
-  `${prefix}${formatNumber(limits[key], 2)}${suffix ? ` ${suffix}` : ''}`;
+const shownLimit = ({ key, suffix }: LimitField, limits: RunLimits) => `${formatNumber(limits[key], 2)} ${suffix}`;
 
 const DEFAULTS_TEXT = FIELDS.map((field) => shownLimit(field, DEFAULT_RUN_LIMITS)).join(', ');
 
@@ -102,7 +100,6 @@ export function RunLimitsPanel() {
                 label={field.label}
                 min={field.min}
                 step={field.step}
-                prefix={field.prefix}
                 suffix={field.suffix}
                 value={runLimits[field.key]}
                 className={field.width}
