@@ -55,13 +55,14 @@ export class RunCopies implements RunSources, BackgroundJob {
   }
 
   async folderOf(run: OrchestratorRun): Promise<ProjectPlace['folder'] | QueueHold> {
-    if (this.#startOf(run.id) === undefined) return this.#parts.repository.hasCopy(run.id) ? 'copy' : 'owner';
+    const { repository, clock } = this.#parts;
+    if (repository.startOf(run.id) === null) return repository.hasCopy(run.id) ? 'copy' : 'owner';
     const place = { node: run.node_id, project: run.project_id };
     try {
       const remote = await this.#repositoryOf(place);
-      const fetchedAt = this.#startOf(run.id)?.fetched_at ?? null;
+      const fetchedAt = repository.startOf(run.id)?.fetched_at ?? null;
       if (remote === null) return fetchedAt === null ? 'owner' : held(MOVED);
-      return isFresh(fetchedAt, TOO_OLD_MS, this.#parts.clock.now()) ? 'copy' : this.#holdOf(place);
+      return isFresh(fetchedAt, TOO_OLD_MS, clock.now()) ? 'copy' : this.#holdOf(place);
     } catch (error) {
       if (error instanceof NodeUnavailableError) return held(error.message);
       throw error;
@@ -94,10 +95,6 @@ export class RunCopies implements RunSources, BackgroundJob {
 
   #holdOf(place: Place): QueueHold {
     return held(this.#problems.get(keyOf(place))?.message ?? FETCHING);
-  }
-
-  #startOf(runId: string): RunStart | undefined {
-    return this.#parts.repository.starts().find(({ run }) => run === runId);
   }
 
   async #repositoryOf({ node, project }: Place): Promise<GitHubRepository | null> {
