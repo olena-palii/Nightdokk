@@ -559,7 +559,7 @@ views {
     }
     include nightdokk.server.features -> nightdokk.server.services with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.features -> nightdokk.server.database with {
       title 'imports'
@@ -886,7 +886,7 @@ views {
     include nightdokk.server.features
     include nightdokk.server.features -> nightdokk.server.services with {
       title 'imports'
-      line dashed
+      line solid
     }
     include nightdokk.server.features -> nightdokk.server.database with {
       title 'imports'
