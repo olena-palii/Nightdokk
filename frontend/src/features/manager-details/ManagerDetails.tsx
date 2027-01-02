@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { openQuestions } from '@/domain/designs';
+import { useDesignFinished } from '@/features/design-parts/useDesignState';
 import type { Manager } from '@/domain/managers';
 import { useDesignsAsking } from '@/features/design-questions/useDesignsAsking';
 import { dayHeading } from '@/domain/runDays';
@@ -78,7 +79,11 @@ function ManagerCard({ manager, tab, proofId, onTabChange, titleTag: Title, acti
   const { changeEmoji } = useManagersStore();
   const { boards } = useBoardsStore();
   const board = boards.find(({ id }) => id === manager.boardId);
-  const open = useDesignsAsking(manager).reduce((sum, design) => sum + openQuestions(design).length, manager.questions.length);
+  const finished = useDesignFinished();
+  const open = useDesignsAsking(manager).reduce(
+    (sum, design) => sum + openQuestions(design, finished(design)).length,
+    manager.questions.length,
+  );
   return (
     <Panel as="section" aria-label={manager.name} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <header className="space-y-0.5 px-5 pt-4 pb-2">

@@ -1,4 +1,5 @@
 import { openQuestions, type Design } from '@/domain/designs';
+import { useDesignFinished } from '@/features/design-parts/useDesignState';
 import type { HomeDetail as Opened } from '@/domain/route';
 import { hasNoReview } from '@/domain/stages';
 import type { Run } from '@/domain/types';
@@ -96,10 +97,11 @@ function QuestionsPane({ managerId, ...pane }: PaneProps & { managerId: string }
 
 function AskedBy({ design }: { design: Design }) {
   const { managers, leads } = useManagersStore();
+  const finished = useDesignFinished()(design);
   return (
     <span className="flex flex-wrap items-center gap-x-1.5">
-      {countedQuestions(openQuestions(design).length)} of
-      {askersOf(design, [...managers, ...leads]).map(({ id, emoji, name }) => (
+      {countedQuestions(openQuestions(design, finished).length)} of
+      {askersOf(design, finished, [...managers, ...leads]).map(({ id, emoji, name }) => (
         <span key={id} className="inline-flex items-center gap-1.5">
           <Portrait emoji={emoji} small />
           {name}
@@ -111,6 +113,7 @@ function AskedBy({ design }: { design: Design }) {
 
 function DesignPane({ designId, ...pane }: PaneProps & { designId: string }) {
   const design = useDesignsStore().designs.find(({ id }) => id === designId);
+  const finished = useDesignFinished();
   if (!design) {
     return (
       <HomePane title="Design" kind="design" {...pane}>
@@ -118,7 +121,7 @@ function DesignPane({ designId, ...pane }: PaneProps & { designId: string }) {
       </HomePane>
     );
   }
-  const asks = openQuestions(design).length > 0;
+  const asks = openQuestions(design, finished(design)).length > 0;
   return (
     <HomePane
       title={design.title}

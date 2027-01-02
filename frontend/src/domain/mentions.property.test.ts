@@ -9,7 +9,7 @@ import type { Ticket } from './types';
 
 const AT = '2026-12-14 10:00';
 const IDS = ['design-1', 'design-12', 'design-123'];
-const open = INITIAL_DESIGNS.find(({ status }) => status === 'design');
+const [open] = INITIAL_DESIGNS;
 if (!open) throw new Error('The example data has no design to write in.');
 
 const designs: readonly Design[] = IDS.map((id) => ({ ...open, id, versions: [{ text: '', author: 'You', reason: '', at: AT }] }));
@@ -55,7 +55,7 @@ it('lists exactly the tickets and designs whose latest text has the id', () => {
         } else {
           written.set(place, named);
           const rewrite = (design: Design) =>
-            writeDesign(design, { text: writeSection(textOf(design), 'Design', text), author: 'You', reason: '', at: AT });
+            writeDesign(design, { text: writeSection(textOf(design), 'Design', text), author: 'You', reason: '', at: AT }, false);
           current = { ...current, designs: current.designs.map((design) => (design.id === place ? rewrite(design) : design)) };
         }
         for (const id of IDS) {

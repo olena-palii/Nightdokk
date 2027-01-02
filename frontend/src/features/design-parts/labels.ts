@@ -1,18 +1,11 @@
-import type { DesignStatus } from '@/domain/designs';
+import type { DesignState } from '@/domain/designs';
 import { dayHeading } from '@/domain/runDays';
 
-export const STATUS_LABELS: Record<DesignStatus, string> = {
-  idea: 'Idea',
-  design: 'Design',
-  in_progress: 'In progress',
-  implemented: 'Implemented',
-  cancelled: 'Cancelled',
+export const STATE_LABELS: Record<DesignState, string> = {
+  draft: 'Draft',
+  waiting: 'Waits for you',
+  approved: 'Approved',
 };
-
-export const CLOSING_LABELS = {
-  implemented: 'What turned out differently',
-  cancelled: 'Why it was cancelled',
-} as const;
 
 export function count(number: number, one: string, many = `${one}s`): string {
   return `${String(number)} ${number === 1 ? one : many}`;

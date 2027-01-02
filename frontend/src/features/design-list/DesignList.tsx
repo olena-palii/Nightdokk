@@ -3,8 +3,9 @@ import { updatedAt, type Design } from '@/domain/designs';
 import { formatRoute } from '@/domain/route';
 import { groupByDay } from '@/domain/runDays';
 import { ApprovalNote } from '@/features/design-parts/ApprovalNote';
-import { DesignStatusIcon } from '@/features/design-parts/DesignStatusIcon';
+import { DesignStateIcon } from '@/features/design-parts/DesignStateIcon';
 import { useDesignManager } from '@/features/design-parts/useDesignManager';
+import { useDesignState } from '@/features/design-parts/useDesignState';
 import { ItemKey } from '@/features/item-keys/ItemKey';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
 import { useShowsSeveralProjects } from '@/features/projects/useShowsSeveralProjects';
@@ -27,6 +28,10 @@ function DesignName({ design }: { design: Design }) {
   );
 }
 
+function DesignStateCell({ design }: { design: Design }) {
+  return <DesignStateIcon state={useDesignState()(design)} />;
+}
+
 function DesignLeader({ design }: { design: Design }) {
   const manager = useDesignManager()(design);
   return (
@@ -47,7 +52,7 @@ interface Column {
 }
 
 const COLUMNS: readonly Column[] = [
-  { id: 'status', label: 'Status', width: 'w-12', cell: ({ status }) => <DesignStatusIcon status={status} /> },
+  { id: 'state', label: 'State', width: 'w-12', cell: (design) => <DesignStateCell design={design} /> },
   { id: 'id', label: 'ID', width: 'w-20', cell: ({ id }) => <ItemKey value={id} /> },
   { id: 'title', label: 'Design', cell: (design) => <DesignName design={design} /> },
   {
@@ -86,7 +91,7 @@ export function DesignList({ designs, onOpen }: { designs: readonly Design[]; on
         <TableHead className={LIST_HEAD}>
           {columns.map((column) => (
             <TableHeaderCell key={column.id} align={column.align} className={cx('whitespace-nowrap', column.width, cellClass(column))}>
-              {column.id === 'status' ? <span className="sr-only">{column.label}</span> : column.label}
+              {column.id === 'state' ? <span className="sr-only">{column.label}</span> : column.label}
             </TableHeaderCell>
           ))}
         </TableHead>

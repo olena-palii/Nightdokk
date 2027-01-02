@@ -1,43 +1,42 @@
 import { useCallback, useMemo, useState } from 'react';
-import { addIdea, approveDesign, moveDesign, writeDesign, type Design, type DesignBook, type NewIdea } from '@/domain/designs';
-import { answerDesign, draftDesignAnswer, leadApproval } from '@/domain/designQuestions';
-import type { DesignApprover } from '@/domain/leadSetup';
-import { storyRefusal, withStartedWork } from '@/domain/designStories';
+import { addIdea, approveDesign, writeDesign, type Design, type DesignBook, type NewIdea } from '@/domain/designs';
+import { answerDesign, draftDesignAnswer, leadApproval, type ApprovalBy } from '@/domain/designQuestions';
+import { designFinished } from '@/domain/designStories';
 import { updateById } from '@/domain/lists';
 import { NOW, TODAY } from '@/domain/today';
-import type { Run } from '@/domain/types';
+import type { Run, Ticket } from '@/domain/types';
 import { INITIAL_DESIGNS, LAST_DESIGN_NUMBER } from '@/mocks/designs';
-import type { BoardsStore } from '@/store/boards';
 import type { DesignsStore } from '@/store/designs';
 
 const AT = `${TODAY} ${NOW}`;
 const INITIAL_BOOK: DesignBook = { designs: INITIAL_DESIGNS, lastNumber: LAST_DESIGN_NUMBER };
 
-export type ApprovalRule = (projectId: string) => { approver: DesignApprover; lead: string };
+export type ApprovalRule = (projectId: string) => ApprovalBy;
 
-function approvedByLeads(book: DesignBook, ruleOf: ApprovalRule): DesignBook {
+interface Work {
+  tickets: readonly Ticket[];
+  runs: readonly Run[];
+}
+
+function approvedByLeads(book: DesignBook, ruleOf: ApprovalRule, work: Work): DesignBook {
   const designs = book.designs.map((design) => {
-    const { approver, lead } = ruleOf(design.projectId);
-    return leadApproval(design, approver, lead, AT);
+    return leadApproval(design, ruleOf(design.projectId), AT, designFinished(design, work));
   });
   return designs.some((design, index) => design !== book.designs[index]) ? { ...book, designs } : book;
 }
 
-export function useMockDesigns({ boards, tickets }: Pick<BoardsStore, 'boards' | 'tickets'>, ruleOf: ApprovalRule, runs: readonly Run[]) {
-  const [book, setBook] = useState(() => approvedByLeads(INITIAL_BOOK, ruleOf));
-  const [seenTickets, setSeenTickets] = useState(tickets);
-  if (tickets !== seenTickets) {
-    setSeenTickets(tickets);
-    const designs = withStartedWork(book.designs, seenTickets, tickets, AT);
-    if (designs !== book.designs) setBook({ ...book, designs });
-  }
-  const approved = approvedByLeads(book, ruleOf);
+export function useMockDesigns(tickets: readonly Ticket[], ruleOf: ApprovalRule, runs: readonly Run[]) {
+  const [book, setBook] = useState(() => approvedByLeads(INITIAL_BOOK, ruleOf, { tickets, runs }));
+  const approved = approvedByLeads(book, ruleOf, { tickets, runs });
   if (approved !== book) setBook(approved);
 
   const change = useCallback(
-    (id: string, next: (design: Design) => Design) =>
-      setBook((previous) => ({ ...previous, designs: updateById(previous.designs, id, next) })),
-    [],
+    (id: string, next: (design: Design, finished: boolean) => Design) =>
+      setBook((previous) => ({
+        ...previous,
+        designs: updateById(previous.designs, id, (design) => next(design, designFinished(design, { tickets, runs }))),
+      })),
+    [tickets, runs],
   );
 
   const createIdea = useCallback(
@@ -49,37 +48,16 @@ export function useMockDesigns({ boards, tickets }: Pick<BoardsStore, 'boards' |
     [book],
   );
 
-  const chooseDesign = useCallback(
-    (storyId: string, id: string) => {
-      const design = book.designs.find((item) => item.id === id);
-      const story = tickets.find((ticket) => ticket.id === storyId);
-      if (!design || !story) throw new Error(`Unknown design ${id} or story ${storyId}`);
-      const refusal = storyRefusal(design, story, { designs: book.designs, tickets, boards });
-      if (refusal) throw new Error(refusal);
-      change(id, (current) => ({ ...current, storyId }));
-    },
-    [boards, book.designs, change, tickets],
-  );
-
-  const actions = useMemo<Omit<DesignsStore, 'designs' | 'createIdea' | 'chooseDesign'>>(
+  const actions = useMemo<Omit<DesignsStore, 'designs' | 'createIdea'>>(
     () => ({
-      write: (id, version) => change(id, (design) => writeDesign(design, { ...version, at: AT })),
-      approveVersion: (id, version) => change(id, (design) => approveDesign(design, version, AT)),
+      write: (id, version) => change(id, (design, finished) => writeDesign(design, { ...version, at: AT }, finished)),
+      approveVersion: (id, version) => change(id, (design, finished) => approveDesign(design, version, AT, finished)),
       draftAnswer: (id, question, draft) => change(id, (design) => draftDesignAnswer(design, question, draft)),
-      answerQuestions: (id) => change(id, (design) => answerDesign(design, ruleOf(design.projectId).approver, AT)),
-      removeDesign: (storyId) =>
-        setBook((previous) => ({
-          ...previous,
-          designs: previous.designs.map((design) => (design.storyId === storyId ? { ...design, storyId: null } : design)),
-        })),
-      moveTo: (id, status, text = '') => change(id, (design) => moveDesign(design, status, text, { at: AT, runs })),
+      answerQuestions: (id) => change(id, (design, finished) => answerDesign(design, ruleOf(design.projectId).approver, AT, finished)),
     }),
-    [change, ruleOf, runs],
+    [change, ruleOf],
   );
 
-  const store = useMemo<DesignsStore>(
-    () => ({ designs: book.designs, createIdea, chooseDesign, ...actions }),
-    [book.designs, createIdea, chooseDesign, actions],
-  );
+  const store = useMemo<DesignsStore>(() => ({ designs: book.designs, createIdea, ...actions }), [book.designs, createIdea, actions]);
   return { store };
 }

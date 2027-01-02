@@ -1,6 +1,6 @@
 # One design for a story, one manager for a board
 
-Approved on 2026-12-31. The prototype has it, the product does not yet.
+Approved on 2026-12-31. [The page of a design](./design-page.md) changed it on 2027-01-02. The prototype has it, the product does not yet.
 
 ## Goal
 
@@ -10,18 +10,17 @@ When you open a task, you see which design it carries out. When you open a desig
 
 ### Story and design
 
-- A story has at most one design, and a design has at most one story.
-- You or the manager choose the design on the story, in the section **Design** after the description. You can remove it there too.
-- Only a design that is not closed and has no story yet can be chosen.
-- Every task and bug under the story shows its design in the same section. A task or a bug has no design of its own to choose.
+- A story has at most one design, and a design has exactly one story.
+- **New idea** makes a design and its story. **Write a design** on a story without a design does the same for that story.
+- The design is the tab **Design** of its story. A press on a design, in the list or in a text, opens the story at this tab.
+- Every task and bug under the story shows the design in the section **Design** after the description. A task or a bug has no design of its own.
 - When a story without a design is part of another story, it shows the design of that one. So every ticket shows the nearest design: its own, or the one of the nearest story above it that has one.
-- A story with a design stays a story. To change its type, remove the design first.
+- A story with a design stays a story.
 
-### Page of the design
+### The tab Design
 
-- It names the story, the board and the manager, and each opens with a click. None of them can be changed there.
 - Its Plan tab lists the tickets that show this design. A story without parts is there itself.
-- Before the design has a story, the page says "No story yet".
+- On Home a design names its story, its board and its manager, and each opens with a click.
 
 ### Board and manager
 
@@ -31,30 +30,29 @@ When you open a task, you see which design it carries out. When you open a desig
 - If tasks are still open, you see how many before you archive. They come back with the board and keep their status, but Waiting and Ready follow their blockers as always.
 - The Plan tab of a manager lists the tickets of its board.
 - The manager of a design is the manager of the board of its story. Nobody chooses it on the design.
-- You can discuss a design before it has a story or a manager.
+- You can discuss a design when its board has no manager.
 
-### Status of the design
+### State of the design
 
-| Status | How the design gets there |
+A design has no status of its own. The status is that of its story. The tab shows one state of the text:
+
+| State | When |
 |---|---|
-| Idea | You write it down |
-| Design | The discussion has an answer to every question |
-| In progress | By itself, when the first task of its story starts |
-| Implemented | You or the manager decide it |
-| Cancelled | You or the manager decide it, and give the reason |
+| Waits for you | It has an open question, or the text or a change waits for your approval |
+| Approved | The text is approved |
+| Draft | Neither of these |
 
-- Your approval of the text blocks none of this. The page shows whether you approved it.
-- You can also set In progress and Implemented for a design without a story, such as one that was built before it was written down here.
-- Closing a design does not remove it from its story, and changes no task. You can still remove it there, such as to choose a new design.
-- When the idea of a finished design changes, write a new design with a story of its own.
+- You finish or close the story, not the design.
+- The design of a story that is done does not change and asks nothing.
+- When the idea of a finished design changes, write a new story with its own design.
 
 ## Guarantees
 
 1. A story has at most one design.
-2. A design has at most one story.
+2. A design has exactly one story.
 3. A board has at most one manager.
 4. A manager leads at most one board.
-5. A closed design gets no new story.
+5. The design of a done story does not change.
 6. A manager and its board are both active or both archived.
 
 ## Out of scope
@@ -65,13 +63,11 @@ When you open a task, you see which design it carries out. When you open a desig
 
 ## Acceptance criteria
 
-- I can choose a design on a story, and remove it there
-- I am offered only designs that are not closed and have no story yet
+- I can write a design on a story that has none
 - When I open any task of the story, I see its design and can open it
-- When I open a design, I see its story, its board and its manager, and can open each of them
+- When I open a design, I see it as a tab of its story
 - The Plan tab of a design shows me the tasks of its story
-- I see a design in progress as soon as the first task of its story starts
-- When all tasks of the story are closed, the design still waits for me or the manager to close it
+- I finish or close the story, and its design then stays as it is
 - When I archive a manager, its board goes to the archive too, and the other way round
 - When I bring a board back, its manager is back too, and every task has the status it had, unless its blockers changed meanwhile
 - I can read and use all of this on a phone, a tablet and a computer

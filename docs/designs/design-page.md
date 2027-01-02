@@ -1,6 +1,6 @@
 # The page of a design
 
-Status: approved on 2027-01-02. The parts are built in the prototype, the one page for a story and its design not yet. None of it is in the product (`design-page` in the [roadmap](../roadmap.md)).
+Status: approved on 2027-01-02. The prototype has it. None of it is in the product (`design-page` in the [roadmap](../roadmap.md)).
 
 ## Goal
 
