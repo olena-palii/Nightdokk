@@ -241,6 +241,18 @@ it('a clean-up that only the clone missed is not complete', async () => {
   expect(world.kept(id)).toEqual({ clone: true, artifacts: false, log: false });
 });
 
+it('a clean-up that only the artifacts missed is not complete', async () => {
+  const world = new Cleanup();
+  const id = world.archived(5, 31, { branch_fetch: FETCHED });
+  const deleteLog = world.logs.delete.bind(world.logs);
+  world.logs.delete = async (sessionId) => {
+    await deleteLog(sessionId);
+    world.clones.downNodes.add(ID);
+  };
+  await expect(world.retention.run()).resolves.toEqual({ isComplete: false });
+  expect(world.kept(id)).toEqual({ clone: false, artifacts: true, log: false });
+});
+
 it('commits on another branch keep their clone, and changes without a commit go with it', async () => {
   withoutOwnGitSettings();
   const node = await startedNode();
