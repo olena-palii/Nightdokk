@@ -14,6 +14,7 @@ const COPY = 'before-the-new-server.db';
 const SHOWN = 10;
 const PODMAN_MS = 30_000;
 const COMMAND = 'npm run move-server';
+const GO_ON_WITH_OLD = `To go on with the old version and your old data: ${COMMAND} -- --old`;
 const LEAVE = '--leave-commits';
 const LIVE_STATES = ['running', 'paused', 'stopping'];
 const OVER = "('completed', 'failed', 'cancelled')";
@@ -58,7 +59,7 @@ export function placesOf(env, code, to = null) {
 export function startProblem(env, code) {
   const { oldPath, moved, isOwn } = placesOf(env, code);
   if (!hasPythonData(oldPath)) return null;
-  if (!moved) return `Your data is still that of the old server. To move to the new one: ${COMMAND}`;
+  if (!moved) return `Your data is still that of the old server. To move to the new one: ${COMMAND}\n${GO_ON_WITH_OLD}`;
   return isOwn ? `NIGHTDOKK_DB_PATH still names your old data. Set it to ${moved}` : null;
 }
 
@@ -283,7 +284,7 @@ class ServerMove {
 
   wayBack() {
     if (!this.#installedVersion()) return `\nHow to go on with the old version: ${DOCS}`;
-    return `\nTo go on with the old version and your old data: ${COMMAND} -- --old`;
+    return `\n${GO_ON_WITH_OLD}`;
   }
 
   async startOld() {

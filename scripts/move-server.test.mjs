@@ -95,7 +95,10 @@ test('the move copies the old data, leaves it in place and starts the new server
   const { project, databasePath, newPath, asked, steps, run, env } = world(context);
   addSession(databasePath, { title: 'Done', state: 'completed' });
   const before = readFileSync(databasePath);
-  assert.match(startProblem(env, project), /npm run move-server$/);
+  assert.match(
+    startProblem(env, project),
+    /To move to the new one: npm run move-server\nTo go on with the old version and your old data: npm run move-server -- --old$/,
+  );
   assert.equal(await run(), 0);
 
   assert.deepEqual(asked, [`ps --all --filter label=nightdokk.instance_id=${instanceOf(databasePath)} --format json`]);
@@ -352,7 +355,10 @@ test('with a database path of its own the setting names the old file until the m
     assert.match(text(), reason);
     isUntouched(found);
   }
-  assert.match(startProblem(env, project), /npm run move-server$/);
+  assert.match(
+    startProblem(env, project),
+    /To move to the new one: npm run move-server\nTo go on with the old version and your old data: npm run move-server -- --old$/,
+  );
 
   assert.equal(await run('--to', other), 0);
   assert.equal(steps.at(-1), `${project} start ${other}`);
@@ -441,7 +447,10 @@ test('after the move the place of the project folder can change, and a record th
   assert.equal(placesOf(env, project).newPath, found.newPath);
   write(path.dirname(marker), { 'moved.json': '' });
   assert.ok(isOpen());
-  assert.match(startProblem(env, project), /npm run move-server$/);
+  assert.match(
+    startProblem(env, project),
+    /To move to the new one: npm run move-server\nTo go on with the old version and your old data: npm run move-server -- --old$/,
+  );
   assert.equal(await run(), 0);
   assert.ok(!isOpen());
 });
