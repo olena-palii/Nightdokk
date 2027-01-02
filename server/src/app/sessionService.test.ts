@@ -510,6 +510,26 @@ it('the timer sees a paused session only until it is closed', async () => {
   expect(sessions.listResumableSessions()).toEqual([]);
 });
 
+const AFTER_A_STOP: [string, string, (world: ServiceWorld) => Promise<unknown>][] = [
+  ['a reply', 'wait', (world) => world.reply('go on', [aFile('one')])],
+  ['the end of a pause', 'quota', (world) => world.service.resumeLimit(world.session.id)],
+  ['work that comes back', 'done', (world) => world.service.continueWork(world.session, 'again', () => undefined)],
+];
+
+it.each(AFTER_A_STOP)('a server that is stopping starts nothing and saves nothing: %s', async (_, line, act) => {
+  const world = aNewSession();
+  await world.startAndRead(line);
+  world.world.now = later(world.world.now, DAY);
+  const before = world.session;
+  world.starts.stop(0);
+  await expect(act(world)).rejects.toThrow(StoppingError);
+  expect(world.session).toEqual(before);
+  expect(world.commands).toHaveLength(1);
+  expect(world.world.podman.calls).not.toContain('write a file');
+  expect(world.world.eventKinds()).not.toContain('user_reply');
+  expect(await world.starts.allStartsEnded()).toBe(true);
+});
+
 it('only the run archives the session of a step', async () => {
   const world = await aFinishedStep();
   const { id } = world.session;

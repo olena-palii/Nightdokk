@@ -95,3 +95,6 @@ backend/tests/test_sessions_api.py | 428bcf775ccf | parts moved to server/src/ap
 backend/src/nightdokk/app/session_host.py | 4b7fb28fd471 | parts moved to server/src/app/background.ts
   Spawn
   in_thread | replaced by spawnWith in server/src/app/background.ts
+backend/tests/test_graceful_stop.py | b335fdbb98df | parts moved to server/src/app/sessionService.test.ts
+  test_a_reply_after_the_stop_stores_no_attachment | replaced by 'a server that is stopping starts nothing and saves nothing: %s' in server/src/app/sessionService.test.ts
+  test_a_paused_session_does_not_resume_after_the_stop | replaced by 'a server that is stopping starts nothing and saves nothing: %s' in server/src/app/sessionService.test.ts
