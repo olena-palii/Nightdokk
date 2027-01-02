@@ -39,7 +39,7 @@ export class CheckWorld {
   passed = 0;
   asleep = 0;
   beforeEnd: () => Promise<unknown> = () => Promise.resolve();
-  parts: GitParts;
+  parts: GitParts & Partial<Pick<Executor, 'containers'>>;
   checks = this.restart();
 
   constructor() {
@@ -142,7 +142,7 @@ export class CheckWorld {
         }),
       remove: (id) => this.podman.call(`remove ${id}`, () => void this.podman.all.delete(id)),
     };
-    return { ...this.parts, containers: { ...containers, ...more } } as Executor;
+    return { containers: { ...containers, ...more }, ...this.parts } as Executor;
   }
 
   async *#read(container: string): AsyncGenerator<string> {
@@ -173,12 +173,13 @@ interface CheckedOut {
   readonly files: readonly string[];
 }
 
-export async function worldWithGit() {
+export async function worldWithGit({ isPodmanReal = false } = {}) {
   const world = new CheckWorld();
-  const node = await startedNode();
+  const node = await startedNode(idOf(7));
   const folder = repository();
   await node.projects.setFolder({ id: ID, folder, worktrees: null });
-  world.parts = node;
+  const { files, workspaces, projects, containers } = node;
+  world.parts = { files, workspaces, projects, ...(isPodmanReal ? { containers } : {}) };
   const checkedOut: CheckedOut[] = [];
   world.podman.pause = (label) => {
     if (label !== 'create') return Promise.resolve('works');

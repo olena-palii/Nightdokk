@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExecutorFailedError, NodeTimeoutError, NodeUnavailableError } from '../../core/errors.ts';
 import type { Outcome } from '../../test/orders.ts';
 import { CheckWorld, COMMIT, harmfulGitSettings, RUN, worldWithGit } from '../../test/checkWorld.ts';
+import { podmanOnPath } from '../../test/podmanProgram.ts';
 import { withoutOwnGitSettings } from '../../test/realExecutor.ts';
 import { ID, idOf } from '../../test/samples.ts';
 import { inserted, sql } from '../../database/sql.ts';
@@ -345,6 +346,28 @@ describe('the container', () => {
   });
 });
 
+async function cancelsDuring(during: 'clone' | 'create'): Promise<void> {
+  const world = new CheckWorld();
+  world.handOver();
+  world.exitCode = 0;
+  world.podman.pause = (label) => {
+    if (label.startsWith(during)) world.cancel();
+    return Promise.resolve('works');
+  };
+  await world.tick();
+  expect(world.podman.starts.size).toBe(0);
+  expect(timesOf(world, 'create')).toBe(during === 'clone' ? 0 : 1);
+  expect(world.podman.all.size).toBe(0);
+  expect(world.calls.at(-1)).toBe('delete check');
+  expect(world.verdicts()).toEqual([[RUN, COMMIT, null]]);
+  expect(world.errors()).toEqual([]);
+  world.podman.pause = () => Promise.resolve('works');
+  world.addRun(3);
+  world.handOver(COMMIT, idOf(3));
+  await world.tick();
+  expect(world.podman.starts.size).toBe(1);
+}
+
 describe('a cancelled run', () => {
   it.each([false, true])('the checks of a cancelled run stop and make room for the next: %s', async (stopFails) => {
     const world = new CheckWorld();
@@ -401,26 +424,9 @@ describe('a cancelled run', () => {
     expect(world.calls.slice(-4)).toEqual(['inspect c1', 'stop c1', 'remove c1', 'delete check']);
   });
 
-  it.each(['clone', 'create'])('checks do not start for a run that you cancel during the %s', async (during) => {
-    const world = new CheckWorld();
-    world.handOver();
-    world.exitCode = 0;
-    world.podman.pause = (label) => {
-      if (label.startsWith(during)) world.cancel();
-      return Promise.resolve('works');
-    };
-    await world.tick();
-    expect(world.podman.starts.size).toBe(0);
-    expect(world.podman.all.size).toBe(0);
-    expect(world.calls.at(-1)).toBe('delete check');
-    expect(world.verdicts()).toEqual([[RUN, COMMIT, null]]);
-    expect(world.errors()).toEqual([]);
-    world.podman.pause = () => Promise.resolve('works');
-    world.addRun(3);
-    world.handOver(COMMIT, idOf(3));
-    await world.tick();
-    expect(world.podman.starts.size).toBe(1);
-  });
+  it('checks do not start for a run that you cancel during the clone', () => cancelsDuring('clone'));
+
+  it('checks do not start for a run that you cancel while the container is made', () => cancelsDuring('create'));
 });
 
 describe('the commit in real Git', () => {
@@ -480,3 +486,18 @@ it.each([new NodeTimeoutError(), new ExecutorFailedError('the log is gone')])(
     expect(world.podman.all.size).toBe(0);
   },
 );
+
+it('a whole check goes through the real executor', async () => {
+  withoutOwnGitSettings();
+  const podman = podmanOnPath({ session: idOf(3), node: idOf(7), attempt: idOf(4) });
+  const { world, commitOnBranch } = await worldWithGit({ isPodmanReal: true });
+  const commit = commitOnBranch({ 'code.txt': 'x' });
+  world.handOver(commit);
+  await world.tick();
+  expect(world.errors()).toEqual([]);
+  expect(world.verdicts()).toEqual([[RUN, commit, 1]]);
+  expect(await world.logs.read(RUN, commit)).toBe(`Checks of commit ${commit}\n{"listening": 3128}\nThe checks passed.\n`);
+  const calls = podman.calls();
+  expect(calls.some((call) => call.endsWith(`-- test-image /bin/sh -c printf '%s`))).toBe(true);
+  for (const call of ['start -- agent', 'logs --follow -- agent', 'rm --ignore -- agent']) expect(calls).toContain(call);
+});

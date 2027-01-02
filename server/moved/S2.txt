@@ -1,0 +1,62 @@
+backend/src/nightdokk/features/local_checks/feature.py | da1c634c5633 | moved to server/src/features/local-checks/localChecks.ts
+  CheckWiring | replaced by LocalCheckParts in server/src/features/local-checks/localChecks.ts
+  build | left out, because N1 puts the parts together
+  run_is_checked | replaced by isChecked in server/src/features/local-checks/repository.ts
+backend/src/nightdokk/features/local_checks/models.py | 092068180a64 | moved to server/src/features/local-checks/models.ts
+  CheckSet.__post_init__ | replaced by the constructor of CheckSet in server/src/features/local-checks/models.ts
+backend/src/nightdokk/features/local_checks/ports.py | 46621133ab31 | moved to server/src/features/local-checks/repository.ts
+  CheckRepositoryPort | left out, because there is one repository, and the tests use it with a real database
+  CheckRepositoryPort.is_checked | replaced by isChecked in server/src/features/local-checks/repository.ts
+  CheckRepositoryPort.pending_checks | replaced by pendingChecks in server/src/features/local-checks/repository.ts
+  CheckRepositoryPort.record_verdict | replaced by recordVerdict in server/src/features/local-checks/repository.ts
+backend/src/nightdokk/features/local_checks/service.py | 1c7e2807a3a6 | moved to server/src/features/local-checks/localChecks.ts
+  LOG_LINES | moved to server/src/features/local-checks/logEnd.ts LOG_LINES
+  RETRY_AFTER | replaced by RETRY_AFTER_MS in server/src/features/local-checks/localChecks.ts
+  STOP_AGAIN_AFTER | replaced by STOP_AGAIN_AFTER_MS in server/src/features/local-checks/localChecks.ts
+  CheckHost | replaced by LocalCheckParts in server/src/features/local-checks/localChecks.ts
+  CheckHost.execution | replaced by executors in server/src/features/local-checks/localChecks.ts
+  CheckHost.vcs | replaced by executors in server/src/features/local-checks/localChecks.ts
+  CheckHost.files | replaced by executors in server/src/features/local-checks/localChecks.ts
+  CheckHost.clock | replaced by clock in server/src/features/local-checks/localChecks.ts
+  CheckHost.storage | replaced by logs in server/src/features/local-checks/localChecks.ts
+  CheckHost.spawn | replaced by spawn in server/src/features/local-checks/localChecks.ts
+  CheckHost.in_use | replaced by inUse in server/src/features/local-checks/localChecks.ts
+  StartGatePort | replaced by StartGate in server/src/app/starting.ts
+  StartGatePort.starting | replaced by starting in server/src/app/starting.ts
+  CheckRuntime | replaced by LocalCheckParts in server/src/features/local-checks/localChecks.ts
+  CheckSettings | replaced by LocalCheckParts in server/src/features/local-checks/localChecks.ts
+  nightdokk_settings | replaced by LocalCheckParts, and NIGHTDOKK_CHECKS is used directly, in server/src/features/local-checks/localChecks.ts
+  LocalChecks._container | replaced by followNew and follow in server/src/features/local-checks/localChecks.ts
+backend/src/nightdokk/features/local_checks/sqlite.py | f9ddd63f89ec | moved to server/src/features/local-checks/repository.ts
+backend/src/nightdokk/features/resource_usage/api.py | 772d68e6c623 | moved to server/src/features/resource-usage/feature.ts
+  build_resource_usage_router | replaced by resourceUsageRoutes in server/src/features/resource-usage/feature.ts
+backend/src/nightdokk/features/resource_usage/feature.py | 4b74a41af9c9 | moved to server/src/features/resource-usage/feature.ts
+  install | replaced by resourceUsageRoutes in server/src/features/resource-usage/feature.ts
+  _measure_while_served | replaced by run of the job ResourceUsage in server/src/features/resource-usage/resourceUsage.ts
+backend/src/nightdokk/features/resource_usage/models.py | d4036df27e35 | moved to server/src/features/resource-usage/models.ts
+backend/src/nightdokk/features/resource_usage/ports.py | db4eb24088ee | moved to server/src/features/resource-usage/repository.ts
+  ResourceUsageRepositoryPort | left out, because there is one repository, and the tests use it with a real database
+  ResourceUsageRepositoryPort.raise_peaks | replaced by raisePeaks in server/src/features/resource-usage/repository.ts
+  ResourceUsageRepositoryPort.run_peaks | replaced by runPeaks in server/src/features/resource-usage/repository.ts
+backend/src/nightdokk/features/resource_usage/service.py | cfcf9242e17b | moved to server/src/features/resource-usage/resourceUsage.ts
+  SAMPLE_SECONDS | replaced by SAMPLE_MS in server/src/features/resource-usage/resourceUsage.ts
+  ResourceUsage._read | replaced by sample in server/src/features/resource-usage/resourceUsage.ts
+  ResourceUsage._load | replaced by loadOf in server/src/features/resource-usage/resourceUsage.ts
+backend/src/nightdokk/features/resource_usage/sqlite.py | 43bb7c61a7c6 | moved to server/src/features/resource-usage/repository.ts
+backend/tests/properties/test_features_local_checks_models.py | e57e530ad987 | moved to server/src/features/local-checks/models.property.test.ts
+backend/tests/test_local_checks.py | 6198315dabef | moved to server/src/features/local-checks/localChecks.test.ts, server/src/test/verdictWriters.test.ts
+backend/tests/test_resource_usage.py | e84c389aff4d | parts moved to server/src/features/resource-usage/resourceUsage.test.ts
+  test_the_cpu_is_the_share_since_the_sample_before_and_the_peak_stays
+  test_a_new_container_of_a_session_starts_without_a_cpu_number
+  test_a_failed_measurement_shows_nothing_now_and_keeps_the_peak
+  test_a_container_without_a_saved_session_is_not_kept
+  test_nothing_is_measured_while_no_agent_works
+  test_a_run_answers_with_its_load
+  test_a_step_of_a_workflow_is_not_a_run_of_its_own
+  test_a_reading_is_not_shown_before_its_peak_is_saved
+  test_a_peak_that_could_not_be_saved_is_not_shown_as_current
+  test_samples_start_ten_seconds_apart_however_long_they_take
+  test_asking_which_agents_work_does_not_read_every_session
+  test_a_failure_is_not_logged_again_after_a_time_without_agents
+  test_one_command_measures_all_containers_of_running_sessions | left out, because podman_stats.py stays in Python for the executor, and so has to stay this test of it
+  test_without_a_session_container_podman_measures_nothing | left out, because podman_stats.py stays in Python for the executor, and so has to stay this test of it

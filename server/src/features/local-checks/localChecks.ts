@@ -101,8 +101,7 @@ export class LocalChecks {
     const failure = `The checks of commit ${pending.commit} in run ${pending.run} left no verdict`;
     try {
       const isDone = await guarded(log, () => this.#judge(pending), failure);
-      if (isDone) this.#retryAt.delete(keyOf(pending));
-      else this.#retryAt.set(keyOf(pending), later(clock.now(), RETRY_AFTER_MS));
+      if (!isDone) this.#retryAt.set(keyOf(pending), later(clock.now(), RETRY_AFTER_MS));
     } finally {
       this.#isBusy = false;
     }
