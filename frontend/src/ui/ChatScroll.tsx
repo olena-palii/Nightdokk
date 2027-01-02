@@ -14,6 +14,8 @@ export function useFollowLatest(length: number) {
   const history = useRef<HTMLDivElement>(null);
   const opened = useRef(false);
   const [readingHistory, setReadingHistory] = useState(false);
+  const reading = useRef(false);
+  const height = useRef(0);
 
   function jumpToLatest() {
     if (!history.current?.clientHeight) return;
@@ -22,6 +24,7 @@ export function useFollowLatest(length: number) {
   }
 
   useLayoutEffect(() => {
+    reading.current = readingHistory;
     if (!readingHistory) jumpToLatest();
   }, [length, readingHistory]);
 
@@ -29,6 +32,7 @@ export function useFollowLatest(length: number) {
     const log = history.current;
     if (!log || readingHistory) return undefined;
     const observer = new ResizeObserver(() => {
+      height.current = scrollerOf(log).clientHeight;
       jumpToLatest();
       opened.current = true;
     });
@@ -41,7 +45,11 @@ export function useFollowLatest(length: number) {
     const onScroll = ({ target }: Event) => {
       if (!opened.current || !history.current?.clientHeight) return;
       const scroller = scrollerOf(history.current);
-      if (target === scroller) setReadingHistory(scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop > 24);
+      if (target !== scroller) return;
+      const resized = height.current !== 0 && height.current !== scroller.clientHeight;
+      height.current = scroller.clientHeight;
+      if (resized && !reading.current) jumpToLatest();
+      else setReadingHistory(scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop > 24);
     };
     document.addEventListener('scroll', onScroll, true);
     return () => document.removeEventListener('scroll', onScroll, true);
