@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import { ExpectedError, NodeTimeoutError, NodeUnavailableError } from '../core/errors.ts';
-import { type ContainerInfo, type ContainerOrder, type ContainerPort, NoSuchContainerError } from '../core/executor.ts';
+import type { ContainerInfo, ContainerOrder, ContainerPort } from '../core/executor.ts';
 import type { Log } from '../core/log.ts';
 import { StartRefusedError } from '../core/providers.ts';
 
@@ -74,7 +74,7 @@ export class AgentStarts {
   async #hasStarted(wanted: Wanted, id: string): Promise<boolean> {
     try {
       const found = await this.#find(wanted, (container) => container.id === id);
-      if (found?.started === false) await this.untilAnswered(wanted, () => this.#discard(wanted.containers, id));
+      if (found?.started === false) await this.untilAnswered(wanted, () => wanted.containers.discard(id));
       return found?.started === true;
     } catch (error) {
       await this.#giveBack(wanted.containers, id);
@@ -87,17 +87,9 @@ export class AgentStarts {
     return all.find(isIt);
   }
 
-  async #discard(containers: ContainerPort, id: string): Promise<void> {
-    try {
-      await containers.discard(id);
-    } catch (error) {
-      if (!(error instanceof NoSuchContainerError)) throw error;
-    }
-  }
-
   async #giveBack(containers: ContainerPort, id: string): Promise<void> {
     try {
-      await this.#discard(containers, id);
+      await containers.discard(id);
     } catch (error) {
       this.#log.error(`Container ${id}, whose start failed, is left to the cleanup`, error);
     }
