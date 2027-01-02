@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { inserted, sql } from '../../database/sql.ts';
 import { ONE, RequestWorld, TWO } from '../../test/requestWorld.ts';
-import { NOW } from '../../test/samples.ts';
+import { idOf, NOW } from '../../test/samples.ts';
 import { SqliteRequestMergesRepository } from './repository.ts';
 import { RequestMerges } from './requestMerges.ts';
 
@@ -81,6 +81,19 @@ describe('an approved merge', () => {
     await world.look();
     expect(world.github.merges).toEqual(mergedOnce);
     expect(world.approval()[0]).toBe('merged');
+  });
+
+  it('the computer of the run merges, and an old problem goes away', async () => {
+    const world = await readyWorld();
+    const second = { id: idOf(9), name: 'second', transport: 'local', capabilities_json: '[]', status: 'online', created_at: NOW };
+    world.database.run(sql`INSERT INTO nodes ${inserted(second)}`);
+    world.database.run(sql`UPDATE orchestrator_runs SET node_id = ${second.id} WHERE id = ${world.run.id}`);
+    world.set(sql`problem = 'unreachable', problem_message = 'GitHub is away'`);
+    world.nodes.splice(0);
+    world.approve();
+    await world.look();
+    expect(world.nodes).toEqual([second.id]);
+    expect(world.row()).toEqual([ONE, 7, 'merged', null]);
   });
 
   it('a merge that the checks noticed first is completed too', async () => {

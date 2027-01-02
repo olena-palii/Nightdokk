@@ -1,7 +1,6 @@
 import { linesOf } from './lines.ts';
 import { change, create } from './model.ts';
 import { type CheckOutcome, type CheckResult, Judgement, type PullRequestReading, type Verdict } from './pullRequests.ts';
-import { countCharacters } from './text.ts';
 import { millisecondsBetween, type Time } from './time.ts';
 
 const MINUTE = 60_000;
@@ -84,25 +83,29 @@ function endOfErrorBefore(log: string, end: number, size: number): number {
 
 const endOfLastError = (log: string): number => endOfErrorBefore(log, endOfErrorBefore(log, log.length, PIECE_CHARS), 1);
 
-function cleanEnd(log: string, size: number): string {
-  const start = size >= log.length ? 0 : log.lastIndexOf('\n', log.length - size) + 1;
-  const lines = cleanLines(log.slice(start));
+const startOfEnd = (log: string, size: number): number => (size >= log.length ? 0 : log.lastIndexOf('\n', log.length - size) + 1);
+
+function upToLastError(log: string): string {
+  const lines = cleanLines(log);
   const lastError = lines.findLastIndex(isError);
   return (lastError === -1 ? lines : lines.slice(0, lastError + 1)).join('\n');
+}
+
+function cutTo(text: string, limit: number): string | null {
+  const characters = Array.from(text.slice(-2 * (limit + 1)));
+  return characters.length <= limit ? null : `…${characters.slice(characters.length - limit).join('')}`;
 }
 
 function failedPart(log: string, limit: number): string {
   const end = endOfLastError(log);
   const shown = end === -1 ? log : log.slice(0, end);
-  let size = 4 * limit + 1;
-  let text = cleanEnd(shown, size);
-  while (countCharacters(text) <= limit) {
-    if (size >= shown.length) return text;
-    size *= 2;
-    text = cleanEnd(shown, size);
+  for (let size = 4 * limit + 1; ; size *= 2) {
+    const start = startOfEnd(shown, size);
+    const text = upToLastError(shown.slice(start));
+    const cut = cutTo(text, limit);
+    if (cut !== null) return cut;
+    if (start === 0) return text;
   }
-  const characters = Array.from(text);
-  return `…${characters.slice(characters.length - limit).join('')}`;
 }
 
 export interface FailedCheck {

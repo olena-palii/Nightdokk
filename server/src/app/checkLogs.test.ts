@@ -26,6 +26,8 @@ it('a log of very long lines is written whole', async () => {
   const lines = ['first', '\u{1F600}'.repeat(700_000), '', 'x'.repeat(1_500_000), 'the end'];
   await new CheckLogFiles(folder).write(ID, COMMIT, lines);
   expect(fs.readFileSync(path.join(folder, ID, `${COMMIT}.log`), 'utf-8') === `${lines.join('\n')}\n`).toBe(true);
+  await new CheckLogFiles(folder).write(ID, COMMIT, ['', 'second']);
+  expect(fs.readFileSync(path.join(folder, ID, `${COMMIT}.log`), 'utf-8')).toBe('\nsecond\n');
   await new CheckLogFiles(folder).write(ID, COMMIT, []);
   expect(fs.readFileSync(path.join(folder, ID, `${COMMIT}.log`), 'utf-8')).toBe('\n');
 });

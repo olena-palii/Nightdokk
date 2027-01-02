@@ -47,6 +47,19 @@ describe('the folder a run starts from', () => {
     expect([await world.folder(), world.git.refreshed]).toEqual(['owner', []]);
   });
 
+  it('only the folder of the owner says where the project is', async () => {
+    const world = new CopyWorld();
+    const asked: unknown[] = [];
+    world.remoteUrl = (project) => {
+      asked.push(project);
+      return Promise.resolve(GITHUB);
+    };
+    await world.look();
+    await world.folder();
+    const place = { id: world.run.project_id, folder: 'owner' };
+    expect(asked).toEqual([place, place]);
+  });
+
   it('a project that leaves github never gives its unpushed work', async () => {
     const world = new CopyWorld();
     await world.look();
@@ -130,6 +143,7 @@ describe('fetching', () => {
     expect([await world.folder(), await world.folder(other)]).toEqual(['github: GitHub is away', 'copy']);
     await world.look(5 * MINUTE);
     expect(world.git.refreshed).toHaveLength(3);
+    expect(new Set(world.nodes)).toEqual(new Set([world.run.node_id, node.id]));
   });
 
   it.each([
@@ -184,6 +198,13 @@ describe('fetching', () => {
       world.stopped.abort();
       world.stopped.signal.throwIfAborted();
     };
+    await world.look();
+    expect(await world.folder()).toBe(FETCHING);
+  });
+
+  it('a stop also ends the fetch of the copy itself', async () => {
+    const world = new CopyWorld();
+    world.git.whileAsked = () => world.stopped.abort();
     await world.look();
     expect(await world.folder()).toBe(FETCHING);
   });

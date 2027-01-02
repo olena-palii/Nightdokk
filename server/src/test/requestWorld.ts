@@ -4,7 +4,7 @@ import { SqliteRequestChecksRepository } from '../features/request-checks/reposi
 import { RequestChecks } from '../features/request-checks/requestChecks.ts';
 import { SqliteRequestCommentsRepository } from '../features/request-comments/repository.ts';
 import { RequestComments } from '../features/request-comments/requestComments.ts';
-import type { Executor, Executors } from '../core/executor.ts';
+import type { Executor, Executors, ProjectPlace } from '../core/executor.ts';
 import { ForbiddenPhrases } from '../core/forbidden.ts';
 import type { OrchestratorRun } from '../core/run.ts';
 import { later } from '../core/time.ts';
@@ -34,14 +34,15 @@ export class RequestWorld {
   readonly secrets = new PretendSearch();
   readonly comments = new SqliteRequestCommentsRepository(this.database);
   phrases = () => Promise.resolve(new ForbiddenPhrases([]));
-  remoteUrl: () => Promise<string | null> = () => Promise.resolve('https://github.com/someone/project.git');
+  remoteUrl: (project: ProjectPlace) => Promise<string | null> = () => Promise.resolve('https://github.com/someone/project.git');
+  readonly nodes: string[] = [];
   stopped = new AbortController();
   requests!: PullRequests;
   checks!: RequestChecks;
   reviews!: RequestComments;
   #passed = 0;
   readonly shared = {
-    executors: { of: () => this.#executor() } satisfies Executors,
+    executors: { of: (node) => this.#executor(node) } satisfies Executors,
     clock: { now: () => later(NOW, this.#passed) },
     log: {
       info: () => undefined,
@@ -68,9 +69,10 @@ export class RequestWorld {
     this.reviews = new RequestComments({ ...shared, repository: comments, phrases: () => this.phrases() });
   }
 
-  #executor(): Executor {
+  #executor(node: string): Executor {
+    this.nodes.push(node);
     const { github, git: remoteGit, files, secrets } = this;
-    const projects = { remoteUrl: () => this.remoteUrl() };
+    const projects = { remoteUrl: (project: ProjectPlace) => this.remoteUrl(project) };
     return { github, remoteGit, files, secrets, projects } as unknown as Executor;
   }
 

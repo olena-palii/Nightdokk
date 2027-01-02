@@ -206,6 +206,7 @@ describe('the log', () => {
       '\r\n',
       '##[error]',
       '##',
+      '…',
       '[error]',
       'boom',
       '😀',
