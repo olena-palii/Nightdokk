@@ -61,11 +61,11 @@ it('a newer main is in the copy after it was refreshed', async () => {
   executor.git.moveMainOn('feat: main moved on');
   expect(await remoteGit.writeNewestBase(order)).toBe(false);
   await refresh();
-  const other = { project: COPY, workspace: { kind: 'session', id: idOf(3) } as const, branch: 'other' };
-  await workspaces.clone({ ...other, worktree: null });
-  const { head } = await workspaces.addedByBranch(other);
+  const own = { project: OWNERS, workspace: { kind: 'session', id: idOf(4) } as const, branch: 'own' };
+  await workspaces.clone({ ...own, worktree: null });
+  const { head: owners } = await workspaces.addedByBranch(own);
+  expect(await remoteGit.newSubjects(COPY, owners)).toEqual(['Unfinished work of the owner']);
   executor.requests.takeSent();
-  expect(await remoteGit.newSubjects(OWNERS, head)).toEqual(['feat: main moved on']);
   expect(await remoteGit.writeNewestBase(order)).toBe(true);
   const written = { name: 'newest', ref: 'refs/remotes/origin/main', subject: 'feat: main moved on' };
   expect(executor.requests.takeSent()).toEqual([{ newest_base: written }]);
