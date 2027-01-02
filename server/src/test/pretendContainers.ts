@@ -1,6 +1,6 @@
 import { ExecutorFailedError, ExpectedError, NodeTimeoutError, NodeUnavailableError } from '../core/errors.ts';
 import type { EventPayloads } from '../core/events.ts';
-import { type ContainerInfo, type Executor, type Executors, NoSuchContainerError } from '../core/executor.ts';
+import { type ContainerInfo, type ContainerOrder, type Executor, type Executors, NoSuchContainerError } from '../core/executor.ts';
 import type { Outcome } from './orders.ts';
 
 type Pause = (label: string, arrives: () => void) => Promise<Outcome>;
@@ -16,6 +16,7 @@ function unheard(work: () => unknown): void {
 
 export class PretendContainers {
   readonly calls: string[] = [];
+  readonly orders: ContainerOrder[] = [];
   readonly all = new Map<string, ContainerInfo>();
   pause: Pause = () => Promise.resolve('works');
   blocked: EventPayloads['network_blocked'] | null = null;
@@ -38,13 +39,17 @@ export class PretendContainers {
 
   executors(): Executors {
     const containers: Partial<Executor['containers']> = {
-      create: ({ owner, attempt }) => this.#call('create', () => this.add(owner.id, { attempt })),
-      start: (id) => this.#call(`start ${id}`, () => this.#start(id)),
-      list: () => this.#call('list', () => [...this.all.values()]),
-      stop: (id) => this.#call(`stop ${id}`, () => this.#set(id, { running: false, exit_code: 137 })),
-      discard: (id) => this.#call(`discard ${id}`, () => void this.all.delete(id)),
+      create: (order) =>
+        this.call('create', () => {
+          this.orders.push(order);
+          return this.add(order.owner.id, { attempt: order.attempt });
+        }),
+      start: (id) => this.call(`start ${id}`, () => this.#start(id)),
+      list: () => this.call('list', () => [...this.all.values()]),
+      stop: (id) => this.call(`stop ${id}`, () => this.#set(id, { running: false, exit_code: 137 })),
+      discard: (id) => this.call(`discard ${id}`, () => void this.all.delete(id)),
       releaseNetwork: (id) =>
-        this.#call(`release ${id}`, () => {
+        this.call(`release ${id}`, () => {
           this.#set(id, { network_open: false });
           return this.blocked;
         }),
@@ -70,7 +75,7 @@ export class PretendContainers {
     if (found !== undefined) this.all.set(id, { ...found, ...fields });
   }
 
-  async #call<T>(label: string, work: () => T): Promise<T> {
+  async call<T>(label: string, work: () => T): Promise<T> {
     this.calls.push(label);
     const outcome = await this.pause(label, () => unheard(work));
     if (!this.isAvailable) throw new NodeUnavailableError();
