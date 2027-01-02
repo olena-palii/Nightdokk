@@ -63,7 +63,7 @@ it.each([
 it.each([
   [new NodeMismatchError(), 422],
   [new UnknownProviderError('codex'), 422],
-  [new UnknownSourceRefError("The source ref 'nowhere' does not exist"), 422],
+  [new UnknownSourceRefError("Expected one discovered worktree for source ref 'nowhere'"), 422],
   [new ProjectNotFoundError(ID), 404],
   [new NodeUnavailableError(), 503],
   [new StoppingError(), 503],

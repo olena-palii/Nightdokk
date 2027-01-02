@@ -49,6 +49,7 @@ const StartRun = named(
 const ApproveRun = named('ApproveRun', z.strictObject({ session_id: Id }));
 
 const ofRun = z.object({ run_id: Id });
+const ofRunOrItsKey = z.object({ run_id: idWithOrWithoutDashes(Id) });
 
 const listRuns = createRoute({
   ...operation({ name: 'list_runs', method: 'get', path: '/api/runs' }),
@@ -58,7 +59,7 @@ const listRuns = createRoute({
 
 const getRun = createRoute({
   ...operation({ name: 'get_run', method: 'get', path: '/api/runs/{run_id}' }),
-  request: { params: ofRun },
+  request: { params: ofRunOrItsKey },
   responses: { 200: answer(RunAnswer), ...INVALID_INPUT },
 });
 

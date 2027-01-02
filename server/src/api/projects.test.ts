@@ -79,7 +79,7 @@ it('a project is created from what a request names and the defaults', async () =
 
 it('a project is created with everything that a request names', async () => {
   const { post, createProject } = storedApi(emptyDatabase());
-  const theme = { accent_color: '#3B82F6', background_style: 'tint', badge_icon: null } as const;
+  const theme = { accent_color: '#3B82F6', background_style: 'tint', badge_icon: 'rocket' } as const;
   const wanted = { ...WANTED, worktrees_root: '/trees', default_branch: 'trunk', theme };
   createProject.mockResolvedValue(create(Project, { ...PROJECT, ...wanted }));
 
@@ -94,6 +94,8 @@ it.each([
   { default_branch: '' },
   { theme: null },
   { theme: { accent_color: 'red' } },
+  { theme: { badge_icon: '' } },
+  { theme: { badge_icon: 'x'.repeat(65) } },
   { theme: { more: 1 } },
   { unexpected: true },
 ])('a project with %j is refused', async (change) => {

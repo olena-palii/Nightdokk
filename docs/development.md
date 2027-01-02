@@ -110,7 +110,7 @@ The endpoints are in `server/src/api/` and in `feature.ts` of each feature. Copy
 - **Name** each schema that Python names, with `named('Session', schema)`. [`sessionSchemas.ts`](../server/src/api/sessionSchemas.ts) does this for the types of sessions and events in `core/`, [`runSchemas.ts`](../server/src/api/runSchemas.ts) for runs, and [`answers.ts`](../server/src/api/answers.ts) for the rest. A schema that differs between a request and an answer needs two names, as in Python.
 - **Body:** always use `jsonBody`, which makes it required. Without that, a request without a `Content-Type` skips the check.
 - **Query and form values** arrive as text. Wrap the schema of a number in `numberFromText`. Wrap a yes or no in `yesOrNoFromText`.
-- **An id that a page makes itself** has no dashes. Wrap its schema in `idWithOrWithoutDashes`.
+- **An id that a page makes itself** has no dashes. Wrap its schema in `idWithOrWithoutDashes`, also where the page asks for it again.
 - **A value that may be null** in a query, or as the whole answer, is `orNull(schema)`. `.nullable()` there gives a wrong description. Inside a named schema both work.
 - **Errors:** `httpErrors([[NotFoundError, 404]], () => ...)` gives an error its status, and the first line that fits counts. An action that is missing its target or is refused uses `MISSING_OR_REFUSED`: 404 and 409. The pages read `{"detail": ...}`. Any other error is logged and answers 500.
 - **Live stream:** look at the session before its events, or the last event can get lost. End when `stream.aborted` or the server stops. Each event has an id, and the browser sends the last one as `Last-Event-ID` after a lost connection.

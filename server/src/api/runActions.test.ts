@@ -31,6 +31,14 @@ it('the key of a run may come without dashes, as the pages send it', async () =>
   expect(runActions.start).toHaveBeenCalledWith('Fix it', [], KEY.toLowerCase());
 });
 
+it('a page finds the run of its key after a failed start', async () => {
+  const stored = storedRuns(2);
+  stored.runs.updateRun(aRun(2, { state: 'failed' }));
+  const { ask } = storedApi(stored.database);
+
+  expect(await ask(`/api/runs/${idOf(2).replaceAll('-', '')}`)).toMatchObject({ status: 200, body: { id: idOf(2), state: 'failed' } });
+});
+
 it('a run needs no tags and no key', async () => {
   const { post, runActions } = storedApi(storedRuns(2).database);
   runActions.start.mockResolvedValue(aRun(2));
@@ -104,6 +112,7 @@ it.each<[Error, number]>([
   [new NotFoundError('Run not found'), 404],
   [new ApprovalNotAppliedError('The run could not move on yet, so approve it again'), 409],
   [new NodeUnavailableError(), 503],
+  [new StoppingError(), 503],
 ])('an approval that cannot be applied: %s', async (error, status) => {
   const { post, runActions } = storedApi(storedRuns(2).database);
   runActions.approve.mockRejectedValue(error);
