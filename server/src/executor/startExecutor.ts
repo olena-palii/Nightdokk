@@ -14,13 +14,15 @@ interface ExecutorProgram {
   folder: string;
   data: string;
   node: string;
+  gitleaksInstaller?: string;
 }
 
 type Child = ChildProcessByStdio<Writable, Readable, null>;
 
-function launch({ python, folder, data, node }: ExecutorProgram): Child {
+function launch({ python, folder, data, node, gitleaksInstaller }: ExecutorProgram): Child {
+  const search = gitleaksInstaller === undefined ? [] : ['--gitleaks-installer', gitleaksInstaller];
   try {
-    return spawn(python, ['-m', 'nightdokk.executor', '--node', node, '--data', data], {
+    return spawn(python, ['-m', 'nightdokk.executor', '--node', node, '--data', data, ...search], {
       cwd: folder,
       stdio: ['pipe', 'pipe', 'inherit'],
     });

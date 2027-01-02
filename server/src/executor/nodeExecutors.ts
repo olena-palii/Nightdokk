@@ -1,15 +1,18 @@
 import { NodeUnavailableError } from '../core/errors.ts';
 import type { ContainerPort, Executor } from '../core/executor.ts';
-import type { Ask } from './ask.ts';
+import { type Ask, unlessStopped } from './ask.ts';
 import type { Connection } from './connection.ts';
 import { containers } from './containers.ts';
+import { gitHub } from './gitHub.ts';
 import { nodeOf } from './node.ts';
 import { inOwnErrors } from './ownErrors.ts';
 import { projectFolders } from './projectFolders.ts';
+import { remoteGit } from './remoteGit.ts';
+import { secretSearch } from './secretSearch.ts';
 import { sessionFiles } from './sessionFiles.ts';
 import { workspaces } from './workspaces.ts';
 
-type AnsweredPorts = Pick<Executor, 'node' | 'projects' | 'workspaces' | 'files'> & { containers: Omit<ContainerPort, 'readLines'> };
+type AnsweredPorts = Omit<Executor, 'containers'> & { containers: Omit<ContainerPort, 'readLines'> };
 
 export class NodeExecutors {
   readonly #connections = new Map<string, Connection>();
@@ -51,6 +54,9 @@ export class NodeExecutors {
       projects: projectFolders(askAlways),
       workspaces: workspaces(askAlways),
       files: sessionFiles(askAlways),
+      secrets: secretSearch(askAlways),
+      remoteGit: remoteGit(unlessStopped(askAlways)),
+      github: gitHub(unlessStopped(askAlways)),
     };
   }
 }

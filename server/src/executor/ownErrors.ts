@@ -5,6 +5,7 @@ import {
   NodeTimeoutError,
   NodeUnavailableError,
   NoSuchArtifactError,
+  SearchNotReadyError,
   VcsError,
 } from '../core/errors.ts';
 import { NoSuchContainerError } from '../core/executor.ts';
@@ -26,7 +27,8 @@ export function inOwnErrors(error: unknown, method: string): unknown {
   const { kind, message, problem } = error;
   const options = { cause: error };
   if (kind === 'node_timeout') return new NodeTimeoutError(options);
-  if (kind === 'node_unavailable' || (kind === 'not_ready' && !method.startsWith('secrets.'))) return new NodeUnavailableError(options);
+  if (kind === 'not_ready' && method.startsWith('secrets.')) return new SearchNotReadyError(message, options);
+  if (kind === 'node_unavailable' || kind === 'not_ready') return new NodeUnavailableError(options);
   if (kind === 'remote' && problem !== null) return new RemoteError(problem, message, options);
   return new (WITH_THEIR_MESSAGE[kind] ?? ExecutorFailedError)(message, options);
 }
