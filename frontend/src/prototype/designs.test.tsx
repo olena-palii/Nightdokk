@@ -272,6 +272,8 @@ describe('the discussion of an idea', () => {
     tell('The note comes only when the statement is missing.');
     expect(screen.getByRole('region', { name: 'Goal' })).toHaveTextContent('I never miss a month.');
     expect(region('Design')).toHaveTextContent(/The bank sends a statement every month.*A note in the inbox/);
+    expect(screen.queryByText(/^Not approved yet/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
 
     tell('Reminders by email');
     expect(screen.getByRole('heading', { name: 'Not approved yet' })).toBeVisible();

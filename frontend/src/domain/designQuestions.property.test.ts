@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { expect, it } from 'vitest';
 import { INITIAL_DESIGNS } from '@/mocks/designs';
 import { answerDesign, draftDesignAnswer, leadApproval } from './designQuestions';
-import { addIdea, openQuestions, waitsForYou, type Design } from './designs';
+import { addIdea, approvalRefusal, openQuestions, waitsForYou, type Design } from './designs';
 import { currentVersion, lastApproval, textOf } from './designText';
 
 const AT = '2027-01-01 10:00';
@@ -37,6 +37,8 @@ it('lets no lead approve a new idea in the middle of its discussion', () => {
   for (const approver of ['auto', 'lead'] as const) {
     const by = { approver, lead: 'Lead' };
     expect(leadApproval(told(text), by, AT, false).approvals).toEqual([]);
+    expect(waitsForYou(told(text), false)).toBe(false);
+    expect(approvalRefusal(told(text), false)).toBe('Finish the discussion first.');
     expect(leadApproval(told(`${text}\n\n## Out of scope\n\n- Colors.`), by, AT, false).approvals).toHaveLength(1);
   }
 });

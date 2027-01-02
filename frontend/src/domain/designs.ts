@@ -87,6 +87,7 @@ const FINISHED = 'The story is done, so its design does not change.';
 export function approvalRefusal(design: Design, finished: boolean): string | null {
   if (finished) return FINISHED;
   if (openQuestions(design, finished).length > 0) return 'Answer the questions first.';
+  if (isUnfinishedIdea(design)) return 'Finish the discussion first.';
   return missingText(design);
 }
 
@@ -105,6 +106,7 @@ export function openQuestions(design: Design, finished: boolean): readonly Desig
 export function waitsForYou(design: Design, finished: boolean): boolean {
   if (finished) return false;
   if (openQuestions(design, finished).length > 0) return true;
+  if (isUnfinishedIdea(design)) return false;
   return lastApproval(design) ? changesToApprove(design).length > 0 : missingText(design) === null;
 }
 
