@@ -22,6 +22,7 @@ The TypeScript server differs from the Python one in these points, and a review 
 - **`\d` in a regular expression** means only 0 to 9, not the digits of other scripts.
 - **Ids** are accepted only as 8-4-4-4-12 characters with hyphens, in small or capital letters. Python also takes them without hyphens or in braces. No page writes them so.
 - **Times** have milliseconds, Python has microseconds. Nothing may depend on two events having different times: order by id. `Time` takes only the form with `T`, seconds, a zone and `:` in its offset. Python also takes a space, small letters, `+0000`, a comma or seconds since 1970. What an agent prints in another form, its parser turns into a date first and then calls `timeOf`.
+- **The time in "The usage limit was reached again without progress after"** is written as `2026-12-11T12:05:00.000Z`, the one form of a `Time`. Python writes `2026-12-11T12:05:00+00:00`. No page reads the time out of this text.
 - **The text of an error about wrong data** comes from Zod, not from Pydantic. Our own rules in it, such as `stop must be the latest stop`, keep their words, and all broken rules are named, not only the first.
 - **A name or value inside an error** is printed as it is, in single quotes. Python changes the quotes for a text with a quote in it, and escapes a backslash or a line break. This holds for the provider in "No provider is configured as", the value in "Invalid boolean value for feature flag", and the step in "The workflow has no step" and "is followed by another step". Only a person reads these texts.
 - **A stored snapshot whose text is not valid UTF-8** is refused with "sha256 does not match payload_json digest". Python says "'utf-8' codec can't decode byte". `node:sqlite` replaces broken bytes while reading, so the digest no longer matches. In both the run fails as `profile_unreadable`. Only if the broken byte stood for a `�` does the digest still match, and the snapshot is read as it was saved.
@@ -65,7 +66,7 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **The containers belong to the data folder**, because their instance id is made from its path. Python makes it from the path of the database, so neither server sees the containers of the other.
 - **Without Podman on `PATH`** the executor starts, and the node counts as not responding. Python refuses to start.
 - **The lines of a log come after an offset.** The executor keeps no position, so a new connection can go on.
-- **The saved log is written before the transaction**, not inside it, because a flush blocks Node for too long.
+- **The saved log is written before the transaction**, not inside it, because a flush blocks Node for too long. If a cancel, an archive or an outage is saved while a line is being written, the line stays in the log, but its meaning is not saved. Python lets them wait for the line. A stop, such as the one for silence, waits here too.
 - **The saved log is in `data/server/logs/<session>/`**, and the logs of checks are `data/server/check-logs/<run>/<commit>.log`. Both belong to the server. An agent can no longer change its own log.
 - **The log of a failed check** is read and written only for a commit in the right form, and not if the file is a symbolic link. It is flushed, and only its owner can read it. Python puts any text for the commit into the path, follows a link, does not flush, and leaves the rights to the system. Real commits always have the right form.
 - **The retention deletes that log together with the artifacts** of the session. If the node does not answer, only the artifacts wait.
@@ -90,6 +91,7 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A folder that cannot be looked at**, because a folder above it is closed or its name is too long, counts as not there and not readable. Python ends such a request with an internal error when a project is added.
 - **A worktree whose path is not valid UTF-8** is left out of the list, because JSON cannot carry it.
 - **A `SavedLog` refuses a line until it is opened, and again after a failed write.** Python allows both, but no code does it. The model needs the log to be opened again.
+- **A running session whose provider is no longer configured** fails with "The session log cannot be read: No provider is configured as 'codex'". Python writes only the key, "The session log cannot be read: 'codex'".
 
 ## HTTP
 
@@ -136,6 +138,7 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A session turn inside a log turn fails at once**, and so do two turns of one kind, because they could wait for each other for ever.
 - **Turns of a session are first come, first served.** In Python any waiting thread may get the turn next. Two exceptions stay as in Python: after a cancel is asked, all others that wait give up, and a stop lets a waiting report go first. For that the stop gives the turn back, waits until the reports have ended, and then joins the end of the line.
 - **Spawned work that fails is logged.** In Python the thread ends, and the error is only printed.
+- **A reader whose session ends just before it opens the log** ends without a word. Python logs one error, "A running session with a container is required". The session is the same in both.
 - **Right before a queued run starts, the queue looks again** whether the run still waits, has no session and a place is free. Python counts the free places once for each pass. A session can go on in between, such as after a reply, and Python then starts one run more than the limit.
 - **An approval of an unknown run while the server stops** says that the run is not found. Python says that Nightdokk is stopping. The run is read first, because its computer decides which lock to take.
 - **An unexpected error while the server works on a pull request or reads its checks is not logged during a stop**, because every call that the stop cuts off fails then. Python logs it. Before a stop, both log it.
