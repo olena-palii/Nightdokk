@@ -39,6 +39,8 @@ import { provideInstallation } from '@/store/installation';
 import { provideUpdates } from '@/store/updates';
 import { provideVersionRollback } from '@/store/versionRollback';
 import { provideSounds } from '@/store/sounds';
+import { provideAccounts } from '@/store/accounts';
+import { useMockAccounts } from './slices/accounts';
 import { useMockBackups } from './slices/backups';
 import { INITIAL_BLIND_RUNS, useMockBlindTests } from './slices/blindTests';
 import { useMockBoards } from './slices/boards';
@@ -82,7 +84,8 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[],
   const { projects: projectList } = projects.store;
   const runs = useMockRuns(initialRuns);
   const { setRuns } = runs;
-  const limits = useMockLimits();
+  const accounts = useMockAccounts();
+  const limits = useMockLimits(accounts.store.accounts);
   const home = useMockHome();
   const profiles = useMockProfiles(projects.store.projects.map((project) => project.id));
   const notes = useMockNotes();
@@ -116,7 +119,13 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[],
   });
   const boardsStore = useMemo(() => ({ ...boards.store, ...managers.boardArchive }), [boards.store, managers.boardArchive]);
   const issues = useMockIssues({ ...boards.store, runs: runs.store.runs, nextKey });
-  const runsStore = useQueuedRuns(runs.store, tickets, limits.store);
+  const runsStore = useQueuedRuns(runs.store, tickets, {
+    load: limits.store,
+    accounts: accounts.store.accounts,
+    limits: limits.store.limits,
+    profiles: profiles.choices,
+    setRuns,
+  });
   const experiments = useMockExperiments();
   const chats = useMockChats();
   const sounds = useMockSounds();
@@ -137,6 +146,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[],
     provideProjectDocs(MOCK_PROJECT_DOCS),
     provideRuns(runsStore),
     provideLimits(limits.store),
+    provideAccounts(accounts.store),
     provideProfiles(profiles),
     provideNotes(notes.store),
     provideBoards(boardsStore),

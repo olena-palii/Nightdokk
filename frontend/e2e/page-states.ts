@@ -116,6 +116,33 @@ export const pageStates: PageState[] = [
     },
   },
   { name: 'Workspace map', route: 'projects', open: press('Workspace map'), closesOnEscape: '.port-map' },
+  { name: 'Accounts', route: 'settings/accounts' },
+  { name: 'Accounts, signing in with a code', route: 'settings/accounts', open: press('Sign in') },
+  {
+    name: 'Accounts, a wrong code',
+    route: 'settings/accounts',
+    open: async (page) => {
+      await press('Sign in')(page);
+      await page.getByRole('textbox', { name: 'Code or address' }).fill('old');
+      await press('Continue')(page);
+    },
+  },
+  {
+    name: 'Accounts, signing in to Codex',
+    route: 'settings/accounts',
+    open: async (page) => {
+      await page.goto('/prototype.html?accounts=signed-out#/settings/accounts');
+      await page.getByRole('listitem', { name: 'Codex' }).getByRole('button', { name: 'Sign in' }).click();
+    },
+  },
+  { name: 'Accounts, asked before signing out', route: 'settings/accounts', open: press('Sign out'), modal: true },
+  {
+    name: 'Accounts, one company on',
+    route: 'settings/accounts',
+    open: async (page) => {
+      for (const name of ['Use Codex', 'Use Antigravity']) await page.getByRole('switch', { name }).click();
+    },
+  },
   { name: 'Provider limits', route: 'projects', open: press('Show provider limits'), closesOnEscape: '[data-popover]' },
   { name: 'Runs, requests', route: 'runs/requests' },
   { name: 'Runs, ready for review', route: 'runs/ready' },
@@ -178,7 +205,7 @@ export const pageStates: PageState[] = [
   { name: 'Run with a working fallback', route: 'run/run-126/overview' },
   { name: 'Run with a working fallback, effort', route: 'run/run-126/effort' },
   { name: 'Run waiting for the first model', route: 'run/run-127/overview' },
-  { name: 'Run waiting for the limit that is full first', route: 'run/run-128/chat' },
+  { name: 'Run waiting where no other AI can take over', route: 'run/run-128/chat' },
   { name: 'Finished run with a fallback review', route: 'run/run-080/report' },
   { name: 'Agents & Skills', route: 'library' },
   { name: 'Skill', route: 'library/design-review' },
