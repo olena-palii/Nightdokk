@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { ExecutorFailedError, NodeUnavailableError } from '../core/errors.ts';
+import { ExecutorFailedError, NodeUnavailableError, StoppingError } from '../core/errors.ts';
 import { MAX_RETURNS } from '../core/runReturns.ts';
 import { LOG, type MovingWorld, startedWorld } from '../test/movingWorld.ts';
 import { NOW } from '../test/samples.ts';
@@ -48,6 +48,14 @@ it('the same agent continues with the reason alone', async () => {
   await world.tick();
   expect(world.statesOf([id])).toEqual(['completed']);
   expect([world.launched.length, world.continued.length]).toEqual([1, 1]);
+});
+
+it('a return does not begin while nightdokk stops', async () => {
+  const { world, id } = await redWorld();
+  world.isStopping = true;
+  await expect(world.tick()).rejects.toThrow(StoppingError);
+  expect([world.continued, world.returnsOf(id), world.containers, world.errors]).toEqual([[], [], [], []]);
+  expect([world.statesOf([id]), world.step(id).state]).toEqual([['running'], 'completed']);
 });
 
 it('one agent works seven rounds and then the run fails', async () => {

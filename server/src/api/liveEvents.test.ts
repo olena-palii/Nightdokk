@@ -1,3 +1,5 @@
+import { once } from 'node:events';
+import { get, type IncomingMessage } from 'node:http';
 import { afterEach, expect, it, vi } from 'vitest';
 import { eventOf, pretendApi } from '../test/api.ts';
 import { ID, idOf } from '../test/samples.ts';
@@ -165,4 +167,84 @@ it('a session that does not exist has no stream', async () => {
   const response = await pretendApi().app.request(`/api/sessions/${idOf(2)}/events/stream`, { headers: { 'Last-Event-ID': 'two' } });
 
   expect([response.status, await response.json()]).toEqual([404, { detail: `Session not found: ${idOf(2)}` }]);
+});
+
+it('a stop ends the stream in the middle of its events', async () => {
+  const { app, world } = pretendApi();
+  world.session = { ...world.session, state: 'completed' };
+  world.events = Array.from({ length: 50 }, (_, index) => eventOf(index + 1));
+  const reader = ((await app.request(STREAM)).body as ReadableStream<Uint8Array>).getReader();
+  let text = new TextDecoder().decode((await reader.read()).value);
+
+  world.starts.isStopping = true;
+  for (let { value, done } = await reader.read(); !done; { value, done } = await reader.read()) text += new TextDecoder().decode(value);
+
+  expect(idsIn(text)[0]).toBe(1);
+  expect(idsIn(text).length).toBeLessThan(10);
+  expect(text).not.toContain(OVER);
+});
+
+const MANY = 4_000;
+
+function slowPage() {
+  const { app, world } = pretendApi();
+  const long = JSON.stringify({ name: 'x'.repeat(8_000) });
+  world.events = Array.from({ length: MANY }, (_, index) => ({ ...eventOf(index + 1), payload_json: long }));
+  const stop = { questions: 0 };
+  Object.defineProperty(world.starts, 'isStopping', {
+    get: () => {
+      stop.questions += 1;
+      return false;
+    },
+  });
+  return { app, world, stop };
+}
+
+it('a slow page holds up only itself and then gets every event once', async () => {
+  vi.useFakeTimers();
+  const { app, world, stop } = slowPage();
+  const reader = ((await app.request(STREAM)).body as ReadableStream<Uint8Array>).getReader();
+  const chunks = [(await reader.read()).value ?? new Uint8Array()];
+
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(stop.questions).toBeLessThan(20);
+  expect((await app.request('/api/health')).status).toBe(200);
+
+  world.session = { ...world.session, state: 'completed' };
+  const taken = (async () => {
+    for (let next = await reader.read(); !next.done; next = await reader.read()) chunks.push(next.value);
+  })();
+  await vi.advanceTimersByTimeAsync(1_000);
+  await taken;
+
+  const text = Buffer.concat(chunks).toString();
+  expect(idsIn(text)).toEqual(world.events.map(({ id }) => id));
+  expect(text.endsWith(OVER)).toBe(true);
+});
+
+it('a slow page that leaves frees its stream', async () => {
+  vi.useFakeTimers();
+  const { app, world, stop } = slowPage();
+  const reader = ((await app.request(STREAM)).body as ReadableStream<Uint8Array>).getReader();
+  await reader.read();
+  await vi.advanceTimersByTimeAsync(1_000);
+  const before = stop.questions;
+
+  await reader.cancel();
+  await vi.advanceTimersByTimeAsync(60_000);
+
+  expect(stop.questions).toBeGreaterThan(before);
+  expect(stop.questions).toBeLessThan(before + 5);
+  expect(world.looks).toBe(2);
+});
+
+it('a slow page does not hold up the end of the server', async () => {
+  const server = await listen(slowPage().app, 0);
+  const [page] = (await once(get({ host: '127.0.0.1', port: server.port, path: STREAM, agent: false }), 'response')) as [IncomingMessage];
+  const cut = once(page, 'error');
+
+  await server.close(50);
+  page.resume();
+
+  expect(await cut).toMatchObject([{ code: 'ECONNRESET' }]);
 });

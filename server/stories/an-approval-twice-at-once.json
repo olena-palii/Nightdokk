@@ -1,0 +1,15 @@
+{
+  "about": "You press Approve on two devices at the same moment. One of them counts.",
+  "steps": [
+    { "call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run" },
+    { "container": 1, "commits": "Add a button", "says": ["id", "done"], "exits": 0 },
+    { "pass_seconds": 10 },
+    { "container": 2, "exits": 0 },
+    { "pass_seconds": 10 },
+    { "call": "GET /api/runs/{run.id}", "save_as": "ready" },
+    { "at_once": [{"call": "POST /api/runs/{ready.id}/approve", "body": {"session_id": "{ready.approval.session_id}"}}, {"call": "POST /api/runs/{ready.id}/approve", "body": {"session_id": "{ready.approval.session_id}"}}] },
+    { "pass_seconds": 10 },
+    { "call": "GET /api/runs/{run.id}" },
+    { "call": "GET /api/sessions/{run.session_ids.0}/events/stream" }
+  ]
+}

@@ -1,7 +1,8 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
-import { ExecutorFailedError } from '../core/errors.ts';
+import { ExecutorFailedError, ExpectedError } from '../core/errors.ts';
 import { create } from '../core/model.ts';
+import type { PullRequestFacts } from '../core/pullRequests.ts';
 import { RunProfile } from '../core/runProfile.ts';
 import { TERMINAL_STATES } from '../core/stateMachine.ts';
 import { MovingWorld } from '../test/movingWorld.ts';
@@ -10,6 +11,15 @@ import { ID, idOf } from '../test/samples.ts';
 
 const GATED = create(RunProfile, { ...WORK, needs_approval: true });
 const KEYS = [idOf(50), idOf(51)];
+const REQUEST = { wanted: null, has_work: true, has_conflict: false, may_fix_conflict: true, has_comments: false, is_merging: false };
+const REQUESTS: Readonly<Record<string, PullRequestFacts | null>> = {
+  'no pull request': null,
+  'an open pull request': { ...REQUEST, state: 'open' },
+  'a conflict': { ...REQUEST, state: 'open', has_conflict: true },
+  comments: { ...REQUEST, state: 'open', has_comments: true },
+  'a merge': { ...REQUEST, state: 'merged' },
+};
+const DISK_ERROR = 'disk I/O error';
 const CALM = ['tick', 'pass', 'podman goes', 'podman comes', 'break the next start', 'break the next save'] as const;
 const OF_A_RUN = ['finish', 'finish silently', 'fail', 'lose the conversation', 'approve', 'cancel', 'stop the session'] as const;
 const ROUNDS = ['a round fails', 'a silent round fails', 'a round passes'] as const;
@@ -18,6 +28,7 @@ const actions = fc.array(
     { weight: 6, arbitrary: fc.record({ kind: fc.constantFrom(...ROUNDS), key: fc.constantFrom(...KEYS) }) },
     { weight: 2, arbitrary: fc.record({ kind: fc.constantFrom('tick' as const, 'fail the checks' as const), key: fc.constant('') }) },
     { weight: 2, arbitrary: fc.record({ kind: fc.constantFrom(...CALM), key: fc.constant('') }) },
+    { weight: 1, arbitrary: fc.record({ kind: fc.constant('github' as const), key: fc.constantFrom(...Object.keys(REQUESTS)) }) },
     { weight: 4, arbitrary: fc.record({ kind: fc.constantFrom(...OF_A_RUN), key: fc.constantFrom(...KEYS) }) },
   ),
   { minLength: 5, maxLength: 16 },
@@ -28,6 +39,8 @@ class Story {
   readonly world = new MovingWorld();
   readonly rounds = new Map<string, number>();
   readonly over = new Map<string, string>();
+  readonly ended = new Set<string>();
+  readonly counted = new Map<string, number>();
   readonly problems: string[] = [];
   approvals = 0;
   #commits = 0;
@@ -49,7 +62,7 @@ class Story {
     runs.addReturn = (returned) => {
       runs.addReturn = addReturn;
       addReturn(returned);
-      throw new Error('disk I/O error');
+      throw new Error(DISK_ERROR);
     };
   }
 
@@ -60,6 +73,7 @@ class Story {
       this.world.containers.splice(this.world.containers.indexOf(this.world.step(key).id), 1);
       return;
     }
+    this.ended.add(key);
     const isLost = kind === 'lose the conversation';
     const state = kind === 'fail' || isLost ? 'failed' : 'completed';
     if (state === 'completed') this.rounds.set(key, (this.rounds.get(key) ?? 0) + 1);
@@ -82,7 +96,13 @@ class Story {
     if (kind === 'a round passes') await this.#approve(key);
   }
 
+  noteError(error: unknown): void {
+    if (error instanceof ExpectedError || (error instanceof Error && error.message === DISK_ERROR)) return;
+    this.problems.push(`unexpected: ${String(error)}`);
+  }
+
   act({ kind, key }: Action): Promise<unknown> | undefined {
+    this.look();
     if (kind === 'a round fails' || kind === 'a silent round fails' || kind === 'a round passes') return this.#round(kind, key);
     if (kind === 'tick') return this.world.tick();
     if (kind === 'approve') return this.#approve(key);
@@ -97,6 +117,9 @@ class Story {
       case 'pass':
       case 'fail the checks':
         world.judge(kind === 'pass');
+        return;
+      case 'github':
+        world.request = REQUESTS[key] ?? null;
         return;
       case 'podman goes':
       case 'podman comes':
@@ -113,6 +136,32 @@ class Story {
     }
   }
 
+  #countReturns(key: string, count: number): void {
+    const before = this.counted.get(key) ?? 0;
+    if (count === before) return;
+    if (count !== before + 1 || !this.ended.delete(key)) this.problems.push('one end of an agent was counted more than once');
+    this.counted.set(key, count);
+  }
+
+  async settle(): Promise<void> {
+    const { world, problems } = this;
+    world.computer.during = () => undefined;
+    world.computer.available = true;
+    world.request = null;
+    for (let look = 0; look < 4; look += 1) {
+      await world.tick();
+      world.judge(true);
+      this.look();
+    }
+    for (const key of KEYS) {
+      const { state } = world.runs.getRun(key);
+      const last = world.runs.stepSessions(key).at(-1)?.state;
+      const isStuck = state === 'queued' || (state === 'running' && (last === undefined || TERMINAL_STATES.has(last)));
+      if (isStuck) problems.push(`a run is stuck as ${state} with an agent that is ${last ?? 'missing'}`);
+    }
+    for (const { error } of world.errors) this.noteError(error);
+  }
+
   look(): void {
     const { world, problems } = this;
     for (const key of KEYS) {
@@ -123,6 +172,7 @@ class Story {
       if (world.containers.filter((id) => ids.has(id)).length > 1) problems.push('two containers of a run work');
       if (this.over.has(key) && working.length > 0) problems.push('an agent works for a run that is over');
       const returns = world.runs.listReturns(key);
+      this.#countReturns(key, returns.length);
       if (returns.length > (this.rounds.get(key) ?? 0)) problems.push('a return is counted that no round caused');
       if (steps.filter((each) => each.recovery.conversation_lost).length > returns.length + 1)
         problems.push('a lost agent was replaced twice');
@@ -131,7 +181,7 @@ class Story {
 }
 
 it('no order of looks, decisions, ends and failures gives a run two agents, a wrong count of returns or a life after its end', async () => {
-  const seen = { continued: 0, launched: 0, approvals: 0, cancelled: 0 };
+  const seen = { continued: 0, launched: 0, published: 0, approvals: 0, cancelled: 0 };
   await fc.assert(
     fc.asyncProperty(actions, fc.scheduler(), async (wanted, scheduler) => {
       const story = new Story();
@@ -145,20 +195,18 @@ it('no order of looks, decisions, ends and failures gives a run two agents, a wr
       const sequence = scheduler.scheduleSequence(
         wanted.map((action) => () => {
           const work = story.act(action);
-          if (work !== undefined) pending.push(work.catch(() => undefined));
+          if (work !== undefined) pending.push(work.catch((error: unknown) => story.noteError(error)));
           story.look();
           return Promise.resolve();
         }),
       );
       await scheduler.waitFor(sequence.task);
       await scheduler.waitFor(Promise.all(pending));
-      world.computer.during = () => undefined;
-      world.computer.available = true;
-      await world.tick();
-      story.look();
+      await story.settle();
       expect(story.problems).toEqual([]);
       seen.continued += world.continued.length;
       seen.launched += world.launched.length - KEYS.length;
+      seen.published += world.published.length;
       seen.approvals += story.approvals;
       seen.cancelled += [...story.over.values()].filter((state) => state === 'cancelled').length;
     }),

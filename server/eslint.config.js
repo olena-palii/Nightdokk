@@ -61,7 +61,12 @@ export default tseslint.config(
   },
   { files: ['**/*.test.ts'], rules: { 'no-restricted-syntax': ['error', ...nodeRules, ...testRules] } },
   {
-    files: ['src/database/**/*.ts', 'src/test/**/*.ts', 'src/app/{logFiles,savedLog,logArchive,checkLogs}{,.*}.ts'],
+    files: [
+      'src/database/**/*.ts',
+      'src/test/**/*.ts',
+      'src/app/{logFiles,savedLog,logArchive,checkLogs}{,.*}.ts',
+      'src/executor/{projectFolders,sessionFiles,workspaces}.test.ts',
+    ],
     rules: { 'security/detect-non-literal-fs-filename': 'off' },
   },
   prettier,

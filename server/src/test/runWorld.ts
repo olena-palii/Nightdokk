@@ -43,7 +43,18 @@ export const SECOND_NODE = idOf(2);
 const NOT_HELD: SignInQuestions['queueHold'] = () => null;
 
 type Call =
-  'isAvailable' | 'hasImage' | 'checkFreeSpace' | 'serverDisk' | 'folderOf' | 'start' | 'mayStillRun' | 'fetchBranch' | 'continueWork';
+  | 'isAvailable'
+  | 'hasImage'
+  | 'checkFreeSpace'
+  | 'serverDisk'
+  | 'folderOf'
+  | 'start'
+  | 'mayStillRun'
+  | 'fetchBranch'
+  | 'continueWork'
+  | 'facts'
+  | 'remarks'
+  | 'readLog';
 
 export class PretendComputer {
   available = true;

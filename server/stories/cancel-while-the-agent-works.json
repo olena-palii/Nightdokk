@@ -1,0 +1,16 @@
+{
+  "about": "A cancel stops the agent, and nothing that it says later counts.",
+  "steps": [
+    { "call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run" },
+    { "container": 1, "says": ["id", "progress", "tool"] },
+    { "hold": "stop" },
+    { "call": "POST /api/runs/{run.id}/cancel" },
+    { "call": "GET /api/runs/{run.id}" },
+    { "container": 1, "commits": "Too late", "says": ["tool done", "done"] },
+    { "let_go": "stop" },
+    { "pass_seconds": 10 },
+    { "call": "GET /api/runs/{run.id}" },
+    { "call": "GET /api/sessions/{run.session_ids.0}" },
+    { "call": "GET /api/sessions/{run.session_ids.0}/events/stream" }
+  ]
+}

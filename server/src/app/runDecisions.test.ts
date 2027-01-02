@@ -1,12 +1,12 @@
 import { expect, it } from 'vitest';
 import { ApprovalNotAppliedError, ApprovalNotCurrentError } from '../core/approvals.ts';
-import { InvalidValueError, NodeUnavailableError, NotFoundError } from '../core/errors.ts';
+import { InvalidValueError, NodeUnavailableError, NotFoundError, StoppingError } from '../core/errors.ts';
 import { create } from '../core/model.ts';
 import { sha256Of } from '../core/project.ts';
 import { RunProfile } from '../core/runProfile.ts';
 import { sql } from '../database/sql.ts';
-import { type MovingWorld, startedWorld } from '../test/movingWorld.ts';
-import { WORK } from '../test/runWorld.ts';
+import { MovingWorld, startedWorld } from '../test/movingWorld.ts';
+import { SECOND_NODE, WORK } from '../test/runWorld.ts';
 import { idOf } from '../test/samples.ts';
 import { aRun } from '../test/storedRuns.ts';
 
@@ -193,6 +193,30 @@ it('a cancel during the tick that fails the run waits for the tick', async () =>
   expect(cancels).toHaveLength(1);
   expect(world.runs.getRun(id)).toMatchObject({ state: 'cancelled', failure: { kind: 'step_failed' } });
   expect(world.archived).toEqual([world.step(id).id]);
+});
+
+it('a cancel waits for the look at the computer of its run', async () => {
+  const world = new MovingWorld();
+  world.isChecked = false;
+  world.addSecondNode();
+  const id = await world.start(GATED, SECOND_NODE);
+  world.end(id, { state: 'failed' });
+  const cancels: Promise<unknown>[] = [];
+  world.computer.during = (call) => {
+    if (call === 'fetchBranch') cancels.push(world.outside(() => world.cancel(id)));
+    return new Promise((resolve) => setImmediate(resolve));
+  };
+  await world.tickOf(SECOND_NODE);
+  await Promise.all(cancels);
+  expect(cancels).toHaveLength(1);
+  expect(world.runs.getRun(id)).toMatchObject({ state: 'cancelled', failure: { kind: 'step_failed' } });
+});
+
+it('an approval while nightdokk stops changes nothing', async () => {
+  const { world, id, shown } = await waitingWorld();
+  world.isStopping = true;
+  await expect(world.decisions.approve(id, shown)).rejects.toThrow(StoppingError);
+  expect(world.statesOf([id])).toEqual(['waiting_input']);
 });
 
 it('a failed run without a session can be cancelled', async () => {

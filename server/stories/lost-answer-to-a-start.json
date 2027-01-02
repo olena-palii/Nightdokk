@@ -1,0 +1,12 @@
+{
+  "about": "Podman starts an agent, but its answer is lost.",
+  "differs": "Python throws the agent away and the run fails. The new server looks at the container, sees that it has started, and keeps it.",
+  "steps": [
+    { "next": "start", "gets": "no answer" },
+    { "call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run" },
+    { "call": "GET /api/runs", "save_as": "runs" },
+    { "pass_seconds": 10 },
+    { "call": "GET /api/runs" },
+    { "call": "GET /api/sessions" }
+  ]
+}

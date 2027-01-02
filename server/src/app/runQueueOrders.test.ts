@@ -2,8 +2,9 @@ import fc from 'fast-check';
 import { expect, it } from 'vitest';
 import { ExecutorFailedError } from '../core/errors.ts';
 import { TERMINAL_STATES } from '../core/stateMachine.ts';
-import { RunWorld } from '../test/runWorld.ts';
-import { idOf } from '../test/samples.ts';
+import { later } from '../core/time.ts';
+import { MINUTE, RunWorld } from '../test/runWorld.ts';
+import { idOf, NOW } from '../test/samples.ts';
 
 const KEYS = [idOf(50), idOf(51), idOf(52), idOf(53), idOf(54)];
 const keys = fc.constantFrom(...KEYS);
@@ -11,7 +12,7 @@ const actions = fc.array(
   fc.oneof(
     fc.record({ kind: fc.constant('start' as const), key: keys }),
     fc.record({ kind: fc.constant('tick' as const) }),
-    fc.record({ kind: fc.constantFrom('ask' as const, 'answer' as const, 'finish' as const, 'cancel' as const), key: keys }),
+    fc.record({ kind: fc.constantFrom('ask', 'answer', 'pause', 'go on', 'finish', 'cancel'), key: keys }),
     fc.record({ kind: fc.constantFrom('break the next start' as const, 'podman goes' as const, 'podman comes' as const) }),
   ),
   { minLength: 3, maxLength: 14 },
@@ -22,7 +23,15 @@ const lastState = (world: RunWorld, key: string) => world.runs.stepSessions(key)
 
 const MOVES = { ask: ['running', 'waiting_input'], answer: ['waiting_input', 'running'], finish: ['running', 'completed'] } as const;
 
-function moveSession(world: RunWorld, kind: keyof typeof MOVES, key: string): void {
+function moveSession(world: RunWorld, kind: keyof typeof MOVES | 'pause' | 'go on', key: string): void {
+  if (kind === 'pause') {
+    if (lastState(world, key) === 'running') world.pause(key, later(NOW, 60 * MINUTE), { overloads: 1 });
+    return;
+  }
+  if (kind === 'go on') {
+    if (lastState(world, key) === 'paused_limit') world.goOn(key);
+    return;
+  }
   const [from, to] = MOVES[kind];
   if (lastState(world, key) === from) world.changeStep(key, { state: to });
 }
@@ -55,7 +64,9 @@ function act(world: RunWorld, action: Action, cancelled: Set<string>): Promise<u
 
 function workingAgents(world: RunWorld): number {
   const states = KEYS.map((key) => lastState(world, key));
-  return states.filter((state) => state !== undefined && state !== 'waiting_input' && !TERMINAL_STATES.has(state)).length;
+  return states.filter(
+    (state) => state !== undefined && state !== 'waiting_input' && state !== 'paused_limit' && !TERMINAL_STATES.has(state),
+  ).length;
 }
 
 function watchLaunches(world: RunWorld): string[] {

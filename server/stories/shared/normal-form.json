@@ -1,0 +1,48 @@
+[
+  {
+    "about": "Ids and commits are numbered apart, in the order in which they appear",
+    "values": [
+      "nightdokk/0b9c6b6e-5d0a-4a53-9f43-0d3f6b1f7a10",
+      { "b": "11111111-2222-4333-8444-555555555555", "a": "0b9c6b6e-5d0a-4a53-9f43-0d3f6b1f7a10" },
+      "commit 0123456789abcdef0123456789abcdef01234567.",
+      "2026-12-11T00:00:00Z"
+    ],
+    "normal": ["nightdokk/<id 1>", { "a": "<id 1>", "b": "<id 2>" }, "commit <commit 1>.", "<time +0s>"]
+  },
+  {
+    "about": "Fields are numbered in the order of their names",
+    "values": [{ "z": "11111111-2222-4333-8444-555555555555", "a": ["0b9c6b6e-5d0a-4a53-9f43-0d3f6b1f7a10"] }],
+    "normal": [{ "a": ["<id 1>"], "z": "<id 2>" }]
+  },
+  {
+    "about": "A time is the seconds since the story began, however it is written",
+    "values": [
+      "2026-12-11T00:00:10Z",
+      "2026-12-11T01:00:10.000+01:00",
+      "2026-12-11T00:00:10.500Z",
+      "2026-12-10T23:59:58.5Z",
+      "2026-12-31T00:00:00Z"
+    ],
+    "normal": ["<time +10s>", "<time +10s>", "<time +10.5s>", "<time -1.5s>", "<time +1728000s>"]
+  },
+  {
+    "about": "Saved JSON is compared by its content",
+    "values": [{ "payload_json": "{\"b\": 1, \"a\": \"11111111-2222-4333-8444-555555555555\"}" }, { "payload_json": null }],
+    "normal": [{ "payload_json": { "a": "<id 1>", "b": 1 } }, { "payload_json": null }]
+  },
+  {
+    "about": "The folder of the story has a name of its own",
+    "values": ["/tmp/story/home", "/tmp/other"],
+    "normal": ["<folder>/home", "/tmp/other"]
+  },
+  {
+    "about": "A longer row of hex digits is no commit, and numbers stay",
+    "values": ["0123456789abcdef0123456789abcdef012345678", 7, true, null, 0.5],
+    "normal": ["0123456789abcdef0123456789abcdef012345678", 7, true, null, 0.5]
+  },
+  {
+    "about": "Names of fields can be ids too",
+    "values": [{ "11111111-2222-4333-8444-555555555555": 1 }],
+    "normal": [{ "<id 1>": 1 }]
+  }
+]

@@ -497,7 +497,7 @@ it('a run that waits for you without a pull request is not looked at again', asy
   expect(world.statesOf([id])).toEqual(['waiting_input']);
   const asked = world.computer.asked.length;
   await world.tick();
-  expect(world.computer.asked).toHaveLength(asked);
+  expect(world.computer.asked.slice(asked)).toEqual(['facts']);
 });
 
 it('only the runs of the asked computer move on', async () => {
@@ -508,8 +508,35 @@ it('only the runs of the asked computer move on', async () => {
   world.end(there);
   await world.tick();
   expect(world.statesOf([there])).toEqual(['running']);
-  await world.queue.tick(SECOND_NODE, () => world.moves.moveAll(SECOND_NODE));
+  await world.tickOf(SECOND_NODE);
   expect(world.statesOf([there])).toEqual(['completed']);
+});
+
+it('a run that waits for you on another computer moves on only with that computer', async () => {
+  const world = new MovingWorld();
+  world.addSecondNode();
+  const there = await world.start(GATED, SECOND_NODE);
+  world.end(there, { commit: FIXED });
+  await world.tickOf(SECOND_NODE);
+  world.judge(true);
+  await world.tickOf(SECOND_NODE);
+  expect(world.statesOf([there])).toEqual(['waiting_input']);
+  world.request = { ...REQUEST, wanted: FIXED, state: 'merged' };
+  await world.tick();
+  expect(world.statesOf([there])).toEqual(['waiting_input']);
+  await world.tickOf(SECOND_NODE);
+  expect(world.statesOf([there])).toEqual(['completed']);
+});
+
+it('checks that end while github is asked count in the same look', async () => {
+  const { world, id } = await startedWorld();
+  world.end(id, { commit: FIXED });
+  await world.tick();
+  world.computer.during = (call) => {
+    if (call === 'facts') world.judge(true);
+  };
+  await world.tick();
+  expect(world.statesOf([id])).toEqual(['completed']);
 });
 
 it('the base commit is recorded when the agent made none', async () => {

@@ -55,9 +55,9 @@ export class MovingWorld extends RunWorld {
   readonly #pullRequests = {
     facts: ({ id }: OrchestratorRun, head: string | null) => {
       this.askedHeads.push([id, head]);
-      return Promise.resolve(this.request);
+      return this.computer.answer('facts', () => this.request);
     },
-    remarks: () => Promise.resolve(this.requestRemarks),
+    remarks: () => this.computer.answer('remarks', () => this.requestRemarks),
     add: (runId: string, commit: string) => void this.published.push(`${runId}/${commit}`),
     sentBack: (runId: string) => void this.sentBack.push(runId),
   };
@@ -89,7 +89,7 @@ export class MovingWorld extends RunWorld {
         checkLogs: {
           read: (runId, commit) => {
             this.askedLogs.push(`${runId}/${commit}`);
-            return Promise.resolve(this.checkLog);
+            return this.computer.answer('readLog', () => this.checkLog);
           },
         },
       }),
@@ -106,7 +106,11 @@ export class MovingWorld extends RunWorld {
 
   override tick(milliseconds = 0): Promise<void> {
     this.passed += milliseconds;
-    return this.queue.tick(ID, () => this.moves.moveAll(ID));
+    return this.tickOf(ID);
+  }
+
+  tickOf(nodeId: string): Promise<void> {
+    return this.queue.tick(nodeId, () => this.moves.moveAll(nodeId));
   }
 
   override async cancel(runId: string): Promise<void> {
