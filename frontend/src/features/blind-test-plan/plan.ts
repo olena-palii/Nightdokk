@@ -3,7 +3,7 @@ import { effortLabel } from '@/domain/effort';
 import { formatTokens } from '@/domain/format';
 import { runModels } from '@/domain/types';
 import type { AgentVariant, BlindVariantConfig } from '@/features/blind-test-data/blindTestTypes';
-import { mainVersion, managerSettings, type OrchestratorProfile } from '@/features/orchestrator-profiles/profiles';
+import { mainVersion, workSettings, type OrchestratorProfile } from '@/features/orchestrator-profiles/profiles';
 import type { StageDefinition, StageLimits, StageStepConfig } from '@/features/stage-config/stageData';
 
 type OrchestratorVariant = Extract<BlindVariantConfig, { kind: 'orchestrator' }>;
@@ -36,7 +36,6 @@ function stepKey(step: StageStepConfig): string {
 
 function activeSteps(stage: StageDefinition): StageStepConfig[] {
   const steps = mainVersion(stage).steps;
-  if (stage.id === 'orchestrator') return steps;
   return stage.enabled ? steps.filter((step) => step.enabled) : [];
 }
 
@@ -93,7 +92,7 @@ function mixedProfileChanges(orchestrators: readonly OrchestratorVariant[]): str
 
 function modelsOf(profile: OrchestratorProfile): Set<string> {
   const steps = profile.stages.flatMap(activeSteps);
-  return new Set([managerSettings(profile).model, ...steps.map((step) => step.model)]);
+  return new Set([workSettings(profile).model, ...steps.map((step) => step.model)]);
 }
 
 function foreignModels(variants: readonly BlindVariantConfig[], orchestrators: readonly OrchestratorVariant[]): string[] {

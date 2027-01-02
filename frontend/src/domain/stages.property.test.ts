@@ -4,12 +4,12 @@ import { createRun } from '@/mocks/createRun';
 import { pipelineTrack } from './stages';
 
 const ORDER = ['work', 'checks', 'agent_review', 'review'];
-const AT = { reproduce: 0, implement: 0, refactor: 0, verify: 1, ci: 1, review: 2 } as const;
+const AT = { work: 0, verify: 1, ci: 1, review: 2 } as const;
 
-const step = fc.constantFrom('reproduce', 'implement', 'refactor', 'verify', 'ci', 'review');
+const step = fc.constantFrom('work', 'verify', 'ci', 'review');
 const loop = fc.record({
   from: fc.constantFrom('verify', 'ci', 'review'),
-  to: fc.constant('implement' as const),
+  to: fc.constant('work' as const),
   reason: fc.string(),
   atMin: fc.nat(),
 });

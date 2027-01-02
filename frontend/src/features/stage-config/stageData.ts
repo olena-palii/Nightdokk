@@ -3,7 +3,7 @@ import type { ProjectArea } from '@/domain/projectAreas';
 import type { EffortLevel } from '@/domain/effort';
 import type { runModels, StageId } from '@/domain/types';
 
-export type StageConfigId = 'orchestrator' | StageId;
+export type StageConfigId = StageId;
 export type StageModelId = keyof typeof runModels;
 
 export interface StageLimits {
@@ -36,7 +36,7 @@ export interface StageVersionEntry {
 export interface StageDefinition {
   id: StageConfigId;
   name: string;
-  kind: 'orchestrator' | 'work' | 'stage';
+  kind: 'work' | 'stage';
   summary: string;
   enabled: boolean;
   main: number;
@@ -44,7 +44,7 @@ export interface StageDefinition {
 }
 
 export function hasOneAgent(kind: StageDefinition['kind']): boolean {
-  return kind === 'orchestrator' || kind === 'work';
+  return kind === 'work';
 }
 
 export function formatStageLimits(limits?: StageLimits): string | null {

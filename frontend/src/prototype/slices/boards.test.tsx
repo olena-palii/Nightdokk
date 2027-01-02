@@ -49,20 +49,20 @@ it('approves no plan while the agent still thinks or waits for an answer', () =>
   expect(runOfTask(store(), 'tsk-25')?.planning?.state).toBe('question');
 });
 
-it('queues a planned run without the skipped stage once you approve its plan', () => {
+it('queues a planned run once you approve its plan', () => {
   const store = renderStore();
   const started = runOfTask(store(), 'tsk-25');
   if (!started) throw new Error('The task has no run');
   expect(started.status).toEqual({ state: 'waiting_input', reason: 'question' });
-  expect(started.stage).toBe('reproduce');
+  expect(started.stage).toBe('work');
   act(() => store().replyToRun(started.id, 'B) Feature'));
   act(() => store().replyToRun(started.id, 'A) Automated tests only'));
   act(() => store().approvePlan(started.id));
   const approved = runOfTask(store(), 'tsk-25');
   expect(approved?.planning).toBeUndefined();
   expect(approved?.status.state).toBe('queued');
-  expect(approved?.stage).toBe('implement');
-  expect(approved?.skippedStages).toEqual(['reproduce']);
+  expect(approved?.stage).toBe('work');
+  expect(approved?.skippedStages).toEqual([]);
 });
 
 it('reports every step of the plan and keeps its questions and your replies in the history of the run', () => {

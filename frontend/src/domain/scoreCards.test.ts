@@ -21,7 +21,7 @@ function run(group: string, overrides: Partial<Run> = {}): Run {
   });
 }
 const groupOf = (item: Run) => item.id.split('-')[0] ?? '';
-const backFromChecks = { loops: [{ from: 'verify' as const, to: 'implement' as const, reason: 'Lint: unused import', atMin: 3 }] };
+const backFromChecks = { loops: [{ from: 'verify' as const, to: 'work' as const, reason: 'Lint: unused import', atMin: 3 }] };
 const three = (group: string, overrides: Partial<Run> = {}) => [run(group, overrides), run(group, overrides), run(group, overrides)];
 const scored = (cards: readonly ScoreCard<string>[]) =>
   cards.flatMap((card) => (card.kind === 'scored' ? [[card.group, card.rank, card.score]] : []));

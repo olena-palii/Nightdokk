@@ -25,7 +25,7 @@ for (const { width, height } of [tabletLandscape, laptop]) {
     }
     await page.getByRole('tab', { name: /Chat/ }).click();
     await expect(page.getByLabel('Current agent')).toHaveText(/37% context/);
-    await expect(page.getByLabel('Current agent')).not.toContainText('Refactor');
+    await expect(page.getByLabel('Current agent')).not.toContainText('Work ·');
   });
 }
 
@@ -358,7 +358,7 @@ test('Agents and Sessions both name the Status column and open the chat of the c
     .first()
     .click();
   await page.getByRole('tab', { name: /Chat/ }).click();
-  await expect(page.locator('[aria-label="Current agent"]:visible')).toContainText('Implement');
+  await expect(page.locator('[aria-label="Current agent"]:visible')).toContainText('Work ·');
 
   await page.goto('/prototype.html#/sessions/active');
   await expect(page.getByRole('columnheader', { name: 'Status' })).toHaveCount(1);
@@ -367,7 +367,7 @@ test('Agents and Sessions both name the Status column and open the chat of the c
     .first()
     .click();
   await page.getByRole('tab', { name: /Chat/ }).click();
-  await expect(page.locator('[aria-label="Current agent"]:visible')).not.toContainText('Implement');
+  await expect(page.locator('[aria-label="Current agent"]:visible')).not.toContainText('Work ·');
 });
 
 test('handles high-cardinality stress fixtures cleanly in Gallery', async ({ page }) => {

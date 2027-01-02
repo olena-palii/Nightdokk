@@ -27,7 +27,7 @@ export type RunStatus =
   | { state: 'paused_limit'; resumeAt: string }
   | { state: Exclude<ListedState, 'paused_limit' | 'waiting_input'> };
 
-export const stageIds = ['reproduce', 'implement', 'refactor', 'verify', 'ci', 'review'] as const;
+export const stageIds = ['work', 'verify', 'ci', 'review'] as const;
 export type StageId = (typeof stageIds)[number];
 
 export type PullRequestCondition = 'ci' | 'conflict' | 'comments';

@@ -20,7 +20,7 @@ function run(group: string, overrides: Partial<Run> = {}): Run {
     steps: [
       {
         id: 's1',
-        stage: 'implement',
+        stage: 'work',
         label: 'Paint',
         model: 'claude-sonnet',
         modelVersion: null,
@@ -41,7 +41,7 @@ const groupOf = (item: Run) => item.id.split('-')[0] ?? '';
 const share = (item: GroupShares | undefined, axis: ComparisonAxisId) => item?.shares.find((entry) => entry.axis === axis);
 const sentBack = (from: 'verify' | 'review', byOwner?: true) => ({
   from,
-  to: 'implement' as const,
+  to: 'work' as const,
   reason: 'Try again',
   atMin: 5,
   ...(byOwner ? { byOwner } : {}),

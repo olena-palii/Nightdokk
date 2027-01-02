@@ -43,7 +43,7 @@ function stageChanged(pair: { before: StageDefinition; stage: StageDefinition },
   if (before.enabled !== stage.enabled) changes.push(`${stage.name}: turned ${stage.enabled ? 'on' : 'off'}`);
   if (before.main !== stage.main) changes.push(`${stage.name}: v${String(before.main)} → v${String(stage.main)}`);
   if (formatStageLimits(from.limits) !== formatStageLimits(to.limits)) {
-    const what = stage.kind === 'orchestrator' ? 'Run limits:' : `${stage.name}: limits`;
+    const what = stage.kind === 'work' ? 'Run limits:' : `${stage.name}: limits`;
     changes.push(`${what} ${formatStageLimits(from.limits) ?? 'none'} → ${formatStageLimits(to.limits) ?? 'none'}`);
   }
   if (from.instructions !== to.instructions) changes.push(`${stage.name}: instructions rewritten`);
