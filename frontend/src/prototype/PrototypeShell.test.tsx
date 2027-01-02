@@ -258,7 +258,7 @@ describe('PrototypeApp', () => {
     render(<PrototypeApp />);
     fireEvent.click(screen.getByRole('tab', { name: 'Report' }));
     const report = screen.getByRole('article', { name: 'Agent report' });
-    expect(report).toHaveTextContent('Acceptance criteria');
+    expect(report).toHaveTextContent('Done when');
     fireEvent.click(screen.getByRole('button', { name: 'Full view' }));
     expect(window.location.hash).toBe(`#/run/${id}/report`);
     expect(screen.getByRole('article', { name: 'Agent report' }).textContent).toBe(report.textContent);

@@ -13,9 +13,9 @@ const tokens = (choice: Partial<CohortFilter>) => {
 
 it('counts each step for the model that did it, also when the fallback took over', () => {
   expect(tokens({})).toEqual([274_000]);
-  expect(tokens({ model: 'claude-sonnet' })).toEqual([210_000]);
-  expect(tokens({ model: 'gpt-sol' })).toEqual([64_000]);
-  expect(tokens({ provider: 'codex', effort: 'high' })).toEqual([64_000]);
+  expect(tokens({ model: 'claude-sonnet' })).toEqual([64_000]);
+  expect(tokens({ model: 'gpt-sol' })).toEqual([210_000]);
+  expect(tokens({ provider: 'codex', effort: 'medium' })).toEqual([210_000]);
   expect(tokens({ model: 'claude-opus' })).toEqual([]);
 });
 

@@ -18,7 +18,7 @@ describe('another program uses the memory', () => {
 
   it('says so on Home at its address, where no run works and the first in the queue waits for memory', () => {
     open('/?memory=taken#/home');
-    expect(screen.getByRole('note')).toHaveTextContent(NOTE);
+    expect(screen.getByText(NOTE)).toBeVisible();
     go('#/runs/orchestrators');
     expect(screen.getByText('Waits for memory: 1.2 GB free, 2 GB needed')).toBeTruthy();
     expect(screen.queryByText(/Merging main/)).toBeNull();

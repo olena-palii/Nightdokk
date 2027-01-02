@@ -118,7 +118,6 @@ export const backTransitions: Transition[] = [
   { from: 'manager/statement-import/plan', leave: link('GC-6'), to: 'boards', back: 'Manager' },
   {
     from: 'managers/statement-import/proof',
-    open: (page) => page.locator('pre[data-highlighted="true"]').first().waitFor(),
     leave: link(/^run-\d+$/),
     to: 'run',
     back: 'Managers',

@@ -1,10 +1,11 @@
 import { useCallback, useMemo, useState } from 'react';
-import { acceptProof, addIdea, approveDesign, moveDesign, writeDesign, type Design, type DesignBook, type NewIdea } from '@/domain/designs';
+import { addIdea, approveDesign, moveDesign, writeDesign, type Design, type DesignBook, type NewIdea } from '@/domain/designs';
 import { answerDesign, draftDesignAnswer, leadApproval } from '@/domain/designQuestions';
 import type { DesignApprover } from '@/domain/leadSetup';
 import { storyRefusal, withStartedWork } from '@/domain/designStories';
 import { updateById } from '@/domain/lists';
 import { NOW, TODAY } from '@/domain/today';
+import type { Run } from '@/domain/types';
 import { INITIAL_DESIGNS, LAST_DESIGN_NUMBER } from '@/mocks/designs';
 import type { BoardsStore } from '@/store/boards';
 import type { DesignsStore } from '@/store/designs';
@@ -22,7 +23,7 @@ function approvedByLeads(book: DesignBook, ruleOf: ApprovalRule): DesignBook {
   return designs.some((design, index) => design !== book.designs[index]) ? { ...book, designs } : book;
 }
 
-export function useMockDesigns({ boards, tickets }: Pick<BoardsStore, 'boards' | 'tickets'>, ruleOf: ApprovalRule) {
+export function useMockDesigns({ boards, tickets }: Pick<BoardsStore, 'boards' | 'tickets'>, ruleOf: ApprovalRule, runs: readonly Run[]) {
   const [book, setBook] = useState(() => approvedByLeads(INITIAL_BOOK, ruleOf));
   const [seenTickets, setSeenTickets] = useState(tickets);
   if (tickets !== seenTickets) {
@@ -71,10 +72,9 @@ export function useMockDesigns({ boards, tickets }: Pick<BoardsStore, 'boards' |
           ...previous,
           designs: previous.designs.map((design) => (design.storyId === storyId ? { ...design, storyId: null } : design)),
         })),
-      acceptProof: (id, proofId) => change(id, (design) => acceptProof(design, proofId)),
-      moveTo: (id, status, text = '') => change(id, (design) => moveDesign(design, status, text, AT)),
+      moveTo: (id, status, text = '') => change(id, (design) => moveDesign(design, status, text, { at: AT, runs })),
     }),
-    [change, ruleOf],
+    [change, ruleOf, runs],
   );
 
   const store = useMemo<DesignsStore>(

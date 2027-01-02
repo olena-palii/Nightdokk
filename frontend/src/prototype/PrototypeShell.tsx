@@ -122,7 +122,7 @@ function PrototypeShell() {
             />
 
             <div className="limits">
-              <AiLimitsBar limits={limits} />
+              <AiLimitsBar limits={limits} accountsHref={formatRoute({ page: 'settings', section: 'accounts' })} />
             </div>
           </>
         }

@@ -42,6 +42,7 @@ export interface BadgeProps {
   tone?: StatusTone;
   icon?: LucideIcon;
   strong?: boolean;
+  outlined?: boolean;
   children: ReactNode;
   className?: string;
 }
@@ -56,14 +57,14 @@ const BADGE_ICONS: Record<StatusTone, string> = {
   quiet: 'text-text-muted',
 };
 
-export function Badge({ tone = 'quiet', icon: Icon, strong = false, children, className }: BadgeProps) {
+export function Badge({ tone = 'quiet', icon: Icon, strong = false, outlined = false, children, className }: BadgeProps) {
   return (
     <span
       data-tone={tone}
       className={cx(
         'inline-flex items-center gap-1.5 px-badge-x py-badge-y text-fine leading-4 whitespace-nowrap',
         strong ? 'font-bold' : 'font-medium',
-        badgeLook(tone),
+        outlined ? 'border rounded-badge border-border-strong text-text' : badgeLook(tone),
         className,
       )}>
       {Icon && <Icon size={12} strokeWidth={2.5} aria-hidden className={cx('shrink-0', BADGE_ICONS[tone])} />}

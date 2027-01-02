@@ -1,3 +1,4 @@
+import { pictured, placed, tabled, tested, unproven } from './donePoints';
 import { seedReport } from "./runReports";
 import type { Run } from "@/domain/types";
 import { planArtifact } from "@/domain/planning";
@@ -99,18 +100,11 @@ export const ORCHESTRATOR_RUNS: Run[] = [
     review: {
       summary: "Identified the exact source of the $0.01 multi-currency rounding discrepancy and prepared three candidate strategies for sign-off.",
       criteria: [
-        { text: "Reproduce delta deterministically in unit tests", met: true, evidence: "tests/export/currency.test.ts" },
-        { text: "Confirm rounding strategy (A, B, or C) with product owner", met: false, evidence: "Waiting on user answer" },
+        tested('Reproduce delta deterministically in unit tests', 'A test shows the one cent between the two roundings.', 'shows the one cent between row and total rounding', { log: true }),
+        unproven('Confirm rounding strategy (A, B, or C) with product owner', 'Only you can choose it. Answer the question of the run.'),
       ],
       blocks: [
         { kind: "criteria" },
-        {
-          kind: "comparison",
-          screens: [
-            { id: "scr-6", title: "Statement Export Diff", caption: "Line-item rounding vs. subtotal rounding comparison", kind: "table", change: "changed" },
-            { id: "scr-7", title: "Reconciliation Delta Chart", caption: "Per-account cent discrepancy distribution", kind: "chart", change: "changed" },
-          ],
-        },
       ],
     },
   },
@@ -178,8 +172,8 @@ export const ORCHESTRATOR_RUNS: Run[] = [
     review: {
       summary: "Measured worktree clone disk footprint and outlined three retention policies for startup reconciliation.",
       criteria: [
-        { text: "Preserve /artifacts/<session_id> logs on cleanup", met: true, evidence: "reconcile.py#L44" },
-        { text: "Approve retention policy A, B, or C", met: false, evidence: "Waiting on user answer" },
+        tested('Preserve /artifacts/<session_id> logs on cleanup', 'Cleanup leaves the logs of every session.', 'keeps the logs of a session on cleanup'),
+        unproven('Approve retention policy A, B, or C', 'Only you can choose it. Answer the question of the run.'),
       ],
       blocks: [{ kind: "criteria" }],
     },
@@ -313,19 +307,12 @@ export const ORCHESTRATOR_RUNS: Run[] = [
     review: {
       summary: "Extracted palette and typography into single-source CSS files, built shared UI primitives, and wired feature flags for every module.",
       criteria: [
-        { text: "All colors defined in one light/dark palette file", met: true, evidence: "frontend/src/styles/palette.css" },
-        { text: "Standalone component gallery renders all elements", met: true, evidence: "frontend/gallery.html" },
-        { text: "All feature modules gated by feature flags", met: false, evidence: "Waiting on full-page review flag" },
+        placed('All colors defined in one light/dark palette file', 'Both looks read their colors from one file.', { file: 'frontend/src/styles/palette.css', text: '--color-accent: light-dark(#2b4fc2, #9db0ff);' }),
+        tested('Standalone component gallery renders all elements', 'The gallery opens on its own and shows every shared component.', 'renders every component in the gallery'),
+        unproven('All feature modules gated by feature flags', 'The flag of the full-page review is not there yet.'),
       ],
       blocks: [
         { kind: "criteria" },
-        {
-          kind: "comparison",
-          screens: [
-            { id: "scr-1", title: "Settings & Feature Flags", caption: "Switch toggles in light and dark modes", kind: "table", change: "changed" },
-            { id: "scr-2", title: "Confirm Action Dialog", caption: "Modal dialog with centralized overlay token", kind: "dialog", change: "new" },
-          ],
-        },
       ],
     },
   },
@@ -432,8 +419,10 @@ export const ORCHESTRATOR_RUNS: Run[] = [
     review: {
       summary: "Added strict currency-consistency validation to the CSV statement importer. Mixed-currency batches now fail fast with the offending row number.",
       criteria: [
-        { text: "Reject mixed-currency rows before DB write", met: true, evidence: "14/14 parser tests pass" },
-        { text: "Include row index in validation error", met: true, evidence: "validate.test.ts#L42" },
+        tested('A row with two currencies is rejected with its row number', 'The import stops before anything is written and names the row.', 'rejects a row with two currencies with its row number', { design: 'design-28', log: true }),
+        pictured('The error dialog names the row', 'The dialog now says which row is wrong.', 'dialog'),
+        tabled('Currency rows are checked for each kind of file', 'Each file with a wrong row stopped at that row.', { columns: ['File', 'Rows', 'Stopped at'], rows: [['One currency', '1,000', 'None'], ['Two currencies', '1,000', 'Row 17'], ['Empty currency', '200', 'Row 3']] }),
+        placed('The help of the import names the rule', 'The help says what happens to a row with another currency.', { file: 'docs/import.md', was: 'Rows are imported in any currency.', text: 'A statement has one currency. A row with another one is rejected with its row number.' }),
       ],
       blocks: [
         { kind: "criteria" },
@@ -454,13 +443,6 @@ export const ORCHESTRATOR_RUNS: Run[] = [
               item: "Streaming benchmark for files larger than 50 MB",
               reason: "CI container has a 25 MB fixture cap; verified up to 10,000 rows locally.",
             },
-          ],
-        },
-        {
-          kind: "comparison",
-          screens: [
-            { id: "scr-3", title: "Validation Error Dialog", caption: "Before vs. after error banner with row reference", kind: "dialog", change: "new" },
-            { id: "scr-4", title: "Import Summary Chart", caption: "Updated category breakdown bars", kind: "chart", change: "changed" },
           ],
         },
         {

@@ -1,3 +1,4 @@
+import { tested, unproven } from './donePoints';
 import { seedReport } from "./runReports";
 import type { Run } from "@/domain/types";
 import { planArtifact } from "@/domain/planning";
@@ -67,7 +68,7 @@ export const JOB_RUNS: Run[] = [
     review: {
       summary: "Verifying SQLite Online Backup API (VACUUM INTO) under 50 concurrent writer threads.",
       criteria: [
-        { text: "Zero SQLITE_BUSY failures across 50 iterations", met: true, evidence: "test_backup.py" },
+        tested('Zero SQLITE_BUSY failures across 50 iterations', '50 backups during writes all succeed.', 'backs up while 50 writers write', { log: true }),
       ],
       blocks: [{ kind: "criteria" }],
     },
@@ -80,13 +81,13 @@ export const JOB_RUNS: Run[] = [
     title: "Tune notification chime envelope to prevent clipping",
     workflow: null,
     model: "gpt-sol", modelVersion: "6.2", effort: "medium",
-    status: { state: "paused_limit", resumeAt: "03:18" },
+    status: { state: "paused_limit", resumeAt: "19:40" },
     stage: "work",
     skippedStages: [],
-    now: "Paused on Codex 5h quota limit; auto-resumes at 03:18",
+    now: "Paused on Codex 5h quota limit; auto-resumes at 19:40",
     question: null,
     events: [
-      { atMin: 76, kind: "limit", label: "Codex 5h limit reached, resumes 03:18" },
+      { atMin: 76, kind: "limit", label: "Codex 5h limit reached, resumes 19:40" },
     ],
     maxRounds: 7,
     budget: { unit: "tokens", max: 120_000 },
@@ -128,23 +129,17 @@ export const JOB_RUNS: Run[] = [
       { id: "s1", label: "Adjust WebAudio gain ramp", model: "gpt-sol", modelVersion: "6.2", effort: "medium", agent: "coder", state: "waiting", attempts: 3, minutes: 78, tokens: 95_000, costUsd: null },
     ],
     stream: [
-      { stage: "work", minutesAgo: 12, at: "02:26:33", kind: "warn", text: "Rate limit reached for Codex 5h window. Scheduled resume at 03:18." },
+      { stage: "work", minutesAgo: 12, at: "19:04:33", kind: "warn", text: "Rate limit reached for Codex 5h window. Scheduled resume at 19:40." },
     ],
     findings: [],
     files: [{ path: "src/audio/chime.ts", added: 14, removed: 6, uncommitted: true }],
     review: {
       summary: "Adjusted WebAudio gain ramp to eliminate click artifacts on short notification chimes.",
       criteria: [
-        { text: "Peak amplitude stays below -1 dBFS", met: false, evidence: "Paused on Codex 5h quota" },
+        unproven('A chime never clips', 'The run paused on the Codex quota before it measured the chimes.', 'design-37'),
       ],
       blocks: [
         { kind: "criteria" },
-        {
-          kind: "comparison",
-          screens: [
-            { id: "scr-5", title: "Waveform Envelope", caption: "Attack/release ramp comparison", kind: "chart", change: "changed" },
-          ],
-        },
       ],
     },
   },

@@ -77,7 +77,7 @@ export const pageStates: PageState[] = [
   { name: 'Design, the lines of a task', route: 'designs/design-28/1/12%2C44' },
   { name: 'Design, unknown', route: 'designs/design-999' },
   { name: 'Design with many details', route: 'designs/design-28' },
-  { name: 'Design, every proof open', route: 'designs/design-28', open: press(/^Done:\s*A file with 10,000 rows/) },
+  { name: 'Run, pictures of a proof', route: 'run/run-103/report', open: press('Computer and phone'), modal: true },
   { name: 'Design, changes since the approval', route: 'designs/design-28', open: press('Show changes') },
   { name: 'Idea', route: 'designs/design-43' },
   { name: 'Idea, discussion with a manager', route: 'designs/design-43', open: press('Start discussion') },
@@ -91,8 +91,8 @@ export const pageStates: PageState[] = [
   { name: 'Story with a design', route: 'boards/brd-1', open: press('Full-Page Review & Screenshot Diff') },
   { name: 'Story in full view, with a design', route: 'task/st-4' },
   { name: 'Story without a design', route: 'boards/brd-1', open: press('Modular Feature Architecture') },
-  { name: 'Design, proofs to accept', route: 'designs/design-31' },
-  { name: 'Design, not implemented yet', route: 'designs/design-31', open: press('Mark as implemented') },
+  { name: 'Design, accepted proofs', route: 'designs/design-31' },
+  { name: 'Design, not implemented yet', route: 'designs/design-28', open: press('Mark as implemented') },
   { name: 'Design, cancelling', route: 'designs/design-31', open: press('Cancel design'), modal: true },
   { name: 'Design, implemented', route: 'designs/design-12' },
   { name: 'Design, plan', route: 'designs/design-28', open: tab('Plan') },
@@ -116,6 +116,33 @@ export const pageStates: PageState[] = [
     },
   },
   { name: 'Workspace map', route: 'projects', open: press('Workspace map'), closesOnEscape: '.port-map' },
+  { name: 'Accounts', route: 'settings/accounts' },
+  { name: 'Accounts, signing in with a code', route: 'settings/accounts', open: press('Sign in') },
+  {
+    name: 'Accounts, a wrong code',
+    route: 'settings/accounts',
+    open: async (page) => {
+      await press('Sign in')(page);
+      await page.getByRole('textbox', { name: 'Code or address' }).fill('old');
+      await press('Continue')(page);
+    },
+  },
+  {
+    name: 'Accounts, signing in to Codex',
+    route: 'settings/accounts',
+    open: async (page) => {
+      await page.goto('/prototype.html?accounts=signed-out#/settings/accounts');
+      await page.getByRole('listitem', { name: 'Codex' }).getByRole('button', { name: 'Sign in' }).click();
+    },
+  },
+  { name: 'Accounts, asked before signing out', route: 'settings/accounts', open: press('Sign out'), modal: true },
+  {
+    name: 'Accounts, one company on',
+    route: 'settings/accounts',
+    open: async (page) => {
+      for (const name of ['Use Codex', 'Use Antigravity']) await page.getByRole('switch', { name }).click();
+    },
+  },
   { name: 'Provider limits', route: 'projects', open: press('Show provider limits'), closesOnEscape: '[data-popover]' },
   { name: 'Runs, requests', route: 'runs/requests' },
   { name: 'Runs, ready for review', route: 'runs/ready' },
@@ -178,7 +205,7 @@ export const pageStates: PageState[] = [
   { name: 'Run with a working fallback', route: 'run/run-126/overview' },
   { name: 'Run with a working fallback, effort', route: 'run/run-126/effort' },
   { name: 'Run waiting for the first model', route: 'run/run-127/overview' },
-  { name: 'Run waiting for the limit that is full first', route: 'run/run-128/chat' },
+  { name: 'Run waiting where no other AI can take over', route: 'run/run-128/chat' },
   { name: 'Finished run with a fallback review', route: 'run/run-080/report' },
   { name: 'Agents & Skills', route: 'library' },
   { name: 'Skill', route: 'library/design-review' },

@@ -121,7 +121,7 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 | mvp | 2 | `issue-triage`, `orchestrator-profiles`, `limit-settings`, `review-comments` | **runner:** `issue-triage`, `orchestrator-profiles`, `limit-settings`, `review-comments`<br>**shell:** `orchestrator-profiles`, `limit-settings` |
 | mvp | 3 | `run-report`, `pr-problems` | – |
 | mvp | 4 | `merge-run`, `request-changes` | **report-ui:** `merge-run`, `request-changes` |
-| next | 1 | `boards`, `run-activity`, `agent-artifacts`, `saved-endings`, `projects-page`, `run-diff`, `stage-proof`, `library`, `speech-to-text`, `requests-list`, `load-test`, `runs-at-once`, `version-rollback`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `codex-signals`, `antigravity-signals`, `usage-page`, `model-fallback`, `provider-sign-in`, `project-limits`, `processor-shares`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue` | **runs-ui:** `run-activity`, `stage-proof`, `stage-columns`<br>**sessions:** `run-activity`, `agent-artifacts`, `saved-endings`, `load-test`, `run-retry`, `session-caches`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `model-fallback`, `provider-sign-in`, `context-size`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types`<br>**runner:** `runs-at-once`, `model-fallback`, `project-limits`<br>**shell:** `runs-at-once`, `version-rollback`, `project-filter`, `usage-page`, `model-fallback`, `provider-sign-in`, `project-limits`<br>**sandbox:** `login-broker`, `processor-shares` |
+| next | 1 | `boards`, `run-activity`, `saved-endings`, `agent-artifacts`, `projects-page`, `library`, `run-diff`, `stage-proof`, `speech-to-text`, `requests-list`, `load-test`, `runs-at-once`, `version-rollback`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `codex-signals`, `antigravity-signals`, `usage-page`, `model-fallback`, `provider-sign-in`, `project-limits`, `processor-shares`, `report-pictures`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue` | **runs-ui:** `run-activity`, `stage-proof`, `stage-columns`<br>**sessions:** `run-activity`, `saved-endings`, `agent-artifacts`, `load-test`, `run-retry`, `session-caches`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `model-fallback`, `provider-sign-in`, `context-size`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types`<br>**runner:** `runs-at-once`, `model-fallback`, `project-limits`, `report-pictures`<br>**shell:** `runs-at-once`, `version-rollback`, `project-filter`, `usage-page`, `model-fallback`, `provider-sign-in`, `project-limits`<br>**sandbox:** `login-broker`, `processor-shares` |
 | next | 2 | `task-run-link`, `small-tasks`, `saved-starts`, `run-files`, `library-versions`, `project-history`, `task-dependencies`, `item-keys`, `task-priority`, `task-details`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `memory-wait`, `many-boards`, `issue-task-link`, `migration-rollback` | **boards-ui:** `task-run-link`, `small-tasks`, `task-dependencies`, `item-keys`, `task-priority`, `task-details`, `many-boards`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
 | next | 3 | `delegate-task`, `report-page`, `run-message`, `change-rollback`, `run-pause`, `ticket-parts`, `board-timeline`, `roadmap-import`, `board-badges`, `issue-keys`, `agent-evals` | **boards-ui:** `delegate-task`, `ticket-parts`, `board-timeline`, `board-badges`<br>**sessions:** `run-message`, `run-pause` |
 | next | 4 | `task-planning`, `chat-inputs`, `ready-list`, `run-takeover`, `multi-answer`, `rollback-statistics` | – |
@@ -130,7 +130,7 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 | next | 7 | `wake-by-run`, `home-page` | – |
 | next | 8 | `lead-setup`, `wake-by-ticket`, `wake-by-manager`, `wake-by-board`, `wake-by-time`, `wake-after-limit` | **sessions:** `wake-by-ticket`, `wake-by-manager`, `wake-by-board`, `wake-by-time`, `wake-after-limit` |
 | next | 9 | `design-approval`, `lead-rollback` | – |
-| later | 1 | `experiments`, `vault-design`, `coordinator`, `skill-usage`, `pr-labels`, `signed-changes`, `node-protocol`, `storage-usage`, `remote-access`, `dictation-settings`, `change-size`, `report-comparison`, `report-choices`, `report-charts`, `read-gateway`, `request-page`, `sounds`, `friction-issues`, `library-editing`, `pr-insights` | **lab-ui:** `experiments`, `friction-issues`<br>**sessions:** `coordinator`, `read-gateway`<br>**shell:** `storage-usage`, `dictation-settings`, `sounds`<br>**report-ui:** `report-comparison`, `report-choices`, `report-charts`, `request-page` |
+| later | 1 | `experiments`, `vault-design`, `coordinator`, `skill-usage`, `pr-labels`, `signed-changes`, `node-protocol`, `storage-usage`, `remote-access`, `dictation-settings`, `change-size`, `report-choices`, `report-charts`, `read-gateway`, `request-page`, `sounds`, `friction-issues`, `library-editing`, `pr-insights` | **lab-ui:** `experiments`, `friction-issues`<br>**sessions:** `coordinator`, `read-gateway`<br>**shell:** `storage-usage`, `dictation-settings`, `sounds`<br>**report-ui:** `report-choices`, `report-charts`, `request-page` |
 | later | 2 | `vault-notes`, `experiment-reports`, `prevention`, `library-stats`, `label-stats`, `workflow-choice`, `run-decisions`, `parallel-work-agents`, `skill-expectations`, `automatic-updates` | **lab-ui:** `experiment-reports`, `prevention`<br>**library-ui:** `library-stats`, `skill-expectations`<br>**runner:** `workflow-choice`, `parallel-work-agents`<br>**runs-ui:** `run-decisions`, `skill-expectations` |
 | later | 3 | `prevention-reports`, `issue-discovery`, `project-docs`, `note-editing`, `note-runs`, `manager-experiments`, `manager-knowledge` | **lab-ui:** `prevention-reports`, `manager-experiments` |
 | later | 4 | `manager-prevention` | – |
@@ -422,7 +422,7 @@ Each stop reason can be triggered in a test and continued from the app.
 | `usage-page` | A page with the usage limits of every provider: how much is left of the 5-hour and the weekly window and when each resets, like the page [Usage](https://github.com/pingdotgg/t3code/blob/113670341c588ceac3cc2f752c3836284e3781af/docs/user/usage.md) in T3 Code | next | – | `shell` |
 | `turn-recovery` | A failed turn is retried, continued, or asks you, depending on why it failed, and a usage limit resumes reliably | mvp | – | `sessions`, `providers` |
 | `model-fallback` | Each run agent and review agent of a profile can have a fallback: a model of another company with its own effort. When the first model has no limit left and resets later than the minutes in Settings (30 by default), or at an unknown time, the fallback takes over. The run says what it waits for or that a fallback works, and each step records the model that did it ([design](./designs/fallback-model.md)). For Antigravity it also needs `antigravity-signals` | next | `orchestrator-profiles`, `turn-recovery`, `limit-settings` | `runner`, `providers`, `shell` |
-| `provider-sign-in` | Settings show whether each provider and account is signed in, and lead you through signing in again after a sign-in stop | next | – | `providers`, `shell` |
+| `provider-sign-in` | The tab **Accounts** in Settings shows each AI company with its state and plan, leads you through signing in and out without a terminal, and switches a company off ([design](./designs/accounts.md)). The prototype shows it | next | – | `providers`, `shell` |
 | `run-pause` | Pause a run and continue from its last finished turn. One button stops every run at its next safe point, and another resumes them all | next | `saved-starts` | `sessions` |
 | `run-budget` | A dollar limit for providers that report a price, a token limit for the others, and a time limit per run | mvp | – | `sessions` |
 | `limit-settings` | Settings set what a new run starts with, as the prototype's Settings page does: rounds per run, budget per run in dollars for providers that report a price, tokens per run for those that report only tokens, and a time limit. A run that reaches one stops and asks you: one more round, a budget one step higher, more time, or stop | mvp | `round-limit`, `run-budget` | `runner`, `shell` |
@@ -471,12 +471,12 @@ The control plane talks to GitHub, never the container. Approving merges the pul
 
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
-| `run-report` | The run agent writes the run's report in the form that suits the task, with pictures or structured text: what was done, the proof, what differs from the plan, and last Found but not fixed, which Nightdokk writes itself: the issues left unfixed, each with its reason | mvp | `issue-triage` | `report-ui` |
-| `report-page` | A full page with the run agent's report, criteria, proof, issues, effort, diff, and files | next | `run-report`, `run-files`, `run-diff`, `stage-proof` | `report-ui` |
+| `run-report` | The run agent writes the run's report in the form that suits the task, with pictures or structured text: what was done, each point of Done when with its proof or why it is not proven, what differs from the plan, and last Found but not fixed, which Nightdokk writes itself: the issues left unfixed, each with its reason ([design](./designs/report-proof.md)) | mvp | `issue-triage` | `report-ui` |
+| `report-page` | A full page with the run agent's report and its proofs, issues, effort, diff, and files | next | `run-report`, `run-files`, `run-diff`, `stage-proof` | `report-ui` |
 | `merge-run` | Approve & merge stands on the page of a run. What is left: it moves into the report, where you see what you approve | mvp | `run-report` | `report-ui` |
 | `request-changes` | Your feedback on the report starts a new round, in which the run agent continues its own session and gets your feedback. The run agent asks you what is unclear, decides what to do, and logs issues that say why the run did not get it right the first time | mvp | `run-report` | `report-ui`, `runner` |
 | `pr-problems` | Failed checks, conflicts and comments already send a run back to Work. What is left: each comment becomes an issue that the run agent decides, and its decision is the answer. If you reopen a thread of Agent review or write in it, its issue goes back to Work. Comments of review bots that the project names start work too | mvp | `review-comments` | `runner` |
-| `report-comparison` | Before and after screenshots in the report | later | `report-page` | `report-ui` |
+| `report-pictures` | A script of each project starts its program with made-up data and takes a picture of a page, without the change and with it, for the proofs in the report ([design](./designs/report-proof.md#who-takes-them)) | next | `run-report` | `report-ui`, `runner` |
 | `report-choices` | Choose between visual proposals in the report | later | `report-page` | `report-ui` |
 | `report-charts` | Measured results before and after a change | later | `report-page` | `report-ui` |
 | `read-gateway` | An agent reads GitHub and CI through typed tools of Nightdokk, without a token, and what they return is marked as data, never as instructions | later | – | `sessions` |
@@ -494,7 +494,7 @@ flowchart LR
   merge-run["merge-run"]
   request-changes["request-changes"]
   pr-problems["pr-problems"]
-  report-comparison["report-comparison"]
+  report-pictures["report-pictures"]
   report-choices["report-choices"]
   report-charts["report-charts"]
   read-gateway["read-gateway"]
@@ -506,11 +506,11 @@ flowchart LR
   run-report --> merge-run
   run-report --> request-changes
   review-comments --> pr-problems
-  report-page --> report-comparison
+  run-report --> report-pictures
   report-page --> report-choices
   report-page --> report-charts
   class run-report,merge-run,request-changes,pr-problems mvp
-  class report-comparison,report-choices,report-charts,read-gateway later
+  class report-choices,report-charts,read-gateway later
   classDef outside stroke-dasharray: 4 4
   classDef mvp stroke-width:3px
   classDef later color:#888
@@ -997,6 +997,7 @@ Only the features that come up first. Add the others when their turn comes.
 | `review-status` | The status belongs to one commit, so a new commit starts yellow. Nightdokk sets it from its own records and never reads it: a green status set by someone else opens nothing. Checks do not wait for it. The GitHub token check before a push includes the permission to write statuses |
 | `step-stats` | Every number comes from Nightdokk's database, never from the text of comments. Whether an issue was fixed and whether it was useful are two numbers. Verdicts returned for a wrong form are counted per step and model |
 | `pr-problems` | Each comment has one issue and one answer, also when the run agent decides not to change anything. Nightdokk's own comments never start work, and neither does a bot that the project does not name. After Fix conflict the run comes back to you with a summary of what changed since your review |
+| `report-pictures` | Both pictures of a page come from the project's script, in a container without internet, with the same data and size. A new page has only After. A project without a script has no pictures |
 | `merge-run` | The report shows the change, its checks and its review next to the button, and the button names the commit that the report is about. A merged commit that is not the reviewed one is shown as such |
 | `run-takeover` | Commits you add are in the branch the gates read, and no agent writes while the run is yours |
 | `run-message` | A message is saved before it is passed on, and its sender can change it or take it back until the agent has read it. A pause, a failure or a limit keeps the messages that wait, and going on passes them on in order. When the run is merged or cancelled, its chat is closed and they stay in it, marked as not delivered. Your words count more than those of the lead, and the lead's more than a manager's |

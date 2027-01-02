@@ -1,6 +1,6 @@
 # Report and merge
 
-Status: approved. Built in the prototype, not yet in the product (`run-report` and `merge-run` in the [roadmap](../roadmap.md)). [One agent does a run](simple-run.md) added who writes the report.
+Status: approved. Built in the prototype, not yet in the product (`run-report` and `merge-run` in the [roadmap](../roadmap.md)). [One agent does a run](simple-run.md) added who writes the report. [Proof in the report](report-proof.md) changed how the report shows Done when and pictures.
 
 ## Goal
 
@@ -33,13 +33,13 @@ A finished run opens with it.
 | Section | What it tells you |
 | --- | --- |
 | What changed | The result in a few plain sentences |
-| Done when | Each point of the plan, and how it was checked |
+| Done when | Each point of the plan, with its [proof](report-proof.md), or why it is not proven |
 | Not checked | What nobody tried, and why |
 | Different from the first plan | What was done in another way, and why |
 | Found but not fixed | Findings that were left, with the reason. Fixed ones are not listed |
 
 - A section with nothing to say is not there.
-- Pictures of a changed screen are there when an agent made them.
+- Pictures of a changed screen are part of a proof. A script of the project takes them, not an agent.
 - After **Request changes**, the report starts with **Since your request**.
 
 **Decision:** approved
@@ -53,7 +53,7 @@ An agent may describe its work better than it is. So the run agent does not writ
 | The system | The findings that were not fixed. Above the tabs, the checks, the rounds and the size of the change |
 | The run agent | All other sections |
 
-The run agent cannot leave out a finding or a failed check. A point of Done when that was not reached is shown as open.
+The run agent cannot leave out a finding or a failed check. A point of Done when without proof shows **Not proven**.
 
 **Decision:** approved
 
@@ -66,7 +66,7 @@ The run agent cannot leave out a finding or a failed check. A point of Done when
 A press approves the result and merges it at once. No agent takes part in it.
 
 - Only the version that the report describes is merged.
-- You can approve even when a point of Done when is open.
+- You can approve even when a point of Done when is not proven.
 - A second press changes nothing.
 - A manager that may approve reads the same report and merges the same way.
 

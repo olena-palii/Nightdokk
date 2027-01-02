@@ -35,7 +35,7 @@ describe('the state of a manager', () => {
 
 describe('a part of Done when', () => {
   it('is done when it is marked, or when its own proof is accepted', () => {
-    const proof = { id: 'a', title: '', refs: '', claim: '', evidence: null };
+    const proof = { id: 'a', title: '', refs: '', point: '', found: null };
     fc.assert(
       fc.property(fc.constantFrom('proven', 'review', 'missing'), fc.constantFrom('a', 'b'), (state, proofId) => {
         expect(criterionDone({ text: '', proofId }, [{ ...proof, state }])).toBe(proofId === 'a' && state === 'proven');
@@ -87,7 +87,7 @@ describe('proofs', () => {
     const states = ['review', 'missing', 'proven'] as const;
     fc.assert(
       fc.property(fc.array(fc.constantFrom(...states)), (all) => {
-        const proofs = all.map((state, index) => ({ id: String(index), state, title: '', refs: '', claim: '', evidence: null }));
+        const proofs = all.map((state, index) => ({ id: String(index), state, title: '', refs: '', point: '', found: null }));
         const shown = reviewFirst(proofs);
         expect(shown.map(({ id }) => id).sort()).toEqual(proofs.map(({ id }) => id).sort());
         const order = shown.map(({ state }) => states.indexOf(state));
