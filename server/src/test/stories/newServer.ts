@@ -10,7 +10,7 @@ import type { Log } from '../../core/log.ts';
 import type { Database } from '../../database/database.ts';
 import { openDatabase } from '../../database/openDatabase.ts';
 import { joinServer } from '../../start/server.ts';
-import type { PretendParts, StartServer } from './playStory.ts';
+import type { PretendParts, StoryServer } from './playStory.ts';
 import type { PretendClock } from './pretendParts.ts';
 
 const QUIET_TURNS = 5;
@@ -130,7 +130,7 @@ function partsOf({ folder, home, clock, connection, providers }: PretendParts, e
   };
 }
 
-export const startNewServer: StartServer = async (given) => {
+export async function startNewServer(given: PretendParts) {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   onTestFinished(() => void vi.useRealTimers());
   const pauses = new PretendPauses(given.clock);
@@ -171,7 +171,7 @@ export const startNewServer: StartServer = async (given) => {
   await loop.firstLook;
   afterFirstLook.abort();
   await becomeQuiet();
-  return {
+  const server: StoryServer = {
     call: async (method, address, body) => {
       const isForm = body instanceof FormData;
       const headers: Record<string, string> = body === undefined || body === null || isForm ? {} : { 'content-type': 'application/json' };
@@ -186,4 +186,5 @@ export const startNewServer: StartServer = async (given) => {
       return Promise.resolve();
     },
   };
-};
+  return { ...server, starts: parts.starts, database: parts.open.database, log: parts.log };
+}

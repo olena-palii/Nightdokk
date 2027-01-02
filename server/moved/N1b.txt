@@ -1,0 +1,44 @@
+backend/src/nightdokk/app/background.py | faf526107771 | parts moved to server/src/app/nodeLoop.ts
+  _CONTAINER_CLEANUP | replaced by CLEANUP_MS in server/src/app/nodeLoop.ts
+  _CONTAINER_CHECK | replaced by CONTAINERS_MS in server/src/app/nodeLoop.ts
+  _RETENTION | replaced by RETENTION_MS in server/src/app/nodeLoop.ts
+  _RETENTION_RETRY | replaced by RETENTION_AGAIN_MS in server/src/app/nodeLoop.ts
+  Jobs | replaced by LoopParts in server/src/app/nodeLoop.ts
+  BackgroundLoop | replaced by NodeLoop in server/src/app/nodeLoop.ts
+  BackgroundLoop.run | replaced by NodeLoop.run in server/src/app/nodeLoop.ts
+  BackgroundLoop._watch_sessions | replaced by NodeLoop.#watchSessions in server/src/app/nodeLoop.ts
+  BackgroundLoop.run_due | replaced by NodeLoop.runDue in server/src/app/nodeLoop.ts
+  BackgroundLoop._run_with_podman | replaced by NodeLoop.#workWithPodman in server/src/app/nodeLoop.ts
+backend/src/nightdokk/bootstrap.py | 66b7056c43f5 | parts moved to server/src/start/jobs.ts
+  job KeepAwake | replaced by keepAwake in server/src/start/jobs.ts
+  job KeepChecking | replaced by keepChecking in server/src/start/jobs.ts
+  job KeepReadingLimits | replaced by limitReader in server/src/start/jobs.ts
+  job scheduler | replaced by the scheduler of NodeLoop in server/src/app/nodeLoop.ts
+  job keep_database | replaced by the retention of NodeLoop in server/src/app/nodeLoop.ts
+  job fetch_branches | replaced by the fetches of NodeLoop in server/src/app/nodeLoop.ts
+  job advance_workflows | replaced by moveRuns in server/src/start/jobs.ts
+  job run_checks | replaced by localChecks in server/src/start/jobs.ts
+  job remove_containers | replaced by the cleanup of NodeLoop in server/src/app/nodeLoop.ts
+  job stop_containers | replaced by the cleanup of NodeLoop in server/src/app/nodeLoop.ts
+  job carry_out_actions | replaced by the waitingActions of NodeLoop in server/src/app/nodeLoop.ts
+backend/tests/test_background.py | db0467a722ea | moved to server/src/app/nodeLoop.test.ts
+  test_an_outage_of_any_length_does_not_count_as_silence | replaced by 'an outage of %i minutes does not count as silence' in server/src/app/nodeLoop.test.ts
+  test_podman_is_asked_every_ten_seconds_while_readers_wait_for_it | replaced by 'Podman is asked every ten seconds while readers wait for it' in server/src/app/nodeLoop.test.ts
+  test_the_database_is_kept_every_day_while_podman_is_down | replaced by 'the database is kept every day while Podman is down, and then every job runs' in server/src/app/nodeLoop.test.ts
+  test_a_failing_job_does_not_hold_back_the_others | replaced by 'a job that fails does not hold back the others' in server/src/app/nodeLoop.test.ts
+backend/tests/test_start_without_podman.py | 6766db910cc5 | parts moved to server/src/start/serve.test.ts
+  test_nightdokk_starts_without_podman_and_recovers_when_it_answers | replaced by the story a-start-without-podman in server/stories/a-start-without-podman.json, and 'while Podman is missing (%s) is carried out as soon as it answers' in server/src/start/serve.test.ts
+  test_a_cancel_sent_without_podman_is_carried_out_after_the_next_start | replaced by the story a-cancel-without-podman in server/stories/a-cancel-without-podman.json
+  test_the_api_starts_while_the_recovery_still_waits_for_podman | replaced by 'while Podman is missing (%s) is carried out as soon as it answers' in server/src/start/serve.test.ts
+backend/tests/test_graceful_stop.py | b335fdbb98df | parts moved to server/src/start/server.test.ts
+  test_runs_and_replies_are_refused_after_the_stop | replaced by 'sessions, runs, approvals and replies are refused after the stop, and nothing of them is saved' in server/src/start/server.test.ts
+backend/tests/test_server_stop.py | 8be21d6f5df3 | parts moved to server/src/start/serve.test.ts
+  test_sigterm_waits_for_a_session_being_prepared | replaced by 'by %s waits for a session that is being prepared' in server/src/start/serve.test.ts
+  test_live_streams_end_at_the_stop_and_continue_after_a_restart | replaced by 'ends the live streams, which go on after the restart' in server/src/start/serve.test.ts
+backend/tests/test_instances.py | 41579a5715ba | parts moved to server/src/start/serve.test.ts
+  test_each_copy_only_looks_for_its_own_containers | replaced by 'each copy looks only for its own containers, also after a restart from another folder' in server/src/start/serve.test.ts
+  test_a_second_code_folder_keeps_the_project_and_the_containers | replaced by 'each copy looks only for its own containers, also after a restart from another folder' in server/src/start/serve.test.ts
+  test_a_wrong_project_folder_is_refused_before_a_database_is_made | replaced by 'with a wrong setting is refused before a database is made' in server/src/start/serve.test.ts, and the test of the doctor in server/src/start/commands.test.ts
+backend/tests/test_resource_usage.py | e84c389aff4d | parts moved to server/src/start/serve.test.ts
+  test_it_measures_while_the_app_is_served | replaced by 'waits for the measurement of the agents' in server/src/start/serve.test.ts
+  test_the_app_waits_for_the_measurement_without_a_limit_before_it_closes | replaced by 'waits for the measurement of the agents' in server/src/start/serve.test.ts

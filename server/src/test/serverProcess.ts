@@ -1,6 +1,17 @@
 import { type ChildProcessByStdio, spawn } from 'node:child_process';
 import { EventEmitter, once } from 'node:events';
-import { chmodSync, existsSync, type FSWatcher, mkdirSync, rmSync, symlinkSync, watch, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  type FSWatcher,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  watch,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { createInterface } from 'node:readline';
@@ -104,23 +115,29 @@ export class ServerPlace {
   readonly folder = temporaryFolder();
   readonly home = repository(path.join(this.folder, 'home'));
   readonly database = path.join(this.folder, 'data/nightdokk.db');
-  readonly code = path.join(this.folder, 'code');
+  #code = path.join(this.folder, 'code');
   readonly #programs = path.join(this.folder, 'bin');
 
   readonly #changes: FSWatcher;
 
   constructor() {
-    for (const folder of [this.#programs, path.join(this.code, 'scripts/security')]) mkdirSync(folder, { recursive: true });
+    for (const folder of [this.#programs, path.join(this.#code, 'scripts/security')]) mkdirSync(folder, { recursive: true });
     this.#changes = watch(this.#programs);
     onTestFinished(() => this.#changes.close());
-    symlinkSync(EXECUTOR_PROGRAM.folder, path.join(this.code, 'backend'));
-    writeFileSync(path.join(this.code, 'scripts/security/gitleaks.mjs'), 'process.exit(1);\n');
+    symlinkSync(EXECUTOR_PROGRAM.folder, path.join(this.#code, 'backend'));
+    writeFileSync(path.join(this.#code, 'scripts/security/gitleaks.mjs'), 'process.exit(1);\n');
     this.#program(path.join(this.#programs, 'podman'), PODMAN);
     this.#program(path.join(this.#programs, 'git'), GIT);
   }
 
+  moveCode(): void {
+    const old = this.#code;
+    this.#code = path.join(this.folder, 'other-code');
+    renameSync(old, this.#code);
+  }
+
   silenceExecutor(): void {
-    const backend = path.join(this.code, 'backend');
+    const backend = path.join(this.#code, 'backend');
     rmSync(backend);
     mkdirSync(path.join(backend, '.venv/bin'), { recursive: true });
     this.#program(
@@ -141,6 +158,13 @@ export class ServerPlace {
 
   get hasAskedPodman(): boolean {
     return existsSync(path.join(this.#programs, 'asked'));
+  }
+
+  takeAsked(): string[] {
+    const file = path.join(this.#programs, 'asked');
+    const asked = readFileSync(file, 'utf8').split('\n').filter(Boolean);
+    rmSync(file);
+    return [...new Set(asked)].sort();
   }
 
   get hasDatabase(): boolean {
@@ -171,7 +195,7 @@ export class ServerPlace {
       NIGHTDOKK_SESSION_IMAGE: 'image',
       ...env,
     };
-    const child = spawn(process.execPath, [MAIN, this.code, ...args], { env: settings, stdio: ['ignore', 'inherit', 'pipe'] });
+    const child = spawn(process.execPath, [MAIN, this.#code, ...args], { env: settings, stdio: ['ignore', 'inherit', 'pipe'] });
     onTestFinished(() => void child.kill('SIGKILL'));
     return new ServerProcess(child);
   }

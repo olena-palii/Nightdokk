@@ -226,6 +226,24 @@ describe('a stop', () => {
   }, 30_000);
 });
 
+it('each copy looks only for its own containers, also after a restart from another folder', async () => {
+  const [first, second] = [new ServerPlace(), new ServerPlace()];
+  const askedBy = async (place: ServerPlace): Promise<string[]> => {
+    const server = await place.start();
+    server.child.kill('SIGTERM');
+    await server.ended();
+    return place.takeAsked().filter((command) => command.includes('label='));
+  };
+  const asked = await askedBy(first);
+  expect(asked).not.toEqual([]);
+  const other = await askedBy(second);
+  for (const command of [...asked, ...other]) expect(command).toContain('label=nightdokk.instance_id=');
+  expect(asked.filter((command) => other.includes(command))).toEqual([]);
+  first.moveCode();
+  expect(await askedBy(first)).toEqual(asked);
+  expect(first.projects()).toEqual(['Nightdokk']);
+}, 60_000);
+
 describe('a cancel', () => {
   async function aWorkingAgent(stopSeconds: number) {
     const place = new ServerPlace();

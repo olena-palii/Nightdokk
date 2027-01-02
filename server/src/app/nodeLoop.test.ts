@@ -229,3 +229,26 @@ it('a cancel that did not work is tried again at every look, also by the next se
   await tries();
   expect([world.session.state, ofAgent()]).toEqual(['cancelled', false]);
 });
+
+it('Podman is asked every ten seconds while readers wait for it', async () => {
+  const { world, podman, round, pass } = aLoopWithSessions();
+  const { reading } = world.inner;
+  for (const session of [undefined, world.another(8), world.another(9)]) await world.start(session);
+  vi.spyOn(reading.output, 'hasEnded').mockReturnValue(true);
+  await round();
+  world.pass(10 * SECOND);
+  let asked = 0;
+  Object.defineProperty(podman, 'isAvailable', { configurable: true, get: () => ((asked += 1), false) });
+  for (let second = 0; second < 100; second += 1) {
+    await round();
+    await reading.runJobs();
+    world.pass(SECOND);
+  }
+  const ofTenLooksWithTheirHeartbeats = 20;
+  const ofThreeReaders = 3;
+  expect(asked).toBe(ofTenLooksWithTheirHeartbeats + ofThreeReaders);
+  expect(reading.waits).toEqual([]);
+  Object.defineProperty(podman, 'isAvailable', { value: true });
+  await pass(10 * SECOND, SECOND);
+  expect(reading.jobs).toHaveLength(3);
+});
