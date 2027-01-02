@@ -143,7 +143,13 @@ test('an update does not change the server, in either direction, and says how to
   toTheNewServer(python.remote);
   const forward = await python.update();
   assert.equal(forward.phase, 'failed');
-  assert.match(forward.problem, /1\. Wait until no agent works.*npm run move-server\n/s);
+  assert.deepEqual(forward.problem.split('\n'), [
+    'The newest version has a new server, which begins with empty data. So this update cannot install it. To move to it:',
+    '1. Wait until all runs and sessions are finished, or cancel them.',
+    '2. Stop Nightdokk: press Ctrl+C in its terminal.',
+    '3. Run this command in the project folder: git pull && npm run move-server',
+    'Your old data stays where it is',
+  ]);
 
   const server = world(context, 'new server');
   const back = await server.update({ to: server.first });

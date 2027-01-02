@@ -15,7 +15,7 @@ const FIRST_OF_NODE = '001_start.sql';
 const OTHER_SERVER = {
   [NODE]: [
     'The newest version has a new server, which begins with empty data. So this update cannot install it. To move to it:',
-    '1. Wait until no agent works.',
+    '1. Wait until all runs and sessions are finished, or cancel them.',
     '2. Stop Nightdokk: press Ctrl+C in its terminal.',
     '3. Run this command in the project folder: git pull && npm run move-server',
     'Your old data stays where it is',
