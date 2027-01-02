@@ -31,6 +31,9 @@ type PodmanRunner = Callable[[tuple[str, ...]], str]
 type Errors = int | IO[bytes]
 type PodmanFollower = Callable[[tuple[str, ...], float | None, Errors], Iterator[str]]
 
+WITH_OUTPUT = subprocess.STDOUT
+DROPPED = subprocess.DEVNULL
+
 
 type OnStop = Callable[[Callable[[], None]], None]
 type PodmanConversation = Callable[

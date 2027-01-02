@@ -2,13 +2,14 @@ from array import array
 from collections.abc import Callable, Iterator
 from functools import partial
 from io import TextIOWrapper
-from subprocess import DEVNULL, STDOUT
 from tempfile import TemporaryFile
 from typing import IO
 
 from nightdokk.adapters.podman_commands import (
     COMMAND_SECONDS,
+    DROPPED,
     LONGEST_PIECE,
+    WITH_OUTPUT,
     PodmanCommands,
     PodmanFollower,
 )
@@ -69,7 +70,7 @@ class PodmanLogs:
             read_log=(self._binary, "logs", "--follow", "--", container_id),
             wait_for_end=(self._binary, "wait", "--", container_id),
             container_id=container_id,
-            errors=DEVNULL if is_apart else STDOUT,
+            errors=DROPPED if is_apart else WITH_OUTPUT,
         )
         live = array("q")
         for piece in self._live(commands):
@@ -109,7 +110,7 @@ class PodmanLogs:
     def _is_apart(self, container_id: str, follow: PodmanFollower) -> bool:
         label = f'{{{{index .Config.Labels "{_OUTPUTS_LABEL}"}}}}'
         question = ("container", "inspect", "--format", label, "--", container_id)
-        answer = follow((self._binary, *question), COMMAND_SECONDS, DEVNULL)
+        answer = follow((self._binary, *question), COMMAND_SECONDS, DROPPED)
         return "".join(answer).strip() == "apart"
 
     def _whole(
@@ -117,7 +118,7 @@ class PodmanLogs:
     ) -> Iterator[str]:
         command = (self._binary, "logs", "--", container_id)
         if not is_apart:
-            yield from follow(command, COMMAND_SECONDS, STDOUT)
+            yield from follow(command, COMMAND_SECONDS, WITH_OUTPUT)
             return
         with TemporaryFile() as errors:
             stdout = follow(command, COMMAND_SECONDS, errors)
