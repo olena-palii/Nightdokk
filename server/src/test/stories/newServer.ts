@@ -116,6 +116,8 @@ function partsOf({ folder, home, clock, connection, providers }: PretendParts, e
     home,
     code: folder,
     commit: PRETEND_COMMIT,
+    stopping: new AbortController().signal,
+    network: { homeAddress: () => Promise.reject(new Error('A story has no home network')) },
     flags: flagsFromEnv({}),
     image: 'story-image',
     startId: '',

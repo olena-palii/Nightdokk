@@ -1,6 +1,7 @@
 import { PRETEND_COMMIT, pretendCodeIn } from '../pretendCode.ts';
 import { Buffer } from 'node:buffer';
 import { statSync } from 'node:fs';
+import path from 'node:path';
 import { ServerStartGate } from '../../app/startGate.ts';
 import { SystemClock } from '../../app/systemClock.ts';
 import { Artifact } from '../../core/artifact.ts';
@@ -9,9 +10,11 @@ import { newId } from '../../core/ids.ts';
 import { create } from '../../core/model.ts';
 import { Project, type WorktreeInfo } from '../../core/project.ts';
 import type { ArtifactRepositoryPort } from '../../core/repositories.ts';
+import { later } from '../../core/time.ts';
 import { SqliteArtifactRepository } from '../../database/artifacts.ts';
 import { SqliteProjectRepository } from '../../database/catalog.ts';
 import { openDatabase } from '../../database/openDatabase.ts';
+import { homeAddress } from '../../features/network-site/homeAddress.ts';
 import { ConsoleLog } from '../../start/consoleLog.ts';
 import { type StartedServer, startServer } from '../../start/server.ts';
 import { StopRequest } from '../../start/stopRequest.ts';
@@ -25,6 +28,7 @@ const PROJECTS = [
   { name: 'Alpha', theme: { accent_color: '#20a890', background_style: 'tint' } },
   { name: 'Beta', theme: { accent_color: '#9d70ff', background_style: 'tint' } },
 ] as const;
+const CODE = path.resolve(import.meta.dirname, '../../../..');
 const STOP_MS = 10_000;
 
 type Places = Readonly<Record<'folder' | 'home', string>>;
@@ -129,8 +133,8 @@ export async function startDemo(folder: string, { port, startId = '' }: { port: 
   const clock = new SystemClock();
   const open = openDatabase(`${folder}/demo.db`);
   const projects = new SqliteProjectRepository(open.database);
-  for (const project of PROJECTS) {
-    projects.createProject(create(Project, { ...project, id: newId(), repo_path: home, created_at: clock.now() }));
+  for (const [index, project] of PROJECTS.entries()) {
+    projects.createProject(create(Project, { ...project, id: newId(), repo_path: home, created_at: later(clock.now(), index) }));
   }
   const executors = new DemoExecutor({ folder, home }, new SqliteArtifactRepository(open.database), clock);
   const starts = new ServerStartGate();
@@ -140,8 +144,9 @@ export async function startDemo(folder: string, { port, startId = '' }: { port: 
     backups: `${folder}/backups`,
     data: folder,
     home,
-    code: folder,
+    code: CODE,
     commit: PRETEND_COMMIT,
+    network: { homeAddress },
     flags: { audio_notifications: false },
     image: 'demo',
     startId,

@@ -19,7 +19,9 @@ import { startExecutor } from '../executor/startExecutor.ts';
 import { AntigravityProvider } from '../providers/antigravity.ts';
 import { ClaudeProvider } from '../providers/claude.ts';
 import { CodexProvider } from '../providers/codex.ts';
+import { homeAddress } from '../features/network-site/homeAddress.ts';
 import { ConsoleLog } from './consoleLog.ts';
+import type { Network } from './remote.ts';
 import { type ServerParts, startServer } from './server.ts';
 import {
   databaseFiles,
@@ -112,7 +114,7 @@ function executorOf(code: string, data: string, { open, clock, log }: Kept): Ser
   };
 }
 
-function partsFrom(env: Environment, code: string, log: ConsoleLog): Omit<ServerParts, 'starts'> {
+function partsFrom(env: Environment, code: string, log: ConsoleLog): Omit<ServerParts, 'starts' | 'network'> {
   const home = projectFolder(env, code);
   const { database, backups } = databaseFiles(env);
   const image = required(env, 'NIGHTDOKK_SESSION_IMAGE');
@@ -175,7 +177,7 @@ const isRefusal = (error: unknown): error is Error =>
     'code' in error &&
     (REFUSED_ADDRESSES.includes(error.code) || String(error.code).startsWith('ERR_PARSE_ARGS')));
 
-export async function serve(args: readonly string[], env: Environment, code: string): Promise<void> {
+export async function serve(args: readonly string[], env: Environment, code: string, network: Network = { homeAddress }): Promise<void> {
   const log = new ConsoleLog();
   const starts = new ServerStartGate();
   try {
@@ -183,7 +185,7 @@ export async function serve(args: readonly string[], env: Environment, code: str
     const stop = new StopRequest(starts, stopSeconds * 1000);
     const parts = partsFrom(env, code, log);
     const { stoppedBy } = listenForSignals(stop, log);
-    const server = await startServer({ ...parts, starts }, stop, address);
+    const server = await startServer({ ...parts, starts, network }, stop, address);
     await stop.asked;
     await server.end();
     if (stop.isRestart) process.exit(RESTART_EXIT_CODE);
