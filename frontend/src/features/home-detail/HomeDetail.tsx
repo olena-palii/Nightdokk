@@ -1,5 +1,6 @@
 import { openQuestions, type Design } from '@/domain/designs';
 import type { HomeDetail as Opened } from '@/domain/route';
+import { hasNoReview } from '@/domain/stages';
 import type { Run } from '@/domain/types';
 import { DesignBody } from '@/features/design-page/DesignBody';
 import { askersOf, countedQuestions } from '@/features/design-questions/askers';
@@ -19,11 +20,16 @@ interface PaneProps {
   onClose: () => void;
 }
 
-function reportNote({ pr, loops }: Run): string {
-  const rounds = loops.filter(({ from }) => from === 'review').length + 1;
-  const failed = pr?.checks.failed ?? 0;
+function reviewNote(run: Run): string {
+  if (hasNoReview(run)) return 'No review';
+  const rounds = run.loops.filter(({ from }) => from === 'review').length + 1;
+  return `${String(rounds)} ${rounds === 1 ? 'round' : 'rounds'} of review`;
+}
+
+function reportNote(run: Run): string {
+  const failed = run.pr?.checks.failed ?? 0;
   const checks = failed > 0 ? `${String(failed)} checks failed` : 'checks passed';
-  return `Report · ${checks} · ${String(rounds)} ${rounds === 1 ? 'round' : 'rounds'} of review`;
+  return `Report · ${checks} · ${reviewNote(run)}`;
 }
 
 function ReportPane({ runId, review, ...pane }: PaneProps & { runId: string; review: ReviewDraft }) {

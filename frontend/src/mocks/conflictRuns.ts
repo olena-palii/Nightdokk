@@ -81,7 +81,7 @@ export const CONFLICT_RUNS: Run[] = [
     model: "claude-sonnet", modelVersion: "5.6", effort: "medium",
     status: { state: "completed" },
     stage: "review",
-    skippedStages: [],
+    skippedStages: ["review"],
     now: "The conflict is resolved and every check passed again",
     branch: "feat/account-order",
     events: [{ atMin: 18, kind: "pr", label: "PR #223 opened" }],
@@ -123,7 +123,7 @@ export const CONFLICT_RUNS: Run[] = [
         {
           kind: "text",
           title: "Changed since your review",
-          body: "`main` added an account filter to the same lines of `AccountList.tsx`.\n\n- The list is filtered first and then sorted.\n- One new test covers a filtered list.\n\nNothing else changed. Checks and Agent review passed again.",
+          body: "`main` added an account filter to the same lines of `AccountList.tsx`.\n\n- The list is filtered first and then sorted.\n- One new test covers a filtered list.\n\nNothing else changed. Every check passed again.",
         },
         { kind: "criteria" },
       ],
