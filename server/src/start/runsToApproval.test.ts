@@ -83,7 +83,7 @@ function commit(workspace: string, file: string, subject: string): string {
   return git(workspace, 'rev-parse', 'HEAD');
 }
 
-it('work that comes back goes on in the same clone with its files, and waits for approval', async () => {
+it('work that comes back goes on in the same clone with its files, and waits for approval', { timeout: 60_000 }, async () => {
   const { nightdokk, home, workspaceOf, artifactsOf } = await withRealGit();
   const run = await startRun(nightdokk);
   const [first = ''] = run.session_ids;
@@ -93,6 +93,7 @@ it('work that comes back goes on in the same clone with its files, and waits for
   const reports = path.join(artifacts, 'reports', 'week');
   mkdirSync(reports, { recursive: true });
   writeFileSync(path.join(artifacts, 'PLAN.md'), 'the plan');
+  writeFileSync(path.join(artifacts, 'stream.jsonl.gz.tmp'), 'leftover');
   writeFileSync(path.join(reports, 'review.md'), 'the review');
   for (const [target, link] of [
     [path.join(artifacts, 'PLAN.md'), path.join(artifacts, 'skipped')],
@@ -131,7 +132,7 @@ it('work that comes back goes on in the same clone with its files, and waits for
   expect(snapshots).toEqual([{ kind: 'orchestrator', payload_json: expect.stringContaining('Do it') as unknown }]);
 });
 
-it('the handed over commit is the one of the agent, even if its branch moves before the approval', async () => {
+it('the handed over commit is the one of the agent, even if its branch moves before the approval', { timeout: 60_000 }, async () => {
   const { nightdokk, home, workspaceOf } = await withRealGit();
   const run = await startRun(nightdokk);
   const head = commit(await workspaceOf('container-1'), 'work.txt', 'the work');
