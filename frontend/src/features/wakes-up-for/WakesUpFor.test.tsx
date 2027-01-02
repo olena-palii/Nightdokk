@@ -21,20 +21,19 @@ describe('Wakes up for', () => {
     expect(rows()).toEqual([
       'Board ND-3 Prototype Refactoralways',
       'run-118 Group run history by day',
-      'ND-62 Build the release image',
-      'Board ND-29 Release v0.2',
+      'GC-7 Fix duplicate rows after re-import',
       'In 2 hours: look at the checks of run-126 again',
       'Every morning at 9:00: read what is done',
     ]);
-    expect(part().getAllByRole('button')).toHaveLength(5);
+    expect(part().getAllByRole('button')).toHaveLength(4);
     expect(part().getByRole('link', { name: 'run-118' })).toHaveAttribute('href', '#/run/run-118');
 
     press('Stop following run-118');
 
-    expect(rows()).toHaveLength(5);
+    expect(rows()).toHaveLength(4);
     expect(part().queryByRole('link', { name: 'run-118' })).not.toBeInTheDocument();
     press('Stop following Every morning at 9:00: read what is done');
-    expect(rows()).toHaveLength(4);
+    expect(rows()).toHaveLength(3);
     fireEvent.click(screen.getByRole('tab', { name: 'Log' }));
     expect(screen.getByRole('tabpanel', { name: 'log' })).toHaveTextContent('Took out from Wakes up for: run-118.');
   });
@@ -44,13 +43,17 @@ describe('Wakes up for', () => {
     expect(rows()).toEqual([
       'Managers of Nightdokkalways',
       'Runs without a board manageralways',
+      'Board ND-29 Release v0.2',
       'Board ND-1 Prototype v0.1 Spike',
       'Every Monday at 9:00: sum up the last week',
     ]);
 
     press('Stop following Every Monday at 9:00: sum up the last week');
+    press('Stop following Board ND-29 Release v0.2');
 
     expect(rows()).toHaveLength(3);
+    fireEvent.click(screen.getByRole('tab', { name: 'Log' }));
+    expect(screen.getByRole('tabpanel', { name: 'log' })).toHaveTextContent('Took out from Wakes up for: Board ND-29 Release v0.2.');
   });
 
   it('links a manager that is followed', () => {

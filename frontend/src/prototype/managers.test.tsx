@@ -56,6 +56,9 @@ describe('managers', () => {
     const state = (text: RegExp) => screen.getByText(text).closest('li');
     expect(state(/A large statement imports/)).toHaveTextContent(/^Done:/);
     expect(state(/Totals match the bank/)).toHaveTextContent(/^Not done:/);
+    const [inHead, ...inList] = screen.getAllByRole('link', { name: /^Board .* Statement Importer$/ });
+    expect(inList).toHaveLength(1);
+    expect(inHead).toHaveAttribute('href', '#/boards/brd-2');
     fireEvent.click(
       within(screen.getByRole('region', { name: 'Wakes up for' })).getByRole('link', { name: /^Board .* Statement Importer$/ }),
     );

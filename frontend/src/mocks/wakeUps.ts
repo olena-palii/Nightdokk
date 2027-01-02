@@ -4,13 +4,13 @@ import { formatRoute, type PrototypeRoute } from '@/domain/route';
 export const ADDED_FOLLOWS: Readonly<Record<string, readonly Follow[]>> = {
   'run-reliability': [
     { kind: 'run', runId: 'run-118' },
-    { kind: 'ticket', key: 'ND-62' },
-    { kind: 'board', boardId: 'brd-3' },
+    { kind: 'ticket', key: 'GC-7' },
     { kind: 'time', when: 'In 2 hours', note: 'look at the checks of run-126 again' },
     { kind: 'time', when: 'Every morning at 9:00', note: 'read what is done' },
   ],
   'statement-import': [{ kind: 'manager', managerId: 'documentation' }],
   'lead-nightdokk': [
+    { kind: 'board', boardId: 'brd-3' },
     { kind: 'board', boardId: 'brd-arch-1' },
     { kind: 'time', when: 'Every Monday at 9:00', note: 'sum up the last week' },
   ],
@@ -46,7 +46,7 @@ export const WAKES: Readonly<Record<string, readonly Wake[]>> = {
       at: '09:00',
       events: [
         { text: 'Every morning at 9:00: read what is done' },
-        task('brd-small-nd', 'tsk-74', 'ND-74 is done'),
+        task('brd-small-nd', 'tsk-small-7', 'ND-74 is done'),
         task('brd-1', 'tsk-9', 'ND-14 is closed as Won’t do'),
         task('brd-1', 'tsk-4', 'ND-8 is opened again'),
       ],
@@ -59,14 +59,6 @@ export const WAKES: Readonly<Record<string, readonly Wake[]>> = {
         '09:16',
         'I answered **run-104**: keep the old file names, so that saved links still work.\n\n**run-118** needs more money than I may give. I left that question for you.',
       ],
-    },
-    {
-      at: '09:40',
-      events: [
-        open({ page: 'boards', boardId: 'brd-3' }, 'Release v0.2: ND-67 became free through another board'),
-        open({ page: 'boards', boardId: 'brd-3' }, 'Release v0.2: no task can go on'),
-      ],
-      reply: ['09:41', 'Nothing of **ND-3** waits for the release, so I changed nothing.'],
     },
   ],
   'statement-import': [
@@ -99,6 +91,14 @@ export const WAKES: Readonly<Record<string, readonly Wake[]>> = {
         open({ page: 'boards', boardId: 'brd-arch-1' }, 'Prototype v0.1 Spike: all its tasks are done'),
       ],
       reply: ['09:23', 'I answered **Run reliability**. **run-093** has no board manager, so I look at it myself.'],
+    },
+    {
+      at: '09:40',
+      events: [
+        open({ page: 'boards', boardId: 'brd-3' }, 'Release v0.2: ND-67 became free through another board'),
+        open({ page: 'boards', boardId: 'brd-3' }, 'Release v0.2: no task can go on'),
+      ],
+      reply: ['09:41', '**ND-67** is free, but the rest of the release waits. I changed nothing.'],
     },
   ],
 };

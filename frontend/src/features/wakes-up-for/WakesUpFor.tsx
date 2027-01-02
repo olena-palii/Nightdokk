@@ -114,7 +114,7 @@ export function WakesUpFor({ manager }: { manager: Manager }) {
               className="shrink-0"
               aria-label={`Stop following ${name}`}
               title="Stop following"
-              onClick={() => stopFollowing(manager.id, key)}>
+              onClick={() => stopFollowing(manager.id, key, name)}>
               <X size={14} aria-hidden />
             </Button>
           </li>

@@ -62,8 +62,8 @@ function withGoal(manager: Manager, goal: string): Manager {
   return { ...manager, goal, log: [...manager.log, entry] };
 }
 
-function withoutFollow(manager: Manager, key: string): Manager {
-  const entry = logged({ by: 'You', kind: 'yours', what: `Took out from Wakes up for: ${key}.`, result: 'The manager is told.' });
+function withoutFollow(manager: Manager, key: string, name: string): Manager {
+  const entry = logged({ by: 'You', kind: 'yours', what: `Took out from Wakes up for: ${name}.`, result: 'The manager is told.' });
   return { ...manager, follows: unfollow(manager.follows ?? [], key), log: [...manager.log, entry] };
 }
 
@@ -186,12 +186,12 @@ export function useMockManagers({ projects, boards, setBoards, reviewWaitingRuns
       },
       updateProfile: (name, patch) =>
         setProfiles((current) => current.map((profile) => (profile.name === name ? { ...profile, ...patch } : profile))),
-      stopFollowing: (id, key) => {
+      stopFollowing: (id, key, name) => {
         changeLead(id, (lead) => {
-          const { follows, log } = withoutFollow(lead, key);
+          const { follows, log } = withoutFollow(lead, key, name);
           return { follows, log };
         });
-        setManagers((current) => updateById(current, id, (manager) => withoutFollow(manager, key)));
+        setManagers((current) => updateById(current, id, (manager) => withoutFollow(manager, key, name)));
       },
       changeGoal: (id, goal) => setManagers((current) => updateById(current, id, (manager) => withGoal(manager, goal))),
       ...archive.ofManagers,
