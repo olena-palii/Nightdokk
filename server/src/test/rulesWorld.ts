@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { guarded } from '../app/background.ts';
 import { LogReaders } from '../app/logReaders.ts';
+import { NodeLoop } from '../app/nodeLoop.ts';
 import { OutputEvents } from '../app/outputEvents.ts';
 import { type OpenLog, OutputLimits } from '../app/outputLimits.ts';
 import { OutputReader } from '../app/outputReader.ts';
@@ -211,17 +212,21 @@ export class RulesWorld {
 
   async workInBackground(): Promise<void> {
     const { watch, fetches } = this.recovery;
-    const { cleanup } = this.inner.world;
-    await watch.look(ID);
-    if (!watch.isRecovered(ID)) return;
-    const isDown = watch.isDown(ID);
-    if (isDown) this.limits.scheduler.restartSilence();
-    await this.#loggingErrors(() => this.limits.scheduler.tick({ isDown }));
-    if (isDown) return;
-    await this.#loggingErrors(() => fetches.fetchAll(ID));
-    await this.#loggingErrors(() => this.inner.waitingActions.carryOutWaiting());
-    await this.#loggingErrors(() => cleanup.stopUnneeded(ID));
-    await this.#loggingErrors(() => cleanup.removeFinished(ID));
+    const { world, waitingActions } = this.inner;
+    const loop = new NodeLoop({
+      nodeId: ID,
+      nodes: watch,
+      scheduler: this.limits.scheduler,
+      retention: { run: () => Promise.resolve({ isComplete: true }) },
+      fetches,
+      moveRuns: () => Promise.resolve(),
+      localChecks: { tick: () => Promise.resolve() },
+      waitingActions,
+      cleanup: world.cleanup,
+      clock: world.clock,
+      log: world.log,
+    });
+    await loop.runDue(new AbortController().signal);
   }
 
   async #loggingErrors(work: () => void | Promise<void>): Promise<void> {

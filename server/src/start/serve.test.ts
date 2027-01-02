@@ -131,32 +131,39 @@ describe('a stop', () => {
     expect(place.states()).toEqual(['provisioning']);
   }, 30_000);
 
-  it('ends the live streams, which go on after the restart', async () => {
-    const place = new ServerPlace();
-    const server = await place.start();
-    const { answer } = await place.startSession(server);
-    const [session] = (await (await server.fetch('/api/sessions')).json()) as { id: string }[];
-    const address = `/api/sessions/${session?.id ?? ''}/events/stream`;
-    const stream = await server.fetch(address);
+  it.each([
+    ['SIGTERM', 'SIGTERM'],
+    ['SIGUSR1', 75],
+  ] as const)(
+    'by %s ends the live streams, which go on after the restart',
+    async (signal, code) => {
+      const place = new ServerPlace();
+      const server = await place.start();
+      const { answer } = await place.startSession(server);
+      const [session] = (await (await server.fetch('/api/sessions')).json()) as { id: string }[];
+      const address = `/api/sessions/${session?.id ?? ''}/events/stream`;
+      const stream = await server.fetch(address);
 
-    server.child.kill('SIGUSR1');
-    const before = idsIn(await stream.text());
-    expect(before).not.toEqual([]);
-    expect(server.isRunning).toBe(true);
-    place.mark('release');
-    expect((await answer).status).toBe(201);
-    expect(await server.ended()).toBe(75);
+      server.child.kill(signal);
+      const before = idsIn(await stream.text());
+      expect(before).not.toEqual([]);
+      expect(server.isRunning).toBe(true);
+      place.mark('release');
+      expect((await answer).status).toBe(201);
+      expect(await server.ended()).toBe(code);
 
-    const stored = place.eventIds();
-    expect(stored.slice(0, before.length)).toEqual(before);
-    expect(stored.length).toBeGreaterThan(before.length);
-    const restarted = await place.start();
-    const rest = await restarted.fetch(address, { headers: { 'last-event-id': String(before.at(-1)) } });
-    const reader = rest.body?.pipeThrough(new TextDecoderStream()).getReader();
-    let text = '';
-    while (idsIn(text).length < stored.length - before.length) text += (await reader?.read())?.value ?? '';
-    expect([...before, ...idsIn(text)].slice(0, stored.length)).toEqual(stored);
-  }, 30_000);
+      const stored = place.eventIds();
+      expect(stored.slice(0, before.length)).toEqual(before);
+      expect(stored.length).toBeGreaterThan(before.length);
+      const restarted = await place.start();
+      const rest = await restarted.fetch(address, { headers: { 'last-event-id': String(before.at(-1)) } });
+      const reader = rest.body?.pipeThrough(new TextDecoderStream()).getReader();
+      let text = '';
+      while (idsIn(text).length < stored.length - before.length) text += (await reader?.read())?.value ?? '';
+      expect([...before, ...idsIn(text)].slice(0, stored.length)).toEqual(stored);
+    },
+    30_000,
+  );
 
   it('during the start does not wait for a Podman that hangs', async () => {
     const place = new ServerPlace();
@@ -192,6 +199,21 @@ describe('a stop', () => {
     expect(place.projects()).toEqual(['Nightdokk']);
   }, 30_000);
 
+  it('waits for the measurement of the agents', async () => {
+    const place = new ServerPlace();
+    place.mark('release');
+    const server = await place.start();
+    const { answer } = await place.startSession(server);
+    expect((await answer).status).toBe(201);
+    await place.untilMarked('measuring');
+    server.child.kill('SIGTERM');
+    await server.untilSaid('Nightdokk stops');
+    expect(place.memoryPeaks()).toEqual([]);
+    place.mark('measured');
+    expect(await server.ended()).toBe('SIGTERM');
+    expect(place.memoryPeaks()).toEqual([4096]);
+  }, 60_000);
+
   it('waits for a request whose page is already closed', async () => {
     const place = new ServerPlace();
     const server = await place.start();
@@ -209,6 +231,73 @@ describe('a stop', () => {
     expect(await server.ended()).toBe('SIGTERM');
     expect(place.projects()).toEqual(['Nightdokk', 'Other']);
   }, 30_000);
+});
+
+it('each copy looks only for its own containers, also after a restart from another folder', async () => {
+  const [first, second] = [new ServerPlace(), new ServerPlace()];
+  const projects: unknown[] = [];
+  const askedBy = async (place: ServerPlace): Promise<string[]> => {
+    const server = await place.start();
+    projects.push(await (await server.fetch('/api/projects')).json());
+    server.child.kill('SIGTERM');
+    await server.ended();
+    return place.takeAsked().filter((command) => command !== 'ps --quiet --last 1');
+  };
+  const asked = await askedBy(first);
+  expect(new Set(asked.map((command) => command.split(' ')[0]))).toEqual(new Set(['ps', 'network']));
+  const other = await askedBy(second);
+  for (const command of [...asked, ...other]) expect(command).toContain('label=nightdokk.instance_id=');
+  expect(asked.filter((command) => other.includes(command))).toEqual([]);
+  first.moveCode();
+  expect(await askedBy(first)).toEqual(asked);
+  expect(projects[0]).toMatchObject([{ name: 'Nightdokk', repo_path: first.home }]);
+  expect(projects[2]).toEqual(projects[0]);
+}, 60_000);
+
+describe('a cancel', () => {
+  async function aWorkingAgent(stopSeconds: number) {
+    const place = new ServerPlace();
+    place.mark('release');
+    const server = await place.start({}, stopSeconds);
+    const { answer } = await place.startSession(server);
+    const { id, state } = (await (await answer).json()) as { id: string; state: string };
+    expect(state).toBe('running');
+    return { place, server, address: `/api/sessions/${id}` };
+  }
+
+  it('that the deadline of the stop cuts off is carried out after the next start', async () => {
+    const { place, server, address } = await aWorkingAgent(1);
+    place.mark('hangs');
+    expect(await (await server.post(`${address}/cancel`, {})).json()).toMatchObject({ state: 'running', cancelling: true });
+    server.child.kill('SIGTERM');
+    expect(await server.ended()).toBe('SIGTERM');
+    expect(place.states()).toEqual(['running']);
+
+    place.unmark('hangs');
+    const next = await place.start();
+    expect(await (await next.fetch(`${address}/events/stream`)).text()).toContain('event: over');
+    expect(place.states()).toEqual(['cancelled']);
+  }, 60_000);
+
+  it.each(['down', 'hangs'] as const)(
+    'while Podman is missing (%s) is carried out as soon as it answers',
+    async (outage) => {
+      const { place, server, address } = await aWorkingAgent(1);
+      server.child.kill('SIGKILL');
+      await server.ended();
+      place.mark(outage);
+      const next = await place.start();
+      const waits = { state: 'running', reason: { kind: 'node_unavailable' } };
+      expect(await (await next.fetch('/api/runs')).json()).toMatchObject([waits]);
+      expect((await next.post(`${address}/cancel`, {})).status).toBe(200);
+      expect(place.states()).toEqual(['running']);
+
+      place.unmark(outage);
+      expect(await (await next.fetch(`${address}/events/stream`)).text()).toContain('event: over');
+      expect(place.states()).toEqual(['cancelled']);
+    },
+    60_000,
+  );
 });
 
 const idsIn = (text: string): number[] => [...text.matchAll(/^id: (\d+)$/gm)].map(([, id]) => Number(id));

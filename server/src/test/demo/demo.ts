@@ -143,6 +143,7 @@ export async function startDemo(folder: string, { port, startId = '' }: { port: 
     image: 'demo',
     startId,
     logsRequests: true,
+    holdAwake: () => undefined,
     environment: { NIGHTDOKK_FORBIDDEN_PHRASES: `${folder}/phrases.txt` },
     clock,
     connection: workingConnection,

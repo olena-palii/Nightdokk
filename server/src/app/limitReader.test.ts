@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import { catalogRoutes } from '../api/catalog.ts';
 import type { Executor, LimitRequest } from '../core/executor.ts';
 import { create } from '../core/model.ts';
@@ -27,12 +27,15 @@ const asked: ProviderPort = {
   }),
 };
 
+const GOING = new AbortController().signal;
+
 class Asking extends LimitWorld {
   readonly requests: LimitRequest[] = [];
-  readonly jobs: (() => Promise<void>)[] = [];
+  readonly signals: (AbortSignal | undefined)[] = [];
   lines: (request: LimitRequest) => string[] = () => ['noise', '[]', 'never read'];
   linesRead = 0;
   isAvailable = true;
+  duringQuestion: () => Promise<unknown> = () => Promise.resolve();
 
   readerOf(...names: string[]): LimitReader {
     return this.readerWith(new Map(names.map((name) => [name, asked])));
@@ -41,7 +44,10 @@ class Asking extends LimitWorld {
   readerWith(providers: ReadonlyMap<string, ProviderPort>): LimitReader {
     const node: Partial<Executor['node']> = {
       isAvailable: () => Promise.resolve(this.isAvailable),
-      askLimits: (request) => this.#answer(request),
+      askLimits: (request, signal) => {
+        this.signals.push(signal);
+        return this.#answer(request);
+      },
     };
     const { clock, log } = this.inner.world;
     return new LimitReader({
@@ -52,7 +58,6 @@ class Asking extends LimitWorld {
       providers,
       image: 'image',
       clock,
-      spawn: (work) => void this.jobs.push(work),
       log,
     });
   }
@@ -74,8 +79,7 @@ class Asking extends LimitWorld {
   }
 
   async look(reader: LimitReader): Promise<void> {
-    reader.tick();
-    for (const job of this.jobs.splice(0)) await job();
+    await reader.tick(GOING);
   }
 
   async minutesBetweenQuestions(reader: LimitReader): Promise<number[]> {
@@ -91,7 +95,7 @@ class Asking extends LimitWorld {
 
   async *#answer(request: LimitRequest): AsyncGenerator<string> {
     this.requests.push(request);
-    await Promise.resolve();
+    await this.duringQuestion();
     for (const line of this.lines(request)) {
       this.linesRead += 1;
       yield line;
@@ -215,15 +219,6 @@ it('an answer that names a window twice is a failure', async () => {
   expect(world.errors).toEqual(['The usage limits of claude could not be read']);
 });
 
-it('podman is checked when the question begins, not when it is planned', async () => {
-  const world = new Asking();
-  world.isAvailable = false;
-  world.readerOf('claude').tick();
-  world.isAvailable = true;
-  for (const job of world.jobs.splice(0)) await job();
-  expect(world.requests).toHaveLength(1);
-});
-
 it('a window the provider no longer reports is forgotten', async () => {
   const world = new Asking();
   const refusal = aRefusal(world);
@@ -244,11 +239,10 @@ it('a window the provider no longer reports is forgotten', async () => {
 it('a question that takes long is not asked twice', async () => {
   const world = new Asking();
   const reader = world.readerOf('claude');
-  reader.tick();
+  const asking = reader.tick(GOING);
   world.pass(2 * HOUR);
-  reader.tick();
-  expect(world.jobs).toHaveLength(1);
-  for (const job of world.jobs.splice(0)) await job();
+  await reader.tick(GOING);
+  await asking;
   expect(world.requests).toHaveLength(1);
   world.pass(HOUR);
   await world.look(reader);
@@ -312,5 +306,61 @@ it('the limits are looked at again after a look fails', async () => {
   await reader.run(stop.signal);
   expect(waits).toEqual([10 * SECOND]);
   expect(world.errors).toEqual(['The usage limits could not be read']);
-  expect(world.jobs).toHaveLength(1);
+  expect(world.requests).toHaveLength(1);
+});
+
+it('a stop ends the question, asks no other provider and is not logged as an error', async () => {
+  const world = new Asking();
+  const stop = new AbortController();
+  world.lines = () => {
+    stop.abort();
+    throw new Error('aborted');
+  };
+  const reader = world.readerOf('claude', 'codex');
+  await reader.tick(stop.signal);
+  expect(world.names).toEqual(['claude']);
+  expect(world.signals).toEqual([stop.signal]);
+  expect(world.errors).toEqual([]);
+});
+
+it('a stop waits for the question that is under way', async () => {
+  const world = new Asking();
+  const stop = new AbortController();
+  const answered = Promise.withResolvers<undefined>();
+  const asking = Promise.withResolvers<undefined>();
+  const reader = world.readerOf('claude');
+  repeating.by = (_milliseconds, _stopped, look) => look().then(() => undefined);
+  world.duringQuestion = () => {
+    asking.resolve(undefined);
+    return answered.promise;
+  };
+  const ended = vi.fn();
+  const running = reader.run(stop.signal).then(ended);
+  await asking.promise;
+  stop.abort();
+  await new Promise((resolve) => setImmediate(resolve));
+  expect(ended).not.toHaveBeenCalled();
+  answered.resolve(undefined);
+  await running;
+});
+
+it('a stop waits 10 seconds for a question that does not end', async () => {
+  const world = new Asking();
+  const stop = new AbortController();
+  const asking = Promise.withResolvers<undefined>();
+  world.duringQuestion = () => {
+    asking.resolve(undefined);
+    return new Promise(() => undefined);
+  };
+  repeating.by = (_milliseconds, _stopped, look) => look().then(() => undefined);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => void vi.useRealTimers());
+  const ended = vi.fn();
+  const running = world.readerOf('claude').run(stop.signal).then(ended);
+  await asking.promise;
+  stop.abort();
+  await vi.advanceTimersByTimeAsync(10 * SECOND - 1);
+  expect(ended).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  await running;
 });

@@ -20,6 +20,8 @@ import { IssueService } from '../features/issues/service.ts';
 import { requestAnswerRoutes } from '../features/request-answers/feature.ts';
 import { SqliteRequestAnswersRepository } from '../features/request-answers/repository.ts';
 import { RequestAnswers } from '../features/request-answers/requestAnswers.ts';
+import { resourceUsageRoutes } from '../features/resource-usage/feature.ts';
+import type { ResourceUsage } from '../features/resource-usage/resourceUsage.ts';
 import { settingsRoutes } from '../features/settings/feature.ts';
 import { SqliteThemeRepository } from '../features/settings/repository.ts';
 import type { Records } from './records.ts';
@@ -35,13 +37,14 @@ interface RouteNeeds {
   readonly runs: JoinedRuns;
   readonly projects: ProjectService;
   readonly backups: DailyBackups;
+  readonly resourceUsage: ResourceUsage;
   readonly flags: FeatureFlags;
   readonly clock: ClockPort;
   readonly log: Log;
 }
 
 export function routesOf(needs: RouteNeeds): OpenAPIHono[] {
-  const { database, records, sessions, runs, projects, backups, flags, clock, log } = needs;
+  const { database, records, sessions, runs, projects, backups, resourceUsage, flags, clock, log } = needs;
   return [
     healthRoutes({ version: VERSION, flags: { ...flags } }),
     catalogRoutes({ ...records, signIns: sessions.signIns }),
@@ -52,6 +55,7 @@ export function routesOf(needs: RouteNeeds): OpenAPIHono[] {
     sessionRoutes({ ...records, starts: sessions.starts, actions: sessions.requests, log }),
     issueRoutes(new IssueService(new SqliteIssueRepository(database), clock)),
     analyticsRoutes(new AnalyticsService(new SqliteAnalyticsRepository(database))),
+    resourceUsageRoutes(resourceUsage),
     settingsRoutes({ backups, themes: new SqliteThemeRepository(database) }),
   ];
 }
