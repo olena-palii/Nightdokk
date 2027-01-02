@@ -2,20 +2,23 @@ import type { z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import { ContainerNotStoppedError, NodeUnavailableError, StoppingError } from '../core/errors.ts';
+import { ContainerNotStoppedError, InvalidValueError, NodeUnavailableError, NotFoundError, StoppingError } from '../core/errors.ts';
 import type { Log } from '../core/log.ts';
 
 type ErrorKind = abstract new (...values: never[]) => Error;
 type ErrorKinds = ErrorKind | readonly ErrorKind[];
+type Statuses = readonly (readonly [ErrorKinds, ContentfulStatusCode])[];
 
 export const UNAVAILABLE: readonly ErrorKind[] = [StoppingError, NodeUnavailableError, ContainerNotStoppedError];
 
+export const MISSING_OR_REFUSED: Statuses = [
+  [NotFoundError, 404],
+  [InvalidValueError, 409],
+];
+
 const isOneOf = (error: unknown, kinds: ErrorKinds): error is Error => [kinds].flat().some((kind) => error instanceof kind);
 
-export async function httpErrors<T>(
-  statuses: readonly (readonly [ErrorKinds, ContentfulStatusCode])[],
-  work: () => T | Promise<T>,
-): Promise<T> {
+export async function httpErrors<T>(statuses: Statuses, work: () => T | Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {
