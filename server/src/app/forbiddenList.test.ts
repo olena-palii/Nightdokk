@@ -3,7 +3,7 @@ import path from 'node:path';
 import { expect, it, onTestFinished } from 'vitest';
 import { InvalidValueError } from '../core/errors.ts';
 import { temporaryFolder } from '../test/storedSession.ts';
-import { readForbiddenPhrases } from './forbiddenList.ts';
+import { readForbiddenMessage, readForbiddenPhrases } from './forbiddenList.ts';
 
 const listed = (file: string) => readForbiddenPhrases({ NIGHTDOKK_FORBIDDEN_PHRASES: file });
 
@@ -42,4 +42,15 @@ it('a list that cannot be read is an error and never an empty list', async () =>
   const damaged = path.join(folder, 'damaged.txt');
   writeFileSync(damaged, Uint8Array.of(0xff));
   await expect(listed(damaged)).rejects.toBeInstanceOf(InvalidValueError);
+});
+
+it('the message of the owner is read as the list is, and has a text of its own without a file', async () => {
+  const folder = temporaryFolder();
+  const file = path.join(folder, 'message.txt');
+  const read = (name: string) => readForbiddenMessage({ NIGHTDOKK_FORBIDDEN_MESSAGE: name });
+  expect(await read(file)).toBe('This phrase is on your local list of forbidden mentions. Rewrite the text without it.');
+  writeFileSync(file, ' Ask me first.\n');
+  expect(await read(file)).toBe('Ask me first.');
+  chmodSync(file, 0);
+  await expect(read(file)).rejects.toMatchObject({ code: 'EACCES' });
 });

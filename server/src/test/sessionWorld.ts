@@ -2,6 +2,9 @@ import { vi } from 'vitest';
 import { pretendWaiting } from './pretendWaiting.ts';
 import { SessionContainers } from '../app/containers.ts';
 import { type Launch, SessionLaunches } from '../app/sessionLaunches.ts';
+import { ContainerCleanup } from '../app/containerCleanup.ts';
+import { OwnersInUse } from '../app/ownersInUse.ts';
+import { ServerStartGate } from '../app/startGate.ts';
 import { AgentStarts } from '../app/agentStarts.ts';
 import { SessionStates } from '../app/sessionStates.ts';
 import { SessionStops } from '../app/sessionStops.ts';
@@ -35,6 +38,9 @@ export class SessionWorld {
   containers!: SessionContainers;
   stops!: SessionStops;
   launches!: SessionLaunches;
+  cleanup!: ContainerCleanup;
+  starts!: ServerStartGate;
+  readonly inUse = new OwnersInUse();
   readonly connections = { noteStart: vi.fn() };
 
   constructor(database: Database, session: Session) {
@@ -71,7 +77,17 @@ export class SessionWorld {
       states: this.states,
       containers: this.containers,
     });
-    const { turns, states, containers, stops } = this;
+    this.starts = new ServerStartGate();
+    const { turns, states, containers, stops, inUse } = this;
+    this.cleanup = new ContainerCleanup({
+      ...records,
+      clock,
+      log,
+      stops,
+      inUse,
+      starts: this.starts,
+      executors: { beforeRecovery: (nodeId) => executors.of(nodeId) },
+    });
     const starts = new AgentStarts(log, pretendWaiting());
     this.launches = new SessionLaunches({ records, executors, connections, turns, states, containers, stops, starts, log });
   }

@@ -273,13 +273,13 @@ it('a change is saved only if the turn is free and the session is still the same
 
 it('containers are neither changed nor stopped for others while the session is being closed', async () => {
   const world = aWorld('running');
-  await world.stops.stopContainers(world.session.id);
+  await world.stops.stopContainers(world.session.id, always);
   expect(world.podman.running(world.session.id)).toEqual([]);
   world.stops.acceptArchive(world.session.id);
   let changes = 0;
   await world.stops.changeContainers(world.session.id, () => Promise.resolve(void (changes += 1)));
   expect(changes).toBe(0);
-  await expect(world.stops.stopContainers(world.session.id)).rejects.toThrow(SessionIsClosingError);
+  await expect(world.stops.stopContainers(world.session.id, always)).rejects.toThrow(SessionIsClosingError);
   world.restart();
   await world.stops.changeContainers(world.session.id, () => Promise.resolve(void (changes += 1)));
   expect(changes).toBe(0);
@@ -291,5 +291,5 @@ it.each(['cancel', 'archive'] as const)('after a %s the containers of the sessio
   let changes = 0;
   await world.stops.changeContainers(world.session.id, () => Promise.resolve(void (changes += 1)));
   expect(changes).toBe(1);
-  await expect(world.stops.stopContainers(world.session.id)).resolves.toBeUndefined();
+  await expect(world.stops.stopContainers(world.session.id, always)).resolves.toBe(true);
 });

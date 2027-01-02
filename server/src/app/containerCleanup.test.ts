@@ -1,0 +1,247 @@
+import { expect, it, vi } from 'vitest';
+import { DiskFullError, StoppingError } from '../core/errors.ts';
+import { later } from '../core/time.ts';
+import { aRecovery, type RecoveryWorld } from '../test/recoveryWorld.ts';
+import { idOf } from '../test/samples.ts';
+
+const SECOND = 1000;
+const AGENT = { running: true, started: true };
+const ENDED = { running: false, started: true, network_open: false, exit_code: 0 };
+const BLOCKED = { hosts: [{ host: 'example.com', count: 1 }], more_hosts: 0 };
+const CHECK = idOf(900);
+
+const stopUnneeded = (own: RecoveryWorld): Promise<void> => own.world.cleanup.stopUnneeded(own.node);
+const removeFinished = (own: RecoveryWorld): Promise<void> => own.world.cleanup.removeFinished(own.node);
+const pass = (own: RecoveryWorld, seconds: number): void => void (own.world.now = later(own.world.now, seconds * SECOND));
+const callsOf = (own: RecoveryWorld, ...names: string[]): string[] =>
+  own.podman.calls.filter((call) => names.some((name) => call.startsWith(name)));
+const reportsOf = (own: RecoveryWorld): number => own.world.eventKinds().filter((kind) => kind === 'network_blocked').length;
+
+it('stops every agent that its session does not need, and leaves the one it follows', async () => {
+  const own = aRecovery('running');
+  const lost = own.podman.add(own.session.id, AGENT);
+  const unstarted = own.podman.add(own.session.id);
+  await stopUnneeded(own);
+  expect(own.running).toEqual(['c1']);
+  expect(callsOf(own, 'stop', 'release', 'discard')).toEqual([`stop ${lost}`, `release ${lost}`, `discard ${unstarted}`]);
+  await stopUnneeded(own);
+  expect(callsOf(own, 'stop', 'discard')).toHaveLength(2);
+});
+
+it('a session that no longer works needs no container, not even the one it followed', async () => {
+  const own = aRecovery('waiting_input');
+  own.podman.set('c1', AGENT);
+  await stopUnneeded(own);
+  expect(own.running).toEqual([]);
+});
+
+it('closes the network of an ended container, and reports the refused hosts once', async () => {
+  const own = aRecovery('waiting_input');
+  const left = own.podman.add(own.session.id, { ...ENDED, network_open: true });
+  own.podman.blocked = BLOCKED;
+  await stopUnneeded(own);
+  await stopUnneeded(own);
+  expect(callsOf(own, 'release')).toEqual([`release ${left}`]);
+  expect(reportsOf(own)).toBe(1);
+  await removeFinished(own);
+  expect(callsOf(own, 'remove')).toEqual(['remove c1', `remove ${left}`]);
+  expect(reportsOf(own)).toBe(2);
+});
+
+it('the wait between tries grows to five minutes, and starts again after a success', async () => {
+  const own = aRecovery('waiting_input');
+  own.podman.add(own.session.id, AGENT);
+  const tries: number[] = [];
+  own.podman.pause = (label) => {
+    if (!label.startsWith('stop')) return Promise.resolve('works');
+    tries.push(seconds);
+    return Promise.resolve('refused');
+  };
+  let seconds = 0;
+  for (; seconds < 750; seconds += 10) {
+    await stopUnneeded(own);
+    pass(own, 10);
+  }
+  expect(tries).toEqual([0, 10, 40, 100, 400, 700]);
+  expect(own.world.cleanup.hasStopped(own.node, own.session.id)).toBe(false);
+  own.answer();
+  pass(own, 300);
+  await stopUnneeded(own);
+  expect(own.world.cleanup.hasStopped(own.node, own.session.id)).toBe(true);
+  own.podman.add(own.session.id, AGENT);
+  await stopUnneeded(own);
+  expect(own.running).toEqual([]);
+});
+
+it('one container that does not stop holds back neither its sister nor another owner', async () => {
+  const own = aRecovery('waiting_input');
+  const stuck = own.podman.add(own.session.id, AGENT);
+  const sister = own.podman.add(own.session.id, AGENT);
+  const unknown = own.podman.add(CHECK, AGENT);
+  own.refuse(`stop ${stuck}`);
+  await stopUnneeded(own);
+  expect(own.running).toEqual([stuck]);
+  expect(own.podman.all.get(sister)?.running).toBe(false);
+  expect(own.podman.all.has(unknown)).toBe(false);
+  expect(own.podman.networksRemoved).toBe(1);
+});
+
+it.each([
+  ['not started', {}],
+  ['running', AGENT],
+  ['ended', ENDED],
+])('a container without a session that is %s is discarded, unless its owner is at work', async (_, fields) => {
+  const own = aRecovery('running');
+  const check = own.podman.add(CHECK, fields);
+  await own.world.inUse.using(CHECK, async () => {
+    await stopUnneeded(own);
+    await removeFinished(own);
+    expect(own.podman.all.has(check)).toBe(true);
+  });
+  await stopUnneeded(own);
+  expect(callsOf(own, 'discard', 'stop', 'remove')).toEqual([`discard ${check}`]);
+});
+
+it('a check that begins while the containers are listed is left alone', async () => {
+  const own = aRecovery('running');
+  const gate = Promise.withResolvers<undefined>();
+  let check: Promise<unknown> = Promise.resolve();
+  own.podman.pause = (label) => {
+    if (label === 'list') {
+      check = own.world.inUse.using(CHECK, () => gate.promise);
+      own.podman.add(CHECK, AGENT);
+      own.answer();
+    }
+    return Promise.resolve('works');
+  };
+  await stopUnneeded(own);
+  expect(own.podman.running(CHECK)).toHaveLength(1);
+  gate.resolve(undefined);
+  await check;
+});
+
+it('an owner whose work fails is no longer in use', async () => {
+  const { inUse } = aRecovery('running').world;
+  await expect(inUse.using(CHECK, () => Promise.reject(new DiskFullError('full')))).rejects.toThrow('full');
+  expect(inUse.has(CHECK)).toBe(false);
+});
+
+it('abandoned networks are looked for again after a failure, which belongs to no session', async () => {
+  const own = aRecovery('running');
+  own.podman.networksProblem = new DiskFullError('no');
+  await stopUnneeded(own);
+  await stopUnneeded(own);
+  expect(own.podman.networksRemoved).toBe(1);
+  expect(own.world.cleanup.hasStopped(own.node, own.session.id)).toBe(true);
+  own.podman.networksProblem = null;
+  pass(own, 10);
+  await stopUnneeded(own);
+  await stopUnneeded(own);
+  expect(own.podman.networksRemoved).toBe(3);
+});
+
+it('no cleanup begins once Nightdokk is stopping', async () => {
+  const own = aRecovery('waiting_input');
+  own.podman.add(own.session.id, AGENT);
+  own.world.starts.stop(1);
+  await expect(stopUnneeded(own)).rejects.toThrow(StoppingError);
+  await expect(removeFinished(own)).rejects.toThrow(StoppingError);
+  expect(callsOf(own, 'stop', 'remove')).toEqual([]);
+});
+
+it('a container that is being started is left alone', async () => {
+  const own = aRecovery('waiting_input');
+  own.podman.pause = async (label) => {
+    if (label.startsWith('start')) {
+      await stopUnneeded(own);
+      await removeFinished(own);
+    }
+    return 'works';
+  };
+  await own.service.reply('go on', [], 1);
+  expect(own.running).toEqual(['c2']);
+  expect(own.session.container_id).toBe('c2');
+  await stopUnneeded(own);
+  expect(own.running).toEqual(['c2']);
+});
+
+it('a reply waits for the cleanup of its session', async () => {
+  const own = aRecovery('waiting_input');
+  const lost = own.podman.add(own.session.id, AGENT);
+  const reached = Promise.withResolvers<undefined>();
+  const gate = Promise.withResolvers<undefined>();
+  own.podman.pause = async (label) => {
+    if (label === `stop ${lost}`) {
+      reached.resolve(undefined);
+      await gate.promise;
+    }
+    return 'works';
+  };
+  const cleanup = stopUnneeded(own);
+  await reached.promise;
+  const reply = own.service.reply('go on', [], 1);
+  for (let turn = 0; turn < 20; turn += 1) await new Promise(setImmediate);
+  expect(own.podman.orders).toEqual([]);
+  gate.resolve(undefined);
+  await cleanup;
+  expect((await reply).state).toBe('running');
+  expect(own.running).toEqual(['c3']);
+});
+
+it('removes an ended container only after its session has read it', async () => {
+  const own = aRecovery('running');
+  own.podman.set('c1', ENDED);
+  await removeFinished(own);
+  expect(callsOf(own, 'remove')).toEqual([]);
+  await own.world.report('completed');
+  await removeFinished(own);
+  expect([...own.podman.all.keys()]).toEqual([]);
+});
+
+it('a container started while the removal looks around keeps its log', async () => {
+  const own = aRecovery('waiting_input');
+  own.podman.pause = async (label) => {
+    if (label !== 'list') return 'works';
+    own.answer();
+    await own.service.reply('go on', [], 1);
+    own.podman.set('c2', ENDED);
+    return 'works';
+  };
+  await removeFinished(own);
+  expect(own.session.container_id).toBe('c2');
+  expect(own.podman.all.has('c2')).toBe(true);
+});
+
+it('a report that the database refuses is saved before its container is removed', async () => {
+  const own = aRecovery('waiting_input');
+  own.podman.blocked = BLOCKED;
+  const claim = vi.spyOn(own.records.events, 'claimNetworkReport').mockImplementationOnce(() => {
+    throw new Error('disk full');
+  });
+  await removeFinished(own);
+  expect(own.podman.all.has('c1')).toBe(true);
+  await removeFinished(own);
+  expect(claim).toHaveBeenCalledTimes(2);
+  expect([own.podman.all.has('c1'), reportsOf(own)]).toEqual([false, 1]);
+});
+
+it('a report that can never be read keeps its container for three looks', async () => {
+  const own = aRecovery('waiting_input');
+  own.refuse('release');
+  const kept: boolean[] = [];
+  for (let look = 0; look < 3; look += 1) {
+    await removeFinished(own);
+    kept.push(own.podman.all.has('c1'));
+  }
+  expect(kept).toEqual([true, true, false]);
+});
+
+it('one container that cannot be removed does not hold back the next', async () => {
+  const own = aRecovery('waiting_input');
+  const next = own.podman.add(own.session.id, ENDED);
+  own.refuse('remove c1');
+  await removeFinished(own);
+  expect([...own.podman.all.keys()]).toEqual(['c1']);
+  expect(own.world.log.error).toHaveBeenCalledWith(expect.stringContaining('could not be removed'), expect.anything());
+  expect(own.podman.calls).toContain(`remove ${next}`);
+});

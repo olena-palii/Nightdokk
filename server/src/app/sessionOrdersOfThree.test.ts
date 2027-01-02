@@ -6,11 +6,11 @@ const LONGEST_MS = 30_000;
 
 const THREE: [Situation, ActName[]][] = [
   ['running', ['cancel', 'question', 'stall']],
-  ['running', ['archive', 'finished answer', 'cleanup']],
+  ['running', ['archive', 'finished answer', 'cleanup of the session']],
   ['running', ['cancel', 'archive', 'question']],
-  ['waiting_input', ['cancel', 'launch', 'cleanup']],
+  ['waiting_input', ['cancel', 'launch', 'cleanup of the session']],
   ['waiting_input', ['cancel', 'archive', 'launch']],
-  ['provisioning', ['cancel', 'launch', 'cleanup']],
+  ['provisioning', ['cancel', 'launch', 'cleanup of the session']],
   ['provisioning', ['cancel', 'launch', 'another launch']],
 ];
 

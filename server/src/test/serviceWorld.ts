@@ -3,11 +3,11 @@ import { ReplyUploads } from '../app/replyUploads.ts';
 import { SessionRequests } from '../app/sessionRequests.ts';
 import { SessionService } from '../app/sessionService.ts';
 import type { ReplyFile } from '../app/sessions.ts';
-import { ServerStartGate } from '../app/startGate.ts';
+import type { ServerStartGate } from '../app/startGate.ts';
 import { WaitingActions } from '../app/waitingActions.ts';
 import { inNewContext } from '../core/lock.ts';
-import { DiskFullError, NodeUnavailableError, NoSuchArtifactError } from '../core/errors.ts';
-import type { Executor, Executors, Place } from '../core/executor.ts';
+import { BranchMovedError, DiskFullError, NodeUnavailableError, NoSuchArtifactError } from '../core/errors.ts';
+import type { AddedText, Executor, Executors, FoundSecret, Place, WorkspacePort } from '../core/executor.ts';
 import { create } from '../core/model.ts';
 import { WorktreeInfo } from '../core/project.ts';
 import type { ProviderPort } from '../core/providers.ts';
@@ -37,6 +37,13 @@ export class PretendComputer {
   isFull = false;
   remoteUrl: string | null = null;
   manifests: string[] = [];
+  head = 'a'.repeat(40);
+  texts: AddedText[] = [];
+  secrets: FoundSecret[] = [];
+  isSearchReady = true;
+  searches = 0;
+  onLook: () => Promise<unknown> = () => Promise.resolve();
+  readonly fetches: Parameters<WorkspacePort['fetchBranch']>[0][] = [];
   version: (offset: number) => string = () => 'first';
 }
 
@@ -54,6 +61,7 @@ export class ServiceWorld {
   requests!: SessionRequests;
   waitingActions!: WaitingActions;
   starts!: ServerStartGate;
+  executors!: Executors;
 
   constructor(world: SessionWorld, limits: { maxBytes?: number; folder?: string } = {}) {
     this.world = world;
@@ -72,7 +80,8 @@ export class ServiceWorld {
     const { world, records, signIns, connections, serverDisk, reading } = this;
     const { clock, log, states, stops, launches } = world;
     const executors = this.#executors();
-    this.starts = new ServerStartGate();
+    this.executors = executors;
+    this.starts = world.starts;
     const spawn = (work: () => Promise<void>): void => void this.jobs.push(work);
     this.waitingActions = new WaitingActions({ stops, starts: this.starts, spawn, log });
     this.service = new SessionService({
@@ -155,8 +164,15 @@ export class ServiceWorld {
         }),
       look: ({ id }: Place) => {
         const folder = computer.workspaces.get(id) ?? null;
-        return Promise.resolve({ exists: folder !== null, folder });
+        return computer.onLook().then(() => ({ exists: folder !== null, folder }));
       },
+      addedByBranch: () => podman.call('look at the branch', () => ({ head: computer.head, texts: computer.texts })),
+      fetchBranch: (order) =>
+        podman.call('fetch', () => {
+          if (order.checked !== null && order.checked !== computer.head) throw new BranchMovedError('the branch moved');
+          computer.fetches.push(order);
+          return { changed: true, head: computer.head };
+        }),
       hasUncommittedChanges: () => Promise.resolve().then(() => computer.hasChanges()),
     };
     const files: Partial<Executor['files']> = {
@@ -176,6 +192,14 @@ export class ServiceWorld {
         });
       },
     };
+    const secrets: Partial<Executor['secrets']> = {
+      isReady: () => Promise.resolve(computer.isSearchReady),
+      findInBranch: () =>
+        podman.call('search', () => {
+          computer.searches += 1;
+          return { head: computer.head, secrets: computer.secrets };
+        }),
+    };
     const projects: Partial<Executor['projects']> = {
       listWorktrees: () => Promise.resolve(computer.worktrees),
       lookAt: (path) => Promise.resolve({ exists: true, readable: !computer.unreadable.has(path) }),
@@ -188,7 +212,7 @@ export class ServiceWorld {
       workspaceProblem: () => Promise.resolve(computer.problem),
       checkFreeSpace: () => (computer.isFull ? Promise.reject(new DiskFullError('disk full')) : Promise.resolve(1)),
     };
-    return { of: () => ({ containers, node: ownNode, projects, workspaces, files }) as unknown as Executor };
+    return { of: () => ({ containers, node: ownNode, projects, workspaces, files, secrets }) as unknown as Executor };
   }
 }
 

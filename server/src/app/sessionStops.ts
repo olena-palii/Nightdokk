@@ -121,10 +121,13 @@ export class SessionStops {
     });
   }
 
-  stopContainers(sessionId: string): Promise<void> {
+  stopContainers(sessionId: string, still: Still): Promise<boolean> {
     return this.#parts.turns.turn(sessionId, { turn: 'end', outlasts: 'an_end' }, async (isFree) => {
-      if (!isFree) throw new SessionIsClosingError();
-      await this.#parts.containers.stopAll(this.#session(sessionId));
+      const session = this.#session(sessionId);
+      if (!isFree || isClosing(session)) throw new SessionIsClosingError();
+      const isStill = still(session);
+      if (isStill) await this.#parts.containers.stopAll(session);
+      return isStill;
     });
   }
 
