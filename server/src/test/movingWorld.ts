@@ -36,6 +36,7 @@ export class MovingWorld extends RunWorld {
   readonly askedHeads: (readonly [string, string | null])[] = [];
   readonly errors: { message: string; error: unknown }[] = [];
   readonly heads = new Map<string, string>();
+  readonly #wanted = new Map<string, string>();
   request: PullRequestFacts | null = null;
   requestRemarks: string[] = [];
   checkLog: string | null = LOG;
@@ -55,10 +56,13 @@ export class MovingWorld extends RunWorld {
   readonly #pullRequests = {
     facts: ({ id }: OrchestratorRun, head: string | null) => {
       this.askedHeads.push([id, head]);
-      return this.computer.answer('facts', () => this.request);
+      return this.computer.answer('facts', () => this.#requestOf(id));
     },
     remarks: () => this.computer.answer('remarks', () => this.requestRemarks),
-    add: (runId: string, commit: string) => void this.published.push(`${runId}/${commit}`),
+    add: (runId: string, commit: string) => {
+      this.published.push(`${runId}/${commit}`);
+      this.#wanted.set(runId, commit);
+    },
     sentBack: (runId: string) => void this.sentBack.push(runId),
   };
   readonly #sessions = {
@@ -165,6 +169,10 @@ export class MovingWorld extends RunWorld {
     const { database } = this.stored;
     database.run(sql`UPDATE config_snapshots SET payload_json = ${payload} WHERE id = ${snapshot_id}`);
     if (sha256 !== null) database.run(sql`UPDATE config_snapshots SET sha256 = ${sha256} WHERE id = ${snapshot_id}`);
+  }
+
+  #requestOf(runId: string): PullRequestFacts | null {
+    return this.request === null ? null : { ...this.request, wanted: this.request.wanted ?? this.#wanted.get(runId) ?? null };
   }
 
   #stop(sessionId: string): void {

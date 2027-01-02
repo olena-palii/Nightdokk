@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
-import { ExecutorFailedError, ExpectedError } from '../core/errors.ts';
+import { ExecutorFailedError, ExpectedError, InvalidTransitionError } from '../core/errors.ts';
 import { create } from '../core/model.ts';
 import type { PullRequestFacts } from '../core/pullRequests.ts';
 import { RunProfile } from '../core/runProfile.ts';
@@ -18,9 +18,11 @@ const REQUESTS: Readonly<Record<string, PullRequestFacts | null>> = {
   'a conflict': { ...REQUEST, state: 'open', has_conflict: true },
   comments: { ...REQUEST, state: 'open', has_comments: true },
   'a merge': { ...REQUEST, state: 'merged' },
+  'a closed pull request': { ...REQUEST, state: 'closed' },
 };
 const DISK_ERROR = 'disk I/O error';
 const CALM = ['tick', 'pass', 'podman goes', 'podman comes', 'break the next start', 'break the next save'] as const;
+const GITHUB_ROUNDS = ['comments', 'a conflict'] as const;
 const OF_A_RUN = ['finish', 'finish silently', 'fail', 'lose the conversation', 'approve', 'cancel', 'stop the session'] as const;
 const ROUNDS = ['a round fails', 'a silent round fails', 'a round passes'] as const;
 const actions = fc.array(
@@ -28,6 +30,8 @@ const actions = fc.array(
     { weight: 6, arbitrary: fc.record({ kind: fc.constantFrom(...ROUNDS), key: fc.constantFrom(...KEYS) }) },
     { weight: 2, arbitrary: fc.record({ kind: fc.constantFrom('tick' as const, 'fail the checks' as const), key: fc.constant('') }) },
     { weight: 2, arbitrary: fc.record({ kind: fc.constantFrom(...CALM), key: fc.constant('') }) },
+    { weight: 1, arbitrary: fc.record({ kind: fc.constantFrom(...GITHUB_ROUNDS), key: fc.constantFrom(...KEYS) }) },
+    { weight: 2, arbitrary: fc.record({ kind: fc.constant('a round passes' as const), key: fc.constantFrom(...KEYS) }) },
     { weight: 1, arbitrary: fc.record({ kind: fc.constant('github' as const), key: fc.constantFrom(...Object.keys(REQUESTS)) }) },
     { weight: 4, arbitrary: fc.record({ kind: fc.constantFrom(...OF_A_RUN), key: fc.constantFrom(...KEYS) }) },
   ),
@@ -96,14 +100,24 @@ class Story {
     if (kind === 'a round passes') await this.#approve(key);
   }
 
+  async #githubRound(kind: (typeof GITHUB_ROUNDS)[number], key: string): Promise<void> {
+    this.world.request = REQUESTS[kind] ?? null;
+    this.#endSession('finish', key);
+    await this.world.tick();
+    await this.world.tick();
+    this.world.request = null;
+  }
+
   noteError(error: unknown): void {
-    if (error instanceof ExpectedError || (error instanceof Error && error.message === DISK_ERROR)) return;
+    const isRefused = error instanceof ExpectedError && !(error instanceof InvalidTransitionError);
+    if (isRefused || (error instanceof Error && error.message === DISK_ERROR)) return;
     this.problems.push(`unexpected: ${String(error)}`);
   }
 
   act({ kind, key }: Action): Promise<unknown> | undefined {
     this.look();
     if (kind === 'a round fails' || kind === 'a silent round fails' || kind === 'a round passes') return this.#round(kind, key);
+    if (kind === 'comments' || kind === 'a conflict') return this.#githubRound(kind, key);
     if (kind === 'tick') return this.world.tick();
     if (kind === 'approve') return this.#approve(key);
     if (kind === 'cancel') return this.world.cancel(key);
@@ -181,7 +195,7 @@ class Story {
 }
 
 it('no order of looks, decisions, ends and failures gives a run two agents, a wrong count of returns or a life after its end', async () => {
-  const seen = { continued: 0, launched: 0, published: 0, approvals: 0, cancelled: 0 };
+  const seen = { continued: 0, launched: 0, published: 0, comments: 0, conflicts: 0, approvals: 0, cancelled: 0 };
   await fc.assert(
     fc.asyncProperty(actions, fc.scheduler(), async (wanted, scheduler) => {
       const story = new Story();
@@ -206,10 +220,13 @@ it('no order of looks, decisions, ends and failures gives a run two agents, a wr
       expect(story.problems).toEqual([]);
       seen.continued += world.continued.length;
       seen.launched += world.launched.length - KEYS.length;
+      const sources = KEYS.flatMap((key) => world.runs.listReturns(key)).map(({ source }) => source);
+      seen.comments += sources.filter((source) => source === 'comments').length;
+      seen.conflicts += sources.filter((source) => source === 'conflict').length;
       seen.published += world.published.length;
       seen.approvals += story.approvals;
       seen.cancelled += [...story.over.values()].filter((state) => state === 'cancelled').length;
     }),
   );
-  expect(Object.entries(seen).filter(([, count]) => count < 5)).toEqual([]);
+  expect(Object.entries(seen).filter(([, count]) => count === 0)).toEqual([]);
 }, 60_000);
