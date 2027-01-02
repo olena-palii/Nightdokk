@@ -178,8 +178,11 @@ export class RulesWorld {
     world.now = later(world.now, milliseconds);
   }
 
-  finishAgents(): void {
+  finishFollowedAgents(): void {
+    const { session } = this;
     for (const container of this.running) {
+      const isFollowedAgain = session?.state === 'provisioning' || session?.container_id === container;
+      if (!isFollowedAgain) continue;
       const { lines, exitCode } = this.#outputs.get(container) ?? NOTHING;
       this.#printed.set(container, lines.length);
       this.podman.set(container, { running: false, exit_code: exitCode });

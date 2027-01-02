@@ -211,7 +211,7 @@ class Trial {
   async #restart(answers: number): Promise<void> {
     const { world } = this;
     const [before, kept] = [this.#state, world.kept];
-    if (this.#case.agentsFinishMeanwhile) world.finishAgents();
+    if (this.#case.agentsFinishMeanwhile) world.finishFollowedAgents();
     world.answersLeft = answers;
     world.startNightdokk();
     await world.workInBackground();
