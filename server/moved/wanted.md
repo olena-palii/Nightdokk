@@ -120,13 +120,12 @@ The length of a text is not a difference: an emoji counts as one character in bo
 ## The doctor and other commands
 
 - **A database of a newer version** is fine for the doctor when this version can read it, as it is for the start of the server. Python's doctor fails on every migration that it does not know.
-- **A database that is not one of this server**, such as the one of the Python server, is named as that. Python says that its migrations are not applied.
+- **A database that is not one of this server**, such as the one of the Python server, is named as that. Python's doctor says of a foreign database that migrations are not applied, or that it does not know them.
 - **The reason why the folder of the backups cannot be read** is written in small letters, such as `permission denied`.
 - **A number in the answers of Podman** has only digits and a sign, and the memory of its machine is no text. Python also takes `1_000` and `"8192"`. Podman prints neither.
 - **A wrong option of the doctor** prints one line on how to use it and ends with 2, as in Python, but in other words. Options cannot be shortened, `--help` is not known, and a port is at most 65535.
 - **Git in `update-kinds`** runs in the executor, which starts for this one question with an empty temporary folder. The commit before has to have 40 small hex digits. `npm run update` gives it so.
-- **A missing `caffeinate`** is noticed a moment after the start, so the next look a second later tries again.
-- **`NIGHTDOKK_DB_PATH` with a link in its folders** keeps the link as long as the file does not exist. Python follows it at once.
+- **Links in the paths of the settings** stay in `NIGHTDOKK_BACKUP_DIR`, and in the folders of `NIGHTDOKK_DB_PATH` as long as the file does not exist. Python follows them at once. Both reach the same files, but the doctor shows the path with the link.
 
 ## HTTP
 
