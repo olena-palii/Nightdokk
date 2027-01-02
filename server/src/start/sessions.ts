@@ -148,6 +148,7 @@ export function joinSessions(needs: SessionNeeds) {
     connections,
     signIns,
     agentStarts,
+    launches,
     waitingActions,
     serverDisk: disk,
     service,
