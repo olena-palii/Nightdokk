@@ -1,0 +1,99 @@
+backend/src/nightdokk/app/sessions.py | bcb0fe79aac5 | parts moved to server/src/app/sessionService.ts
+  CONTINUE
+  CONTINUE_A_CUT_OFF_ANSWER
+  SessionService.start
+  SessionService.get_session | left out, because its callers read the repositories themselves
+  SessionService.list_sessions | left out, because its callers read the repositories themselves
+  SessionService.list_resumable_sessions | left out, because its callers read the repositories themselves
+  SessionService.events_after | left out, because its callers read the repositories themselves
+  SessionService.list_artifacts | left out, because its callers read the repositories themselves
+  SessionService.cancel
+  SessionService.archive
+  SessionService._launch | replaced by SessionService.#launch in server/src/app/sessionService.ts
+  SessionService.archive_steps | moved to server/src/app/sessionService.ts SessionService.archiveSteps
+  SessionService.acknowledge_stop | moved to server/src/app/sessionService.ts SessionService.acknowledgeStop
+  SessionService.reply
+  SessionService.resume_limit | moved to server/src/app/sessionService.ts SessionService.resumeLimit
+  SessionService.continue_work | moved to server/src/app/sessionService.ts SessionService.continueWork
+  SessionService._still_holds | replaced by mayStart in SessionService.#launch in server/src/app/sessionService.ts
+  SessionService._resume | replaced by SessionService.#launch in server/src/app/sessionService.ts
+  SessionService._resume_command | replaced by SessionService.#resumeCommand in server/src/app/sessionService.ts
+backend/src/nightdokk/app/session_requests.py | 2d84ccafae91 | parts moved to server/src/app/sessionRequests.ts
+  CreateSessionRequest | replaced by NewSession in server/src/app/sessions.ts
+  ArtifactUnavailableError | replaced by NoSuchArtifactError and ExecutorFailedError, which server/src/api/sessionReading.ts turns into the same answer
+  ArtifactFile | replaced by the answer of SessionRequests.openArtifact in server/src/app/sessionRequests.ts
+  RequestRepositories | replaced by RequestParts in server/src/app/sessionRequests.ts
+  SessionRequests
+  SessionRequests.create
+  SessionRequests.reply
+  SessionRequests.cancel
+  SessionRequests.archive
+  SessionRequests.files
+  SessionRequests.preview_archive | moved to server/src/app/sessionRequests.ts SessionRequests.previewArchive
+  SessionRequests._has_uncommitted_changes | replaced by SessionRequests.#hasUncommittedChanges in server/src/app/sessionRequests.ts
+  SessionRequests.acknowledge_stop | moved to server/src/app/sessionRequests.ts SessionRequests.acknowledgeStop
+  SessionRequests.open_artifact | moved to server/src/app/sessionRequests.ts SessionRequests.openArtifact
+backend/src/nightdokk/app/waiting_actions.py | 8ef5239c4e2e | moved to server/src/app/waitingActions.ts
+  WaitingActions.carry_out_soon | moved to server/src/app/waitingActions.ts WaitingActions.carryOutSoon
+  WaitingActions.carry_out_waiting | moved to server/src/app/waitingActions.ts WaitingActions.carryOutWaiting
+  WaitingActions._run | replaced by WaitingActions.#run in server/src/app/waitingActions.ts
+backend/src/nightdokk/app/stream_files.py | 86c9afdf3230 | parts moved to server/src/app/replyUploads.ts
+  ReplyFile | replaced by ReplyFile in server/src/app/sessions.ts
+  UploadStore | replaced by ReplyUploads in server/src/app/replyUploads.ts
+  UploadStore.store | replaced by ReplyUploads.write in server/src/app/replyUploads.ts
+  UploadStore.store_all | replaced by ReplyUploads.write in server/src/app/replyUploads.ts
+backend/src/nightdokk/app/workspaces.py | 3d83d4e76232 | parts moved to server/src/app/workspaceSources.ts
+  CloneSource | replaced by SessionSource in server/src/app/sessions.ts
+  SharedWorkspace | replaced by SessionSource in server/src/app/sessions.ts
+  worktree_path | replaced by worktreePath in server/src/app/workspaceSources.ts
+  prepare_workspace | replaced by prepareWorkspace in server/src/app/workspaceSources.ts
+backend/src/nightdokk/app/reply_question.py | b305a8d52091 | moved to server/src/app/replyQuestion.ts
+  require_open_question | replaced by requireOpenQuestion in server/src/app/replyQuestion.ts
+backend/tests/test_session_service.py | 19cb163ec84b | parts moved to server/src/app/sessionService.test.ts
+  test_reply_with_attachment_resumes_provider | replaced by 'a reply with a file resumes the conversation' in server/src/app/sessionService.test.ts
+  test_resume_requires_expired_limit | replaced by 'a pause ends only when its time has come' in server/src/app/sessionService.test.ts
+  test_preflight_failure_stores_no_session | replaced by 'a start that is refused stores no session: %s' in server/src/app/sessionService.test.ts
+  test_a_reply_with_a_bad_file_name_writes_no_file_and_keeps_the_question | replaced by 'a reply with a bad file name writes nothing and keeps the question' in server/src/app/sessionService.test.ts
+backend/tests/test_turn_recovery.py | ef84db9bf29c | parts moved to server/src/app/sessionService.test.ts
+  test_a_reply_gives_a_new_turn_its_retries_back
+  test_a_reply_gives_the_turn_limit_continue_back | replaced by 'a reply gives the one try after a turn limit back' in server/src/app/sessionService.test.ts
+backend/tests/test_usage_totals.py | a97694f6b971 | parts moved to server/src/app/sessionService.test.ts
+  test_a_resumed_conversation_is_counted_once
+  test_a_reply_that_clears_the_conversation_ends_the_session
+backend/tests/test_cancel.py | dd58f0749ecd | parts moved to server/src/app/sessionService.test.ts
+  test_a_cancel_that_is_sent_twice_is_carried_out_once | replaced by 'a cancel that is sent twice is carried out once, and a finished session has none' in server/src/app/sessionService.test.ts
+  test_a_repeated_cancel_does_not_hurry_a_cancel_that_failed
+  test_a_cancel_is_answered_at_once_while_the_container_starts | replaced by 'a cancel during a start is answered at once and wins: %s' in server/src/app/sessionService.test.ts
+backend/tests/test_archive.py | ca1343c6df4f | parts moved to server/src/app/sessionService.test.ts
+  test_an_archive_keeps_the_state_of_a_session_whose_agent_does_not_work | replaced by 'an archive keeps the state of a session whose agent does not work: %s' in server/src/app/sessionService.test.ts
+  test_an_archive_stops_a_working_agent_and_cancels_its_session
+  test_an_archive_that_waits_for_its_container_takes_no_reply | replaced by 'a second archive or a cancel changes nothing while the archive waits, and no reply is taken' in server/src/app/sessionService.test.ts
+  test_a_second_archive_or_a_cancel_changes_nothing_while_the_archive_waits | replaced by 'a second archive or a cancel changes nothing while the archive waits, and no reply is taken' in server/src/app/sessionService.test.ts
+  test_an_archived_session_refuses_everything_and_stays_as_it_is
+  test_a_cancel_leaves_the_log_and_the_archive_after_it_compresses_it | replaced by 'a cancel leaves the saved output as it is, and an archive compresses it' in server/src/app/sessionService.test.ts
+  test_the_timer_reads_a_paused_session_only_until_it_is_closed | replaced by 'the timer sees a paused session only until it is closed' in server/src/app/sessionService.test.ts
+  test_only_the_run_archives_the_session_of_a_step
+backend/tests/test_egress_policy.py | 34a49f1d9098 | parts moved to server/src/app/sessionService.test.ts
+  test_a_session_reaches_its_provider_git_host_and_registries | replaced by 'an agent reaches its provider, the host of Git and the registries of the project' in server/src/app/sessionService.test.ts
+  test_manifests_the_agent_writes_in_its_clone_unlock_nothing | replaced by 'what the agent writes into its clone unlocks nothing, and a reply reads the project again' in server/src/app/sessionService.test.ts
+  test_a_start_from_an_unsafe_workspace_fails_with_the_reason
+  test_a_reply_after_the_agent_wrote_agy_config_is_refused | replaced by 'the same answer can be sent again after its start was refused' in server/src/app/sessionService.test.ts
+  test_the_same_answer_can_be_sent_again_after_the_resume_failed | replaced by 'the same answer can be sent again after its start was refused' in server/src/app/sessionService.test.ts
+backend/tests/test_session_stops.py | 8f8b582a5640 | parts moved to server/src/app/sessionService.test.ts
+  test_a_stop_is_acknowledged_once_and_an_outdated_number_is_refused | replaced by 'a stop is acknowledged once, and an outdated number is refused' in server/src/app/sessionService.test.ts
+backend/tests/test_start_without_podman.py | 6766db910cc5 | parts moved to server/src/app/sessionRequests.test.ts
+  test_a_stop_can_be_acknowledged_only_after_the_recovery | replaced by 'a stop can be acknowledged only after the recovery, also while the node is away' in server/src/app/sessionRequests.test.ts
+backend/tests/test_sessions_api.py | 428bcf775ccf | parts moved to server/src/api/sessionsOfTheService.test.ts
+  test_multipart_reply_and_artifact_download | replaced by 'a reply with a file is taken, and the file can be downloaded' in server/src/api/sessionsOfTheService.test.ts
+  test_the_folder_of_the_files_is_known_while_it_exists | replaced by 'the folder of the files is known while it exists, and the archive says what it deletes' in server/src/api/sessionsOfTheService.test.ts
+  test_the_question_before_an_archive_knows_what_it_stops_and_deletes | replaced by 'the question before an archive knows what it stops and deletes' in server/src/app/sessionRequests.test.ts
+  test_a_reply_answers_503_when_stopping_the_old_container_times_out | replaced by 'a reply is unavailable while the old container does not stop, and can be sent again' in server/src/api/sessionsOfTheService.test.ts
+  test_oversized_reply_does_not_store_partial_attachments | replaced by 'a reply that is too large leaves no file' in server/src/api/sessionsOfTheService.test.ts
+  test_create_clones_selected_worktree | replaced by 'a source is found by its branch or its path' in server/src/app/sessionService.test.ts
+  test_an_unreadable_worktree_only_blocks_sessions_started_from_it | replaced by 'a start that is refused stores no session: %s' in server/src/app/sessionService.test.ts
+  test_a_stop_is_returned_by_the_api_and_acknowledged_once | replaced by 'a stop is acknowledged once, after the recovery' in server/src/api/sessionsOfTheService.test.ts
+  test_an_answer_names_the_question_it_answers | replaced by 'a reply with a file is taken, and the file can be downloaded' in server/src/api/sessionsOfTheService.test.ts
+  test_an_answer_to_a_question_that_is_not_current_is_refused_and_changes_nothing | replaced by 'an answer to a question that is not current changes nothing: %s' in server/src/api/sessionsOfTheService.test.ts
+backend/src/nightdokk/app/session_host.py | 4b7fb28fd471 | parts moved to server/src/app/background.ts
+  Spawn
+  in_thread | replaced by spawnWith in server/src/app/background.ts

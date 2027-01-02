@@ -200,7 +200,8 @@ it('what the agent writes into its clone unlocks nothing, and a reply reads the 
 it('a reply answers only the question that is open', async () => {
   const world = aNewSession();
   await world.startAndRead('wait');
-  await expect(world.reply('go on', [], world.question + 1)).rejects.toThrow(QuestionNotCurrentError);
+  await expect(world.reply('go on', [aFile('one')], world.question + 1)).rejects.toThrow(QuestionNotCurrentError);
+  expect(world.world.podman.calls).not.toContain('write a file');
   expect(world.world.eventKinds()).not.toContain('user_reply');
   expect(world.commands).toHaveLength(1);
 });
@@ -461,6 +462,30 @@ it('an archived session refuses everything and stays as it is', async () => {
   expect(world.service.archive(id)).toEqual(archived);
   expect(world.session).toEqual(archived);
   expect(world.jobs).toEqual([]);
+});
+
+it('a cancel leaves the saved output as it is, and an archive compresses it', async () => {
+  const world = aNewSession();
+  await world.startAndRead('wait');
+  const { id } = world.session;
+  world.service.cancel(id);
+  expect((await world.runJobs()).state).toBe('cancelled');
+  expect(world.world.compressed).toEqual([]);
+  world.service.archive(id);
+  expect(await world.runJobs()).toMatchObject({ state: 'cancelled', archived_at: world.world.now });
+  expect(world.world.compressed).toEqual([id]);
+});
+
+it('the timer sees a paused session only until it is closed', async () => {
+  const world = aNewSession();
+  const { sessions } = world.records;
+  await world.startAndRead('quota');
+  const { id } = world.session;
+  expect(sessions.listResumableSessions().map((each) => each.id)).toEqual([id]);
+  world.service.archive(id);
+  expect(sessions.listResumableSessions()).toEqual([]);
+  expect((await world.runJobs()).state).toBe('paused_limit');
+  expect(sessions.listResumableSessions()).toEqual([]);
 });
 
 it('only the run archives the session of a step', async () => {
