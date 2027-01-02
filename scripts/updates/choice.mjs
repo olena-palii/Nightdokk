@@ -12,12 +12,18 @@ const SERVERS = {
   [NODE]: { sign: 'server/src/start/main.ts', migrations: 'server/src/database/migrations' },
 };
 const FIRST_OF_NODE = '001_start.sql';
-const BY_HAND =
-  'npm run update does not take this step, so nothing was changed. ' +
-  'How to take it: "Changing to the new server" in docs/development.md, in the repository on GitHub';
 const OTHER_SERVER = {
-  [NODE]: `That version has the new server, which begins with an empty database of its own. ${BY_HAND}`,
-  [PYTHON]: `That version has the Python server, which cannot open your database and has nothing of what happened in it. ${BY_HAND}`,
+  [NODE]: [
+    'The newest version has a new server, which begins with empty data. So this update cannot install it. To move to it:',
+    '1. Wait until no agent works.',
+    '2. Stop Nightdokk: press Ctrl+C in its terminal.',
+    '3. Run this command in the project folder: git pull && npm run move-server',
+    'Your old data stays where it is',
+  ].join('\n'),
+  [PYTHON]: [
+    'That version has the old server, which cannot open your data and has nothing of what happened since you moved to the new one.',
+    'So this update cannot install it. The way back is in docs/development.md on GitHub, under "Changing to the new server"',
+  ].join('\n'),
 };
 
 export function serverOf(folder) {

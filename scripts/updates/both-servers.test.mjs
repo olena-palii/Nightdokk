@@ -138,12 +138,12 @@ test('an update does not change the server, in either direction, and says how to
   toTheNewServer(python.remote);
   const forward = await python.update();
   assert.equal(forward.phase, 'failed');
-  assert.match(forward.problem, /begins with an empty database of its own.*nothing was changed/);
+  assert.match(forward.problem, /1\. Wait until no agent works.*npm run move-server\n/s);
 
   const server = world(context, 'new server');
   const back = await server.update({ to: server.first });
   assert.equal(back.phase, 'failed');
-  assert.match(back.problem, /has the Python server, which cannot open your database.*nothing was changed/);
+  assert.match(back.problem, /has the old server, which cannot open your data.*The way back is in docs\/development\.md/s);
 
   for (const { programs, folders, project, state, ...all } of [python, server]) {
     assert.deepEqual([programs.installed, folders(), state().current], [[], [], null]);
@@ -158,7 +158,7 @@ test('an update does not change the server before the first start either, when t
     if (current === 'python') toTheNewServer(remote);
     const { phase, problem } = await update({ to: current === 'python' ? null : first });
     assert.equal(phase, 'failed');
-    assert.match(problem, /nothing was changed/);
+    assert.match(problem, /this update cannot install it/);
   }
 });
 
@@ -217,5 +217,6 @@ test('this checkout has the server that its start scripts start, and the instruc
   const isNew = read('scripts/run.mjs').includes('main.ts');
   assert.equal(serverOf(REPOSITORY), isNew ? 'node' : 'python');
   assert.equal(read('docs/development.md').includes('\n### Changing to the new server\n'), isNew);
+  assert.equal('move-server' in JSON.parse(read('package.json')).scripts, isNew);
   assert.ok(readdirSync(path.join(REPOSITORY, NEW_MIGRATIONS)).includes('001_start.sql'));
 });
