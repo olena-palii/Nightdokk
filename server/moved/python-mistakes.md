@@ -24,6 +24,7 @@ The move carries these over as they are, so that a difference always means a mis
 | Backups are sorted by the date in their name. If the clock was wrong and seven daily or four weekly copies have a later date, a new copy is deleted as soon as it is made | `RetentionService._rotate` | kept |
 | If the server is killed while it makes a backup, the folder with the unfinished copy stays in `backups` for ever | `RetentionService._rotate` | kept |
 | A backup that already has the name of today or of this week is not checked again. If that file is empty or damaged, no new copy is made and the backup counts as good | `RetentionService._rotate` | kept |
+| The copies that are made by switching backups on are made before the setting is saved, so they have backups off: the daily one, and the weekly one if that week had none. Whoever restores one of them has no daily backups until they switch them on again | `RetentionService._change` | kept |
 | If the program that is asked for the limits ends before it has read its input, the error says "Broken pipe" instead of its exit code | `follow_within` in `podman_commands.py` | kept |
 | If a newer commit is added while GitHub starts the checks of the older one again, the newer one shows "waiting" and loses its saved problem until it is published | `SqliteRequestChecksRepository.save_started_again` | kept |
 | If a newer commit is added while broken checks of the older one are read, a refused merge is forgotten although no check starts again | `SqliteRequestChecksRepository.want_recheck` | kept |
