@@ -19,7 +19,10 @@ const OPTIONS = (Object.keys(APPROVERS) as DesignApprover[]).map((value) => ({ v
 const STARTS = 'Who starts rollbacks';
 const STARTERS: Record<RollbackStarter, { label: string; means: string }> = {
   you: { label: 'Always you', means: 'The lead only suggests a rollback.' },
-  auto: { label: 'Auto', means: 'After you report a problem, the lead rolls back the change that is proven to cause it.' },
+  auto: {
+    label: 'Auto',
+    means: 'After you report a problem, the lead rolls back the change that is proven to cause it. Otherwise it asks you.',
+  },
   lead: { label: 'Always the lead', means: 'The lead decides about every rollback.' },
 };
 const STARTER_OPTIONS = (Object.keys(STARTERS) as RollbackStarter[]).map((value) => ({ value, label: STARTERS[value].label }));

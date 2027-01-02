@@ -6,6 +6,7 @@ import type { RollbacksStore } from '@/store/rollbacks';
 export function useMockRollbacks(): RollbacksStore {
   const [rollbacks, setRollbacks] = useState(INITIAL_ROLLBACKS);
   const [failures, setFailures] = useState<RollbacksStore['failures']>({});
+  const [asked, ask] = useState<RollbacksStore['asked']>(null);
   const rollBack = useCallback<RollbacksStore['rollBack']>(({ id, projectId, failure, by = 'you' }, reason) => {
     if (failure !== undefined) {
       setFailures((current) => ({ ...current, [id]: failure }));
@@ -17,7 +18,7 @@ export function useMockRollbacks(): RollbacksStore {
     ]);
   }, []);
   return useMemo(
-    () => ({ rollbacks, failures, since: ROLLBACK_SINCE, installedAt: INSTALLED_AT, problems: REPORTED_PROBLEMS, rollBack }),
-    [rollbacks, failures, rollBack],
+    () => ({ rollbacks, failures, since: ROLLBACK_SINCE, installedAt: INSTALLED_AT, problems: REPORTED_PROBLEMS, asked, ask, rollBack }),
+    [rollbacks, failures, asked, rollBack],
   );
 }

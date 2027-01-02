@@ -1,53 +1,49 @@
-import { useState } from 'react';
 import { answerProblem, confirmedRollback, problemIn, saysYes, type ProblemAnswer, type RollbackTarget } from '@/domain/leadRollback';
 import type { Manager } from '@/domain/managers';
-import { blockerReason, ROLLBACK_PROJECT, timeline } from '@/domain/rollback';
+import { blockerReason, ROLLBACK_PROJECT, standingOf, timeline } from '@/domain/rollback';
 import { useInsightsStore } from '@/store/insights';
 import { useLeadSetupStore } from '@/store/leadSetup';
-import { useRollbacksStore } from '@/store/rollbacks';
-
-interface Reported {
-  id: string;
-  message: string;
-}
+import { useRollbacksStore, type AskedRollback } from '@/store/rollbacks';
 
 export function useLeadRollback(manager: Manager) {
   const { history } = useInsightsStore();
-  const { rollbacks, since, failures, problems, rollBack } = useRollbacksStore();
+  const { rollbacks, since, failures, problems, asked, ask, rollBack } = useRollbacksStore();
   const { profileOf } = useLeadSetupStore();
-  const [asked, setAsked] = useState<Reported | null>(null);
   const ownProject = manager.lead && manager.projectId === ROLLBACK_PROJECT;
 
-  const targetOf = (id: string): RollbackTarget & { failure?: string } => {
-    const row = timeline(history, rollbacks, since)
-      .flatMap((day) => day.rows)
-      .find((item) => item.id === id);
-    if (row?.kind !== 'change') throw new Error(`No change ${id} in the history`);
-    const { title, rollbackBlocker, rollbackFailure } = row.entry;
-    if (row.rolledBack) return { title, state: 'gone' };
-    if (!row.offered) return { title, state: 'old' };
-    const why = rollbackBlocker ? blockerReason(rollbackBlocker) : failures[id];
-    return why ? { title, state: 'stuck', why } : { title, state: 'open', failure: rollbackFailure };
+  const targetOf = (id: string): RollbackTarget & { rowId: string; failure?: string } => {
+    const rows = timeline(history, rollbacks, since).flatMap((day) => day.rows);
+    const change = rows.find((item) => item.id === id);
+    if (change?.kind !== 'change') throw new Error(`No change ${id} in the history`);
+    const { title, rollbackBlocker, rollbackFailure } = change.entry;
+    const { out, lastId } = standingOf(id, rollbacks);
+    const row = { title, rowId: lastId };
+    if (out) return { ...row, state: 'gone' };
+    if (!rows.find((item) => item.id === lastId)?.offered) return { ...row, state: 'old' };
+    const why = rollbackBlocker ? blockerReason(rollbackBlocker) : failures[lastId];
+    const failure = lastId === id ? rollbackFailure : undefined;
+    return why ? { ...row, state: 'stuck', why } : { ...row, state: 'open', failure };
   };
 
-  const act = (answer: ProblemAnswer, { id, message }: Reported, failure: string | undefined) => {
-    setAsked(answer.asks ? { id, message } : null);
+  const act = (answer: ProblemAnswer, target: ReturnType<typeof targetOf>, reported: AskedRollback) => {
+    ask(answer.asks ? reported : null);
     if (!answer.rollBack) return answer.text;
-    rollBack({ id, projectId: ROLLBACK_PROJECT, failure, by: 'the lead' }, message);
-    return failure ? `${failure}.` : answer.text;
+    rollBack({ id: target.rowId, projectId: ROLLBACK_PROJECT, failure: target.failure, by: 'the lead' }, reported.message);
+    return target.failure ? `${target.failure}.` : answer.text;
   };
 
   const reply = (prompt: string): string | null => {
     if (!ownProject) return null;
+    const starter = profileOf(ROLLBACK_PROJECT).rollbacks;
     if (asked && saysYes(prompt)) {
       const target = targetOf(asked.id);
-      return act(confirmedRollback(target), asked, 'failure' in target ? target.failure : undefined);
+      return act(confirmedRollback(starter, target), target, asked);
     }
+    ask(null);
     const problem = problemIn(prompt, problems);
     if (!problem) return null;
     const target = targetOf(problem.target);
-    const answer = answerProblem(profileOf(ROLLBACK_PROJECT).rollbacks, problem.proven, target);
-    return act(answer, { id: problem.target, message: prompt.trim() }, 'failure' in target ? target.failure : undefined);
+    return act(answerProblem(starter, problem.proven, target), target, { id: problem.target, message: prompt.trim() });
   };
 
   return { reply, suggestions: ownProject ? problems.map(({ says }) => ({ label: says, prompt: says })) : [] };

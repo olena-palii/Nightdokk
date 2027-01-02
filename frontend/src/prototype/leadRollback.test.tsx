@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { LeadProfile } from '@/domain/leadSetup';
 import { LEAD_PROFILES } from '@/mocks/leadProfiles';
@@ -17,6 +17,10 @@ function report(problem: string, leadProfiles?: readonly LeadProfile[]) {
   askSuggested(problem);
 }
 const chat = () => within(screen.getByRole('dialog', { name: 'Nightdokk lead' }));
+const say = (text: string) => {
+  fireEvent.change(chat().getByRole('textbox', { name: 'Ask Nightdokk lead' }), { target: { value: text } });
+  fireEvent.click(chat().getByRole('button', { name: 'Send' }));
+};
 const rolledBack = (title: string) => screen.queryByRole('heading', { name: `Rollback of “${title}”` });
 
 beforeEach(() => {
@@ -36,9 +40,40 @@ describe('a problem that you report to the lead', () => {
     report(UNPROVEN);
     expect(chat().getByText(/Shall I roll it back\?/)).toBeInTheDocument();
     expect(rolledBack('Keep the chat open on a narrow screen')).not.toBeInTheDocument();
-    fireEvent.change(chat().getByRole('textbox', { name: 'Ask Nightdokk lead' }), { target: { value: 'yes' } });
-    fireEvent.click(chat().getByRole('button', { name: 'Send' }));
+    say('yes');
     expect(rolledBack('Keep the chat open on a narrow screen')).toBeInTheDocument();
+  });
+
+  it('stays as it is after you said no, also when you say yes later', () => {
+    report(UNPROVEN);
+    say('No, leave it');
+    say('yes');
+    expect(rolledBack('Keep the chat open on a narrow screen')).not.toBeInTheDocument();
+  });
+
+  it('still counts your yes after you looked at another page', async () => {
+    report(UNPROVEN);
+    const go = (hash: string) =>
+      act(() => {
+        window.location.hash = hash;
+        fireEvent(window, new HashChangeEvent('hashchange'));
+      });
+    go('#/home');
+    go('#/history');
+    if (!screen.queryByRole('dialog', { name: 'Nightdokk lead' })) {
+      fireEvent.click(screen.getByRole('button', { name: 'Open Nightdokk lead' }));
+    }
+    await screen.findByRole('dialog', { name: 'Nightdokk lead' });
+    say('yes');
+    expect(rolledBack('Keep the chat open on a narrow screen')).toBeInTheDocument();
+  });
+
+  it('is rolled back again after you brought the change back', () => {
+    report(PROVEN);
+    fireEvent.click(screen.getByRole('button', { name: 'Rollback Rollback of “Show the queue on the page of a run”' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'What was wrong?' })).getByRole('button', { name: 'Rollback' }));
+    say('the queue is still empty');
+    expect(chat().getAllByText(/I rolled back/)).toHaveLength(2);
   });
 
   it('is only suggested with Always you', () => {

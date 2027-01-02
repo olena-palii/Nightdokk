@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, it } from 'vitest';
-import { answerProblem, confirmedRollback, problemIn, type RollbackTarget } from './leadRollback';
+import { answerProblem, confirmedRollback, problemIn, saysYes, type RollbackTarget } from './leadRollback';
 
 const starter = fc.constantFrom('you' as const, 'auto' as const, 'lead' as const);
 const target: fc.Arbitrary<RollbackTarget> = fc.oneof(
@@ -19,15 +19,31 @@ describe('the lead and a reported problem', () => {
     );
   });
 
-  it('does what it asked about only when that is still possible', () => {
-    fc.assert(fc.property(target, (change) => (confirmedRollback(change).rollBack === true) === (change.state === 'open')));
+  it('does what it asked about only when that is still possible and still allowed', () => {
+    fc.assert(
+      fc.property(
+        starter,
+        target,
+        (who, change) => (confirmedRollback(who, change).rollBack === true) === (who !== 'you' && change.state === 'open'),
+      ),
+    );
   });
 
-  it('finds a problem only when the message has all of its words', () => {
+  it('takes only a whole yes for an answer', () => {
     fc.assert(
-      fc.property(fc.string(), fc.array(fc.constantFrom('queue', 'run', 'chat'), { minLength: 1 }), (message, words) => {
-        const found = problemIn(message, [{ says: '', words, target: 'a', proven: true }]);
-        return (found !== null) === words.every((word) => message.toLowerCase().includes(word));
+      fc.property(fc.constantFrom('yes', 'Yes, please', 'do it'), fc.constantFrom(' but not now', ' thanks', '? no'), (yes, rest) => {
+        return saysYes(yes) && !saysYes(yes + rest);
+      }),
+    );
+  });
+
+  it('finds a problem only when a report has all of its words', () => {
+    const words = ['queue', 'run', 'chat'];
+    fc.assert(
+      fc.property(fc.subarray(words), fc.subarray(words, { minLength: 1 }), fc.boolean(), (said, needed, question) => {
+        const message = `the ${said.join(' and the ')} broke${question ? '?' : '.'}`;
+        const found = problemIn(message, [{ says: '', words: needed, target: 'a', proven: true }]);
+        return (found !== null) === (!question && needed.every((word) => said.includes(word)));
       }),
     );
   });

@@ -16,11 +16,12 @@ export interface ProblemAnswer {
 }
 
 export function problemIn(message: string, problems: readonly ReportedProblem[]): ReportedProblem | null {
-  const said = message.toLowerCase();
+  const said = message.trim().toLowerCase();
+  if (said.endsWith('?')) return null;
   return problems.find(({ words }) => words.every((word) => said.includes(word))) ?? null;
 }
 
-export const saysYes = (message: string) => /^\s*(yes|do it|roll it back)\b/i.test(message);
+export const saysYes = (message: string) => /^\s*(yes([ ,]+(please|do it|roll it back))?|do it|roll it back)\s*[.!]?\s*$/i.test(message);
 
 const BLOCKED = {
   gone: () => 'It is rolled back already.',
@@ -39,7 +40,8 @@ export function answerProblem(starter: RollbackStarter, proven: boolean, target:
   return { text: `${cause} ${done(title)}`, rollBack: true };
 }
 
-export function confirmedRollback(target: RollbackTarget): ProblemAnswer {
+export function confirmedRollback(starter: RollbackStarter, target: RollbackTarget): ProblemAnswer {
+  if (starter === 'you') return { text: 'Only you start rollbacks now: press Rollback beside the change in Project history.' };
   if (target.state !== 'open') return { text: 'I cannot roll it back any more.' };
   return { text: done(target.title), rollBack: true };
 }
