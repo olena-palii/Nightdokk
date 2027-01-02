@@ -38,6 +38,7 @@ class Conversation:
         self._answers, self._output = os.pipe()
         handlers = log_handlers(podman, LocalPodmanNode(podman, UUID(int=1)))
         self._jobs: list[Thread] = []
+        self._has_left = False
 
         def spawn(job: Callable[[], None]) -> None:
             self._jobs.append(Thread(target=job, daemon=True))
@@ -70,7 +71,9 @@ class Conversation:
         return message
 
     def leave(self) -> None:
-        os.close(self._server)
+        if not self._has_left:
+            self._has_left = True
+            os.close(self._server)
         self._serving.join(30)
 
     def work_ends_within(self, seconds: float) -> bool:
@@ -79,7 +82,9 @@ class Conversation:
         return not any(job.is_alive() for job in self._jobs)
 
     def close(self) -> None:
-        self._incoming.close()
+        self.leave()
+        Thread(target=self._incoming.readall, daemon=True).start()
+        assert self.work_ends_within(20)
         os.close(self._output)
 
 

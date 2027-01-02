@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { kill } from 'node:process';
+import { setImmediate } from 'node:timers/promises';
 import { expect, it } from 'vitest';
 import { ExecutorFailedError, NodeUnavailableError } from '../core/errors.ts';
 import { NoSuchContainerError } from '../core/executor.ts';
@@ -129,12 +130,21 @@ it('refuses a log with the wrong kind of limit', { timeout: SLOW }, async () => 
   await expect(collected(containers.readLines({ ...FOLLOWED, max_bytes: 5 }))).rejects.toThrow('needs one');
 });
 
-it('a reader that stops early does not learn that the executor ended meanwhile', { timeout: SLOW }, async () => {
-  pretendPodman(WITHOUT_END);
-  const { containers, connection } = await startedNode();
-  const lines = containers.readLines(FOLLOWED)[Symbol.asyncIterator]();
-  await lines.next();
-  const left = lines.return?.();
-  connection.end(new Error('The executor has ended'));
-  await expect(left).resolves.toMatchObject({ done: true });
-});
+it.each(['before', 'after'])(
+  'a reader that stops early does not learn that the executor ended just %s that',
+  { timeout: SLOW },
+  async (when) => {
+    pretendPodman(WITHOUT_END);
+    const { containers, connection } = await startedNode();
+    const lines = containers.readLines(FOLLOWED)[Symbol.asyncIterator]();
+    await lines.next();
+    const end = async (): Promise<void> => {
+      connection.end(new Error('The executor has ended'));
+      await setImmediate();
+    };
+    if (when === 'before') await end();
+    const left = lines.return?.();
+    if (when === 'after') await end();
+    await expect(left).resolves.toMatchObject({ done: true });
+  },
+);
