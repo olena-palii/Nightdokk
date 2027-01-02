@@ -55,4 +55,15 @@ export const LEAD_PROFILES: readonly LeadProfile[] = [
     skills: ['manager-records', 'task-planning'],
     helpers: HELPERS,
   },
+  {
+    name: 'Money',
+    model: 'claude-opus',
+    effort: 'high',
+    agent: 'project-lead',
+    approver: 'you',
+    skills: ['manager-records', 'repo-search', 'task-planning'],
+    helpers: HELPERS,
+  },
 ];
+
+export const LEAD_CHOICES: Readonly<Record<string, string>> = { 'grand-capital': 'Money' };

@@ -46,13 +46,13 @@ describe('Lead setup', () => {
   it('counts a change for every project with the profile, and a copy changes only one', () => {
     open('#/lead-setup/nightdokk');
     pick('Project lead model', /^Haiku/);
-    window.history.pushState(null, '', '#/lead-setup/grand-capital');
+    window.history.pushState(null, '', '#/lead-setup/orbit-audio');
     fireEvent(window, new PopStateEvent('popstate'));
     expect(value('Project lead model')).toMatch(/^Haiku/);
-    fireEvent.change(screen.getByRole('textbox', { name: 'Name of the new lead profile' }), { target: { value: 'Money' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name of the new lead profile' }), { target: { value: 'Audio' } });
     press('Save as profile');
     pick('Project lead model', /^Opus/);
-    expect(value('Lead profile')).toBe('Money');
+    expect(value('Lead profile')).toBe('Audio');
     pick('Lead profile', 'Coding');
     expect(value('Project lead model')).toMatch(/^Haiku/);
   });
