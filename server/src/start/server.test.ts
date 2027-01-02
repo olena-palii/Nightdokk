@@ -1,4 +1,4 @@
-import { expect, it, onTestFinished } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import { startNewServer } from '../test/stories/newServer.ts';
 import { pretendPartsIn } from '../test/stories/playStory.ts';
 import { temporaryFolder } from '../test/storedSession.ts';
@@ -20,8 +20,20 @@ async function aServerWithAQuestion() {
   parts.executor.containers.says('container-1', ['id', 'wait']);
   parts.executor.containers.exits('container-1', 0);
   await server.becomeQuiet();
-  return { server, ask, session, wanted };
+  return { parts, server, ask, session, wanted };
 }
+
+it('a run shows the load that was measured last', async () => {
+  const { parts, server, ask, wanted } = await aServerWithAQuestion();
+  const { id } = (await ask('POST /api/sessions', wanted)).body as { id: string };
+  const reading = { container: 'container-2', session: id, cpu_micros: 1, taken_micros: 2, memory_bytes: 4096 };
+  vi.spyOn(parts.executor.containers.port, 'load').mockResolvedValue([reading]);
+  parts.clock.pass(10);
+  server.startRound();
+  await server.becomeQuiet();
+  const load = { cpu: null, memory_bytes: 4096 };
+  expect((await ask(`GET /api/runs/${id}/resources`)).body).toMatchObject({ sessions: [{ session_id: id, current: load, peak: load }] });
+});
 
 it('sessions, runs, approvals and replies are refused after the stop, and nothing of them is saved', async () => {
   const { server, ask, session, wanted } = await aServerWithAQuestion();

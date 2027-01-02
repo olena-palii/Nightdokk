@@ -33,12 +33,20 @@ case "$1 $2" in
   'ps --quiet') ;;
   'ps '*)
     case "$*" in
-      *status=running*) touch "$here/measuring"; while [ -e "$here/podman" ] && [ ! -e "$here/measured" ]; do sleep 0.02; done ;;
-    esac
-    echo '[]' ;;
+      *status=running*)
+        touch "$here/measuring"
+        while [ -e "$here/podman" ] && [ ! -e "$here/measured" ]; do sleep 0.02; done
+        printf '[{"Id": "agent", "Labels": {"nightdokk.session_id": "%s"}}]' "$(cat "$here/session")" ;;
+      *) echo '[]' ;;
+    esac ;;
+  'stats '*) echo 'agent|1000|2000|4096' ;;
   'image inspect') echo source=one ;;
   'create --name') echo proxy ;;
-  'create '*) echo agent ;;
+  'create '*)
+    for word; do
+      case "$word" in nightdokk.session_id=*) echo "\${word#*=}" > "$here/session" ;; esac
+    done
+    echo agent ;;
   'logs --follow') case "$*" in *egress*) echo '{"listening": 3128}' ;; *) exec sleep 60 ;; esac ;;
   'container inspect') echo 10.89.0.2 ;;
   'start --') case "$3" in agent) touch "$here/preparing"; while [ -e "$here/podman" ] && [ ! -e "$here/release" ]; do sleep 0.02; done ;; esac ;;
@@ -275,6 +283,10 @@ export class ServerPlace {
 
   eventIds(): unknown[] {
     return readOnce(this.database, sql`SELECT id FROM events ORDER BY id`).map(({ id }) => id);
+  }
+
+  memoryPeaks(): unknown[] {
+    return readOnce(this.database, sql`SELECT memory_peak_bytes AS peak FROM session_resource_usage`).map(({ peak }) => peak);
   }
 
   states(): unknown[] {
