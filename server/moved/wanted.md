@@ -59,6 +59,7 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **The lines of a log come after an offset.** The executor keeps no position, so a new connection can go on.
 - **The saved log is written before the transaction**, not inside it, because a flush blocks Node for too long.
 - **The saved log is in `data/server/logs/<session>/`**, and the logs of checks are `data/server/check-logs/<run>/<commit>.log`. Both belong to the server. An agent can no longer change its own log.
+- **The log of a failed check** is read and written only for a commit in the right form, and not if the file is a symbolic link. It is flushed, and only its owner can read it. Python puts any text for the commit into the path, follows a link, does not flush, and leaves the rights to the system. Real commits always have the right form.
 - **The retention deletes that log together with the artifacts** of the session. If the node does not answer, only the artifacts wait.
 - **The disk of the server has its own check for free space.** The check of the node no longer covers it. It asks for 1 GB that is free right now. Python asks for 5 GB, and on macOS counts space that the system can clear, which Node cannot read. The node still asks for those 5 GB on its own disk, in the queue and when it creates a container.
 - **Half a line at the end of a saved log is removed** when the log is opened or archived, also one that another container wrote. Order: cut the line, flush the file, then remove the marker.
@@ -105,6 +106,15 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **The visitor is checked before the body** of `PUT /api/remote-access`. Python answers 422 first if the body is not JSON.
 - **Requests that our pages do not send** are read by Node and Hono: a path with `..`, `%2F` or a backslash, a whole address as the path, an unknown method or `CONNECT`, more than 16 KB of headers, an unusual or second name of the host, the same cookie or `Accept` twice, or a cookie with `%`. Some get another refusal, and a few work in only one of the two servers. Each still needs the exact host and a working link or cookie.
 - **An error in the gate** has our own text in the log, without the path, because it can hold a link. Its answer has the shared headers too. The warning about the list of devices ends with the reason instead of a traceback.
+- **The pages for devices** have an `ETag` made from their content, and no `Last-Modified`. The answer to a `HEAD` has no `Content-Length`. A request for a part of a file gets the whole file. A folder without `/` at the end of its address is not found, where Python would redirect to its `index.html`, and neither is a file with `/` at the end or an API address with an encoded `/api/`. A `404.html` is not looked for. A file that the server may not read answers 500, where Python answers 401 or breaks off. A `.map` is sent as JSON, and an `.svg` with its charset. Our built pages need none of these.
+- **When remote access closes, a request that still waits at the limit** loses its connection. In Python it gets the answer 500. A connection that has not asked anything yet takes up the whole limit, which is a second when the access is turned off. Python closes it at once.
+- **The reason in "Cannot listen on"** has the words of Node, such as `listen EADDRNOTAVAIL: address not available`.
+- **Pages that were lost are built into a new folder.** Python builds them into the same one again. When that build fails, Python also deletes what was left in the folder, and here it stays until the access closes.
+- **An address that means every network**, such as `0.0.0.0`, is refused when the port for devices opens. Python would listen on it, but the search for the home address never returns one.
+- **An installed site whose folder is gone** is refused before the address is saved. Python saves it first, so the access counts as on and is tried again, and the devices of an old address are forgotten.
+- **A build of the pages that fails with an error** is deleted. Python keeps the folder, and its next try serves a half-built page. The real build returns its problems instead.
+- **The port for devices writes nothing into the log** when it opens, closes or cuts a request at the limit. In Python uvicorn writes a few lines.
+- **`prototype:share` that is ended with `SIGTERM`** stops in the same way as with Ctrl-C and ends with 0. Python stops too, but ends with the signal.
 
 ## Several computers
 
@@ -122,3 +132,6 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **Turns of a session are first come, first served.** In Python any waiting thread may get the turn next. Two exceptions stay as in Python: after a cancel is asked, all others that wait give up, and a stop lets a waiting report go first. For that the stop gives the turn back, waits until the reports have ended, and then joins the end of the line.
 - **Spawned work that fails is logged.** In Python the thread ends, and the error is only printed.
 - **Right before a queued run starts, the queue looks again** whether the run still waits, has no session and a place is free. Python counts the free places once for each pass. A session can go on in between, such as after a reply, and Python then starts one run more than the limit.
+- **An approval of an unknown run while the server stops** says that the run is not found. Python says that Nightdokk is stopping. The run is read first, because its computer decides which lock to take.
+- **An unexpected error while the server works on a pull request or reads its checks is not logged during a stop**, because every call that the stop cuts off fails then. Python logs it. Before a stop, both log it.
+- **The facts of a run about its pull request are read again after Git has answered**, so what was saved meanwhile counts, such as a new commit or an approval. Python uses the older ones.
