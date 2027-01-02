@@ -1,7 +1,8 @@
 import type { ContainerPort } from '../core/executor.ts';
 import type { Ask } from './ask.ts';
+import { readLines } from './logLines.ts';
 
-export const containers = (ask: Ask, askAlways: Ask): Omit<ContainerPort, 'readLines'> => ({
+export const containers = (ask: Ask, askAlways: Ask): ContainerPort => ({
   create: async (order) => (await ask('container.create', { ...order, command: [...order.command], hosts: [...order.hosts] })).container,
   start: async (container) => {
     await ask('container.start', { container });
@@ -22,5 +23,6 @@ export const containers = (ask: Ask, askAlways: Ask): Omit<ContainerPort, 'readL
   inspect: (container) => ask('container.inspect', { container }),
   list: async () => (await ask('container.list', {})).containers,
   ceiling: () => askAlways('container.ceiling', {}),
+  readLines: readLines(ask),
   load: async () => (await ask('container.load', {})).readings,
 });

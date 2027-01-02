@@ -3,7 +3,7 @@ import type { Readable, Writable } from 'node:stream';
 import { Connection } from './connection.ts';
 import { notResponding } from './executorError.ts';
 
-interface Executor {
+export interface StartedExecutor {
   connection: Connection;
   pid: number | undefined;
   stop: () => Promise<void>;
@@ -35,7 +35,8 @@ function hasStreams(child: { stdin: Writable | undefined; stdout: Readable | und
   return child.stdin !== undefined && child.stdout !== undefined;
 }
 
-export async function startExecutor(program: ExecutorProgram): Promise<Executor> {
+export async function startExecutor(program: ExecutorProgram, signal?: AbortSignal): Promise<StartedExecutor> {
+  signal?.throwIfAborted();
   const { node } = program;
   const child = launch(program);
   const failed = new Promise<Error>((resolve) => child.once('error', resolve));
@@ -43,11 +44,23 @@ export async function startExecutor(program: ExecutorProgram): Promise<Executor>
   const closed = new Promise<void>((resolve) => child.once('close', () => resolve()));
   const connection = new Connection(child.stdout, child.stdin);
   void failed.then((error) => connection.end(error));
-  const hello = await connection.hello;
-  if (hello.node !== node) {
-    const cause = new Error(`The executor belongs to the node ${hello.node}`);
-    connection.end(cause);
-    throw notResponding(cause);
+  const giveUp = (): void => {
+    connection.end(signal?.reason);
+    child.kill('SIGKILL');
+  };
+  signal?.addEventListener('abort', giveUp, { once: true });
+  try {
+    const hello = await connection.hello;
+    if (hello.node !== node) {
+      const cause = new Error(`The executor belongs to the node ${hello.node}`);
+      connection.end(cause);
+      throw notResponding(cause);
+    }
+  } catch (error) {
+    await closed;
+    throw error;
+  } finally {
+    signal?.removeEventListener('abort', giveUp);
   }
   return {
     connection,
