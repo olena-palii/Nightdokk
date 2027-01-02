@@ -45,6 +45,7 @@ exec '{GIT}' "$@"
 
 class Started:
     def __init__(self, folder: Path, *options: str) -> None:
+        self._asked = 0
         command = [sys.executable, "-m", "nightdokk.executor", "--node", _NODE]
         self.process = subprocess.Popen(
             [*command, "--data", str(folder / "data"), *options],
@@ -62,10 +63,11 @@ class Started:
         return json.loads(self.process.stdout.readline())
 
     def ask(self, method: str, **params: object) -> None:
-        self._send({"id": 1, "method": method, "params": params})
+        self._asked += 1
+        self._send({"id": self._asked, "method": method, "params": params})
 
     def cancel(self) -> None:
-        self._send({"cancel": 1})
+        self._send({"cancel": self._asked})
 
     def _send(self, message: dict[str, object]) -> None:
         assert self.process.stdin is not None
