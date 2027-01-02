@@ -78,29 +78,43 @@ export class Updates implements BackgroundJob {
   }
 
   async run(stopped: AbortSignal): Promise<void> {
-    const look = (): Promise<void> => endsSoonAfter(stopped, this.checkIfDue());
-    if (stopped.aborted) return;
-    await look();
-    await repeat(TICK_MS, stopped, look);
+    const look = (): Promise<void> => this.checkIfDue();
+    const checks = async (): Promise<void> => {
+      if (!stopped.aborted) await look();
+      await repeat(TICK_MS, stopped, look);
+      await this.#checking.hold(() => undefined);
+    };
+    await endsSoonAfter(stopped, checks());
   }
 
   checkIfDue(): Promise<void> {
     return this.#checking.hold(() => this.#checkMain({ onlyIfDue: true }));
   }
 
-  checkNow(): Promise<UpdateStatus> {
-    return this.#checking.hold(async () => {
-      await this.#checkMain({ onlyIfDue: false });
-      if (this.#parts.stopping.aborted) throw new CheckStoppedError();
-      return this.status();
+  async checkNow(): Promise<UpdateStatus> {
+    const { stopping } = this.#parts;
+    const answered = new AbortController();
+    const stopped = new Promise<never>((_, reject) => {
+      const leave = (): void => reject(new CheckStoppedError());
+      if (stopping.aborted) leave();
+      else stopping.addEventListener('abort', leave, { once: true, signal: answered.signal });
     });
+    const check = async (): Promise<UpdateStatus> => {
+      await this.#checkMain({ onlyIfDue: false });
+      return this.status();
+    };
+    try {
+      return await Promise.race([stopped, this.#checking.hold(check, { signal: stopping })]);
+    } finally {
+      answered.abort();
+    }
   }
 
   async #readLocalChanges(code: CodeRepository): Promise<void> {
     if (this.#knowsLocalChanges) return;
     const { commit, changed } = await code.runningCode();
-    this.#knowsLocalChanges = true;
     if (commit !== this.#startup.commit) return;
+    this.#knowsLocalChanges = true;
     this.#startup = { ...this.#startup, has_local_changes: changed };
     if (this.#status.commit === commit) this.#status = { ...this.#status, has_local_changes: changed };
   }

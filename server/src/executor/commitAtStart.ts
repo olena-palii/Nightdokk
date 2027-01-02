@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import process from 'node:process';
 import type { Log } from '../core/log.ts';
+import { CommitSha } from '../core/project.ts';
 
 const WAIT_MS = 10_000;
 const CHOOSES_REPOSITORY: ReadonlySet<string> = new Set([
@@ -20,7 +21,10 @@ export function commitAtStart(code: string, log: Pick<Log, 'warning'>): string |
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !CHOOSES_REPOSITORY.has(name)));
   try {
     // eslint-disable-next-line sonarjs/no-os-command-from-path -- Nightdokk uses the Git of the user, as requireGit checks
-    return execFileSync('git', COMMAND, { cwd: code, env, encoding: 'utf8', timeout: WAIT_MS, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+    const head = execFileSync('git', COMMAND, { cwd: code, env, encoding: 'utf8', timeout: WAIT_MS, stdio: ['ignore', 'pipe', 'pipe'] });
+    const commit = CommitSha.safeParse(head.trim());
+    if (!commit.success) throw new Error('its commit does not have 40 hex digits');
+    return commit.data;
   } catch (error) {
     log.warning(`The running version of Nightdokk is unknown: ${(error as Error).message}`);
     return null;

@@ -222,6 +222,35 @@ it('a check under way never replaces a newer result', async () => {
   expect(code.compareWithMain).toHaveBeenCalledTimes(2);
 });
 
+it.each(['hasRemote', 'runningCode', 'fetchMain', 'compareWithMain', 'hasFiles'] as const)(
+  'a stop answers every request for a check at once when %s hangs, and starts no check that waited',
+  async (step) => {
+    const { world, code } = pretendCode();
+    world.main = NEWER;
+    const { updates, stopping } = await updatesOf(code);
+    const [asked, goesOn] = [Promise.withResolvers<undefined>(), Promise.withResolvers<never>()];
+    code[step].mockImplementation(() => {
+      asked.resolve(undefined);
+      return goesOn.promise;
+    });
+    const requests = [updates.checkNow(), updates.checkNow()];
+    const answers = Promise.allSettled(requests);
+    await asked.promise;
+    const ended = vi.fn();
+
+    stopping.abort();
+
+    const stopped = { status: 'rejected', reason: new CheckStoppedError() };
+    expect(await answers).toEqual([stopped, stopped]);
+    const running = updates.run(stopping.signal).then(ended);
+    await nextRound();
+    expect(ended).not.toHaveBeenCalled();
+    goesOn.reject(new VcsError('git was stopped'));
+    await running;
+    expect(code[step]).toHaveBeenCalledOnce();
+  },
+);
+
 it('a check that a stop interrupts does not answer with the last result', async () => {
   const { code } = pretendCode();
   const { updates, stopping } = await updatesOf(code);
@@ -335,6 +364,17 @@ it('the version that runs stays the one of the start, also when the executor ans
   await updates.checkIfDue();
   expect(updates.status()).toMatchObject({ state: 'up_to_date', commit: FIRST, has_local_changes: false });
   expect(updates.backendCommit).toBe(FIRST);
+});
+
+it('local changes are read again until the folder has the version that runs', async () => {
+  const { code } = pretendCode();
+  const { updates, clock } = await updatesOf(code);
+  code.runningCode.mockResolvedValueOnce({ commit: NEWER, changed: false }).mockResolvedValue({ commit: FIRST, changed: true });
+  await updates.checkIfDue();
+  expect(updates.status()).toMatchObject({ state: 'up_to_date', has_local_changes: false });
+  clock.passedMs += 30 * MINUTE_MS;
+  await updates.checkIfDue();
+  expect(updates.status()).toMatchObject({ state: 'local_changes', commit: FIRST, has_local_changes: true });
 });
 
 it('local changes are known after the first check', async () => {
