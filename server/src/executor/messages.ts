@@ -28,6 +28,7 @@ export interface components {
       name: string;
       offset: number;
       content: string;
+      is_last: boolean;
     };
     Availability: {
       available: boolean;

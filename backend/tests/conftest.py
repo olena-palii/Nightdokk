@@ -8,6 +8,7 @@ import pytest
 from hypothesis import settings
 
 from demo.fakes import FakeClock, FakeConnections, FakeExecutionNode, FakeProvider
+from executor_process import VcsThroughExecutor, running_executor
 from leftovers import watched
 from nightdokk.adapters.session_files import LocalSessionFiles
 from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository
@@ -17,6 +18,7 @@ from nightdokk.adapters.vcs import GitVcsAdapter
 from nightdokk.app.session_host import SessionHost, SessionStorage
 from nightdokk.app.sessions import SessionService
 from nightdokk.core.models import Session
+from nightdokk.core.ports import VcsPort
 from support import GIT, Jobs, Lifecycle, create_session, session_repositories
 
 PROPERTY_PROFILES = {"quick": (10, 10), "normal": (100, 50), "deep": (5000, 100)}
@@ -32,6 +34,15 @@ settings.load_profile(os.environ.get("PROPERTY_PROFILE", "normal"))
 def no_process_left_behind(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
     with watched(tmp_path_factory.getbasetemp()):
         yield
+
+
+@pytest.fixture(params=["direct", "through the executor"])
+def vcs(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[VcsPort]:
+    if request.param == "direct":
+        yield GitVcsAdapter(Path("git"))
+        return
+    with running_executor(tmp_path / "data") as executor:
+        yield VcsThroughExecutor(executor)
 
 
 @pytest.fixture

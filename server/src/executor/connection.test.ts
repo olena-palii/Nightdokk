@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 import { Connection } from './connection.ts';
 
 const NODE = '3f2b8c1e-6a4d-4e0b-9a57-1c2d3e4f5a6b';
-const HELLO = { hello: { protocol: 3, node: NODE } };
+const HELLO = { hello: { protocol: 4, node: NODE } };
 const NOT_RESPONDING = { kind: 'node_unavailable', message: 'Podman is not responding' };
 
 function connected(...messages: unknown[]) {
@@ -117,7 +117,7 @@ it.each([
 });
 
 it.each([
-  ['another version of the messages', { hello: { protocol: 4, node: NODE } }],
+  ['another version of the messages', { hello: { protocol: 5, node: NODE } }],
   ['an answer before the greeting', { id: 0, result: { available: true } }],
 ])('does not connect after %s', async (_, message) => {
   const { connection, answer } = connected();
