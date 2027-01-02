@@ -95,7 +95,7 @@ export function ChatLog({
   return (
     <ChatScroll follow={follow} frameClassName="chat-log-frame min-h-0 flex-[1_1_0]" className="chat-log h-full">
       {header}
-      <Message author={run.agentOf?.task ? 'Coordinator' : 'You'} mine={!run.agentOf?.task} meta="Task">
+      <Message author={run.agentOf?.task ? 'Nightdokk' : 'You'} mine={!run.agentOf?.task} meta="Task">
         {run.agentOf?.task ?? run.title}
       </Message>
       {!run.agentOf?.task && (

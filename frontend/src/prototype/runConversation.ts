@@ -76,10 +76,10 @@ export function withPrDecision(run: Run, decision: PrDecision, by: 'byOwner' | '
     ...run,
     verdict: undefined,
     status: { state: 'running' },
-    stage: 'implement',
+    stage: 'work',
     now: canFixConflict(pr) ? `Merging ${run.base} and resolving the conflict` : `Working on ${ASKED[by]} requested changes`,
     updatedMinAgo: 0,
-    loops: [...run.loops, { from: 'review', to: 'implement', reason: decision.comment, atMin: elapsedMinutes(run), [by]: true }],
+    loops: [...run.loops, { from: 'review', to: 'work', reason: decision.comment, atMin: elapsedMinutes(run), [by]: true }],
     pr: { ...pr, review: 'none', conflict: false, unresolvedComments: 0 },
   };
 }

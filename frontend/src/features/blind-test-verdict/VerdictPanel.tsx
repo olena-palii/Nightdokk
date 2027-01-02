@@ -5,7 +5,7 @@ import { hasNoMark } from '@/domain/profileMarks';
 import { runModels } from '@/domain/types';
 import { ProviderLabel } from '@/features/ai-limits/ProviderLabel';
 import type { BlindTest } from '@/features/blind-test-data/blindTestTypes';
-import { managerSettings } from '@/features/orchestrator-profiles/profiles';
+import { workSettings } from '@/features/orchestrator-profiles/profiles';
 import { Badge, Button, Panel, cx, focusRing, type StatusTone } from '@/ui';
 import { useProfilesStore } from '@/store/profiles';
 import { standings, verdictOf, type Standing, type Verdict } from './verdict';
@@ -40,7 +40,7 @@ function RoundMarks({ row, onOpenRound }: { row: Standing; onOpenRound: (roundNu
 function VersionIdentity({ row, revealed, rank }: { row: Standing; revealed: boolean; rank: number }) {
   if (!revealed) return <span className="text-style-label text-heading">Hidden version {rank}</span>;
   const { variant } = row;
-  const settings = variant.kind === 'job' ? variant : managerSettings(variant.profile);
+  const settings = variant.kind === 'job' ? variant : workSettings(variant.profile);
   return (
     <div className="min-w-0 space-y-0.5">
       <p className="text-style-label text-heading">{row.name}</p>

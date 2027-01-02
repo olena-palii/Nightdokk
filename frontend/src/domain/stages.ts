@@ -3,9 +3,7 @@ import { isBeforeWork } from './runState';
 import { stageIds, type PullRequestSummary, type Run, type StageId, type StageLoop } from './types';
 
 export const STAGE_LABELS: Record<StageId, { label: string; shortLabel: string }> = {
-  reproduce: { label: 'Reproduce', shortLabel: 'Repro' },
-  implement: { label: 'Implement', shortLabel: 'Impl' },
-  refactor: { label: 'Refactor', shortLabel: 'Refac' },
+  work: { label: 'Work', shortLabel: 'Work' },
   verify: { label: 'Verify', shortLabel: 'Verify' },
   ci: { label: 'CI', shortLabel: 'CI' },
   review: { label: 'Review', shortLabel: 'Review' },
@@ -101,9 +99,7 @@ export function roundSummary(run: Run): RoundSummary {
 }
 
 export const STEP_STAGE: Record<StageId, RunStageId> = {
-  reproduce: 'work',
-  implement: 'work',
-  refactor: 'work',
+  work: 'work',
   verify: 'checks',
   ci: 'checks',
   review: 'agent_review',
@@ -127,12 +123,17 @@ export function pipelineTrack(run: Run) {
     if (index > current || isBeforeWork(run)) return { ...base, state: 'not_started' as const };
     if (index === current) return { ...base, ...currentStage(run), attempt: id === 'review' ? 1 : loopsThrough(run, run.stage).length + 1 };
     const skipped = stageIds.filter((step) => STEP_STAGE[step] === id).every((step) => run.skippedStages.includes(step));
-    return { ...base, state: skipped ? ('skipped' as const) : ('done' as const) };
+    if (!skipped) return { ...base, state: 'done' as const };
+    const noReview = id === 'agent_review' ? { ...NO_REVIEW_LABEL, note: NO_REVIEW_LABEL.label } : {};
+    return { ...base, ...noReview, state: 'skipped' as const };
   });
 }
 export function loopGate(loop: StageLoop): RunStageId {
   return loop.byOwner || loop.byManager ? 'review' : STEP_STAGE[loop.from];
 }
+const NO_REVIEW_LABEL = { label: 'No review', shortLabel: 'No review' };
+export const NO_REVIEW_NOTE = 'No review: no review step fitted this change.';
+export const hasNoReview = (run: Pick<Run, 'skippedStages'>) => run.skippedStages.includes('review');
 export const MANAGER_STAGE_LABEL = { label: 'Manager', shortLabel: 'Manager' };
 
 export function gateLabel(loop: StageLoop): string {

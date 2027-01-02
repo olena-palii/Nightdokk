@@ -1,5 +1,4 @@
 import { runModels } from '@/domain/types';
-import type { StageDefinition } from '@/features/stage-config/stageData';
 import { INITIAL_STAGE_DEFINITIONS } from '@/mocks/stageDefinitions';
 
 const RENAMED_MODELS: Readonly<Record<string, keyof typeof runModels>> = {
@@ -30,34 +29,93 @@ function migrateVersion(version: unknown): unknown {
 }
 
 const MAIN_STEPS = ['rep-test', 'imp-code', 'ref-clean'];
+const OLD_ROLES = ['reproduce', 'implement', 'refactor'];
+const OLD_ROLE_SKILLS = ['repo-search', 'test-suite', 'code-review'];
+const OLD_INSTRUCTIONS = ['agents', 'helpers'].flatMap((workers) => {
+  const text = `Check that the task has enough input and ask the owner when it does not. Choose which ${workers} work and in what order. Decide what to do with everything the checks and the reviewers return.`;
+  return [text, `${text} Record every decision with its reason, and ask the owner only when you cannot decide.`];
+});
 
-function toOneAgent(version: unknown, role: StageDefinition): unknown {
-  if (!record(version) || !Array.isArray(version.steps)) return version;
-  const steps = version.steps.filter(record);
-  const kept = steps.find((step) => MAIN_STEPS.includes(String(step.id))) ?? steps.find((step) => step.enabled) ?? steps[0];
-  const agent = { ...(kept ?? role.versions[0]?.steps[0]), id: role.id, name: role.name, description: role.summary };
-  return { ...version, steps: [{ ...agent, enabled: steps.some((step) => step.enabled), limits: undefined }] };
+const RENAMED_STAGES: Readonly<Record<string, string>> = { Review: 'Agent review' };
+
+function migrateText(text: unknown): unknown {
+  return typeof text === 'string' ? text.replace('what the coordinator can act on', 'what the run agent can act on') : text;
 }
-
-function toWorkRole<T extends { kind?: unknown; versions: unknown[] }>(stage: T, current: StageDefinition | undefined) {
-  if (current?.kind !== 'work' || stage.kind !== 'stage') return stage;
-  return { ...stage, kind: 'work', versions: stage.versions.map((version) => toOneAgent(version, current)) };
-}
-
-const RENAMED_STAGES: Readonly<Record<string, string>> = { 'Orchestrator Manager': 'Coordinator', Review: 'Agent review' };
 
 function migrateStage(stage: unknown): unknown {
   if (!record(stage) || !Array.isArray(stage.versions)) return stage;
-  const current = INITIAL_STAGE_DEFINITIONS.find((item) => item.id === stage.id);
   const name = typeof stage.name === 'string' ? (RENAMED_STAGES[stage.name] ?? stage.name) : stage.name;
-  return toWorkRole({ ...stage, name, versions: stage.versions.map(migrateVersion) }, current);
+  const versions = stage.versions
+    .map(migrateVersion)
+    .map((version) => (record(version) ? { ...version, instructions: migrateText(version.instructions) } : version));
+  return { ...stage, name, versions };
+}
+
+interface OldStage {
+  id: unknown;
+  enabled: unknown;
+  main: unknown;
+  versions: unknown[];
+}
+
+const isOldStage = (stage: unknown): stage is OldStage & Record<string, unknown> => record(stage) && Array.isArray(stage.versions);
+
+const mainOf = (stage: OldStage) => stage.versions[Number(stage.main) - 1];
+
+function pickStep(version: unknown) {
+  const steps = record(version) && Array.isArray(version.steps) ? version.steps.filter(record) : [];
+  return steps.find((step) => MAIN_STEPS.includes(String(step.id))) ?? steps.find((step) => step.enabled) ?? steps[0];
+}
+
+function isWorking(role: OldStage): boolean {
+  const version = mainOf(role);
+  const steps = record(version) && Array.isArray(version.steps) ? version.steps.filter(record) : [];
+  return role.enabled !== false && steps.some((step) => step.enabled);
+}
+
+function workSkills(coordinator: OldStage, working: readonly OldStage[]): string[] {
+  const added = [coordinator, ...working].flatMap((role) => {
+    const skills = pickStep(mainOf(role))?.skills;
+    return Array.isArray(skills) ? skills.map(String).filter((skill) => !OLD_ROLE_SKILLS.includes(skill)) : [];
+  });
+  return [...new Set([...working.map((role) => String(role.id)), ...added])];
+}
+
+function workStage(coordinator: OldStage, roles: readonly OldStage[]) {
+  const seed = INITIAL_STAGE_DEFINITIONS.find((stage) => stage.id === 'work');
+  const working = roles.filter(isWorking);
+  const lead = working.find((role) => role.id === 'implement') ?? working[0] ?? roles[0];
+  if (!seed || !lead) return null;
+  const skills = workSkills(coordinator, working);
+  const led = mainOf(coordinator);
+  const own = record(led) && !OLD_INSTRUCTIONS.includes(String(led.instructions)) ? led.instructions : undefined;
+  const versions = lead.versions.map((version, index) => {
+    const base = seed.versions[Math.min(index, seed.versions.length - 1)];
+    const picked = pickStep(version);
+    const { model, effort, agent } = picked ?? {};
+    return {
+      instructions: own ?? base?.instructions,
+      limits: record(led) ? led.limits : undefined,
+      steps: [{ ...base?.steps[0], ...(picked && { model, effort, agent }), skills }],
+    };
+  });
+  return { ...seed, main: lead.main, versions };
+}
+
+function toWorkAgent(stages: readonly unknown[]): unknown[] {
+  const coordinator = stages.filter(isOldStage).find((stage) => stage.id === 'orchestrator');
+  if (!coordinator) return [...stages];
+  const roles = stages.filter(isOldStage).filter((stage) => OLD_ROLES.includes(String(stage.id)));
+  const work = workStage(coordinator, roles);
+  const rest = stages.filter((stage) => !record(stage) || (stage.id !== 'orchestrator' && !OLD_ROLES.includes(String(stage.id))));
+  return work ? [work, ...rest] : [...stages];
 }
 
 const REMOVED_STAGES: readonly unknown[] = ['verify', 'ci'];
 
 function migrateStages(stages: unknown): unknown {
   if (!Array.isArray(stages)) return stages;
-  return stages.filter((stage) => !record(stage) || !REMOVED_STAGES.includes(stage.id)).map(migrateStage);
+  return toWorkAgent(stages.filter((stage) => !record(stage) || !REMOVED_STAGES.includes(stage.id)).map(migrateStage));
 }
 
 type Rename = (name: unknown) => unknown;

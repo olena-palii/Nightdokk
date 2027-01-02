@@ -8,7 +8,7 @@ const AT = '2026-12-13 10:00';
 const [seed] = PAST_RUNS as [Run, ...Run[]];
 const at = (key: string, fields: Partial<Ticket> = {}) => newTicket({ id: key, key, boardId: 'board', title: key, ...fields });
 const human = (column: BoardColumn): Ticket['work'] => ({ kind: 'human', column });
-const run = (fields: Partial<Run>): Run => ({ ...seed, id: 'run', pr: null, stage: 'implement', planning: undefined, ...fields });
+const run = (fields: Partial<Run>): Run => ({ ...seed, id: 'run', pr: null, stage: 'work', planning: undefined, ...fields });
 const agent: Ticket['work'] = { kind: 'agent', runId: 'run' };
 
 function changesOf(before: Partial<TicketsAndRuns>, after: Partial<TicketsAndRuns>): Record<string, string> {
@@ -58,9 +58,7 @@ it('says what happened to the run of an agent', () => {
   expect(change({ status: { state: 'cancelled' } })).toBe('doing > ready: Cancelled by you (You)');
   expect(change({ status: { state: 'failed' } })).toBe('doing > ready: Run failed (Agent)');
   expect(change({ stage: 'review' })).toBe('doing > review: Ready for review (Agent)');
-  expect(change({ stage: 'implement' }, run({ status: { state: 'running' }, stage: 'review' }))).toBe(
-    'review > doing: Run continued (Agent)',
-  );
+  expect(change({ stage: 'work' }, run({ status: { state: 'running' }, stage: 'review' }))).toBe('review > doing: Run continued (Agent)');
   const merged = PAST_RUNS.find(({ pr, status }) => pr?.state === 'merged' && status.state === 'completed');
   expect(change({ status: { state: 'completed' }, pr: merged?.pr ?? null })).toBe('doing > done: Merged (You)');
 });

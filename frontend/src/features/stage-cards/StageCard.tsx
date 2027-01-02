@@ -9,7 +9,7 @@ import {
   type StageVersionEntry,
 } from '@/features/stage-config/stageData';
 import { AgentSummary, OverviewStepList } from '@/features/stage-steps/StageStepList';
-import { Badge, Button, cx, focusRing, Panel, Switch } from '@/ui';
+import { Badge, Button, cx, focusRing, Panel } from '@/ui';
 
 function CardBody({
   item,
@@ -25,20 +25,6 @@ function CardBody({
   return <OverviewStepList steps={entry.steps} onToggleStep={onToggle} />;
 }
 
-function RoleSwitch({
-  item,
-  entry,
-  onToggle,
-}: {
-  item: StageDefinition;
-  entry: StageVersionEntry;
-  onToggle: (id: string, on: boolean) => void;
-}) {
-  const [agent] = entry.steps;
-  if (!agent) return null;
-  return <Switch aria-label={`Enable ${item.name}`} checked={agent.enabled} onCheckedChange={(on) => onToggle(agent.id, on)} />;
-}
-
 export function StageCard({
   item,
   onSelect,
@@ -50,7 +36,7 @@ export function StageCard({
 }) {
   const entry = item.versions[item.main - 1];
   if (!entry) return null;
-  const limitsText = item.kind === 'orchestrator' ? null : formatStageLimits(entry.limits);
+  const limitsText = item.kind === 'work' ? null : formatStageLimits(entry.limits);
   const toggle = (id: string, enabled: boolean) => {
     const steps = entry.steps.map((step) => (step.id === id ? { ...step, enabled } : step));
     update({ ...item, versions: item.versions.map((version) => (version === entry ? { ...version, steps } : version)) });
@@ -81,7 +67,6 @@ export function StageCard({
             <Pencil size={14} aria-hidden />
             Edit
           </Button>
-          {item.kind === 'work' ? <RoleSwitch item={item} entry={entry} onToggle={toggle} /> : null}
         </div>
       </div>
       <p className="text-style-caption text-text-secondary">{item.summary}</p>
@@ -91,14 +76,13 @@ export function StageCard({
   );
 }
 
-export function RunLimits({ coordinator, update }: { coordinator: StageDefinition; update: (next: StageDefinition) => void }) {
-  const setLimits = (limits: StageLimits) =>
-    update({ ...coordinator, versions: coordinator.versions.map((version) => ({ ...version, limits })) });
+export function RunLimits({ work, update }: { work: StageDefinition; update: (next: StageDefinition) => void }) {
+  const setLimits = (limits: StageLimits) => update({ ...work, versions: work.versions.map((version) => ({ ...version, limits })) });
   return (
     <LimitsEditor
       labelPrefix="Run"
       fields={['maxRounds', 'maxMinutes', 'maxTokens']}
-      limits={coordinator.versions[coordinator.main - 1]?.limits}
+      limits={work.versions[work.main - 1]?.limits}
       onChange={setLimits}
     />
   );

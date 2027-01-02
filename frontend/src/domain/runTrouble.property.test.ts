@@ -10,7 +10,7 @@ const status: fc.Arbitrary<RunStatus> = fc.oneof(
   fc.constantFrom('failed' as const, 'running' as const, 'queued' as const, 'cancelled' as const).map((state) => ({ state })),
 );
 const event: fc.Arbitrary<StreamEvent> = fc.record({
-  stage: fc.constant('implement' as const),
+  stage: fc.constant('work' as const),
   minutesAgo: fc.nat(500),
   at: fc.constant('09:00:00'),
   text: fc.string({ minLength: 1 }),

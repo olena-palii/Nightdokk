@@ -15,7 +15,7 @@ function stepEvent(run: Run, step: RunStep, at: string): StreamEvent {
     case "running":
       return { ...base, kind: "text", text: `Working on: ${step.label}.` };
     case "waiting":
-      return { ...base, kind: "text", text: `Stopped at: ${step.label}. I go on when the coordinator calls me.` };
+      return { ...base, kind: "text", text: `Stopped at: ${step.label}. I go on when the run agent has answered.` };
     case "cancelled":
       return { ...base, kind: "text", text: `Stopped before the end: ${step.label}.` };
     default:
@@ -37,7 +37,7 @@ function workSession(run: Run, steps: readonly [RunStep, ...RunStep[]]): Omit<Ag
 
 function stepsByAgent(run: Run): [RunStep, ...RunStep[]][] {
   const groups = new Map<string, [RunStep, ...RunStep[]]>();
-  for (const step of run.steps.filter(({ state }) => state !== "pending")) {
+  for (const step of run.steps.filter(({ stage, state }) => stage !== "work" && state !== "pending")) {
     const key = step.agent ?? step.id;
     const group = groups.get(key);
     if (group) group.push(step);
@@ -46,13 +46,18 @@ function stepsByAgent(run: Run): [RunStep, ...RunStep[]][] {
   return [...groups.values()];
 }
 
-const COORDINATOR: Omit<AgentSession, "id"> = { agent: null, role: "Coordinator", task: "", stepIds: [], stream: [] };
+const WORK_AGENT = "Run agent";
+
+function mainSession(run: Run): Omit<AgentSession, "id"> {
+  const stepIds = run.steps.filter((step) => step.stage === "work" && step.state !== "pending").map((step) => step.id);
+  return { agent: null, role: WORK_AGENT, task: "", stepIds, stream: [] };
+}
 
 export function withAgentSessions(runs: readonly Run[]): Run[] {
   let next = FIRST_AGENT_SESSION;
   return runs.map((run) => {
     if (run.kind !== "orchestrator" || run.status.state === "queued") return run;
-    const sessions = [COORDINATOR, ...stepsByAgent(run).map((steps) => workSession(run, steps))];
+    const sessions = [mainSession(run), ...stepsByAgent(run).map((steps) => workSession(run, steps))];
     return { ...run, agentSessions: sessions.map((session) => ({ ...session, id: sessionId(next++) })) };
   });
 }
