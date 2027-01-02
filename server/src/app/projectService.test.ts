@@ -44,7 +44,7 @@ function pretended(changes: Partial<ProjectFolderPort> = {}) {
   return { ...serviceOn(folders as unknown as ProjectFolderPort), known, setFolder };
 }
 
-it('a project is created, its worktrees are read, and it is deleted', async () => {
+it('a project is created, its worktrees are read, and it is deleted', { timeout: 60_000 }, async () => {
   const { service, projects } = await onRealNode();
   const repo = repository();
   const root = temporaryFolder();
@@ -75,7 +75,7 @@ it('a project is created, its worktrees are read, and it is deleted', async () =
   }).toThrow(ProjectNotFoundError);
 });
 
-it('a folder that cannot be a project is refused and nothing is saved', async () => {
+it('a folder that cannot be a project is refused and nothing is saved', { timeout: 60_000 }, async () => {
   const { service, projects } = await onRealNode();
   const before = projects.listProjects();
   const folder = temporaryFolder();

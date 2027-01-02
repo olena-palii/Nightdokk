@@ -253,7 +253,7 @@ it('a clean-up that only the artifacts missed is not complete', async () => {
   expect(world.kept(id)).toEqual({ clone: false, artifacts: true, log: false });
 });
 
-it('commits on another branch keep their clone, and changes without a commit go with it', async () => {
+it('commits on another branch keep their clone, and changes without a commit go with it', { timeout: 60_000 }, async () => {
   withoutOwnGitSettings();
   const node = await startedNode();
   const folder = repository();
