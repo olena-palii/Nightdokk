@@ -14,6 +14,7 @@ interface VersionBrowserProps {
   baseOf?: (shown: number, latest: number) => number;
   framed?: boolean;
   renderText: (version: BrowsedVersion, showChange: (number: number) => void) => ReactNode;
+  renderChanges?: (from: number, to: number) => ReactNode;
 }
 
 const previous = (shown: number, latest: number) => (shown === 1 ? latest : shown - 1);
@@ -23,7 +24,7 @@ interface OpenVersion {
   comparedFrom: number | null;
 }
 
-type ShownVersionProps = Pick<VersionBrowserProps, 'versions' | 'startsComparing' | 'baseOf' | 'renderText'> & {
+type ShownVersionProps = Pick<VersionBrowserProps, 'versions' | 'startsComparing' | 'baseOf' | 'renderText' | 'renderChanges'> & {
   shown: BrowsedVersion;
   comparedFrom: number | null;
   onShowChange: (number: number) => void;
@@ -36,6 +37,7 @@ function ShownVersion({
   startsComparing = true,
   baseOf = previous,
   renderText,
+  renderChanges,
   onShowChange,
 }: ShownVersionProps) {
   const [comparing, setComparing] = useState(startsComparing);
@@ -64,6 +66,7 @@ function ShownVersion({
           initial={comparedFrom ?? baseOf(shown.number, latest)}
           text={shown.text}
           shown={shown.number}
+          renderChanges={renderChanges}
         />
       ) : (
         renderText(shown, showChange)
