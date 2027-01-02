@@ -57,6 +57,17 @@ describe('Lead setup', () => {
     expect(value('Project lead model')).toMatch(/^Haiku/);
   });
 
+  it('asks before another profile moves the lead to another company', () => {
+    open('#/lead-setup/nightdokk');
+    const question = () => within(screen.getByRole('dialog', { name: 'Change from Claude to Codex?' }));
+    pick('Lead profile', 'Game development');
+    fireEvent.click(question().getByRole('button', { name: 'Cancel' }));
+    expect(value('Lead profile')).toBe('Coding');
+    pick('Lead profile', 'Game development');
+    fireEvent.click(question().getByRole('button', { name: 'Change company' }));
+    expect(value('Lead profile')).toBe('Game development');
+  });
+
   it('keeps one effort for the lead, set in its chat or on its page', () => {
     open('#/statistics');
     press('Open Statement import · Manager');
@@ -73,6 +84,12 @@ describe('Lead setup', () => {
     const researcher = screen.getByRole('switch', { name: 'Enable Researcher' });
     fireEvent.click(researcher);
     expect(researcher).toHaveAttribute('aria-checked', 'false');
+    press('Add helper agent');
+    pick('New helper agent', 'architect');
+    press('Add');
+    expect(screen.getByRole('heading', { name: 'architect', level: 3 })).toBeInTheDocument();
+    pick('Agent for architect', 'planner');
+    expect(screen.getByRole('heading', { name: 'planner', level: 3 })).toBeInTheDocument();
     press('Add helper agent');
     pick('New helper agent', 'architect');
     press('Add');

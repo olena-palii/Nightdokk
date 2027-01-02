@@ -11,6 +11,7 @@ export interface HelperAgent {
   name: string;
   does: string;
   required?: true;
+  added?: true;
   enabled: boolean;
   model: RunModelId;
   effort: EffortLevel;

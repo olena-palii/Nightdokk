@@ -8,6 +8,10 @@ import { EffortSelect, withModel } from '@/features/stage-config/stepEffort';
 import { ChipsField } from '@/features/step-conditions/ChipsField';
 import { Panel, Select, Switch, type SelectOption } from '@/ui';
 
+export const roleOf = (agent: keyof typeof agents) => ({ name: agent, does: agents[agent].split('\n')[0] ?? '' });
+
+export const isAgent = (name: string): name is keyof typeof agents => Object.hasOwn(agents, name);
+
 export const AGENT_NAMES = Object.keys(agents).sort();
 const AGENT_OPTIONS: readonly SelectOption<string>[] = AGENT_NAMES.map((name) => ({ value: name, label: name }));
 const SKILL_NAMES = Object.keys(skills).sort();
@@ -68,7 +72,7 @@ export function HelperCard({ helper, onChange }: { helper: HelperAgent; onChange
               aria-label={`Agent for ${helper.name}`}
               value={helper.agent}
               options={AGENT_OPTIONS}
-              onChange={(agent) => onChange({ ...helper, agent })}
+              onChange={(agent) => onChange({ ...helper, agent, ...(helper.added && isAgent(agent) ? roleOf(agent) : {}) })}
             />
           </label>
           <DefinitionLink name={helper.agent} label="View agent" aria-label={`View agent: ${helper.agent}`} />

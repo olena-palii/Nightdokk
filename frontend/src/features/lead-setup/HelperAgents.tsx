@@ -2,18 +2,19 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import type { HelperAgent, LeadProfile } from '@/domain/leadSetup';
 import { runModels } from '@/domain/types';
-import { agents } from '@/features/definition-link/definitions';
+import { newId } from '@/domain/newId';
+import type { agents } from '@/features/definition-link/definitions';
 import { Block } from '@/features/manager-profiles/ProfileBlock';
 import type { LeadProfileChange } from '@/store/leadSetup';
 import { Button, Panel, Select } from '@/ui';
-import { AGENT_NAMES, HelperCard } from './HelperCard';
+import { AGENT_NAMES, HelperCard, isAgent, roleOf } from './HelperCard';
 
 const NEW_HELPER_MODEL = 'claude-sonnet';
 
 const newHelper = (agent: keyof typeof agents): HelperAgent => ({
-  id: agent,
-  name: agent,
-  does: agents[agent].split('\n')[0] ?? '',
+  ...roleOf(agent),
+  id: newId(),
+  added: true,
   enabled: true,
   model: NEW_HELPER_MODEL,
   effort: runModels[NEW_HELPER_MODEL].defaultEffort,
@@ -22,8 +23,6 @@ const newHelper = (agent: keyof typeof agents): HelperAgent => ({
   limits: { maxMinutes: 10, maxTokens: 30_000 },
   skills: [],
 });
-
-const isAgent = (name: string): name is keyof typeof agents => Object.hasOwn(agents, name);
 
 function AddHelper({ free, onAdd, onClose }: { free: readonly string[]; onAdd: (helper: HelperAgent) => void; onClose: () => void }) {
   const [agent, setAgent] = useState(free[0] ?? '');
@@ -48,7 +47,7 @@ function AddHelper({ free, onAdd, onClose }: { free: readonly string[]; onAdd: (
 export function HelperAgents({ profile, update }: { profile: LeadProfile; update: (patch: LeadProfileChange) => void }) {
   const [adding, setAdding] = useState(false);
   const { helpers } = profile;
-  const free = AGENT_NAMES.filter((name) => !helpers.some((helper) => helper.agent === name || helper.id === name));
+  const free = AGENT_NAMES.filter((name) => !helpers.some((helper) => helper.agent === name));
   return (
     <Block
       title="Helper agents"
