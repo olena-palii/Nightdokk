@@ -1,6 +1,6 @@
 import { NodeUnavailableError } from '../core/errors.ts';
 import type { Executor } from '../core/executor.ts';
-import type { Ask } from './ask.ts';
+import { type Ask, unlessStopped } from './ask.ts';
 import type { Connection } from './connection.ts';
 import { gitHub } from './gitHub.ts';
 import { inOwnErrors } from './ownErrors.ts';
@@ -34,8 +34,8 @@ export class NodeExecutors {
       workspaces: workspaces(ask),
       files: sessionFiles(ask),
       secrets: secretSearch(ask),
-      remoteGit: remoteGit(ask),
-      github: gitHub(ask),
+      remoteGit: remoteGit(unlessStopped(ask)),
+      github: gitHub(unlessStopped(ask)),
     };
   }
 }

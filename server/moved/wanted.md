@@ -74,9 +74,12 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A clone from a worktree** is made only if the executor finds the path in the list of the project's worktrees at that moment. Python looks it up before the start only.
 - **A file is read in pieces.** When the file changes or a new one takes its name during a download, the download has to start again. If it changes during each of five tries to read one piece, the piece fails. Python keeps the old file open and sends the rest of it.
 - **Attachments travel in pieces of 1 MiB** through the folder `uploads/`. A file that was not written to the end never appears under its name. In Python a part of it can stay. So `uploads/` and `artifacts/` have to be on one disk that knows hard links. Python needs neither.
-- **Without its executor, Git and files do not answer either.** They count as "Podman is not responding", although they do not use Podman. In Python they are part of the server.
+- **Without its executor, Git, files, GitHub and the search for secrets do not answer either.** They count as "Podman is not responding" (`NodeUnavailableError`, no `RemoteError`), although they do not use Podman. In Python they are part of the server.
 - **The path of an artifact** may not be absolute or contain `..`. Python has no such check, but it saves no such path.
-- **An error of Git over 16,384 characters is shortened** to its start and its end, because a message has a limit.
+- **An error of Git, `gh` or gitleaks over 16,384 characters is shortened** to its start and its end, because a message has a limit.
+- **The commit of a merge** has to be 40 hex characters. Python takes any text from GitHub. GitHub never sends another one.
+- **Half of a surrogate pair in an answer to a comment, or in a text for the search for secrets,** becomes U+FFFD. In Python the answer fails, and the search gets a question mark. Python refuses such a text earlier, when it reads the file of the agent.
+- **A folder of a project copy that cannot be made or cleaned** fails with `VcsError` and the same text. In Python it is an `OSError`, and the caller treats both in the same way.
 - **The error "Run workspace is missing"** cannot name the path, because the executor gives no path for a folder that is not there.
 - **A folder that cannot be looked at**, because a folder above it is closed or its name is too long, counts as not there and not readable. Python ends such a request with an internal error when a project is added.
 - **A worktree whose path is not valid UTF-8** is left out of the list, because JSON cannot carry it.

@@ -3,6 +3,7 @@ from typing import Any
 
 from nightdokk.adapters.project_copies import GitProjectCopies
 from nightdokk.adapters.push import GitPush
+from nightdokk.core.ports import VcsError
 from nightdokk.core.pull_requests import BaseCopy, BranchPush, ProjectCopy
 from nightdokk.core.session_files import check_attachment_name
 from nightdokk.executor.channel import Call, Handler
@@ -54,7 +55,10 @@ class RemoteGitAnswers:
 
     def _refresh_copy(self, order: CopyOrder, call: Call) -> Nothing:
         copy = ProjectCopy(self._data.project_copy(order.project), order.url, order.base)
-        self._copies.refresh(copy, call.is_stopped)
+        try:
+            self._copies.refresh(copy, call.is_stopped)
+        except OSError as exc:
+            raise VcsError(str(exc)) from exc
         return Nothing()
 
     def _write_newest_base(self, order: BaseOrder) -> BaseAnswer:

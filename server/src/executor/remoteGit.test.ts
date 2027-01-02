@@ -109,4 +109,16 @@ it('ends a push that hangs when the caller stops', async () => {
   stop.abort();
 
   await expect(pushed).rejects.toBeInstanceOf(RemoteError);
+  const copied = remoteGit.refreshCopy({ project: ID, url: folder, base: 'main' }, stop.signal);
+  await expect(copied).rejects.toMatchObject({ name: 'RemoteError', problem: 'unreachable' });
+});
+
+it('says why the folder of a copy cannot be made, as an error of Git that is tried again', async () => {
+  const { remoteGit, url, data } = await project();
+  writeFileSync(path.join(data, 'projects'), 'a file instead of the folder');
+
+  await expect(remoteGit.refreshCopy({ project: ID, url, base: 'main' })).rejects.toMatchObject({
+    name: 'VcsError',
+    message: expect.stringContaining('projects') as string,
+  });
 });

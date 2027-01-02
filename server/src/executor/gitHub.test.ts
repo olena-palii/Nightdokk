@@ -2,9 +2,12 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { execPath } from 'node:process';
 import { expect, it } from 'vitest';
+import type { GitHubPort } from '../core/executor.ts';
 import { RemoteError } from '../core/pullRequests.ts';
 import { programsOnPath, startedNode } from '../test/realExecutor.ts';
 import { temporaryFolder } from '../test/storedSession.ts';
+import type { Ask } from './ask.ts';
+import { gitHub } from './gitHub.ts';
 
 const REPOSITORY = { owner: 'someone', name: 'project' };
 const [HEAD, MERGED] = ['a'.repeat(40), 'f'.repeat(40)];
@@ -184,4 +187,43 @@ it('keeps the kind and the words of a refusal', async () => {
   expect(await failure()).toMatchObject({ problem: 'refused', message: 'gh: Validation Failed (HTTP 422)' });
   expect(await failure()).toMatchObject({ problem: 'signed_out', message: 'GitHub is signed out. Run gh auth login' });
   expect(await failure()).toMatchObject({ problem: 'unreachable' });
+});
+
+const CALLS: { [M in keyof GitHubPort]: (github: GitHubPort, signal: AbortSignal) => Promise<unknown> } = {
+  read: (github, signal) => github.read(REPOSITORY, 7, signal),
+  find: (github, signal) => github.find(REPOSITORY, 'nightdokk/one', signal),
+  open: (github, signal) => github.open(REPOSITORY, { branch: 'nightdokk/one', base: 'main', title: 'fix: it', body: '' }, signal),
+  close: (github, signal) => github.close(REPOSITORY, 7, signal),
+  reopen: (github, signal) => github.reopen(REPOSITORY, 7, signal),
+  merge: (github, signal) => github.merge(REPOSITORY, { number: 7, commit: HEAD, title: 'fix: it' }, signal),
+  rerun: (github, signal) => github.rerun(REPOSITORY, HEAD, signal),
+  log: (github, signal) => github.log(REPOSITORY, 'https://github.com/someone/project/actions/runs/1/job/22', signal),
+  comments: (github, signal) => github.comments(REPOSITORY, 7, signal),
+  answer: (github, signal) => github.answer(REPOSITORY, 7, { comment: 'C1', thread: null, url: PAGE, text: null }, signal),
+  setResolved: (github, signal) => github.setResolved('T1', true, signal),
+};
+
+it.each(Object.entries(CALLS))('a stop reaches the executor: %s', async (_, call) => {
+  const { signal } = new AbortController();
+  const seen: unknown[] = [];
+  const ask: Ask = (_method, _params, options) => {
+    seen.push(options?.signal);
+    return Promise.reject(new Error('seen'));
+  };
+
+  await expect(call(gitHub(ask), signal)).rejects.toThrow('seen');
+
+  expect(seen).toEqual([signal]);
+  expect(seen[0]).toBe(signal);
+});
+
+it('a stop before the call is a failure on the way to GitHub, and starts nothing', async () => {
+  const { github, asked } = await project({});
+
+  for (const call of Object.values(CALLS)) {
+    const stopped = { name: 'RemoteError', problem: 'unreachable', message: 'Nightdokk is stopping' };
+    await expect(call(github, AbortSignal.abort())).rejects.toMatchObject(stopped);
+  }
+
+  expect(asked()).toEqual([]);
 });
