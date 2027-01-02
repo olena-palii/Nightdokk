@@ -21,7 +21,10 @@ export interface HelperAgent {
   skills: string[];
 }
 
+export type DesignApprover = 'you' | 'auto' | 'lead';
+
 export interface LeadProfile {
+  approver: DesignApprover;
   name: string;
   model: RunModelId;
   effort: EffortLevel;

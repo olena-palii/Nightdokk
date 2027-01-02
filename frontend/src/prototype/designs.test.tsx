@@ -4,10 +4,11 @@ import { askSuggested } from '@/test/askSuggested';
 import { pressBack } from '@/test/pressBack';
 import { chooseValue, openList } from '@/test/select';
 import { PrototypeApp } from './PrototypeShell';
+import { ALWAYS_YOU } from '@/test/alwaysYou';
 
 function open(hash: string) {
   window.history.replaceState(null, '', hash);
-  render(<PrototypeApp />);
+  render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
 }
 
 const click = (name: string | RegExp) => {

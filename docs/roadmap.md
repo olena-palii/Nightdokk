@@ -122,13 +122,14 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 | mvp | 3 | `run-report`, `pr-problems` | – |
 | mvp | 4 | `merge-run`, `request-changes` | **report-ui:** `merge-run`, `request-changes` |
 | next | 1 | `boards`, `run-activity`, `agent-artifacts`, `saved-endings`, `run-diff`, `stage-proof`, `library`, `projects-page`, `speech-to-text`, `requests-list`, `load-test`, `version-rollback`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `codex-signals`, `antigravity-signals`, `usage-page`, `provider-sign-in`, `project-limits`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue` | **runs-ui:** `run-activity`, `stage-proof`, `stage-columns`<br>**sessions:** `run-activity`, `agent-artifacts`, `saved-endings`, `load-test`, `run-retry`, `session-caches`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `provider-sign-in`, `context-size`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types`<br>**shell:** `version-rollback`, `project-filter`, `usage-page`, `provider-sign-in`, `project-limits` |
-| next | 2 | `task-run-link`, `saved-starts`, `run-files`, `library-versions`, `project-history`, `small-tasks`, `item-keys`, `task-dependencies`, `task-priority`, `task-details`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `issue-task-link`, `migration-rollback` | **boards-ui:** `task-run-link`, `small-tasks`, `item-keys`, `task-dependencies`, `task-priority`, `task-details`, `many-boards`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
+| next | 2 | `task-run-link`, `saved-starts`, `run-files`, `library-versions`, `small-tasks`, `project-history`, `item-keys`, `task-dependencies`, `task-priority`, `task-details`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `issue-task-link`, `migration-rollback` | **boards-ui:** `task-run-link`, `small-tasks`, `item-keys`, `task-dependencies`, `task-priority`, `task-details`, `many-boards`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
 | next | 3 | `delegate-task`, `report-page`, `run-message`, `run-pause`, `change-rollback`, `ticket-parts`, `board-timeline`, `roadmap-import`, `board-badges`, `issue-keys`, `agent-evals` | **boards-ui:** `delegate-task`, `ticket-parts`, `board-timeline`, `board-badges`<br>**sessions:** `run-message`, `run-pause` |
 | next | 4 | `task-planning`, `chat-inputs`, `ready-list`, `run-takeover`, `multi-answer`, `rollback-statistics` | – |
 | next | 5 | `manager-boards`, `dictation`, `plan-in-run` | – |
 | next | 6 | `project-lead`, `manager-agents`, `manager-approval` | – |
 | next | 7 | `home-page` | – |
 | next | 8 | `lead-setup` | – |
+| next | 9 | `design-approval` | – |
 | later | 1 | `experiments`, `vault-design`, `coordinator`, `skill-usage`, `pr-labels`, `signed-changes`, `node-protocol`, `storage-usage`, `remote-access`, `dictation-settings`, `change-size`, `report-comparison`, `report-choices`, `report-charts`, `read-gateway`, `request-page`, `sounds`, `friction-issues`, `library-editing`, `pr-insights` | **lab-ui:** `experiments`, `friction-issues`<br>**sessions:** `coordinator`, `read-gateway`<br>**shell:** `storage-usage`, `dictation-settings`, `sounds`<br>**report-ui:** `report-comparison`, `report-choices`, `report-charts`, `request-page` |
 | later | 2 | `vault-notes`, `experiment-reports`, `prevention`, `library-stats`, `label-stats`, `workflow-choice`, `run-decisions`, `parallel-work-agents`, `skill-expectations`, `automatic-updates` | **lab-ui:** `experiment-reports`, `prevention`<br>**library-ui:** `library-stats`, `skill-expectations`<br>**runner:** `workflow-choice`, `parallel-work-agents`<br>**runs-ui:** `run-decisions`, `skill-expectations` |
 | later | 3 | `prevention-reports`, `issue-discovery`, `project-docs`, `note-editing`, `note-runs`, `manager-experiments`, `manager-knowledge` | **lab-ui:** `prevention-reports`, `manager-experiments` |
@@ -767,6 +768,7 @@ The Control Plane keeps each manager's conversation, one thread per manager and 
 | `project-lead` | One lead for each project, with one conversation that never ends. It makes a task of something small, puts one story with a few tasks on Small tasks, makes a board of several stories, keeps an idea and answers a question, and it never does long work itself. Every manager chat can take the full screen ([design](./designs/home.md)) | next | `manager-boards`, `small-tasks` | – |
 | `home-page` | **Home**, the page Nightdokk opens with: what needs you, what works and what is done in one project, collected from its boards, beside the chat with its lead ([design](./designs/home.md), [questions about a design](./designs/design-questions.md)) | next | `project-lead` | `shell` |
 | `lead-setup` | The page **Lead setup**, opened from Home: a profile for the lead of each project with its model, skills and helper agents, and a question before the lead or a manager moves to another AI company ([design](./designs/lead-setup.md)) | next | `home-page` | `shell` |
+| `design-approval` | In **Lead setup** you choose who approves designs: always you, the lead with the doubtful points left to you (Auto), or always the lead. A design reviewer checks each one first ([design](./designs/design-approval.md)) | next | `lead-setup` | – |
 | `manager-agents` | The agents manager, a chat on the Runs page and the last of the managers to build. It plans a run with you in conversation and fills in the Create new form (profile, task, and limits) for you to review and start; it never starts the run itself. What happens inside a run is the run agent's work, not a manager's | next | `manager-boards`, `orchestrator-profiles`, `limit-settings` | `runs-ui` |
 | `manager-boards` | The boards manager, the first manager and the one that matters most: a chat that organises boards, splits work into tasks, and says who does each one: you or an agent. The plan of an agent's task is written later, by the run agent of its run | next | `delegate-task`, `task-planning` | `boards-ui` |
 | `manager-approval` | For each manager you choose who approves the finished work of its tasks: always you, the manager with the risky runs left to you and the reason (Auto), or always the manager. A new manager starts with Auto. The list of finished runs names who approved each one | next | `manager-boards`, `merge-run`, `request-changes` | `report-ui` |
@@ -791,6 +793,7 @@ flowchart LR
   project-lead["project-lead"]
   home-page["home-page"]
   lead-setup["lead-setup"]
+  design-approval["design-approval"]
   manager-agents["manager-agents"]
   manager-boards["manager-boards"]
   manager-approval["manager-approval"]
@@ -802,6 +805,7 @@ flowchart LR
   small-tasks --> project-lead
   project-lead --> home-page
   home-page --> lead-setup
+  lead-setup --> design-approval
   manager-boards --> manager-agents
   orchestrator-profiles --> manager-agents
   limit-settings --> manager-agents

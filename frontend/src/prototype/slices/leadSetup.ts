@@ -4,8 +4,8 @@ import { patchByName } from '@/domain/leadSetup';
 import { DEFAULT_LEAD_PROFILE, LEAD_PROFILES } from '@/mocks/leadProfiles';
 import type { LeadSetupStore } from '@/store/leadSetup';
 
-export function useMockLeadSetup(): LeadSetupStore {
-  const [profiles, setProfiles] = useState(LEAD_PROFILES);
+export function useMockLeadSetup(initialProfiles = LEAD_PROFILES): LeadSetupStore {
+  const [profiles, setProfiles] = useState(initialProfiles);
   const [chosen, setChosen] = useState<Readonly<Record<string, string>>>({});
   return useMemo(() => {
     const profileOf = (projectId: string) => {

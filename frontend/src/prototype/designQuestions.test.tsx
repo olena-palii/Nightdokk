@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PrototypeApp } from './PrototypeShell';
+import { ALWAYS_YOU } from '@/test/alwaysYou';
 
 const DESIGN = 'A container sees only the folders it needs';
 const READ = 'May an agent read your other projects?';
@@ -8,7 +9,7 @@ const FOLDER = 'What happens when an agent needs one more folder?';
 
 function open(hash: string) {
   window.history.replaceState(null, '', hash);
-  render(<PrototypeApp />);
+  render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
 }
 const go = (hash: string) => {
   window.location.hash = hash;

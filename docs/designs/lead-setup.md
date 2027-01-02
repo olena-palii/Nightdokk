@@ -1,6 +1,6 @@
 # Lead setup
 
-Status: approved on 2027-01-01. The page is built in the prototype, not in the product (`lead-setup` in the [roadmap](../roadmap.md)). **Who approves designs** and **Who starts rollbacks** are not built yet.
+Status: approved on 2027-01-01. The page is built in the prototype, not in the product (`lead-setup` in the [roadmap](../roadmap.md)). **Who starts rollbacks** is not built yet.
 
 ## Goal
 
@@ -26,7 +26,7 @@ Projects need different leads. For a game, another AI with other skills may be b
 
 It is built like **Agent setup**. What the lead may decide stands below its skills.
 
-- **Who approves designs** has a design of its own.
+- **Who approves designs** has a [design of its own](design-approval.md).
 - **Who starts rollbacks** is explained in the design of [Project history](project-history.md).
 
 ### Profiles
