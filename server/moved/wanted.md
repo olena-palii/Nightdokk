@@ -75,6 +75,7 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **The containers of the local checks start as those of sessions do**, so a lost answer does not end the check, and for a run that is cancelled until just before the start, no container is started. Python looks for the last time after the clone, and stops the container with the next look.
 - **The hour for a local check counts only while the computer is awake**, measured as for connections. In Python on a Mac the hour probably goes on during the sleep, so a check can count as failed after the computer wakes up, although it had less than an hour.
 - **The retention deletes the saved log of a session together with its artifacts.** If the node does not answer, the log is still deleted, and the clones and artifacts wait for a later clean-up. The server log says so once, until a clean-up gets through to that node. The backup is made anyway. In Python the files are on the disk of the server, so nothing waits.
+- **A clean-up that had to leave something** is done again after 5 minutes, not after a day: when the node did not answer, or the work in an old clone could not be fetched. Right after a start the executor is often not connected yet. Python does this only after an error.
 - **The disk of the server has its own check for free space.** The check of the node no longer covers it. It asks for 1 GB that is free right now. Python asks for 5 GB, and on macOS counts space that the system can clear, which Node cannot read. The node still asks for those 5 GB on its own disk, in the queue and when it creates a container.
 - **Half a line at the end of a saved log is removed** when the log is opened or archived, also one that another container wrote. Order: cut the line, flush the file, then remove the marker.
 - **The folder of the log is flushed** after the marker is renamed and before the line is written, and when the first line creates the log. Without this and the line above, a power cut can damage the log. Both are in [python-mistakes.md](./python-mistakes.md).
@@ -117,6 +118,7 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **Nightdokk's own project is registered when the executor answers.** The pages wait for that and for the first look at Podman, together at most 10 seconds. After that the project can appear later. Python registers it before it serves.
 - **The log goes to the standard error output with one form for all lines**, without the address of the visitor. Python writes the requests to the standard output, in the form of its web server.
 - **The log shows Nightdokk's own messages of the level info**, such as "Skipped because Nightdokk is stopping". Python hides them and shows only those of its web server.
+- **All background jobs begin when the executor answers**, or after 10 seconds. Python starts them at once, because it has no executor to wait for.
 
 ## Updates
 
@@ -201,7 +203,7 @@ The length of a text is not a difference: an emoji counts as one character in bo
 ## Overlapping work
 
 - **Taking the same lock twice fails at once.** Python has an `RLock` for the branches and for the runs, and `fetch_once` takes the first one twice through `fetch`. In TypeScript the inner function does not take the lock.
-- **A cancel that arrives while the container of a run starts can be answered before the start is.** The answer to the start then already shows the run as cancelled. In Python, either can come first. The run ends the same way.
+- **A cancel that arrives while the container of a run is created or started can be done before the start is answered.** The answer to the start then shows the run as it is after that: as cancelled, or for a moment as running without the note that it is being cancelled. In Python either can come first. The run ends the same way.
 - **A session turn inside a log turn fails at once**, and so do two turns of one kind, because they could wait for each other for ever.
 - **Turns of a session are first come, first served.** In Python any waiting thread may get the turn next. Two exceptions stay as in Python: after a cancel is asked, all others that wait give up, and a stop lets a waiting report go first. For that the stop gives the turn back, waits until the reports have ended, and then joins the end of the line.
 - **Spawned work that fails is logged.** In Python the thread ends, and the error is only printed.

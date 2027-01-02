@@ -131,32 +131,39 @@ describe('a stop', () => {
     expect(place.states()).toEqual(['provisioning']);
   }, 30_000);
 
-  it('ends the live streams, which go on after the restart', async () => {
-    const place = new ServerPlace();
-    const server = await place.start();
-    const { answer } = await place.startSession(server);
-    const [session] = (await (await server.fetch('/api/sessions')).json()) as { id: string }[];
-    const address = `/api/sessions/${session?.id ?? ''}/events/stream`;
-    const stream = await server.fetch(address);
+  it.each([
+    ['SIGTERM', 'SIGTERM'],
+    ['SIGUSR1', 75],
+  ] as const)(
+    'by %s ends the live streams, which go on after the restart',
+    async (signal, code) => {
+      const place = new ServerPlace();
+      const server = await place.start();
+      const { answer } = await place.startSession(server);
+      const [session] = (await (await server.fetch('/api/sessions')).json()) as { id: string }[];
+      const address = `/api/sessions/${session?.id ?? ''}/events/stream`;
+      const stream = await server.fetch(address);
 
-    server.child.kill('SIGUSR1');
-    const before = idsIn(await stream.text());
-    expect(before).not.toEqual([]);
-    expect(server.isRunning).toBe(true);
-    place.mark('release');
-    expect((await answer).status).toBe(201);
-    expect(await server.ended()).toBe(75);
+      server.child.kill(signal);
+      const before = idsIn(await stream.text());
+      expect(before).not.toEqual([]);
+      expect(server.isRunning).toBe(true);
+      place.mark('release');
+      expect((await answer).status).toBe(201);
+      expect(await server.ended()).toBe(code);
 
-    const stored = place.eventIds();
-    expect(stored.slice(0, before.length)).toEqual(before);
-    expect(stored.length).toBeGreaterThan(before.length);
-    const restarted = await place.start();
-    const rest = await restarted.fetch(address, { headers: { 'last-event-id': String(before.at(-1)) } });
-    const reader = rest.body?.pipeThrough(new TextDecoderStream()).getReader();
-    let text = '';
-    while (idsIn(text).length < stored.length - before.length) text += (await reader?.read())?.value ?? '';
-    expect([...before, ...idsIn(text)].slice(0, stored.length)).toEqual(stored);
-  }, 30_000);
+      const stored = place.eventIds();
+      expect(stored.slice(0, before.length)).toEqual(before);
+      expect(stored.length).toBeGreaterThan(before.length);
+      const restarted = await place.start();
+      const rest = await restarted.fetch(address, { headers: { 'last-event-id': String(before.at(-1)) } });
+      const reader = rest.body?.pipeThrough(new TextDecoderStream()).getReader();
+      let text = '';
+      while (idsIn(text).length < stored.length - before.length) text += (await reader?.read())?.value ?? '';
+      expect([...before, ...idsIn(text)].slice(0, stored.length)).toEqual(stored);
+    },
+    30_000,
+  );
 
   it('during the start does not wait for a Podman that hangs', async () => {
     const place = new ServerPlace();
@@ -228,20 +235,23 @@ describe('a stop', () => {
 
 it('each copy looks only for its own containers, also after a restart from another folder', async () => {
   const [first, second] = [new ServerPlace(), new ServerPlace()];
+  const projects: unknown[] = [];
   const askedBy = async (place: ServerPlace): Promise<string[]> => {
     const server = await place.start();
+    projects.push(await (await server.fetch('/api/projects')).json());
     server.child.kill('SIGTERM');
     await server.ended();
-    return place.takeAsked().filter((command) => command.includes('label='));
+    return place.takeAsked().filter((command) => command !== 'ps --quiet --last 1');
   };
   const asked = await askedBy(first);
-  expect(asked).not.toEqual([]);
+  expect(new Set(asked.map((command) => command.split(' ')[0]))).toEqual(new Set(['ps', 'network']));
   const other = await askedBy(second);
   for (const command of [...asked, ...other]) expect(command).toContain('label=nightdokk.instance_id=');
   expect(asked.filter((command) => other.includes(command))).toEqual([]);
   first.moveCode();
   expect(await askedBy(first)).toEqual(asked);
-  expect(first.projects()).toEqual(['Nightdokk']);
+  expect(projects[0]).toMatchObject([{ name: 'Nightdokk', repo_path: first.home }]);
+  expect(projects[2]).toEqual(projects[0]);
 }, 60_000);
 
 describe('a cancel', () => {
@@ -277,6 +287,8 @@ describe('a cancel', () => {
       await server.ended();
       place.mark(outage);
       const next = await place.start();
+      const waits = { state: 'running', reason: { kind: 'node_unavailable' } };
+      expect(await (await next.fetch('/api/runs')).json()).toMatchObject([waits]);
       expect((await next.post(`${address}/cancel`, {})).status).toBe(200);
       expect(place.states()).toEqual(['running']);
 

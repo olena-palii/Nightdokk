@@ -27,14 +27,11 @@ backend/tests/test_background.py | db0467a722ea | moved to server/src/app/nodeLo
   test_the_database_is_kept_every_day_while_podman_is_down | replaced by 'the database is kept every day while Podman is down, and then every job runs' in server/src/app/nodeLoop.test.ts
   test_a_failing_job_does_not_hold_back_the_others | replaced by 'a job that fails does not hold back the others' in server/src/app/nodeLoop.test.ts
 backend/tests/test_start_without_podman.py | 6766db910cc5 | parts moved to server/src/start/serve.test.ts
-  test_nightdokk_starts_without_podman_and_recovers_when_it_answers | replaced by the story a-start-without-podman in server/stories/a-start-without-podman.json, and 'while Podman is missing (%s) is carried out as soon as it answers' in server/src/start/serve.test.ts
+  test_nightdokk_starts_without_podman_and_recovers_when_it_answers | replaced by the story a-start-without-podman in server/stories/a-start-without-podman.json, 'a node is down and closed until its sessions are recovered' in server/src/app/nodeWatch.test.ts for the order, the recovery of each state in server/src/app/sessionRecovery.test.ts, and 'while Podman is missing (%s) is carried out as soon as it answers' in server/src/start/serve.test.ts
   test_a_cancel_sent_without_podman_is_carried_out_after_the_next_start | replaced by the story a-cancel-without-podman in server/stories/a-cancel-without-podman.json
   test_the_api_starts_while_the_recovery_still_waits_for_podman | replaced by 'while Podman is missing (%s) is carried out as soon as it answers' in server/src/start/serve.test.ts
 backend/tests/test_graceful_stop.py | b335fdbb98df | parts moved to server/src/start/server.test.ts
   test_runs_and_replies_are_refused_after_the_stop | replaced by 'sessions, runs, approvals and replies are refused after the stop, and nothing of them is saved' in server/src/start/server.test.ts
-backend/tests/test_server_stop.py | 8be21d6f5df3 | parts moved to server/src/start/serve.test.ts
-  test_sigterm_waits_for_a_session_being_prepared | replaced by 'by %s waits for a session that is being prepared' in server/src/start/serve.test.ts
-  test_live_streams_end_at_the_stop_and_continue_after_a_restart | replaced by 'ends the live streams, which go on after the restart' in server/src/start/serve.test.ts
 backend/tests/test_instances.py | 41579a5715ba | parts moved to server/src/start/serve.test.ts
   test_each_copy_only_looks_for_its_own_containers | replaced by 'each copy looks only for its own containers, also after a restart from another folder' in server/src/start/serve.test.ts
   test_a_second_code_folder_keeps_the_project_and_the_containers | replaced by 'each copy looks only for its own containers, also after a restart from another folder' in server/src/start/serve.test.ts
