@@ -1,4 +1,4 @@
-import type { HelperAgent } from '@/domain/leadSetup';
+import { anotherCompany, type HelperAgent } from '@/domain/leadSetup';
 import { withMember } from '@/domain/lists';
 import { DefinitionLink } from '@/features/definition-link/DefinitionLink';
 import { agents, skills } from '@/features/definition-link/definitions';
@@ -20,7 +20,7 @@ function ModelRow({ helper, onChange }: { helper: HelperAgent; onChange: (next: 
   const modelOptions = useModelOptions();
   const fallbacks: readonly SelectOption<string>[] = [
     { value: '', label: 'None, wait' },
-    ...modelOptions.filter(({ value }) => value !== helper.model),
+    ...modelOptions.filter(({ value }) => anotherCompany(helper.model, value)),
   ];
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-style-caption">
@@ -34,7 +34,7 @@ function ModelRow({ helper, onChange }: { helper: HelperAgent; onChange: (next: 
             onChange({
               ...helper,
               ...withModel({ model: helper.model, effort: helper.effort }, model),
-              fallback: helper.fallback === model ? null : helper.fallback,
+              fallback: helper.fallback && !anotherCompany(model, helper.fallback) ? null : helper.fallback,
             })
           }
         />
