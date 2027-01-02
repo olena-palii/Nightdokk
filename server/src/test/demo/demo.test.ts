@@ -2,7 +2,7 @@ import { Buffer } from 'node:buffer';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { readdirSync, watch } from 'node:fs';
-import { type AddressInfo, createServer } from 'node:net';
+import { type AddressInfo, connect, createServer } from 'node:net';
 import path from 'node:path';
 import process from 'node:process';
 import { expect, it, onTestFinished } from 'vitest';
@@ -86,8 +86,10 @@ it('the demo takes only a folder that exists as a new project', async () => {
   const folder = temporaryFolder();
   expect(await ask('/api/projects', { name: 'Mine', repo_path: folder })).toMatchObject({ name: 'Mine' });
   const headers = { 'content-type': 'application/json' };
-  const body = JSON.stringify({ name: 'Lost', repo_path: path.join(folder, 'missing') });
-  expect((await fetch(`http://127.0.0.1:${String(port)}/api/projects`, { method: 'POST', headers, body })).status).toBe(400);
+  for (const lost of [path.join(folder, 'missing'), MAIN]) {
+    const body = JSON.stringify({ name: 'Lost', repo_path: lost });
+    expect((await fetch(`http://127.0.0.1:${String(port)}/api/projects`, { method: 'POST', headers, body })).status).toBe(400);
+  }
 });
 
 it.each([
@@ -143,7 +145,6 @@ it.each(['SIGINT', 'SIGTERM'] as const)('the demo as a program answers for its s
   await program.untilSaid('/api/health');
   expect(left()).toHaveLength(1);
   child.kill(signal);
-  child.kill(signal);
   await once(child, 'close');
   expect([child.exitCode, left()]).toEqual([0, []]);
 });
@@ -154,10 +155,32 @@ it('the demo as a program leaves nothing behind when it is stopped during its st
   onTestFinished(() => {
     watcher.close();
   });
-  await once(watcher, 'change');
+  while (left().length === 0) await once(watcher, 'change');
   child.kill('SIGTERM');
   await once(child, 'close');
-  expect(left()).toEqual([]);
+  expect([child.exitCode, left()]).toEqual([0, []]);
+});
+
+it('a second signal ends the demo while its stop still waits for a request', async () => {
+  const { child, program, left } = runDemo(0);
+  await program.untilSaid('serves on');
+  const ask = async <T>(address: string, body?: object): Promise<T> =>
+    (await (body ? program.post(address, body) : program.fetch(address)).then((answer) => answer.json())) as T;
+  const { id } = await start(ask, 'Wait for my reply');
+  const events = await program.fetch(`/api/sessions/${id}/events/stream`);
+  expect(events.ok).toBe(true);
+  const unfinished = connect(program.port, '127.0.0.1');
+  onTestFinished(() => void unfinished.destroy());
+  unfinished.on('error', () => undefined);
+  unfinished.write(
+    'POST /api/runs HTTP/1.1\r\nhost: 127.0.0.1\r\ncontent-type: application/json\r\ncontent-length: 100\r\nexpect: 100-continue\r\n\r\n',
+  );
+  await once(unfinished, 'data');
+  child.kill('SIGINT');
+  await events.text();
+  child.kill('SIGINT');
+  await once(child, 'close');
+  expect([child.exitCode, left()]).toEqual([0, []]);
 });
 
 it('the demo as a program takes the port it is given, and ends when another program has it', async () => {

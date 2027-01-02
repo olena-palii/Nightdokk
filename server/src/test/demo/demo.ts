@@ -1,5 +1,5 @@
 import { Buffer } from 'node:buffer';
-import { existsSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import { ServerStartGate } from '../../app/startGate.ts';
 import { SystemClock } from '../../app/systemClock.ts';
 import { Artifact } from '../../core/artifact.ts';
@@ -59,7 +59,7 @@ class DemoExecutor {
       projects: {
         ...projects,
         lookAt: (place) => {
-          const exists = place === home || place === this.#worktree || existsSync(place);
+          const exists = place === home || place === this.#worktree || statSync(place, { throwIfNoEntry: false })?.isDirectory() === true;
           return Promise.resolve({ exists, readable: exists });
         },
         listWorktrees: async (project) => this.#withWorktree(await projects.listWorktrees(project)),
