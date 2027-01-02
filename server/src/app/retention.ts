@@ -7,7 +7,6 @@ import { type Session, workspaceId } from '../core/session.ts';
 import { later, type Time } from '../core/time.ts';
 import type { BranchFetches } from './branchFetches.ts';
 import type { LogArchive } from './logArchive.ts';
-import type { NodeStates } from './nodes.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 const EVENTS_KEPT = 90 * DAY;
@@ -21,7 +20,6 @@ export interface RetentionParts {
   readonly branches: Pick<BranchFetches, 'fetch'>;
   readonly logs: Pick<LogArchive, 'delete'>;
   readonly executors: Executors;
-  readonly nodes: Pick<NodeStates, 'isRecovered'>;
   readonly clock: ClockPort;
   readonly log: Log;
 }
@@ -71,10 +69,8 @@ export class Retention {
   }
 
   async #onNode({ node_id }: Session, work: (executor: Executor) => Promise<void>): Promise<boolean> {
-    const { nodes, executors } = this.#parts;
-    if (!nodes.isRecovered(node_id)) return false;
     try {
-      await work(executors.of(node_id));
+      await work(this.#parts.executors.of(node_id));
       return true;
     } catch (error) {
       if (error instanceof NodeUnavailableError) return false;

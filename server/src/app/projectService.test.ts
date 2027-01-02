@@ -133,7 +133,7 @@ it('a saved project stays when the node goes away, and one before the save is no
 
 it('its own repository is registered once', async () => {
   const { service, projects, log } = pretended();
-  await service.registerHome('/projects/demo');
+  await service.registerHome('/projects/demo/');
   await service.registerHome('/projects/nightdokk');
   await service.registerHome('/projects/nightdokk');
   expect(log.error).not.toHaveBeenCalled();

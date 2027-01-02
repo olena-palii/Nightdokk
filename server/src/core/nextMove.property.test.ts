@@ -246,6 +246,10 @@ it('each reason to fail is named', () => {
     kind: 'fail',
     reason: { kind: 'rounds_exhausted', step_id: 'implement', rounds: 7, cause: 'checks' },
   });
+  expect(moveOf({ work: workIn('completed', { fetch: REFUSED }), returns: MAX_RETURNS })).toEqual({
+    kind: 'fail',
+    reason: { kind: 'rounds_exhausted', step_id: 'implement', rounds: 7, cause: 'forbidden_mention' },
+  });
 });
 
 it('a failure without the name of its step is refused', () => {

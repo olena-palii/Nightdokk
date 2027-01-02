@@ -49,7 +49,7 @@ backend/tests/test_forbidden_commits.py | 0c7634986386 | moved to server/src/app
   test_an_added_line_and_a_file_name_are_named_with_their_place | replaced by a mention is refused with its place, the message and only its own phrase in server/src/app/branchFetches.test.ts
   test_without_a_list_nothing_changes | replaced by without a list nothing is refused in server/src/app/branchFetches.test.ts
   test_the_fallback_message_is_sent_when_the_message_file_is_missing | replaced by at most 20 places are named, and the fallback message stands in for a missing file in server/src/app/branchFetches.test.ts
-  test_an_agent_that_keeps_the_mention_fails_the_run_after_the_round_cap | replaced by one agent works seven rounds and then the run fails in server/src/app/runReturns.test.ts
+  test_an_agent_that_keeps_the_mention_fails_the_run_after_the_round_cap | replaced by each reason to fail is named in server/src/core/nextMove.property.test.ts and the property of the limit there
   test_the_prompt_never_holds_more_than_the_matched_phrase | replaced by a mention is refused with its place, the message and only its own phrase in server/src/app/branchFetches.test.ts
   test_a_failed_agent_whose_commits_are_refused_fails_the_run | replaced by each reason to fail is named in server/src/core/nextMove.property.test.ts
   test_a_secret_goes_back_to_the_agent_and_never_reaches_the_project | replaced by a secret in the commits of a run never reaches the project, and fixed commits do in server/src/app/branchFetches.test.ts
@@ -59,9 +59,9 @@ backend/tests/test_projects_api.py | b3289639fb3c | moved to server/src/app/proj
   test_projects_crud_and_worktrees_flow | replaced by a project is created, its worktrees are read, and it is deleted in server/src/app/projectService.test.ts
   test_projects_error_mapping_and_validation | replaced by a folder that cannot be a project is refused and nothing is saved in server/src/app/projectService.test.ts and the tests of the answers in server/src/api/projects.test.ts
 backend/tests/test_retention.py | 0fdc77c41fb5 | parts moved to server/src/app/retention.test.ts
-  test_prunes_expired_storage_and_preserves_analytics | replaced by the clone goes after 7 days and the files after 30, a pinned session keeps its files and events older than 90 days go in server/src/app/retention.test.ts
+  test_prunes_expired_storage_and_preserves_analytics | replaced by the clone goes after 7 days and the files after 30, a pinned session keeps its files, events older than 90 days go, and usage, tags and the session itself stay in server/src/app/retention.test.ts
   test_a_run_keeps_its_copy_until_the_session_archived_latest_expires | replaced by a run keeps its clone until the session archived latest expires in server/src/app/retention.test.ts
   test_a_run_keeps_its_copy_while_the_commits_of_its_last_session_are_not_fetched | replaced by a run keeps its clone while the commits of its last session are not fetched in server/src/app/retention.test.ts
   test_an_archive_that_waits_keeps_the_copy_of_the_run_and_its_own_files | replaced by an archive that waits keeps the clone of the run and its own files in server/src/app/retention.test.ts
-  test_a_link_in_place_of_the_files_of_a_session_is_left_alone | replaced by a link in place of the log folder is left alone in server/src/app/retention.test.ts
+  test_a_link_in_place_of_the_files_of_a_session_is_left_alone | replaced by leaves a link in place of the artifacts alone in server/src/executor/sessionFiles.test.ts and a link in place of the log folder is left alone in server/src/app/retention.test.ts
   test_a_refused_fetch_is_tried_again_so_a_clone_with_fixed_commits_is_pruned | replaced by commits are fetched before their clone goes in server/src/app/retention.test.ts

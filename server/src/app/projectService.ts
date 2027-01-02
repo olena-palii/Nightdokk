@@ -69,7 +69,7 @@ export class ProjectService {
   }
 
   async registerHome(home: string): Promise<void> {
-    const isKnown = this.#parts.projects.listProjects().some(({ repo_path }) => repo_path === home);
+    const isKnown = this.#parts.projects.listProjects().some(({ repo_path }) => repo_path === shownPath(home));
     if (isKnown) return;
     try {
       await this.createProject({ name: 'Nightdokk', repo_path: home });

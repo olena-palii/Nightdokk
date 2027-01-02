@@ -5,8 +5,10 @@ import { expect, it } from 'vitest';
 import { later } from '../core/time.ts';
 import type { Session } from '../core/session.ts';
 import { changeSession, workspaceId } from '../core/session.ts';
+import { SqliteSnapshotRepository } from '../database/catalog.ts';
 import { SqliteOrchestratorRepository } from '../database/orchestrators.ts';
-import { sql } from '../database/sql.ts';
+import { inserted, sql } from '../database/sql.ts';
+import { SqliteTokenUsageRepository } from '../database/usage.ts';
 import { FetchWorld, FIRST } from '../test/fetchWorld.ts';
 import { ID, idOf, NOW } from '../test/samples.ts';
 import { git, repository, startedNode, withoutOwnGitSettings } from '../test/realExecutor.ts';
@@ -34,8 +36,8 @@ class Cleanup extends FetchWorld {
     this.world.now = later(NOW, days * DAY);
   }
 
-  add(session: Session): string {
-    this.world.records.sessions.createSession(session);
+  add(session: Session, tags: readonly string[] = []): string {
+    this.world.records.sessions.createSession(session, tags);
     this.clones.add(workspaceId(session));
     this.clones.artifacts.add(session.id);
     const folder = this.logs.folderOf(session.id);
@@ -177,10 +179,7 @@ it.each(['fetched', 'up_to_date'] as const)('a branch that you deleted after its
   expect(world.clones.projectHeads).toEqual([]);
 });
 
-it.each([
-  ['the executor does not answer', (world: Cleanup) => world.clones.downNodes],
-  ['the node is not recovered', (world: Cleanup) => world.unrecovered],
-] as const)('while %s, logs still go and another node is cleaned', async (_, nodesOf) => {
+it('while a node does not answer, logs still go and another node is cleaned', async () => {
   const world = new Cleanup();
   const other = idOf(9);
   const { database } = world.world;
@@ -190,25 +189,52 @@ it.each([
   `);
   const down = world.archived(5, 31, { branch_fetch: FETCHED });
   const fine = world.archived(6, 31, { node_id: other });
-  nodesOf(world).add(ID);
+  world.clones.downNodes.add(ID);
   await expect(world.retention.run()).resolves.toEqual({ isComplete: false });
   await world.retention.run();
   expect(world.kept(down)).toEqual({ clone: true, artifacts: true, log: false });
   expect(world.kept(fine)).toEqual(NONE);
   expect(world.world.log.warning.mock.calls).toEqual([[`Old files of sessions stay until node ${ID} answers`]]);
-  nodesOf(world).clear();
+  world.clones.downNodes.clear();
   await expect(world.retention.run()).resolves.toEqual({ isComplete: true });
   expect(world.kept(down)).toEqual(NONE);
+});
+
+it('before the recovery old files go, and only a clone that is not fetched waits', async () => {
+  const world = new Cleanup();
+  const fetched = world.archived(5, 31, { branch_fetch: FETCHED });
+  const unfetched = world.archived(6, 31);
+  world.unrecovered.add(ID);
+  await expect(world.retention.run()).resolves.toEqual({ isComplete: true });
+  expect(world.kept(fetched)).toEqual(NONE);
+  expect(world.kept(unfetched)).toEqual({ clone: true, artifacts: false, log: false });
+  expect(world.world.podman.calls).toEqual([]);
+});
+
+it('usage, tags and the session itself stay', async () => {
+  const world = new Cleanup();
+  const id = world.add(anotherSession(5, { state: 'completed', archived_at: ago(31) }), ['retention-test']);
+  const { records, database } = world.world;
+  const usage = new SqliteTokenUsageRepository(database);
+  const counts = { input_tokens: 10, output_tokens: 4 };
+  database.run(sql`INSERT INTO token_usage ${inserted({ session_id: id, provider: 'codex', model: 'x', ...counts, recorded_at: NOW })}`);
+  const before = usage.usageByModel(id);
+  expect(before.size).toBe(1);
+  await world.retention.run();
+  expect(world.kept(id)).toEqual(NONE);
+  expect(usage.usageByModel(id)).toEqual(before);
+  expect(records.sessions.listSessions({ tag: 'retention-test' }).map((session) => session.id)).toEqual([id]);
+  expect(new SqliteSnapshotRepository(database).getSnapshot(ID).id).toBe(ID);
 });
 
 it('a clean-up that only the clone missed is not complete', async () => {
   const world = new Cleanup();
   const id = world.archived(5, 31, { branch_fetch: FETCHED });
-  world.unrecovered.add(ID);
+  world.clones.downNodes.add(ID);
   const deleteLog = world.logs.delete.bind(world.logs);
   world.logs.delete = async (sessionId) => {
     await deleteLog(sessionId);
-    world.unrecovered.clear();
+    world.clones.downNodes.clear();
   };
   await expect(world.retention.run()).resolves.toEqual({ isComplete: false });
   expect(world.kept(id)).toEqual({ clone: true, artifacts: false, log: false });
