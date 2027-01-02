@@ -92,6 +92,7 @@ it('keeps requests away from Podman until the node is recovered', async () => {
     () => containers.removeAbandonedNetworks(),
     () => containers.inspect('agent'),
     () => containers.list(),
+    () => containers.load(),
     () => node.hasImage('image'),
     () => node.checkFreeSpace(),
     () => node.askLimits(QUESTION)[Symbol.asyncIterator]().next(),
@@ -165,13 +166,17 @@ it('ends quietly when a question with input is cancelled before its program star
   expect(removals(podman.calls())).toHaveLength(1);
 });
 
-it('tells that the network of a question stays, also when the answer was found already', async () => {
+it('tells that the network of a question stays, also after an answer or an early cancel', async () => {
   const { podman, node } = await nodeWithPodman();
   podman.refuseRemovals();
   const askAndLeave = async (): Promise<void> => {
     for await (const line of node.askLimits(QUESTION)) if (line === 'two\n') break;
   };
   await expect(askAndLeave()).rejects.toThrow('rm is unhappy');
+  const stop = new AbortController();
+  const cancelledEarly = node.askLimits(QUESTION, stop.signal)[Symbol.asyncIterator]().next();
+  stop.abort();
+  await expect(cancelledEarly).rejects.toThrow('rm is unhappy');
 });
 
 it('removes the network of an open question when the server stops the executor', async () => {

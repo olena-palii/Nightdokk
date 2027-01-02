@@ -1,4 +1,3 @@
-from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
@@ -76,6 +75,9 @@ class NodeAnswers:
             question.command,
             question.input_lines,
         )
-        with suppress(StartRefusedError):
+        try:
             asked(self._node, lambda: self._converse(conversation, call))
+        except StartRefusedError as exc:
+            if problems := getattr(exc, "__notes__", ()):
+                raise RuntimeError("; ".join(problems)) from exc
         return LineCount(lines=call.lines)

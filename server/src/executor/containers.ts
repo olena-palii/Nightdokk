@@ -22,5 +22,5 @@ export const containers = (ask: Ask, askAlways: Ask): Omit<ContainerPort, 'readL
   inspect: (container) => ask('container.inspect', { container }),
   list: async () => (await ask('container.list', {})).containers,
   ceiling: () => askAlways('container.ceiling', {}),
-  load: async () => (await askAlways('container.load', {})).readings,
+  load: async () => (await ask('container.load', {})).readings,
 });
