@@ -30,7 +30,7 @@ It stands on the Settings tab of a manager. A press on a position changes it at 
 
 | Position | What it means |
 | --- | --- |
-| Always you | Every finished run waits for you |
+| Always you | Every finished run waits for you. Its manager [looks at it first](run-messages.md#when-only-you-may-approve) and can send it back |
 | Auto | The manager decides about a run, unless it has [a reason to leave it to you](#what-auto-leaves-to-you) |
 | Always the manager | The manager decides about every finished run, and leaves none to you |
 
@@ -59,7 +59,9 @@ It decides about everything else itself, also about changes on a screen. You loo
 ```mermaid
 flowchart TD
     A["A finished run waits in review"] -->|"Auto or Always the manager"| B["The manager checks the result"]
-    A -->|"Always you"| C["You check the result"]
+    A -->|"Always you"| E["The manager looks first"]
+    E --> C["You check the result"]
+    E -->|"Something to change"| D
     B -->|"Auto, with a reason to leave it"| C
     B --> D["Approved and merged,<br/>or sent back with corrections"]
     C --> D

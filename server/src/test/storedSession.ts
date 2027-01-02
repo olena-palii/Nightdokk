@@ -21,6 +21,7 @@ export function temporaryFolder(): string {
 export function emptyDatabase(file = path.join(temporaryFolder(), 'test.db')): Database {
   const database = new Database(file);
   onTestFinished(() => database.close());
+  database.runScript('PRAGMA synchronous = OFF');
   migrate(database);
   return database;
 }

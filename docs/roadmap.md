@@ -121,8 +121,8 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 | mvp | 2 | `issue-triage`, `orchestrator-profiles`, `limit-settings`, `review-comments` | **runner:** `issue-triage`, `orchestrator-profiles`, `limit-settings`, `review-comments`<br>**shell:** `orchestrator-profiles`, `limit-settings` |
 | mvp | 3 | `run-report`, `pr-problems` | – |
 | mvp | 4 | `merge-run`, `request-changes` | **report-ui:** `merge-run`, `request-changes` |
-| next | 1 | `boards`, `run-activity`, `saved-endings`, `agent-artifacts`, `projects-page`, `library`, `run-diff`, `stage-proof`, `speech-to-text`, `requests-list`, `load-test`, `version-rollback`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `codex-signals`, `antigravity-signals`, `usage-page`, `model-fallback`, `provider-sign-in`, `project-limits`, `report-pictures`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue` | **runs-ui:** `run-activity`, `stage-proof`, `stage-columns`<br>**sessions:** `run-activity`, `saved-endings`, `agent-artifacts`, `load-test`, `run-retry`, `session-caches`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `model-fallback`, `provider-sign-in`, `context-size`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types`<br>**shell:** `version-rollback`, `project-filter`, `usage-page`, `model-fallback`, `provider-sign-in`, `project-limits`<br>**runner:** `model-fallback`, `project-limits`, `report-pictures` |
-| next | 2 | `task-run-link`, `small-tasks`, `saved-starts`, `run-files`, `library-versions`, `project-history`, `task-dependencies`, `item-keys`, `task-priority`, `task-details`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `issue-task-link`, `migration-rollback` | **boards-ui:** `task-run-link`, `small-tasks`, `task-dependencies`, `item-keys`, `task-priority`, `task-details`, `many-boards`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
+| next | 1 | `boards`, `run-activity`, `saved-endings`, `agent-artifacts`, `projects-page`, `library`, `run-diff`, `stage-proof`, `speech-to-text`, `requests-list`, `load-test`, `runs-at-once`, `version-rollback`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `codex-signals`, `antigravity-signals`, `usage-page`, `model-fallback`, `provider-sign-in`, `project-limits`, `processor-shares`, `report-pictures`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue` | **runs-ui:** `run-activity`, `stage-proof`, `stage-columns`<br>**sessions:** `run-activity`, `saved-endings`, `agent-artifacts`, `load-test`, `run-retry`, `session-caches`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `model-fallback`, `provider-sign-in`, `context-size`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types`<br>**runner:** `runs-at-once`, `model-fallback`, `project-limits`, `report-pictures`<br>**shell:** `runs-at-once`, `version-rollback`, `project-filter`, `usage-page`, `model-fallback`, `provider-sign-in`, `project-limits`<br>**sandbox:** `login-broker`, `processor-shares` |
+| next | 2 | `task-run-link`, `small-tasks`, `saved-starts`, `run-files`, `library-versions`, `project-history`, `task-dependencies`, `item-keys`, `task-priority`, `task-details`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `memory-wait`, `many-boards`, `issue-task-link`, `migration-rollback` | **boards-ui:** `task-run-link`, `small-tasks`, `task-dependencies`, `item-keys`, `task-priority`, `task-details`, `many-boards`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
 | next | 3 | `delegate-task`, `report-page`, `run-message`, `change-rollback`, `run-pause`, `ticket-parts`, `board-timeline`, `roadmap-import`, `board-badges`, `issue-keys`, `agent-evals` | **boards-ui:** `delegate-task`, `ticket-parts`, `board-timeline`, `board-badges`<br>**sessions:** `run-message`, `run-pause` |
 | next | 4 | `task-planning`, `chat-inputs`, `ready-list`, `run-takeover`, `multi-answer`, `rollback-statistics` | – |
 | next | 5 | `manager-boards`, `dictation`, `plan-in-run` | – |
@@ -293,7 +293,7 @@ flowchart LR
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
 | `run-activity` | Live activity in the chat: each tool call with its state (running, done, failed), what it printed, commands shown as a terminal; how long the agent thought; its own task list; replies as Markdown with copyable, coloured code. Tool calls keep the provider's call id, so a result always finds its call, and a call that loads a skill keeps the skill's name, which outlives the 90 days events are kept | next | – | `runs-ui`, `sessions`, `providers` |
-| `run-message` | Write to a run's run agent at any time: it reads what you wrote after its turn, or at once if you say to interrupt it. Files can be dropped, pasted or picked, up to 10 of 20 MB each and 50 MB in total, which raises today's limit of 25 MB in total, and a message that fails to send stays in the box | next | `run-activity`, `saved-starts` | `sessions` |
+| `run-message` | You, the manager of its board and the project lead write to a run's run agent, which answers in the same chat; each message shows who wrote it, and nobody writes to the review agents. It reads a message after its turn, or at once if you say to interrupt it; what it does in each state is in the design. Files can be dropped, pasted or picked, up to 10 of 20 MB each and 50 MB in total, which raises today's limit of 25 MB in total, and a message that fails to send stays in the box ([design](./designs/run-messages.md)) | next | `run-activity`, `saved-starts` | `sessions` |
 | `run-retry` | Run a failed run or step again, such as after a provider error or a crashed container, on the same branch | next | – | `sessions` |
 | `run-takeover` | Take a run over, add commits by hand, and give it back to Checks | next | `run-pause`, `independent-review` | `sessions`, `git` |
 | `session-caches` | Agents start with the project's toolchain and shared package caches (npm, uv, cargo), so a run does not download everything again | next | – | `sessions` |
@@ -427,6 +427,9 @@ Each stop reason can be triggered in a test and continued from the app.
 | `run-budget` | A dollar limit for providers that report a price, a token limit for the others, and a time limit per run | mvp | – | `sessions` |
 | `limit-settings` | Settings set what a new run starts with, as the prototype's Settings page does: rounds per run, budget per run in dollars for providers that report a price, tokens per run for those that report only tokens, and a time limit. A run that reaches one stops and asks you: one more round, a budget one step higher, more time, or stop | mvp | `round-limit`, `run-budget` | `runner`, `shell` |
 | `project-limits` | Stricter limits for one project, which its runs start with instead of the global ones. Whether a project may set its own is still open ([decision 8](#5-decisions)) | next | `limit-settings` | `runner`, `shell` |
+| `runs-at-once` | Settings set how many runs work at once on a computer, which is 3 in the code today ([design](./designs/more-runs.md), [decision 23](#5-decisions)) | next | – | `runner`, `shell` |
+| `memory-wait` | A run starts only when about 2 GB of memory is free. Until then it waits in the queue and says why, and Home says so when no run works and another program uses the memory ([design](./designs/more-runs.md)) | next | `runs-at-once` | `runner`, `shell` |
+| `processor-shares` | Agents that work at once get equal parts of the processor, and Nightdokk, the project lead and the managers come first ([design](./designs/more-runs.md)) | next | – | `sandbox` |
 
 <!-- generated:diagram -->
 ```mermaid
@@ -444,6 +447,9 @@ flowchart LR
   run-budget["run-budget"]
   limit-settings["limit-settings"]
   project-limits["project-limits"]
+  runs-at-once["runs-at-once"]
+  memory-wait["memory-wait"]
+  processor-shares["processor-shares"]
   orchestrator-profiles --> model-fallback
   turn-recovery --> model-fallback
   limit-settings --> model-fallback
@@ -451,6 +457,7 @@ flowchart LR
   round-limit --> limit-settings
   run-budget --> limit-settings
   limit-settings --> project-limits
+  runs-at-once --> memory-wait
   class turn-recovery,run-budget,limit-settings mvp
   classDef outside stroke-dasharray: 4 4
   classDef mvp stroke-width:3px
@@ -993,7 +1000,7 @@ Only the features that come up first. Add the others when their turn comes.
 | `report-pictures` | Both pictures of a page come from the project's script, in a container without internet, with the same data and size. A new page has only After. A project without a script has no pictures |
 | `merge-run` | The report shows the change, its checks and its review next to the button, and the button names the commit that the report is about. A merged commit that is not the reviewed one is shown as such |
 | `run-takeover` | Commits you add are in the branch the gates read, and no agent writes while the run is yours |
-| `run-message` | A message is saved before it is passed on, and you can change or withdraw it until then. A pause keeps the messages that wait, and continuing passes them on in order. When the run is cancelled or ends, they stay in the chat, marked as not delivered |
+| `run-message` | A message is saved before it is passed on, and its sender can change it or take it back until the agent has read it. A pause, a failure or a limit keeps the messages that wait, and going on passes them on in order. When the run is merged or cancelled, its chat is closed and they stay in it, marked as not delivered. Your words count more than those of the lead, and the lead's more than a manager's |
 | `manager-approval` | Only you change the setting, and a manager has no command for it. A run without a manager waits for you. A manager approves the commit that passed the gates, never while a check fails or the change conflicts. Of your decision and the manager's, the first counts. A new position counts at once, also for runs that wait: after a change to Always you no manager merges, also one that is checking. What is merged stays merged |
 | `tool-approvals` | An answer counts for one request, by its id, and a second answer is refused. Only you can answer: the run agent and the managers have no command for it. A request lives as long as its container. After Nightdokk restarts it is shown again if the container still waits, and a pause, a cancel, or the end of the container closes it as expired |
 | `worktree-cleanup` | Tests cover a worktree with each kind of work that must be kept. A check that fails, such as Git not answering, also keeps it |
@@ -1076,7 +1083,7 @@ Open-source projects that solve a part of the same problem, compared with this p
 **Open**
 
 - **2. Estimated prices** for token-only providers: show tokens only, or add an estimate from a versioned price table marked as an estimate? Recommended: tokens only until a comparison needs it.
-- **3. Who captures screenshots:** the agent in each round, or a fixed script per project run after each round. Recommended: the script, so rounds compare cleanly. Also decide what runs without UI changes attach instead.
+- **3. Who captures screenshots:** the agent in each round, or a fixed script per project run after each round. Recommended: the script, so rounds compare cleanly. Also decide what runs without UI changes attach instead. The design [More runs](./designs/more-runs.md) has the system take the pictures, for one run at a time.
 - **4. Context usage:** no provider integration reports it today. Show an approximate value, or leave it out? Recommended: leave it out until it can be measured.
 - **6. Managers** (`manager-boards`): which model each role sets, and whose limits they use.
 - **7. Agents and skills** (`library`): do their files in the provider's folders stay the source of truth, or does Nightdokk keep the versions? Recommended: the files stay the source, and Nightdokk stores a copy of each version a run used.

@@ -46,7 +46,6 @@ export class JoinedWorld {
   private constructor({ isChecked = false, pullRequests = noPullRequests }: Given) {
     this.#home = isChecked ? HOME : '/projects/nightdokk';
     this.#pullRequests = pullRequests;
-    this.database.runScript('PRAGMA synchronous = OFF');
   }
 
   static async open(given: Given = {}): Promise<JoinedWorld> {

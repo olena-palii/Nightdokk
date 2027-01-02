@@ -19,6 +19,7 @@ import { aWorld, type SessionWorld } from './sessionWorld.ts';
 import { temporaryFolder } from './storedSession.ts';
 
 const CAPACITY = 3;
+const MOST_WAITS = 10_000;
 
 export interface ReadingOptions {
   readonly world?: SessionWorld;
@@ -84,6 +85,7 @@ export class ReadingWorld {
     });
     const wait = async (milliseconds: number): Promise<void> => {
       this.waits.push(milliseconds / 1000);
+      if (this.waits.length > MOST_WAITS) throw new Error('The reader tries again without end');
       await this.onWait(milliseconds);
     };
     const spawn = (work: () => Promise<void>): void => void this.jobs.push(work);

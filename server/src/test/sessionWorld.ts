@@ -166,7 +166,6 @@ export type Situation = keyof typeof SITUATIONS;
 
 export function worldsOf(): (situation: Situation) => SessionWorld {
   const { database } = storedSession();
-  database.runScript('PRAGMA synchronous = OFF');
   new SqliteOrchestratorRepository(database).createRun(aRun(40));
   let number = 1;
   return (situation) => {

@@ -11,6 +11,7 @@ import type { ProviderPort } from '../core/providers.ts';
 import { SqliteProjectRepository } from '../database/catalog.ts';
 import { NewerDatabaseError, UnknownDatabaseError } from '../database/migrations.ts';
 import { openDatabase } from '../database/openDatabase.ts';
+import { commitAtStart } from '../executor/commitAtStart.ts';
 import { keepExecutor } from '../executor/keptExecutor.ts';
 import { NodeExecutors } from '../executor/nodeExecutors.ts';
 import { SleepGuard } from '../executor/sleepGuard.ts';
@@ -106,6 +107,7 @@ function executorOf(code: string, data: string, { open, clock, log }: Kept): Ser
     const start = (signal: AbortSignal) => startExecutor({ ...program, node: id }, signal);
     return {
       executors,
+      codeIn: (folder) => executors.of(id).codeIn(folder),
       ready: executors.connected,
       keep: (stopped) => keepExecutor({ id, start, folders, executors, clock, log }, stopped),
     };
@@ -130,6 +132,7 @@ function partsFrom(env: Environment, code: string, log: ConsoleLog): Omit<Server
     data,
     home,
     code,
+    commit: commitAtStart(code, log),
     flags,
     image,
     startId: env['NIGHTDOKK_START'] ?? '',

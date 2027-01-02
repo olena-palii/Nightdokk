@@ -146,17 +146,25 @@ export interface AgentTodo {
   status: 'pending' | 'in_progress' | 'done';
 }
 
+export interface MessageSender {
+  managerId: string;
+  name: string;
+  emoji: string;
+  lead: boolean;
+}
+
 export type StreamEvent = {
   stage: StageId;
   minutesAgo: number;
   at: string;
   text: string;
 } & (
-  | { kind: ActivityKind }
+  | { kind: Exclude<ActivityKind, 'reply'> }
+  | { kind: 'reply'; files?: readonly File[] }
   | { kind: ToolKind; call?: ToolCall }
   | { kind: 'think'; seconds?: number }
   | { kind: 'todos'; todos: readonly AgentTodo[] }
-  | { kind: 'message'; files: readonly File[]; delivery: 'queued' | 'sent' | 'interrupt' | 'cancelled'; from?: string }
+  | { kind: 'message'; files: readonly File[]; delivery: 'queued' | 'sent' | 'interrupt' | 'cancelled'; from?: MessageSender }
 );
 export type StreamKind = StreamEvent['kind'];
 
@@ -320,8 +328,10 @@ export interface Run {
   proof: RunProof;
   pr: PullRequestSummary | null;
   verdict?: RunVerdict | undefined;
+  managerChecking?: boolean | undefined;
   tags: string[];
   updatedMinAgo: number;
+  queuedMinAgo?: number;
   elapsedSec: number;
   contextPercent: number | null;
   stream: StreamEvent[];

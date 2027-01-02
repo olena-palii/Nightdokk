@@ -58,7 +58,7 @@ const STATEMENT_IMPORT: Manager = {
 const RUN_RELIABILITY: Manager = {
   id: "run-reliability", name: "Run reliability", emoji: "🛟", projectId: "nightdokk", boardId: "brd-1",
   goal: "A run survives a crash, a slow provider or a full disk without losing work.",
-  profile: "Feature lead", overrides: {}, approver: "auto",
+  profile: "Feature lead", overrides: {}, approver: "you",
   criteria: [
     { text: "A provider that does not answer does not stop a run", done: true },
     { text: "Every event is in the log before the API replies", done: true },

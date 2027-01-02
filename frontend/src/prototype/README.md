@@ -4,6 +4,8 @@ The prototype is the planned UI on mock data. Every new feature starts here, and
 
 [`docs/development.md`](../../../docs/development.md#prototype-and-gallery) says how to open it.
 
+A state that the sample data cannot show by itself has an address: `prototype.html?memory=taken#/home` opens it with no run at work and another program using the memory.
+
 ## From the prototype to the product
 
 1. **Build it in the prototype.** Its components go in `features/<name>/`, shared pieces in `ui/`, its rules in `domain/`, and its data in `mocks/`. It reads them through a slice of the store: a contract in `store/<slice>.ts` and its mock in `prototype/slices/<slice>.ts`.
