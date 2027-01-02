@@ -266,9 +266,16 @@ describe('a start', () => {
     expect(applied()).toEqual(before);
   }, 30_000);
 
+  it('on localhost listens on this computer, whatever the name means here', async () => {
+    const server = new ServerPlace().launch({}, ['--host', 'localhost', '--port', '0']);
+    await server.untilSaid('serves on http://127.0.0.1:');
+  }, 30_000);
+
   it('without Git is refused before a database is made', async () => {
     const place = new ServerPlace();
-    expect(await place.launch(place.withoutGit()).refused()).toEqual(['git binary not found on PATH']);
+    const env = place.withoutGit();
+    mkdirSync(path.join(env.PATH, 'git'));
+    expect(await place.launch(env).refused()).toEqual(['git binary not found on PATH']);
     expect(place.hasDatabase).toBe(false);
   }, 30_000);
 

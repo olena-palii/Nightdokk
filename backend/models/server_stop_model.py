@@ -27,6 +27,7 @@ class Cancel(Enum):
     ASKED = auto()
     SAVED = auto()
     STOPPING_AGENT = auto()
+    PODMAN_FAILED = auto()
     DONE = auto()
 
 
@@ -177,6 +178,7 @@ class Model:
             yield replace(state, cancel=Cancel.STOPPING_AGENT)
         if state.cancel is Cancel.STOPPING_AGENT and state.executor and state.database_open:
             yield replace(state, cancel=Cancel.DONE)
+            yield replace(state, cancel=Cancel.PODMAN_FAILED)
 
     def _background(self, state: State) -> Iterator[State]:
         if state.is_up and state.asked is Asked.NOTHING and state.job is Work.NONE:

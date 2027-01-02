@@ -62,7 +62,11 @@ export function readServeOptions(args: readonly string[]): ServeOptions {
   if (!OWN_ADDRESSES.includes(values.host)) {
     throw new ExpectedError(`--host must be an address of this computer (${OWN_ADDRESSES.join(', ')}), got ${values.host}`);
   }
-  return { host: values.host, port: portOf(values.port), stopSeconds: wholeNumber('stop-seconds', values['stop-seconds']) };
+  return {
+    host: values.host === 'localhost' ? '127.0.0.1' : values.host,
+    port: portOf(values.port),
+    stopSeconds: wholeNumber('stop-seconds', values['stop-seconds']),
+  };
 }
 
 const agents = (): ReadonlyMap<string, ProviderPort> =>

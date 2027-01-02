@@ -1,6 +1,6 @@
 import { type ChildProcessByStdio, spawn } from 'node:child_process';
 import { EventEmitter, once } from 'node:events';
-import { chmodSync, existsSync, mkdirSync, rmSync, symlinkSync, watch, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, type FSWatcher, mkdirSync, rmSync, symlinkSync, watch, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { createInterface } from 'node:readline';
@@ -103,8 +103,12 @@ export class ServerPlace {
   readonly code = path.join(this.folder, 'code');
   readonly #programs = path.join(this.folder, 'bin');
 
+  readonly #changes: FSWatcher;
+
   constructor() {
     for (const folder of [this.#programs, path.join(this.code, 'scripts/security')]) mkdirSync(folder, { recursive: true });
+    this.#changes = watch(this.#programs);
+    onTestFinished(() => this.#changes.close());
     symlinkSync(EXECUTOR_PROGRAM.folder, path.join(this.code, 'backend'));
     writeFileSync(path.join(this.code, 'scripts/security/gitleaks.mjs'), 'process.exit(1);\n');
     this.#program(path.join(this.#programs, 'podman'), PODMAN);
@@ -117,7 +121,7 @@ export class ServerPlace {
     mkdirSync(path.join(backend, '.venv/bin'), { recursive: true });
     this.#program(
       path.join(backend, '.venv/bin/python'),
-      `#!/bin/sh\ntouch '${path.join(this.#programs, 'executor-asked')}'\nexec cat > /dev/null\n`,
+      `#!/bin/sh\ntouch '${path.join(this.#programs, 'executor-asked')}'\nexec sleep 60\n`,
     );
   }
 
@@ -144,9 +148,7 @@ export class ServerPlace {
   }
 
   async untilMarked(name: 'asked' | 'preparing' | 'git-asked' | 'executor-asked'): Promise<void> {
-    const changes = watch(this.#programs);
-    while (!existsSync(path.join(this.#programs, name))) await once(changes, 'change');
-    changes.close();
+    while (!existsSync(path.join(this.#programs, name))) await once(this.#changes, 'change');
   }
 
   projects(): unknown[] {

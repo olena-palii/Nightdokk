@@ -43,7 +43,8 @@ export function projectFolder({ NIGHTDOKK_PROJECT_DIR: folder }: Environment, co
 function isProgram(file: string): boolean {
   try {
     accessSync(file, constants.X_OK);
-    return true;
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- the folders come from our own PATH
+    return statSync(file).isFile();
   } catch {
     return false;
   }

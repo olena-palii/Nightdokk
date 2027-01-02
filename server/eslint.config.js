@@ -64,7 +64,6 @@ export default tseslint.config(
     files: [
       'src/database/**/*.ts',
       'src/test/**/*.ts',
-      'src/start/*.test.ts',
       'src/app/{forbiddenList,logFiles,savedLog,logArchive,checkLogs}{,.*}.ts',
       'src/executor/{keptExecutor,codeRepository,containers,gitHub,logLines,pageBuild,projectFolders,remoteGit,secretSearch,sessionFiles,startExecutor,updateCommand,workspaces}.test.ts',
       'src/start/*.test.ts',
