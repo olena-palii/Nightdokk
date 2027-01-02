@@ -13,7 +13,7 @@ backend/src/nightdokk/features/request_merges/service.py | 67463b84bdab | moved 
 backend/src/nightdokk/features/request_merges/sqlite.py | 1a9e9487af16 | moved to server/src/features/request-merges/repository.ts
   SqliteRequestMergesRepository._is_reopening | replaced by reopening in server/src/features/request-merges/repository.ts
 backend/src/nightdokk/features/run_copies/feature.py | bb7ba8ffd432 | moved to server/src/features/run-copies/runCopies.ts
-  CopiesForRuns | left out, because the new server always has an executor that can ask GitHub
+  CopiesForRuns | replaced by noCopies in server/src/features/run-copies/runCopies.ts
   build | left out, because N1 puts the parts together
 backend/src/nightdokk/features/run_copies/models.py | 4c96f50b082f | moved to server/src/features/run-copies/models.ts
 backend/src/nightdokk/features/run_copies/ports.py | ad6a73738dab | moved to server/src/features/run-copies/repository.ts

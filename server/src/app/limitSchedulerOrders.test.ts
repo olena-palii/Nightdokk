@@ -35,9 +35,9 @@ async function carryOutWaiting({ inner }: LimitWorld): Promise<void> {
 
 function seeOnlyOwn(world: LimitWorld): void {
   const { sessions } = world.inner.records;
-  const [running, resumable] = [sessions.listSessions.bind(sessions), sessions.listResumableSessions.bind(sessions)];
+  const [running, resumable] = [sessions.listRunningSessions.bind(sessions), sessions.listResumableSessions.bind(sessions)];
   const { id } = world.session;
-  vi.spyOn(sessions, 'listSessions').mockImplementation((...asked) => running(...asked).filter((session) => session.id === id));
+  vi.spyOn(sessions, 'listRunningSessions').mockImplementation((...asked) => running(...asked).filter((session) => session.id === id));
   vi.spyOn(sessions, 'listResumableSessions').mockImplementation(() => resumable().filter((session) => session.id === id));
 }
 

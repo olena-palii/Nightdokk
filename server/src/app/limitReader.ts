@@ -5,7 +5,7 @@ import type { ClockPort, LimitQuestion, LimitReading, ProviderPort, Providers } 
 import type { LimitRepositoryPort, SessionRepositoryPort } from '../core/repositories.ts';
 import { later, millisecondsBetween, type Time } from '../core/time.ts';
 import { LimitWindow } from '../core/usage.ts';
-import { type BackgroundJob, guarded, repeat, type Spawn } from './background.ts';
+import { type BackgroundJob, guarded, repeat } from './background.ts';
 import { refusedWithoutResetAt } from './recovery.ts';
 
 const MINUTE = 60_000;
@@ -28,7 +28,6 @@ interface LimitReaderParts {
   readonly providers: Providers;
   readonly image: string;
   readonly clock: ClockPort;
-  readonly spawn: Spawn;
   readonly log: Log;
 }
 
@@ -47,15 +46,15 @@ export class LimitReader implements BackgroundJob {
   }
 
   async run(stopped: AbortSignal): Promise<void> {
-    await repeat(LOOK_MS, stopped, () => guarded(this.#parts.log, () => this.tick(), 'The usage limits could not be read'));
+    await repeat(LOOK_MS, stopped, () => guarded(this.#parts.log, () => this.tick(stopped), 'The usage limits could not be read'));
   }
 
-  tick(): void {
+  async tick(stopped: AbortSignal): Promise<void> {
     if (this.#isUnderWay) return;
     const due = this.#due(this.#parts.clock.now());
     if (due.length === 0) return;
     this.#isUnderWay = true;
-    this.#parts.spawn(() => this.#askEach(due), 'The question about the usage limits ended unexpectedly');
+    await this.#askEach(due, stopped);
   }
 
   #due(now: Time): LimitSource[] {
@@ -75,22 +74,22 @@ export class LimitReader implements BackgroundJob {
     });
   }
 
-  async #askEach(sources: readonly LimitSource[]): Promise<void> {
+  async #askEach(sources: readonly LimitSource[], stopped: AbortSignal): Promise<void> {
     try {
       if (!(await this.#parts.executors.of(this.#parts.nodeId).node.isAvailable())) return;
-      for (const source of sources) await this.#ask(source);
+      for (const source of sources) if (!stopped.aborted) await this.#ask(source, stopped);
     } finally {
       this.#isUnderWay = false;
     }
   }
 
-  async #ask(source: LimitSource): Promise<void> {
+  async #ask(source: LimitSource, stopped: AbortSignal): Promise<void> {
     const { clock, limits, log } = this.#parts;
     const { name } = source;
     const asked = clock.now();
     this.#askedAt.set(name, asked);
     try {
-      const readings = await this.#answerOf(source);
+      const readings = await this.#answerOf(source, stopped);
       if (new Set(readings.map(({ window_kind }) => window_kind)).size < readings.length) {
         throw new Error(`${name} named one window twice: ${JSON.stringify(readings)}`);
       }
@@ -98,15 +97,15 @@ export class LimitReader implements BackgroundJob {
       const windows = readings.map((reading) => create(LimitWindow, { ...common, ...reading }));
       limits.replaceTelemetry(name, asked, windows);
     } catch (error) {
-      log.error(`The usage limits of ${name} could not be read`, error);
+      if (!stopped.aborted) log.error(`The usage limits of ${name} could not be read`, error);
     }
   }
 
-  async #answerOf({ name, provider, question }: LimitSource): Promise<readonly LimitReading[]> {
+  async #answerOf({ name, provider, question }: LimitSource, stopped: AbortSignal): Promise<readonly LimitReading[]> {
     const { executors, nodeId, image } = this.#parts;
     const { command, input_lines, readAnswer } = question;
     const request = { provider: name, image, hosts: [...provider.apiHosts], command, input_lines };
-    for await (const line of executors.of(nodeId).node.askLimits(request)) {
+    for await (const line of executors.of(nodeId).node.askLimits(request, stopped)) {
       const readings = readAnswer(line);
       if (readings !== null) return readings;
     }

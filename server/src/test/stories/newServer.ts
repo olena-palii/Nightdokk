@@ -160,7 +160,8 @@ export async function startNewServer(given: PretendParts, environment: Readonly<
   onTestFinished(() => void vi.useRealTimers());
   const pauses = new PretendPauses(given.clock);
   const executors = new MortalExecutor(given.executor.of());
-  const parts = { ...partsOf(given, executors, pauses), environment };
+  const ownList = { NIGHTDOKK_FORBIDDEN_PHRASES: path.join(given.folder, 'no-phrases.txt') };
+  const parts = { ...partsOf(given, executors, pauses), environment: { ...ownList, ...environment } };
   parts.open.database.runScript('PRAGMA synchronous = OFF');
   const work = new WorkInTurn(parts.log);
   const copies = new Copies(parts.open.database);
@@ -173,7 +174,7 @@ export async function startNewServer(given: PretendParts, environment: Readonly<
     () => beside.resourceUsage.sample(),
     () => beside.keepAwake.tick(),
     () => beside.keepChecking.tick(),
-    () => beside.limitReader.tick(),
+    () => beside.limitReader.tick(going),
   ]);
   const becomeQuiet = async (): Promise<void> => {
     pauses.letGo();

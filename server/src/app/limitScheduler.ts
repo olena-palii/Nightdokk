@@ -20,7 +20,7 @@ const TICK_GAP_MS = 60_000;
 
 interface SchedulerParts {
   readonly nodeId: string;
-  readonly sessions: Pick<SessionRepositoryPort, 'listSessions' | 'listResumableSessions'>;
+  readonly sessions: Pick<SessionRepositoryPort, 'listRunningSessions' | 'listResumableSessions'>;
   readonly limits: LimitRepositoryPort;
   readonly executors: Executors;
   readonly nodes: Pick<NodeStates, 'requireAvailable'>;
@@ -62,7 +62,7 @@ export class LimitScheduler {
     this.#lastTick = now;
     const isHere = ({ node_id }: Session): boolean => node_id === nodeId;
     const waiting = sessions.listResumableSessions().filter(isHere);
-    const running = sessions.listSessions({ state: 'running' }).filter(isHere);
+    const running = sessions.listRunningSessions().filter(isHere);
     for (const session of waiting) await this.#skippingErrors(session, () => this.#resumeIfDue(session, now, isDown));
     await this.#stopStalled(now, running);
   }

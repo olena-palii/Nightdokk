@@ -38,6 +38,7 @@ export class NodeLoop implements BackgroundJob {
   readonly #firstLook = Promise.withResolvers<undefined>();
   #nextLook: Time;
   #nextRetention: Time;
+  #nextActions: Time;
   #nextContainers: Time;
   #nextCleanup: Time;
 
@@ -46,6 +47,7 @@ export class NodeLoop implements BackgroundJob {
     const now = parts.clock.now();
     this.#nextLook = now;
     this.#nextRetention = now;
+    this.#nextActions = now;
     this.#nextContainers = now;
     this.#nextCleanup = now;
   }
@@ -67,6 +69,7 @@ export class NodeLoop implements BackgroundJob {
       if (isDue && !stopped.aborted) await work();
     };
     await step(this.#isDue(this.#nextLook), () => this.#look(stopped));
+    await step(!nodes.isDown(nodeId) && this.#isDue(this.#nextActions), () => this.#carryOutActions());
     await step(nodes.isRecovered(nodeId), () => this.#watchSessions());
     await step(this.#isDue(this.#nextRetention), () => this.#keepDatabase());
     if (!nodes.isDown(nodeId)) await this.#workWithPodman(step);
@@ -81,6 +84,11 @@ export class NodeLoop implements BackgroundJob {
     stop.abort();
     if (stopped.aborted) await endsWithin(looking, LAST_LOOK_MS);
     this.#nextLook = this.#in(LOOK_MS);
+  }
+
+  async #carryOutActions(): Promise<void> {
+    await this.#guarded(() => this.#parts.waitingActions.carryOutWaiting(), 'Waiting actions could not be listed');
+    this.#nextActions = this.#in(CONTAINERS_MS);
   }
 
   async #watchSessions(): Promise<void> {
@@ -101,12 +109,11 @@ export class NodeLoop implements BackgroundJob {
   }
 
   async #workWithPodman(step: Step): Promise<void> {
-    const { nodeId, fetches, moveRuns, localChecks, waitingActions, cleanup } = this.#parts;
+    const { nodeId, fetches, moveRuns, localChecks, cleanup } = this.#parts;
     await step(true, () => this.#guarded(() => fetches.fetchAll(nodeId), 'Branch fetch scheduler tick failed'));
     await step(true, () => this.#guarded(() => moveRuns(nodeId), 'Orchestrator scheduler tick failed'));
     await step(true, () => this.#guarded(() => localChecks.tick(), 'Local checks tick failed'));
     await step(this.#isDue(this.#nextContainers), async () => {
-      await this.#guarded(() => waitingActions.carryOutWaiting(), 'Waiting actions could not be listed');
       await this.#guarded(() => cleanup.stopUnneeded(nodeId), 'Unneeded containers could not be listed');
       this.#nextContainers = this.#in(CONTAINERS_MS);
     });
