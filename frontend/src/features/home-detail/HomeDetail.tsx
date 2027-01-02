@@ -4,7 +4,6 @@ import { hasNoReview } from '@/domain/stages';
 import type { Run } from '@/domain/types';
 import { DesignBody } from '@/features/design-page/DesignBody';
 import { askersOf, countedQuestions } from '@/features/design-questions/askers';
-import { DesignQuestions } from '@/features/design-questions/DesignQuestions';
 import { QuestionsTab } from '@/features/manager-questions/QuestionsTab';
 import { PrReviewActions } from '@/features/pr-problems/PrReviewActions';
 import type { ReviewDraft } from '@/features/pr-problems/useReviewDraft';
@@ -127,11 +126,6 @@ function DesignPane({ designId, ...pane }: PaneProps & { designId: string }) {
       kind="design"
       link={{ label: 'Open page', to: { page: 'designs', designId } }}
       {...pane}>
-      {asks ? (
-        <div className="mb-4 border-b border-divider pb-4">
-          <DesignQuestions design={design} />
-        </div>
-      ) : null}
       <DesignBody design={design} talk={pane.size ? 'beside' : 'over'} questionsAbove />
     </HomePane>
   );

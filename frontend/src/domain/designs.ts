@@ -19,15 +19,9 @@ import type { Run, StatusChange } from './types';
 export const designStatuses = ['idea', 'design', 'in_progress', 'implemented', 'cancelled'] as const;
 export type DesignStatus = (typeof designStatuses)[number];
 
-export interface DesignPicture {
-  title: string;
-  columns: readonly string[];
-  before: readonly (readonly string[])[];
-  after: readonly (readonly string[])[];
-}
-
 export interface DesignQuestion extends OpenQuestion {
   askedBy: string;
+  part?: string;
 }
 
 export interface DesignAnswer {
@@ -46,7 +40,6 @@ export interface Design extends DesignText {
   tags: readonly string[];
   createdAt: string;
   workedAt: string | null;
-  pictures: Readonly<Record<string, DesignPicture>>;
   sources: readonly TicketSource[];
   closing: { at: string; text: string } | null;
   history: readonly StatusChange<DesignStatus>[];
@@ -183,7 +176,6 @@ export function addIdea(book: DesignBook, { title, projectId, text }: NewIdea, a
     workedAt: null,
     versions: [{ text: text.trim(), author: 'You', reason: 'The idea', at }],
     approvals: [],
-    pictures: {},
     sources: [],
     closing: null,
     history: [designChange(null, 'idea', at)],
