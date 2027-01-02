@@ -3,6 +3,7 @@ import { ExecutorFailedError, NodeTimeoutError, NodeUnavailableError } from '../
 import { StartRefusedError } from '../core/providers.ts';
 import type { Outcome } from '../test/orders.ts';
 import { PretendContainers } from '../test/pretendContainers.ts';
+import { pretendWaiting } from '../test/pretendWaiting.ts';
 import { ID } from '../test/samples.ts';
 import { AgentStarts } from './agentStarts.ts';
 
@@ -13,11 +14,12 @@ function aStart(answers: Record<string, Outcome[]> = {}) {
   const podman = new PretendContainers();
   podman.pause = (label) => Promise.resolve(answers[label]?.shift() ?? 'works');
   const log = { info: vi.fn(), warning: vi.fn(), error: vi.fn() };
-  const pause = vi.fn(() => Promise.resolve());
+  const waiting = pretendWaiting();
+  const { pause } = waiting;
   const { containers } = podman.executors().of(ID);
   const start = (mayStart = () => true, beforeStart = () => Promise.resolve(), isWanted = () => true) =>
-    new AgentStarts(log, pause).start({ containers, order, beforeStart, mayStart, isWanted });
-  return { podman, log, pause, start };
+    new AgentStarts(log, waiting).start({ containers, order, beforeStart, mayStart, isWanted });
+  return { podman, log, pause, waiting, start };
 }
 
 const ANSWERS: [string, Record<string, Outcome[]>, string, string[]][] = [
@@ -113,7 +115,7 @@ it('a node that stays away ends the start after a minute', async () => {
   podman.isAvailable = false;
   await expect(start()).rejects.toThrow(NodeUnavailableError);
   expect(podman.calls).toEqual(['create', ...Array<string>(12).fill('list')]);
-  expect(pause).toHaveBeenCalledTimes(11);
+  expect(pause.mock.calls).toEqual(Array(11).fill([5000]));
 });
 
 it('a start that never works gives up after three containers and leaves none', async () => {
@@ -177,4 +179,26 @@ it('a cancel during the pause between two creates is seen', async () => {
   const { podman, start, pause } = aStart({ create: ['gone'] });
   await expect(start(undefined, undefined, () => pause.mock.calls.length === 0)).rejects.toThrow(StartRefusedError);
   expect(podman.calls).toEqual(['create', 'list']);
+});
+
+it('slow answers do not make the asking longer than a minute', async () => {
+  const { podman, start, waiting } = aStart();
+  podman.pause = (label) => {
+    if (label === 'create') return Promise.resolve('works');
+    waiting.pass(30_000);
+    return Promise.resolve('gone');
+  };
+  await expect(start()).rejects.toThrow(NodeUnavailableError);
+  expect(podman.calls).toEqual(['create', 'start c1', 'list', 'list', 'discard c1']);
+});
+
+it('each question has a minute of its own, also after a slow create', async () => {
+  const { podman, start, waiting } = aStart();
+  const answers: Record<string, Outcome[]> = { create: ['lost'], list: ['gone'] };
+  podman.pause = (label) => {
+    if (label === 'create') waiting.pass(300_000);
+    return Promise.resolve(answers[label]?.shift() ?? 'works');
+  };
+  expect(await start()).toBe('c1');
+  expect(podman.calls).toEqual(['create', 'list', 'list', 'start c1']);
 });

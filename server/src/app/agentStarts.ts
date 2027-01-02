@@ -6,11 +6,18 @@ import type { Log } from '../core/log.ts';
 import { StartRefusedError } from '../core/providers.ts';
 
 const MOST_CONTAINERS = 3;
-const MOST_TRIES = 12;
+const LONGEST_ASKING_MS = 60_000;
 const BETWEEN_TRIES_MS = 5000;
 
 export type AgentOrder = Omit<ContainerOrder, 'attempt'>;
 type Created = Pick<ContainerInfo, 'id' | 'started'>;
+
+interface Waiting {
+  readonly now: () => number;
+  readonly pause: (milliseconds: number) => Promise<unknown>;
+}
+
+const REAL_WAITING: Waiting = { now: () => performance.now(), pause: (milliseconds) => wait(milliseconds) };
 
 interface Wanted {
   readonly isWanted: () => boolean;
@@ -24,11 +31,11 @@ const isWithoutAnswer = (error: unknown): error is Error => error instanceof Nod
 
 export class AgentStarts {
   readonly #log: Log;
-  readonly #pause: () => Promise<unknown>;
+  readonly #waiting: Waiting;
 
-  constructor(log: Log, pause: () => Promise<unknown> = () => wait(BETWEEN_TRIES_MS)) {
+  constructor(log: Log, waiting = REAL_WAITING) {
     this.#log = log;
-    this.#pause = pause;
+    this.#waiting = waiting;
   }
 
   async start(wanted: Wanted): Promise<string> {
@@ -53,7 +60,7 @@ export class AgentStarts {
         if (found !== undefined) return found;
         if (number === MOST_CONTAINERS) throw error;
       }
-      await this.#pause();
+      await this.#waiting.pause(BETWEEN_TRIES_MS);
       if (!wanted.isWanted()) throw new StartRefusedError();
     }
   }
@@ -98,14 +105,15 @@ export class AgentStarts {
   }
 
   async untilAnswered<T>({ isWanted }: Pick<Wanted, 'isWanted'>, ask: () => Promise<T>): Promise<T> {
-    for (let number = 1; ; number += 1) {
+    const lastRetry = this.#waiting.now() + LONGEST_ASKING_MS - BETWEEN_TRIES_MS;
+    for (;;) {
       try {
         return await ask();
       } catch (error) {
-        if (!(error instanceof ExpectedError) || number === MOST_TRIES || !isWanted()) throw error;
+        if (!(error instanceof ExpectedError) || this.#waiting.now() >= lastRetry || !isWanted()) throw error;
         this.#log.warning(`A start is not clear yet, asking again: ${error.message}`);
       }
-      await this.#pause();
+      await this.#waiting.pause(BETWEEN_TRIES_MS);
     }
   }
 }

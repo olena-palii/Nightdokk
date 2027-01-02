@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { pretendWaiting } from './pretendWaiting.ts';
 import { SessionContainers } from '../app/containers.ts';
 import { type Launch, SessionLaunches } from '../app/sessionLaunches.ts';
 import { AgentStarts } from '../app/agentStarts.ts';
@@ -59,7 +60,7 @@ export class SessionWorld {
     };
     this.stops = new SessionStops({ records, clock, log, logs, turns: this.turns, states: this.states, containers: this.containers });
     const { turns, states, containers, stops } = this;
-    const starts = new AgentStarts(log, () => Promise.resolve());
+    const starts = new AgentStarts(log, pretendWaiting());
     this.launches = new SessionLaunches({ records, executors, connections, turns, states, containers, stops, starts, log });
   }
 
