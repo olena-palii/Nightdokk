@@ -9,7 +9,7 @@ const noteOf = (id: string) => {
 };
 
 it('says which model works or worked as the fallback, and when the same AI reviewed its own change', () => {
-  expect(noteOf('run-126')).toBe('GPT-6.2 Sol works as the fallback for Sonnet, which has no limit left.');
+  expect(noteOf('run-126')).toBe('Sonnet 5.6 works as the fallback for GPT Sol, which has no limit left.');
   expect(noteOf('run-083')).toMatch(/^GPT-\S+ Sol worked as the fallback for Sonnet, which had no limit left\.$/);
   expect(noteOf('run-080')).toBe(
     'Sonnet 5.5 worked on the review as the fallback for GPT Sol, which had no limit left. The same AI also changed the code. It reviews as another agent, without that conversation.',

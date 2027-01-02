@@ -1,5 +1,5 @@
 import type { EffortLevel } from './effort';
-import { runModels, type RunModelId } from './types';
+import type { ModelChoice } from './models';
 
 export interface HelperLimits {
   maxMinutes?: number;
@@ -13,9 +13,8 @@ export interface HelperAgent {
   required?: true;
   added?: true;
   enabled: boolean;
-  model: RunModelId;
+  model: ModelChoice;
   effort: EffortLevel;
-  fallback: RunModelId | null;
   agent: string;
   limits: HelperLimits;
   skills: string[];
@@ -29,15 +28,10 @@ export interface LeadProfile {
   rollbacks: RollbackStarter;
   approver: DesignApprover;
   name: string;
-  model: RunModelId;
   effort: EffortLevel;
   agent: string;
   skills: string[];
   helpers: readonly HelperAgent[];
-}
-
-export function anotherCompany(from: RunModelId, to: RunModelId): boolean {
-  return runModels[from].provider !== runModels[to].provider;
 }
 
 export function copyNameProblem(name: string, profiles: readonly LeadProfile[]): string | null {

@@ -1,5 +1,5 @@
 import type { ClockPort } from '../core/providers.ts';
-import { later, type Time } from '../core/time.ts';
+import { millisecondsBetween, type Time } from '../core/time.ts';
 import type { Log } from '../core/log.ts';
 import { type BackgroundJob, endsSoonAfter, guarded, repeat } from './background.ts';
 import type { BranchFetches } from './branchFetches.ts';
@@ -30,25 +30,24 @@ interface LoopParts {
   readonly log: Log;
 }
 
+interface Rest {
+  readonly since: Time;
+  readonly pause: number;
+}
+
 type Step = (isDue: boolean, work: () => Promise<unknown>) => Promise<void>;
 
 export class NodeLoop implements BackgroundJob {
   readonly #parts: LoopParts;
   readonly #firstLook = Promise.withResolvers<undefined>();
-  #nextLook: Time;
-  #nextRetention: Time;
-  #nextActions: Time;
-  #nextContainers: Time;
-  #nextCleanup: Time;
+  #lookRest: Rest | null = null;
+  #retentionRest: Rest | null = null;
+  #actionsRest: Rest | null = null;
+  #containersRest: Rest | null = null;
+  #cleanupRest: Rest | null = null;
 
   constructor(parts: LoopParts) {
     this.#parts = parts;
-    const now = parts.clock.now();
-    this.#nextLook = now;
-    this.#nextRetention = now;
-    this.#nextActions = now;
-    this.#nextContainers = now;
-    this.#nextCleanup = now;
   }
 
   get firstLook(): Promise<undefined> {
@@ -67,22 +66,22 @@ export class NodeLoop implements BackgroundJob {
     const step: Step = async (isDue, work) => {
       if (isDue && !stopped.aborted) await work();
     };
-    await step(this.#isDue(this.#nextLook), () => this.#look(stopped));
-    await step(!nodes.isDown(nodeId) && this.#isDue(this.#nextActions), () => this.#carryOutActions());
+    await step(this.#isDue(this.#lookRest), () => this.#look(stopped));
+    await step(!nodes.isDown(nodeId) && this.#isDue(this.#actionsRest), () => this.#carryOutActions());
     await step(nodes.isRecovered(nodeId), () => this.#watchSessions());
-    await step(this.#isDue(this.#nextRetention), () => this.#keepDatabase());
+    await step(this.#isDue(this.#retentionRest), () => this.#keepDatabase());
     if (!nodes.isDown(nodeId)) await this.#workWithPodman(step);
   }
 
   async #look(stopped: AbortSignal): Promise<void> {
     const { nodeId, nodes } = this.#parts;
     await endsSoonAfter(stopped, nodes.look(nodeId));
-    this.#nextLook = this.#in(LOOK_MS);
+    this.#lookRest = this.#restFor(LOOK_MS);
   }
 
   async #carryOutActions(): Promise<void> {
     await this.#guarded(() => this.#parts.waitingActions.carryOutWaiting(), 'Waiting actions could not be listed');
-    this.#nextActions = this.#in(CONTAINERS_MS);
+    this.#actionsRest = this.#restFor(CONTAINERS_MS);
   }
 
   async #watchSessions(): Promise<void> {
@@ -99,7 +98,7 @@ export class NodeLoop implements BackgroundJob {
       if (isComplete) next = RETENTION_MS;
     };
     await this.#guarded(keep, 'Retention scheduler tick failed');
-    this.#nextRetention = this.#in(next);
+    this.#retentionRest = this.#restFor(next);
   }
 
   async #workWithPodman(step: Step): Promise<void> {
@@ -107,13 +106,13 @@ export class NodeLoop implements BackgroundJob {
     await step(true, () => this.#guarded(() => fetches.fetchAll(nodeId), 'Branch fetch scheduler tick failed'));
     await step(true, () => this.#guarded(() => moveRuns(nodeId), 'Orchestrator scheduler tick failed'));
     await step(true, () => this.#guarded(() => localChecks.tick(), 'Local checks tick failed'));
-    await step(this.#isDue(this.#nextContainers), async () => {
+    await step(this.#isDue(this.#containersRest), async () => {
       await this.#guarded(() => cleanup.stopUnneeded(nodeId), 'Unneeded containers could not be listed');
-      this.#nextContainers = this.#in(CONTAINERS_MS);
+      this.#containersRest = this.#restFor(CONTAINERS_MS);
     });
-    await step(this.#isDue(this.#nextCleanup), async () => {
+    await step(this.#isDue(this.#cleanupRest), async () => {
       await this.#guarded(() => cleanup.removeFinished(nodeId), 'Container cleanup failed');
-      this.#nextCleanup = this.#in(CLEANUP_MS);
+      this.#cleanupRest = this.#restFor(CLEANUP_MS);
     });
   }
 
@@ -121,11 +120,13 @@ export class NodeLoop implements BackgroundJob {
     return guarded(this.#parts.log, work, failure);
   }
 
-  #isDue(next: Time): boolean {
-    return this.#parts.clock.now() >= next;
+  #isDue(rest: Rest | null): boolean {
+    if (rest === null) return true;
+    const rested = millisecondsBetween(rest.since, this.#parts.clock.now());
+    return rested < 0 || rested >= rest.pause;
   }
 
-  #in(milliseconds: number): Time {
-    return later(this.#parts.clock.now(), milliseconds);
+  #restFor(pause: number): Rest {
+    return { since: this.#parts.clock.now(), pause };
   }
 }

@@ -1,4 +1,4 @@
-import { type BackgroundJob, guarded, repeat } from '../../app/background.ts';
+import { type BackgroundJob, endsSoonAfter, guarded, repeat } from '../../app/background.ts';
 import type { RunSources } from '../../app/runs.ts';
 import { ExecutorFailedError, NodeUnavailableError, VcsError } from '../../core/errors.ts';
 import type { Executors, ProjectPlace } from '../../core/executor.ts';
@@ -35,8 +35,6 @@ interface Problem {
 
 const held = (message: string): QueueHold => create(QueueHold, { kind: 'github', message });
 
-export const noCopies: RunSources = { folderOf: () => Promise.resolve('owner') };
-
 type ErrorKind = abstract new (...args: never) => Error;
 
 const isFresh = (fetchedAt: Time | null, milliseconds: number, now: Time): boolean =>
@@ -71,7 +69,7 @@ export class RunCopies implements RunSources, BackgroundJob {
 
   async run(stopped: AbortSignal): Promise<void> {
     await repeat(LOOK_MS, stopped, () =>
-      guarded(this.#parts.log, () => this.tick(stopped), 'The copies of the projects could not be looked at'),
+      guarded(this.#parts.log, () => endsSoonAfter(stopped, this.tick(stopped)), 'The copies of the projects could not be looked at'),
     );
   }
 

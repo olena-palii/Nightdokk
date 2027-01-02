@@ -10,6 +10,7 @@ export const DEFINITION_SCOPES: Record<string, readonly string[]> = {
   autonomous: ["general"],
   coder: ["stage:work"],
   researcher: ["general"],
+  "picture-maker": ["general"],
   reviewer: ["stage:review"],
   tester: ["stage:work"],
   verifier: ["stage:verify"],
@@ -31,6 +32,7 @@ export const DEFINITION_SCOPES: Record<string, readonly string[]> = {
   "run-follow-up": ["manager:every"],
   "issue-patterns": ["manager:every"],
   "note-linking": ["manager:every"],
+  "design-pictures": ["general"],
 };
 
 export const AGENT_SKILLS: Record<string, readonly string[]> = {
@@ -46,6 +48,7 @@ export const AGENT_SKILLS: Record<string, readonly string[]> = {
   "prevention-lead": ["manager-records", "run-routing"],
   "project-lead": ["repo-search", "manager-records", "task-planning"],
   investigator: ["repo-search", "issue-patterns"],
+  "picture-maker": ["design-pictures"],
 };
 
 export const SKILL_EXPECTATIONS: SkillExpectations = {

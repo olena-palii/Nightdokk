@@ -142,7 +142,7 @@ function StageParts({
     if (!agent) return null;
     return (
       <div className="border-t border-divider pt-4">
-        <AgentEditor name={item.name} step={agent} withFallback onChange={(next: StageStepConfig) => patchVersion({ steps: [next] })} />
+        <AgentEditor name={item.name} step={agent} onChange={(next: StageStepConfig) => patchVersion({ steps: [next] })} />
       </div>
     );
   }

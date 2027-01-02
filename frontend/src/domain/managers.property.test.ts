@@ -10,7 +10,7 @@ import {
   settingsOf,
   splitAnswers,
   withDraft,
-  withOwnModel,
+  withOwnEffort,
   type LogEntry,
   type Manager,
   type ManagerProfile,
@@ -35,7 +35,7 @@ describe('the state of a manager', () => {
 
 describe('a part of Done when', () => {
   it('is done when it is marked, or when its own proof is accepted', () => {
-    const proof = { id: 'a', title: '', refs: '', claim: '', evidence: null };
+    const proof = { id: 'a', title: '', refs: '', point: '', found: null };
     fc.assert(
       fc.property(fc.constantFrom('proven', 'review', 'missing'), fc.constantFrom('a', 'b'), (state, proofId) => {
         expect(criterionDone({ text: '', proofId }, [{ ...proof, state }])).toBe(proofId === 'a' && state === 'proven');
@@ -46,29 +46,28 @@ describe('a part of Done when', () => {
 });
 
 describe('the settings of a manager', () => {
-  it('keep the model and effort that its profile had when it started, and follow the profile in the rest', () => {
-    const models = fc.constantFrom('claude-opus' as const, 'claude-sonnet' as const);
+  it('keep the effort that its profile had when it started, and follow the profile in the rest', () => {
     const runs = fc.integer({ min: 1, max: 20 });
+    const levels = fc.constantFrom('low' as const, 'high' as const);
     fc.assert(
-      fc.property(models, models, runs, runs, (before, after, fewRuns, manyRuns) => {
-        const profile = { name: 'Lead', effort: 'low', whenRunAsks: 'answer', model: before, maxRuns: fewRuns } as ManagerProfile;
-        const manager = withOwnModel({ profile: 'Lead', overrides: {} } as Manager, [profile]);
-        const changed: ManagerProfile = { ...profile, model: after, effort: 'high', maxRuns: manyRuns, whenRunAsks: 'leave' };
-        expect(settingsOf(manager, changed)).toEqual({ model: before, effort: 'low', maxRuns: manyRuns, whenRunAsks: 'leave' });
-        const own = withOwnModel({ profile: 'Lead', overrides: { model: after } } as Manager, [profile]);
-        expect(settingsOf(own, changed).model).toBe(after);
+      fc.property(levels, levels, runs, runs, (before, after, fewRuns, manyRuns) => {
+        const profile = { name: 'Lead', effort: before, whenRunAsks: 'answer', maxRuns: fewRuns } as ManagerProfile;
+        const manager = withOwnEffort({ profile: 'Lead', overrides: {} } as Manager, [profile]);
+        const changed: ManagerProfile = { ...profile, effort: after, maxRuns: manyRuns, whenRunAsks: 'leave' };
+        expect(settingsOf(manager, changed)).toEqual({ effort: before, maxRuns: manyRuns, whenRunAsks: 'leave' });
+        const own = withOwnEffort({ profile: 'Lead', overrides: { effort: after } } as Manager, [profile]);
+        expect(settingsOf(own, changed).effort).toBe(after);
       }),
     );
   });
 
   it('are its own where it has them, and those of its profile in the rest', () => {
     const settings = fc.record({
-      model: fc.constantFrom('claude-opus' as const, 'claude-sonnet' as const),
       effort: fc.constantFrom('low' as const, 'high' as const),
       maxRuns: fc.integer({ min: 1, max: 20 }),
       whenRunAsks: fc.constantFrom('answer' as const, 'leave' as const),
     });
-    const keys = fc.uniqueArray(fc.constantFrom('model' as const, 'effort' as const, 'maxRuns' as const, 'whenRunAsks' as const));
+    const keys = fc.uniqueArray(fc.constantFrom('effort' as const, 'maxRuns' as const, 'whenRunAsks' as const));
     fc.assert(
       fc.property(settings, settings, keys, (profile, own, chosen) => {
         const overrides = Object.fromEntries(chosen.map((key) => [key, own[key]]));
@@ -87,7 +86,7 @@ describe('proofs', () => {
     const states = ['review', 'missing', 'proven'] as const;
     fc.assert(
       fc.property(fc.array(fc.constantFrom(...states)), (all) => {
-        const proofs = all.map((state, index) => ({ id: String(index), state, title: '', refs: '', claim: '', evidence: null }));
+        const proofs = all.map((state, index) => ({ id: String(index), state, title: '', refs: '', point: '', found: null }));
         const shown = reviewFirst(proofs);
         expect(shown.map(({ id }) => id).sort()).toEqual(proofs.map(({ id }) => id).sort());
         const order = shown.map(({ state }) => states.indexOf(state));

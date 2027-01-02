@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ExecutorFailedError, NodeUnavailableError, VcsError } from '../../core/errors.ts';
 import { RemoteError } from '../../core/pullRequests.ts';
 import { RequestWorld } from '../../test/requestWorld.ts';
@@ -6,7 +6,7 @@ import { inserted, sql } from '../../database/sql.ts';
 import { idOf, NOW } from '../../test/samples.ts';
 import { aRun, aStep } from '../../test/storedRuns.ts';
 import { SqliteRunCopyRepository } from './repository.ts';
-import { noCopies, RunCopies } from './runCopies.ts';
+import { RunCopies } from './runCopies.ts';
 
 const MINUTE = 60;
 const GITHUB = 'https://github.com/someone/project.git';
@@ -69,10 +69,6 @@ describe('the folder a run starts from', () => {
     world.remoteUrl = () => Promise.resolve(GITHUB);
     await world.look(MINUTE);
     expect(await world.folder()).toBe('copy');
-  });
-
-  it('a server without GitHub uses the folder of the owner', async () => {
-    expect(await noCopies.folderOf(aRun(2))).toBe('owner');
   });
 
   it('a run with an agent keeps its folder, whatever happens to the project', async () => {
@@ -246,5 +242,24 @@ describe('fetching', () => {
     world.git.whileAsked = () => world.stopped.abort();
     await world.copies.run(world.stopped.signal);
     expect(world.git.refreshed).toHaveLength(1);
+  });
+
+  it('a stop waits 10 seconds for a question that does not end', async () => {
+    const world = new CopyWorld();
+    const asking = Promise.withResolvers<undefined>();
+    world.remoteUrl = () => {
+      asking.resolve(undefined);
+      return new Promise(() => undefined);
+    };
+    const ended = vi.fn();
+    const running = world.copies.run(world.stopped.signal).then(ended);
+    await asking.promise;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    onTestFinished(() => void vi.useRealTimers());
+    world.stopped.abort();
+    await vi.advanceTimersByTimeAsync(9999);
+    expect(ended).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await running;
   });
 });

@@ -3,7 +3,7 @@ import type { HistoryEntry } from '@/domain/history';
 import type { AgentTelemetry, IssueRecord, Run, SkillInvocations } from '@/domain/types';
 import { addUsage, reviewRejections, type Usage } from '@/domain/usage';
 
-import { skills } from '@/features/definition-link/definitions';
+import { skills } from '@/features/definition-texts/definitions';
 import { useInsightsStore } from '@/store/insights';
 import { useIssuesStore } from '@/store/issues';
 import { useRunsStore } from '@/store/runs';

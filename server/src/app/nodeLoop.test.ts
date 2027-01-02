@@ -153,6 +153,20 @@ it('the database is kept again after five minutes when something was left', asyn
   expect(count('database')).toBe(2);
 });
 
+it('a clock that was set back delays no job', async () => {
+  const { loop, began, node, kept, stopping, pass, count } = aLoop();
+  kept.isComplete = false;
+  await loop.runDue(stopping.signal);
+  vi.setSystemTime(Date.now() - 60 * MINUTE);
+  await loop.runDue(stopping.signal);
+  expect(began).toEqual([...ALL, ...ALL]);
+  expect(node.look).toHaveBeenCalledTimes(2);
+  await pass(9 * SECOND);
+  expect([node.look.mock.calls.length, count('actions'), count('unneeded')]).toEqual([2, 2, 2]);
+  await pass(SECOND);
+  expect([node.look.mock.calls.length, count('actions'), count('unneeded')]).toEqual([3, 3, 3]);
+});
+
 it.each(ALL.slice(0, -1))('no job begins after a stop during %s', async (name) => {
   const { loop, began, during, stopping } = aLoop();
   during.set(name, () => stopping.abort());

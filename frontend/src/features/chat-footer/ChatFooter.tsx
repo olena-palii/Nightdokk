@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { canWrite } from '@/domain/sessions';
+import { takesMessages } from '@/domain/runMessages';
 import type { Run } from '@/domain/types';
 import { RecordLink } from '@/features/linked-text/RecordLink';
 
@@ -7,11 +7,16 @@ export function ChatFooter({ run, composer }: { run: Run; composer: ReactNode })
   if (run.agentOf) return <AgentSessionNote runId={run.agentOf.runId} />;
   const origin = run.origin ?? 'nightdokk';
   if (origin !== 'nightdokk') return <ReadOnlyNote origin={origin} />;
-  if (!canWrite(run)) {
-    const reason = run.archived ? 'Archived' : 'Session ended';
-    return <p className="border-t border-divider pt-3 text-style-caption">{reason} · Read-only conversation</p>;
+  if (!takesMessages(run)) {
+    return <p className="border-t border-divider pt-3 text-style-caption">{closedReason(run)} · Read-only conversation</p>;
   }
   return composer;
+}
+
+function closedReason({ archived, pr, status }: Run): string {
+  if (archived) return 'Archived';
+  if (pr?.state === 'merged') return 'Merged';
+  return status.state === 'cancelled' ? 'Cancelled' : 'Session ended';
 }
 
 function AgentSessionNote({ runId }: { runId: string }) {

@@ -1,33 +1,44 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { agentSessionRuns } from '@/domain/agentSessions';
 import { lastSessionNumber, sessionId } from '@/domain/sessionIds';
-import { canArchive, canWrite, stopsOnArchive } from '@/domain/sessions';
+import { canArchive, stopsOnArchive } from '@/domain/sessions';
 import { isReadyForYou } from '@/domain/attention';
 import { continuePastLimit } from '@/domain/limits';
 import { reported } from '@/domain/runReports';
 import { withApprovedPlan, withPlan } from '@/domain/planning';
 import { PLAN_CHANGE_QUESTION, nextPlan } from '@/mocks/planner';
 import { addToListOf, removeFromListOf } from '@/domain/lists';
-import type { ChoiceKey, Run } from '@/domain/types';
+import type { ChoiceKey, Run, StreamEvent } from '@/domain/types';
 import type { NewRunInput } from '@/features/new-run/newRunTypes';
 import { decideToolCall as decide } from '@/prototype/decideToolCall';
+import { defaultModel, type ModelSettings } from '@/domain/models';
 import { runFromInput } from '@/prototype/runFromInput';
-import { replyEvent, withMessage, withPrDecision, withReply } from '@/prototype/runConversation';
+import {
+  fileNames,
+  replyEvent,
+  withEditedMessage,
+  withMessage,
+  withoutMessage,
+  withPrDecision,
+  withReply,
+} from '@/prototype/runConversation';
+import { takesMessages } from '@/domain/runMessages';
 import { elapsedMinutes, settleMessages } from '@/prototype/runHelpers';
 import { canCancelRun } from '@/domain/runState';
 import type { PrDecision, RunsStore } from '@/store/runs';
 import type { Setter } from './setter';
 
-function answered(run: Run, answer: string, at: string): Run {
+function answered(run: Run, answer: string, files: readonly File[], at: string): Run {
   const { planning } = run;
-  if (!planning) return reported(withReply(run, answer, at), 'reply');
+  if (!planning) return reported(withReply(run, answer, files, at), 'reply');
   if (planning.state !== 'question') return run;
   const replied: Run = {
     ...run,
-    stream: [...run.stream, { stage: run.stage, minutesAgo: 0, at, kind: 'reply', text: answer }],
-    events: [...run.events, replyEvent(run, answer)],
+    stream: [...run.stream, { stage: run.stage, minutesAgo: 0, at, kind: 'reply', text: answer, files }],
+    events: [...run.events, replyEvent(run, answer || fileNames(files))],
   };
-  return withPlan(replied, nextPlan([...planning.answers, { question: planning.question, answer }]), at);
+  const answers = [...planning.answers, { question: planning.question, answer: answer || fileNames(files) }];
+  return withPlan(replied, nextPlan(answers), at);
 }
 
 function usePlanDecisions(setRuns: Setter<Run[]>) {
@@ -64,21 +75,32 @@ function useRunConversation(setRuns: Setter<Run[]>) {
       if (!text.trim() && !files.length) return;
       const at = new Date().toTimeString().slice(0, 8);
       setRuns((previous) =>
-        previous.map((run) => (run.id === runId && canWrite(run) ? withMessage(run, { text, files, interrupt, at }) : run)),
+        previous.map((run) => (run.id === runId && takesMessages(run) ? withMessage(run, { text, files, interrupt, at }) : run)),
       );
     },
     [setRuns],
   );
 
   const replyToRun = useCallback(
-    (runId: string, reply: string) => {
+    (runId: string, reply: string, files: readonly File[] = []) => {
       const trimmed = reply.trim();
-      if (!trimmed) return;
+      if (!trimmed && !files.length) return;
       const at = new Date().toTimeString().slice(0, 8);
       setRuns((previous) =>
-        previous.map((run) => (run.id === runId && run.status.state === 'waiting_input' ? answered(run, trimmed, at) : run)),
+        previous.map((run) => (run.id === runId && run.status.state === 'waiting_input' ? answered(run, trimmed, files, at) : run)),
       );
     },
+    [setRuns],
+  );
+
+  const changeMessage = useCallback(
+    (runId: string, message: StreamEvent, text: string | null) =>
+      setRuns((previous) =>
+        previous.map((run) => {
+          if (run.id !== runId) return run;
+          return text === null ? withoutMessage(run, message) : withEditedMessage(run, message, text);
+        }),
+      ),
     [setRuns],
   );
 
@@ -111,8 +133,8 @@ function useRunConversation(setRuns: Setter<Run[]>) {
     [setRuns],
   );
   return useMemo(
-    () => ({ messageRun, replyToRun, decideToolCall, selectReportOption, decidePr }),
-    [messageRun, replyToRun, decideToolCall, selectReportOption, decidePr],
+    () => ({ messageRun, changeMessage, replyToRun, decideToolCall, selectReportOption, decidePr }),
+    [messageRun, changeMessage, replyToRun, decideToolCall, selectReportOption, decidePr],
   );
 }
 
@@ -161,7 +183,7 @@ function useOpenRuns(setRuns: Setter<Run[]>): Setter<Run[]> {
   );
 }
 
-function useRunControls(setRuns: Setter<Run[]>, setOpenRuns: Setter<Run[]>, nextSessionId: () => string) {
+function useRunControls(setRuns: Setter<Run[]>, setOpenRuns: Setter<Run[]>, nextSessionId: () => string, models: ModelSettings) {
   const cancelRun = useCallback(
     (runId: string) => setOpenRuns((previous) => previous.map((run) => (run.id === runId && canCancelRun(run) ? cancelled(run) : run))),
     [setOpenRuns],
@@ -170,10 +192,10 @@ function useRunControls(setRuns: Setter<Run[]>, setOpenRuns: Setter<Run[]>, next
   const startRun = useCallback(
     (input: NewRunInput) => {
       const runId = input.kind === 'job' ? nextSessionId() : `run-${String(Date.now())}`;
-      setRuns((previous) => [...previous, runFromInput(input, runId)]);
+      setRuns((previous) => [...previous, runFromInput(input, runId, defaultModel(models, 'runs', input.projectId))]);
       return runId;
     },
-    [setRuns, nextSessionId],
+    [setRuns, nextSessionId, models],
   );
 
   const pauseRun = useCallback(
@@ -212,7 +234,7 @@ function useRunControls(setRuns: Setter<Run[]>, setOpenRuns: Setter<Run[]>, next
         previous.map((run) => {
           if (run.id !== runId) return run;
           const next = continuePastLimit(run);
-          return next === run ? run : reported(next, 'continue');
+          return next === run ? run : reported({ ...next, stream: settleMessages(next, 'sent') }, 'continue');
         }),
       ),
     [setOpenRuns],
@@ -238,7 +260,7 @@ function useRunControls(setRuns: Setter<Run[]>, setOpenRuns: Setter<Run[]>, next
   );
 }
 
-export function useMockRuns(initialRuns: Run[]) {
+export function useMockRuns(initialRuns: Run[], models: ModelSettings) {
   const [runs, setRuns] = useState<Run[]>(initialRuns);
   const agentSessions = useMemo(() => agentSessionRuns(runs), [runs]);
   const lastNumber = useRef<number | null>(null);
@@ -249,7 +271,7 @@ export function useMockRuns(initialRuns: Run[]) {
   }, [initialRuns]);
   const setOpenRuns = useOpenRuns(setRuns);
   const conversation = useRunConversation(setOpenRuns);
-  const controls = useRunControls(setRuns, setOpenRuns, nextSessionId);
+  const controls = useRunControls(setRuns, setOpenRuns, nextSessionId, models);
   const plans = usePlanDecisions(setOpenRuns);
   const archiveRun = useArchiving(setRuns);
   const store = useMemo<RunsStore>(

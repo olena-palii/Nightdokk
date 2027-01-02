@@ -2,8 +2,8 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { changedIn, coverageOf, lineAt, placesOf, withoutBullet } from './designLines';
 
-const COVERED = ['Design', 'Guarantees', 'Acceptance criteria'];
-const SECTIONS = ['Goal', 'Design', 'Out of scope', 'Guarantees', 'Accepted limits', 'Acceptance criteria', 'Notes'];
+const COVERED = ['Design', 'Guarantees', 'Done when'];
+const SECTIONS = ['Goal', 'Design', 'Out of scope', 'Guarantees', 'Accepted limits', 'Done when', 'Notes'];
 
 interface Bullet {
   section: string;

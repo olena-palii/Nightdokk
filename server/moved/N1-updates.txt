@@ -1,0 +1,11 @@
+backend/src/nightdokk/bootstrap.py | 66b7056c43f5 | parts moved to server/src/start/server.ts, server/src/start/serve.ts, server/src/start/updates.ts
+  _compose | replaced by joinServer in server/src/start/server.ts
+  build_app | replaced by startServer in server/src/start/server.ts
+  _compose_from_env | replaced by partsFrom in server/src/start/serve.ts
+  build_app_from_env | replaced by serve in server/src/start/serve.ts
+  NIGHTDOKK_UPDATES | replaced by the same setting in server/src/start/updates.ts
+  job (runtime.secrets,) if runtime.secrets is not None else () | left out, because the executor installs the search for secrets itself: gitleaksInstaller in server/src/start/serve.ts
+backend/tests/test_instances.py | 41579a5715ba | parts moved to server/src/start/updates.test.ts
+  test_the_page_learns_how_to_build_an_old_session_image | replaced by 'the page learns how to build %s' in server/src/start/updates.test.ts, and for the question to Podman by the tests of isImageOld in server/src/executor/containers.test.ts
+backend/tests/test_server_stop.py | 8be21d6f5df3 | parts moved to server/src/start/serve.test.ts
+  test_a_stop_ends_the_fetch_that_a_request_waits_for | replaced by 'by %s ends the fetch that a request waits for' in server/src/start/serve.test.ts

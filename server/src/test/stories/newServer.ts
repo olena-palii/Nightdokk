@@ -1,6 +1,7 @@
 import path from 'node:path';
 import process from 'node:process';
 import { setImmediate as nextTurn } from 'node:timers/promises';
+import { Gzip } from 'node:zlib';
 import { onTestFinished, vi } from 'vitest';
 import { type Spawn, spawnWith } from '../../app/background.ts';
 import { ServerStartGate } from '../../app/startGate.ts';
@@ -10,6 +11,7 @@ import type { Log } from '../../core/log.ts';
 import type { Database } from '../../database/database.ts';
 import { openDatabase } from '../../database/openDatabase.ts';
 import { joinServer } from '../../start/server.ts';
+import { PRETEND_COMMIT, pretendCodeIn } from '../pretendCode.ts';
 import type { PretendParts, StoryServer } from './playStory.ts';
 import type { PretendClock } from './pretendParts.ts';
 
@@ -84,7 +86,33 @@ class WorkInTurn {
   }
 }
 
-class Copies {
+interface JobOfRound {
+  isBusy: boolean;
+  readonly work: () => void | Promise<void>;
+}
+
+class JobsInTurn {
+  readonly #jobs: readonly JobOfRound[];
+  #waiting: JobOfRound[] = [];
+
+  constructor(jobs: readonly JobOfRound['work'][]) {
+    this.#jobs = jobs.map((work) => ({ isBusy: false, work }));
+  }
+
+  readonly startRound = (): void => {
+    this.#waiting = this.#jobs.filter(({ isBusy }) => !isBusy);
+  };
+
+  beginNext(): boolean {
+    const next = this.#waiting.shift();
+    if (next === undefined) return false;
+    next.isBusy = true;
+    void Promise.resolve(next.work()).finally(() => (next.isBusy = false));
+    return true;
+  }
+}
+
+class WorkThatNodeDoesNotList {
   #underWay = 0;
 
   constructor(database: Database) {
@@ -93,17 +121,28 @@ class Copies {
       this.#underWay += 1;
       await copy(file).finally(() => (this.#underWay -= 1));
     });
+    const begin = (): void => void (this.#underWay += 1);
+    const end = (): void => void (this.#underWay -= 1);
+    const compress = Reflect.get(Gzip.prototype, '_transform');
+    Gzip.prototype._transform = function (chunk, encoding, done) {
+      begin();
+      compress.call(this, chunk, encoding, (...result) => {
+        end();
+        done(...result);
+      });
+    };
+    onTestFinished(() => void (Gzip.prototype._transform = compress));
   }
 
-  get areUnderWay(): boolean {
+  get isUnderWay(): boolean {
     return this.#underWay > 0;
   }
 }
 
-const worksOnFiles = (): boolean => process.getActiveResourcesInfo().some((name) => /^(FS|CloseReq|Zlib)/i.test(name));
+const worksOnFiles = (): boolean => process.getActiveResourcesInfo().some((name) => /^(FS|CloseReq)/i.test(name));
 
-async function untilNothingHappens(copies: Copies): Promise<void> {
-  for (let quiet = 0; quiet < QUIET_TURNS; quiet = copies.areUnderWay || worksOnFiles() ? 0 : quiet + 1) await nextTurn();
+async function untilNothingHappens(unlisted: WorkThatNodeDoesNotList): Promise<void> {
+  for (let quiet = 0; quiet < QUIET_TURNS; quiet = unlisted.isUnderWay || worksOnFiles() ? 0 : quiet + 1) await nextTurn();
 }
 
 function partsOf({ folder, home, clock, connection, providers }: PretendParts, executors: MortalExecutor, pauses: PretendPauses) {
@@ -113,6 +152,10 @@ function partsOf({ folder, home, clock, connection, providers }: PretendParts, e
     backups: path.join(folder, 'backups'),
     data: folder,
     home,
+    code: folder,
+    commit: PRETEND_COMMIT,
+    stopping: new AbortController().signal,
+    network: { homeAddress: () => Promise.reject(new Error('A story has no home network')) },
     flags: flagsFromEnv({}),
     image: 'story-image',
     startId: '',
@@ -125,7 +168,7 @@ function partsOf({ folder, home, clock, connection, providers }: PretendParts, e
     starts: new ServerStartGate(),
     agentPauses: pauses,
     readerPause: pauses.pause,
-    keepExecutor: () => ({ executors, keep: () => Promise.resolve(), ready: Promise.resolve() }),
+    keepExecutor: () => ({ executors, codeIn: pretendCodeIn, keep: () => Promise.resolve(), ready: Promise.resolve() }),
     log,
   };
 }
@@ -133,43 +176,38 @@ function partsOf({ folder, home, clock, connection, providers }: PretendParts, e
 export const serverPartsOf = (given: PretendParts) =>
   partsOf(given, new MortalExecutor(given.executor.of()), new PretendPauses(given.clock));
 
-export async function startNewServer(given: PretendParts) {
+export async function startNewServer(given: PretendParts, environment: Readonly<Record<string, string>> = {}) {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   onTestFinished(() => void vi.useRealTimers());
   const pauses = new PretendPauses(given.clock);
   const executors = new MortalExecutor(given.executor.of());
-  const parts = partsOf(given, executors, pauses);
+  const ownList = { NIGHTDOKK_FORBIDDEN_PHRASES: path.join(given.folder, 'no-phrases.txt') };
+  const parts = { ...partsOf(given, executors, pauses), environment: { ...ownList, ...environment } };
+  parts.open.database.runScript('PRAGMA synchronous = OFF');
   const work = new WorkInTurn(parts.log);
-  const copies = new Copies(parts.open.database);
-  const { api, loop, homeProject, beside } = joinServer({ ...parts, spawn: work.spawn });
+  const unlisted = new WorkThatNodeDoesNotList(parts.open.database);
   const going = new AbortController().signal;
+  const { api, loop, homeProject, beside, github } = joinServer({ ...parts, spawn: work.spawn, stopping: going });
   const afterFirstLook = new AbortController();
-  let isBusy = false;
-  const playRound = async (): Promise<void> => {
-    await loop.runDue(going);
-    await beside.resourceUsage.sample();
-    beside.keepAwake.tick();
-    beside.keepChecking.tick();
-    await beside.limitReader.tick(going);
-  };
+  const round = new JobsInTurn([
+    () => loop.runDue(going),
+    ...github.map((job) => () => job.tick(going)),
+    () => beside.resourceUsage.sample(),
+    () => beside.keepAwake.tick(),
+    () => beside.keepChecking.tick(),
+    () => beside.limitReader.tick(going),
+  ]);
   const becomeQuiet = async (): Promise<void> => {
     pauses.letGo();
     const settle = async (): Promise<void> => {
-      do await untilNothingHappens(copies);
-      while (work.beginNext());
+      do await untilNothingHappens(unlisted);
+      while (round.beginNext() || work.beginNext());
     };
     await settle();
     vi.advanceTimersByTime(LOOK_OF_A_STREAM_MS);
     await settle();
   };
   void homeProject.run(going);
-  const startRound = (): void => {
-    if (isBusy) return;
-    isBusy = true;
-    void playRound().finally(() => {
-      isBusy = false;
-    });
-  };
   void loop.run(afterFirstLook.signal);
   await loop.firstLook;
   afterFirstLook.abort();
@@ -181,7 +219,7 @@ export async function startNewServer(given: PretendParts) {
       const sent = body === undefined || body === null ? null : isForm ? body : JSON.stringify(body);
       return await api.fetch(new Request(`http://127.0.0.1${address}`, { method, headers, body: sent }));
     },
-    startRound,
+    startRound: round.startRound,
     becomeQuiet,
     kill: () => {
       executors.die();

@@ -71,7 +71,7 @@ Last checked against the code: 2026-12-22.
 |---|---|---|
 | `Session.paused_limit` and `LimitWindow.remaining_pct` lost their narrow unions in the generated types, because the backend models them as flat fields. | `core/models.py`, `api/schema.ts` | `correlated-types` |
 | HTTP responses are cast to the generated types without a check at run time; only live events are checked. | `api/client.ts` | – |
-| Four feature folders are larger than the 400 lines a new one may have: `agents/`, `experiments/`, `library/`, and `run-report/`. | `scripts/features.mjs` | – |
+| Three feature folders are larger than the 400 lines a new one may have: `agents/`, `experiments/`, and `library/`. | `scripts/features.mjs` | – |
 | A syntax highlighting failure silently leaves plain text. | `ui/CodeBlock.tsx` | – |
 | A backward-compatibility shim upgrades profile libraries saved by an older prototype, renaming its starting profiles: `Default`, `default` and `standard` to `Standard`, `low-cost` to `Low cost`, and `double-review` to `Double review`. A profile keeps its old name when another one already has the new name. It also turns a saved model version, such as `claude-opus-5-5`, into its family. Delete it once no browser holds that data. | `prototype/profileMigration.ts` | – |
 | A step's `effort` is optional only so that settings without one, such as blind-test variants, can share the editor. | `features/stage-steps/StageStepList.tsx` | – |

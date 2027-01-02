@@ -1,3 +1,4 @@
+import { INITIAL_MODELS } from '@/mocks/models';
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { isReadyForYou, isRequest } from '@/domain/attention';
@@ -7,17 +8,22 @@ import { canCancelRun } from '@/domain/runState';
 import { agentsReply } from '@/features/agents-manager/agentCommands';
 import { describeMerge, describeStuck, needsYou } from '@/features/agents-manager/agentReplies';
 import { createRun } from '@/mocks/createRun';
-import type { Run } from '@/domain/types';
+import type { Run, StreamEvent } from '@/domain/types';
 import type { RunsStore } from '@/store/runs';
 import { useMockRuns } from './runs';
 
 type Change = Exclude<keyof RunsStore, 'runs' | 'agentSessions' | 'startRun' | 'addRunTag' | 'removeRunTag'>;
 
 const ID = 'session-9';
+const WAITING: StreamEvent = { stage: 'work', minutesAgo: 0, at: '09:00:00', kind: 'message', text: 'Wait', files: [], delivery: 'queued' };
 
 const CHANGES: Record<Change, (store: RunsStore) => void> = {
   archiveRun: (store) => store.archiveRun(ID),
   messageRun: (store) => store.messageRun(ID, 'Go on', [], false),
+  changeMessage: (store) => {
+    store.changeMessage(ID, WAITING, 'Changed');
+    store.changeMessage(ID, WAITING, null);
+  },
   replyToRun: (store) => store.replyToRun(ID, 'Yes'),
   decideToolCall: (store) => store.decideToolCall(ID, 'call-1', true),
   selectReportOption: (store) => store.selectReportOption(ID, 0, 'A'),
@@ -43,6 +49,7 @@ const archivedSession = (status: Run['status']) =>
     stage: 'work',
     now: 'Now',
     branch: 'nightdokk/session-9',
+    stream: [WAITING],
     question: status.state === 'waiting_input' ? 'Go on?' : null,
   });
 
@@ -52,7 +59,7 @@ describe('an archived session', () => {
   it('is left as it is by every action of the store', () => {
     for (const status of STATUSES) {
       const initial = [archivedSession(status)];
-      const { result } = renderHook(() => useMockRuns(initial));
+      const { result } = renderHook(() => useMockRuns(initial, INITIAL_MODELS));
       for (const [name, change] of Object.entries(CHANGES)) {
         act(() => change(result.current.store));
         expect(result.current.store.runs, name).toEqual(initial);
@@ -64,7 +71,7 @@ describe('an archived session', () => {
     const held: Run['status'][] = [...STATUSES, { state: 'paused_limit', resumeAt: '03:18' }];
     for (const status of held) {
       const open = { ...archivedSession(status), archived: undefined, now: 'Auto-resumes at 03:18' };
-      const { result } = renderHook(() => useMockRuns([open]));
+      const { result } = renderHook(() => useMockRuns([open], INITIAL_MODELS));
       act(() => result.current.store.archiveRun(ID));
       const [run] = result.current.store.runs;
       if (!run) throw new Error('No run');

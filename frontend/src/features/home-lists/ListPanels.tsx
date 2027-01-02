@@ -15,9 +15,9 @@ const KINDS = {
   result: { Icon: ClipboardCheck, button: 'See result' },
 } as const;
 
-function wordOf({ kind, manager, asked }: NeedsYouItem): string {
+function wordOf({ kind, manager, asked, checking }: NeedsYouItem): string {
   if (kind === 'design') return asked ? `Design, ${countedQuestions(asked.count)}` : 'Design';
-  if (kind === 'result') return 'Finished, waits for your approval';
+  if (kind === 'result') return checking ? 'Manager is checking' : 'Finished, waits for your approval';
   return manager.questions.length === 1 ? 'Question' : 'Questions';
 }
 
@@ -58,7 +58,7 @@ const DIVIDED = 'border-t border-divider py-2.5 last:pb-0';
 export function NeedsYou({ items, onOpen }: { items: readonly NeedsYouItem[]; onOpen: Open }) {
   return (
     <ListPanel
-      heading={`Needs you · ${String(items.length)}`}
+      heading={`Needs you · ${String(items.filter(({ checking }) => !checking).length)}`}
       tone="text-attention-text"
       empty={items.length === 0 ? 'Nothing waits for you.' : null}
       row={NEEDS_YOU_TITLE}>

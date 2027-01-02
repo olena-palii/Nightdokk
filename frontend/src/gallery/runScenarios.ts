@@ -155,7 +155,7 @@ export const RUN_SCENARIOS: Run[] = [
   scenario('queued', 'Queued', {
     status: { state: 'queued' },
     stage: 'work',
-    now: 'Plan approved, waiting for a free agent',
+    now: 'Waits for a place: 3 of 3 runs work',
     elapsedSec: 0,
   }),
   scenario('paused', 'Paused by you', {

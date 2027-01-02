@@ -8,8 +8,7 @@ import type { OrchestratorRun } from '../core/run.ts';
 import type { RunProfile } from '../core/runProfile.ts';
 import type { Run } from '../core/runs.ts';
 import { changeSession, type Session } from '../core/session.ts';
-import { noPullRequests } from '../features/pull-requests/pullRequests.ts';
-import { noCopies } from '../features/run-copies/runCopies.ts';
+import { noCopies, noPullRequests } from './withoutGitHub.ts';
 import { type Records, recordsOf } from '../start/records.ts';
 import { type JoinedRuns, joinRuns } from '../start/runs.ts';
 import { type JoinedSessions, joinSessions, type SessionNeeds } from '../start/sessions.ts';
@@ -46,7 +45,6 @@ export class JoinedWorld {
   private constructor({ isChecked = false, pullRequests = noPullRequests }: Given) {
     this.#home = isChecked ? HOME : '/projects/nightdokk';
     this.#pullRequests = pullRequests;
-    this.database.runScript('PRAGMA synchronous = OFF');
   }
 
   static async open(given: Given = {}): Promise<JoinedWorld> {

@@ -69,7 +69,7 @@ Internal commands for running the mock UI server, individual services, linters, 
 - **Code** is in `server/src/`, one folder for each part: `core`, `app`, `database`, `executor`, `providers`, `api`, `features` and `start`. The [architecture model](./architecture/README.md) says which may import which. A folder appears with its first file.
 - **Imports** are relative and name the file, such as `../core/clock.ts`. There is no `@/`. `import()` takes its path in plain quotes, because the checks read only those. Every code file ends in `.ts`, and what Node cannot run directly, such as enums and decorators, fails.
 - **Tests** are next to the code, in `*.test.ts`. On your computer Vitest uses at most 2 workers, in CI all it can.
-- **Unused code:** knip starts from the tests and from the shared types, because nothing else uses the server yet. Other code that no test reaches fails.
+- **Unused code:** knip runs twice. The first run finds what neither the server nor a test uses, the second what only tests use. A helper for tests belongs in `server/src/test/`.
 - **A new package:** pick a version at least 7 days old and run `npm --prefix server install <package>@<version>`.
 - **Labels:** the first feature adds `server/src/features/{feature}/**` to `features` in `projects-configs/nightdokk.yml`, and `npm run check:projects` fails until then. The first file in `server/src/database/` adds `server/src/database/**` to the area `data`, which no check asks for. A pattern that matches no file yet is refused.
 
@@ -96,14 +96,14 @@ Differences from Python on purpose are in [`wanted.md`](../server/moved/wanted.m
 
 ### The start and the stop
 
-`node server/src/start/main.ts --host 127.0.0.1 --port <port>` starts the whole server, with the settings of the Python backend. With `doctor`, `prototype-link` or `update-kinds` as the first argument it runs that command instead (`commands.ts`). `joinSessions`, `joinRuns`, `joinJobs` and `joinServer` in `server/src/start/` make each part once and give it to the others. GitHub, updates and the connection from other devices are not joined yet.
+`node server/src/start/main.ts --host 127.0.0.1 --port <port>` starts the whole server, with the settings of the Python backend. With `doctor`, `prototype-link` or `update-kinds` as the first argument it runs that command instead (`commands.ts`). `joinSessions`, `joinRuns`, `joinJobs` and `joinServer` in `server/src/start/` make each part once and give it to the others. `joinRemoteAccess` in `remote.ts` does the same for the connection from other devices. `joinGitHub` in `github.ts` and `joinUpdates` in `updates.ts` do it for the jobs on GitHub and for updates.
 
 - **The loop**, `NodeLoop` in `server/src/app/nodeLoop.ts`, does one job after another, once a second: it looks at Podman, watches the sessions, keeps the database, fetches branches, moves the runs on, starts the checks, carries out saved actions and cleans up containers. Some of them have a longer interval. A job that fails does not stop the others. Work that must not overlap with these jobs goes here.
-- **The jobs beside it** keep the computer awake, try lost connections again, read the limits and measure the agents. They may overlap with everything.
-
+- **The jobs beside it** keep the computer awake, try lost connections again, read the limits and measure the agents. They may overlap with everything. The jobs on GitHub and the check for updates run beside the loop too.
 - **The start** checks the settings and looks for Git, then locks and opens the database, and starts the executor. It serves after the first look at Podman, or after 10 seconds. A refused start shows only its reason.
-- **The stop** refuses new agents, then waits for the open requests, the loop and the jobs beside it, and the starts and stops of agents, in this order. Then it closes the database before it ends the executor. Otherwise a working agent would be saved as waiting, only because its executor is gone.
+- **The stop** refuses new agents, then waits for the open requests, closes the port for other devices when their requests are answered, and waits for the loop and the jobs beside it, and the starts and stops of agents, in this order. Then it closes the database before it ends the executor. Otherwise a working agent would be saved as waiting, only because its executor is gone.
 - **An accepted cancel or archive** still ends the agent during the stop. If Podman fails or the time is over, the action stays saved for the next start. Work that the stop must wait for calls `holdStop` of the start gate at once, not when its turn comes.
+- **The port for other devices** opens after the start of the server, if remote access was on. The stop ends a build of the pages at once. When it closes the port, it refuses every later change of remote access, so that a late request cannot open the port again.
 - **The deadline** is 60 seconds after the first signal, or `--stop-seconds`. Then the server leaves as in a crash, and the next start recovers what was cut off. The executor gets up to 5 seconds more, which fits into the 70 seconds that `scripts/supervisor.mjs` waits. The stop waits at most 10 seconds for a look at Podman, but up to the deadline for a container that the look is stopping.
 
 `backend/models/server_stop_model.py` tries every order of these steps. Change it before you change the order.
