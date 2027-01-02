@@ -1,6 +1,6 @@
 /* eslint-disable security/detect-non-literal-fs-filename -- every file is in the folder of its test */
 import { chmodSync, writeFileSync } from 'node:fs';
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import { changeSession, type Session } from '../core/session.ts';
 import { FetchWorld, FIRST, LATER } from '../test/fetchWorld.ts';
 import { ID, idOf } from '../test/samples.ts';
@@ -257,6 +257,47 @@ it('at most 20 places are named, and the fallback message stands in for a missin
   expect(report).toHaveLength(22);
   expect(report[19]).toBe('Forbidden mention of "Acme Rocket" in a.txt:20');
   expect(report[21]).toBe('This phrase is on your local list of forbidden mentions. Rewrite the text without it.');
+});
+
+it('the search ends with the 20th place', async () => {
+  const world = ended();
+  world.forbid('Acme Rocket');
+  const read = vi.fn(() => 'Acme Rocket');
+  for (let line = 1; line <= 25; line += 1) {
+    world.clone.texts.push({
+      where: `a.txt:${String(line)}`,
+      path: 'a.txt',
+      get text() {
+        return read();
+      },
+    });
+  }
+  await world.tick();
+  expect(world.session.branch_fetch?.kind).toBe('forbidden_mention');
+  expect(read).toHaveBeenCalledTimes(20);
+});
+
+it('a long search lets the server answer others in between', async () => {
+  const world = ended();
+  world.forbid('Acme Rocket');
+  let now = 0;
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => (now += 1000));
+  onTestFinished(() => clock.mockRestore());
+  const others: number[] = [];
+  for (let line = 1; line <= 5; line += 1) {
+    world.clone.texts.push({
+      where: `a.txt:${String(line)}`,
+      path: 'a.txt',
+      get text() {
+        setImmediate(() => others.push(line));
+        expect(others).toHaveLength(line - 1);
+        return 'nothing to see';
+      },
+    });
+  }
+  await world.tick();
+  expect(world.session.branch_fetch?.kind).toBe('fetched');
+  expect(others).toEqual([1, 2, 3, 4, 5]);
 });
 
 it('without a list nothing is refused', async () => {

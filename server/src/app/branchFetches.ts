@@ -1,3 +1,4 @@
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import {
   BranchMovedError,
   ContainerNotStoppedError,
@@ -6,8 +7,8 @@ import {
   SearchNotReadyError,
   SessionIsClosingError,
 } from '../core/errors.ts';
-import type { Executor, Executors, WorkspaceBranch } from '../core/executor.ts';
-import { distinctFindings, findingsInText, type listPath, render } from '../core/forbidden.ts';
+import type { AddedText, Executor, Executors, WorkspaceBranch } from '../core/executor.ts';
+import { distinctFindings, type Finding, findingsInText, type ForbiddenPhrases, type listPath, render } from '../core/forbidden.ts';
 import { Locks } from '../core/lock.ts';
 import type { Log } from '../core/log.ts';
 import { create } from '../core/model.ts';
@@ -31,6 +32,7 @@ import type { ProjectPlaceOf } from './sessions.ts';
 import type { SessionStops } from './sessionStops.ts';
 
 const SHOWN_FINDINGS = 20;
+const LONGEST_PIECE_MS = 20;
 
 class StopAgainError extends ExpectedError {
   override readonly name = 'StopAgainError';
@@ -50,6 +52,21 @@ export interface FetchParts {
 interface Checked {
   readonly head: string | null;
   readonly report: string | null;
+}
+
+async function firstFindings(phrases: ForbiddenPhrases, texts: readonly AddedText[]): Promise<Finding[]> {
+  let found: Finding[] = [];
+  let since = performance.now();
+  for (const { where, text } of texts) {
+    const own = findingsInText(phrases, where, text);
+    if (own.length > 0) found = distinctFindings(found.concat(own)).slice(0, SHOWN_FINDINGS);
+    if (found.length === SHOWN_FINDINGS) break;
+    if (performance.now() - since > LONGEST_PIECE_MS) {
+      await nextTurn();
+      since = performance.now();
+    }
+  }
+  return found;
 }
 
 async function secretsIn(order: WorkspaceBranch, { secrets }: Executor): Promise<Checked> {
@@ -173,9 +190,9 @@ export class BranchFetches {
     const phrases = await withExpectedErrors(() => readForbiddenPhrases(environment));
     if (phrases.rules.length === 0) return null;
     const { head, texts } = await workspaces.addedByBranch(order);
-    const found = distinctFindings(texts.flatMap(({ where, text }) => findingsInText(phrases, where, text)));
+    const found = await firstFindings(phrases, texts);
     if (found.length === 0) return { head, report: null };
     const message = await withExpectedErrors(() => readForbiddenMessage(environment));
-    return { head, report: render(found.slice(0, SHOWN_FINDINGS), message) };
+    return { head, report: render(found, message) };
   }
 }

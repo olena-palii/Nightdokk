@@ -68,7 +68,18 @@ function foldCharacter(character: string): string {
   return folded;
 }
 
-const fold = (text: string): string => text.replace(/[A-Z]|\P{ASCII}/gu, foldCharacter);
+const folds = new Map<string, string>();
+
+function foldOnce(character: string): string {
+  const known = folds.get(character);
+  if (known !== undefined) return known;
+  const folded = foldCharacter(character);
+  folds.set(character, folded);
+  return folded;
+}
+
+const fold = (text: string): string =>
+  text.replace(/\p{ASCII}+|\P{ASCII}/gu, (part) => (part.charCodeAt(0) < 128 ? part.toLowerCase() : foldOnce(part)));
 
 const isSeparator = (character: string): boolean => character === '_' || character === '-' || isBlank(character);
 
@@ -105,6 +116,18 @@ function startsOf(text: string, folded: string, words: readonly string[]): numbe
   return found;
 }
 
+function linesAt(text: string, starts: readonly number[]): number[] {
+  let line = 1;
+  let next = text.indexOf('\n');
+  return starts.map((start) => {
+    while (next !== -1 && next < start) {
+      line += 1;
+      next = text.indexOf('\n', next + 1);
+    }
+    return line;
+  });
+}
+
 export class ForbiddenPhrases {
   readonly rules: readonly Rule[];
   constructor(phrases: Iterable<string>) {
@@ -118,9 +141,7 @@ export class ForbiddenPhrases {
 
   mentions(text: string): Mention[] {
     const folded = fold(text);
-    return this.rules.flatMap(({ phrase, words }) =>
-      startsOf(text, folded, words).map((start) => ({ phrase, line: text.slice(0, start).split('\n').length })),
-    );
+    return this.rules.flatMap(({ phrase, words }) => linesAt(text, startsOf(text, folded, words)).map((line) => ({ phrase, line })));
   }
 }
 

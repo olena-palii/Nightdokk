@@ -113,6 +113,13 @@ it('every mention is found in the order of the list and of the text', () => {
   ]);
 });
 
+it('a large text with a mention in every line does not take long', { timeout: 10_000 }, () => {
+  const lines = 100_000;
+  const mentions = new ForbiddenPhrases(['Acme Rocket']).mentions('some Acme Rocket text here to fill it up\n'.repeat(lines));
+  expect(mentions).toHaveLength(lines);
+  expect(mentions.at(-1)).toEqual({ phrase: 'Acme Rocket', line: lines });
+});
+
 it('letters that differ only in their case are the same as in Python', () => {
   const same = ['iIİı', 'sSſ', 'kK\u212a', 'åÅ\u212b', 'ßẞ', 'σςΣ', 'µμΜ', 'ǆǅǄ', '𐐀𐐨', '\u0390\u1fd3', '\u03b0\u1fe3', '\ufb05\ufb06'];
   for (const [first = '', ...others] of same.map((group) => Array.from(group))) {
