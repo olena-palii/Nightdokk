@@ -52,6 +52,7 @@ describe('a stop', () => {
       server.child.kill(signal);
       await server.untilSaid('Nightdokk stops');
       expect(server.isRunning).toBe(true);
+      server.child.kill('SIGUSR1');
       place.mark('release');
 
       const response = await answer;
@@ -59,6 +60,7 @@ describe('a stop', () => {
       expect(await server.ended()).toBe(signal);
       expect(place.states()).toEqual(['running']);
       expect(server.said('ERROR'), server.lines.join('\n')).toBe(false);
+      expect(server.said('starts again')).toBe(false);
     },
     30_000,
   );

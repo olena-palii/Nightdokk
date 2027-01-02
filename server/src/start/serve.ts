@@ -154,7 +154,7 @@ function listenForSignals(stop: StopRequest, log: Log): { readonly stoppedBy: ()
     });
   }
   process.on('SIGUSR1', () => {
-    log.info('Nightdokk starts again as soon as the work that has begun is done');
+    if (!stop.signal.aborted) log.info('Nightdokk starts again as soon as the work that has begun is done');
     stop.askToRestart();
   });
   return { stoppedBy: () => first ?? 'SIGTERM' };
