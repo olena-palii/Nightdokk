@@ -19,7 +19,7 @@ backend/src/nightdokk/core/models.py | 3bab398813f0 | moved to server/src/core/p
   DomainEvent._payload_within_8kb | replaced by a rule of DomainEvent in server/src/core/events.ts
   LimitWindow._rate_limit_signal_requires_zero_pct | replaced by a rule of LimitWindow in server/src/core/usage.ts
   Artifact._validate_relative_path | replaced by a rule of Artifact in server/src/core/artifact.ts
-backend/src/nightdokk/core/ports.py | 109f758e1441 | parts moved to server/src/core/errors.ts, server/src/core/repositories.ts, server/src/core/executor.ts, server/src/core/providers.ts, server/src/core/usage.ts
+backend/src/nightdokk/core/ports.py | b5fadc6a35d3 | parts moved to server/src/core/errors.ts, server/src/core/repositories.ts, server/src/core/executor.ts, server/src/core/providers.ts, server/src/core/usage.ts
   ProjectNotFoundError
   UnknownProviderError
   ProjectInUseError
@@ -142,10 +142,10 @@ backend/src/nightdokk/core/connection.py | c5fd19b5e04f | moved to server/src/co
 backend/src/nightdokk/core/run_ports.py | 7e87197c7275 | moved to server/src/core/repositories.ts
 backend/src/nightdokk/core/run_query.py | 0cdccfcf0181 | moved to server/src/core/run.ts
 backend/src/nightdokk/core/container_load.py | ecf23d962cec | moved to server/src/core/executor.ts
-  ContainerReading | replaced by ContainerLoad in server/src/core/executor.ts
-  ContainerCeiling | replaced by ContainerLoad in server/src/core/executor.ts
-  ContainerLoadPort | replaced by ContainerPort.load in server/src/core/executor.ts
-  ContainerLoadPort.ceiling | replaced by ContainerPort.load in server/src/core/executor.ts
+  ContainerReading | moved to server/src/core/executor.ts ContainerReading
+  ContainerCeiling | moved to server/src/core/executor.ts ContainerCeiling
+  ContainerLoadPort | replaced by ContainerPort in server/src/core/executor.ts
+  ContainerLoadPort.ceiling | replaced by ContainerPort.ceiling in server/src/core/executor.ts
   ContainerLoadPort.read | replaced by ContainerPort.load in server/src/core/executor.ts
 backend/src/nightdokk/core/provider_limits.py | 4911bee08e65 | parts moved to server/src/core/providers.ts, server/src/core/repositories.ts, server/src/core/executor.ts
   LimitReading

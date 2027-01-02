@@ -55,7 +55,7 @@ export function repository(folder = temporaryFolder()): string {
 
 export async function startedNode(
   node = EXECUTOR_PROGRAM.node,
-  executors = new NodeExecutors(),
+  executors = new NodeExecutors(() => true),
   search: { gitleaksInstaller?: string } = {},
 ) {
   const data = temporaryFolder();

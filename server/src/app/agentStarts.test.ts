@@ -45,6 +45,15 @@ it.each(ANSWERS)('one agent runs, and no container is started twice: %s', async 
   expect([...podman.starts.values()]).toEqual([1]);
 });
 
+it('a container whose network is gone after a lost create is replaced and never started', async () => {
+  const { podman, start } = aStart({ create: ['lost'] });
+  const add = podman.add.bind(podman);
+  podman.add = (session, fields) => add(session, { ...fields, network_open: podman.all.size > 0 || podman.calls.includes('discard c1') });
+  expect(await start()).toBe('c2');
+  expect(podman.calls).toEqual(['create', 'list', 'discard c1', 'create', 'start c2']);
+  expect([...podman.all.keys()]).toEqual(['c2']);
+});
+
 it('a container of an earlier launch is not taken for the one whose create is lost', async () => {
   const { podman, start } = aStart({ create: ['gone'] });
   podman.add(ID, { attempt: 'an earlier one', started: true });

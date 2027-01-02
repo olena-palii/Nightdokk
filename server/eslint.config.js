@@ -65,7 +65,7 @@ export default tseslint.config(
       'src/database/**/*.ts',
       'src/test/**/*.ts',
       'src/app/{logFiles,savedLog,logArchive,checkLogs}{,.*}.ts',
-      'src/executor/{gitHub,projectFolders,remoteGit,secretSearch,sessionFiles,workspaces}.test.ts',
+      'src/executor/{containers,gitHub,projectFolders,remoteGit,secretSearch,sessionFiles,workspaces}.test.ts',
     ],
     rules: { 'security/detect-non-literal-fs-filename': 'off' },
   },

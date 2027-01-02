@@ -6,6 +6,7 @@ import { RemoteError } from '../core/pullRequests.ts';
 import { git, programsOnPath, repository, startedNode, withoutOwnGitSettings } from '../test/realExecutor.ts';
 import { ID, idOf } from '../test/samples.ts';
 import { temporaryFolder } from '../test/storedSession.ts';
+import { NodeExecutors } from './nodeExecutors.ts';
 
 const [OWNER, COPY] = [{ id: ID, folder: 'owner' } as const, { id: ID, folder: 'copy' } as const];
 const BRANCH = 'nightdokk/work';
@@ -121,4 +122,14 @@ it('says why the folder of a copy cannot be made, as an error of Git that is tri
     name: 'VcsError',
     message: expect.stringContaining('projects') as string,
   });
+});
+
+it('GitHub, pushes and the search for secrets do not wait for the recovery of the node', async () => {
+  const { remoteGit, github, secrets, containers } = await startedNode(undefined, new NodeExecutors(() => false));
+
+  await expect(containers.list()).rejects.toBeInstanceOf(NodeUnavailableError);
+  await expect(secrets.isReady()).resolves.toBe(false);
+  await expect(github.log({ owner: 'someone', name: 'project' }, 'https://example.test/without-a-job')).resolves.toBe('');
+  const order = { project: ID, base: 'main', known: 'a'.repeat(40), session: SESSION, name: '../outside' };
+  await expect(remoteGit.writeNewestBase(order)).rejects.toThrow('Upload name must be a filename');
 });

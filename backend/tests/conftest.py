@@ -1,6 +1,7 @@
 import os
 import subprocess
 from collections.abc import Iterator
+from contextlib import ExitStack
 from pathlib import Path
 from uuid import uuid4
 
@@ -21,6 +22,8 @@ from executor_process import (
 from fake_gh import Gh, GitHubOf
 from leftovers import watched
 from nightdokk.adapters.github import GitHubCli
+from nightdokk.adapters.podman import LocalPodmanNode, PodmanLimits
+from nightdokk.adapters.podman_commands import PodmanCommands
 from nightdokk.adapters.project_copies import GitProjectCopies
 from nightdokk.adapters.push import GitPush
 from nightdokk.adapters.session_files import LocalSessionFiles
@@ -33,6 +36,7 @@ from nightdokk.app.sessions import SessionService
 from nightdokk.core.models import Session
 from nightdokk.core.ports import VcsPort
 from nightdokk.core.pull_requests import CopyPort, GitHubPort, PushPort
+from podman_program import INSTANCE, NO_DISK_GUARD, NodeOf, PodmanNode, node_through_executor
 from support import GIT, Jobs, Lifecycle, create_session, session_repositories
 
 PROPERTY_PROFILES = {"quick": (10, 10), "normal": (100, 50), "deep": (5000, 100)}
@@ -90,6 +94,22 @@ def github_of(request: pytest.FixtureRequest) -> GitHubOf:
         return GitHubThroughExecutor(executor)
 
     return through_the_executor
+
+
+@pytest.fixture(params=["direct", "through the executor"])
+def node_of(
+    request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory
+) -> Iterator[NodeOf]:
+    with ExitStack() as running:
+
+        def start(commands: PodmanCommands, limits: PodmanLimits = NO_DISK_GUARD) -> PodmanNode:
+            if request.param == "direct":
+                podman = Path("/configured/podman")
+                return LocalPodmanNode(podman, INSTANCE, limits=limits, commands=commands)
+            data = tmp_path_factory.mktemp("data")
+            return running.enter_context(node_through_executor(commands, data, limits))
+
+        yield start
 
 
 @pytest.fixture

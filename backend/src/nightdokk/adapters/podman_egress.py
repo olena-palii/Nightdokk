@@ -1,11 +1,12 @@
 import inspect
 import json
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from uuid import uuid4
 
 from nightdokk.adapters import egress_proxy
 from nightdokk.adapters.podman_commands import PodmanCli
+from nightdokk.core.connection import StartRefusedError
 from nightdokk.core.ports import NodeTimeoutError
 
 EGRESS_LABEL = "nightdokk.egress"
@@ -32,6 +33,11 @@ def proxy_variables(address: str) -> dict[str, str]:
     return {**names, **{name.lower(): value for name, value in names.items()}}
 
 
+def _require(is_wanted: Callable[[], bool]) -> None:
+    if not is_wanted():
+        raise StartRefusedError
+
+
 class EgressNetworks:
     def __init__(self, cli: PodmanCli, instance_label: str) -> None:
         self._cli = cli
@@ -39,11 +45,13 @@ class EgressNetworks:
         self.launching: set[str] = set()
 
     @contextmanager
-    def launch(self, image: str, hosts: frozenset[str]) -> Generator[tuple[str, str]]:
+    def launch(
+        self, image: str, hosts: frozenset[str], is_wanted: Callable[[], bool] = lambda: True
+    ) -> Generator[tuple[str, str]]:
         network = f"nightdokk-egress-{uuid4()}"
         self.launching.add(network)
         try:
-            yield network, self._start_proxy(network, image, hosts)
+            yield network, self._start_proxy(network, (image, *sorted(hosts)), is_wanted)
         except BaseException as exc:
             try:
                 self.remove(network)
@@ -53,9 +61,14 @@ class EgressNetworks:
         finally:
             self.launching.discard(network)
 
-    def _start_proxy(self, network: str, image: str, hosts: frozenset[str]) -> str:
+    def _start_proxy(
+        self, network: str, image_and_hosts: tuple[str, ...], is_wanted: Callable[[], bool]
+    ) -> str:
+        image, *hosts = image_and_hosts
+        _require(is_wanted)
         labels = ("--label", self._instance_label, "--label", f"{EGRESS_LABEL}={network}")
         self._cli.invoke("network", "create", "--internal", "--disable-dns", *labels, "--", network)
+        _require(is_wanted)
         self._cli.start(
             "--name",
             network,
@@ -73,13 +86,17 @@ class EgressNetworks:
             "-c",
             _PROXY_SOURCE,
             str(PROXY_PORT),
-            *sorted(hosts),
+            *hosts,
+            may_start=is_wanted,
         )
+        _require(is_wanted)
         self._await_proxy(network)
+        _require(is_wanted)
         address = f'{{{{(index .NetworkSettings.Networks "{network}").IPAddress}}}}'
         ip = self._cli.invoke("container", "inspect", "--format", address, "--", network).strip()
         if not ip:
             raise RuntimeError(f"The network proxy {network} has no address on its network")
+        _require(is_wanted)
         return ip
 
     def _await_proxy(self, network: str) -> None:

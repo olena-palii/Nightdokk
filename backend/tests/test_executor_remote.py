@@ -8,6 +8,7 @@ from uuid import uuid4
 import pytest
 
 from executor_process import ExecutorProcess, OtherFailureError, running_executor
+from nightdokk.core.ports import NodeUnavailableError
 from support import GIT
 
 
@@ -120,7 +121,8 @@ def test_a_search_of_a_project_without_its_folder_waits_like_every_other_request
     project = {"id": str(uuid4()), "folder": "owner"}
     question = {"project": project, "workspace": place, "branch": "one", "limit": 1}
 
-    assert _failure(executor, "secrets.find_in_branch", **question)[0] == "node_unavailable"
+    with pytest.raises(NodeUnavailableError):
+        executor.ask("secrets.find_in_branch", **question)
 
 
 def test_without_its_program_the_search_says_that_it_is_not_ready(tmp_path: Path) -> None:

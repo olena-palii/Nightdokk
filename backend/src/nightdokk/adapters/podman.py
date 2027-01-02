@@ -1,9 +1,10 @@
 import subprocess
-from collections.abc import Iterator, Mapping
-from contextlib import closing
+from collections.abc import Generator, Iterator, Mapping
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryFile
+from threading import Event
 from uuid import UUID
 
 from pydantic import BaseModel, TypeAdapter, ValidationError
@@ -14,9 +15,12 @@ from nightdokk.adapters.disk_space import check_free_space
 from nightdokk.adapters.podman_commands import (
     ANSWER_SECONDS,
     COMMAND_SECONDS,
+    OnStop,
     PodmanCli,
     PodmanCommands,
+    container_exists,
     image_exists,
+    never_stopped,
     run_within,
 )
 from nightdokk.adapters.podman_egress import (
@@ -31,6 +35,7 @@ from nightdokk.core.provider_limits import LimitReading, LimitRequest
 
 SESSION_LABEL = "nightdokk.session_id"
 NODE_LABEL = "nightdokk.node_id"
+ATTEMPT_LABEL = "nightdokk.attempt_id"
 INSTANCE_LABEL = "nightdokk.instance_id"
 PROXY_STOP_SECONDS = 5
 MIN_SESSION_MEMORY_MB = 512
@@ -198,6 +203,19 @@ def _state_mount(provider: str | None) -> tuple[str, ...]:
     return ("--mount", f"type=volume,src={files.state.name},dst={files.state.folder}")
 
 
+@dataclass(frozen=True)
+class LimitConversation:
+    provider: str
+    image: str
+    hosts: frozenset[str]
+    command: tuple[str, ...]
+    input_lines: tuple[str, ...]
+
+
+def _attempt(labels: Mapping[str, str]) -> UUID | None:
+    return UUID(labels[ATTEMPT_LABEL]) if ATTEMPT_LABEL in labels else None
+
+
 class LocalPodmanNode:
     def __init__(
         self,
@@ -219,6 +237,21 @@ class LocalPodmanNode:
         return None if files is None else files.workspace_problem(workspace)
 
     def start_container(self, spec: ContainerSpec) -> str:
+        with self._launch(spec) as arguments:
+            return self._cli.start(*arguments, may_start=spec.may_start)
+
+    def create_container(self, spec: ContainerSpec, attempt: UUID) -> str:
+        with self._launch(spec, "--label", f"{ATTEMPT_LABEL}={attempt}") as arguments:
+            return self._cli.create(*arguments)
+
+    def start_created_container(self, container_id: str) -> None:
+        self._cli.start_created(container_id)
+
+    def has_container(self, container_id: str) -> bool | None:
+        return container_exists(self._binary, container_id)
+
+    @contextmanager
+    def _launch(self, spec: ContainerSpec, *more_labels: str) -> Generator[tuple[str, ...]]:
         self.check_disk_space_bytes(spec.workspace)
         self.check_disk_space_bytes(spec.artifacts)
         workspace = spec.workspace.resolve(strict=True)
@@ -234,7 +267,7 @@ class LocalPodmanNode:
             )
         with self._egress.launch(spec.image, spec.egress.hosts) as (network, proxy):
             graphics = {"DISPLAY": ":99"} if spec.needs_graphics else {}
-            return self._cli.start(
+            yield (
                 _AS_AGENT,
                 *ISOLATION_OPTIONS,
                 *self._limits.tmpfs_options(),
@@ -252,6 +285,7 @@ class LocalPodmanNode:
                 self._instance_label,
                 "--label",
                 f"{EGRESS_LABEL}={network}",
+                *more_labels,
                 *self._mounts(spec, workspace, artifacts),
                 *_locked_paths(
                     spec,
@@ -261,15 +295,23 @@ class LocalPodmanNode:
                 "--",
                 spec.image,
                 *command,
-                may_start=spec.may_start,
             )
 
-    def ask_limits(self, request: LimitRequest) -> tuple[LimitReading, ...]:
-        typed = request.question.input_lines
-        with self._egress.launch(request.image, request.hosts) as (network, proxy):
+    @contextmanager
+    def ask_about_limits(
+        self, request: LimitConversation, on_stop: OnStop = never_stopped
+    ) -> Generator[Generator[str]]:
+        typed = request.input_lines
+        stopped = Event()
+        on_stop(stopped.set)
+        with self._egress.launch(request.image, request.hosts, lambda: not stopped.is_set()) as (
+            network,
+            proxy,
+        ):
             lines = self._cli.converse(
                 _ANSWER_TO_LIMITS_SECONDS,
                 typed,
+                on_stop,
                 "run",
                 "--rm",
                 *(("--interactive",) if typed else ()),
@@ -290,14 +332,22 @@ class LocalPodmanNode:
                 *_state_mount(request.provider),
                 "--",
                 request.image,
-                *request.question.command,
+                *request.command,
             )
             with closing(lines):
-                answers = map(request.question.read_answer, lines)
-                found = next((answer for answer in answers if answer is not None), None)
+                yield lines
+        self._egress.remove(network)
+
+    def ask_limits(self, request: LimitRequest) -> tuple[LimitReading, ...]:
+        question = request.question
+        conversation = LimitConversation(
+            request.provider, request.image, request.hosts, question.command, question.input_lines
+        )
+        with self.ask_about_limits(conversation) as lines:
+            answers = map(question.read_answer, lines)
+            found = next((answer for answer in answers if answer is not None), None)
             if found is None:
                 raise RuntimeError(f"{request.provider} ended without naming its usage limits")
-        self._egress.remove(network)
         return found
 
     def _mounts(self, spec: ContainerSpec, workspace: Path, artifacts: Path) -> tuple[str, ...]:
@@ -366,6 +416,7 @@ class LocalPodmanNode:
             running=inspected.State.Running,
             exit_code=None if inspected.State.Running else inspected.State.ExitCode,
             started=inspected.State.Status not in _UNSTARTED_STATES,
+            attempt=_attempt(inspected.Config.Labels),
         )
 
     def is_available(self) -> bool:
@@ -398,6 +449,7 @@ class LocalPodmanNode:
                 exit_code=None if container.running else container.ExitCode,
                 network_open=container.Labels.get(EGRESS_LABEL, "") in proxies,
                 started=container.started,
+                attempt=_attempt(container.Labels),
             )
             for container in listed
             if SESSION_LABEL in container.Labels

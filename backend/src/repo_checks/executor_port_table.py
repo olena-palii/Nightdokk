@@ -99,7 +99,7 @@ TABLE = Table(
             ),
         },
         ContainerLoadPort: {
-            "ceiling": Sent("container.load", answer="ceiling"),
+            "ceiling": Sent("container.ceiling"),
             "read": Sent("container.load", answer="readings"),
         },
         VcsPort: {
@@ -220,7 +220,6 @@ TABLE = Table(
     structures={
         (ContainerInfo, ContainerState): Differs(
             renamed={"session_id": "session"},
-            added={"attempt": "It finds the container again after a lost answer"},
         ),
         (ContainerReading, LoadReading): Differs(
             renamed={
@@ -242,6 +241,7 @@ TABLE = Table(
     },
     without_a_port={
         "executor.echo": "Only tests ask for it",
+        "node.image_is_old": "In Python it is the function image_is_old in adapters/podman.py",
         "container.start": "ExecutionNodePort.start_container creates and starts in one call",
         "node.read_sign_in_mark": "app/sign_ins.py opens the file itself",
         "project.set_folder": "The adapters get the folder with each call",
