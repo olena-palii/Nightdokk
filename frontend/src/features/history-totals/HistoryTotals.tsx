@@ -17,8 +17,8 @@ export function HistoryTotals({ summary, cleanedUp }: { summary: HistorySummary;
           </p>
           {cleanedUp > 0 && (
             <p className="text-style-caption">
-              {cleanedUp === 1 ? '1 of them was' : `${String(cleanedUp)} of them were`} cleaned up after merging, so the Agents page no
-              longer lists {cleanedUp === 1 ? 'it' : 'them'}.
+              {cleanedUp === 1 ? '1 of them was' : `${String(cleanedUp)} of them were`} cleaned up after merging, so the Runs page no longer
+              lists {cleanedUp === 1 ? 'it' : 'them'}.
             </p>
           )}
         </div>

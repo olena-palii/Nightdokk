@@ -217,7 +217,7 @@ describe('AgentsView', () => {
     );
     const row = (id: RegExp) => within(screen.getByRole('row', { name: id }));
     const goTo = (name: RegExp) =>
-      fireEvent.click(within(screen.getByRole('tablist', { name: 'Agents view sections' })).getByRole('tab', { name }));
+      fireEvent.click(within(screen.getByRole('tablist', { name: 'Runs view sections' })).getByRole('tab', { name }));
 
     const waiting = row(/run-104/);
     expect(waiting.getByRole('img', { name: 'Needs you' })).toBeVisible();
@@ -266,7 +266,7 @@ describe('AgentsView', () => {
       </PrototypeStoreProvider>,
     );
 
-    expect(screen.getByRole('heading', { name: 'Agents' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Runs' })).toBeInTheDocument();
     expect(screen.queryByRole('tablist', { name: 'Run detail sections' })).not.toBeInTheDocument();
     const runButton = screen.getByRole('button', {
       name: 'Refactor prototype into feature-flagged modules',

@@ -16,7 +16,7 @@ const NAV_DEMO_GROUPS: readonly {
     title: 'Work',
     items: [
       { icon: Kanban, id: 'boards', label: 'Boards', count: 5, tone: 'review' },
-      { icon: Bot, id: 'agents', label: 'Agents', count: 1, tone: 'run' },
+      { icon: Bot, id: 'agents', label: 'Runs', count: 1, tone: 'run' },
     ],
   },
 ];

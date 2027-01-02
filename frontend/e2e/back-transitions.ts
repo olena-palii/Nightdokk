@@ -18,10 +18,10 @@ export const backTransitions: Transition[] = [
   { from: 'home/design/design-34', leave: link('Open page'), to: 'designs', back: 'Home' },
   { from: 'home/report/run-075', leave: link('Open run'), to: 'run', back: 'Home' },
   { from: 'home/questions/run-reliability', leave: link('Open manager'), to: 'manager', back: 'Home' },
-  { from: 'agents/orchestrators', leave: button(/^#\d+$/), to: 'run', back: 'Agents' },
-  { from: 'agents/orchestrators/run-104/overview', leave: button('Full view'), to: 'run', back: 'Agents' },
+  { from: 'runs/orchestrators', leave: button(/^#\d+$/), to: 'run', back: 'Runs' },
+  { from: 'runs/orchestrators/run-104/overview', leave: button('Full view'), to: 'run', back: 'Runs' },
   {
-    from: 'agents/orchestrators/run-104/effort',
+    from: 'runs/orchestrators/run-104/effort',
     open: (page) =>
       page
         .getByText(/^Skills · /)
@@ -29,7 +29,7 @@ export const backTransitions: Transition[] = [
         .click(),
     leave: link('design-review v1'),
     to: 'library',
-    back: 'Agents',
+    back: 'Runs',
   },
   { from: 'sessions/active/session-104/chat', leave: button('run-103'), to: 'run', back: 'Sessions' },
   { from: 'run/run-103/effort', leave: link('session-104'), to: 'run', back: 'Run' },
@@ -104,7 +104,7 @@ export const backTransitions: Transition[] = [
   { from: 'experiments/exp-1', leave: link('coder'), to: 'library', back: 'Experiments' },
   { from: 'blind-tests', leave: button('New blind test'), to: 'blind-tests', back: 'Blind test' },
   { from: 'blind-tests', leave: button('Review results'), to: 'blind-tests', back: 'Blind test' },
-  { from: 'agents/orchestrators', leave: exactButton('Setup'), to: 'stages', back: 'Agents' },
+  { from: 'runs/orchestrators', leave: exactButton('Setup'), to: 'stages', back: 'Runs' },
   { from: 'managers/run-reliability/overview', leave: link(/^A container sees only/), to: 'designs', back: 'Managers' },
   { from: 'designs/design-34', leave: link('Run reliability'), to: 'managers', back: 'Designs' },
   { from: 'designs/design-34', leave: link(/^ND-25/), to: 'task', back: 'Designs' },

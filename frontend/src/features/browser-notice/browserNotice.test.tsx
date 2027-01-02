@@ -85,7 +85,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function open(hash = '#/agents/requests') {
+async function open(hash = '#/runs/requests') {
   window.location.hash = hash;
   render(<App />);
   await settle();

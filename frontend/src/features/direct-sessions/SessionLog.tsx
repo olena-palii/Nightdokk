@@ -16,7 +16,7 @@ function ToolUse({ name, times }: { name: string; times: number }) {
   );
 }
 
-function LogRow({ entry }: { entry: LogEntry }) {
+function LogRow({ author, entry }: { author: string; entry: LogEntry }) {
   switch (entry.kind) {
     case 'tool':
       return <ToolUse name={entry.name} times={entry.times} />;
@@ -28,7 +28,7 @@ function LogRow({ entry }: { entry: LogEntry }) {
       );
     case 'question':
       return (
-        <Message author="Agent" meta={`${localTime(entry.at)} · Question`}>
+        <Message author={author} meta={`${localTime(entry.at)} · Question`}>
           {entry.text}
         </Message>
       );
@@ -41,6 +41,6 @@ function LogRow({ entry }: { entry: LogEntry }) {
   }
 }
 
-export function SessionLog({ log }: { log: readonly LogEntry[] }) {
-  return log.map((entry) => <LogRow key={entry.id} entry={entry} />);
+export function SessionLog({ author, log }: { author: string; log: readonly LogEntry[] }) {
+  return log.map((entry) => <LogRow key={entry.id} author={author} entry={entry} />);
 }

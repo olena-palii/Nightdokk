@@ -21,7 +21,7 @@ const PROVIDER_OPTIONS: { value: ProviderId | 'all'; label: string }[] = [
 
 const KIND_OPTIONS: { value: CohortFilter['kind']; label: string }[] = [
   { value: 'all', label: 'All run types' },
-  { value: 'orchestrator', label: 'Orchestrators' },
+  { value: 'orchestrator', label: 'Runs' },
   { value: 'job', label: 'Jobs' },
 ];
 

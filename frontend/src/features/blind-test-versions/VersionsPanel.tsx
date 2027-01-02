@@ -138,7 +138,7 @@ function AddVersion({ comparison }: { comparison: Comparison }) {
           Add agent
         </Button>
         <Button size="sm" variant="ghost" className="justify-start!" onClick={() => add('orchestrator')}>
-          Add orchestrator
+          Add run profile
         </Button>
       </Popover>
     </>
@@ -160,7 +160,7 @@ function OrchestratorRow({
   const options = offered.includes(variant.profile) ? offered : [...offered, variant.profile];
   const select = (name: string) => {
     const profile = choices.find((item) => item.name === name);
-    if (!profile) throw new Error('Missing orchestrator profile');
+    if (!profile) throw new Error('Missing run profile');
     comparison.change(comparison.versions.map((item) => (item.id === variant.id ? { ...variant, profile } : item)));
   };
   return (
@@ -168,7 +168,7 @@ function OrchestratorRow({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="w-4 shrink-0 tabular-nums text-style-caption text-text-faint">{index + 1}.</span>
-          <span className="text-style-label text-heading">Version {index + 1} · Orchestrator</span>
+          <span className="text-style-label text-heading">Version {index + 1} · Run</span>
         </div>
         <Button size="sm" variant="ghost" aria-label={`Remove version ${String(index + 1)}`} onClick={onRemove}>
           <Trash2 size={14} aria-hidden />
@@ -176,9 +176,9 @@ function OrchestratorRow({
       </div>
       <div className="space-y-2.5 pl-6">
         <label className="flex flex-wrap items-center gap-1.5 text-style-caption">
-          Orchestrator profile
+          Run profile
           <Select
-            aria-label={`Version ${String(index + 1)} orchestrator profile`}
+            aria-label={`Version ${String(index + 1)} run profile`}
             className="w-56 max-w-full"
             value={variant.profile.name}
             options={options.map(({ name }) => ({ value: name, label: name }))}
