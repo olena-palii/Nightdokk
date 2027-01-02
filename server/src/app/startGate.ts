@@ -17,14 +17,21 @@ export class ServerStartGate implements StartGate {
     const isInside = this.#inside.getStore()?.isOver === false;
     if (this.isStopping && !isInside) throw new StoppingError();
     const start = { isOver: false };
-    this.#starting += 1;
+    const letGo = this.holdStop();
     try {
       return await this.#inside.run(start, work);
     } finally {
       start.isOver = true;
+      letGo();
+    }
+  }
+
+  holdStop(): () => void {
+    this.#starting += 1;
+    return () => {
       this.#starting -= 1;
       if (this.#starting === 0) for (const wake of this.#waiting) wake();
-    }
+    };
   }
 
   stop(milliseconds: number): { readonly deadline: number } {

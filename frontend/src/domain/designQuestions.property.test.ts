@@ -19,7 +19,7 @@ function answerRound(design: Design, drafts: readonly string[]): Design {
     (item, { question }, index) => draftDesignAnswer(item, question, drafts[index] ?? ''),
     design,
   );
-  return answerDesign(drafted, AT);
+  return answerDesign(drafted, 'auto', AT);
 }
 
 it('has at least one design with questions to try', () => {

@@ -1,3 +1,4 @@
+import type { LeadProfile } from '@/domain/leadSetup';
 import { useEffect } from 'react';
 import { BUILT_ALONE } from '@/domain/builtAlone';
 import { ConnectedDevicesCount } from '@/features/remote-access/ConnectedDevicesCount';
@@ -30,9 +31,9 @@ import { useManagersStore } from '@/store/managers';
 import { useProjectsStore } from '@/store/projects';
 import { useLimitsStore } from '@/store/limits';
 
-export function PrototypeApp() {
+export function PrototypeApp({ leadProfiles }: { leadProfiles?: readonly LeadProfile[] }) {
   return (
-    <PrototypeStoreProvider>
+    <PrototypeStoreProvider initialLeadProfiles={leadProfiles}>
       <LibraryProvider>
         <PrototypeShell />
       </LibraryProvider>

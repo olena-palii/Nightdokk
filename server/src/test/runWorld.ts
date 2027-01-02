@@ -125,6 +125,7 @@ export class RunWorld {
       return work();
     },
     stop: () => ({ deadline: 0 }),
+    holdStop: () => () => undefined,
     allStartsEnded: () => Promise.resolve(true),
   };
   readonly states = new RunStates({
