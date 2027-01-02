@@ -136,7 +136,6 @@ const migrated = INITIAL_STAGE_DEFINITIONS.map((stage) =>
         ...stage,
         versions: stage.versions.map((version) => ({
           ...version,
-          limits: RUN_LIMITS,
           steps: version.steps.map((step) => ({ ...step, model: 'claude-sonnet' })),
         })),
       }
@@ -157,23 +156,17 @@ it('leaves out the skill of a run agent that was turned off', () => {
   const migrated = migrateLibrary(library(oldProfile({ model: 'claude-haiku', effort: 'low', refactor: false }))) as {
     saved: { stages: Stages }[];
   };
-  const work = lowCost?.stages[0];
-  expect(migrated.saved[0]?.stages[0]).toEqual({
-    ...work,
-    versions: work?.versions.map((version) => ({ ...version, limits: RUN_LIMITS })),
-  });
+  expect(migrated.saved[0]?.stages[0]).toEqual(lowCost?.stages[0]);
 });
 
-it('keeps the run limits, the instructions and the added skills that you wrote', () => {
+it('keeps the instructions and the added skills that you wrote', () => {
   const [coordinator, reproduce, implement, ...rest] = oldProfile();
   if (!coordinator || !reproduce || !implement) throw new Error('Missing old stage');
-  const limits = { maxRounds: 4 };
   const own = {
     ...coordinator,
     versions: coordinator.versions.map((version) => ({
       ...version,
       instructions: 'Mine',
-      limits,
       steps: version.steps.map((step) => ({ ...step, skills: [...step.skills, 'web-research'] })),
     })),
   };
@@ -187,7 +180,6 @@ it('keeps the run limits, the instructions and the added skills that you wrote',
   const migrated = migrateLibrary(library([own, reproduce, added, ...rest])) as { saved: { stages: Stages }[] };
   expect(migrated.saved[0]?.stages[0]?.versions.at(-1)).toMatchObject({
     instructions: 'Mine',
-    limits,
     steps: [{ skills: ['reproduce', 'implement', 'refactor', 'web-research', 'design-review'] }],
   });
 });
@@ -274,4 +266,20 @@ it('says that old unsaved edits started from the profile that was active', () =>
 it('drops the checks that a profile used to set', () => {
   const checks = ['verify', 'ci'].map((id) => ({ id, name: id, kind: 'checks', versions: [{ instructions: '', steps: [], scripts: [] }] }));
   expect(migrateLibrary(library([...INITIAL_STAGE_DEFINITIONS, ...checks]))).toEqual(library(INITIAL_STAGE_DEFINITIONS));
+});
+
+it('drops the run limits of a saved stage, and counts the starts of a review agent as rounds', () => {
+  const stages = INITIAL_STAGE_DEFINITIONS.map((stage) => ({
+    ...stage,
+    versions: stage.versions.map((version) => ({
+      ...version,
+      limits: { maxRounds: 2 },
+      steps: version.steps.map((step) => ({ ...step, limits: { maxStarts: 1, maxTokens: 10 } })),
+    })),
+  }));
+  const migrated = migrateLibrary(library(stages)) as { saved: { stages: Stages }[] };
+  const versions = migrated.saved[0]?.stages.flatMap((stage) => stage.versions) ?? [];
+  expect(versions.length).toBeGreaterThan(0);
+  expect(versions.map((version) => 'limits' in version)).not.toContain(true);
+  expect(versions.flatMap((version) => version.steps.map((step) => step.limits))[0]).toEqual({ maxRounds: 1, maxTokens: 10 });
 });

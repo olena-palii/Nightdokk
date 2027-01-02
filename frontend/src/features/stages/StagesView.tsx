@@ -34,7 +34,6 @@ function versionOptionsFor(item: StageDefinition) {
 function cloneVersion(entry: StageDefinition['versions'][number] | undefined, instructions: string) {
   return {
     instructions,
-    limits: entry?.limits ? { ...entry.limits } : undefined,
     steps: (entry?.steps ?? []).map((s) => ({ ...s, skills: [...s.skills], limits: s.limits ? { ...s.limits } : undefined })),
   };
 }

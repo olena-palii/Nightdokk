@@ -194,7 +194,7 @@ export function limitUsage(run: Run): LimitUsage[] {
     pct: Math.round((used / max) * 100),
   });
   return [
-    part('Tokens', totals.tokens, run.budget.tokens, (value) => `${formatTokens(value)} tokens`),
+    { ...part('Tokens', totals.tokens, run.budget.tokens, formatTokens), max: `${formatTokens(run.budget.tokens)} tokens` },
     part('Time', totals.minutes, run.budget.minutes, formatLimitTime),
   ];
 }

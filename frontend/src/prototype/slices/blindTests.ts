@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { newId } from '@/domain/newId';
 import { lastSessionNumber, sessionId } from '@/domain/sessionIds';
 import { TODAY } from '@/domain/today';
-import type { Run } from '@/domain/types';
+import type { Run, RunLimits } from '@/domain/types';
 import {
   BLIND_OPTION_KEYS,
   type BlindOptionKey,
@@ -94,7 +94,7 @@ const INITIAL_BLIND_TESTS: BlindTest[] = BLIND_TEST_FIXTURES.map((test) => ({
   })),
 }));
 
-export const INITIAL_BLIND_RUNS: Run[] = INITIAL_BLIND_TESTS.flatMap(blindRuns);
+export const INITIAL_BLIND_RUNS: Run[] = INITIAL_BLIND_TESTS.flatMap((test) => blindRuns(test));
 
 function buildBlindTest(id: string, input: CreateBlindTestInput, nextSessionId: () => string): BlindTest {
   const rounds: BlindRound[] = Array.from({ length: input.totalRounds }, (_, idx) => {
@@ -117,7 +117,7 @@ function buildBlindTest(id: string, input: CreateBlindTestInput, nextSessionId: 
   };
 }
 
-export function useMockBlindTests(setRuns: Setter<Run[]>, nextSessionId: () => string, models: ModelSettings) {
+export function useMockBlindTests(setRuns: Setter<Run[]>, nextSessionId: () => string, models: ModelSettings, limits: RunLimits) {
   const [blindTests, setBlindTests] = useState<BlindTest[]>(INITIAL_BLIND_TESTS);
 
   const changeRound = useCallback(
@@ -139,11 +139,11 @@ export function useMockBlindTests(setRuns: Setter<Run[]>, nextSessionId: () => s
     (input: CreateBlindTestInput): string => {
       const variants = keepModels(input.variants, models, input.projectId);
       const test = buildBlindTest(`bt-${newId()}`, { ...input, variants }, nextSessionId);
-      setRuns((previous) => [...blindRuns(test), ...previous]);
+      setRuns((previous) => [...blindRuns(test, limits), ...previous]);
       setBlindTests((previous) => [test, ...previous]);
       return test.id;
     },
-    [setRuns, nextSessionId, models],
+    [setRuns, nextSessionId, models, limits],
   );
 
   const completeBlindRounds = useCallback(

@@ -78,6 +78,7 @@ export interface RunStep {
   onDefault?: true;
   fallbackFor?: RunModelId;
   fallbackWhy?: 'off' | 'limit';
+  cutOff?: 'rounds' | 'tokens' | 'time';
 }
 
 type ActivityKind = 'text' | 'ask' | 'reply' | 'warn' | 'error' | 'done';

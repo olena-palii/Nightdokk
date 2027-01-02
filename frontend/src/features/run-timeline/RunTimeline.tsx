@@ -31,6 +31,8 @@ export function RunTimeline({ run }: { run: Run }) {
 
 type Step = Run['steps'][number];
 
+const CUT_OFF_LIMITS = { rounds: 'round', tokens: 'token', time: 'time' } as const;
+
 function stepLook(run: Run, step: Step): StepLook {
   if (step.state === 'waiting' && run.status.state === 'paused_limit' && !run.archived) {
     return quotaLook;
@@ -44,6 +46,7 @@ function StepFacts({ run, step }: { run: Run; step: Step }) {
     <>
       <ModelEffort step={step} />
       {step.fallbackFor && <span>· fallback for {runModels[step.fallbackFor].name}</span>}
+      {step.cutOff && <span>· cut off at its {CUT_OFF_LIMITS[step.cutOff]} limit</span>}
       {step.agent && (
         <span>· {step.state === 'pending' ? <DefinitionLink name={step.agent} /> : <StepAgent name={step.agent} runId={run.id} />}</span>
       )}

@@ -43,7 +43,7 @@ function stageKey(stage: StageDefinition): string {
   const steps = activeSteps(stage);
   if (steps.length === 0) return 'off';
   const version = mainVersion(stage);
-  return JSON.stringify([version.instructions, limitsKey(version.limits), steps.map(stepKey)]);
+  return JSON.stringify([version.instructions, steps.map(stepKey)]);
 }
 
 function profileKey(profile: OrchestratorProfile): string {

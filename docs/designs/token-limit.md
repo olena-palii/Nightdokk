@@ -29,7 +29,7 @@ Today Claude has a limit in dollars and Codex one in tokens. With a subscription
 | Tokens | 3 million | What the AI read for the first time, and wrote |
 | Time | 3 hours | Only while agents work, not while the run waits |
 
-They are the same for all runs, and you can change them. Helper agents have the same limits for tokens and time.
+They are the same for all runs, and you can change them. Helper agents have the same limits for tokens and time. A single review agent can also have limits of its own for rounds, tokens and time, empty at the start: what it uses counts for the run too, and at its own limit only it stops, its findings so far go to the run agent, and the run says that this review was cut off.
 
 A review agent can also have a smaller limit of its own. At the start it has none.
 

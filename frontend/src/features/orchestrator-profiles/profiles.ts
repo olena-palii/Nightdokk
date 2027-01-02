@@ -20,7 +20,7 @@ export function workSettings(profile: OrchestratorProfile) {
   const entry = mainVersion(work);
   const step = entry.steps[0];
   if (!step) throw new Error('Missing Run agent');
-  return { model: step.model, effort: step.effort, agent: step.agent, skills: step.skills, limits: entry.limits };
+  return { model: step.model, effort: step.effort, agent: step.agent, skills: step.skills };
 }
 
 export function frozenProfile(profile: OrchestratorProfile, defaultModel: RunModelId): OrchestratorProfile {

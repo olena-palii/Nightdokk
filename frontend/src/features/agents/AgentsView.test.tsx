@@ -357,6 +357,18 @@ describe('AgentsView', () => {
     expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
   });
 
+  it('says that a review was cut off at its own limit', () => {
+    render(
+      <PrototypeStoreProvider>
+        <AgentsViewHarness initialSelectedRunId="run-072" />
+      </PrototypeStoreProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Effort' }));
+    expect(screen.getByText('· cut off at its token limit')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Timeline events' })).toHaveTextContent('Security review was cut off at its token limit');
+  });
+
   it('measures a Codex run against a token limit instead of inventing a price', () => {
     render(
       <PrototypeStoreProvider>
