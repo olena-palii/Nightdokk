@@ -73,6 +73,11 @@ export async function removeIfThere(file: string): Promise<void> {
   await unlessMissing(fs.unlink(file));
 }
 
+export async function removeFolder(folder: string): Promise<void> {
+  const found = await unlessMissing(fs.lstat(folder));
+  if (found?.isDirectory()) await fs.rm(folder, { recursive: true });
+}
+
 export async function replaceFile(file: string, content: Uint8Array | Iterable<string>): Promise<void> {
   const temporary = `${file}.tmp`;
   await writeFlushed(temporary, O_CREAT | O_TRUNC, content);

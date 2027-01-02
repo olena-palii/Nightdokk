@@ -1,0 +1,67 @@
+backend/src/nightdokk/app/branches.py | ecf29d76ef66 | moved to server/src/app/branchFetches.ts
+  _StopAgainError | replaced by StopAgainError in server/src/app/branchFetches.ts
+  _NoSearchError | replaced by SearchNotReadyError in server/src/core/errors.ts
+  BranchFetcher | replaced by BranchFetches in server/src/app/branchFetches.ts
+  BranchFetcher.tick | replaced by BranchFetches.fetchAll in server/src/app/branchFetches.ts
+  BranchFetcher.fetch_once | replaced by BranchFetches.fetchOnce in server/src/app/branchFetches.ts
+  BranchFetcher.fetch | replaced by BranchFetches.fetch in server/src/app/branchFetches.ts
+  BranchFetcher._record_fetch | replaced by BranchFetches.#record in server/src/app/branchFetches.ts
+  BranchFetcher._report_wait | replaced by BranchFetches.#waitsForNode in server/src/app/branchFetches.ts
+  BranchFetcher._stop_so_no_commit_follows_the_fetch | replaced by BranchFetches.#stopSoNoCommitFollows in server/src/app/branchFetches.ts
+  BranchFetcher._attempt | replaced by BranchFetches.#attempt in server/src/app/branchFetches.ts
+  BranchFetcher._check | replaced by BranchFetches.#check in server/src/app/branchFetches.ts
+backend/src/nightdokk/app/projects.py | b085ec32b768 | moved to server/src/app/projectService.ts
+  InvalidProjectPathError | replaced by InvalidProjectPathError in server/src/core/errors.ts
+  CreateProjectCommand | replaced by WantedProject in server/src/app/projectService.ts
+  ProjectService.ensure_project | replaced by ProjectService.registerHome in server/src/app/projectService.ts
+  ProjectService.list_projects | left out, because its callers read the repository themselves
+  ProjectService.get_project | left out, because its callers read the repository themselves
+backend/src/nightdokk/app/retention.py | 2fe47738a848 | parts moved to server/src/app/retention.ts
+  _WORKSPACE_TTL | replaced by WORKSPACE_KEPT in server/src/app/retention.ts
+  RetentionPolicy | replaced by FILES_KEPT in server/src/app/retention.ts
+  RetentionPolicy.__post_init__ | left out, because the number of days is a constant that nobody can set
+  RetentionService | replaced by Retention in server/src/app/retention.ts
+  RetentionService.run | replaced by Retention.run in server/src/app/retention.ts
+  RetentionService._prune | replaced by Retention.#prune in server/src/app/retention.ts
+  RetentionService._commits_are_safe | replaced by isSafe and Retention.#fetchOf in server/src/app/retention.ts
+backend/tests/test_branches.py | 82f91c769c87 | moved to server/src/app/branchFetches.test.ts, server/src/app/retention.test.ts
+  test_every_finished_session_is_fetched
+  test_a_session_of_its_own_does_not_wait_for_the_search_for_secrets | replaced by a session of its own does not wait for the search for secrets in server/src/app/branchFetches.test.ts
+  test_an_archive_that_waits_never_makes_the_fetch_fail | replaced by an archive that waits never makes the fetch fail, also after a restart in server/src/app/branchFetches.test.ts
+  test_after_a_restart_the_fetch_waits_for_the_archive | replaced by an archive that waits never makes the fetch fail, also after a restart in server/src/app/branchFetches.test.ts
+  test_fetched_branch_is_not_recreated_after_the_user_deletes_it | replaced by a fetched branch is not fetched again in server/src/app/branchFetches.test.ts and a branch that you deleted after its fetch does not come back in server/src/app/retention.test.ts
+  test_failed_fetch_is_recorded_and_keeps_workspace_until_a_retry_succeeds | replaced by a failed fetch is saved with its reason and not repeated by itself in server/src/app/branchFetches.test.ts and a run keeps its clone while the commits of its last session are not fetched in server/src/app/retention.test.ts
+  test_retention_keeps_workspace_with_commits_on_another_branch | replaced by commits on another branch keep their clone in server/src/app/retention.test.ts
+  test_the_files_of_a_session_expire_only_after_its_archive | replaced by the clone goes after 7 days and the files after 30 in server/src/app/retention.test.ts
+  test_retention_fetches_before_deleting_an_unattempted_session | replaced by commits are fetched before their clone goes in server/src/app/retention.test.ts
+  test_uncommitted_changes_are_not_fetched_and_expire_with_the_workspace | replaced by commits on another branch keep their clone, and changes without a commit go with it in server/src/app/retention.test.ts
+  test_session_without_workspace_is_settled_once | replaced by a session without a workspace is settled once in server/src/app/branchFetches.test.ts
+  test_commits_are_fetched_once_podman_answers_again
+  test_daily_maintenance_backs_up_and_keeps_an_unfetched_clone_while_podman_is_down | replaced by the database is backed up, and a clone that is not fetched stays while podman is down in server/src/app/retention.test.ts
+  test_podman_answering_again_right_after_the_check_does_not_fail_the_fetch | replaced by commits are fetched once podman answers again in server/src/app/branchFetches.test.ts
+  test_a_container_that_cannot_be_stopped_is_tried_in_two_rounds_before_the_fetch_fails
+  test_a_commit_made_after_the_check_is_checked_before_it_reaches_the_project
+backend/tests/test_forbidden_commits.py | 0c7634986386 | moved to server/src/app/branchFetches.test.ts, server/src/app/runReturns.test.ts
+  test_a_mention_in_a_commit_message_fetches_nothing_and_sends_the_step_back | replaced by a mention is refused with its place, the message and only its own phrase in server/src/app/branchFetches.test.ts and refused commits come back with their report in server/src/app/runReturns.test.ts
+  test_a_new_agent_hears_of_a_mention_that_came_after_the_failed_checks | replaced by a new agent in place of a lost one also learns of commits that were refused since in server/src/app/runReturns.test.ts
+  test_a_new_agent_is_not_told_to_rewrite_commits_that_were_accepted_since | replaced by refused commits come back with their report, and a new agent learns when they were accepted in server/src/app/runReturns.test.ts
+  test_the_rewritten_history_is_fetched_and_the_run_goes_on | replaced by a secret in the commits of a run never reaches the project, and fixed commits do in server/src/app/branchFetches.test.ts
+  test_an_added_line_and_a_file_name_are_named_with_their_place | replaced by a mention is refused with its place, the message and only its own phrase in server/src/app/branchFetches.test.ts
+  test_without_a_list_nothing_changes | replaced by without a list nothing is refused in server/src/app/branchFetches.test.ts
+  test_the_fallback_message_is_sent_when_the_message_file_is_missing | replaced by at most 20 places are named, and the fallback message stands in for a missing file in server/src/app/branchFetches.test.ts
+  test_an_agent_that_keeps_the_mention_fails_the_run_after_the_round_cap | replaced by each reason to fail is named in server/src/core/nextMove.property.test.ts and the property of the limit there
+  test_the_prompt_never_holds_more_than_the_matched_phrase | replaced by a mention is refused with its place, the message and only its own phrase in server/src/app/branchFetches.test.ts
+  test_a_failed_agent_whose_commits_are_refused_fails_the_run | replaced by each reason to fail is named in server/src/core/nextMove.property.test.ts
+  test_a_secret_goes_back_to_the_agent_and_never_reaches_the_project | replaced by a secret in the commits of a run never reaches the project, and fixed commits do in server/src/app/branchFetches.test.ts
+  test_a_mention_and_a_secret_are_told_together | replaced by a mention and a secret are told together in server/src/app/branchFetches.test.ts
+  test_commits_wait_while_the_search_is_not_installed | replaced by commits of a run wait while the search is not installed, which is said once in server/src/app/branchFetches.test.ts
+backend/tests/test_projects_api.py | b3289639fb3c | moved to server/src/app/projectService.test.ts, server/src/api/projects.test.ts
+  test_projects_crud_and_worktrees_flow | replaced by a project is created, its worktrees are read, and it is deleted in server/src/app/projectService.test.ts
+  test_projects_error_mapping_and_validation | replaced by a folder that cannot be a project is refused and nothing is saved in server/src/app/projectService.test.ts and the tests of the answers in server/src/api/projects.test.ts
+backend/tests/test_retention.py | 0fdc77c41fb5 | parts moved to server/src/app/retention.test.ts
+  test_prunes_expired_storage_and_preserves_analytics | replaced by the clone goes after 7 days and the files after 30, a pinned session keeps its files, events older than 90 days go, and usage, tags and the session itself stay in server/src/app/retention.test.ts
+  test_a_run_keeps_its_copy_until_the_session_archived_latest_expires | replaced by a run keeps its clone until the session archived latest expires in server/src/app/retention.test.ts
+  test_a_run_keeps_its_copy_while_the_commits_of_its_last_session_are_not_fetched | replaced by a run keeps its clone while the commits of its last session are not fetched in server/src/app/retention.test.ts
+  test_an_archive_that_waits_keeps_the_copy_of_the_run_and_its_own_files | replaced by an archive that waits keeps the clone of the run and its own files in server/src/app/retention.test.ts
+  test_a_link_in_place_of_the_files_of_a_session_is_left_alone | replaced by leaves a link in place of the artifacts alone in server/src/executor/sessionFiles.test.ts and a link in place of the log folder is left alone in server/src/app/retention.test.ts
+  test_a_refused_fetch_is_tried_again_so_a_clone_with_fixed_commits_is_pruned | replaced by commits are fetched before their clone goes in server/src/app/retention.test.ts

@@ -68,7 +68,18 @@ function foldCharacter(character: string): string {
   return folded;
 }
 
-const fold = (text: string): string => text.replace(/[A-Z]|\P{ASCII}/gu, foldCharacter);
+const folds = new Map<string, string>();
+
+function foldOnce(character: string): string {
+  const known = folds.get(character);
+  if (known !== undefined) return known;
+  const folded = foldCharacter(character);
+  folds.set(character, folded);
+  return folded;
+}
+
+const fold = (text: string): string =>
+  text.replace(/\p{ASCII}+|\P{ASCII}/gu, (part) => (part.charCodeAt(0) < 128 ? part.toLowerCase() : foldOnce(part)));
 
 const isSeparator = (character: string): boolean => character === '_' || character === '-' || isBlank(character);
 
@@ -93,16 +104,26 @@ function endOfPhrase(text: string, folded: string, start: number, words: readonl
   return isWholeWord(text, start, end) ? end : null;
 }
 
-function startsOf(text: string, folded: string, words: readonly string[]): number[] {
+function* startsOf(text: string, folded: string, words: readonly string[]): Generator<number> {
   const [first = ''] = words;
-  const found: number[] = [];
   let start = folded.indexOf(first);
   while (start !== -1) {
     const end = endOfPhrase(text, folded, start, words);
-    if (end !== null) found.push(start);
+    if (end !== null) yield start;
     start = folded.indexOf(first, end ?? start + 1);
   }
-  return found;
+}
+
+function* linesAt(text: string, starts: Iterable<number>): Generator<number> {
+  let line = 1;
+  let next = text.indexOf('\n');
+  for (const start of starts) {
+    while (next !== -1 && next < start) {
+      line += 1;
+      next = text.indexOf('\n', next + 1);
+    }
+    yield line;
+  }
 }
 
 export class ForbiddenPhrases {
@@ -116,11 +137,15 @@ export class ForbiddenPhrases {
     return new ForbiddenPhrases(content === null ? [] : parsePhrases(decode(content)));
   }
 
-  mentions(text: string): Mention[] {
+  *eachMention(text: string): Generator<Mention> {
     const folded = fold(text);
-    return this.rules.flatMap(({ phrase, words }) =>
-      startsOf(text, folded, words).map((start) => ({ phrase, line: text.slice(0, start).split('\n').length })),
-    );
+    for (const { phrase, words } of this.rules) {
+      for (const line of linesAt(text, startsOf(text, folded, words))) yield { phrase, line };
+    }
+  }
+
+  mentions(text: string): Mention[] {
+    return [...this.eachMention(text)];
   }
 }
 
@@ -131,7 +156,13 @@ export function render(findings: Iterable<Finding>, message: string): string {
   return [...lines, '', message].join('\n');
 }
 
-export function findingsInText(phrases: ForbiddenPhrases, label: string, text: string): Finding[] {
+export function findingsInText(phrases: ForbiddenPhrases, label: string, text: string, limit = Infinity): Finding[] {
   const hasLines = /[^\n]\n+[^\n]/.test(text);
-  return phrases.mentions(text).map(({ phrase, line }) => ({ phrase, where: hasLines ? `${label}, line ${String(line)}` : label }));
+  const found = new Map<string, Finding>();
+  for (const { phrase, line } of phrases.eachMention(text)) {
+    const where = hasLines ? `${label}, line ${String(line)}` : label;
+    found.set(JSON.stringify([phrase, where]), { phrase, where });
+    if (found.size >= limit) break;
+  }
+  return [...found.values()];
 }

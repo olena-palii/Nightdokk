@@ -285,6 +285,7 @@ it('refused commits come back with their report, and a new agent learns when the
   world.end(id);
   await world.tick();
   expect(world.continued[0]?.prompt).toContain('a name in notes.txt');
+  expect(world.continued[0]?.prompt).toContain('Rewrite your own commits');
   expect(world.runs.listReturns(id)).toMatchObject([{ source: 'forbidden_mention', report: 'a name in notes.txt', commit_sha: null }]);
 
   world.fetched = accepted;
@@ -294,6 +295,7 @@ it('refused commits come back with their report, and a new agent learns when the
   expect(prompt).toContain('were accepted since then');
   expect(prompt).toContain('- the commits had a secret');
   expect(prompt).not.toContain('a name in notes.txt');
+  expect(prompt).not.toContain('Rewrite your own commits');
   expect(world.returnsOf(id)).toHaveLength(1);
   expect(world.sentBack).toEqual([id]);
 });
