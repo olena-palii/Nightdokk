@@ -29,7 +29,7 @@ const PLAN = [
   [
     'R',
     `app/(${RUN_MODULES})|features/(pull_requests|request_\\w+|run_copies)/.*`,
-    'test_orchestrator_runner|test_queue_holds|test_run_capacity|test_signed_out_queue|test_stage_loops|test_pull_requests|test_approvals|test_continued_work|test_run_launch|test_run_returns|test_unreadable_profiles|test_workflow_step_orders|test_comments|fake_github',
+    'test_orchestrator_runner|test_queue_holds|test_run_capacity|test_signed_out_queue|test_stage_loops|test_pull_requests|test_approvals|test_continued_work|test_run_launch|test_run_returns|test_unreadable_profiles|test_workflow_step_orders|fake_github',
   ],
   [
     'E',

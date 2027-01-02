@@ -33,6 +33,9 @@ export function pretendApi() {
     return found;
   };
   const actions = {
+    create: vi.fn<SessionActions['create']>(() => Promise.resolve(world.session)),
+    cancel: vi.fn<SessionActions['cancel']>(() => world.session),
+    archive: vi.fn<SessionActions['archive']>(() => world.session),
     reply: vi.fn<SessionActions['reply']>(() => Promise.resolve(world.session)),
     acknowledgeStop: vi.fn<SessionActions['acknowledgeStop']>(() => world.session),
   };
