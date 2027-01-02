@@ -1,7 +1,7 @@
 import { anotherCompany, type HelperAgent } from '@/domain/leadSetup';
 import { withMember } from '@/domain/lists';
 import { DefinitionLink } from '@/features/definition-link/DefinitionLink';
-import { agents, skills } from '@/features/definition-link/definitions';
+import { agents, skills } from '@/features/definition-texts/definitions';
 import { useModelOptions } from '@/features/model-options/useModelOptions';
 import { LimitsEditor } from '@/features/stage-config/LimitsEditor';
 import { EffortSelect, withModel } from '@/features/stage-config/stepEffort';

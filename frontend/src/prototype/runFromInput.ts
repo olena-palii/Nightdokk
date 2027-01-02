@@ -38,7 +38,7 @@ export function runFromInput(input: NewRunInput, id: string): Run {
     title: titleFromPrompt(text, input.files),
     ...pipeline,
     status: { state: 'queued' },
-    now: 'Waiting for a free agent',
+    now: 'Waits in the queue',
     branch: `${input.kind === 'job' ? 'nightdokk' : 'run'}/${id}`,
     base: input.base,
     maxRounds: input.limits.maxRounds,

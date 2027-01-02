@@ -7,17 +7,22 @@ import { canCancelRun } from '@/domain/runState';
 import { agentsReply } from '@/features/agents-manager/agentCommands';
 import { describeMerge, describeStuck, needsYou } from '@/features/agents-manager/agentReplies';
 import { createRun } from '@/mocks/createRun';
-import type { Run } from '@/domain/types';
+import type { Run, StreamEvent } from '@/domain/types';
 import type { RunsStore } from '@/store/runs';
 import { useMockRuns } from './runs';
 
 type Change = Exclude<keyof RunsStore, 'runs' | 'agentSessions' | 'startRun' | 'addRunTag' | 'removeRunTag'>;
 
 const ID = 'session-9';
+const WAITING: StreamEvent = { stage: 'work', minutesAgo: 0, at: '09:00:00', kind: 'message', text: 'Wait', files: [], delivery: 'queued' };
 
 const CHANGES: Record<Change, (store: RunsStore) => void> = {
   archiveRun: (store) => store.archiveRun(ID),
   messageRun: (store) => store.messageRun(ID, 'Go on', [], false),
+  changeMessage: (store) => {
+    store.changeMessage(ID, WAITING, 'Changed');
+    store.changeMessage(ID, WAITING, null);
+  },
   replyToRun: (store) => store.replyToRun(ID, 'Yes'),
   decideToolCall: (store) => store.decideToolCall(ID, 'call-1', true),
   selectReportOption: (store) => store.selectReportOption(ID, 0, 'A'),
@@ -43,6 +48,7 @@ const archivedSession = (status: Run['status']) =>
     stage: 'work',
     now: 'Now',
     branch: 'nightdokk/session-9',
+    stream: [WAITING],
     question: status.state === 'waiting_input' ? 'Go on?' : null,
   });
 

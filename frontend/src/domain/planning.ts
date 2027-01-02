@@ -67,7 +67,7 @@ export function withApprovedPlan(run: Run): Run {
     planning: undefined,
     status: { state: 'queued' },
     question: null,
-    now: 'Plan approved, waiting for a free agent',
+    now: 'Plan approved. Waits in the queue',
     updatedMinAgo: 0,
     steps: run.steps.filter(({ stage }) => !stage || !run.skippedStages.includes(stage)),
     stage: stageIds.find((stage) => !run.skippedStages.includes(stage)) ?? 'review',

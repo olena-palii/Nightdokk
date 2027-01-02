@@ -81,6 +81,17 @@ describe('Lead setup', () => {
     expect(value('Fallback for Researcher')).toBe('None, wait');
   });
 
+  it('has a Picture maker with its own agent and skill, which you can switch off', () => {
+    open('#/lead-setup/nightdokk');
+    expect(value('Model for Picture maker')).toMatch(/^Sonnet/);
+    expect(value('Agent for Picture maker')).toBe('picture-maker');
+    const skills = within(screen.getByRole('group', { name: 'Skills for Picture maker' }));
+    expect(skills.getByRole('button', { name: 'design-pictures' })).toHaveAttribute('aria-pressed', 'true');
+    const enabled = screen.getByRole('switch', { name: 'Enable Picture maker' });
+    fireEvent.click(enabled);
+    expect(enabled).toHaveAttribute('aria-checked', 'false');
+  });
+
   it('keeps one effort for the lead, set in its chat or on its page', () => {
     open('#/statistics');
     press('Open Statement import · Manager');

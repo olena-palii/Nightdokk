@@ -10,7 +10,7 @@ import { Statistics } from '@/features/statistics/Statistics';
 import { ExpectationPanel } from '@/features/skill-expectation/ExpectationPanel';
 import { SkillAlert } from '@/features/skill-expectation/SkillAlert';
 import { VersionRuns } from './VersionRuns';
-import { agents, definitionFile, skills } from '@/features/definition-link/definitions';
+import { agents, definitionFile, skills } from '@/features/definition-texts/definitions';
 import { useLibraryStore } from '@/store/library';
 
 interface VersionEntry {

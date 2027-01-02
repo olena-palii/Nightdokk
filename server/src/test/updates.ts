@@ -36,8 +36,10 @@ type CodeIn = ReturnType<NodeExecutors['of']>['codeIn'];
 export async function updatesOf(code: UpdateParts['code'], parts: Partial<UpdateParts> = {}) {
   const [clock, log] = [pretendClock(), newLog()];
   const stopping = new AbortController();
-  const given: UpdateParts = { code, clock, log, startScripts: START_SCRIPTS, pageVersion: null, stopping: stopping.signal, ...parts };
-  return { updates: await Updates.start(given), clock, log, stopping };
+  const commit = code === null || 'commit' in parts ? null : await code.commit().catch(() => null);
+  const ofServer = { commit, clock, log, stopping: stopping.signal };
+  const updates = new Updates({ code, startScripts: START_SCRIPTS, pageVersion: null, ...ofServer, ...parts });
+  return { updates, clock, log, stopping };
 }
 
 export async function checkedStatus(codeIn: CodeIn, folder: string) {

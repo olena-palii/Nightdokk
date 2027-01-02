@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it, onTestFinished } from 'vitest';
@@ -6,7 +6,7 @@ import { lockDatabase, readOnce } from '../database/database.ts';
 import { openDatabase } from '../database/openDatabase.ts';
 import { sql } from '../database/sql.ts';
 import { repository } from '../test/realExecutor.ts';
-import { ServerPlace } from '../test/serverProcess.ts';
+import { ServerPlace, type ServerProcess, type Visitor } from '../test/serverProcess.ts';
 
 const LOCAL = ['--host', '127.0.0.1', '--port', '0'];
 
@@ -83,6 +83,61 @@ describe('a stop', () => {
     30_000,
   );
 
+  it('waits for a session that a device starts', async () => {
+    const place = new ServerPlace();
+    const server = await place.start();
+    const device = await server.connectDevice();
+    expect((await device.fetch('/api/health?from=device')).status).toBe(200);
+    const { answer } = await place.startSession(device);
+
+    server.child.kill('SIGTERM');
+    await server.untilSaid('Nightdokk stops');
+    expect(server.isRunning).toBe(true);
+    place.mark('release');
+
+    const response = await answer;
+    expect([response.status, await response.json()]).toMatchObject([201, { state: 'running' }]);
+    expect(await server.ended()).toBe('SIGTERM');
+    expect(place.states()).toEqual(['running']);
+    expect(server.said('ERROR'), server.lines.join('\n')).toBe(false);
+    expect([server.said('PUT /api/remote-access 200'), server.said('from=device')]).toEqual([true, false]);
+  }, 30_000);
+
+  async function stopsTheBuild(place: ServerPlace, ask: (server: ServerProcess) => Promise<Response> | null) {
+    const { begun } = await place.holdBuilds();
+    const server = await place.start();
+    const answer = ask(server);
+    const { folder, ended } = await begun;
+    expect(existsSync(path.join(folder, 'index.html'))).toBe(true);
+
+    server.child.kill('SIGTERM');
+
+    expect(await server.ended()).toBe('SIGTERM');
+    await ended;
+    expect(existsSync(folder)).toBe(false);
+    expect(server.said('ERROR'), server.lines.join('\n')).toBe(false);
+    place.unmark('build-holds');
+    return answer;
+  }
+
+  it('ends the build of the pages that a request waits for, with its child processes', async () => {
+    const answer = await stopsTheBuild(new ServerPlace(), (server) => server.send('PUT', '/api/remote-access', { enabled: true }));
+    expect(answer?.status).toBe(503);
+  }, 30_000);
+
+  it('ends the build of the pages that the start began, and the device still gets in after the next one', async () => {
+    const place = new ServerPlace();
+    const first = await place.start();
+    const device = await first.connectDevice();
+    first.child.kill('SIGTERM');
+    await first.ended();
+    await stopsTheBuild(place, () => null);
+
+    await (await place.start()).openToDevices();
+    const page = await device.fetch('/');
+    expect([page.status, await page.text()]).toEqual([200, 'the product\n']);
+  }, 60_000);
+
   it('gives up at its deadline on a session that is still being prepared', async () => {
     const place = new ServerPlace();
     const server = await place.start({}, 1);
@@ -153,32 +208,40 @@ describe('a stop', () => {
     ['SIGTERM', 'SIGTERM'],
     ['SIGUSR1', 75],
   ] as const)(
-    'by %s ends the live streams, which go on after the restart',
+    'by %s ends the live streams, also of a device, and they go on after the restart',
     async (signal, code) => {
       const place = new ServerPlace();
       const server = await place.start();
+      const device = await server.connectDevice();
       const { answer } = await place.startSession(server);
       const [session] = (await (await server.fetch('/api/sessions')).json()) as { id: string }[];
       const address = `/api/sessions/${session?.id ?? ''}/events/stream`;
-      const stream = await server.fetch(address);
+      const streams = [await server.fetch(address), await device.fetch(address)];
 
       server.child.kill(signal);
-      const before = idsIn(await stream.text());
-      expect(before).not.toEqual([]);
+      const before = await Promise.all(streams.map(async (stream) => idsIn(await stream.text())));
+      for (const ids of before) expect(ids).not.toEqual([]);
+      const after = (ids: readonly number[] = []) => ({ headers: { 'last-event-id': String(ids.at(-1)) } });
+      expect(idsIn(await (await device.fetch(address, after(before[1]))).text())).toEqual([]);
       expect(server.isRunning).toBe(true);
       place.mark('release');
       expect((await answer).status).toBe(201);
       expect(await server.ended()).toBe(code);
 
       const stored = place.eventIds();
-      expect(stored.slice(0, before.length)).toEqual(before);
-      expect(stored.length).toBeGreaterThan(before.length);
       const restarted = await place.start();
-      const rest = await restarted.fetch(address, { headers: { 'last-event-id': String(before.at(-1)) } });
-      const reader = rest.body?.pipeThrough(new TextDecoderStream()).getReader();
-      let text = '';
-      while (idsIn(text).length < stored.length - before.length) text += (await reader?.read())?.value ?? '';
-      expect([...before, ...idsIn(text)].slice(0, stored.length)).toEqual(stored);
+      await restarted.openToDevices();
+      const goesOn = async (visitor: Visitor, ids: readonly number[] = []): Promise<void> => {
+        expect(stored.slice(0, ids.length)).toEqual(ids);
+        expect(stored.length).toBeGreaterThan(ids.length);
+        const rest = await visitor.fetch(address, after(ids));
+        const reader = rest.body?.pipeThrough(new TextDecoderStream()).getReader();
+        let text = '';
+        while (idsIn(text).length < stored.length - ids.length) text += (await reader?.read())?.value ?? '';
+        expect([...ids, ...idsIn(text)].slice(0, stored.length)).toEqual(stored);
+      };
+      await goesOn(restarted, before[0]);
+      await goesOn(device, before[1]);
     },
     30_000,
   );
@@ -203,6 +266,22 @@ describe('a stop', () => {
     server.child.kill('SIGTERM');
     expect(await server.ended()).toBe('SIGTERM');
     expect(performance.now() - asked).toBeLessThan(5000);
+  }, 30_000);
+
+  it('during the start opens no port for devices, so those of the last address stay', async () => {
+    const place = new ServerPlace();
+    const env = place.installPages();
+    const before = openDatabase(place.database);
+    before.database.run(sql`INSERT INTO remote_access (id, address, port) VALUES (1, '192.168.1.9', 5180)`);
+    before.close();
+    place.mark('git-waits');
+    const server = place.launch(env);
+    await place.untilMarked('git-asked');
+    server.child.kill('SIGTERM');
+    await server.untilSaid('serves on');
+    place.mark('git-goes-on');
+    expect(await server.ended()).toBe('SIGTERM');
+    expect(place.addressForDevices()).toBe('192.168.1.9');
   }, 30_000);
 
   it('waits for a background job that is at work', async () => {
@@ -231,6 +310,33 @@ describe('a stop', () => {
     expect(await server.ended()).toBe('SIGTERM');
     expect(place.memoryPeaks()).toEqual([4096]);
   }, 60_000);
+
+  it.each([
+    ['SIGTERM', 'SIGTERM'],
+    ['SIGUSR1', 75],
+  ] as const)(
+    'by %s ends the fetch that a request waits for',
+    async (signal, ended) => {
+      const place = new ServerPlace();
+      place.makeCodeACheckout();
+      const server = await place.start({}, 60);
+      const failed = await server.post('/api/updates/check', {});
+      expect(await failed.json()).toMatchObject({ state: 'check_failed', checked_at: null });
+      place.mark('fetch-hangs');
+      const answer = server.post('/api/updates/check', {});
+      await place.untilMarked('fetching');
+
+      const asked = performance.now();
+      server.child.kill(signal);
+
+      const response = await answer;
+      expect([response.status, await response.json()]).toEqual([503, { detail: 'Nightdokk is stopping' }]);
+      expect(await server.ended()).toBe(ended);
+      expect(performance.now() - asked).toBeLessThan(9000);
+      expect(server.said('deadline')).toBe(false);
+    },
+    30_000,
+  );
 
   it('waits for a request whose page is already closed', async () => {
     const place = new ServerPlace();
@@ -421,3 +527,19 @@ describe('a start', () => {
     30_000,
   );
 });
+
+it.each([
+  ['on', { image_command: 'npm run image:build' }],
+  ['off', { image_command: null }],
+])(
+  'installs updates only when npm start says so: %s',
+  async (updates, shown) => {
+    const place = new ServerPlace();
+    place.makeCodeACheckout();
+    const server = await place.start({ NIGHTDOKK_UPDATES: updates });
+    const page = (await (await server.fetch('/api/updates/installation')).json()) as { blocked: string | null };
+    expect(page).toMatchObject(shown);
+    expect(page.blocked?.includes('run npm start') ?? false).toBe(updates === 'off');
+  },
+  30_000,
+);

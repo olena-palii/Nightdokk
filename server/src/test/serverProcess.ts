@@ -12,6 +12,7 @@ import {
   watch,
   writeFileSync,
 } from 'node:fs';
+import { type AddressInfo, createServer, type Socket } from 'node:net';
 import path from 'node:path';
 import process from 'node:process';
 import { createInterface } from 'node:readline';
@@ -20,7 +21,7 @@ import { expect, onTestFinished } from 'vitest';
 import { readOnce } from '../database/database.ts';
 import { sql } from '../database/sql.ts';
 import { EXECUTOR_PROGRAM } from './executorProgram.ts';
-import { onPath, repository } from './realExecutor.ts';
+import { git, onPath, repository } from './realExecutor.ts';
 import { temporaryFolder } from './storedSession.ts';
 
 const PODMAN = `#!/bin/sh
@@ -54,22 +55,57 @@ esac
 `;
 const GIT = `#!/bin/sh
 here=$(dirname "$0")
-if [ -e "$here/git-waits" ]; then
+if [ -e "$here/git-waits" ] && [ "$6" != 'HEAD^{commit}' ]; then
   touch "$here/git-asked"
   while [ -e "$here/podman" ] && [ ! -e "$here/git-goes-on" ]; do sleep 0.02; done
 fi
+case " $* " in
+  *' fetch '*) [ -e "$here/fetch-hangs" ] && { touch "$here/fetching"; exec sleep 60; } ;;
+esac
 exec '${onPath('git')}' "$@"
+`;
+const NPM = `#!/bin/sh
+here=$(dirname "$0")
+while [ "$1" != --outDir ]; do shift; done
+echo 'the product' > "$2/index.html"
+if [ -e "$here/build-holds" ]; then
+  '${process.execPath}' -e 'require("node:net").connect(process.argv[1], "127.0.0.1").write(process.argv[2])' "$(cat "$here/build-holds")" "$2" &
+  wait
+fi
 `;
 const MAIN = path.join(import.meta.dirname, 'serverOwner.ts');
 
 type Child = ChildProcessByStdio<null, null, Readable>;
 
-export class ServerProcess {
+export class Visitor {
+  readonly #port: () => number;
+  readonly #headers: Readonly<Record<string, string>>;
+
+  constructor(port: () => number, headers: Readonly<Record<string, string>> = {}) {
+    this.#port = port;
+    this.#headers = headers;
+  }
+
+  fetch(address: string, init: Omit<RequestInit, 'headers'> & { headers?: Record<string, string> } = {}): Promise<Response> {
+    return fetch(`http://127.0.0.1:${String(this.#port())}${address}`, { ...init, headers: { ...this.#headers, ...init.headers } });
+  }
+
+  send(method: string, address: string, body: unknown): Promise<Response> {
+    return this.fetch(address, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  }
+
+  post(address: string, body: unknown): Promise<Response> {
+    return this.send('POST', address, body);
+  }
+}
+
+export class ServerProcess extends Visitor {
   readonly child: Child;
   readonly lines: string[] = [];
   readonly #news = new EventEmitter();
 
   constructor(child: Child) {
+    super(() => this.port);
     this.child = child;
     const tell = (): void => void this.#news.emit('news');
     createInterface({ input: child.stderr }).on('line', (line) => {
@@ -100,12 +136,18 @@ export class ServerProcess {
     return Number(port);
   }
 
-  fetch(address: string, init: RequestInit = {}): Promise<Response> {
-    return fetch(`http://127.0.0.1:${String(this.port)}${address}`, init);
+  async openToDevices(): Promise<void> {
+    const { status } = await this.send('PUT', '/api/remote-access', { enabled: true });
+    expect(status).toBe(200);
   }
 
-  post(address: string, body: unknown): Promise<Response> {
-    return this.fetch(address, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  async connectDevice(): Promise<Visitor> {
+    await this.openToDevices();
+    const { url } = (await (await this.post('/api/remote-access/links', {})).json()) as { url: string };
+    const { origin, port } = new URL(url);
+    const answer = await fetch(url, { method: 'POST', headers: { origin }, redirect: 'manual' });
+    const [cookie = ''] = (answer.headers.get('set-cookie') ?? '').split(';');
+    return new Visitor(() => Number(port), { origin, cookie });
   }
 
   async ended(): Promise<number | NodeJS.Signals | null> {
@@ -130,19 +172,35 @@ export class ServerPlace {
   readonly #changes: FSWatcher;
 
   constructor() {
-    for (const folder of [this.#programs, path.join(this.#code, 'scripts/security')]) mkdirSync(folder, { recursive: true });
+    for (const folder of [this.#programs, path.join(this.#code, 'scripts/security'), path.join(this.#code, 'frontend/node_modules')])
+      mkdirSync(folder, { recursive: true });
     this.#changes = watch(this.#programs);
     onTestFinished(() => this.#changes.close());
     symlinkSync(EXECUTOR_PROGRAM.folder, path.join(this.#code, 'backend'));
     writeFileSync(path.join(this.#code, 'scripts/security/gitleaks.mjs'), 'process.exit(1);\n');
     this.#program(path.join(this.#programs, 'podman'), PODMAN);
+    this.#program(path.join(this.#programs, 'npm'), NPM);
     this.#program(path.join(this.#programs, 'git'), GIT);
+  }
+
+  makeCodeACheckout(): void {
+    const status = { update: null, commandRuns: false, supervised: true, startAgain: false, current: null, previous: null };
+    writeFileSync(path.join(this.#code, 'scripts/run.mjs'), `console.log('${JSON.stringify(status)}');\n`);
+    repository(this.#code);
+    git(this.#code, 'remote', 'add', 'origin', path.join(this.folder, 'no-such-repository'));
   }
 
   moveCode(): void {
     const old = this.#code;
     this.#code = path.join(this.folder, 'other-code');
     renameSync(old, this.#code);
+  }
+
+  installPages(): { readonly NIGHTDOKK_UPDATE_STATE: string } {
+    const site = path.join(this.#code, 'frontend/dist');
+    mkdirSync(site);
+    writeFileSync(path.join(site, 'index.html'), 'installed');
+    return { NIGHTDOKK_UPDATE_STATE: path.join(this.folder, 'state.db') };
   }
 
   silenceExecutor(): void {
@@ -180,15 +238,32 @@ export class ServerPlace {
     return existsSync(path.dirname(this.database));
   }
 
-  mark(name: 'down' | 'hangs' | 'release' | 'git-waits' | 'git-goes-on' | 'measured'): void {
+  mark(name: 'down' | 'hangs' | 'release' | 'git-waits' | 'git-goes-on' | 'measured' | 'fetch-hangs'): void {
     writeFileSync(path.join(this.#programs, name), '');
   }
 
-  unmark(name: 'down' | 'hangs'): void {
+  async holdBuilds(): Promise<{ readonly begun: Promise<{ readonly folder: string; readonly ended: Promise<unknown> }> }> {
+    const held = createServer();
+    await once(held.listen(0, '127.0.0.1'), 'listening');
+    onTestFinished(() => void held.close());
+    writeFileSync(path.join(this.#programs, 'build-holds'), String((held.address() as AddressInfo).port));
+    const begun = once(held, 'connection').then(async ([build]: Socket[]) => {
+      if (build === undefined) throw new Error('No build asked');
+      const ended = once(
+        build.on('error', () => undefined),
+        'close',
+      );
+      const [folder] = (await once(build, 'data')) as [Buffer];
+      return { folder: folder.toString(), ended };
+    });
+    return { begun };
+  }
+
+  unmark(name: 'down' | 'hangs' | 'build-holds'): void {
     rmSync(path.join(this.#programs, name));
   }
 
-  async untilMarked(name: 'asked' | 'preparing' | 'git-asked' | 'executor-asked' | 'measuring'): Promise<void> {
+  async untilMarked(name: 'asked' | 'preparing' | 'git-asked' | 'executor-asked' | 'measuring' | 'fetching'): Promise<void> {
     while (!existsSync(path.join(this.#programs, name))) await once(this.#changes, 'change');
   }
 
@@ -202,6 +277,7 @@ export class ServerPlace {
       NIGHTDOKK_DB_PATH: this.database,
       NIGHTDOKK_PROJECT_DIR: this.home,
       NIGHTDOKK_SESSION_IMAGE: 'image',
+      TMPDIR: this.folder,
       ...env,
     };
     const child = spawn(process.execPath, [MAIN, this.#code, ...args], { env: settings, stdio: ['ignore', 'inherit', 'pipe'] });
@@ -215,7 +291,7 @@ export class ServerPlace {
     return server;
   }
 
-  async startSession(server: ServerProcess): Promise<{ readonly answer: Promise<Response> }> {
+  async startSession(server: Visitor): Promise<{ readonly answer: Promise<Response> }> {
     const projects = (await (await server.fetch('/api/projects')).json()) as { id: string }[];
     const body = { project_id: projects[0]?.id, title: 'Session', provider: 'codex', agent: 'coder', prompt: 'Run tests' };
     const answer = server.post('/api/sessions', body);
@@ -229,6 +305,10 @@ export class ServerPlace {
 
   memoryPeaks(): unknown[] {
     return readOnce(this.database, sql`SELECT memory_peak_bytes AS peak FROM session_resource_usage`).map(({ peak }) => peak);
+  }
+
+  addressForDevices(): unknown {
+    return readOnce(this.database, sql`SELECT address FROM remote_access`)[0]?.address;
   }
 
   states(): unknown[] {
