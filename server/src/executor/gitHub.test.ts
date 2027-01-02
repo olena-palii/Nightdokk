@@ -3,6 +3,7 @@ import path from 'node:path';
 import { execPath } from 'node:process';
 import { expect, it } from 'vitest';
 import type { GitHubPort } from '../core/executor.ts';
+import { failedLog } from '../core/pullRequestChecks.ts';
 import { RemoteError } from '../core/pullRequests.ts';
 import { programsOnPath, startedNode } from '../test/realExecutor.ts';
 import { temporaryFolder } from '../test/storedSession.ts';
@@ -128,6 +129,20 @@ it.each(['one line', 'first\n\n  the third ї 🎉\n', '\n', `${'long '.repeat(1
     expect(asked()).toHaveLength(1);
   },
 );
+
+it('gives only the needed part of a very long log, and it shows the same', async () => {
+  const noise = '2027-01-01T10:00:00.1234567Z tidying up\n'.repeat(60_000);
+  const log = `${noise}2027-01-01T10:00:00.1234567Z ##[error]Process ended with 1\n${noise}`;
+  const { github } = await project({ out: log });
+
+  const sent = await github.log(REPOSITORY, 'https://github.com/someone/project/actions/runs/1/job/22');
+
+  const shown = (text: string): string =>
+    failedLog([{ check: { name: 'ci', outcome: 'failed', url: PAGE, may_be_required: true }, log: text }]);
+  expect(sent.length).toBeLessThanOrEqual(1024 * 1024);
+  expect(shown(sent)).toBe(shown(log));
+  expect(shown(sent)).toMatch(/##\[error\]Process ended with 1$/);
+});
 
 it('reads the comments, and writes an answer', async () => {
   const said = (id: string, more: object) => ({

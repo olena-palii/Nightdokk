@@ -5,10 +5,12 @@ backend/src/nightdokk/adapters/github.py | stays
 backend/src/nightdokk/adapters/github_checks.py | stays
 backend/src/nightdokk/adapters/github_comments.py | stays
 backend/src/nightdokk/adapters/gitleaks.py | stays
+backend/src/nightdokk/executor/check_logs.py | stays
 backend/src/nightdokk/executor/github_answers.py | stays
 backend/src/nightdokk/executor/remote_git_answers.py | stays
 backend/src/nightdokk/executor/secret_answers.py | stays
 backend/tests/fake_gh.py | stays
+backend/tests/properties/test_executor_check_logs.py | stays
 backend/tests/test_executor_remote.py | stays
 backend/tests/test_git_push.py | stays
 backend/tests/test_github_checks.py | stays

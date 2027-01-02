@@ -12,6 +12,7 @@ from nightdokk.core.pull_requests import (
     RemoteProblem,
 )
 from nightdokk.executor.channel import Call, Handler
+from nightdokk.executor.check_logs import needed_part
 from nightdokk.executor.github_messages import (
     AnswerOrder,
     CheckInfo,
@@ -145,7 +146,7 @@ class GitHubAnswers:
 
     def _read_log(self, asked: CheckLogRequest, call: Call) -> LineCount:
         log = self._github.log(_of(asked.repository), asked.url, call.is_stopped)
-        for line in log.split("\n"):
+        for line in needed_part(log).split("\n"):
             _send(line, call)
         return LineCount(lines=call.lines)
 
