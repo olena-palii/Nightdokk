@@ -107,9 +107,12 @@ it.each([
   expect(callsOf(own, 'discard', 'stop', 'remove')).toEqual([`discard ${check}`]);
 });
 
-it('a container without a session whose discard is refused during the recovery is tried again after 10 seconds', async () => {
+it.each([
+  ['runs', AGENT],
+  ['has ended', ENDED],
+])('a refused discard of a container without a session that %s is tried again after 10 seconds', async (_, fields) => {
   const own = aRecovery('running');
-  const check = own.podman.add(CHECK, AGENT);
+  const check = own.podman.add(CHECK, fields);
   own.refuse('discard');
   await own.recoverAfterARestart();
   own.answer();
