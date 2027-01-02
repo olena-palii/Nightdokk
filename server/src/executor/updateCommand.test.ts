@@ -38,6 +38,12 @@ it('a long state is read to its end', async () => {
   expect(said.trim()).toHaveLength(1_000_000);
 });
 
+it('a broken byte in the state is shown as a replacement character', async () => {
+  const state = '{"update":{"phase":"failed","problem":"a\\377b"},"commandRuns":false,"supervised":true,"startAgain":null}';
+  const said = await shellCommand(temporaryFolder(), `printf '${state}'`).status();
+  expect(readJson(CommandStatus, said).update?.problem).toBe('a�b');
+});
+
 it('the update runs in a session of its own, with the code and commit that run', async () => {
   const folder = temporaryFolder();
   const said = path.join(folder, 'said');

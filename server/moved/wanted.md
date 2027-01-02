@@ -96,11 +96,11 @@ The length of a text is not a difference: an emoji counts as one character in bo
 
 ## Updates
 
-- **Without the executor** a check for updates fails as `check_failed`, and the endpoints of the installation answer 503 with "Podman is not responding". The last update is shown without its commits, and the next request asks for them again. In Python, Git runs in the server itself.
+- **Without the executor** a check for updates fails as `check_failed`, and the endpoints of the installation answer 503 with "Podman is not responding". If the executor is lost while such a request is answered, the last update can be shown without its commits, and the next request asks for them again. If it is lost just after an update has begun, the answer is 503 too, but the update goes on. In Python, Git runs in the server itself.
 - **The running version is read once, when the executor has said `hello`.** If it cannot be read, it stays unknown until the next start, as in Python.
 - **The reason in "npm run update did not start", "The state of the update cannot be read" and "The running version of Nightdokk is unknown"** has the words of Node or of the executor, such as `spawn node ENOENT` or `the command ended with exit code 1`.
 - **An update counts as begun with the first characters that its command prints.** Python waits for the whole line, also longer than the 20 seconds.
-- **A state of the update that is not valid UTF-8** counts as something else than a state, so the answer is 503. Python answers with a plain 500.
+- **A state of the update that is not valid UTF-8** is read with "�" in place of the broken bytes. If it is no valid state then, the answer is 503. Python answers with a plain 500 for each of them.
 
 ## HTTP
 
