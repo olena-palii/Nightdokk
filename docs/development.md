@@ -95,7 +95,7 @@ Differences from Python on purpose are in [`wanted.md`](../server/moved/wanted.m
 
 ### The start and the stop
 
-`node server/src/start/main.ts --host 127.0.0.1 --port <port>` starts the whole server, with the settings of the Python backend. `joinSessions`, `joinRuns`, `joinJobs` and `joinServer` in `server/src/start/` make each part once and give it to the others. GitHub, updates and the connection from other devices are not joined yet.
+`node server/src/start/main.ts --host 127.0.0.1 --port <port>` starts the whole server, with the settings of the Python backend. With `doctor`, `prototype-link` or `update-kinds` as the first argument it runs that command instead (`commands.ts`). `joinSessions`, `joinRuns`, `joinJobs` and `joinServer` in `server/src/start/` make each part once and give it to the others. GitHub, updates and the connection from other devices are not joined yet.
 
 - **The loop**, `NodeLoop` in `server/src/app/nodeLoop.ts`, does one job after another, once a second: it looks at Podman, watches the sessions, keeps the database, fetches branches, moves the runs on, starts the checks, carries out saved actions and cleans up containers. Some of them have a longer interval. A job that fails does not stop the others. Work that must not overlap with these jobs goes here.
 - **The jobs beside it** keep the computer awake, try lost connections again, read the limits and measure the agents. They may overlap with everything.
