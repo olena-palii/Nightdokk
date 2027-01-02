@@ -76,7 +76,6 @@ The writer puts the answers into the design. If an answer changes more than its 
 
 ## Limitations
 
-- The setting of who approves designs is not in the prototype yet. The prototype behaves as Auto.
 - The design reviewer does not check the design again in the prototype.
 
 **Decision:** approved

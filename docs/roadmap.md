@@ -63,7 +63,7 @@ What each word means is in the [glossary](./glossary/README.md). This is what ap
 4. **Show only what is known.** No invented prices, percentages, or states. Say "tokens only", "unavailable", "removed", or "cut off" instead.
 5. **Projects are a filter first.** The header filters every page by one project or all of them.
 6. **Panel to monitor, page to review.** Both use the same sections.
-7. **You decide.** Approving a plan or a design is always your action. So is merging, unless you let the manager of the work approve it, and only you can let it (`manager-approval`).
+7. **You decide.** Approving a plan is always your action, and so is approving a design unless you let the lead approve designs. So is merging, unless you let the manager of the work approve it, and only you can let it (`manager-approval`).
 8. **Every feature has its own folder,** and every shared component and state can be seen in the gallery.
 9. **Gates are code.** What a run may not skip is checked by the Control Plane from facts about the current commit, never asked of an agent in a prompt.
 

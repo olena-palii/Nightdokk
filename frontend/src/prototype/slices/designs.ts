@@ -65,7 +65,7 @@ export function useMockDesigns({ boards, tickets }: Pick<BoardsStore, 'boards' |
       write: (id, version) => change(id, (design) => writeDesign(design, { ...version, at: AT })),
       approveVersion: (id, version) => change(id, (design) => approveDesign(design, version, AT)),
       draftAnswer: (id, question, draft) => change(id, (design) => draftDesignAnswer(design, question, draft)),
-      answerQuestions: (id) => change(id, (design) => answerDesign(design, AT)),
+      answerQuestions: (id) => change(id, (design) => answerDesign(design, ruleOf(design.projectId).approver, AT)),
       removeDesign: (storyId) =>
         setBook((previous) => ({
           ...previous,
@@ -74,7 +74,7 @@ export function useMockDesigns({ boards, tickets }: Pick<BoardsStore, 'boards' |
       acceptProof: (id, proofId) => change(id, (design) => acceptProof(design, proofId)),
       moveTo: (id, status, text = '') => change(id, (design) => moveDesign(design, status, text, AT)),
     }),
-    [change],
+    [change, ruleOf],
   );
 
   const store = useMemo<DesignsStore>(

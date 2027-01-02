@@ -5,8 +5,9 @@ import { Badge } from '@/ui';
 import { count } from './labels';
 
 function approvedNote(design: Design): { short: string; full: string } | null {
-  const by = lastApproval(design)?.by;
-  return by ? { short: 'Lead approved', full: `Approved by ${by}` } : null;
+  const approval = lastApproval(design);
+  if (!approval) return null;
+  return { short: approval.by ? 'Lead approved' : 'You approved', full: `Approved by ${approval.by ?? 'you'}` };
 }
 
 function approvalNote(design: Design): { short: string; full: string } | null {

@@ -104,6 +104,7 @@ describe('Lead setup', () => {
     expect(within(screen.getByRole('row', { name: /design-38/ })).getByText('Approved by Nightdokk lead')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('row', { name: /design-38/ }));
     expect(screen.getByText(/^Nightdokk lead approved this text/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start work' })).not.toBeInTheDocument();
   });
 
   it('decides the waiting questions at once when every design is left to the lead', () => {

@@ -36,9 +36,7 @@ function ApprovalRequest({ design, onCompare }: ApprovalPanelProps) {
             ))}
           </ul>
         ) : (
-          <p className="text-style-body">
-            The design reviewer has checked it. The work does not wait for you. Approve the text when you have read it.
-          </p>
+          <p className="text-style-body">The design reviewer has checked it. Approve the text when you have read it.</p>
         )}
         {refusal ? <p className="text-style-body">{refusal}</p> : null}
       </div>
