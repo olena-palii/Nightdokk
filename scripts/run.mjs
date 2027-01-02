@@ -415,7 +415,8 @@ const kept = takeKept();
 const command = process.argv[2];
 const options = process.argv.slice(3).filter((option) => option !== HERE);
 const own = process.argv.includes(HERE);
-if (!kept && ['start', 'backend', 'update'].includes(command)) {
+const onlyReads = command === 'update' && options.includes('--status');
+if (!kept && !onlyReads && ['start', 'backend', 'update'].includes(command)) {
   const problem = startProblem(process.env, realpathSync.native(process.cwd()));
   if (problem) {
     console.error(problem);
