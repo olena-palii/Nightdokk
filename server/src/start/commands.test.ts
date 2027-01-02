@@ -1,12 +1,15 @@
-import { readdirSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
+import { later, timeOf } from '../core/time.ts';
+import { DailyBackups } from '../database/backups.ts';
 import { doctorWorld } from '../test/doctorWorld.ts';
 import { EXECUTOR_PROGRAM } from '../test/executorProgram.ts';
 import { git, withoutOwnGitSettings } from '../test/realExecutor.ts';
 import { temporaryFolder } from '../test/storedSession.ts';
 import { commitFile } from '../test/updates.ts';
 import { doctorCommand } from './doctor.ts';
+import { databaseFiles } from './settings.ts';
 import { updateKindsCommand } from './updateKinds.ts';
 
 beforeEach(withoutOwnGitSettings);
@@ -43,6 +46,7 @@ it('the update command reads the kinds between two commits, and leaves nothing b
   expect(readdirSync(temporary)).toEqual([]);
 }, 20_000);
 
+const DAY = 24 * 60 * 60 * 1000;
 const PORTS = ['--backend-port', '8000', '--frontend-port', '5173'];
 
 it('the doctor reads its setup from the environment', async () => {
@@ -66,6 +70,37 @@ it('the doctor reads its setup from the environment', async () => {
   const wrong = { ...env, NIGHTDOKK_PROJECT_DIR: 'relative' };
   await expect(doctorCommand(PORTS, { ...place, env: wrong })).rejects.toThrow('NIGHTDOKK_PROJECT_DIR');
   await expect(doctorCommand(PORTS, { ...place, env: { ...env, NIGHTDOKK_SESSION_IMAGE: '' } })).rejects.toThrow('NIGHTDOKK_SESSION_IMAGE');
+});
+
+it('the copies of the old server stay as they are and count for nothing', async () => {
+  const { log } = printed();
+  const { root, files, repository, computer, settings } = doctorWorld();
+  const copies = path.join(root, 'copies');
+  const env = { NIGHTDOKK_DB_PATH: files.database, NIGHTDOKK_BACKUP_DIR: copies, NIGHTDOKK_SESSION_IMAGE: 'an-image' };
+  const now = timeOf(new Date());
+  const old = [
+    ...Array.from({ length: 9 }, (_, day) => `daily-${later(now, -day * DAY).slice(0, 10)}.db`),
+    ...Array.from({ length: 6 }, (_, week) => `weekly-2026-W0${String(week + 1)}.db`),
+    'schema-006-1a2b3c4d.db',
+  ];
+  mkdirSync(copies);
+  for (const name of old) writeFileSync(path.join(copies, name), `old ${name}`);
+  settings.setAutoBackup(true);
+  const newest = async () => {
+    await doctorCommand([...PORTS, '--json'], { env, code: repository, host: computer });
+    const { checks } = JSON.parse(String(log?.mock.lastCall?.[0])) as { checks: { name: string; message: string }[] };
+    return checks.find(({ name }) => name === 'backups')?.message;
+  };
+  const backups = new DailyBackups(settings, databaseFiles(env).backups, () => now);
+
+  expect(await newest()).toContain(`no daily backup in ${path.join(copies, 'server')}`);
+  for (let day = -40; day <= 0; day += 1) await backups.backUpIfOn(later(now, day * DAY));
+
+  expect(await newest()).toBe(`newest daily backup is from ${now.slice(0, 10)}`);
+  const own = readdirSync(path.join(copies, 'server'));
+  expect([own.filter((name) => name.startsWith('daily-')).length, own.filter((name) => name.startsWith('weekly-')).length]).toEqual([7, 4]);
+  expect(readdirSync(copies).sort()).toEqual([...old, 'server'].sort());
+  for (const name of old) expect(readFileSync(path.join(copies, name), 'utf8')).toBe(`old ${name}`);
 });
 
 it.each([
