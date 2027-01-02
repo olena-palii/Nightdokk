@@ -9,9 +9,9 @@ import pytest
 from pydantic import AfterValidator, Field, TypeAdapter, ValidationError, create_model
 
 from nightdokk.core.pull_requests import RemoteProblem
-from nightdokk.executor import fields, git_messages, github_messages, messages
+from nightdokk.executor import code_messages, fields, git_messages, github_messages, messages
 
-_MODELS = {**vars(git_messages), **vars(github_messages), **vars(messages)}
+_MODELS = {**vars(code_messages), **vars(git_messages), **vars(github_messages), **vars(messages)}
 _EXAMPLES: list[dict[str, Any]] = json.loads(
     (Path(__file__).parent / "fixtures" / "executor_messages.json").read_text(encoding="utf-8")
 )

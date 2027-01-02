@@ -1,14 +1,15 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { text } from 'node:stream/consumers';
-import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { newLog, pretendClock } from '../../test/devices.ts';
 import { visitorAt, writePages } from '../../test/remoteAccess.ts';
 import { temporaryFolder } from '../../test/storedSession.ts';
 import { askForLink, type LinkRequests, type PrototypeShare, sharePrototype } from './feature.ts';
+import { LinkSocket } from './linkSocket.ts';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -143,16 +144,9 @@ it('a prototype whose folder is gone is not shared', async () => {
   expect(console.log).not.toHaveBeenCalled();
 });
 
-const SHARE = `
-import { sharePrototype } from ${JSON.stringify(new URL('feature.ts', import.meta.url).href)};
-const links = { ask: async () => null, open: async () => ({ close() {} }), remove: () => console.log('links removed') };
-const share = { site: process.argv[1], address: '127.0.0.1', clock: { now: () => new Date().toISOString() }, log: console };
-process.exit(await sharePrototype(share, links, (stop) => process.stdin.resume().once('end', stop)));
-`;
-
 it.each(['ctrl-c', 'parent'])('the command ends without an error: %s', async (ending) => {
-  const args = ['--input-type=module', '--eval', SHARE, temporaryFolder()];
-  const command = spawn(process.execPath, args, { cwd: fileURLToPath(new URL('.', import.meta.url)), stdio: 'pipe' });
+  const folder = temporaryFolder();
+  const command = spawn(process.execPath, [path.join(import.meta.dirname, '../../test/prototypeOwner.ts'), folder], { stdio: 'pipe' });
   onTestFinished(() => void command.kill('SIGKILL'));
   const [errors, exited] = [text(command.stderr), once(command, 'exit')];
   let shown = '';
@@ -162,11 +156,13 @@ it.each(['ctrl-c', 'parent'])('the command ends without an error: %s', async (en
     if (shown.includes('stop this command')) opened.resolve(undefined);
   });
   await opened.promise;
+  expect(await new LinkSocket(path.join(folder, 'links.sock')).ask()).toMatch(LINK);
 
   if (ending === 'ctrl-c') command.kill('SIGINT');
   else command.stdin.end();
 
   expect(await exited).toEqual([0, null]);
   expect(await errors).toBe('');
-  expect(shown).toContain('links removed');
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- the folder of this test
+  expect(readdirSync(folder)).toEqual([]);
 });

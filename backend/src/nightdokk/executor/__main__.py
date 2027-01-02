@@ -19,6 +19,7 @@ from nightdokk.adapters.host import LocalHost
 from nightdokk.adapters.podman import LocalPodmanNode, PodmanLimits
 from nightdokk.adapters.podman_stats import PodmanContainerLoad
 from nightdokk.executor.channel import BadMessageError, Call, Channel, Handler, ServerGoneError
+from nightdokk.executor.code_answers import CodeAnswers
 from nightdokk.executor.container_answers import ContainerAnswers
 from nightdokk.executor.file_answers import file_handlers
 from nightdokk.executor.folders import DataFolder, ProjectFolders
@@ -95,6 +96,7 @@ def _handlers(data: DataFolder, search: Gitleaks) -> tuple[Handler[Any, Any], ..
         *RemoteGitAnswers(Path(git), data, projects).handlers,
         *SecretAnswers(Path(git), search, data, projects).handlers,
         *GitHubAnswers(GitHubCli(LocalHost().run_until)).handlers,
+        *CodeAnswers(Path(git)).handlers,
         *file_handlers(data),
     )
 

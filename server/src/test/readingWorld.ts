@@ -20,7 +20,7 @@ import { temporaryFolder } from './storedSession.ts';
 
 const CAPACITY = 3;
 
-interface Options {
+export interface ReadingOptions {
   readonly world?: SessionWorld;
   readonly folder?: string;
   readonly savedLog?: (sessionId: string) => OpenLog;
@@ -46,9 +46,9 @@ export class ReadingWorld {
   output!: OutputReader;
   holds!: SessionHolds;
   readers!: LogReaders;
-  readonly #options: Options;
+  readonly #options: ReadingOptions;
 
-  constructor(options: Options = {}) {
+  constructor(options: ReadingOptions = {}) {
     this.#options = options;
     this.world = options.world ?? aWorld('running');
     this.folder = options.folder ?? temporaryFolder();

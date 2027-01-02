@@ -1,5 +1,5 @@
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import BinaryIO
 
@@ -18,6 +18,8 @@ from nightdokk.core.secret_search import SecretSearchPort
 from nightdokk.core.session_files import SavedAttachment, SessionFilesPort
 from nightdokk.executor.git_messages import BranchHead, Worktree, WorktreeState
 from nightdokk.executor.messages import ContainerState, LoadReading
+from nightdokk.features.installation.service import InstalledCode
+from nightdokk.features.updates.service import CodeRepository
 from repo_checks.executor_ports import Differs, NotSent, Sent, Table, find_problems, port_names
 
 _CONTAINER = Differs(renamed={"container_id": "container"})
@@ -28,6 +30,8 @@ _OWN_FOLDER = Differs(
     left_out={"worktrees_root": NotSent(Path | None, "project.set_folder told it to the executor")},
 )
 _NO_FOLDER = NotSent(Path, "The server names the check, not its folder")
+_CODE = Differs(added={"folder": "The adapter belongs to one checkout"})
+_COMPARED = Sent("code.compare_with_main", _CODE)
 _HEAD = Differs(renamed={"head_sha": "head"})
 
 TABLE = Table(
@@ -200,6 +204,27 @@ TABLE = Table(
                 ),
             ),
         },
+        CodeRepository: {
+            "running_code": Sent("code.read_version", _CODE),
+            "has_remote": Sent("code.has_remote", _CODE),
+            "fetch_main": Sent("code.fetch_main", _CODE),
+            "compare_with_main": _COMPARED,
+            "has_files": Sent(
+                "code.has_files",
+                Differs(
+                    left_out={
+                        "files": NotSent(
+                            Mapping[str, str | None], "They are sent as a list of names and ids"
+                        )
+                    },
+                    added={
+                        "folder": "The adapter belongs to one checkout",
+                        "files": "The same files as a list",
+                    },
+                ),
+            ),
+        },
+        InstalledCode: {"compare_with_main": _COMPARED},
         GitHubPort: {
             "read": Sent("github.read_pull_request"),
             "merge": Sent(
@@ -241,6 +266,7 @@ TABLE = Table(
     },
     without_a_port={
         "executor.echo": "Only tests ask for it",
+        "code.commit": "In Python it is the method commit of GitCodeRepository",
         "node.image_is_old": "In Python it is the function image_is_old in adapters/podman.py",
         "container.start": "ExecutionNodePort.start_container creates and starts in one call",
         "node.read_sign_in_mark": "app/sign_ins.py opens the file itself",
@@ -292,16 +318,11 @@ TABLE = Table(
             "ReadSessions",
             "RunningServer",
             "StartGatePort",
+            "UpdateCommand",
         ),
         "It only holds other ports": ("CheckHost", "CommentsHost", "CommentsRuntime"),
         "It is inside the executor": ("AgentFilesPort",),
-        "No message yet, it comes with the move of updates and the doctor": (
-            "CodeRepository",
-            "CommandResult",
-            "HostProbe",
-            "InstalledCode",
-            "UpdateCommand",
-        ),
+        "No message yet, it comes with the move of the doctor": ("CommandResult", "HostProbe"),
     },
 )
 

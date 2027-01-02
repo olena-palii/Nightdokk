@@ -8,6 +8,8 @@ import { sessionReadingRoutes } from '../api/sessionReading.ts';
 import { sessionRoutes } from '../api/sessions.ts';
 import { remoteAccessRoutes } from '../features/remote-access/feature.ts';
 import { EventPayloads } from '../api/sessionSchemas.ts';
+import { installationRoutes } from '../features/installation/feature.ts';
+import { updateRoutes } from '../features/updates/feature.ts';
 import { analyticsRoutes } from '../features/analytics/feature.ts';
 import { issueRoutes } from '../features/issues/feature.ts';
 import { requestAnswerRoutes } from '../features/request-answers/feature.ts';
@@ -27,6 +29,8 @@ const app = createApi({
     sessionReadingRoutes(nothing),
     sessionRoutes(nothing),
     remoteAccessRoutes(nothing),
+    updateRoutes(nothing),
+    installationRoutes(nothing),
     issueRoutes(nothing),
     analyticsRoutes(nothing),
     settingsRoutes(nothing),

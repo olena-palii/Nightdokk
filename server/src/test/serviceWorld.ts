@@ -1,8 +1,8 @@
 import { vi } from 'vitest';
 import { ReplyUploads } from '../app/replyUploads.ts';
 import { SessionRequests } from '../app/sessionRequests.ts';
-import { SessionService } from '../app/sessionService.ts';
-import type { ReplyFile } from '../app/sessions.ts';
+import { SessionService, type StartSignIns } from '../app/sessionService.ts';
+import type { ReplyFile, SignInQuestions } from '../app/sessions.ts';
 import type { ServerStartGate } from '../app/startGate.ts';
 import { WaitingActions } from '../app/waitingActions.ts';
 import { inNewContext } from '../core/lock.ts';
@@ -10,12 +10,12 @@ import { BranchMovedError, DiskFullError, NodeUnavailableError, NoSuchArtifactEr
 import type { AddedText, Executor, Executors, FoundSecret, Place, WorkspacePort } from '../core/executor.ts';
 import { create } from '../core/model.ts';
 import { WorktreeInfo } from '../core/project.ts';
-import type { ProviderPort } from '../core/providers.ts';
+import type { ConnectionsPort, ProviderPort } from '../core/providers.ts';
 import type { Session } from '../core/session.ts';
 import { SqliteArtifactRepository } from '../database/artifacts.ts';
 import { SqliteProjectRepository, SqliteSnapshotRepository } from '../database/catalog.ts';
 import { SqliteOrchestratorRepository } from '../database/orchestrators.ts';
-import { ReadingWorld } from './readingWorld.ts';
+import { type ReadingOptions, ReadingWorld } from './readingWorld.ts';
 import { ID } from './samples.ts';
 import { aWorld, SessionWorld, type Situation } from './sessionWorld.ts';
 import { aRun } from './storedRuns.ts';
@@ -47,13 +47,23 @@ export class PretendComputer {
   version: (offset: number) => string = () => 'first';
 }
 
+type WorldLimits = Pick<ReadingOptions, 'maxBytes' | 'maxEvents' | 'folder'>;
+
 export class ServiceWorld {
   readonly world: SessionWorld;
   readonly reading: ReadingWorld;
   readonly computer = new PretendComputer();
   readonly jobs: (() => Promise<void>)[] = [];
-  readonly signIns = { readMark: vi.fn(() => Promise.resolve()), noteStart: vi.fn() };
-  readonly connections = { checkNow: vi.fn(() => Promise.resolve(true)), holds: vi.fn(() => true) };
+  readonly signIns = {
+    readMark: vi.fn<StartSignIns['readMark']>(() => Promise.resolve()),
+    noteStart: vi.fn<StartSignIns['noteStart']>(),
+    mayStart: vi.fn<SignInQuestions['mayStart']>(() => true),
+    queueHold: vi.fn<SignInQuestions['queueHold']>(() => null),
+  };
+  readonly connections = {
+    checkNow: vi.fn<ConnectionsPort['checkNow']>(() => Promise.resolve(true)),
+    holds: vi.fn<ConnectionsPort['holds']>(() => true),
+  };
   readonly serverDisk = { checkFreeSpace: vi.fn(() => Promise.resolve()) };
   readonly records;
   isRecovered = true;
@@ -63,7 +73,7 @@ export class ServiceWorld {
   starts!: ServerStartGate;
   executors!: Executors;
 
-  constructor(world: SessionWorld, limits: { maxBytes?: number; folder?: string } = {}) {
+  constructor(world: SessionWorld, limits: WorldLimits = {}) {
     this.world = world;
     this.reading = new ReadingWorld({ world, ...limits });
     this.records = { ...world.records, artifacts: new SqliteArtifactRepository(world.database) };
@@ -216,7 +226,7 @@ export class ServiceWorld {
   }
 }
 
-export function aNewSession(limits: { maxBytes?: number; folder?: string } = {}, fields: Partial<Session> = {}): ServiceWorld {
+export function aNewSession(limits: WorldLimits = {}, fields: Partial<Session> = {}): ServiceWorld {
   const { database } = storedSession();
   const run = fields.orchestrator?.run_id;
   if (run !== undefined) new SqliteOrchestratorRepository(database).createRun(aRun(Number(run.slice(-12))));

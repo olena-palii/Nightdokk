@@ -63,7 +63,7 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A call to Podman that fails while Podman does not respond** fails with "Podman is not responding". Python tells the error of the command. A command that hangs fails with "Podman did not finish in time" in both. The kind of the error has to say whether the container can still be looked at.
 - **A container that is gone** is named in the error of `start` and `inspect`, as `No such container: <id>`. Python tells the error of the command.
 - **The ceiling of a container** (`ContainerPort.ceiling`) fails while the executor is gone. Python only reads its settings. The caller has to keep the last answer and use it then, because the page shows no peaks without a ceiling. Without an earlier answer the peaks are hidden until the executor is back.
-- **An answer about the limits is dropped** when its program ends with an error, or runs out of time, before the server has stopped it. Python no longer looks at the program after the answer. The server asks again at the next turn, in Python after 5 minutes while an agent works and after 30 minutes otherwise.
+- **An answer about the limits is dropped** when its program ends with an error, or runs out of time, before the server has stopped it. Python no longer looks at the program after the answer. The server asks again after 5 minutes while an agent works and after 30 minutes otherwise, as Python does after every question.
 - **The containers belong to the data folder**, because their instance id is made from its path. Python makes it from the path of the database, so neither server sees the containers of the other.
 - **Without Podman on `PATH`** the executor starts, and the node counts as not responding. Python refuses to start.
 - **The lines of a log come after an offset.** The executor keeps no position, so a new connection can go on.
@@ -99,6 +99,22 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A worktree whose path is not valid UTF-8** is left out of the list, because JSON cannot carry it.
 - **A `SavedLog` refuses a line until it is opened, and again after a failed write.** Python allows both, but no code does it. The model needs the log to be opened again.
 - **A running session whose provider is no longer configured** fails with "The session log cannot be read: No provider is configured as 'codex'". Python writes only the key, "The session log cannot be read: 'codex'". In the same way a reply to a session with such a provider is refused with 409 and "No provider is configured as 'codex'", where Python answers 500, and a pause that ends names the whole sentence as its problem.
+
+## Updates
+
+- **Without the executor** a check for updates fails as `check_failed`, and the endpoints of the installation answer 503 with "Podman is not responding". If the executor is lost while such a request is answered, the last update can be shown without its commits, and the next request asks for them again. If it is lost just after an update has begun, the answer is 503 too, but the update goes on. In Python, Git runs in the server itself.
+- **The running version is read once, when the executor has said `hello`.** If it cannot be read, it stays unknown until the next start, as in Python.
+- **The reason in "npm run update did not start", "The state of the update cannot be read" and "The running version of Nightdokk is unknown"** has the words of Node or of the executor, such as `spawn node ENOENT` or `the command ended with exit code 1`.
+- **An update counts as begun with the first characters that its command prints.** Python waits for the whole line, also longer than the 20 seconds.
+- **A state of the update that is not valid UTF-8** is read with "�" in place of the broken bytes. If it is no valid state then, the answer is 503. Python answers with a plain 500 for each of them.
+- **While `npm start` or an update writes its state**, reading the version of the page stops the whole server for up to a second. In Python only the request that asks waits. Node has one thread, and the state is written in a moment.
+- **A commit that has not 40 small hex digits** is refused by the messages of the executor. As the version before the last update, it makes the endpoints of the installation answer 500, and as the version of the page, it makes the check for updates fail. Python lets Git read it, so a short commit works there, and for an unknown one the last update is shown without its commits. A checkout with SHA-256 ids has no known version. `npm run update` saves only full ids, and this project uses SHA-1.
+- **`true` and `false` in the state of the update** have to be written so. Python also takes `1` or `"true"`.
+- **The path in `NIGHTDOKK_UPDATE_STATE`** may be relative or have `..` in it. Python does not start with a relative or empty one, and compares paths as they are written. `npm start` always gives a full path.
+- **A file whose name ends in a line break** counts as code or page also where the rules for `.md`, `.test.` and migrations would fit. Python ignores that line break. The same holds for a name that ends in `.test.` and letters outside a to z, which Python gives no kind.
+- **A symbolic link that leads to itself** in place of `index.html` or `node_modules` is an error. Python takes it as missing.
+- **A build of the pages is done when `npm` has ended and its error output is closed.** Python also waits for a child process that only holds the standard output.
+- **The socket of a shared prototype** may have a longer path than the 103 bytes that Python allows on macOS.
 
 ## HTTP
 
@@ -143,6 +159,12 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **`source_ref` of the first session of a run** without a chosen source is the path of the owner's folder, as in Python, because the project has it. If it starts from the copy of a project, or a later session takes over a workspace, it is the name of the branch, where Python writes the path of the folder. A chosen source stays what was chosen. No page shows it, and nothing reads it after the start.
 - **Each computer fetches its own copy of a project**, and has its own problem and its own time for the next try. Python has one of each for a project.
 - **A run whose computer does not answer waits in the queue with that reason**, and its project is asked for again after a minute. Python reads the address of the project itself, so this cannot happen there.
+
+## Connections to the AI providers
+
+- **The time the computer was awake** is counted by the server itself: twice a second it adds the time that passed, at most 750 ms at once. Python uses `time.monotonic`, which stands still while a Mac sleeps. The clock of Node goes on. If the server itself is blocked for more than about 1.25 seconds between two checks, in one piece or several, this can count as a sleep too. Then the minute for which a connection must hold starts again, and a session that was silent before it can wait for the connection instead of being stopped as silent.
+- **The check of a connection to an AI provider** ends after 10 seconds in all, with the search for the address. Python gives each address of the host 5 seconds to connect and then 5 seconds for the handshake, and does not limit the search. So a host whose first two addresses do not answer can count as reached in Python and not here.
+- **The check trusts only the certificates that Node brings**, and those in `NODE_EXTRA_CA_CERTS`. Python trusts those of OpenSSL on the computer, also through `SSL_CERT_FILE`.
 
 ## Overlapping work
 
