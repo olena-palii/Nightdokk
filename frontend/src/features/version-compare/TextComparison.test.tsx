@@ -27,7 +27,7 @@ it('does not say that two versions are the same when only something else than th
   const versions = [{ number: 1, text: 'Line 1', main: false }];
   render(<TextComparison versions={versions} initial={1} text="Line 1" shown={2} renderChanges={() => <p>A new picture</p>} />);
   expect(screen.getByText('A new picture')).toBeVisible();
-  expect(screen.queryByText('no difference')).not.toBeInTheDocument();
+  expect(screen.queryByText(/no difference/)).not.toBeInTheDocument();
 });
 
 it('says that two versions of a text are the same', () => {
