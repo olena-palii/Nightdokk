@@ -131,6 +131,29 @@ it('a refusal stays until the agent that rewrites the commits is saved, so its o
   expect([own.session.state, own.session.branch_fetch, own.running.length]).toEqual(['running', null, 1]);
 });
 
+it('a container of a start that was cut off does not fail the fetch while it refuses to stop', async () => {
+  const own = await aFetchedStep();
+  await workAgainUntilTheServerStops(own);
+  own.restart();
+  own.refuse('stop');
+  await own.watch.look(own.node);
+  for (let round = 0; round < 3; round += 1) expect(await fetchOnce(own)).toBeNull();
+  expect([own.session.branch_fetch, own.running.length]).toEqual([null, 1]);
+  own.answer();
+  expect(await fetchOnce(own)).toMatchObject({ kind: 'fetched' });
+  expect(own.running).toEqual([]);
+});
+
+it('a container that was never started does not fail the fetch while it cannot be removed', async () => {
+  const own = await aFetchedStep();
+  own.records.sessions.updateSession(changeSession(own.session, { branch_fetch: null }));
+  own.podman.add(own.session.id, { running: false, started: false });
+  own.refuse('discard');
+  for (let round = 0; round < 3; round += 1) expect(await fetchOnce(own)).toBeNull();
+  own.answer();
+  expect(await fetchOnce(own)).toMatchObject({ kind: 'fetched' });
+});
+
 it('commits of an agent whose start could not be saved are fetched without a restart', async () => {
   const own = await aFetchedStep();
   const refused = own.service.service.continueWork(own.session, 'again', () => {

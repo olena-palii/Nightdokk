@@ -7,7 +7,7 @@ import {
   SearchNotReadyError,
   SessionIsClosingError,
 } from '../core/errors.ts';
-import type { AddedText, Executor, Executors, WorkspaceBranch } from '../core/executor.ts';
+import type { ContainerInfo, AddedText, Executor, Executors, WorkspaceBranch } from '../core/executor.ts';
 import { distinctFindings, type Finding, findingsInText, type ForbiddenPhrases, type listPath, render } from '../core/forbidden.ts';
 import { Locks } from '../core/lock.ts';
 import type { Log } from '../core/log.ts';
@@ -173,8 +173,8 @@ export class BranchFetches {
     return create(BranchFetchDone, { kind: changed ? 'fetched' : 'up_to_date', at: clock.now(), head });
   }
 
-  async #stopSoNoCommitFollows(session: Session, { node }: Executor): Promise<void> {
-    const { id } = session;
+  async #stopSoNoCommitFollows(session: Session, { node, containers }: Executor): Promise<void> {
+    const { id, container_id } = session;
     const requireNode = async (): Promise<void> => {
       if (!(await node.isAvailable())) throw new NodeUnavailableError();
     };
@@ -184,7 +184,10 @@ export class BranchFetches {
     } catch (error) {
       if (!(error instanceof ExpectedError) || error instanceof SessionIsClosingError || error instanceof WorksAgainError) throw error;
       await requireNode();
-      if (this.#stopFailed.has(id)) throw new ContainerNotStoppedError(error);
+      const isLeftover = (found: ContainerInfo): boolean =>
+        found.session === id && found.id !== container_id && (found.running || !found.started);
+      const waitsForCleanup = (await containers.list()).some(isLeftover);
+      if (this.#stopFailed.has(id) && !waitsForCleanup) throw new ContainerNotStoppedError(error);
       this.#stopFailed.add(id);
       throw new StopAgainError(error.message, { cause: error });
     }

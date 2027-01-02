@@ -13,6 +13,7 @@ class Protection(StrEnum):
     COUNTS_TOGETHER = "the return is saved together with the session that works again"
     WAITS_FOR_OTHERS = "a round starts only when no container of its session works"
     STOPS_OTHERS_FIRST = "a branch is fetched only after every container of its session stopped"
+    WAITS_FOR_THE_LEFTOVER = "a fetch waits for a leftover container that does not stop"
     WAITS_AFTER_A_FAILED_SAVE = "the run does not fail while its new container still works"
     TRIES_AGAIN = "a container that did not stop is stopped later"
     FORGETS_THE_RESULT = "the old result is removed when the session works again"
@@ -166,6 +167,8 @@ class Model:
         if _waits_for_a_fetch(s) and may_fetch:
             fetched = self._fetched(s)._replace(is_fetched=True)
             yield Step("the tick fetches the branch itself", fetched)
+            if s.strays and not self.has(Protection.WAITS_FOR_THE_LEFTOVER):
+                yield Step("the leftover does not stop, so the run fails", s._replace(run="failed"))
             if s.has_new_commits:
                 yield Step("the tick fetches the branch, which is refused", self._refused(s))
         if s.is_fetched and s.session == "completed" and s.verdict == "none":
