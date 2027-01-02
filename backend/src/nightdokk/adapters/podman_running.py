@@ -31,7 +31,7 @@ class RunningContainers:
                 wait((question,), _LOOK_SECONDS)
             if not question.done():
                 break
-            if question.exception() is None or monotonic() >= gives_up_at:
+            if question.exception() is None or (monotonic() >= gives_up_at and not has_ended()):
                 return container_id in question.result()
         return False
 

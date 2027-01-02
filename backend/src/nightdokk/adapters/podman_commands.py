@@ -1,10 +1,12 @@
 import logging
+import os
 import subprocess
 import threading
-from collections.abc import Callable, Generator, Iterator
+from collections.abc import Buffer, Callable, Generator, Iterator
 from contextlib import suppress
 from dataclasses import dataclass
 from functools import partial
+from io import BufferedIOBase, BufferedReader, RawIOBase, TextIOWrapper
 from math import inf
 from pathlib import Path
 from time import monotonic
@@ -99,12 +101,16 @@ def never_stopped(_stop: Callable[[], None]) -> None:
     pass
 
 
-def _type(lines: tuple[str, ...], into: IO[str]) -> None:
+def _type(lines: tuple[str, ...], into: IO[bytes]) -> None:
     try:
-        into.write("".join(f"{line}\n" for line in lines))
+        into.write("".join(f"{line}\n" for line in lines).encode())
         into.flush()
     except BrokenPipeError:
         _logger.debug("The program ended before it read its input")
+
+
+def _nothing() -> None:
+    pass
 
 
 class Talk(NamedTuple):
@@ -118,9 +124,12 @@ _SILENT = Talk()
 
 
 class _Patience:
-    def __init__(self, seconds: float | None, give_up: Callable[[], None]) -> None:
+    def __init__(self, seconds: float | None, give_up: Callable[[], None], errors: Errors) -> None:
         self._seconds = inf if seconds is None else seconds
         self._give_up = give_up
+        self._errors = errors
+        self._errors_seen = self._errors_written()
+        self._lock = threading.Lock()
         self._is_over = False
         self._timer: threading.Timer | None = None
         self.renew()
@@ -128,22 +137,46 @@ class _Patience:
     def renew(self) -> None:
         self._until = monotonic() + self._seconds
 
+    def _errors_written(self) -> int:
+        return 0 if isinstance(self._errors, int) else os.fstat(self._errors.fileno()).st_size
+
     def start(self) -> None:
-        left = self._until - monotonic()
-        if left <= 0:
-            self._give_up()
-        elif left < inf and not self._is_over:
-            self._timer = threading.Timer(left, self.start)
-            self._timer.daemon = True
-            self._timer.start()
+        with self._lock:
+            if self._is_over:
+                return
+            if (written := self._errors_written()) != self._errors_seen:
+                self._errors_seen = written
+                self.renew()
+            left = self._until - monotonic()
+            if left <= 0:
+                self._give_up()
+            elif left < inf:
+                self._timer = threading.Timer(left, self.start)
+                self._timer.daemon = True
+                self._timer.start()
 
     def cancel(self) -> None:
-        self._is_over = True
-        if self._timer is not None:
-            self._timer.cancel()
+        with self._lock:
+            self._is_over = True
+            if self._timer is not None:
+                self._timer.cancel()
 
 
-def _end(process: subprocess.Popen[str], is_killed: bool) -> None:
+class _Watched(RawIOBase):
+    def __init__(self, pipe: BufferedIOBase, on_read: Callable[[], None]) -> None:
+        self._pipe = pipe
+        self._on_read = on_read
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, buffer: Buffer, /) -> int:
+        count = self._pipe.readinto1(buffer)
+        self._on_read()
+        return count
+
+
+def _end(process: subprocess.Popen[bytes], is_killed: bool) -> None:
     if is_killed and process.stdin is not None:
         with suppress(BrokenPipeError):
             process.stdin.close()
@@ -168,11 +201,8 @@ def follow_within(
         stdin=subprocess.PIPE if talk.typed else None,
         stdout=subprocess.PIPE,
         stderr=errors,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
     ) as process:
-        if process.stdout is None:
+        if not isinstance(process.stdout, BufferedIOBase):
             raise RuntimeError("podman logs started without a pipe")
 
         def give_up() -> None:
@@ -183,16 +213,19 @@ def follow_within(
             stopped.set()
             process.kill()
 
-        patience = _Patience(seconds, give_up)
+        patience = _Patience(seconds, give_up, errors)
+        on_read = patience.renew if talk.is_renewed_by_output else _nothing
+        output = TextIOWrapper(
+            BufferedReader(_Watched(process.stdout, on_read)),
+            encoding="utf-8",
+            errors="replace",
+        )
         try:
             talk.on_stop(stop)
             patience.start()
             if process.stdin is not None and not stopped.is_set():
                 _type(talk.typed, process.stdin)
-            for piece in iter(partial(process.stdout.readline, talk.longest), ""):
-                if talk.is_renewed_by_output:
-                    patience.renew()
-                yield piece
+            yield from iter(partial(output.readline, talk.longest), "")
             status = process.wait()
             if expired.is_set():
                 raise NodeTimeoutError

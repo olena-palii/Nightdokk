@@ -97,6 +97,8 @@ exclude = ["*/nightdokk/executor/*messages.py", "*/nightdokk/executor/fields.py"
 min_confidence = 60
 ignore_decorators = ["@router.*", "@field_validator", "@model_validator"]
 ignore_names = [
+    "readable",
+    "readinto",
     "model_config",
     "row_factory",
     "timeout_graceful_shutdown",

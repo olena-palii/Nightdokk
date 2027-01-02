@@ -14,6 +14,7 @@ from nightdokk.adapters.podman_commands import Errors, PodmanCommands, follow_wi
 from nightdokk.adapters.podman_live import LiveCommands, read_while_running
 from nightdokk.adapters.podman_logs import PodmanLogs
 from nightdokk.adapters.podman_running import RunningContainers
+from nightdokk.core.ports import NodeTimeoutError
 
 _LINES = st.lists(st.sampled_from(["", "a", "ab", "ї"]), max_size=6)
 
@@ -130,25 +131,37 @@ def test_readings_go_on_after_a_question_could_not_start(monkeypatch: pytest.Mon
     assert not running.includes("one", _never)
 
 
-def test_a_long_log_without_error_output_is_not_given_up(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "prints",
+    [
+        "echo 1; sleep 0.4; echo 1; sleep 0.4; echo 1; sleep 0.4; echo 1",
+        "echo 1 >&2; sleep 0.4; echo 1 >&2; sleep 0.4; echo 1 >&2; sleep 0.4; echo 1 >&2",
+        "printf 1; sleep 0.4; printf 1; sleep 0.4; printf 1; sleep 0.4; echo 1",
+    ],
+)
+def test_a_log_is_not_given_up_while_podman_writes(prints: str, tmp_path: Path) -> None:
     podman = tmp_path / "podman"
-    podman.write_text(
-        """#!/bin/sh
-case $1 in
-  container) echo apart ;;
-  logs) for i in 1 2 3 4 5 6; do echo $i; sleep 0.5; done; echo problem >&2 ;;
-esac
-"""
-    )
+    podman.write_text(f"#!/bin/sh\ncase $1 in container) echo apart ;; logs) {prints} ;; esac\n")
     podman.chmod(0o755)
 
     def follow_briefly(
         arguments: tuple[str, ...], _seconds: float | None, errors: Errors = STDOUT
     ) -> Iterator[str]:
-        return follow_within(arguments, 2, errors)
+        return follow_within(arguments, 0.8, errors)
 
     commands = PodmanCommands(follow=follow_briefly, read=follow_briefly)
     logs = PodmanLogs(str(podman), commands, lambda _: iter(()))
-    whole = ["1\n", "2\n", "3\n", "4\n", "5\n", "6\n", "problem\n"]
-    assert list(logs.stream("one")) == whole
-    assert list(logs.read_ended("one", 1000)) == whole
+    for lines in (logs.stream("one"), logs.read_ended("one", 1000)):
+        assert "".join(lines).replace("\n", "") == "1111"
+
+
+def test_a_log_is_given_up_once_podman_writes_nothing_more(tmp_path: Path) -> None:
+    command = ("/bin/sh", "-c", "echo 1 >&2; exec sleep 20")
+    with (tmp_path / "errors").open("w+b") as errors, pytest.raises(NodeTimeoutError):
+        list(follow_within(command, 0.3, errors))
+
+
+def test_a_question_that_fails_at_the_very_end_is_no_error(tmp_path: Path) -> None:
+    looks = iter((False, False))
+    running = RunningContainers(str(tmp_path / "missing"), patience=0)
+    assert not running.includes("one", lambda: next(looks, True))
