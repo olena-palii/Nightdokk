@@ -6,9 +6,8 @@ import type { useChatDraft } from '@/store/chatDrafts';
 
 export interface ComposerMode {
   answering: boolean;
-  pending: boolean;
   running: boolean;
-  finished: boolean;
+  live: boolean;
   ready: boolean;
 }
 
@@ -22,9 +21,9 @@ interface ComposerProps {
   onSend: (interrupt: boolean) => string | null;
 }
 
-function placeholderText({ running, finished }: ComposerMode): string {
+function placeholderText({ running, live }: ComposerMode): string {
   if (running) return 'Send a correction or ask a question…';
-  return finished ? 'Write your next message…' : 'Queue instructions for when the agent runs…';
+  return live ? 'Write your next message…' : 'Queue instructions for when the agent runs…';
 }
 
 function boxText(runId: string, author: string, mode: ComposerMode) {
@@ -32,41 +31,26 @@ function boxText(runId: string, author: string, mode: ComposerMode) {
   return { label: `Message ${author}`, placeholder: placeholderText(mode) };
 }
 
-function ComposerButtons({
-  mode,
-  correction,
-  onToggleCorrection,
-  onSend,
-}: {
-  mode: ComposerMode;
-  correction: boolean;
-  onToggleCorrection: (correction: boolean) => void;
-  onSend: (interrupt: boolean) => void;
-}) {
-  const { answering, pending, running, finished, ready } = mode;
+function ComposerButtons({ mode, onSend }: { mode: ComposerMode; onSend: (interrupt: boolean) => void }) {
+  const { answering, running, live, ready } = mode;
   return (
     <>
-      {pending && (
-        <Button size="sm" variant="ghost" onClick={() => onToggleCorrection(!correction)}>
-          {answering ? 'Queue a correction' : 'Back to answer'}
-        </Button>
-      )}
       {running && (
         <Button size="sm" disabled={!ready} onClick={() => onSend(true)}>
-          Interrupt and send
+          Interrupt
         </Button>
       )}
       <Button size="sm" variant="primary" disabled={!ready} onClick={() => onSend(false)}>
         <Send size={14} />
-        {answering ? 'Reply' : running || finished ? 'Send' : 'Queue'}
+        {answering ? 'Reply' : live ? 'Send' : 'Queue'}
       </Button>
     </>
   );
 }
 
 export function ChatComposer({ runId, author, input, promptId, chat, mode, onSend }: ComposerProps) {
-  const { draft, files, answer, correction, update } = chat;
-  const { answering, pending } = mode;
+  const { draft, files, answer, update } = chat;
+  const { answering } = mode;
   const [problem, setProblem] = useState<string | null>(null);
   const send = (interrupt: boolean) => setProblem(onSend(interrupt));
   return (
@@ -78,22 +62,10 @@ export function ChatComposer({ runId, author, input, promptId, chat, mode, onSen
         value={answering ? answer : draft}
         onChange={(value) => update(answering ? { answer: value } : { draft: value })}
         onSubmit={() => send(false)}
-        attachments={
-          answering
-            ? undefined
-            : {
-                files,
-                onChange: (next) => update({ files: next }),
-                onAdded: () => {
-                  if (pending) update({ correction: true });
-                },
-              }
-        }
+        attachments={{ files, onChange: (next) => update({ files: next }) }}
         problem={problem}
         note="Simulated chat"
-        actions={
-          <ComposerButtons mode={mode} correction={correction} onSend={send} onToggleCorrection={(next) => update({ correction: next })} />
-        }
+        actions={<ComposerButtons mode={mode} onSend={send} />}
       />
     </div>
   );

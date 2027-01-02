@@ -43,6 +43,7 @@ function waitingForYou(run: Run): Run {
   return {
     ...run,
     now: `PR #${String(pr.number)} waits for your approval`,
+    managerChecking: true,
     pr: { ...pr, state: 'open', review: 'awaiting_you' },
   };
 }
