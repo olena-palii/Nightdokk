@@ -58,6 +58,8 @@ it.each([
   ['a feature', 'export const end = (id: string) => containers.releaseNetwork(id);\n', 'src/features/analytics/service.ts', SYNTAX],
   ['app', "export const disk = (): Promise<unknown> => import('node:fs');\n", SESSIONS, SYNTAX],
   ['app', 'export const end = (id: string) => portOf().discard(id);\n', SESSIONS, SYNTAX],
+  ['app', 'export const end = (id: string) => containers.stop(id);\n', SESSIONS, SYNTAX],
+  ['app', 'export const end = (id: string) => sessionContainers.closeNetwork(id);\n', SESSIONS, SYNTAX],
   ['app', 'export const end = (id: string) => sessionContainers.stopAll(id);\n', SESSIONS, SYNTAX],
   ['the cleanup', 'export const end = (id: string) => containers.stopAll(id);\n', 'src/app/containerCleanup.ts', SYNTAX],
   ['app', 'const port = executor.containers;\nexport const end = (id: string) => port.stop(id);\n', SESSIONS, SYNTAX],
