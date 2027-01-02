@@ -46,6 +46,12 @@ export function BotManagersPage() {
       at: 'now',
     },
     {
+      id: 'm-woken',
+      sender: 'system' as const,
+      text: 'Woken at 09:14 · 2 things happened',
+      events: [{ text: 'run-126 waits for approval', href: '#/run/run-126' }, { text: 'Every morning at 9:00: read what is done' }],
+    },
+    {
       id: 'm2',
       sender: 'user' as const,
       text: 'Summarize what is waiting for review.',

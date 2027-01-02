@@ -84,6 +84,32 @@ class WorkInTurn {
   }
 }
 
+interface JobOfRound {
+  isBusy: boolean;
+  readonly work: () => void | Promise<void>;
+}
+
+class JobsInTurn {
+  readonly #jobs: readonly JobOfRound[];
+  #waiting: JobOfRound[] = [];
+
+  constructor(jobs: readonly JobOfRound['work'][]) {
+    this.#jobs = jobs.map((work) => ({ isBusy: false, work }));
+  }
+
+  readonly startRound = (): void => {
+    this.#waiting = this.#jobs.filter(({ isBusy }) => !isBusy);
+  };
+
+  beginNext(): boolean {
+    const next = this.#waiting.shift();
+    if (next === undefined) return false;
+    next.isBusy = true;
+    void Promise.resolve(next.work()).finally(() => (next.isBusy = false));
+    return true;
+  }
+}
+
 class Copies {
   #underWay = 0;
 
@@ -113,6 +139,9 @@ function partsOf({ folder, home, clock, connection, providers }: PretendParts, e
     backups: path.join(folder, 'backups'),
     data: folder,
     home,
+    code: folder,
+    stopping: new AbortController().signal,
+    network: { homeAddress: () => Promise.reject(new Error('A story has no home network')) },
     flags: flagsFromEnv({}),
     image: 'story-image',
     startId: '',
@@ -133,43 +162,38 @@ function partsOf({ folder, home, clock, connection, providers }: PretendParts, e
 export const serverPartsOf = (given: PretendParts) =>
   partsOf(given, new MortalExecutor(given.executor.of()), new PretendPauses(given.clock));
 
-export async function startNewServer(given: PretendParts) {
+export async function startNewServer(given: PretendParts, environment: Readonly<Record<string, string>> = {}) {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   onTestFinished(() => void vi.useRealTimers());
   const pauses = new PretendPauses(given.clock);
   const executors = new MortalExecutor(given.executor.of());
-  const parts = partsOf(given, executors, pauses);
+  const ownList = { NIGHTDOKK_FORBIDDEN_PHRASES: path.join(given.folder, 'no-phrases.txt') };
+  const parts = { ...partsOf(given, executors, pauses), environment: { ...ownList, ...environment } };
+  parts.open.database.runScript('PRAGMA synchronous = OFF');
   const work = new WorkInTurn(parts.log);
   const copies = new Copies(parts.open.database);
-  const { api, loop, homeProject, beside } = joinServer({ ...parts, spawn: work.spawn });
+  const { api, loop, homeProject, beside, github } = joinServer({ ...parts, spawn: work.spawn });
   const going = new AbortController().signal;
   const afterFirstLook = new AbortController();
-  let isBusy = false;
-  const playRound = async (): Promise<void> => {
-    await loop.runDue(going);
-    await beside.resourceUsage.sample();
-    beside.keepAwake.tick();
-    beside.keepChecking.tick();
-    await beside.limitReader.tick(going);
-  };
+  const round = new JobsInTurn([
+    () => loop.runDue(going),
+    ...github.map((job) => () => job.tick(going)),
+    () => beside.resourceUsage.sample(),
+    () => beside.keepAwake.tick(),
+    () => beside.keepChecking.tick(),
+    () => beside.limitReader.tick(going),
+  ]);
   const becomeQuiet = async (): Promise<void> => {
     pauses.letGo();
     const settle = async (): Promise<void> => {
       do await untilNothingHappens(copies);
-      while (work.beginNext());
+      while (round.beginNext() || work.beginNext());
     };
     await settle();
     vi.advanceTimersByTime(LOOK_OF_A_STREAM_MS);
     await settle();
   };
   void homeProject.run(going);
-  const startRound = (): void => {
-    if (isBusy) return;
-    isBusy = true;
-    void playRound().finally(() => {
-      isBusy = false;
-    });
-  };
   void loop.run(afterFirstLook.signal);
   await loop.firstLook;
   afterFirstLook.abort();
@@ -181,7 +205,7 @@ export async function startNewServer(given: PretendParts) {
       const sent = body === undefined || body === null ? null : isForm ? body : JSON.stringify(body);
       return await api.fetch(new Request(`http://127.0.0.1${address}`, { method, headers, body: sent }));
     },
-    startRound,
+    startRound: round.startRound,
     becomeQuiet,
     kill: () => {
       executors.die();

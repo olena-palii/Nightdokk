@@ -1,6 +1,6 @@
 import { AgentIcon } from './AgentIcon';
 import type { ReactNode } from 'react';
-import { cx } from './cx';
+import { cx, focusRing } from './cx';
 import { Markdown } from './Markdown';
 import { Panel } from './Panel';
 
@@ -20,6 +20,27 @@ export function Attachment({ file }: { file: File }) {
       {file.type.startsWith('image/') && <img alt={file.name} className="my-1 max-h-32 rounded-control" />}
       {file.name}
     </a>
+  );
+}
+
+export function SystemMessage({ children, events }: { children: ReactNode; events: readonly { text: string; href?: string }[] }) {
+  return (
+    <div className="bg-surface-subtle rounded-panel px-3 py-2 [overflow-wrap:anywhere]">
+      <p className="text-style-caption">{children}</p>
+      <ul className="list-disc pl-5 text-style-body">
+        {events.map(({ text, href }) => (
+          <li key={text}>
+            {href ? (
+              <a href={href} className={cx('underline underline-offset-3', focusRing)}>
+                {text}
+              </a>
+            ) : (
+              text
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

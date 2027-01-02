@@ -1,6 +1,6 @@
 import { splitReferences } from '@/domain/references';
 import type { PrototypeRoute } from '@/domain/route';
-import { agents, skills } from '@/features/definition-link/definitions';
+import { agents, skills } from '@/features/definition-texts/definitions';
 import { useBoardsStore } from '@/store/boards';
 import { useDesignsStore } from '@/store/designs';
 import { useRunsStore } from '@/store/runs';

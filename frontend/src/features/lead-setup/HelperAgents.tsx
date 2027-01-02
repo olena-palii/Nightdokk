@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { HelperAgent, LeadProfile } from '@/domain/leadSetup';
 import { runModels } from '@/domain/types';
 import { newId } from '@/domain/newId';
-import type { agents } from '@/features/definition-link/definitions';
+import type { agents } from '@/features/definition-texts/definitions';
 import { Block } from '@/features/manager-profiles/ProfileBlock';
 import type { LeadProfileChange } from '@/store/leadSetup';
 import { Button, Panel, Select } from '@/ui';

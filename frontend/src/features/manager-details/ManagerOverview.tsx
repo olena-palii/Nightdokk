@@ -8,6 +8,7 @@ import { useShownProofs } from '@/features/proof-card/useShownProofs';
 import { CriterionMark, type CriterionState } from '@/features/proof-card/CriterionMark';
 import { RecordText } from '@/features/record-text/RecordText';
 import { Part } from '@/features/page-part/Part';
+import { WakesUpFor } from '@/features/wakes-up-for/WakesUpFor';
 
 function criterionState(criterion: DoneCriterion, proofs: readonly ShownProof[]): CriterionState {
   if (criterionDone(criterion, proofs)) return 'done';
@@ -55,6 +56,7 @@ export function ManagerOverview({ manager }: { manager: Manager }) {
       <Part title="Goal">
         <p className="text-style-body">{manager.goal}</p>
       </Part>
+      <WakesUpFor manager={manager} />
       {manager.criteria.length > 0 ? (
         <Part title="Done when">
           <ul className="space-y-1.5">
