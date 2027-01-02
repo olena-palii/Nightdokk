@@ -125,7 +125,7 @@ export class ConnectionWatch implements ConnectionsPort {
 }
 
 interface KeepCheckingParts {
-  readonly sessions: Pick<SessionRepositoryPort, 'listSessions' | 'listResumableSessions'>;
+  readonly sessions: Pick<SessionRepositoryPort, 'listRunningSessions' | 'listResumableSessions'>;
   readonly connections: Pick<ConnectionsPort, 'check'>;
   readonly log: Log;
 }
@@ -139,7 +139,7 @@ export class KeepChecking implements BackgroundJob {
 
   tick(): void {
     const { sessions, connections } = this.#parts;
-    const open = [...sessions.listSessions({ state: 'running' }), ...sessions.listResumableSessions()];
+    const open = [...sessions.listRunningSessions(), ...sessions.listResumableSessions()];
     connections.check(new Set(open.map(({ provider }) => provider)));
   }
 
