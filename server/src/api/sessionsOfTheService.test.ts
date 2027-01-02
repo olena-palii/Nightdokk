@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { NodeTimeoutError } from '../core/errors.ts';
-import { idOf } from '../test/samples.ts';
+import { ID, idOf } from '../test/samples.ts';
 import { aNewSession, type ServiceWorld } from '../test/serviceWorld.ts';
 import { createApi } from './app.ts';
 import { sessionReadingRoutes } from './sessionReading.ts';
@@ -27,7 +27,7 @@ function apiOf(world: ServiceWorld) {
       sessionReadingRoutes({ ...records, usage: { sessionUsage }, files: requests, log }),
     ],
   });
-  const address = `/api/sessions/${world.session.id}`;
+  const address = `/api/sessions/${world.world.session.id}`;
   const answerOf = async (response: Response): Promise<Answer> => ({ status: response.status, body: await response.json() });
   const get = async (path: string): Promise<Answer> => answerOf(await app.request(`${address}${path}`));
   const reply = async (question: number, text: string, ...files: File[]): Promise<Answer> => {
@@ -41,7 +41,12 @@ function apiOf(world: ServiceWorld) {
     const headers = { 'content-type': 'application/json' };
     return answerOf(await app.request(`${address}/stop/acknowledge`, { method: 'POST', headers, body: JSON.stringify({ number }) }));
   };
-  return { app, address, get, reply, acknowledge };
+  const create = async (fields: object): Promise<Answer> => {
+    const headers = { 'content-type': 'application/json' };
+    const body = JSON.stringify({ project_id: ID, title: 'Session', provider: 'codex', agent: 'coder', prompt: 'Run tests', ...fields });
+    return answerOf(await app.request('/api/sessions', { method: 'POST', headers, body }));
+  };
+  return { app, address, get, reply, acknowledge, create };
 }
 
 async function thatAsks(): Promise<ServiceWorld> {
@@ -140,4 +145,28 @@ it('a stop is acknowledged once, after the recovery', async () => {
   world.isRecovered = true;
   expect((await acknowledge(2)).status).toBe(409);
   expect(await acknowledge(1)).toMatchObject({ status: 200, body: { stop: { number: 1, kind: 'sign_in', acknowledged: true } } });
+});
+
+const REFUSED: [string, object, string][] = [
+  ['another node', { node_id: idOf(99) }, 'node_id must match the configured local execution node'],
+  ['an unknown source', { source_ref: '/projects' }, "Expected one discovered worktree for source ref '/projects'"],
+  ['a worktree that cannot be read', { source_ref: 'feature' }, 'Cannot read the worktree folder /projects/feature'],
+];
+
+it.each(REFUSED)('a request for a session that names %s is refused, and the next one starts', async (_, fields, detail) => {
+  const world = aNewSession();
+  const { sessions } = world.records;
+  const before = sessions.listSessions().length;
+  const { create } = apiOf(world);
+  world.computer.unreadable.add('/projects/feature');
+  expect(await create(fields)).toEqual({ status: 422, body: { detail } });
+  expect(sessions.listSessions()).toHaveLength(before);
+  expect(await create({ node_id: ID, source_ref: 'main' })).toMatchObject({ status: 201, body: { node_id: ID, source_ref: 'main' } });
+  expect(world.commands).toEqual([['provider', 'Run tests']]);
+});
+
+it.each(['feature', '/projects/feature'])('a session starts from the worktree that the request names: %s', async (source_ref) => {
+  const world = aNewSession();
+  expect(await apiOf(world).create({ source_ref })).toMatchObject({ status: 201, body: { source_ref } });
+  expect(world.computer.clones).toMatchObject([{ worktree: '/projects/feature' }]);
 });
