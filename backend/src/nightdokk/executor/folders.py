@@ -1,13 +1,24 @@
 import fcntl
 import shutil
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from typing import IO
 from uuid import UUID
 
 from nightdokk.executor.errors import NotReadyError
 from nightdokk.executor.git_messages import Place, ProjectFolder, ProjectPlace
+
+_TRY_AGAIN_SECONDS = 0.1
+
+
+def _is_locked(lock: IO[str]) -> bool:
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return False
+    return True
 
 
 @dataclass(frozen=True)
@@ -27,10 +38,11 @@ class DataFolder:
         return self.root / "uploads"
 
     @contextmanager
-    def held(self) -> Generator[None]:
+    def held(self, keep_waiting: Callable[[float], None]) -> Generator[None]:
         self.root.mkdir(parents=True, exist_ok=True)
         with (self.root / "executor.lock").open("w") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
+            while not _is_locked(lock):
+                keep_waiting(_TRY_AGAIN_SECONDS)
             if self.uploads.exists():
                 shutil.rmtree(self.uploads)
             for folder in (self.sessions, self.artifacts, self.uploads):

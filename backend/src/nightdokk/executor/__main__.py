@@ -1,8 +1,11 @@
 import argparse
 import os
+import select
 import shutil
 import signal
 import sys
+from functools import partial
+from io import BufferedReader
 from pathlib import Path
 from types import FrameType
 from typing import Any
@@ -38,6 +41,14 @@ def _take_over_streams() -> tuple[int, int]:
     return requests, answers
 
 
+def _wait_for_server(lines: BufferedReader, seconds: float) -> None:
+    if not select.select([lines], [], [], seconds)[0]:
+        return
+    if lines.peek(1):
+        raise BadMessageError("A message came before the greeting")
+    raise ServerGoneError
+
+
 def _handlers(data: DataFolder) -> tuple[Handler[Any, Any], ...]:
     git = shutil.which("git")
     if git is None:
@@ -64,15 +75,17 @@ def main() -> None:
     lead_own_group()
     work = RunningWork()
     channel = Channel(answers, handlers, work.begin)
-    with data.held(), open(requests, "rb") as lines:
+    with open(requests, "rb") as lines:
         try:
-            channel.serve(node, lines)
+            with data.held(partial(_wait_for_server, lines)):
+                try:
+                    channel.serve(node, lines)
+                finally:
+                    work.end(arguments.finish_seconds)
         except ServerGoneError:
             return
         except BadMessageError as exc:
             sys.exit(f"The executor stops: {exc}")
-        finally:
-            work.end(arguments.finish_seconds)
 
 
 if __name__ == "__main__":
