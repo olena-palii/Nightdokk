@@ -2,6 +2,7 @@ import logging
 import subprocess
 import threading
 from collections.abc import Callable, Generator, Iterator
+from contextlib import suppress
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -93,6 +94,8 @@ def _type(lines: tuple[str, ...], into: IO[str]) -> None:
         into.write("".join(f"{line}\n" for line in lines))
         into.flush()
     except BrokenPipeError:
+        with suppress(BrokenPipeError):
+            into.close()
         _logger.debug("The program ended before it read its input")
 
 
@@ -145,7 +148,7 @@ def follow_within(
             talk.on_stop(stop)
             if timer is not None:
                 timer.start()
-            if process.stdin is not None:
+            if process.stdin is not None and not stopped.is_set():
                 _type(talk.typed, process.stdin)
             yield from iter(partial(process.stdout.readline, longest), "")
             status = process.wait()

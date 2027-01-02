@@ -152,6 +152,17 @@ it('removes the network of a question about the limits before it says that the q
   expect(removals(podman.calls())).toHaveLength(2);
 });
 
+it('ends quietly when a question with input is cancelled before its program starts', async () => {
+  const { podman, node } = await nodeWithPodman();
+  podman.keepSilent();
+  const stop = new AbortController();
+  const lines = node.askLimits({ ...QUESTION, input_lines: ['limits?'] }, stop.signal)[Symbol.asyncIterator]();
+  const first = lines.next();
+  stop.abort();
+  await expect(first).resolves.toMatchObject({ done: true });
+  expect(removals(podman.calls())).toHaveLength(1);
+});
+
 it('tells that the network of a question stays, also when the answer was found already', async () => {
   const { podman, node } = await nodeWithPodman();
   podman.refuseRemovals();

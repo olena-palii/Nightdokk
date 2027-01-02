@@ -4,7 +4,7 @@ import json
 import re
 import shlex
 import tracemalloc
-from collections.abc import Generator, Iterator
+from collections.abc import Callable, Generator, Iterator
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -179,6 +179,18 @@ def test_a_conversation_keeps_the_input_open_until_it_is_closed() -> None:
     lines.close()
 
     assert monotonic() - started < 10
+
+
+@pytest.mark.parametrize("killed_before", ["the typing", "the program reads"])
+def test_a_conversation_that_is_stopped_early_ends_without_an_error(killed_before: str) -> None:
+    def stop_at_once(stop: Callable[[], None]) -> None:
+        if killed_before == "the typing":
+            stop()
+
+    script = "exec sleep 20" if killed_before == "the typing" else "exec 0<&-; echo closed"
+    typed = ("limits?" * 100_000,)
+    lines = PodmanCommands().converse(("/bin/sh", "-c", script), typed, 15, stop_at_once)
+    assert list(lines) == ([] if killed_before == "the typing" else ["closed\n"])
 
 
 def test_a_conversation_ends_at_its_time_limit() -> None:
