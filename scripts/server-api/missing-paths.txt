@@ -1,13 +1,5 @@
-GET /api/analytics/tags
-GET /api/runs/{run_id}/issues
 GET /api/runs/{run_id}/resources
-GET /api/settings/backup
-GET /api/settings/theme
 GET /api/updates
 GET /api/updates/installation
-POST /api/runs/{run_id}/issues
 POST /api/updates/check
 POST /api/updates/installation
-PUT /api/issues/{issue_id}/decision
-PUT /api/settings/backup
-PUT /api/settings/theme

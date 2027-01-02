@@ -1,0 +1,74 @@
+backend/src/nightdokk/features/issues/api.py | 76dbb27498a8 | moved to server/src/features/issues/feature.ts
+  build_issues_router | replaced by issueRoutes in server/src/features/issues/feature.ts
+backend/src/nightdokk/features/issues/feature.py | 27cfdf3301b9 | moved to server/src/features/issues/feature.ts
+  install | replaced by issueRoutes in server/src/features/issues/feature.ts
+backend/src/nightdokk/features/issues/models.py | b0112ecad3f6 | moved to server/src/features/issues/models.ts
+  IssueSource | replaced by Issue in server/src/features/issues/models.ts
+  DecisionKind | replaced by Decision in server/src/features/issues/models.ts
+  Title | replaced by trimmed in server/src/features/issues/models.ts
+  Text | replaced by trimmed in server/src/features/issues/models.ts
+  NewIssue._clean_tags | replaced by Tags in server/src/features/issues/models.ts
+backend/src/nightdokk/features/issues/ports.py | d6bfc756fb1b | moved to server/src/features/issues/repository.ts
+  IssueRepositoryPort | replaced by SqliteIssueRepository in server/src/features/issues/repository.ts
+  IssueRepositoryPort.run_exists | replaced by SqliteIssueRepository.runExists in server/src/features/issues/repository.ts
+  IssueRepositoryPort.list_for_run | replaced by SqliteIssueRepository.listForRun in server/src/features/issues/repository.ts
+  IssueRepositoryPort.add | replaced by SqliteIssueRepository.add in server/src/features/issues/repository.ts
+  IssueRepositoryPort.set_decision | replaced by SqliteIssueRepository.setDecision in server/src/features/issues/repository.ts
+backend/src/nightdokk/features/issues/service.py | 1d9d718ef1ef | moved to server/src/features/issues/service.ts
+  UnknownRunError | replaced by NotFoundError in server/src/core/errors.ts
+  UnknownIssueError | replaced by NotFoundError in server/src/core/errors.ts
+backend/src/nightdokk/features/issues/sqlite.py | d75aceebbcd6 | moved to server/src/features/issues/repository.ts
+  _decision | replaced by SqliteIssueRepository.#issue in server/src/features/issues/repository.ts
+  _issue | replaced by SqliteIssueRepository.#issue in server/src/features/issues/repository.ts
+  _tags | replaced by SqliteIssueRepository.#issue in server/src/features/issues/repository.ts
+backend/src/nightdokk/features/analytics/api.py | 61eefcf346f4 | moved to server/src/features/analytics/feature.ts
+  build_analytics_router | replaced by analyticsRoutes in server/src/features/analytics/feature.ts
+backend/src/nightdokk/features/analytics/feature.py | 3fa79aa445c8 | moved to server/src/features/analytics/feature.ts
+  install | replaced by analyticsRoutes in server/src/features/analytics/feature.ts
+backend/src/nightdokk/features/analytics/models.py | 98b82647c257 | moved to server/src/features/analytics/service.ts, server/src/features/analytics/repository.ts
+  TaggedSessionUsage | replaced by TaggedSession in server/src/features/analytics/repository.ts
+backend/src/nightdokk/features/analytics/ports.py | 588c3570ef09 | moved to server/src/features/analytics/repository.ts
+  AnalyticsRepositoryPort | replaced by SqliteAnalyticsRepository in server/src/features/analytics/repository.ts
+  AnalyticsRepositoryPort.list_tags | replaced by SqliteAnalyticsRepository.listTags in server/src/features/analytics/repository.ts
+  AnalyticsRepositoryPort.tagged_usage | replaced by SqliteAnalyticsRepository.taggedSessions in server/src/features/analytics/repository.ts
+backend/src/nightdokk/features/analytics/service.py | 601683149b9c | moved to server/src/features/analytics/service.ts
+backend/src/nightdokk/features/analytics/sqlite.py | 8055c27039e4 | moved to server/src/features/analytics/repository.ts
+  SqliteAnalyticsRepository.tagged_usage | replaced by SqliteAnalyticsRepository.taggedSessions in server/src/features/analytics/repository.ts
+backend/src/nightdokk/features/settings/api.py | 996244578fa4 | moved to server/src/features/settings/feature.ts
+  build_settings_router | replaced by settingsRoutes in server/src/features/settings/feature.ts
+backend/src/nightdokk/features/settings/feature.py | 5ddeda40ed2f | moved to server/src/features/settings/feature.ts
+  install | replaced by settingsRoutes in server/src/features/settings/feature.ts
+backend/src/nightdokk/features/settings/models.py | a066e5f56760 | moved to server/src/features/settings/feature.ts
+backend/src/nightdokk/features/settings/service.py | 2afce9137c5c | moved to server/src/features/settings/feature.ts
+  BackupSwitch | replaced by SettingsParts in server/src/features/settings/feature.ts
+  BackupSwitch.set_auto_backup | replaced by DailyBackups.setAutoBackup in server/src/database/backups.ts
+  BackupSwitch.backup_state | replaced by DailyBackups.backupState in server/src/database/backups.ts
+  ThemeRepository | replaced by SqliteThemeRepository in server/src/features/settings/repository.ts
+  ThemeRepository.default_theme | replaced by SqliteThemeRepository.defaultTheme in server/src/features/settings/repository.ts
+  ThemeRepository.set_default_theme | replaced by SqliteThemeRepository.setDefaultTheme in server/src/features/settings/repository.ts
+  SettingsService | replaced by settingsRoutes in server/src/features/settings/feature.ts
+  SettingsService.backup | replaced by settingsRoutes in server/src/features/settings/feature.ts
+  SettingsService.change_backup | replaced by settingsRoutes in server/src/features/settings/feature.ts
+  SettingsService.theme | replaced by settingsRoutes in server/src/features/settings/feature.ts
+  SettingsService.change_theme | replaced by settingsRoutes in server/src/features/settings/feature.ts
+backend/src/nightdokk/features/settings/sqlite.py | 2a5d22c9acb3 | moved to server/src/features/settings/repository.ts
+backend/tests/properties/test_features_issues_models.py | 245069689a3d | moved to server/src/features/issues/models.property.test.ts
+backend/tests/test_analytics.py | bacf7aedc1f4 | moved to server/src/features/analytics/analytics.test.ts
+  test_tag_analytics | replaced by the test "compares the sessions of each tag" in server/src/features/analytics/analytics.test.ts
+  test_the_control_plane_serves_tag_analytics | replaced by the test "a new database has no tags" in server/src/features/analytics/analytics.test.ts
+backend/tests/test_issues_api.py | af64f9dfc6af | moved to server/src/features/issues/issues.test.ts
+  test_a_decision_with_its_reason_and_usefulness_is_kept | replaced by the test "a decision with its reason and usefulness is kept, for this issue only" in server/src/features/issues/issues.test.ts
+  test_every_decision_of_the_fixed_list_is_accepted | replaced by the test "the decision %s is accepted" in server/src/features/issues/issues.test.ts
+  test_a_decision_outside_the_list_or_without_a_reason_is_refused | replaced by the test "a wrong decision is refused and keeps the earlier one: %#" in server/src/features/issues/issues.test.ts
+  test_a_usefulness_that_is_not_a_boolean_is_refused_and_keeps_the_earlier_decision | replaced by the test "a wrong decision is refused and keeps the earlier one: %#" in server/src/features/issues/issues.test.ts
+  test_an_unknown_run_or_issue_is_not_found | replaced by the test "%s has no issues to list, add or decide" in server/src/features/issues/issues.test.ts
+  test_a_session_started_alone_has_no_issues_to_list_or_add | replaced by the test "%s has no issues to list, add or decide" in server/src/features/issues/issues.test.ts
+backend/tests/test_settings_api.py | c34a1f2306fa | moved to server/src/features/settings/settings.test.ts
+  test_auto_backup_is_on_from_the_start_and_off_stays_after_a_restart | replaced by the test "backups are on from the start, and off stays after a restart" in server/src/features/settings/settings.test.ts
+  test_turning_backups_on_makes_copies_at_once | replaced by the test "turning backups on makes copies at once, and turning them off keeps these" in server/src/features/settings/settings.test.ts
+  test_auto_backup_can_be_turned_off_without_removing_copies | replaced by the test "turning backups on makes copies at once, and turning them off keeps these" in server/src/features/settings/settings.test.ts
+  test_a_backup_setting_that_is_not_a_boolean_is_rejected | replaced by the test "a setting that is not a yes or no is refused" in server/src/features/settings/settings.test.ts
+  test_auto_backup_stays_off_when_the_first_copy_cannot_be_made | replaced by the test "backups stay off when the first copy fails, and the answer names the %s" in server/src/features/settings/settings.test.ts
+  test_turning_backups_on_again_the_same_day_copies_what_changed_meanwhile | replaced by the test "turning backups on again on the same day copies what changed meanwhile" in server/src/features/settings/settings.test.ts
+  test_no_default_theme_until_one_is_saved_and_it_stays_after_a_restart | replaced by the test "there is no default theme until one is saved, and it stays after a restart" in server/src/features/settings/settings.test.ts
+  test_a_default_theme_that_is_not_a_theme_name_is_rejected | replaced by the test "the default theme %j is refused" in server/src/features/settings/settings.test.ts
