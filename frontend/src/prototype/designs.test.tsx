@@ -190,8 +190,10 @@ const titles = () => screen.getAllByRole('heading', { level: 2 }).map((title) =>
 
 it('reads as one document that ends with the criteria, and shows the plan on its own tab', () => {
   open('#/designs/design-34');
-  expect(titles()).toEqual(['Goal', 'Design', 'Guarantees', 'Out of scope', 'Accepted limits', 'Done when']);
-  expect(within(region('Design')).getByRole('slider', { name: 'Folders, before and after' })).toBeVisible();
+  expect(titles()).toEqual(['Goal', 'Why', 'Words', 'The folders of a run', 'One more folder', 'Risks', 'Limitations', 'Done when']);
+  fireEvent.click(within(region('The folders of a run')).getByRole('button', { name: 'Make the picture Folders large' }));
+  expect(within(screen.getByRole('dialog', { name: 'Folders' })).getByRole('slider', { name: 'Folders, before and after' })).toBeVisible();
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
   openTab(/^Plan$/);
   expect(titles()).toEqual(['In progress', 'Can start', 'Done']);
   expect(within(region('Can start')).getByRole('row', { name: /ND-27/ })).toBeVisible();
@@ -426,10 +428,12 @@ describe('the proofs of a design', () => {
     click('Request changes');
     click('Approve & merge');
     await pressBack(/^← Back/);
+    openTab(/^Overview$/);
   };
 
   it('shows under each point the proof of its run, and whether it is accepted', () => {
     open('#/designs/design-28');
+    openTab(/^Overview$/);
     const large = point(/A file with 10,000 rows/);
     expect(large.getByRole('table')).toHaveTextContent('40,000');
     expect(large.getByRole('link', { name: 'run-082' })).toBeVisible();
@@ -441,6 +445,7 @@ describe('the proofs of a design', () => {
 
   it('accepts a proof when its run is approved', async () => {
     open('#/designs/design-28');
+    openTab(/^Overview$/);
     expect(point(/A row with two currencies/).getByText('Waits for the manager')).toBeVisible();
     await approveRun103();
     expect(point(/A row with two currencies/).getByText('Accepted')).toBeVisible();
@@ -448,6 +453,7 @@ describe('the proofs of a design', () => {
 
   it('counts the missing proofs again after a run is approved', async () => {
     open('#/designs/design-28');
+    openTab(/^Overview$/);
     click('Mark as implemented');
     expect(screen.getByRole('alert')).toHaveTextContent('Not yet. 5 points have no accepted proof.');
     await approveRun103();
@@ -457,6 +463,7 @@ describe('the proofs of a design', () => {
 
   it('lets the manager finish once every point has an accepted proof, and open the design again', () => {
     open('#/designs/design-31');
+    openTab(/^Overview$/);
     click('Continue discussion');
     tell('It is done');
     expect(region('What turned out differently')).toHaveTextContent('The run asked what counts as long');
