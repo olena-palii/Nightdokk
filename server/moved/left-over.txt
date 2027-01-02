@@ -12,7 +12,7 @@ backend/tests/test_egress_policy.py | 34a49f1d9098 | parts moved to server/src/a
   test_blocked_hosts_are_reported_before_the_session_finishes
   test_the_state_is_stored_with_its_events_after_the_network_is_released | replaced by 'the state is stored with its events after the network is released: the release %s' in server/src/app/outputReader.test.ts
 backend/tests/test_saved_endings.py | dac000acfb87 | parts moved to server/src/app/logReaders.test.ts
-  test_a_late_report_about_an_old_container_changes_nothing | replaced by 'a reader that would give up leaves the next container alone' and 'the reader of an old container leaves the next one alone' in server/src/app/logReaders.test.ts, and 'a session with a new container is not stopped for the silence of the old one' in server/src/app/limitScheduler.test.ts
+  test_a_late_report_about_an_old_container_changes_nothing | replaced by 'a reader that would give up leaves the next container alone' and 'a late report about an old container changes nothing' in server/src/app/logReaders.test.ts, and 'a session with a new container is not stopped for the silence of the old one' in server/src/app/limitScheduler.test.ts
 backend/tests/test_session_files.py | 958725d832f9 | parts moved to server/src/executor/sessionFiles.test.ts
   test_a_download_opens_only_a_regular_file_and_follows_no_link | replaced by 'a download opens only a regular file and follows no link: %s' in server/src/executor/sessionFiles.test.ts
 backend/tests/test_container_cleanup.py | d694db9dea29 | parts moved to server/src/app/containerCleanup.test.ts
