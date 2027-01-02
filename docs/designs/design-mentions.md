@@ -10,7 +10,7 @@ When you read the ID of a design in a text, you can open that design. When you o
 
 - The ID of a design, such as `design-12`, opens the design when it stands in the description of a ticket, in a comment on a ticket or in the text of another design.
 - You write the ID as normal text. There is no button for it.
-- You can mention any design, also a closed one.
+- You can mention any design, also one whose story is done.
 - An ID that no design has stays normal text.
 - The overview of a design ends with **Mentioned in**: the tickets and designs that mention it. Each one opens with a click. Without mentions the section is not there.
 - Only the latest text counts. A ticket or a design is listed once, however often it has the ID.

@@ -208,10 +208,10 @@ it('reads as one document that ends with the criteria, and shows the plan on its
   expect(screen.queryByRole('article', { name: 'Text of the design' })).not.toBeInTheDocument();
 });
 
-it('says that a design without tickets has no plan yet', () => {
+it('lists a story without tasks in the plan of its design itself', () => {
   open('#/designs/design-43');
   openTab(/^Plan$/);
-  expect(screen.getByText('No plan yet.')).toBeVisible();
+  expect(screen.getByRole('row', { name: /GC-22/ })).toBeVisible();
 });
 
 describe('approval', () => {

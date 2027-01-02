@@ -41,7 +41,7 @@ The row names who asks: the lead or a manager.
 
 *Added: the tab **Questions** with the number of open ones.*
 
-The page opens on **Overview**. The tab is there only while something is open. Answered questions stay in **History**.
+The design is a tab of its story and opens on **Text** ([the page of a design](./design-page.md)). The tab **Questions** is there only while something is open. Answered questions stay in the **History** of the story.
 
 **Decision:** approved
 

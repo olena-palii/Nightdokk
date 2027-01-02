@@ -57,9 +57,9 @@ The details of a ticket show the reason of every status, with its time.
 
 ### History
 
-- Tickets and designs keep every change of status: when, from what to what, who or what changed it, and the reason.
+- Tickets keep every change of status: when, from what to what, who or what changed it, and the reason.
 - An entry is saved together with the change. When one finished ticket unblocks three others, each of the three gets an entry.
-- **History** is a tab of its own in the details, in Full view, and on the page of a design.
+- **History** is a tab of its own in the details and in Full view. The story of a design lists there what you answered too.
 
 ### Plan instead of waves
 
