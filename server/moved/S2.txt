@@ -45,6 +45,7 @@ backend/src/nightdokk/features/resource_usage/service.py | cfcf9242e17b | moved 
 backend/src/nightdokk/features/resource_usage/sqlite.py | 43bb7c61a7c6 | moved to server/src/features/resource-usage/repository.ts
 backend/tests/properties/test_features_local_checks_models.py | 2f6e9bc0edc8 | moved to server/src/features/local-checks/models.property.test.ts
 backend/tests/test_local_checks.py | 276dd9b4aeca | moved to server/src/features/local-checks/localChecks.test.ts, server/src/test/verdictWriters.test.ts
+  test_a_check_container_is_removed_only_after_the_last_look_at_it | replaced by "a container is removed only after the stop of a look has ended" in server/src/features/local-checks/localChecks.test.ts
 backend/tests/test_resource_usage.py | e84c389aff4d | parts moved to server/src/features/resource-usage/resourceUsage.test.ts
   test_the_cpu_is_the_share_since_the_sample_before_and_the_peak_stays
   test_a_new_container_of_a_session_starts_without_a_cpu_number
