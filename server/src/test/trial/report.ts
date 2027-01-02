@@ -9,6 +9,12 @@ export class Report {
     console.log(`[${second(performance.now() - this.#began).padStart(6)}] ${text}`);
   }
 
+  noAnswer(kind: string, error: unknown): string {
+    const text = `${kind}, after ${second(performance.now() - this.#began)}: ${String(error)}`;
+    this.say(`No good answer: ${text}`);
+    return text;
+  }
+
   check(isRight: boolean, right: string, wrong: string): void {
     this.say(isRight ? `OK       ${right}` : `PROBLEM  ${wrong}`);
     if (!isRight) this.#problems.push(wrong);

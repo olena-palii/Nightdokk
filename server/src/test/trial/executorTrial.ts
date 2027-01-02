@@ -45,7 +45,7 @@ class ExecutorTrial {
   readonly #trialEnd = new TrialEnd();
   #isComplete = false;
   #isRestarting = false;
-  #unanswered = 0;
+  readonly #unanswered: string[] = [];
 
   async run(): Promise<boolean> {
     const others = this.#podman.othersRunning();
@@ -88,8 +88,8 @@ class ExecutorTrial {
     const { containers, projects } = this.#ports;
     const often = async (kind: string, pause: number, ask: () => Promise<unknown>): Promise<void> => {
       while (!signal.aborted) {
-        await this.#report.timed(kind, ask).catch(() => {
-          if (!this.#isRestarting) this.#unanswered += 1;
+        await this.#report.timed(kind, ask).catch((error: unknown) => {
+          if (!this.#isRestarting) this.#unanswered.push(this.#report.noAnswer(kind, error));
         });
         await wait(pause);
       }
@@ -279,8 +279,8 @@ class ExecutorTrial {
     const left = [...this.#podman.containers(), ...this.#podman.networks()];
     if (this.#isComplete) this.#report.check(left.length === 0, 'no container and no network is left', `left over: ${left.join(', ')}`);
     else this.#report.say(`Removing the ${String(left.length)} containers and networks of the broken trial`);
-    const unanswered = `${String(this.#unanswered)} requests had no good answer`;
-    if (this.#isComplete) this.#report.check(this.#unanswered === 0, 'the executor answered every look', unanswered);
+    const unanswered = `no good answer: ${this.#unanswered.join('; ')}`;
+    if (this.#isComplete) this.#report.check(this.#unanswered.length === 0, 'the executor answered every look', unanswered);
     this.#report.say(this.#trialEnd.leastFree);
     this.#podman.remove();
     rmSync(this.#folder, { recursive: true, force: true });

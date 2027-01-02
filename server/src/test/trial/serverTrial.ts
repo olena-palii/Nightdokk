@@ -51,7 +51,7 @@ class ServerTrial {
   readonly #others = this.#own.othersRunning();
   #project = '';
   #looked = '';
-  #unanswered = 0;
+  readonly #unanswered: string[] = [];
   #isComplete = false;
 
   async run(): Promise<boolean> {
@@ -266,8 +266,8 @@ class ServerTrial {
         if (!this.#server.isUp) continue;
         await this.#report
           .timed(kind, () => this.#server.ask('GET', url()))
-          .catch(() => {
-            if (this.#server.isUp) this.#unanswered += 1;
+          .catch((error: unknown) => {
+            if (this.#server.isUp) this.#unanswered.push(this.#report.noAnswer(kind, error));
           });
       }
     };
@@ -296,7 +296,7 @@ class ServerTrial {
     this.#own.remove();
     const networks = this.#own.networks();
     this.#report.check(networks.length === 0, 'no network of the trial is left', `left networks: ${networks.join(', ')}`);
-    this.#report.check(this.#unanswered === 0, 'the server answered every page', `${String(this.#unanswered)} requests had no good answer`);
+    this.#report.check(this.#unanswered.length === 0, 'the server answered every page', `no good answer: ${this.#unanswered.join('; ')}`);
     const now = new Set(this.#own.othersRunning());
     const same = this.#others.filter((id) => now.has(id)).length;
     this.#report.say(`${String(same)} of ${String(this.#others.length)} containers of others are still there`);
