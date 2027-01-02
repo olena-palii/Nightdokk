@@ -208,10 +208,10 @@ describe('a stop', () => {
     await place.untilMarked('measuring');
     server.child.kill('SIGTERM');
     await server.untilSaid('Nightdokk stops');
-    expect(server.isRunning).toBe(true);
+    expect(place.memoryPeaks()).toEqual([]);
     place.mark('measured');
     expect(await server.ended()).toBe('SIGTERM');
-    expect(server.said('ERROR'), server.lines.join('\n')).toBe(false);
+    expect(place.memoryPeaks()).toEqual([4096]);
   }, 60_000);
 
   it('waits for a request whose page is already closed', async () => {

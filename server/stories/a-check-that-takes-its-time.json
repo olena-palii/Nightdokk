@@ -1,0 +1,13 @@
+{
+  "about": "The checks of a run work for half a minute. Nothing stops their container meanwhile, and they pass.",
+  "steps": [
+    { "call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run" },
+    { "container": 1, "commits": "Add a button", "says": ["id", "done"], "exits": 0 },
+    { "pass_seconds": 30 },
+    { "container": 2, "says": ["Halfway"] },
+    { "pass_seconds": 30 },
+    { "container": 2, "says": ["All good"], "exits": 0 },
+    { "pass_seconds": 10 },
+    { "call": "GET /api/runs/{run.id}" }
+  ]
+}
