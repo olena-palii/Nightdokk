@@ -1,4 +1,5 @@
 import fcntl
+import logging
 import shutil
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
@@ -12,6 +13,7 @@ from nightdokk.executor.errors import NotReadyError
 from nightdokk.executor.git_messages import Place, ProjectFolder, ProjectPlace
 
 _TRY_AGAIN_SECONDS = 0.1
+_logger = logging.getLogger(__name__)
 
 
 def _is_locked(lock: IO[str]) -> bool:
@@ -20,6 +22,13 @@ def _is_locked(lock: IO[str]) -> bool:
     except BlockingIOError:
         return False
     return True
+
+
+def _delete_or_report(folder: Path) -> None:
+    try:
+        shutil.rmtree(folder)
+    except OSError:
+        _logger.exception("The texts of a search for secrets could not be deleted: %s", folder)
 
 
 @dataclass(frozen=True)
@@ -51,7 +60,7 @@ class DataFolder:
             if self.uploads.exists():
                 shutil.rmtree(self.uploads)
             for cut_off in self.searches.glob(f"{SEARCH_FOLDER}*"):
-                shutil.rmtree(cut_off)
+                _delete_or_report(cut_off)
             for folder in (self.sessions, self.artifacts, self.uploads, self.searches):
                 folder.mkdir(exist_ok=True)
             yield

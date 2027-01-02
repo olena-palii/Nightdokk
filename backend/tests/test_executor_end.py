@@ -291,11 +291,12 @@ def test_the_next_executor_deletes_the_texts_of_a_search_that_was_cut_off(
     searches = tmp_path / "data" / "searches"
     assert any(searches.iterdir())
     (searches / "mine").mkdir()
+    (searches / "nightdokk-secrets-stuck").touch()
 
     following = Started(tmp_path)
     following.read()
 
-    assert [entry.name for entry in searches.iterdir()] == ["mine"]
+    assert {entry.name for entry in searches.iterdir()} == {"mine", "nightdokk-secrets-stuck"}
     following.close_its_input()
     following.wait_for_everything_it_started()
 
