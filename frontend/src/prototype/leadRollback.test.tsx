@@ -74,6 +74,7 @@ describe('a problem that you report to the lead', () => {
     fireEvent.click(within(screen.getByRole('dialog', { name: 'What was wrong?' })).getByRole('button', { name: 'Rollback' }));
     say('the queue is still empty');
     expect(chat().getAllByText(/I rolled back/)).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Rollback “Show the queue on the page of a run” brought back' })).not.toBeInTheDocument();
   });
 
   it('is only suggested with Always you', () => {
