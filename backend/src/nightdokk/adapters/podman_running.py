@@ -7,28 +7,35 @@ from nightdokk.adapters.podman_commands import COMMAND_SECONDS
 
 ASK_AGAIN_SECONDS = 1.0
 _JOIN_SECONDS = 0.05
+_PATIENCE_SECONDS = 120.0
 
 
 class RunningContainers:
-    def __init__(self, binary: str) -> None:
+    def __init__(self, binary: str, patience: float = _PATIENCE_SECONDS) -> None:
         self._command = (
             *(binary, "ps", "--no-trunc", "--filter", "status=running"),
             *("--format", "{{.ID}}"),
         )
+        self._patience = patience
         self._lock = Lock()
         self._next: Future[frozenset[str]] | None = None
         self.next_question_at = 0.0
 
     def includes(self, container_id: str, stopped: Future[frozenset[str]]) -> bool:
-        question = self._joined()
-        wait((question, stopped), return_when=FIRST_COMPLETED)
-        return container_id in (stopped if stopped.done() else question).result()
+        gives_up_at = monotonic() + self._patience
+        while True:
+            question = self._joined()
+            wait((question, stopped), return_when=FIRST_COMPLETED)
+            answered = stopped if stopped.done() else question
+            if answered.exception() is None or monotonic() >= gives_up_at:
+                return container_id in answered.result()
 
     def _joined(self) -> Future[frozenset[str]]:
         with self._lock:
             if self._next is None:
-                self._next = Future()
-                Thread(target=self._ask, args=(self._next,), daemon=True).start()
+                question = Future[frozenset[str]]()
+                Thread(target=self._ask, args=(question,), daemon=True).start()
+                self._next = question
             return self._next
 
     def _ask(self, question: Future[frozenset[str]]) -> None:

@@ -4,6 +4,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
 from subprocess import CalledProcessError
+from threading import Thread
 
 import pytest
 from hypothesis import given
@@ -101,10 +102,25 @@ def test_an_answer_of_a_question_that_began_earlier_does_not_count(tmp_path: Pat
     assert not is_running_later
 
 
-def test_a_question_that_fails_is_no_answer(tmp_path: Path) -> None:
+def test_a_question_that_fails_is_asked_again_until_the_patience_ends(tmp_path: Path) -> None:
     podman = tmp_path / "podman"
-    podman.write_text("#!/bin/sh\necho one\nexit 125\n")
+    podman.write_text(
+        f"#!/bin/sh\necho one\nif mkdir '{tmp_path}/failed' 2>/dev/null; then exit 125; fi\n"
+    )
     podman.chmod(0o755)
+    assert RunningContainers(str(podman)).includes("one", Future())
 
+    podman.write_text("#!/bin/sh\necho one\nexit 125\n")
     with pytest.raises(CalledProcessError):
-        RunningContainers(str(podman)).includes("one", Future())
+        RunningContainers(str(podman), patience=0).includes("one", Future())
+
+
+def test_readings_go_on_after_a_question_could_not_start(monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuse(_: Thread) -> None:
+        raise RuntimeError("can't start new thread")
+
+    running = RunningContainers("true")
+    with monkeypatch.context() as patched, pytest.raises(RuntimeError):
+        patched.setattr(Thread, "start", refuse)
+        running.includes("one", Future())
+    assert not running.includes("one", Future())
