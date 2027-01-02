@@ -106,26 +106,45 @@ def test_texts_that_gitleaks_skipped_are_not_clean(program: Program) -> None:
         _ready(program).find(TEXTS)
 
 
-@pytest.mark.parametrize("before", [0, 2])
-def test_a_stop_while_the_texts_are_written_leaves_none_of_them_and_starts_no_search(
-    program: Program, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, before: int
-) -> None:
+def _texts_at_each_look(
+    search: Gitleaks, folder: Path, looks: int | None = None
+) -> list[int | None]:
+    seen: list[int | None] = []
+
+    def is_stopped() -> bool:
+        made = list(folder.iterdir())
+        seen.append(sum(1 for _ in folder.rglob("text")) if made else None)
+        return len(seen) == looks
+
+    search.find([AddedText("the message", "long " * 30_000)], is_stopped)
+    return seen
+
+
+@pytest.fixture
+def temporary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     folder = tmp_path / "temporary"
     folder.mkdir()
     monkeypatch.setattr(tempfile, "tempdir", str(folder))
+    return folder
+
+
+def test_all_texts_are_cut_before_the_first_one_is_written(
+    program: Program, temporary: Path
+) -> None:
+    assert _texts_at_each_look(_ready(program), temporary) == [*[None] * 4, *range(4)]
+
+
+@pytest.mark.parametrize("looks", [1, 3, 5, 7])
+def test_a_stopped_search_leaves_no_texts_and_starts_no_program(
+    program: Program, temporary: Path, looks: int
+) -> None:
     search = _ready(program)
     commands = list(program.commands)
-    written: list[int] = []
-
-    def is_stopped() -> bool:
-        written.append(sum(1 for _ in folder.rglob("text")))
-        return len(written) > before
 
     with pytest.raises(RuntimeError, match="stopped"):
-        search.find([AddedText("the message", "long " * 50_000)], is_stopped)
+        _texts_at_each_look(search, temporary, looks)
 
-    assert written == list(range(before + 1))
-    assert list(folder.iterdir()) == []
+    assert list(temporary.iterdir()) == []
     assert program.commands == commands
 
 

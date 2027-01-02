@@ -45,6 +45,11 @@ def _never() -> bool:
     return False
 
 
+def _refuse_if(is_stopped: Callable[[], bool]) -> None:
+    if is_stopped():
+        raise RuntimeError("The search for secrets was stopped")
+
+
 @dataclass(frozen=True)
 class _Piece:
     lines: list[AddedText]
@@ -126,11 +131,12 @@ class Gitleaks:
         self, texts: Iterable[AddedText], is_stopped: Callable[[], bool] = _never
     ) -> list[FoundSecret]:
         pieces: list[_Piece] = []
+        for piece in _all_pieces(list(texts)):
+            _refuse_if(is_stopped)
+            pieces.append(piece)
         with TemporaryDirectory(prefix="nightdokk-secrets-") as directory:
-            for number, piece in enumerate(_all_pieces(list(texts))):
-                if is_stopped():
-                    raise RuntimeError("The search for secrets was stopped")
-                pieces.append(piece)
+            for number, piece in enumerate(pieces):
+                _refuse_if(is_stopped)
                 piece.write(Path(directory) / "texts" / str(number))
             leaks = self._search(Path(directory), is_stopped)
         places = {(leak.piece, leak.line) for leak in leaks}
