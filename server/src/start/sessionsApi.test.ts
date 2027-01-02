@@ -123,7 +123,7 @@ const CANCELS = [
   { state: 'running', podman: 'is gone' },
 ] as const;
 
-it.each(CANCELS)('a cancel is shown until the container has stopped: the session is $state, Podman $podman', async ({ state, podman }) => {
+it.each(CANCELS)('a cancel is shown until Podman has carried it out: the session is $state, Podman $podman', async ({ state, podman }) => {
   const nightdokk = await WholeServer.start();
   const { id, url } = await nightdokk.startSession();
   const { requests, containers } = nightdokk.parts.executor;
@@ -145,6 +145,41 @@ it.each(CANCELS)('a cancel is shown until the container has stopped: the session
   expect((await nightdokk.ask(`GET ${url}`)).body).toMatchObject({ state: 'cancelled', cancelling: false });
   expect(() => containers.running('container-1')).toThrow('does not run');
   expect((await nightdokk.ask(`POST ${url}/cancel`)).status).toBe(409);
+});
+
+it('a cancel during an answer is shown until the new container has stopped, and no other answer is taken', async () => {
+  const { nightdokk, id, url, reply } = await thatAsks();
+  const { containers: port } = nightdokk.parts.executor.of();
+  const { containers } = nightdokk.parts.executor;
+  const answered = Promise.withResolvers<undefined>();
+  const start = port.start.bind(port);
+  vi.spyOn(port, 'start').mockImplementation(async (container) => {
+    await start(container);
+    await answered.promise;
+  });
+  const stop = vi.spyOn(port, 'stop').mockRejectedValue(new ExecutorFailedError('podman stop failed'));
+  const first = nightdokk.server.call('POST', `${url}/reply`, reply());
+  await nightdokk.becomeQuiet();
+  const shown = async () => (await nightdokk.ask(`GET /api/runs/${id}`)).body;
+  expect(await shown()).toMatchObject({ state: 'waiting_input', reason: null });
+  expect(containers.running('container-2').info.exit_code).toBeNull();
+
+  expect(await nightdokk.ask(`POST ${url}/cancel`)).toMatchObject({ status: 200, body: { cancelling: true } });
+  expect(await shown()).toMatchObject({ state: 'waiting_input', reason: { kind: 'cancelling' }, question: null });
+  answered.resolve(undefined);
+  await nightdokk.becomeQuiet();
+  const late = await nightdokk.answerOf(await first);
+  expect(late).toMatchObject({ status: 200, body: { state: 'waiting_input', cancelling: true } });
+  expect(stop).toHaveBeenCalledWith('container-2');
+  expect(containers.running('container-2').info.exit_code).toBeNull();
+  expect(await shown()).toMatchObject({ state: 'waiting_input', reason: { kind: 'cancelling' }, question: null });
+  expect((await nightdokk.ask(`POST ${url}/reply`, reply())).status).toBe(409);
+
+  stop.mockRestore();
+  await nightdokk.pass(20);
+  expect((await nightdokk.ask(`GET ${url}`)).body).toMatchObject({ state: 'cancelled', cancelling: false });
+  expect(() => containers.running('container-2')).toThrow('does not run');
+  expect(() => containers.running('container-3')).toThrow('does not run');
 });
 
 it('a limit that an agent runs into replaces the number measured before', async () => {

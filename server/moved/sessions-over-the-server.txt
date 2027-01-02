@@ -4,7 +4,7 @@ backend/tests/test_sessions_api.py | 428bcf775ccf | parts moved to server/src/st
   test_cancel_and_a_missing_session | replaced by 'cancels a session once, and a missing session is not found' in server/src/start/sessionsApi.test.ts
   test_an_archive_closes_a_session
   test_a_pause_no_longer_says_when_it_resumes_once_an_archive_is_accepted
-  test_a_cancel_is_accepted_and_shown_until_its_container_has_stopped | replaced by 'a cancel is shown until the container has stopped: the session is $state, Podman $podman' in server/src/start/sessionsApi.test.ts. A session that waits for an answer while its container still runs is left out, because it is shown as running until the container has stopped
+  test_a_cancel_is_accepted_and_shown_until_its_container_has_stopped | replaced by 'a cancel is shown until Podman has carried it out: the session is $state, Podman $podman' and 'a cancel during an answer is shown until the new container has stopped, and no other answer is taken' in server/src/start/sessionsApi.test.ts
   test_rate_limit_event_replaces_quota_window | replaced by 'a limit that an agent runs into replaces the number measured before' in server/src/start/sessionsApi.test.ts
   test_project_with_session_cannot_be_deleted | replaced by 'a project with a session cannot be deleted' in server/src/start/sessionsApi.test.ts
   test_the_connections_are_checked_beside_the_background_loop | replaced by 'the connections are checked beside the loop, until the stop' in server/src/start/server.test.ts

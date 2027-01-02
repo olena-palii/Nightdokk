@@ -143,7 +143,7 @@ it('the handed over commit is the one of the agent, even if its branch moves bef
   git(home, 'branch', '-f', `nightdokk/${run.id}`, 'main');
 
   await approve(nightdokk, run);
-  const commits = nightdokk.server.database.all(sql`SELECT commit_sha FROM run_commits WHERE handed_over = 1`);
+  const commits = nightdokk.server.database.all(sql`SELECT commit_sha FROM run_heads`);
   expect(commits).toEqual([{ commit_sha: head }]);
 });
 
