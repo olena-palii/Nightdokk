@@ -1,0 +1,89 @@
+backend/src/nightdokk/adapters/env.py | db1a42408d86 | moved to server/src/start/settings.ts
+  _LIMIT_VARIABLES | replaced by sessionLimits in server/src/start/settings.ts
+  _START_SCRIPTS | replaced by StartScripts in server/src/start/settings.ts
+  DatabaseFiles | replaced by databaseFiles in server/src/start/settings.ts
+  DatabaseFiles.backups | replaced by databaseFiles in server/src/start/settings.ts
+  database_files_from_env | replaced by databaseFiles in server/src/start/settings.ts
+  load_project_folder_from_env | replaced by projectFolder in server/src/start/settings.ts
+  load_feature_flags_from_env | replaced by flagsFromEnv in server/src/core/flags.ts
+  load_start_scripts_from_env | replaced by startScripts in server/src/start/settings.ts
+  logs_requests_from_env | replaced by logsRequests in server/src/start/settings.ts
+  podman_limits | left out, because only the executor starts containers, and this function stays there
+  load_podman_limits_from_env | replaced by sessionLimits in server/src/start/settings.ts
+backend/src/nightdokk/adapters/host.py | abb06677c4a1 | parts moved to server/src/executor/localHost.ts, server/src/executor/sleepGuard.ts
+  _CAFFEINATE | replaced by CAFFEINATE in server/src/executor/sleepGuard.ts
+  Completed | moved to server/src/core/host.ts Completed
+  LocalHost
+  LocalHost.run
+  LocalHost.is_listening
+  SleepGuard
+  SleepGuard.hold
+  SleepGuard._holds | replaced by #holds of SleepGuard in server/src/executor/sleepGuard.ts
+  SleepGuard._take | replaced by #take of SleepGuard in server/src/executor/sleepGuard.ts
+  SleepGuard._release | replaced by #release of SleepGuard in server/src/executor/sleepGuard.ts
+  _accepts
+backend/src/nightdokk/app/retention.py | 2fe47738a848 | parts moved to server/src/database/backups.ts
+  DailyBackups | replaced by FoundBackups in server/src/database/backups.ts
+  read_daily_backups
+backend/src/nightdokk/features/doctor/feature.py | 414173bbdda0 | moved to server/src/features/doctor/feature.ts
+  run | replaced by runDoctor in server/src/features/doctor/feature.ts
+backend/src/nightdokk/features/doctor/ports.py | 13792ffad8a3 | moved to server/src/core/host.ts
+  CommandResult | replaced by Completed in server/src/core/host.ts
+  CommandResult.exit_code | replaced by Completed in server/src/core/host.ts
+  CommandResult.stdout | replaced by Completed in server/src/core/host.ts
+  CommandResult.stderr | replaced by Completed in server/src/core/host.ts
+backend/src/nightdokk/features/doctor/service.py | 122539527054 | moved to server/src/features/doctor/doctor.ts, server/src/features/doctor/podmanChecks.ts, server/src/features/doctor/portHolders.ts, server/src/features/doctor/imageLabel.ts
+  _SignIn | replaced by SignIns in server/src/features/doctor/doctor.ts
+  _SIGN_INS | replaced by SignIns in server/src/features/doctor/doctor.ts
+  _Resources | replaced by Machines in server/src/features/doctor/podmanChecks.ts
+  _Machine | replaced by Machines in server/src/features/doctor/podmanChecks.ts
+  _MACHINES | replaced by Machines in server/src/features/doctor/podmanChecks.ts
+  _LABELS | replaced by Labels in server/src/features/doctor/podmanChecks.ts
+  _skipped | replaced by skipped in server/src/features/doctor/podmanChecks.ts
+  DoctorService | replaced by examine in server/src/features/doctor/doctor.ts
+  DoctorService.report | replaced by examine in server/src/features/doctor/doctor.ts
+  DoctorService._git | replaced by checkGit in server/src/features/doctor/doctor.ts
+  DoctorService._podman | replaced by checkPodman in server/src/features/doctor/podmanChecks.ts
+  DoctorService._memory | replaced by checkMemory in server/src/features/doctor/podmanChecks.ts
+  DoctorService._container_disk | replaced by checkContainerDisk in server/src/features/doctor/podmanChecks.ts
+  DoctorService._image | replaced by checkImage in server/src/features/doctor/podmanChecks.ts
+  DoctorService._sign_ins | replaced by checkSignIns in server/src/features/doctor/doctor.ts
+  DoctorService._sign_in | replaced by checkSignIns in server/src/features/doctor/doctor.ts
+  DoctorService._port | replaced by checkPort in server/src/features/doctor/portHolders.ts
+  DoctorService._checkout_of | replaced by checkoutOf in server/src/features/doctor/portHolders.ts
+backend/src/nightdokk/features/doctor_database/models.py | f4941fa26dba | moved to server/src/features/doctor-database/checks.ts, server/src/features/doctor-database/probe.ts
+  MissingDatabase | replaced by the kind 'missing' of DatabaseState in server/src/features/doctor-database/probe.ts
+  BusyDatabase | replaced by the kind 'busy' of DatabaseState in server/src/features/doctor-database/probe.ts
+  UnusableDatabase | replaced by the kind 'unusable' of DatabaseState in server/src/features/doctor-database/probe.ts
+  OutdatedDatabase | replaced by the kind 'outdated' of DatabaseState in server/src/features/doctor-database/probe.ts
+  NewerDatabase | replaced by the kind 'newer' of DatabaseState in server/src/features/doctor-database/probe.ts
+  CurrentDatabase | replaced by the kind 'current' of DatabaseState in server/src/features/doctor-database/probe.ts
+backend/src/nightdokk/features/doctor_database/ports.py | e0d90db816a0 | left out, because the checks get the state of the database instead of a port that reads it
+backend/src/nightdokk/features/doctor_database/service.py | 2ed60f854caa | moved to server/src/features/doctor-database/databaseChecks.ts
+  _MAX_BACKUP_AGE | replaced by DAY_MS in server/src/features/doctor-database/databaseChecks.ts
+backend/src/nightdokk/features/doctor_database/sqlite.py | 3ca0e8e08dd0 | moved to server/src/features/doctor-database/probe.ts
+  SqliteDatabaseProbe | replaced by inspectDatabase in server/src/features/doctor-database/probe.ts
+  SqliteDatabaseProbe.inspect | replaced by inspectDatabase in server/src/features/doctor-database/probe.ts
+backend/src/nightdokk/features/update_try/feature.py | b8bcab48eaa7 | left out, because the try of a new version on a copy of the database comes back with the first migration after 001_start.sql
+backend/src/nightdokk/features/update_try/sqlite.py | a1f0b385e107 | left out, because the try of a new version on a copy of the database comes back with the first migration after 001_start.sql
+backend/src/nightdokk/features/updates/service.py | 6b6cd67d7794 | parts moved to server/src/features/updates/updates.ts
+  print_kinds_since | replaced by kindsSince in server/src/features/updates/updates.ts, and server/src/start/updateKinds.ts prints them
+backend/tests/test_doctor.py | 249c3cef0724 | moved to server/src/features/doctor/doctor.test.ts, server/src/features/doctor-database/databaseChecks.test.ts, server/src/executor/localHost.test.ts
+  test_little_space_for_containers_warns_and_says_what_to_do | replaced by little space for containers warns and says what to do on %s in server/src/features/doctor/doctor.test.ts
+  test_backups_must_be_recent_while_nightdokk_runs | replaced by backups must be recent while Nightdokk runs in server/src/features/doctor-database/databaseChecks.test.ts
+  test_signed_out_providers_fail_only_when_none_is_signed_in | replaced by signed out providers fail only when none is signed in in server/src/features/doctor/doctor.test.ts
+  test_five_gigabytes_for_containers_are_enough | replaced by five gigabytes for containers are enough in server/src/features/doctor/doctor.test.ts
+  test_an_empty_folder_inside_containers_does_not_change_the_image_hash | replaced by only files that are not hidden change the image hash, also through a link in server/src/features/doctor/doctor.test.ts
+  test_a_database_of_another_version_fails | replaced by a database of another version and an empty file has no migrations yet in server/src/features/doctor-database/databaseChecks.test.ts
+  test_an_unexpected_answer_from_podman_fails | replaced by podman problems fail in server/src/features/doctor/doctor.test.ts
+  test_a_taken_port_warns_with_its_process | replaced by a taken %s warns with its processes, in the order of lsof in server/src/features/doctor/doctor.test.ts
+  test_the_host_reports_a_listening_port_and_a_missing_program | replaced by the host reports a listening port and a missing program is no error in server/src/executor/localHost.test.ts
+  test_a_program_that_ends_during_the_stop_counts_as_stopped | left out, because run_until stays in Python, where the executor uses it
+backend/tests/test_update_try.py | 6b2d970f8ec8 | left out, because the try of a new version on a copy of the database comes back with the first migration after 001_start.sql
+backend/tests/test_update_page.py | 5325a33514dd | parts moved to server/src/start/commands.test.ts
+  test_the_update_command_reads_the_kinds_between_two_commits | replaced by the update command reads the kinds between two commits, and leaves nothing behind in server/src/start/commands.test.ts
+backend/tests/test_keep_awake.py | 1783e7bde4cb | parts moved to server/src/executor/sleepGuard.test.ts
+  test_one_caffeinate_runs_exactly_while_it_is_needed
+  test_work_that_goes_on_keeps_the_same_caffeinate
+  test_nothing_runs_on_another_system
+  test_a_missing_caffeinate_is_logged_once_and_tried_again

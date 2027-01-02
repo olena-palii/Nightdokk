@@ -653,7 +653,7 @@ model {
         }
       }
       executor = module 'executor/' {
-        description 'Starts the Python executor for Podman, Git and the files of agents, and talks to it'
+        description 'Starts and asks the Python executor for Podman, Git and the files of agents, and starts the few other programs'
         metadata {
           path 'server/src/executor'
         }

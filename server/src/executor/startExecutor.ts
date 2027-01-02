@@ -20,15 +20,17 @@ interface ExecutorProgram {
   data: string;
   node: string;
   gitleaksInstaller?: string;
+  env?: NodeJS.ProcessEnv;
 }
 
 type Child = ChildProcessByStdio<Writable, Readable, null>;
 
-function launch({ python, folder, data, node, gitleaksInstaller }: ExecutorProgram): Child {
+function launch({ python, folder, data, node, gitleaksInstaller, env }: ExecutorProgram): Child {
   const search = gitleaksInstaller === undefined ? [] : ['--gitleaks-installer', gitleaksInstaller];
   try {
     return spawn(python, ['-m', 'nightdokk.executor', '--node', node, '--data', data, ...search], {
       cwd: folder,
+      env,
       stdio: ['pipe', 'pipe', 'inherit'],
     });
   } catch (error) {
@@ -80,7 +82,7 @@ export async function startExecutor(program: ExecutorProgram, signal?: AbortSign
   void failed.then((error) => connection.end(error));
   const giveUp = (): void => {
     connection.end(signal?.reason);
-    child.kill('SIGKILL');
+    if (child.pid !== undefined) child.kill('SIGKILL');
   };
   signal?.addEventListener('abort', giveUp, { once: true });
   try {
