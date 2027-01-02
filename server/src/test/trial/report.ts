@@ -26,11 +26,11 @@ export class Report {
   }
 
   end(): boolean {
-    console.log('\nHow long each request took (half of them, 95 of 100, the slowest):');
+    console.log('\nHow long each request took (half of them, 95 of 100, 99 of 100, the slowest):');
     for (const [kind, all] of this.#waits) {
       const sorted = all.toSorted((one, other) => one - other);
       const at = (share: number): string => second(sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))] ?? 0);
-      console.log(`  ${kind.padEnd(34)} ${String(all.length).padStart(5)} times  ${at(0.5)}, ${at(0.95)}, ${at(1)}`);
+      console.log(`  ${kind.padEnd(34)} ${String(all.length).padStart(5)} times  ${at(0.5)}, ${at(0.95)}, ${at(0.99)}, ${at(1)}`);
     }
     console.log(
       this.#problems.length === 0 ? '\nThe trial found no problem.' : `\nThe trial found ${String(this.#problems.length)} problem(s):`,
