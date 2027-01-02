@@ -22,7 +22,7 @@ function useMarkedInView(marked: readonly string[]) {
 }
 
 export function DesignDocument({ design, text, whole = false, marked = [] }: DesignDocumentProps) {
-  const sections = sectionsOf(text).filter(({ title }) => whole || title !== 'Acceptance criteria');
+  const sections = sectionsOf(text).filter(({ title }) => whole || title !== 'Done when');
   const inView = useMarkedInView(marked);
   return (
     <Panel ref={inView} as="article" aria-label="Text of the design" padding="md" className="space-y-8">

@@ -10,8 +10,8 @@ export interface ManagerView {
 export type ManagerAnswer =
   { kind: 'none' } | { kind: 'leave'; reason: string } | { kind: 'approve'; reason: string } | { kind: 'send_back'; comment: string };
 
-const EVERYTHING_CHECKED = 'every check passed and every criterion is met.';
-const SOMETHING_UNMET = 'every check passed, but not every criterion is met.';
+const EVERYTHING_CHECKED = 'every check passed and every point of Done when is proven.';
+const SOMETHING_UNMET = 'every check passed, but not every point of Done when is proven.';
 const SOMETHING_MISSING = 'something you asked for is missing or was not checked.';
 
 function blocked(pr: PullRequestSummary): ManagerAnswer | null {
@@ -22,7 +22,7 @@ function blocked(pr: PullRequestSummary): ManagerAnswer | null {
   return pr.checks.pending > 0 ? { kind: 'none' } : null;
 }
 
-const unmet = ({ criteria }: Run['review']) => criteria.some(({ met }) => !met);
+const unmet = ({ criteria }: Run['review']) => criteria.some(({ proof }) => !proof);
 
 const riskOf = (review: Run['review'], { risk }: ManagerView) => risk ?? (unmet(review) ? SOMETHING_MISSING : undefined);
 

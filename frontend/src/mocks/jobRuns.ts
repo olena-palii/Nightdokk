@@ -1,3 +1,4 @@
+import { tested, unproven } from './donePoints';
 import { seedReport } from "./runReports";
 import type { Run } from "@/domain/types";
 import { planArtifact } from "@/domain/planning";
@@ -67,7 +68,7 @@ export const JOB_RUNS: Run[] = [
     review: {
       summary: "Verifying SQLite Online Backup API (VACUUM INTO) under 50 concurrent writer threads.",
       criteria: [
-        { text: "Zero SQLITE_BUSY failures across 50 iterations", met: true, evidence: "test_backup.py" },
+        tested('Zero SQLITE_BUSY failures across 50 iterations', '50 backups during writes all succeed.', 'backs up while 50 writers write', { log: true }),
       ],
       blocks: [{ kind: "criteria" }],
     },
@@ -135,16 +136,10 @@ export const JOB_RUNS: Run[] = [
     review: {
       summary: "Adjusted WebAudio gain ramp to eliminate click artifacts on short notification chimes.",
       criteria: [
-        { text: "Peak amplitude stays below -1 dBFS", met: false, evidence: "Paused on Codex 5h quota" },
+        unproven('A chime never clips', 'The run paused on the Codex quota before it measured the chimes.', 'design-37'),
       ],
       blocks: [
         { kind: "criteria" },
-        {
-          kind: "comparison",
-          screens: [
-            { id: "scr-5", title: "Waveform Envelope", caption: "Attack/release ramp comparison", kind: "chart", change: "changed" },
-          ],
-        },
       ],
     },
   },

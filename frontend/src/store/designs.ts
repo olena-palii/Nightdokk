@@ -9,7 +9,6 @@ export interface DesignsStore {
   approveVersion: (id: string, version: number) => void;
   draftAnswer: (id: string, question: string, draft: string) => void;
   answerQuestions: (id: string) => void;
-  acceptProof: (id: string, proofId: string) => void;
   chooseDesign: (storyId: string, id: string) => void;
   removeDesign: (storyId: string) => void;
   moveTo: (id: string, status: DesignStatus, text?: string) => void;

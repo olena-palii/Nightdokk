@@ -4,6 +4,7 @@ import { useDesignManager } from '@/features/design-parts/useDesignManager';
 import { useChatLog } from '@/features/manager-chat/useChatLog';
 import { useChatsStore } from '@/store/chats';
 import { useDesignsStore } from '@/store/designs';
+import { useRunsStore } from '@/store/runs';
 import { FloatingChat } from '@/ui';
 import { designReply, greeting, waitsForReason } from './designReplies';
 
@@ -21,6 +22,7 @@ const KEEP = { label: 'Keep it', prompt: 'Keep it' };
 export function DesignTalk({ design, open, onOpenChange, placed }: DesignTalkProps) {
   const { write, moveTo } = useDesignsStore();
   const manager = useDesignManager()(design);
+  const { runs } = useRunsStore();
   const title = manager?.name ?? design.title;
   const thread = `design:${design.id}`;
   const lastReply = useChatsStore().managerChatThreads[thread]?.at(-1)?.text;
@@ -29,6 +31,7 @@ export function DesignTalk({ design, open, onOpenChange, placed }: DesignTalkPro
       design,
       manager: manager?.name ?? MANAGER,
       lastReply,
+      runs,
       write: (version) => write(design.id, version),
       moveTo: (status, text) => moveTo(design.id, status, text),
     }),
