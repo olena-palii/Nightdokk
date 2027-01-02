@@ -4,10 +4,11 @@ import { askSuggested } from '@/test/askSuggested';
 import { pressBack } from '@/test/pressBack';
 import { chooseValue, openList } from '@/test/select';
 import { PrototypeApp } from './PrototypeShell';
+import { ALWAYS_YOU } from '@/test/alwaysYou';
 
 function open(hash: string) {
   window.history.replaceState(null, '', hash);
-  render(<PrototypeApp />);
+  render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
 }
 
 const click = (name: string | RegExp) => {
@@ -99,7 +100,8 @@ describe('the list of designs', () => {
     expect(row('design-31').getByText('1 change').parentElement).toHaveAttribute('data-tone', 'quiet');
     expect(row('design-34').getByText('2 questions')).toBeVisible();
     expect(row('design-38').getByText('To approve')).toBeVisible();
-    expect(row('design-37').queryByText(/change|approve|question/)).not.toBeInTheDocument();
+    expect(row('design-37').getByText('Approved by you')).toBeInTheDocument();
+    expect(row('design-37').queryByText(/change|question/)).not.toBeInTheDocument();
   });
 
   it('keeps the tab while the user looks at a design and comes back', async () => {

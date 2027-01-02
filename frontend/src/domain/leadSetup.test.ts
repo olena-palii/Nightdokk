@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { anotherCompany, copyNameProblem, type LeadProfile } from './leadSetup';
 
-const coding: LeadProfile = { name: 'Coding', model: 'claude-opus', effort: 'medium', agent: 'project-lead', skills: [], helpers: [] };
+const coding: LeadProfile = {
+  name: 'Coding',
+  approver: 'auto',
+  model: 'claude-opus',
+  effort: 'medium',
+  agent: 'project-lead',
+  skills: [],
+  helpers: [],
+};
 
 describe('lead profiles', () => {
   it('asks only when the new model is from another company', () => {
