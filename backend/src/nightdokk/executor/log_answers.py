@@ -11,12 +11,14 @@ from nightdokk.adapters.podman_commands import (
 )
 from nightdokk.adapters.podman_logs import PodmanLogs
 from nightdokk.core.ports import NodeUnavailableError
-from nightdokk.executor.channel import Call, Handler
+from nightdokk.executor.channel import Call, Handler, ServerGoneError
 from nightdokk.executor.handlers import sending
 from nightdokk.executor.messages import LineCount, LogRequest
 
+_LONGEST_LINE = 80 * 1024 * 1024
 
-def _ending_with(call: Call, longest: int = -1) -> Following:
+
+def _ending_with(call: Call, longest: int) -> Following:
     return Following(
         longest=longest,
         note_start=lambda process: call.on_stop(partial(end_program, process)),
@@ -25,7 +27,7 @@ def _ending_with(call: Call, longest: int = -1) -> Following:
 
 def _read_lines(podman: str, params: LogRequest, call: Call) -> LineCount:
     commands = PodmanCommands(
-        follow=partial(follow_within, how=_ending_with(call)),
+        follow=partial(follow_within, how=_ending_with(call, _LONGEST_LINE)),
         read=partial(follow_within, how=_ending_with(call, LONGEST_PIECE)),
     )
     logs = PodmanLogs(podman, commands)
@@ -44,6 +46,8 @@ def _read_lines(podman: str, params: LogRequest, call: Call) -> LineCount:
     except Exception:
         if not call.is_stopped():
             raise
+    if call.is_abandoned():
+        raise ServerGoneError
     return LineCount(lines=call.lines)
 
 

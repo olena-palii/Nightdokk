@@ -72,21 +72,30 @@ it('starts a real executor again after it was killed, and names the folders agai
   ).toHaveLength(2);
 });
 
-it('waits longer after each start that fails, and from the beginning after one that ran well', async () => {
+it('waits longer after each start that fails, and from the beginning after one that was ready for a minute', async () => {
   const clock = vi.spyOn(performance, 'now');
   onTestFinished(() => clock.mockRestore());
   let now = 0;
   clock.mockImplementation(() => now);
   let starts = 0;
-  const { stop, kept } = keeping(() => {
+  const { stop, kept, executors } = keeping(() => {
     starts += 1;
-    if (starts === 8) now += 60_000;
-    if (starts === 10) stop.abort();
-    return Promise.reject(new Error('No memory'));
+    if (starts === 11) stop.abort();
+    if (starts !== 7 && starts !== 9) {
+      now += 60_000;
+      return Promise.reject(new Error('No greeting'));
+    }
+    const executor = pretendExecutor(NODE);
+    const readyFor = starts === 7 ? 59_999 : 60_000;
+    void executors.connected(executors.count + 1).then(() => {
+      now += readyFor;
+      executor.end();
+    });
+    return Promise.resolve(executor);
   });
   await kept;
   const seconds = pauses.map((milliseconds) => milliseconds / 1000);
-  expect(seconds.slice(0, 9)).toEqual([1, 5, 15, 30, 60, 60, 60, 1, 5]);
+  expect(seconds.slice(0, 10)).toEqual([1, 5, 15, 30, 60, 60, 60, 60, 1, 5]);
 });
 
 it('goes on without the folder that the executor refuses', async () => {

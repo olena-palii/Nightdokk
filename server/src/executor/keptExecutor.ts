@@ -41,14 +41,17 @@ async function nameFolders({ folders, log }: KeptNode, connection: Connection, o
   onNamed();
 }
 
-async function runOnce(node: KeptNode, stopped: AbortSignal): Promise<void> {
+async function runOnce(node: KeptNode, stopped: AbortSignal, onReady: () => void): Promise<void> {
   const executor = await node.start(AbortSignal.any([stopped, AbortSignal.timeout(GREETING_MS)]));
   const { connection } = executor;
   const stop = (): void => connection.end(stopped.reason);
   stopped.addEventListener('abort', stop, { once: true });
   try {
     if (stopped.aborted) return;
-    await nameFolders(node, connection, () => node.executors.connect(node.id, connection));
+    await nameFolders(node, connection, () => {
+      node.executors.connect(node.id, connection);
+      onReady();
+    });
     throw await connection.ended;
   } finally {
     stopped.removeEventListener('abort', stop);
@@ -60,13 +63,16 @@ export async function keepExecutor(node: KeptNode, stopped: AbortSignal): Promis
   const isStopped = (): boolean => stopped.aborted;
   let failures = 0;
   while (!isStopped()) {
-    const began = performance.now();
+    let readyFrom = Infinity;
+    const onReady = (): void => {
+      readyFrom = performance.now();
+    };
     try {
-      await runOnce(node, stopped);
+      await runOnce(node, stopped, onReady);
     } catch (error) {
       if (!isStopped()) node.log.error(`The executor of node ${node.id} does not run`, error);
     }
-    if (performance.now() - began >= RAN_WELL_MS) failures = 0;
+    if (performance.now() - readyFrom >= RAN_WELL_MS) failures = 0;
     const pause = PAUSES_MS[Math.min(failures, PAUSES_MS.length - 1)];
     failures += 1;
     await wait(pause, undefined, { signal: stopped }).catch(() => undefined);

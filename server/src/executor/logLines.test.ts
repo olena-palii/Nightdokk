@@ -1,9 +1,12 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { kill } from 'node:process';
 import { expect, it } from 'vitest';
 import { ExecutorFailedError, NodeUnavailableError } from '../core/errors.ts';
 import { pretendPodman } from '../test/pretendPodman.ts';
 import { startedNode } from '../test/realExecutor.ts';
 import { idOf } from '../test/samples.ts';
+import { temporaryFolder } from '../test/storedSession.ts';
 import { NodeExecutors } from './nodeExecutors.ts';
 
 const SLOW = 60_000;
@@ -89,18 +92,16 @@ it('goes on after its last line with a new executor', { timeout: SLOW }, async (
   expect(await collected(first.containers.readLines({ ...FOLLOWED, after: 2 }))).toEqual(['three\n']);
 });
 
-it('does not take more lines than it can hold from a container that prints without end', { timeout: SLOW }, async () => {
-  pretendPodman(`exec yes '${'x'.repeat(1000)}'`);
+it('pauses a container that prints more than the server reads, until it reads on', { timeout: SLOW }, async () => {
+  const done = path.join(temporaryFolder(), 'done');
+  pretendPodman(`yes '${'x'.repeat(1000)}' | head -n 40000; echo done > '${done}'`);
   const { containers, connection } = await startedNode();
-  const before = process.memoryUsage().heapUsed;
   const lines = containers.readLines(FOLLOWED)[Symbol.asyncIterator]();
   await lines.next();
-  const echo = { lines: ['x'.repeat(1000)], repeat: 50_000 };
-  await connection.call('executor.echo', echo);
-  await connection.call('executor.echo', echo);
-  expect(process.memoryUsage().heapUsed - before).toBeLessThan(200 * 1024 * 1024);
-  for (let count = 0; count < 20_000; count += 1) expect((await lines.next()).value).toHaveLength(1001);
-  await lines.return?.();
+  await connection.call('executor.echo', { lines: ['x'.repeat(1000)], repeat: 100_000 });
+  expect(existsSync(done)).toBe(false);
+  expect(await collected({ [Symbol.asyncIterator]: () => lines })).toHaveLength(39_999);
+  expect(existsSync(done)).toBe(true);
 });
 
 it('refuses a log with the wrong kind of limit', { timeout: SLOW }, async () => {
@@ -108,4 +109,14 @@ it('refuses a log with the wrong kind of limit', { timeout: SLOW }, async () => 
   const { containers } = await startedNode();
   await expect(collected(containers.readLines({ ...FOLLOWED, follow: false }))).rejects.toThrow('needs one');
   await expect(collected(containers.readLines({ ...FOLLOWED, max_bytes: 5 }))).rejects.toThrow('needs one');
+});
+
+it('a reader that stops early does not learn that the executor ended meanwhile', { timeout: SLOW }, async () => {
+  pretendPodman(WITHOUT_END);
+  const { containers, connection } = await startedNode();
+  const lines = containers.readLines(FOLLOWED)[Symbol.asyncIterator]();
+  await lines.next();
+  const left = lines.return?.();
+  connection.end(new Error('The executor has ended'));
+  await expect(left).resolves.toMatchObject({ done: true });
 });

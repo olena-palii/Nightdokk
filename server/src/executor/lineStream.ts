@@ -76,7 +76,8 @@ export async function* linesOf(
     reading.abort();
   };
   signal?.addEventListener('abort', stop, { once: true });
-  ask({ onLine: (line) => waiting.add(line), signal: reading.signal }).then(
+  const answer = ask({ onLine: (line) => waiting.add(line), signal: reading.signal });
+  answer.then(
     () => waiting.end({}),
     (error: unknown) => waiting.end({ error }),
   );
@@ -85,5 +86,6 @@ export async function* linesOf(
   } finally {
     signal?.removeEventListener('abort', stop);
     stop();
+    await answer;
   }
 }

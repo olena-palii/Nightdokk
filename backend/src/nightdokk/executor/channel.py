@@ -76,6 +76,7 @@ class Call:
     _id: int
     _output: _Output
     _stopped: Event = field(default_factory=Event)
+    _cancelled: Event = field(default_factory=Event)
     _flows: Event = field(default_factory=_may_send)
     _end_work: Callable[[], None] = _nothing
     _lines: int = 0
@@ -86,6 +87,13 @@ class Call:
 
     def is_stopped(self) -> bool:
         return self._stopped.is_set()
+
+    def is_abandoned(self) -> bool:
+        return self.is_stopped() and not self._cancelled.is_set()
+
+    def cancel(self) -> None:
+        self._cancelled.set()
+        self.stop()
 
     def stop(self) -> None:
         self._stopped.set()
@@ -155,7 +163,7 @@ class Channel:
     def _accept(self, message: ToExecutor) -> None:
         match message:
             case CancelMessage(cancel=number):
-                self._tell(number, Call.stop)
+                self._tell(number, Call.cancel)
             case PauseMessage(pause=number):
                 self._tell(number, Call.pause)
             case ResumeMessage(resume=number):

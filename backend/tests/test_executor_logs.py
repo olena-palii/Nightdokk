@@ -5,7 +5,7 @@ import select
 import tempfile
 import tracemalloc
 from collections.abc import Callable, Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from threading import Thread
 from time import monotonic
@@ -15,7 +15,7 @@ from uuid import UUID
 import pytest
 
 from executor_process import running_executor
-from nightdokk.executor.channel import KNOWN, Call, Channel, Handler
+from nightdokk.executor.channel import KNOWN, BadMessageError, Call, Channel, Handler
 from nightdokk.executor.log_answers import log_handlers
 from nightdokk.executor.messages import LineCount, LogRequest
 
@@ -43,7 +43,7 @@ class Conversation:
             self._jobs[-1].start()
 
         def serve() -> None:
-            with open(requests, "rb") as lines:
+            with open(requests, "rb") as lines, suppress(BadMessageError):
                 Channel(self._output, handlers, spawn).serve(_NODE, lines)
 
         self._serving = Thread(target=serve, daemon=True)
@@ -204,3 +204,24 @@ def test_work_that_is_ended_before_its_program_starts_ends_the_program_and_never
         Channel(output.fileno(), (handler,), spawn).serve(_NODE, lines)
         assert not jobs[0].is_alive()
     assert ended[0] == "program"
+
+
+def test_a_log_that_the_executor_ends_by_itself_never_looks_finished(tmp_path: Path) -> None:
+    with _talking(_podman(tmp_path, "echo one; exec sleep 600")) as talk:
+        talk.ask(**_FOLLOW)
+        assert talk.read()["line"]["text"] == "one\n"
+        talk.send(wrong="message")
+        assert talk.work_ends_within(20)
+        assert not talk.says_something_within(0)
+
+
+def test_an_endless_line_of_a_running_container_comes_in_parts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("nightdokk.executor.log_answers._LONGEST_LINE", 1000)
+    script = "head -c 2500 /dev/zero | tr '\\0' x; echo; echo next"
+    with _talking(_podman(tmp_path, script)) as talk:
+        talk.ask(**_FOLLOW)
+        lines = [talk.read()["line"]["text"] for _ in range(4)]
+        assert lines == ["x" * 1000, "x" * 1000, "x" * 500 + "\n", "next\n"]
+        assert talk.read() == {"id": 1, "result": {"lines": 4}}

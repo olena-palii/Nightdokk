@@ -1,3 +1,4 @@
+import { setImmediate } from 'node:timers/promises';
 import { expect, it } from 'vitest';
 import type { CallOptions } from './connection.ts';
 import { linesOf } from './lineStream.ts';
@@ -26,14 +27,20 @@ it('asks only when somebody reads', async () => {
 });
 
 it('cancels the request when the reader stops early', async () => {
-  const { lines, options } = asked();
+  const { lines, options, answer } = asked();
   const first = lines.next();
   options().onLine('one');
   options().onLine('two');
   await expect(first).resolves.toEqual({ done: false, value: 'one' });
   expect(options().signal.aborted).toBe(false);
-  await lines.return();
+  const left = lines.return();
+  let hasLeft = false;
+  void left.then(() => (hasLeft = true));
+  await setImmediate();
   expect(options().signal.aborted).toBe(true);
+  expect(hasLeft).toBe(false);
+  answer.resolve(undefined);
+  await left;
 });
 
 it.each(['while it waits for a line', 'between two lines'])('a cancel %s is never the end of the log', async (when) => {
@@ -72,4 +79,14 @@ it('asks for a pause when much waits, and lets go when little is left', async ()
     await Promise.resolve();
     expect(isFree).toBe(expected);
   }
+});
+
+it('reports what fails after the reader has stopped', async () => {
+  const { lines, options, answer } = asked();
+  const first = lines.next();
+  options().onLine('one');
+  await first;
+  const left = lines.return();
+  answer.reject(new Error('The network was not removed'));
+  await expect(left).rejects.toThrow('The network was not removed');
 });
