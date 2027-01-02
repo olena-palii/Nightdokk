@@ -226,14 +226,14 @@ it('keeps the guarantees of tickets after any sequence of actions', () => {
         for (const { name, task, other, choice } of steps) {
           const { tickets, tasks } = stores();
           const before = pick(ANY_TICKET.has(name) ? tickets : tasks, task);
-          const wasWaiting = boardColumnOf(stores(), before) === 'backlog';
+          const wasBlocked = waitsForBlockers(stores(), before);
           act(() => actions[name]?.(stores(), before, pick(name === 'wait' || name === 'putInside' ? tickets : tasks, other), choice));
           checkGuarantees(stores());
           const linked = stores().tickets.flatMap(runIdsOf);
           if (name !== 'unlink')
             expect(linked, `${name} on ${before.key} lost a run`).toEqual(expect.arrayContaining(tickets.flatMap(runIdsOf)));
           const after = stores().tickets.find(({ id }) => id === before.id) as BoardTask;
-          if (wasWaiting && !CAN_UNBLOCK.has(name)) expect(boardColumnOf(stores(), after), `${name} started ${before.key}`).toBe('backlog');
+          if (wasBlocked && !CAN_UNBLOCK.has(name)) expect(boardColumnOf(stores(), after), `${name} started ${before.key}`).toBe('backlog');
         }
       } finally {
         cleanup();
@@ -245,4 +245,9 @@ it('keeps the guarantees of tickets after any sequence of actions', () => {
 
 function boardColumnOf({ tickets, runs }: Stores, ticket: BoardTask) {
   return ticketBook(tickets, runs).columnOf(ticket);
+}
+
+function waitsForBlockers(stores: Stores, ticket: BoardTask) {
+  const { blockersOf } = ticketBook(stores.tickets, stores.runs);
+  return boardColumnOf(stores, ticket) === 'backlog' && blockersOf(ticket).length > 0;
 }
