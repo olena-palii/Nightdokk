@@ -43,9 +43,8 @@ it('the served Nightdokk asks GitHub before it starts a run, and stops while the
   const response = await server.post('/api/runs', { task: 'Add a button' });
   const { id } = (await response.json()) as { id: string };
   const said = (): string => (existsSync(asked) ? readFileSync(asked, 'utf8') : '');
-  while (!said().endsWith('\n')) await once(changes, 'change');
+  while (!said().includes(`branch=nightdokk/${id}`)) await once(changes, 'change');
 
-  expect(said()).toContain(`branch=nightdokk/${id}`);
   expect(await (await server.fetch(`/api/runs/${id}`)).json()).toMatchObject({ state: 'queued', session_ids: [] });
   server.child.kill('SIGTERM');
   expect(await server.ended()).toBe('SIGTERM');
