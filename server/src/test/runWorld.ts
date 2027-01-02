@@ -278,6 +278,7 @@ export class RunWorld {
   async #start(launched: Launched): Promise<Session> {
     const { session, options } = launched;
     if (!this.providers.has(session.provider)) throw new UnknownProviderError(session.provider);
+    await this.computer.answer('serverDisk', () => undefined);
     if (this.computer.diskFull) throw new DiskFullError('disk full');
     this.sessions.transaction(() => {
       this.sessions.createSession(session);
