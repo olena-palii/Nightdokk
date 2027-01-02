@@ -23,7 +23,7 @@ backend/src/nightdokk/app/retention.py | 2fe47738a848 | parts moved to server/sr
   RetentionService | replaced by Retention in server/src/app/retention.ts
   RetentionService.run | replaced by Retention.run in server/src/app/retention.ts
   RetentionService._prune | replaced by Retention.#prune in server/src/app/retention.ts
-  RetentionService._commits_are_safe | replaced by Retention.#commitsAreSafe in server/src/app/retention.ts
+  RetentionService._commits_are_safe | replaced by isSafe and Retention.#fetchOf in server/src/app/retention.ts
 backend/tests/test_branches.py | 82f91c769c87 | moved to server/src/app/branchFetches.test.ts, server/src/app/retention.test.ts
   test_every_finished_session_is_fetched
   test_a_session_of_its_own_does_not_wait_for_the_search_for_secrets | replaced by a session of its own does not wait for the search for secrets in server/src/app/branchFetches.test.ts

@@ -55,7 +55,10 @@ export class PretendClones {
   }
 
   executor(executor: Executor, nodeId: string): Executor {
-    if (this.real !== null) return { ...executor, ...this.real };
+    if (this.real !== null) {
+      const { workspaces, secrets, files } = this.real;
+      return { ...executor, workspaces, secrets, files };
+    }
     const answer = async <T>(work: () => T): Promise<T> => {
       await Promise.resolve();
       if (this.downNodes.has(nodeId)) throw new NodeUnavailableError();
