@@ -45,6 +45,7 @@ exec '{GIT}' "$@"
 
 class Started:
     def __init__(self, folder: Path, *options: str) -> None:
+        self._asked = 0
         command = [sys.executable, "-m", "nightdokk.executor", "--node", _NODE]
         self.process = subprocess.Popen(
             [*command, "--data", str(folder / "data"), *options],
@@ -62,9 +63,23 @@ class Started:
         return json.loads(self.process.stdout.readline())
 
     def ask(self, method: str, **params: object) -> None:
+        self._asked += 1
+        self._send({"id": self._asked, "method": method, "params": params})
+
+    def wait_for_search(self) -> None:
+        while not self.is_search_ready():
+            pass
+
+    def is_search_ready(self) -> bool:
+        self.ask("secrets.check")
+        return self.read()["result"] == {"available": True}
+
+    def cancel(self) -> None:
+        self._send({"cancel": self._asked})
+
+    def _send(self, message: dict[str, object]) -> None:
         assert self.process.stdin is not None
-        line = json.dumps({"id": 1, "method": method, "params": params})
-        self.process.stdin.write(f"{line}\n".encode())
+        self.process.stdin.write(f"{json.dumps(message)}\n".encode())
         self.process.stdin.flush()
 
     def close_its_input(self) -> None:
@@ -170,3 +185,211 @@ def test_work_is_still_waited_for_when_other_work_could_not_begin(
     go.set()
     work.end(60)
     assert done.is_set()
+
+
+_OWNER = {"id": _PROJECT, "folder": "owner"}
+_COMMIT, _OTHER_TIP = "a" * 40, "b" * 40
+_ASKED: dict[str, tuple[str, dict[str, object]]] = {
+    "gh": ("github.set_resolved", {"thread": "T1", "resolved": True}),
+    "git": (
+        "git.refresh_copy",
+        {"project": _PROJECT, "url": "https://example.test/one.git", "base": "main"},
+    ),
+    "gitleaks": (
+        "secrets.find_in_texts",
+        {"texts": [{"where": "the message", "text": "private", "path": None}]},
+    ),
+    "git merge-base": (
+        "git.push",
+        {
+            "project": _OWNER,
+            "url": "https://example.test/one.git",
+            "branch": "one",
+            "commit": _COMMIT,
+        },
+    ),
+    "git log": ("git.new_subjects", {"project": _OWNER, "commit": _COMMIT}),
+    "git rev-list": ("git.has_work", {"project": _OWNER, "commit": _COMMIT, "base": "main"}),
+}
+
+
+class Hanging:
+    def __init__(self, folder: Path, program: str, monkeypatch: pytest.MonkeyPatch) -> None:
+        programs, self.temporary = folder / "bin", folder / "tmp"
+        for each in (programs, self.temporary):
+            each.mkdir()
+        self._began, never = folder / "began", folder / "never"
+        for pipe in (self._began, never):
+            os.mkfifo(pipe)
+        found = programs / "gitleaks"
+        texts = {"node": f"#!/bin/sh\necho '{found}'\n", "gitleaks": "#!/bin/sh\n"}
+        name, _, command = program.partition(" ")
+        others = f"echo {_OTHER_TIP}; exit"
+        only = f'case " $* " in *" {command} "*) ;; *) {others};; esac\n' if command else ""
+        hang = f"echo $$ > '{self._began}'\nread -r line < '{never}'\n"
+        texts[name] = f"#!/bin/sh\n{only}{hang}"
+        for name, text in texts.items():
+            (programs / name).write_text(text, encoding="utf-8")
+            (programs / name).chmod(0o755)
+        monkeypatch.setenv("PATH", str(programs), prepend=os.pathsep)
+        monkeypatch.setenv("TMPDIR", str(self.temporary))
+        self.executor = Started(
+            folder, "--finish-seconds", "600", "--gitleaks-installer", "gitleaks.mjs"
+        )
+        self.executor.read()
+
+    def begin(self, program: str) -> None:
+        self.executor.wait_for_search()
+        folder = str(self.temporary.parent)
+        self.executor.ask("project.set_folder", project=_PROJECT, folder=folder, worktrees=None)
+        self.executor.read()
+        method, params = _ASKED[program]
+        self.executor.ask(method, **params)
+
+    def process_id(self) -> int:
+        return int(self._began.read_text(encoding="utf-8"))
+
+
+def _is_running(process: int) -> bool:
+    try:
+        os.kill(process, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+@pytest.mark.parametrize("program", [*_ASKED, "node"])
+def test_a_program_that_hangs_ends_with_the_executor_and_leaves_no_text_behind(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, program: str
+) -> None:
+    hanging = Hanging(tmp_path, program, monkeypatch)
+    if program != "node":
+        hanging.begin(program)
+    process = hanging.process_id()
+    assert _is_running(process)
+    assert any(hanging.temporary.iterdir()) == (program == "gitleaks")
+
+    hanging.executor.close_its_input()
+    hanging.executor.wait_for_everything_it_started()
+
+    assert not _is_running(process)
+    assert list(hanging.temporary.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    ("program", "failure"),
+    [
+        ("gh", ("remote", "unreachable")),
+        ("git", ("remote", "unreachable")),
+        ("gitleaks", ("failed", None)),
+        ("git merge-base", ("remote", "unreachable")),
+        ("git log", ("vcs", None)),
+        ("git rev-list", ("vcs", None)),
+    ],
+)
+def test_a_cancel_ends_a_program_that_hangs_and_is_never_a_success(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, program: str, failure: tuple[str, str | None]
+) -> None:
+    hanging = Hanging(tmp_path, program, monkeypatch)
+    hanging.begin(program)
+    process = hanging.process_id()
+
+    hanging.executor.cancel()
+    error = hanging.executor.read()["error"]
+
+    assert not _is_running(process)
+    assert isinstance(error, dict)
+    assert (error["kind"], error["problem"]) == failure
+    hanging.executor.close_its_input()
+    hanging.executor.wait_for_everything_it_started()
+
+
+def test_a_log_whose_reading_was_cancelled_is_never_taken_for_the_whole_log(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    log = tmp_path / "log"
+    log.write_text("a line of the log\n" * 200_000, encoding="utf-8")
+    gh = tmp_path / "gh"
+    gh.write_text(f"#!/bin/sh\nexec cat '{log}'\n", encoding="utf-8")
+    gh.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
+    executor = Started(tmp_path)
+    executor.read()
+    repository = {"owner": "someone", "name": "project"}
+    executor.ask("github.read_check_log", repository=repository, url="https://example.test/job/1")
+    assert "line" in executor.read()
+
+    executor.cancel()
+    while "line" in (said := executor.read()):
+        pass
+
+    assert said["error"] == {
+        "kind": "remote",
+        "message": "Nightdokk is stopping",
+        "problem": "unreachable",
+    }
+    executor.close_its_input()
+    executor.wait_for_everything_it_started()
+
+
+@pytest.mark.parametrize(
+    ("method", "more"), [("git.added_by_branch", {}), ("secrets.find_in_branch", {"limit": 1})]
+)
+def test_a_cancel_ends_the_reading_of_a_branch_before_its_next_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, method: str, more: dict[str, object]
+) -> None:
+    repo, workspace = tmp_path / "repo", _workspace(tmp_path)
+    programs, temporary = tmp_path / "bin", tmp_path / "tmp"
+    began, go, read = (tmp_path / name for name in ("began", "go", "read"))
+    for each in (programs, temporary):
+        each.mkdir()
+    for pipe in (began, go):
+        os.mkfifo(pipe)
+    identity = ["-c", "user.name=Test", "-c", "user.email=test@nightdokk.local"]
+    commit = [*identity, "commit", "-q", "--allow-empty", "-m", "one"]
+    for arguments in (
+        ["init", "-q", "-b", "main", str(repo)],
+        ["-C", str(repo), *commit],
+        ["clone", "-q", str(repo), str(workspace)],
+        ["-C", str(workspace), "checkout", "-q", "-b", "one"],
+        *[["-C", str(workspace), *commit]] * 3,
+    ):
+        subprocess.run([GIT, *arguments], check=True)
+    texts = {
+        "git": f"""case " $* " in *" cat-file "*)
+  echo read >> '{read}'
+  if [ "$(wc -l < '{read}')" -eq 1 ]; then echo began > '{began}'; read -r go < '{go}'; fi
+esac
+exec '{GIT}' "$@"
+""",
+        "gitleaks": "exit 1\n",
+        "node": f"echo '{programs / 'gitleaks'}'\n",
+    }
+    for name, text in texts.items():
+        (programs / name).write_text(f"#!/bin/sh\n{text}", encoding="utf-8")
+        (programs / name).chmod(0o755)
+    monkeypatch.setenv("PATH", str(programs), prepend=os.pathsep)
+    monkeypatch.setenv("TMPDIR", str(temporary))
+    executor = Started(tmp_path, "--gitleaks-installer", "gitleaks.mjs")
+    executor.read()
+    executor.ask("project.set_folder", project=_PROJECT, folder=str(repo), worktrees=None)
+    executor.read()
+    executor.wait_for_search()
+    place = {"kind": "session", "id": _SESSION}
+    executor.ask(method, project=_OWNER, workspace=place, branch="one", **more)
+    assert began.read_text(encoding="utf-8") == "began\n"
+
+    executor.cancel()
+    assert executor.is_search_ready()
+    go.write_text("go\n", encoding="utf-8")
+    error = executor.read()["error"]
+
+    assert error == {
+        "kind": "vcs",
+        "message": "Reading what one adds was stopped",
+        "problem": None,
+    }
+    assert read.read_text(encoding="utf-8") == "read\n"
+    assert list(temporary.iterdir()) == []
+    executor.close_its_input()
+    executor.wait_for_everything_it_started()
