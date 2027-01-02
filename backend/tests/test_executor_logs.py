@@ -412,3 +412,12 @@ def test_bytes_that_are_no_text_come_the_same_way_live_and_at_the_end(tmp_path: 
         lines, answer = _lines_and_answer(talk)
     assert lines == ["a\N{REPLACEMENT CHARACTER}\n", "b\n"]
     assert answer == {"id": 1, "result": {"lines": 2}}
+
+
+def test_the_end_of_a_container_is_heard_while_podman_gives_no_answer(tmp_path: Path) -> None:
+    log = "echo one; echo two"
+    says = _Says(live=f"{log}; exec sleep 600", log=log, runs="exit 125")
+    with _talking(_container(tmp_path, says)) as talk:
+        talk.ask(**_FOLLOW)
+        assert talk.says_something_within(20)
+        assert _lines_and_answer(talk) == (["one\n", "two\n"], {"id": 1, "result": {"lines": 2}})

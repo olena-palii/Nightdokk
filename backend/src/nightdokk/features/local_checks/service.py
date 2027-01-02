@@ -198,8 +198,9 @@ class LocalChecks:
         timed_out = Event()
 
         def stop() -> None:
-            timed_out.set()
-            self._stop(container)
+            if self._still_runs(container):
+                timed_out.set()
+                self._stop(container)
 
         timer = Timer(self._settings.time_limit.total_seconds(), stop)
         timer.daemon = True
@@ -215,6 +216,13 @@ class LocalChecks:
             self._stop(container)
             execution.remove_container(container)
         return _Finished(tuple(output), exit_code, timed_out.is_set())
+
+    def _still_runs(self, container: str) -> bool:
+        try:
+            return self._host.execution.inspect_container(container).running
+        except Exception:
+            _logger.exception("Could not look at check container %s", container)
+            return True
 
     def _stop(self, container: str) -> None:
         try:

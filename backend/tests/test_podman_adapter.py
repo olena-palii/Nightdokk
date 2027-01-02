@@ -564,6 +564,22 @@ def test_a_proxy_whose_log_hangs_is_given_up(tmp_path: Path) -> None:
     assert monotonic() - begun < 30
 
 
+def test_a_long_log_is_read_as_long_as_it_goes_on(tmp_path: Path) -> None:
+    podman = tmp_path / "podman"
+    podman.write_text("#!/bin/sh\nfor i in 1 2 3 4 5 6; do echo $i; sleep 0.5; done\n")
+    podman.chmod(0o755)
+    lines = list(follow_within((str(podman), "logs"), 2))
+    assert lines == [f"{number}\n" for number in range(1, 7)]
+
+
+def test_a_program_that_answers_a_question_has_a_limit_for_all_its_lines(tmp_path: Path) -> None:
+    podman = tmp_path / "podman"
+    podman.write_text("#!/bin/sh\nwhile echo more; do sleep 0.1; done\n")
+    podman.chmod(0o755)
+    with pytest.raises(NodeTimeoutError):
+        list(PodmanCommands().converse((str(podman), "run"), ("?",), 1, never_stopped))
+
+
 def test_a_log_program_ends_when_its_time_limit_cannot_start(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -1,6 +1,6 @@
 import os
 from collections.abc import Iterator
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
 from subprocess import CalledProcessError
@@ -16,6 +16,10 @@ from nightdokk.adapters.podman_logs import PodmanLogs
 from nightdokk.adapters.podman_running import RunningContainers
 
 _LINES = st.lists(st.sampled_from(["", "a", "ab", "ї"]), max_size=6)
+
+
+def _never() -> bool:
+    return False
 
 
 @given(
@@ -71,12 +75,12 @@ def test_many_readings_share_one_question_that_begins_after_each_batch(tmp_path:
     podman, asked = tmp_path / "podman", tmp_path / "asked"
     podman.write_text(f"#!/bin/sh\necho asked >> '{asked}'\necho one\necho two\n")
     podman.chmod(0o755)
-    running, stopped = RunningContainers(str(podman)), Future[frozenset[str]]()
+    running = RunningContainers(str(podman))
     names = ["one", "two", "three"] * 4
 
     with ThreadPoolExecutor(len(names)) as readers:
         for _ in range(2):
-            answers = readers.map(partial(running.includes, stopped=stopped), names)
+            answers = readers.map(partial(running.includes, has_ended=_never), names)
             assert list(answers) == [True, True, False] * 4
 
     assert asked.read_text().splitlines() == ["asked"] * 2
@@ -91,12 +95,12 @@ def test_an_answer_of_a_question_that_began_earlier_does_not_count(tmp_path: Pat
         f"echo began > '{began}'\ncat '{answer}'\n"
     )
     podman.chmod(0o755)
-    running, stopped = RunningContainers(str(podman)), Future[frozenset[str]]()
+    running = RunningContainers(str(podman))
 
     with ThreadPoolExecutor(1) as readers:
-        early = readers.submit(running.includes, "one", stopped)
+        early = readers.submit(running.includes, "one", _never)
         assert began.read_text() == "began\n"
-        is_running_later = running.includes("one", stopped)
+        is_running_later = running.includes("one", _never)
         answer.write_text("one\n")
         assert early.result()
     assert not is_running_later
@@ -108,11 +112,11 @@ def test_a_question_that_fails_is_asked_again_until_the_patience_ends(tmp_path: 
         f"#!/bin/sh\necho one\nif mkdir '{tmp_path}/failed' 2>/dev/null; then exit 125; fi\n"
     )
     podman.chmod(0o755)
-    assert RunningContainers(str(podman)).includes("one", Future())
+    assert RunningContainers(str(podman)).includes("one", _never)
 
     podman.write_text("#!/bin/sh\necho one\nexit 125\n")
     with pytest.raises(CalledProcessError):
-        RunningContainers(str(podman), patience=0).includes("one", Future())
+        RunningContainers(str(podman), patience=0).includes("one", _never)
 
 
 def test_readings_go_on_after_a_question_could_not_start(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -122,5 +126,5 @@ def test_readings_go_on_after_a_question_could_not_start(monkeypatch: pytest.Mon
     running = RunningContainers("true")
     with monkeypatch.context() as patched, pytest.raises(RuntimeError):
         patched.setattr(Thread, "start", refuse)
-        running.includes("one", Future())
-    assert not running.includes("one", Future())
+        running.includes("one", _never)
+    assert not running.includes("one", _never)

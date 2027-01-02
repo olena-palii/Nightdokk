@@ -1,5 +1,6 @@
 import subprocess
-from concurrent.futures import FIRST_COMPLETED, Future, wait
+from collections.abc import Callable
+from concurrent.futures import Future, wait
 from threading import Lock, Thread
 from time import monotonic, sleep
 
@@ -7,6 +8,7 @@ from nightdokk.adapters.podman_commands import COMMAND_SECONDS
 
 ASK_AGAIN_SECONDS = 1.0
 _JOIN_SECONDS = 0.05
+_LOOK_SECONDS = 0.2
 _PATIENCE_SECONDS = 120.0
 
 
@@ -21,14 +23,17 @@ class RunningContainers:
         self._next: Future[frozenset[str]] | None = None
         self.next_question_at = 0.0
 
-    def includes(self, container_id: str, stopped: Future[frozenset[str]]) -> bool:
+    def includes(self, container_id: str, has_ended: Callable[[], bool]) -> bool:
         gives_up_at = monotonic() + self._patience
-        while True:
+        while not has_ended():
             question = self._joined()
-            wait((question, stopped), return_when=FIRST_COMPLETED)
-            answered = stopped if stopped.done() else question
-            if answered.exception() is None or monotonic() >= gives_up_at:
-                return container_id in answered.result()
+            while not question.done() and not has_ended():
+                wait((question,), _LOOK_SECONDS)
+            if not question.done():
+                break
+            if question.exception() is None or monotonic() >= gives_up_at:
+                return container_id in question.result()
+        return False
 
     def _joined(self) -> Future[frozenset[str]]:
         with self._lock:

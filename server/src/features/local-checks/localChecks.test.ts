@@ -243,6 +243,37 @@ describe('the time limit', () => {
     expect(await world.logs.read(RUN, COMMIT)).toMatch(/still running\nThe checks did not finish within 0:00:00\.\n$/);
   });
 
+  it('checks that ended in time stay green while their log is still read', async () => {
+    const world = new CheckWorld();
+    world.restart({ timeLimitMs: 0 });
+    world.handOver();
+    world.exitCode = 0;
+    const timeIsUp = Promise.withResolvers<undefined>();
+    world.podman.pause = (label) => {
+      if (label === 'inspect c1' || label === 'stop c1') timeIsUp.resolve(undefined);
+      return Promise.resolve('works');
+    };
+    world.beforeEnd = () => {
+      world.podman.set('c1', { running: false });
+      return timeIsUp.promise;
+    };
+    await world.tick();
+    expect(world.verdicts()).toEqual([[RUN, COMMIT, 1]]);
+    expect(await world.logs.read(RUN, COMMIT)).toMatch(/The checks passed\.\n$/);
+  });
+
+  it('checks are stopped at the limit also when nobody can look at them', async () => {
+    const world = new CheckWorld();
+    world.restart({ timeLimitMs: 0 });
+    world.handOver();
+    world.exitCode = 137;
+    world.podman.pause = (label) => Promise.resolve(label === 'inspect c1' && !world.calls.includes('stop c1') ? 'refused' : 'works');
+    void world.endsWhenStopped();
+    await world.tick();
+    expect(world.verdicts()).toEqual([[RUN, COMMIT, 0]]);
+    expect(world.errors()).toEqual(['Could not look at check container c1']);
+  });
+
   it('the limit is an hour in which the computer is awake', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const world = new CheckWorld();

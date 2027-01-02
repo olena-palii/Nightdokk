@@ -6,7 +6,9 @@ from contextlib import suppress
 from dataclasses import dataclass
 from enum import Enum, auto
 from functools import partial
+from math import inf
 from pathlib import Path
+from time import monotonic
 from typing import IO, NamedTuple
 
 from pydantic import TypeAdapter
@@ -112,9 +114,36 @@ class Talk(NamedTuple):
     typed: tuple[str, ...] = ()
     on_stop: OnStop = never_stopped
     longest: int = -1
+    is_renewed_by_output: bool = True
 
 
 _SILENT = Talk()
+
+
+class _Patience:
+    def __init__(self, seconds: float | None, give_up: Callable[[], None]) -> None:
+        self._seconds = inf if seconds is None else seconds
+        self._give_up = give_up
+        self._is_over = False
+        self._timer: threading.Timer | None = None
+        self.renew()
+
+    def renew(self) -> None:
+        self._until = monotonic() + self._seconds
+
+    def start(self) -> None:
+        left = self._until - monotonic()
+        if left <= 0:
+            self._give_up()
+        elif left < inf and not self._is_over:
+            self._timer = threading.Timer(left, self.start)
+            self._timer.daemon = True
+            self._timer.start()
+
+    def cancel(self) -> None:
+        self._is_over = True
+        if self._timer is not None:
+            self._timer.cancel()
 
 
 def _end(process: subprocess.Popen[str], is_killed: bool) -> None:
@@ -165,22 +194,23 @@ def follow_within(
             stopped.set()
             process.kill()
 
-        timer = None if seconds is None else threading.Timer(seconds, give_up)
+        patience = _Patience(seconds, give_up)
         try:
             talk.on_stop(stop)
-            if timer is not None:
-                timer.start()
+            patience.start()
             if process.stdin is not None and not stopped.is_set():
                 _type(talk.typed, process.stdin)
-            yield from iter(partial(reading.readline, talk.longest), "")
+            for piece in iter(partial(reading.readline, talk.longest), ""):
+                if talk.is_renewed_by_output:
+                    patience.renew()
+                yield piece
             status = process.wait()
             if expired.is_set():
                 raise NodeTimeoutError
             if status and not stopped.is_set():
                 raise subprocess.CalledProcessError(status, arguments)
         finally:
-            if timer is not None:
-                timer.cancel()
+            patience.cancel()
             _end(process, stopped.is_set())
 
 
@@ -190,7 +220,9 @@ _read = partial(follow_within, talk=Talk(longest=LONGEST_PIECE))
 def _converse(
     arguments: tuple[str, ...], typed: tuple[str, ...], seconds: float, on_stop: OnStop
 ) -> Generator[str]:
-    yield from follow_within(arguments, seconds, talk=Talk(typed, on_stop, _LONGEST_ANSWER))
+    yield from follow_within(
+        arguments, seconds, talk=Talk(typed, on_stop, _LONGEST_ANSWER, is_renewed_by_output=False)
+    )
 
 
 @dataclass(frozen=True)

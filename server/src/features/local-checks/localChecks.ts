@@ -157,12 +157,15 @@ export class LocalChecks {
   async #follow(pending: PendingCheck, container: string): Promise<Finished> {
     const { containers } = this.#executor;
     let stops = Promise.resolve();
-    const stop = (): Promise<void> => (stops = Promise.all([stops, this.#stop(container)]).then(() => undefined));
+    const along = (work: Promise<void>): Promise<void> => (stops = Promise.all([stops, work]).then(() => undefined));
+    const stop = (): Promise<void> => along(this.#stop(container));
     let isTimedOut = false;
-    const endTimer = this.#afterAwake(this.#timeLimitMs, () => {
+    const stopAtLimit = async (): Promise<void> => {
+      if (!(await this.#stillRuns(container))) return;
       isTimedOut = true;
-      void stop();
-    });
+      await this.#stop(container);
+    };
+    const endTimer = this.#afterAwake(this.#timeLimitMs, () => void along(stopAtLimit()));
     this.#running = { pending, stop, stopFrom: this.#parts.clock.now() };
     const log = new LogEnd();
     let exitCode: number | null;
@@ -190,6 +193,15 @@ export class LocalChecks {
     };
     timer = setTimeout(look, milliseconds).unref();
     return () => clearTimeout(timer);
+  }
+
+  async #stillRuns(container: string): Promise<boolean> {
+    let isRunning = true;
+    const look = async (): Promise<void> => {
+      isRunning = (await this.#executor.containers.inspect(container)).running;
+    };
+    await guarded(this.#parts.log, look, `Could not look at check container ${container}`);
+    return isRunning;
   }
 
   async #stop(container: string): Promise<void> {

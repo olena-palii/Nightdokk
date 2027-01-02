@@ -18,7 +18,7 @@ from nightdokk.app.check_logs import check_log
 from nightdokk.app.session_host import SessionHost
 from nightdokk.app.stopping import StartGate
 from nightdokk.core.models import OrchestratorRun, OrchestratorRunState, Session
-from nightdokk.core.ports import ContainerSpec, NodeTimeoutError, VcsPort
+from nightdokk.core.ports import ContainerInfo, ContainerSpec, NodeTimeoutError, VcsPort
 from nightdokk.core.runs import WorkflowRun, build_runs
 from nightdokk.features.local_checks.models import NIGHTDOKK_CHECKS, CheckSet
 from nightdokk.features.local_checks.service import (
@@ -248,6 +248,9 @@ class HangingNode(RecordingNode):
         self.stopping.set()
         super().stop_container(container_id)
 
+    def inspect_container(self, container_id: str) -> ContainerInfo:
+        return replace(super().inspect_container(container_id), running=not self.stopping.is_set())
+
     def stream_logs(self, container_id: str) -> Iterator[str]:
         yield "still running"
         self.stopping.wait()
@@ -265,6 +268,38 @@ def test_checks_that_do_not_finish_in_time_are_red(checked: Checked, exit_code: 
 
     assert checked.verdicts() == [(commit, 0)]
     assert checked.log(commit).endswith("did not finish within 0:00:00.\n")
+
+
+class EndedNode(RecordingNode):
+    def __init__(self) -> None:
+        super().__init__()
+        self.time_is_up = Event()
+
+    def stop_container(self, container_id: str) -> None:
+        self.time_is_up.set()
+        super().stop_container(container_id)
+
+    def inspect_container(self, container_id: str) -> ContainerInfo:
+        self.time_is_up.set()
+        return super().inspect_container(container_id)
+
+    def stream_logs(self, container_id: str) -> Iterator[str]:
+        yield "all green"
+        self.time_is_up.wait()
+
+
+def test_checks_that_ended_in_time_stay_green_while_their_log_is_still_read(
+    checked: Checked,
+) -> None:
+    checked.node = EndedNode()
+    commit = checked.commit("just in time")
+    checked.hand_over(commit)
+    checked.node.check_exit_code = 0
+
+    checked.checks(time_limit=timedelta(0)).tick()
+
+    assert checked.verdicts() == [(commit, 1)]
+    assert checked.log(commit).endswith("The checks passed.\n")
 
 
 @pytest.mark.parametrize("start_fails", [True, False])

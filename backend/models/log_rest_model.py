@@ -10,6 +10,7 @@ DAMAGED = "a part of a line"
 
 
 class Protection(StrEnum):
+    END_INTERRUPTS = "the end of the container interrupts a question without an answer"
     OUTPUTS_APART = "the two outputs of a container are read apart"
     OLD_ONES_TOGETHER = "a container from before the update is read and counted as before"
     STILL_RUNS = "live lines count only if Podman says afterwards that the container still runs"
@@ -44,6 +45,7 @@ class State(NamedTuple):
     rest: tuple[str, ...] = ()
     saved: tuple[str, ...] = ()
     never_ends_live: bool = False
+    never_answers: bool = False
     has_slipped: bool = False
     breaks: int = 0
     slips: int = 0
@@ -134,6 +136,7 @@ class Model:
             after=after,
             saved=s.saved,
             never_ends_live=s.never_ends_live,
+            never_answers=s.never_answers,
             has_slipped=s.has_slipped,
             breaks=s.breaks,
             slips=s.slips,
@@ -172,20 +175,27 @@ class Model:
             yield Step("the other output tears the line", torn)
 
     def _asks(self, s: State) -> Iterator[Step[State]]:
-        if not self.has(Protection.ASKED_AFTERWARDS):
-            if s.answer is None and not s.held:
-                early = s._replace(answer=not s.end_is_recorded)
-                yield Step("Podman is asked before the batch", early)
-            elif s.pipe and not s.held:
-                taken = s._replace(pipe=(), held=s.pipe)
-                yield Step("the reader takes a batch after the answer", taken)
-            elif s.held and s.answer is not None:
-                yield self._decides(s, still_runs=s.answer)
-        elif s.held and s.answer is None:
+        if s.held and s.answer is not None:
+            yield self._decides(s, still_runs=s.answer)
+        elif not self.has(Protection.ASKED_AFTERWARDS):
+            yield from self._asks_too_early(s)
+        elif s.held:
+            yield from self._asks_afterwards(s)
+
+    def _asks_too_early(self, s: State) -> Iterator[Step[State]]:
+        if s.answer is None:
+            yield Step("Podman is asked before the batch", s._replace(answer=not s.end_is_recorded))
+        elif s.pipe:
+            taken = s._replace(pipe=(), held=s.pipe)
+            yield Step("the reader takes a batch after the answer", taken)
+
+    def _asks_afterwards(self, s: State) -> Iterator[Step[State]]:
+        if not s.never_answers:
             asked = s._replace(answer=not s.end_is_recorded)
             yield Step("Podman says whether the container runs", asked)
-        elif s.held and s.answer is not None:
-            yield self._decides(s, still_runs=s.answer)
+        if s.end_is_known and self.has(Protection.END_INTERRUPTS):
+            thrown_away = s._replace(held=(), pipe=(), is_live=False)
+            yield Step("the end interrupts the question", thrown_away)
 
     def _decides(self, s: State, *, still_runs: bool) -> Step[State]:
         decided = s._replace(held=(), answer=None)

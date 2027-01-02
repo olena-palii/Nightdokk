@@ -3,10 +3,10 @@ import os
 import select
 import subprocess
 from collections.abc import Generator, Iterator
-from concurrent.futures import Future, InvalidStateError
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
 from functools import partial
 from io import IncrementalNewlineDecoder, StringIO
+from threading import Event
 from time import monotonic
 from typing import NamedTuple
 
@@ -80,7 +80,7 @@ class LiveCommands(NamedTuple):
 class _Programs:
     def __init__(self) -> None:
         self._running: set[subprocess.Popen[bytes]] = set()
-        self.stopped: Future[frozenset[str]] = Future()
+        self._is_stopped = Event()
 
     @contextmanager
     def run(
@@ -89,7 +89,7 @@ class _Programs:
         with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=errors) as program:
             self._running.add(program)
             try:
-                if self.stopped.done():
+                if self._is_stopped.is_set():
                     program.kill()
                 yield program
             finally:
@@ -97,8 +97,7 @@ class _Programs:
                 self._running.discard(program)
 
     def stop(self) -> None:
-        with suppress(InvalidStateError):
-            self.stopped.set_result(frozenset())
+        self._is_stopped.set()
         for program in tuple(self._running):
             program.kill()
 
@@ -125,7 +124,7 @@ def read_while_running(
         ):
             reading, pieces = _LiveReading(live, end, running), _Pieces(longest)
             while (batch := reading.next_batch()) and running.includes(
-                commands.container_id, programs.stopped
+                commands.container_id, lambda: end.poll() is not None
             ):
                 yield from pieces.whole(batch)
             if reading.is_closed:
