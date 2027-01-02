@@ -102,6 +102,15 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **The visitor is checked before the body** of `PUT /api/remote-access`. Python answers 422 first if the body is not JSON.
 - **Requests that our pages do not send** are read by Node and Hono: a path with `..`, `%2F` or a backslash, a whole address as the path, an unknown method or `CONNECT`, more than 16 KB of headers, an unusual or second name of the host, the same cookie or `Accept` twice, or a cookie with `%`. Some get another refusal, and a few work in only one of the two servers. Each still needs the exact host and a working link or cookie.
 - **An error in the gate** has our own text in the log, without the path, because it can hold a link. Its answer has the shared headers too. The warning about the list of devices ends with the reason instead of a traceback.
+- **The pages for devices** have an `ETag` made from their content, and no `Last-Modified`. The answer to a `HEAD` has no `Content-Length`. A request for a part of a file gets the whole file. A folder without `/` at the end of its address is not found, where Python would redirect to its `index.html`, and neither is a file with `/` at the end or an API address with an encoded `/api/`. A `404.html` is not looked for. A file that the server may not read answers 500, where Python answers 401 or breaks off. A `.map` is sent as JSON, and an `.svg` with its charset. Our built pages need none of these.
+- **When remote access closes, a request that still waits at the limit** loses its connection. In Python it gets the answer 500. A connection that has not asked anything yet takes up the whole limit, which is a second when the access is turned off. Python closes it at once.
+- **The reason in "Cannot listen on"** has the words of Node, such as `listen EADDRNOTAVAIL: address not available`.
+- **Pages that were lost are built into a new folder.** Python builds them into the same one again. When that build fails, Python also deletes what was left in the folder, and here it stays until the access closes.
+- **An address that means every network**, such as `0.0.0.0`, is refused when the port for devices opens. Python would listen on it, but the search for the home address never returns one.
+- **An installed site whose folder is gone** is refused before the address is saved. Python saves it first, so the access counts as on and is tried again, and the devices of an old address are forgotten.
+- **A build of the pages that fails with an error** is deleted. Python keeps the folder, and its next try serves a half-built page. The real build returns its problems instead.
+- **The port for devices writes nothing into the log** when it opens, closes or cuts a request at the limit. In Python uvicorn writes a few lines.
+- **`prototype:share` that is ended with `SIGTERM`** stops in the same way as with Ctrl-C and ends with 0. Python stops too, but ends with the signal.
 
 ## Several computers
 
