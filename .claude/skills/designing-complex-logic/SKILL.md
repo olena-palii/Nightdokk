@@ -19,7 +19,7 @@ When two fixes have failed to protect the same guarantee, even in different scen
 
 Then start a new subagent, without the conversation, to design the logic from the start. Give it the guarantees, the actions, the measured facts and the event orders that broke earlier designs. Do not give it your design or code, or say what you would choose.
 
-Model its design too. Compare states, waits and special cases. Take the simpler one that keeps every guarantee. Do not mix the two, except one part that clearly fits.
+Model its design too, and compare states, waits and special cases. Take the simpler one that keeps every guarantee as the base. Then read the other one again. If one or two parts of it are better, build them into the base, and run the model again.
 
 When a mistake would be expensive and hard to undo, you may do this before your first design. Only then use two or more agents: each costs as much as a whole design.
 
