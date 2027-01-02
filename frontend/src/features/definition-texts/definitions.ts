@@ -273,7 +273,7 @@ A design needs a picture of a page.
 1. Use the script of the project. It starts the program with made-up data.
 2. Without a script, draw a simple page in the look of the project.
 3. Mark what is new in each picture.
-4. Give the pictures to the lead, who checks them before the owner.`,
+4. Return the pictures with your report. The lead checks them before the owner sees them.`,
   'test-suite': `Run the relevant suites and summarize reproducible failures.
 
 ## Steps
