@@ -6,6 +6,7 @@ import { projectRoutes } from '../api/projects.ts';
 import { runRoutes } from '../api/runs.ts';
 import { sessionReadingRoutes } from '../api/sessionReading.ts';
 import { sessionRoutes } from '../api/sessions.ts';
+import { remoteAccessRoutes } from '../features/remote-access/feature.ts';
 import { EventPayloads } from '../api/sessionSchemas.ts';
 
 const nothing = {} as never;
@@ -20,6 +21,7 @@ const app = createApi({
     runRoutes(nothing),
     sessionReadingRoutes(nothing),
     sessionRoutes(nothing),
+    remoteAccessRoutes(nothing),
   ],
 });
 
