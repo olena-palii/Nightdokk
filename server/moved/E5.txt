@@ -1,0 +1,123 @@
+backend/src/nightdokk/app/reconciler.py | ffcefb21f79a | moved to server/src/app/sessionRecovery.ts
+  StartupReconciler | replaced by SessionRecovery in server/src/app/sessionRecovery.ts
+  StartupReconciler.reconcile | replaced by SessionRecovery.recover in server/src/app/sessionRecovery.ts
+  StartupReconciler._archived_with_log | replaced by SessionRecovery.#archivedWithLog in server/src/app/sessionRecovery.ts
+  StartupReconciler._archived_session | replaced by SessionRecovery.#isArchivedOn in server/src/app/sessionRecovery.ts
+backend/src/nightdokk/app/container_cleanup.py | 6b26ce32088f | moved to server/src/app/containerCleanup.ts
+  _READING | replaced by the states in ContainerCleanup.#removeEnded in server/src/app/containerCleanup.ts
+  _TRY_AGAIN | replaced by TRY_AGAIN_MS and LONGEST_WAIT_MS in server/src/app/containerCleanup.ts
+  REPORT_TRIES
+  _logged | replaced by ContainerCleanup.#logged in server/src/app/containerCleanup.ts
+  ContainerCleanup
+  ContainerCleanup.sessions_not_stopped | replaced by ContainerCleanup.hasStopped in server/src/app/containerCleanup.ts
+  ContainerCleanup.stop_unneeded | moved to server/src/app/containerCleanup.ts ContainerCleanup.stopUnneeded
+  ContainerCleanup._knows | replaced by ContainerCleanup.#knows in server/src/app/containerCleanup.ts
+  ContainerCleanup._try | replaced by ContainerCleanup.#try in server/src/app/containerCleanup.ts
+  ContainerCleanup.remove_finished | moved to server/src/app/containerCleanup.ts ContainerCleanup.removeFinished
+  ContainerCleanup._remove_ended | replaced by ContainerCleanup.#removeEnded in server/src/app/containerCleanup.ts
+  ContainerCleanup._remove | replaced by ContainerCleanup.#remove in server/src/app/containerCleanup.ts
+backend/src/nightdokk/app/node_watch.py | 6c63f6236211 | moved to server/src/app/nodeWatch.ts
+  Heartbeat | replaced by NodeWatch.look in server/src/app/nodeWatch.ts
+  Heartbeat.__call__ | replaced by NodeWatch.look in server/src/app/nodeWatch.ts
+  NodeWatch
+  NodeWatch.check | replaced by NodeWatch.look in server/src/app/nodeWatch.ts
+  NodeWatch.save_heartbeat | replaced by NodeWatch.look in server/src/app/nodeWatch.ts
+  require_node | replaced by NodeWatch.requireAvailable in server/src/app/nodeWatch.ts
+backend/src/nightdokk/app/node_gate.py | e3242dd3b6b3 | parts moved to server/src/app/nodeWatch.ts
+  _Pass | replaced by NodeExecutors.beforeRecovery in server/src/executor/nodeExecutors.ts
+  _Pass.held | replaced by NodeExecutors.beforeRecovery in server/src/executor/nodeExecutors.ts
+  NodeGate | replaced by NodeExecutors, which asks isRecovered, in server/src/executor/nodeExecutors.ts
+  NodeGate.recover | replaced by NodeWatch.look in server/src/app/nodeWatch.ts
+  NodeGate.has_image | replaced by NodeExecutors, which asks isRecovered, in server/src/executor/nodeExecutors.ts
+  NodeGate.workspace_problem | replaced by NodeExecutors, which hands on this method before the recovery too, as Python does, in server/src/executor/nodeExecutors.ts
+  NodeGate.start_container | replaced by NodeExecutors, which asks isRecovered, in server/src/executor/nodeExecutors.ts
+  NodeGate.stop_container | replaced by NodeExecutors, which asks isRecovered, in server/src/executor/nodeExecutors.ts
+  NodeGate.remove_container | replaced by NodeExecutors, which asks isRecovered, in server/src/executor/nodeExecutors.ts
+  NodeGate.discard_container | replaced by NodeExecutors, which asks isRecovered, in server/src/executor/nodeExecutors.ts
+  NodeGate.remove_abandoned_networks | replaced by NodeExecutors, which asks isRecovered, in server/src/executor/nodeExecutors.ts
+  NodeGate.release_network | replaced by NodeExecutors, which asks isRecovered, in server/src/executor/nodeExecutors.ts
+  NodeGate.inspect_container | replaced by NodeExecutors, which asks isRecovered, in server/src/executor/nodeExecutors.ts
+  NodeGate.list_managed_containers | replaced by NodeExecutors, which asks isRecovered, in server/src/executor/nodeExecutors.ts
+  NodeGate.stream_logs | replaced by NodeExecutors, which asks isRecovered, in server/src/executor/nodeExecutors.ts
+  NodeGate.read_ended_log | replaced by NodeExecutors, which asks isRecovered, in server/src/executor/nodeExecutors.ts
+  NodeGate.check_disk_space_bytes | replaced by NodeExecutors, which asks isRecovered, in server/src/executor/nodeExecutors.ts
+  NodeGate.is_available | replaced by NodeExecutors, which asks isRecovered, in server/src/executor/nodeExecutors.ts
+  NodeGate.require_recovered | replaced by NodeExecutors, which asks isRecovered, in server/src/executor/nodeExecutors.ts
+  NodeGate._is_open | replaced by NodeExecutors, which asks isRecovered, in server/src/executor/nodeExecutors.ts
+  NodeGate._reached | replaced by NodeExecutors, which asks isRecovered, in server/src/executor/nodeExecutors.ts
+backend/src/nightdokk/app/containers.py | 1db34a839f5e | parts moved to server/src/app/containers.ts
+  SessionContainers.remove | replaced by ContainerCleanup.#remove in server/src/app/containerCleanup.ts
+  SessionContainers.discard_unknown | replaced by ContainerCleanup.stopUnneeded in server/src/app/containerCleanup.ts
+  SessionContainers.stop_unneeded | moved to server/src/app/containers.ts SessionContainers.stopUnneeded
+  SessionContainers._stop_once | replaced by SessionContainers.#stopOnce in server/src/app/containers.ts
+backend/src/nightdokk/app/containers_in_use.py | a4efaaff45a7 | moved to server/src/app/ownersInUse.ts
+  ContainersInUse | replaced by OwnersInUse in server/src/app/ownersInUse.ts
+  ContainersInUse.using | replaced by OwnersInUse.using in server/src/app/ownersInUse.ts
+  ContainersInUse.__contains__ | replaced by OwnersInUse.has in server/src/app/ownersInUse.ts
+backend/src/nightdokk/app/sessions.py | bcb0fe79aac5 | parts moved to server/src/app/sessionRecovery.ts
+  SessionService.change_containers | replaced by ContainerCleanup.#change in server/src/app/containerCleanup.ts
+  SessionService.reattach | replaced by SessionRecovery.#reattach in server/src/app/sessionRecovery.ts
+  SessionService.fail_missing_container | replaced by SessionRecovery.#failMissing in server/src/app/sessionRecovery.ts
+backend/src/nightdokk/app/session_executor.py | 44776057705e | parts moved to server/src/app/sessionRecovery.ts
+  SessionExecutor.reattach | replaced by SessionRecovery.#reattach in server/src/app/sessionRecovery.ts
+  SessionExecutor.fail_missing_container | replaced by SessionRecovery.#failMissing in server/src/app/sessionRecovery.ts
+backend/tests/test_reconciler.py | 56b84c63eecc | parts moved to server/src/app/sessionRecovery.test.ts
+  test_container_replay_is_idempotent | replaced by 'a log is read on where it was after a restart, and no line counts twice: still running %s' in server/src/app/sessionRecovery.test.ts
+  test_the_recovery_leaves_a_session_to_its_cancel | replaced by 'the recovery leaves a session to its %s, with and without a container' in server/src/app/sessionRecovery.test.ts
+  test_reconciler_stops_running_orphan | replaced by 'a container without a session is discarded, and gets no reader' in server/src/app/sessionRecovery.test.ts
+  test_a_log_that_cannot_be_archived_does_not_stop_the_start | replaced by 'a bad log does not hold back the next one' in server/src/app/logArchive.test.ts
+  test_a_first_start_cut_off_before_its_container_started_fails | replaced by 'a start that was cut off before its container started fails, and the container goes' in server/src/app/sessionRecovery.test.ts
+  test_a_cancel_removes_a_container_that_a_cut_off_resume_left | replaced by 'a cancel removes a container that a cut-off reply left' in server/src/app/sessionRecovery.test.ts
+backend/tests/test_container_cleanup.py | d694db9dea29 | parts moved to server/src/app/containerCleanup.test.ts
+  test_a_container_that_outlives_every_retry_is_stopped_once_podman_can | replaced by 'the wait between tries grows to five minutes, and starts again after a success' in server/src/app/containerCleanup.test.ts
+  test_the_wait_between_tries_grows_and_starts_again_after_a_success | replaced by 'the wait between tries grows to five minutes, and starts again after a success' in server/src/app/containerCleanup.test.ts
+  test_the_proxy_of_a_lost_container_is_closed_and_reported_once | replaced by 'closes the network of an ended container, and reports the refused hosts once' in server/src/app/containerCleanup.test.ts, and by 'the network of a container that was lost is closed and reported before the fetch' in server/src/app/branchFetchRaces.test.ts
+  test_a_report_that_could_not_be_saved_is_saved_before_the_container_is_removed | replaced by 'a report that the database refuses is saved before its container is removed' in server/src/app/containerCleanup.test.ts
+  test_a_check_container_left_from_before_a_restart_is_discarded | replaced by 'a container without a session that is %s is discarded, unless its owner is at work' in server/src/app/containerCleanup.test.ts
+  test_a_container_that_is_being_started_is_left_alone | replaced by 'a container that is being started is left alone' in server/src/app/containerCleanup.test.ts
+  test_a_reply_waits_for_the_cleanup_of_its_session | replaced by 'a reply waits for the cleanup of its session' in server/src/app/containerCleanup.test.ts
+  test_a_finished_turn_is_saved_after_a_cleanup_that_takes_longer_than_a_launch_may | replaced by 'one that outlasts %s waits longer than a minute for a turn to %s: %s' in server/src/app/sessionTurns.test.ts
+  test_one_container_that_does_not_stop_does_not_hold_back_the_next | replaced by 'one container that does not stop holds back neither its sister nor another owner' in server/src/app/containerCleanup.test.ts
+  test_no_cleanup_begins_once_nightdokk_is_stopping | replaced by 'no cleanup begins once Nightdokk is stopping' in server/src/app/containerCleanup.test.ts
+  test_a_container_started_while_the_removal_looks_around_keeps_its_log | replaced by 'a container started while the removal looks around keeps its log' in server/src/app/containerCleanup.test.ts
+  test_a_report_the_database_refuses_neither_stops_a_cancel_nor_gets_lost | replaced by 'a report that the database refuses does not hold up a cancel, and is not lost' in server/src/app/containerCleanup.test.ts
+  test_a_report_that_can_never_be_read_does_not_keep_the_container_for_ever | replaced by 'a report that can never be read keeps its container for three looks' in server/src/app/containerCleanup.test.ts
+  test_one_container_that_cannot_be_removed_does_not_hold_back_the_next | replaced by 'one container that cannot be removed does not hold back the next' in server/src/app/containerCleanup.test.ts
+  test_nothing_else_changes_the_containers_of_a_session_during_a_removal | replaced by 'nothing else changes the containers of a session during a removal' in server/src/app/containerCleanup.test.ts
+  test_podman_is_never_asked_while_the_database_is_locked | replaced by 'a transaction refuses work that returns a promise, and saves nothing of it' in server/src/database/database.test.ts
+backend/tests/test_containers.py | 22c1d5f000cb | parts moved to server/src/app/containerCleanup.test.ts
+  test_a_container_stays_until_its_session_has_read_it | replaced by 'removes an ended container only after its session has read it' in server/src/app/containerCleanup.test.ts
+  test_a_container_without_a_session_is_discarded_unless_it_is_in_use | replaced by 'a container without a session that is %s is discarded, unless its owner is at work' in server/src/app/containerCleanup.test.ts
+  test_a_check_that_begins_after_the_containers_are_listed_is_left_alone | replaced by 'a check that begins while the containers are listed is left alone' in server/src/app/containerCleanup.test.ts
+  test_abandoned_networks_are_looked_for_again_after_a_failure | replaced by 'abandoned networks are looked for again after a failure, which belongs to no session' in server/src/app/containerCleanup.test.ts
+backend/tests/test_leftover_logs.py | 72efaad8e31c | parts moved to server/src/app/sessionRecovery.test.ts
+  test_the_next_start_compresses_a_leftover_log_in_the_background | replaced by 'the next start compresses a log that was left over, in the background and once' in server/src/app/sessionRecovery.test.ts
+  test_an_archive_made_before_the_container_stopped_is_not_replaced | replaced by 'a new log does not replace the archive' in server/src/app/logArchive.test.ts
+  test_a_log_waits_while_its_container_still_runs | replaced by 'a log waits while the container of its session still runs' in server/src/app/sessionRecovery.test.ts
+  test_a_leftover_log_waits_for_a_recovery_that_podman_answers_to_the_end | replaced by 'a log waits for a recovery that Podman answers to its end' in server/src/app/sessionRecovery.test.ts
+  test_the_log_of_a_session_that_is_not_archived_is_left_alone | replaced by 'only the logs of archived sessions of this node are compressed' in server/src/app/sessionRecovery.test.ts
+  test_a_session_archived_during_the_start_is_left_to_the_next_start | replaced by 'a session that is archived during the recovery is left to the next start' in server/src/app/sessionRecovery.test.ts
+  test_a_folder_of_no_session_does_not_stop_the_start | replaced by 'only the logs of archived sessions of this node are compressed' in server/src/app/sessionRecovery.test.ts
+backend/tests/test_continued_work.py | 2bae8583cbe8 | parts moved to server/src/app/sessionRecovery.test.ts
+  test_a_restart_stops_the_container_that_was_not_saved_and_sends_the_work_back | replaced by 'work that comes back waits for a container that outlives a restart, and goes on once it has stopped' in server/src/app/sessionRecovery.test.ts
+  test_a_leftover_that_outlives_a_restart_never_works_beside_another_agent | replaced by 'work that comes back waits for a container that outlives a restart, and goes on once it has stopped' in server/src/app/sessionRecovery.test.ts, and by 'a cancel waits for a container that outlives a restart, and no agent follows it' in server/src/app/sessionRecovery.test.ts
+  test_a_late_fetch_leaves_an_agent_that_works_again_alone | replaced by 'a late fetch leaves an agent that works again alone' in server/src/app/branchFetchRaces.test.ts
+backend/tests/test_node_heartbeat.py | 2a5e83b24f29 | parts moved to server/src/app/nodeWatch.test.ts
+  test_the_started_app_says_whether_podman_answers | replaced by 'a recovery that fails is tried again, and the node stays closed although it answers' in server/src/app/nodeWatch.test.ts
+  test_every_check_of_podman_saves_what_it_found | replaced by 'a node is recovered once, and each look saves whether it answers' in server/src/app/nodeWatch.test.ts
+backend/tests/test_cancel.py | dd58f0749ecd | parts moved to server/src/app/sessionRecovery.test.ts
+  test_after_a_restart_only_the_saved_action_touches_a_session_that_is_being_closed | replaced by 'the recovery leaves a session to its %s, with and without a container' in server/src/app/sessionRecovery.test.ts
+backend/tests/test_archive.py | ca1343c6df4f | parts moved to server/src/app/sessionRecovery.test.ts
+  test_an_archive_that_waits_wins_over_a_container_that_is_missing | replaced by 'the recovery leaves a session to its %s, with and without a container' in server/src/app/sessionRecovery.test.ts
+backend/tests/test_saved_endings.py | dac000acfb87 | parts moved to server/src/app/sessionRecovery.test.ts
+  test_a_question_that_waited_for_its_container_can_be_answered | replaced by 'a question that waited for its container can be answered after a restart' in server/src/app/sessionRecovery.test.ts
+  test_after_a_restart_only_the_executor_touches_a_session_whose_end_waits | replaced by 'the recovery leaves a session to its saved end, container there: %s' in server/src/app/sessionRecovery.test.ts
+  test_an_end_is_kept_when_its_container_is_gone_after_a_restart | replaced by 'the recovery leaves a session to its saved end, container there: %s' in server/src/app/sessionRecovery.test.ts
+backend/tests/test_unsaved_failed_starts.py | d7cc160f2c0b | parts moved to server/src/app/containerCleanup.test.ts
+  test_a_container_that_was_neither_saved_nor_stopped_does_not_stay | replaced by 'a container that was neither saved nor stopped does not stay' in server/src/app/containerCleanup.test.ts
+backend/tests/test_session_rules.py | e067d85ab4f3 | parts moved to server/src/app/sessionRecoveryOrders.test.ts
+  test_the_rules_hold_when_nightdokk_stops_at_any_moment | replaced by 'from %s, a restart at any moment of %j leaves one agent or none, and every accepted action: %j' in server/src/app/sessionRecoveryOrders.test.ts
+  test_a_recovery_is_over_only_if_podman_answered_to_its_end | replaced by 'a recovery is over only if Podman answered to its end' in server/src/app/sessionRecovery.test.ts
+  test_an_outage_loses_no_output_of_a_container_that_ended_before_the_recovery | replaced by 'an outage changes nothing for an ended container, nor before the agent names its conversation: %s after %j' in server/src/app/sessionRecovery.test.ts
+  test_an_outage_before_the_agent_reports_a_session_changes_nothing | replaced by 'an outage changes nothing for an ended container, nor before the agent names its conversation: %s after %j' in server/src/app/sessionRecovery.test.ts
+  test_a_recovered_session_is_read_only_once_podman_answers | replaced by 'a recovered session is read only once Podman answers' in server/src/app/sessionRecovery.test.ts

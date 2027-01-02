@@ -21,6 +21,10 @@ export class PretendContainers {
   pause: Pause = () => Promise.resolve('works');
   blocked: EventPayloads['network_blocked'] | null = null;
   isAvailable = true;
+  isThere: () => boolean = () => true;
+  networksRemoved = 0;
+  networksProblem: Error | null = null;
+  onNetworks: () => void = () => undefined;
   readonly starts = new Map<string, number>();
   #created = 0;
   #isGone = false;
@@ -46,11 +50,17 @@ export class PretendContainers {
         }),
       start: (id) => this.call(`start ${id}`, () => this.#start(id)),
       list: () => this.call('list', () => [...this.all.values()]),
-      stop: (id) => this.call(`stop ${id}`, () => this.#set(id, { running: false, exit_code: 137 })),
+      stop: (id) => this.call(`stop ${id}`, () => this.set(id, { running: false, exit_code: 137 })),
       discard: (id) => this.call(`discard ${id}`, () => void this.all.delete(id)),
+      remove: (id) => this.call(`remove ${id}`, () => void this.all.delete(id)),
+      removeAbandonedNetworks: () => {
+        this.networksRemoved += 1;
+        this.onNetworks();
+        return this.networksProblem === null ? Promise.resolve() : Promise.reject(this.networksProblem);
+      },
       releaseNetwork: (id) =>
         this.call(`release ${id}`, () => {
-          this.#set(id, { network_open: false });
+          this.set(id, { network_open: false });
           return this.blocked;
         }),
     };
@@ -59,7 +69,7 @@ export class PretendContainers {
   }
 
   #answers(): boolean {
-    const answers = this.isAvailable && !this.#isGone;
+    const answers = this.isAvailable && !this.#isGone && this.isThere();
     this.#isGone = false;
     return answers;
   }
@@ -67,10 +77,10 @@ export class PretendContainers {
   #start(id: string): void {
     if (!this.all.has(id)) throw new NoSuchContainerError(id);
     this.starts.set(id, (this.starts.get(id) ?? 0) + 1);
-    this.#set(id, { running: true, started: true });
+    this.set(id, { running: true, started: true });
   }
 
-  #set(id: string, fields: Fields): void {
+  set(id: string, fields: Fields): void {
     const found = this.all.get(id);
     if (found !== undefined) this.all.set(id, { ...found, ...fields });
   }

@@ -2,6 +2,9 @@ import { vi } from 'vitest';
 import { pretendWaiting } from './pretendWaiting.ts';
 import { SessionContainers } from '../app/containers.ts';
 import { type Launch, SessionLaunches } from '../app/sessionLaunches.ts';
+import { ContainerCleanup } from '../app/containerCleanup.ts';
+import { OwnersInUse } from '../app/ownersInUse.ts';
+import { ServerStartGate } from '../app/startGate.ts';
 import { AgentStarts } from '../app/agentStarts.ts';
 import { SessionStates } from '../app/sessionStates.ts';
 import { SessionStops } from '../app/sessionStops.ts';
@@ -14,10 +17,12 @@ import { later, type Time } from '../core/time.ts';
 import { SqliteActionRepository } from '../database/actions.ts';
 import type { Database } from '../database/database.ts';
 import { SqliteEventRepository } from '../database/events.ts';
+import { SqliteOrchestratorRepository } from '../database/orchestrators.ts';
 import { SqliteSessionRepository } from '../database/sessions.ts';
 import { sql } from '../database/sql.ts';
 import { PretendContainers } from './pretendContainers.ts';
-import { NOW } from './samples.ts';
+import { idOf, NOW } from './samples.ts';
+import { aRun } from './storedRuns.ts';
 import { anotherSession, storedSession } from './storedSession.ts';
 
 export class SessionWorld {
@@ -35,6 +40,9 @@ export class SessionWorld {
   containers!: SessionContainers;
   stops!: SessionStops;
   launches!: SessionLaunches;
+  cleanup!: ContainerCleanup;
+  starts!: ServerStartGate;
+  readonly inUse = new OwnersInUse();
   readonly connections = { noteStart: vi.fn() };
 
   constructor(database: Database, session: Session) {
@@ -71,7 +79,17 @@ export class SessionWorld {
       states: this.states,
       containers: this.containers,
     });
-    const { turns, states, containers, stops } = this;
+    this.starts = new ServerStartGate();
+    const { turns, states, containers, stops, inUse } = this;
+    this.cleanup = new ContainerCleanup({
+      ...records,
+      clock,
+      log,
+      stops,
+      inUse,
+      starts: this.starts,
+      executors: { beforeRecovery: (nodeId) => executors.of(nodeId) },
+    });
     const starts = new AgentStarts(log, pretendWaiting());
     this.launches = new SessionLaunches({ records, executors, connections, turns, states, containers, stops, starts, log });
   }
@@ -131,6 +149,16 @@ const SITUATIONS = {
   provisioning: { fields: { state: 'provisioning' }, container: null },
   running: { fields: { state: 'running', container_id: 'c1' }, container: AGENT },
   waiting_input: { fields: { state: 'waiting_input', container_id: 'c1', question_id: 1 }, container: ENDED },
+  completed: { fields: { state: 'completed', container_id: 'c1' }, container: ENDED },
+  fetched_step: {
+    fields: {
+      state: 'completed',
+      container_id: 'c1',
+      orchestrator: { run_id: idOf(40), step_id: 'implement' },
+      branch_fetch: { kind: 'fetched', at: NOW, head: 'a'.repeat(40) },
+    },
+    container: ENDED,
+  },
   paused_limit: { fields: { state: 'paused_limit', container_id: 'c1', paused_limit: { resume_at: NOW } }, container: ENDED },
 } as const satisfies Record<string, { fields: Partial<Session>; container: object | null }>;
 
@@ -139,6 +167,7 @@ export type Situation = keyof typeof SITUATIONS;
 export function worldsOf(): (situation: Situation) => SessionWorld {
   const { database } = storedSession();
   database.runScript('PRAGMA synchronous = OFF');
+  new SqliteOrchestratorRepository(database).createRun(aRun(40));
   let number = 1;
   return (situation) => {
     number += 1;
