@@ -1,5 +1,5 @@
 import { NodeUnavailableError } from '../core/errors.ts';
-import type { ContainerPort, Executor } from '../core/executor.ts';
+import type { Executor } from '../core/executor.ts';
 import { type Ask, unlessStopped } from './ask.ts';
 import type { Connection } from './connection.ts';
 import { containers } from './containers.ts';
@@ -11,8 +11,6 @@ import { remoteGit } from './remoteGit.ts';
 import { secretSearch } from './secretSearch.ts';
 import { sessionFiles } from './sessionFiles.ts';
 import { workspaces } from './workspaces.ts';
-
-type AnsweredPorts = Omit<Executor, 'containers'> & { containers: Omit<ContainerPort, 'readLines'> };
 
 export class NodeExecutors {
   readonly #connections = new Map<string, Connection>();
@@ -26,15 +24,15 @@ export class NodeExecutors {
     this.#connections.set(nodeId, connection);
   }
 
-  of(nodeId: string): AnsweredPorts {
+  of(nodeId: string): Executor {
     return this.#ports(nodeId, () => this.#isRecovered(nodeId));
   }
 
-  beforeRecovery(nodeId: string): AnsweredPorts {
+  beforeRecovery(nodeId: string): Executor {
     return this.#ports(nodeId, () => true);
   }
 
-  #ports(nodeId: string, isOpen: () => boolean): AnsweredPorts {
+  #ports(nodeId: string, isOpen: () => boolean): Executor {
     const askAlways: Ask = async (method, params, options) => {
       const connection = this.#connections.get(nodeId);
       if (connection === undefined) throw new NodeUnavailableError();

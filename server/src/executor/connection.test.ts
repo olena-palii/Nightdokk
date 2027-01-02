@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 import { Connection } from './connection.ts';
 
 const NODE = '3f2b8c1e-6a4d-4e0b-9a57-1c2d3e4f5a6b';
-const HELLO = { hello: { protocol: 5, node: NODE } };
+const HELLO = { hello: { protocol: 6, node: NODE } };
 const NOT_RESPONDING = { kind: 'node_unavailable', message: 'Podman is not responding' };
 
 function connected(...messages: unknown[]) {
@@ -89,6 +89,45 @@ it('cancels a request whose reader fails, and reports that failure', async () =>
   expect((await text(output)).match(/cancel/g)).toHaveLength(1);
 });
 
+it('pauses a request while its reader has no room, and goes on when all of it is free', async () => {
+  const { connection, output, answer } = connected(HELLO);
+  const rooms = [Promise.withResolvers<undefined>(), Promise.withResolvers<undefined>()];
+  let taken = 0;
+  const onLine = () => rooms[taken++]?.promise;
+  const call = connection.call('executor.echo', { lines: [], repeat: 1 }, { onLine });
+  answer(piece(0, 'a'), piece(1, 'b'), piece(2, 'c'));
+  await setImmediate();
+  expect(taken).toBe(3);
+  rooms[0]?.resolve(undefined);
+  await setImmediate();
+  const written = () => String(output.read()).trim().split('\n').slice(-1);
+  expect(written()).toEqual(['{"pause":0}']);
+  rooms[1]?.resolve(undefined);
+  await setImmediate();
+  expect(written()).toEqual(['{"resume":0}']);
+  answer({ id: 0, result: { lines: 3 } });
+  await call;
+});
+
+it('cancels a request whose reader fails later, and tells nothing about one that has ended', async () => {
+  const { connection, output, answer } = connected(HELLO);
+  const onLine = () => Promise.reject(new Error('The disk is full'));
+  const failing = connection.call('executor.echo', { lines: [], repeat: 1 }, { onLine });
+  answer(piece(0, 'a'));
+  await setImmediate();
+  answer({ id: 0, result: { lines: 1 } });
+  await expect(failing).rejects.toThrow('The disk is full');
+  expect(String(output.read())).toContain('{"cancel":0}');
+
+  const room = Promise.withResolvers<undefined>();
+  const ended = connection.call('executor.echo', { lines: [], repeat: 1 }, { onLine: () => room.promise });
+  answer({ ...piece(0, 'a'), id: 1 }, { id: 1, result: { lines: 1 } });
+  await ended;
+  room.resolve(undefined);
+  await setImmediate();
+  expect(String(output.read())).not.toContain('resume');
+});
+
 it('refuses a request that is too long and keeps the connection', async () => {
   const { connection, answer } = connected(HELLO);
   const long = connection.call('node.has_image', { image: 'x'.repeat(8 * 1024 * 1024) });
@@ -117,7 +156,7 @@ it.each([
 });
 
 it.each([
-  ['another version of the messages', { hello: { protocol: 6, node: NODE } }],
+  ['another version of the messages', { hello: { protocol: 7, node: NODE } }],
   ['an answer before the greeting', { id: 0, result: { available: true } }],
 ])('does not connect after %s', async (_, message) => {
   const { connection, answer } = connected();

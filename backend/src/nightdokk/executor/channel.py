@@ -21,8 +21,10 @@ from nightdokk.executor.messages import (
     LineMessage,
     LinePiece,
     Method,
+    PauseMessage,
     RequestMessage,
     ResultMessage,
+    ResumeMessage,
     ToExecutor,
 )
 
@@ -39,6 +41,12 @@ class BadMessageError(RuntimeError):
 
 class ServerGoneError(RuntimeError):
     pass
+
+
+def _may_send() -> Event:
+    event = Event()
+    event.set()
+    return event
 
 
 class _Output:
@@ -64,6 +72,8 @@ class Call:
     _id: int
     _output: _Output
     _stopped: Event = field(default_factory=Event)
+    _cancelled: Event = field(default_factory=Event)
+    _flows: Event = field(default_factory=_may_send)
     _stops: list[Callable[[], None]] = field(default_factory=list[Callable[[], None]])
     _lines: int = 0
 
@@ -74,8 +84,16 @@ class Call:
     def is_stopped(self) -> bool:
         return self._stopped.is_set()
 
+    def is_abandoned(self) -> bool:
+        return self.is_stopped() and not self._cancelled.is_set()
+
+    def cancel(self) -> None:
+        self._cancelled.set()
+        self.stop()
+
     def stop(self) -> None:
         self._stopped.set()
+        self._flows.set()
         for stop in tuple(self._stops):
             stop()
 
@@ -84,11 +102,19 @@ class Call:
         if self.is_stopped():
             stop()
 
+    def pause(self) -> None:
+        if not self.is_stopped():
+            self._flows.clear()
+
+    def resume(self) -> None:
+        self._flows.set()
+
     def send_line(self, text: str) -> None:
         whole = sendable(text)
         for start in range(0, max(len(whole), 1), _PIECE_CHARACTERS):
             end = start + _PIECE_CHARACTERS
             piece = LinePiece(index=self._lines, text=whole[start:end], is_last=end >= len(whole))
+            self._flows.wait()
             self._output.send(LineMessage(id=self._id, line=piece))
         self._lines += 1
 
@@ -108,7 +134,7 @@ def _read_line(requests: BinaryIO) -> bytes | None:
     return None
 
 
-def _parse(line: bytes) -> RequestMessage | CancelMessage:
+def _parse(line: bytes) -> ToExecutor:
     try:
         return _INCOMING.validate_python(json.loads(line))
     except (ValueError, RecursionError) as exc:
@@ -131,13 +157,21 @@ class Channel:
             for call in list(self._calls.values()):
                 call.stop()
 
-    def _accept(self, message: RequestMessage | CancelMessage) -> None:
-        if isinstance(message, CancelMessage):
-            if (call := self._calls.get(message.cancel)) is not None:
-                call.stop()
-            return
-        call = self._calls[message.id] = Call(message.id, self._output)
-        self._spawn(lambda: self._run(message, call))
+    def _accept(self, message: ToExecutor) -> None:
+        match message:
+            case CancelMessage(cancel=number):
+                self._tell(number, Call.cancel)
+            case PauseMessage(pause=number):
+                self._tell(number, Call.pause)
+            case ResumeMessage(resume=number):
+                self._tell(number, Call.resume)
+            case RequestMessage():
+                call = self._calls[message.id] = Call(message.id, self._output)
+                self._spawn(lambda: self._run(message, call))
+
+    def _tell(self, number: int, change: Callable[[Call], None]) -> None:
+        if (call := self._calls.get(number)) is not None:
+            change(call)
 
     def _run(self, request: RequestMessage, call: Call) -> None:
         try:

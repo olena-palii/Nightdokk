@@ -450,8 +450,8 @@
       "properties": {
         "protocol": {
           "description": "Goes up with every change of a message",
-          "maximum": 5,
-          "minimum": 5,
+          "maximum": 6,
+          "minimum": 6,
           "title": "Protocol",
           "type": "integer"
         },
@@ -1059,6 +1059,21 @@
       "type": "object"
     },
     "Nothing": { "additionalProperties": false, "properties": {}, "title": "Nothing", "type": "object" },
+    "PauseMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "pause": {
+          "description": "The id of a request that sends no more lines for now",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Pause",
+          "type": "integer"
+        }
+      },
+      "required": ["pause"],
+      "title": "PauseMessage",
+      "type": "object"
+    },
     "Place": {
       "additionalProperties": false,
       "properties": {
@@ -1284,6 +1299,21 @@
       "title": "ResultMessage",
       "type": "object"
     },
+    "ResumeMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "resume": {
+          "description": "The id of a paused request that goes on",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Resume",
+          "type": "integer"
+        }
+      },
+      "required": ["resume"],
+      "title": "ResumeMessage",
+      "type": "object"
+    },
     "Said": {
       "additionalProperties": false,
       "properties": {
@@ -1370,7 +1400,14 @@
       "title": "ThreadOrder",
       "type": "object"
     },
-    "ToExecutor": { "anyOf": [{ "$ref": "#/$defs/RequestMessage" }, { "$ref": "#/$defs/CancelMessage" }] },
+    "ToExecutor": {
+      "anyOf": [
+        { "$ref": "#/$defs/RequestMessage" },
+        { "$ref": "#/$defs/CancelMessage" },
+        { "$ref": "#/$defs/PauseMessage" },
+        { "$ref": "#/$defs/ResumeMessage" }
+      ]
+    },
     "WorkAnswer": {
       "additionalProperties": false,
       "properties": { "has_work": { "title": "Has Work", "type": "boolean" } },
