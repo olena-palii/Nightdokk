@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
-import { diffCounts, lineDiff } from '@/domain/lineDiff';
+import { lineDiff, type DiffLine } from '@/domain/lineDiff';
 import { Select } from '@/ui';
 import { ChangeCounts, ChangedLines } from './ChangedLines';
 
@@ -18,15 +18,29 @@ interface TextComparisonProps {
   initial: number;
   text: string;
   shown: number | 'edit';
+  renderChanges?: (from: number, to: number) => ReactNode;
 }
 
-export function TextComparison({ versions, initial, text, shown }: TextComparisonProps) {
+function Counts({ lines, between, always }: { lines: readonly DiffLine[]; between: string | null; always: boolean }) {
+  if (!always && lines.every(({ kind }) => kind === 'same')) return null;
+  return (
+    <span className="tabular-nums">
+      {between === null ? null : `${between}: `}
+      <ChangeCounts lines={lines} />
+    </span>
+  );
+}
+
+function Lines({ lines }: { lines: readonly DiffLine[] }) {
+  return lines.some(({ kind }) => kind !== 'same') ? <ChangedLines lines={lines} /> : null;
+}
+
+export function TextComparison({ versions, initial, text, shown, renderChanges }: TextComparisonProps) {
   const [chosen, setChosen] = useState(initial);
   const base = versions.find((entry) => entry.number === chosen) ?? versions[0];
   if (!base) return null;
   const backwards = shown !== 'edit' && base.number > shown;
   const lines = backwards ? lineDiff(text, base.text) : lineDiff(base.text, text);
-  const { added, removed } = diffCounts(lines);
   const ends = [`v${String(base.number)}`, shown === 'edit' ? 'your edit' : `v${String(shown)}`];
   return (
     <section aria-label="Comparison" className="min-w-0 space-y-2">
@@ -40,12 +54,17 @@ export function TextComparison({ versions, initial, text, shown }: TextCompariso
             onChange={(value) => setChosen(Number(value))}
           />
         </label>
-        <span className="tabular-nums">
-          {base.number === shown ? null : `${(backwards ? ends.reverse() : ends).join(' to ')}: `}
-          <ChangeCounts lines={lines} />
-        </span>
+        <Counts
+          lines={lines}
+          between={base.number === shown ? null : (backwards ? ends.reverse() : ends).join(' to ')}
+          always={!renderChanges}
+        />
       </div>
-      {added + removed > 0 ? <ChangedLines lines={lines} /> : null}
+      {renderChanges && shown !== 'edit' ? (
+        renderChanges(Math.min(base.number, shown), Math.max(base.number, shown))
+      ) : (
+        <Lines lines={lines} />
+      )}
     </section>
   );
 }

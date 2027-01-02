@@ -1,14 +1,14 @@
 # Lead setup
 
-Status: approved on 2027-01-01, the Picture maker and the rule for helper agents on 2027-01-02. The page is built in the prototype, not in the product (`lead-setup` in the [roadmap](../roadmap.md)). The settings of both designs it names are on it.
+Status: approved on 2027-01-01, the Picture maker and the rule for helper agents on 2027-01-02. The page is built in the prototype, not in the product (`lead-setup` in the [roadmap](../roadmap.md)). The settings of both designs it names are on it. Since [Models](models.md), the lead and its helper agents take their default model from Settings.
 
 ## Goal
 
-You choose how the lead of each project works: its AI, its skills, its helper agents and what it may decide.
+You choose how the lead of each project works: its effort, its skills, its helper agents and what it may decide.
 
 ## Why
 
-Projects need different leads. For a game, another AI with other skills may be better than for a web page.
+Projects need different leads. For a game, other skills may be better than for a web page.
 
 ## Words
 
@@ -46,25 +46,18 @@ A change counts at once, for every project that uses the profile. To change only
 
 The lead gives a helper one job, in an isolated container with its own project copy. The helper returns a report and, if needed, files. Then container and copy are thrown away, so its changes never reach the project.
 
-- Helpers differ only in their skill and their model.
+- Helpers differ only in their skill, their model and their effort.
 - The Picture maker uses the project's script, which starts the program with made-up data.
 - Without a script, it draws a simple page in the look of the project.
 - The lead looks at its pictures before you see them.
 - **Add helper agent** takes any agent from Agents & Skills.
-- Each can have a fallback model, because it starts fresh for every job.
+- Each uses the **Default** model of the Lead block, or a model of its own ([Models](models.md)).
 - You can switch off each one except the design reviewer.
 - Board managers call the same helper agents.
 
-### When you change the model of the lead
+### The model of the lead
 
-| You choose | What happens in the chat |
-| --- | --- |
-| Another model of the same company | The conversation goes on with your next message |
-| Another company, such as Codex after Claude | A new conversation starts in the same chat |
-
-AI companies cannot open each other's conversations. So the new lead first reads its notes, the designs, the tasks and your last messages. You still see the old messages above.
-
-The page asks you before it changes the company. The same counts for managers.
+The lead has no model of its own. It uses the default of the Lead block in **Settings, Models**, and its setup keeps only **Effort**. The same counts for the managers of boards. [Models](models.md) says what happens to a conversation when the model changes. Nothing asks first.
 
 ## Risks
 

@@ -1,17 +1,40 @@
-import { openQuestions, type Design } from '@/domain/designs';
+import { isParted, partsOf } from '@/domain/designParts';
+import { openQuestions, type Design, type DesignQuestion } from '@/domain/designs';
+import { textOf } from '@/domain/designText';
 import { splitAnswers } from '@/domain/managers';
 import { QuestionForm } from '@/features/agent-question/QuestionForm';
 import { RecordText } from '@/features/record-text/RecordText';
 import { useDesignsStore } from '@/store/designs';
 import { useLeadSetupStore } from '@/store/leadSetup';
 import { useManagersStore } from '@/store/managers';
+import { cx, focusRing } from '@/ui';
 import { SendAnswers } from './SendAnswers';
 
 const APPROVES = 'The design is approved with your answers.';
 const ASKS_APPROVAL = 'Approve appears once your answers are in the design.';
 const WAITS = 'The design waits until you answer all of them.';
 
-export function DesignQuestions({ design, onSent }: { design: Design; onSent?: (left: number) => void }) {
+interface DesignQuestionsProps {
+  design: Design;
+  onSent?: (left: number) => void;
+  onPart?: (title: string) => void;
+}
+
+function PartLink({ design, item, onPart }: { design: Design; item: DesignQuestion; onPart: (title: string) => void }) {
+  const text = textOf(design);
+  const { part } = item;
+  if (!part || !isParted(text) || !partsOf(text).some(({ title }) => title === part)) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => onPart(part)}
+      className={cx('touch-target cursor-pointer rounded-control text-accent-text underline underline-offset-3', focusRing)}>
+      Part: {part}
+    </button>
+  );
+}
+
+export function DesignQuestions({ design, onSent, onPart }: DesignQuestionsProps) {
   const { draftAnswer, answerQuestions } = useDesignsStore();
   const { managers, leads } = useManagersStore();
   const { profileOf } = useLeadSetupStore();
@@ -31,7 +54,12 @@ export function DesignQuestions({ design, onSent }: { design: Design; onSent?: (
             <QuestionForm
               key={item.question}
               item={item}
-              note={asker ? <RecordText manager={asker}>{item.reason}</RecordText> : item.reason}
+              note={
+                <>
+                  {asker ? <RecordText manager={asker}>{item.reason}</RecordText> : item.reason}{' '}
+                  {onPart ? <PartLink design={design} item={item} onPart={onPart} /> : null}
+                </>
+              }
               onDraft={(draft) => draftAnswer(design.id, item.question, draft)}
             />
           );

@@ -1,8 +1,16 @@
 import type { BlindVariantConfig } from '@/features/blind-test-data/blindTestTypes';
+import { useModelChoices } from '@/features/model-options/useModelOptions';
 import { setupWeaknesses, tokenCeilingText } from './plan';
 
-export function TestOutlook({ versions, rounds }: { versions: readonly BlindVariantConfig[]; rounds: number }) {
-  const weaknesses = setupWeaknesses(versions, rounds);
+interface TestOutlookProps {
+  versions: readonly BlindVariantConfig[];
+  rounds: number;
+  projectId: string;
+}
+
+export function TestOutlook({ versions, rounds, projectId }: TestOutlookProps) {
+  const { resolve } = useModelChoices('runs', projectId);
+  const weaknesses = setupWeaknesses(versions, rounds, resolve('default'));
   return (
     <div className="space-y-1.5 bg-surface-muted rounded-panel px-3.5 py-3 text-style-caption">
       <h2 className="text-style-label text-heading">What this test will tell you</h2>

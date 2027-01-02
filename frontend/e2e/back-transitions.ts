@@ -139,5 +139,11 @@ export const backTransitions: Transition[] = [
     back: 'Boards',
   },
   { from: 'run/run-103/overview', leave: link('design-28'), to: 'designs', back: 'Run' },
-  { from: 'designs/design-28', leave: link(/^run-\d+$/), to: 'run', back: 'Designs' },
+  {
+    from: 'designs/design-28',
+    open: (page) => page.getByRole('tab', { name: 'Overview' }).click(),
+    leave: link(/^run-\d+$/),
+    to: 'run',
+    back: 'Designs',
+  },
 ];

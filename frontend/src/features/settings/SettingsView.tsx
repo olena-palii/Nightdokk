@@ -1,4 +1,5 @@
 import { AccountsPanel } from '@/features/accounts/AccountsPanel';
+import { ModelsPanel } from '@/features/models/ModelsPanel';
 import { SoundSettingsPanel } from '@/features/notification-sounds/SoundSettingsPanel';
 import { RunLimitsPanel } from '@/features/run-limits/RunLimitsPanel';
 import { RunsAtOncePanel } from '@/features/runs-at-once/RunsAtOncePanel';
@@ -27,6 +28,7 @@ export function SettingsView(address: SettingsAddress) {
         { id: 'sounds', label: 'Sounds', content: <SoundSettingsPanel /> },
         { id: 'remote-access', label: 'Remote access', content: <RemoteAccessPanel /> },
         { id: 'accounts', label: 'Accounts', content: <AccountsPanel /> },
+        { id: 'models', label: 'Models', content: <ModelsPanel /> },
         {
           id: 'update',
           label: 'Update',

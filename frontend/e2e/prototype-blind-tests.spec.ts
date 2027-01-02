@@ -209,7 +209,7 @@ test('Add version mixes an agent and a run profile without revealing either befo
   await expect(standings.getByText('Run', { exact: true })).toBeVisible();
   await main.getByRole('tab', { name: /Round 1/ }).click();
   await expect(main).toContainText('Run · Version 2');
-  await expect(main).toContainText('Standard · Sonnet 5.6');
+  await expect(main).toContainText('Standard · Opus 5.6');
   await expect(main).toContainText('Version 1');
 });
 

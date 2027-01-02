@@ -5,7 +5,10 @@ export const CURRENT_VERSIONS: Readonly<Record<RunModelId, string>> = {
   'claude-sonnet': '5.6',
   'claude-haiku': '5.5',
   'gpt-sol': '6.2',
+  'gpt-astra': '6.2',
+  'gpt-luna': '6.2',
   'gemini-neon': '4',
+  'gemini-hydrogen': '4',
 };
 
 export function ranOn(run: Run, versions: Readonly<Partial<Record<RunModelId, string>>>): Run {

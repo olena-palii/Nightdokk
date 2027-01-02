@@ -1,9 +1,9 @@
 import { chanceOfLuck, oddsText, roundsForClearSweep } from '@/domain/blindConfidence';
 import { effortLabel } from '@/domain/effort';
 import { formatTokens } from '@/domain/format';
-import { runModels } from '@/domain/types';
+import { runModels, type RunModelId } from '@/domain/types';
 import type { AgentVariant, BlindVariantConfig } from '@/features/blind-test-data/blindTestTypes';
-import { mainVersion, workSettings, type OrchestratorProfile } from '@/features/orchestrator-profiles/profiles';
+import { frozenProfile, mainVersion, workSettings, type OrchestratorProfile } from '@/features/orchestrator-profiles/profiles';
 import type { StageDefinition, StageLimits, StageStepConfig } from '@/features/stage-config/stageData';
 
 type OrchestratorVariant = Extract<BlindVariantConfig, { kind: 'orchestrator' }>;
@@ -30,18 +30,8 @@ const FIELDS: readonly { name: string; value: (variant: AgentVariant) => string 
 ];
 
 function stepKey(step: StageStepConfig): string {
-  const { model, effort, fallback, agent, skills, limits, areas, sizes } = step;
-  return [
-    model,
-    effort,
-    fallback?.model,
-    fallback?.effort,
-    agent,
-    [...skills].sort().join(','),
-    limitsKey(limits),
-    areas?.join(','),
-    sizes?.join(','),
-  ].join('|');
+  const { model, effort, agent, skills, limits, areas, sizes } = step;
+  return [model, effort, agent, [...skills].sort().join(','), limitsKey(limits), areas?.join(','), sizes?.join(',')].join('|');
 }
 
 function activeSteps(stage: StageDefinition): StageStepConfig[] {
@@ -127,7 +117,10 @@ function tooFewRounds(versions: number, rounds: number): string[] {
   ];
 }
 
-export function setupWeaknesses(variants: readonly BlindVariantConfig[], rounds: number): string[] {
+export function setupWeaknesses(chosen: readonly BlindVariantConfig[], rounds: number, defaultModel: RunModelId): string[] {
+  const variants = chosen.map((variant) =>
+    variant.kind === 'orchestrator' ? { ...variant, profile: frozenProfile(variant.profile, defaultModel) } : variant,
+  );
   const agents = variants.filter((variant) => variant.kind === 'job');
   const orchestrators = variants.filter((variant) => variant.kind === 'orchestrator');
   return [

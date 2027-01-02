@@ -1,7 +1,9 @@
 import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { setImmediate as nextTurn } from 'node:timers/promises';
+import { Gzip } from 'node:zlib';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { NormalForm } from './answers.ts';
 import { startNewServer } from './newServer.ts';
 import { playStory } from './playStory.ts';
@@ -10,9 +12,22 @@ import { readResult, readShared, readStory, readWaiting, resultNames, storyNames
 const NAMES = storyNames();
 const WAITING = readWaiting();
 const LONGEST_STORY_MS = 30_000;
+const TURNS_OF_A_SLOW_COMPUTER = 1000;
 const MOVED = path.join(import.meta.dirname, '../../../moved');
 const PLAN = 'B2 D1 D2 D3 D4 E1 E2 E3 E4 E5 E6 E7 E8 N1 P1 P2 R1 R2 R3 R4 R5 S1 S2 U1 U2 V1 V2'.split(' ');
 const isFinished = (piece: string): boolean => existsSync(path.join(MOVED, `${piece}.txt`));
+
+async function turnsOf(count: number): Promise<void> {
+  for (let turn = 0; turn < count; turn += 1) await nextTurn();
+}
+
+async function playsAsExpected(name: string): Promise<void> {
+  const folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'nightdokk-story-')));
+  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  const story = readStory(name);
+  const expected = readResult(story.differs === undefined ? 'results' : 'new-server', name);
+  expect(await playStory(story, folder, startNewServer)).toEqual(expected);
+}
 
 describe('the stories for both servers', () => {
   it.each(['results', 'new-server'] as const)('have a result for every step in %s', (folder) => {
@@ -46,12 +61,20 @@ describe('the stories for both servers', () => {
     }
   });
 
-  it.each(NAMES.filter((name) => !WAITING.has(name)))('%s', { timeout: LONGEST_STORY_MS }, async (name) => {
-    const folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'nightdokk-story-')));
-    onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
-    const story = readStory(name);
-    const expected = readResult(story.differs === undefined ? 'results' : 'new-server', name);
-    expect(await playStory(story, folder, startNewServer)).toEqual(expected);
+  it.each(NAMES.filter((name) => !WAITING.has(name)))('%s', { timeout: LONGEST_STORY_MS }, playsAsExpected);
+
+  it('do not go on while a log is still being compressed', { timeout: LONGEST_STORY_MS }, async () => {
+    const compress = Reflect.get(Gzip.prototype, '_transform');
+    onTestFinished(() => void (Gzip.prototype._transform = compress));
+    const slowed = vi.fn();
+    Gzip.prototype._transform = function (chunk, encoding, done) {
+      slowed();
+      compress.call(this, chunk, encoding, (...result) => {
+        void turnsOf(TURNS_OF_A_SLOW_COMPUTER).then(() => done(...result));
+      });
+    };
+    await playsAsExpected('github-closed-by-hand-while-the-agent-works');
+    expect(slowed).toHaveBeenCalled();
   });
 });
 

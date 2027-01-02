@@ -30,55 +30,35 @@ describe('Lead setup', () => {
     expect(screen.getByRole('heading', { name: 'Home', level: 1 })).toBeInTheDocument();
   });
 
-  it('asks before the lead moves to another company, and only then changes it', () => {
+  it('gives the lead only an effort, because its model is set in Settings', () => {
     open('#/lead-setup/nightdokk');
-    pick('Project lead model', /^Sonnet/);
+    expect(screen.queryByRole('combobox', { name: 'Project lead model' })).not.toBeInTheDocument();
+    expect(value('Project lead effort')).toMatch(/^Medium/);
+    pick('Lead profile', 'Game development');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    pick('Project lead model', /^GPT Sol/);
-    const question = () => within(screen.getByRole('dialog', { name: 'Change from Claude to Codex?' }));
-    fireEvent.click(question().getByRole('button', { name: 'Cancel' }));
-    expect(value('Project lead model')).toMatch(/^Sonnet/);
-    pick('Project lead model', /^GPT Sol/);
-    fireEvent.click(question().getByRole('button', { name: 'Change company' }));
-    expect(value('Project lead model')).toMatch(/^GPT Sol/);
+    expect(value('Lead profile')).toBe('Game development');
   });
 
   it('counts a change for every project with the profile, and a copy changes only one', () => {
     open('#/lead-setup/nightdokk');
-    pick('Project lead model', /^Haiku/);
+    pick('Project lead effort', /^Low/);
     window.history.pushState(null, '', '#/lead-setup/orbit-audio');
     fireEvent(window, new PopStateEvent('popstate'));
-    expect(value('Project lead model')).toMatch(/^Haiku/);
+    expect(value('Project lead effort')).toMatch(/^Low/);
     fireEvent.change(screen.getByRole('textbox', { name: 'Name of the new lead profile' }), { target: { value: 'Audio' } });
     press('Save as profile');
-    pick('Project lead model', /^Opus/);
+    pick('Project lead effort', /^High/);
     expect(value('Lead profile')).toBe('Audio');
     pick('Lead profile', 'Coding');
-    expect(value('Project lead model')).toMatch(/^Haiku/);
+    expect(value('Project lead effort')).toMatch(/^Low/);
   });
 
-  it('asks before another profile moves the lead to another company', () => {
+  it('names the default of the lead block and the project on a helper, and lets it have a model of its own', () => {
     open('#/lead-setup/nightdokk');
-    const question = () => within(screen.getByRole('dialog', { name: 'Change from Claude to Codex?' }));
-    pick('Lead profile', 'Game development');
-    fireEvent.click(question().getByRole('button', { name: 'Cancel' }));
-    expect(value('Lead profile')).toBe('Coding');
-    pick('Lead profile', 'Game development');
-    fireEvent.click(question().getByRole('button', { name: 'Change company' }));
-    expect(value('Lead profile')).toBe('Game development');
-  });
-
-  it('offers a helper only fallbacks of another company, and drops one its new model makes the same', () => {
-    open('#/lead-setup/nightdokk');
-    fireEvent.click(screen.getByRole('combobox', { name: 'Fallback for Researcher' }));
-    const offered = screen.getAllByRole('option').map((option) => option.textContent);
-    expect(offered[0]).toBe('None, wait');
-    expect(offered.filter((name) => /Opus|Sonnet|Haiku/.test(name))).toEqual([]);
-    fireEvent.click(screen.getByRole('option', { name: /^GPT Sol/ }));
-    pick('Model for Researcher', /^Gemini/);
-    expect(value('Fallback for Researcher')).toMatch(/^GPT Sol/);
-    pick('Model for Researcher', /^GPT Sol/);
-    expect(value('Fallback for Researcher')).toBe('None, wait');
+    expect(value('Model for Bug investigator')).toBe('Default (Opus)');
+    pick('Model for Bug investigator', /^GPT Sol/);
+    expect(value('Model for Bug investigator')).toMatch(/^GPT Sol/);
+    expect(screen.queryByRole('combobox', { name: /^Fallback/ })).not.toBeInTheDocument();
   });
 
   it('has a Picture maker with its own agent and skill, which you can switch off', () => {
@@ -148,9 +128,10 @@ describe('Lead setup', () => {
     expect(screen.getByRole('heading', { name: 'Lead setup', level: 1 })).toBeInTheDocument();
   });
 
-  it('asks a manager too before its model moves to another company', () => {
+  it('gives a manager only an effort, and names the model that Settings has for it', () => {
     open('#/managers/run-reliability/settings');
-    pick('Model', /^Gemini/);
-    expect(screen.getByRole('dialog', { name: 'Change from Claude to Antigravity?' })).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Model' })).not.toBeInTheDocument();
+    expect(screen.getByText('It uses Opus, set in Settings, Models.')).toBeInTheDocument();
+    expect(value('Effort')).toMatch(/^Medium/);
   });
 });

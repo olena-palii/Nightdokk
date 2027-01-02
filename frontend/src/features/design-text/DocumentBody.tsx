@@ -1,20 +1,15 @@
 import { useCallback } from 'react';
-import type { Design } from '@/domain/designs';
+import type { DesignPictures } from '@/domain/designText';
 import { LinkedMarkdown } from '@/features/linked-text/LinkedMarkdown';
 import { useReference } from '@/features/linked-text/LinkedText';
-import { Evidence } from '@/features/proof-card/Evidence';
+import { PartPicture } from './PartPicture';
 
-export function DocumentBody({ design, marked, children }: { design: Design; marked?: readonly string[]; children: string }) {
+export function DocumentBody({ pictures, marked, children }: { pictures: DesignPictures; marked?: readonly string[]; children: string }) {
   const routeOf = useReference();
-  const { pictures } = design;
   const renderPicture = useCallback(
     (name: string) => {
       const picture = Object.hasOwn(pictures, name) ? pictures[name] : undefined;
-      return picture ? (
-        <div className="my-4">
-          <Evidence evidence={picture} />
-        </div>
-      ) : null;
+      return picture ? <PartPicture picture={picture} /> : null;
     },
     [pictures],
   );

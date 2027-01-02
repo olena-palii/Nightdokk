@@ -32,7 +32,7 @@ export function ReviewAgentDetail({
           <p className="text-style-caption text-text-secondary">{step.description}</p>
         </div>
         <div className="space-y-3 border-t border-divider pt-4">
-          <AgentEditor name={step.name} step={step} withFallback onChange={onChange} />
+          <AgentEditor name={step.name} step={step} onChange={onChange} />
           <StepConditionFields step={step} onChange={onChange} />
         </div>
         <div className="space-y-2 border-t border-divider pt-4">

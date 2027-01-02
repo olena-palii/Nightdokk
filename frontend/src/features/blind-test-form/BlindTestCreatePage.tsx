@@ -217,7 +217,7 @@ export function BlindTestCreatePage({
             onRoundPrompt={(idx, value) => setRoundPrompts((prev) => prev.map((item, i) => (i === idx ? value : item)))}
           />
           <VersionsPanel comparison={comparison} projectId={projectId} />
-          <LaunchActions versions={versions} totalRounds={totalRounds} canSubmit={canSubmit} onCancel={onCancel} />
+          <LaunchActions projectId={projectId} versions={versions} totalRounds={totalRounds} canSubmit={canSubmit} onCancel={onCancel} />
         </Panel>
       </form>
     </section>
@@ -228,8 +228,10 @@ function LaunchActions({
   versions,
   totalRounds,
   canSubmit,
+  projectId,
   onCancel,
 }: {
+  projectId: string;
   versions: readonly BlindVariantConfig[];
   totalRounds: number;
   canSubmit: boolean;
@@ -240,7 +242,7 @@ function LaunchActions({
       {versions.length < 2 ? (
         <p className="text-style-caption text-text-muted">Select at least two versions to start.</p>
       ) : (
-        <TestOutlook versions={versions} rounds={totalRounds} />
+        <TestOutlook versions={versions} rounds={totalRounds} projectId={projectId} />
       )}
       <div className="flex items-center justify-end gap-2">
         <Button variant="ghost" onClick={onCancel}>
