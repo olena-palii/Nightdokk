@@ -441,10 +441,10 @@ describe('PrototypeApp', () => {
     fireEvent.click(within(headerFilter).getByRole('button', { name: 'GrandCapital' }));
     expect(screen.getByText('Affected Issues (0)')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: /Runs/ }));
-    expect(screen.getByText('Related Runs (17)')).toBeInTheDocument();
+    expect(screen.getByText('Related Runs (18)')).toBeInTheDocument();
 
     fireEvent.click(within(headerFilter).getByRole('button', { name: 'All projects' }));
-    expect(screen.getByText('Related Runs (44)')).toBeInTheDocument();
+    expect(screen.getByText('Related Runs (47)')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: /Issues/ }));
     expect(screen.getByText('Affected Issues (6)')).toBeInTheDocument();
   });

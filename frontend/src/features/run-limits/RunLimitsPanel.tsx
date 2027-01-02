@@ -44,6 +44,15 @@ const FIELDS: readonly LimitField[] = [
     suffix: 'tokens',
     width: 'w-64',
   },
+  {
+    key: 'fallbackWaitMin',
+    label: 'Wait before a fallback',
+    hint: 'An agent waits for a limit that resets this soon. For a later or unknown reset, its fallback takes over.',
+    min: 0,
+    step: 5,
+    suffix: 'min',
+    width: 'w-40',
+  },
 ];
 
 const isDefault = (limits: RunLimits) => FIELDS.every(({ key }) => limits[key] === DEFAULT_RUN_LIMITS[key]);

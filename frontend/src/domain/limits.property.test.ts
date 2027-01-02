@@ -63,7 +63,7 @@ it('raises at most one limit and never lowers one', () => {
 });
 
 it('starts a budget from the limit that matches its unit', () => {
-  const limits = fc.record({ maxRounds: fc.nat(), maxBudgetUsd: fc.nat(), maxTokens: fc.nat() });
+  const limits = fc.record({ maxRounds: fc.nat(), maxBudgetUsd: fc.nat(), maxTokens: fc.nat(), fallbackWaitMin: fc.nat() });
   fc.assert(
     fc.property(limits, fc.constantFrom('claude' as const, 'codex' as const, 'antigravity' as const), (chosen, provider) => {
       const started = startingBudget(chosen, provider);

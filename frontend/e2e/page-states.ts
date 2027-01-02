@@ -33,6 +33,10 @@ const attachFiles = async (page: Page) => {
     input.dispatchEvent(new Event('change', { bubbles: true }));
   }, PICTURE);
 };
+const chooseFallback = (agent: string) => async (page: Page) => {
+  await page.getByRole('combobox', { name: `${agent} fallback`, exact: true }).click();
+  await page.getByRole('option', { name: /GPT Sol/ }).click();
+};
 const editDescription = async (page: Page) => {
   await page.getByRole('button', { name: 'Edit description' }).press('Enter');
 };
@@ -168,6 +172,14 @@ export const pageStates: PageState[] = [
   { name: 'Stages, opened from a profile link', route: 'stages/profile/Low%20cost' },
   { name: 'Stage, work', route: 'stages/work' },
   { name: 'Stage, review', route: 'stages/review' },
+  { name: 'Review agent', route: 'stages/rev-design' },
+  { name: 'Stage, work with a fallback', route: 'stages/work', open: chooseFallback('Run agent') },
+  { name: 'Review agent with a fallback', route: 'stages/rev-diff', open: chooseFallback('Diff & risk summary') },
+  { name: 'Run with a working fallback', route: 'run/run-126/overview' },
+  { name: 'Run with a working fallback, effort', route: 'run/run-126/effort' },
+  { name: 'Run waiting for the first model', route: 'run/run-127/overview' },
+  { name: 'Run waiting for the limit that is full first', route: 'run/run-128/chat' },
+  { name: 'Finished run with a fallback review', route: 'run/run-080/report' },
   { name: 'Agents & Skills', route: 'library' },
   { name: 'Skill', route: 'library/design-review' },
   { name: 'Skill, editing instructions', route: 'library/code-review', open: press('Edit instructions') },

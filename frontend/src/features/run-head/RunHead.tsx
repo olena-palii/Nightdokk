@@ -4,7 +4,8 @@ import { runStatus } from '@/domain/format';
 import { runCaption } from '@/domain/runReports';
 import { runTrouble } from '@/domain/runTrouble';
 import { pipelineTrack, roundSummary } from '@/domain/stages';
-import { AgentIcon, SpeechBubble } from '@/ui';
+import { AgentIcon, SpeechBubble, TroubleNote } from '@/ui';
+import { fallbackText } from '@/features/fallback/fallbackText';
 import { HeadFrame } from './HeadFrame';
 import type { Run } from '@/domain/types';
 import { DesignOf } from '@/features/design-parts/DesignLinks';
@@ -15,7 +16,21 @@ import { RunBottleneckBadge } from '@/features/task-bottlenecks/BottleneckBadge'
 import { PullRequestLink } from '@/features/pull-request-link/PullRequestLink';
 import { VerdictNote } from './VerdictNote';
 
-const verdictNote = (run: Run) => standingVerdict(run) && <VerdictNote run={run} />;
+function headNote(run: Run) {
+  const fallback = fallbackText(run);
+  const verdict = standingVerdict(run);
+  if (!verdict && !fallback) return null;
+  return (
+    <>
+      {verdict ? <VerdictNote run={run} /> : null}
+      {fallback ? (
+        <TroubleNote tone="quiet" label="Fallback">
+          {fallback}
+        </TroubleNote>
+      ) : null}
+    </>
+  );
+}
 
 export function RunHeadBar({ run, actions, level = 2 }: { run: Run; actions: ReactNode; level?: 1 | 2 }) {
   const rounds = run.agentOf ? null : roundSummary(run);
@@ -44,7 +59,7 @@ export function RunHeadBar({ run, actions, level = 2 }: { run: Run; actions: Rea
       }}
       trouble={runTrouble(run)}
       now={run.now}
-      note={verdictNote(run)}
+      note={headNote(run)}
     />
   );
 }
