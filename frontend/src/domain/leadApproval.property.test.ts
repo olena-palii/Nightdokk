@@ -20,7 +20,7 @@ describe('the approval of the lead', () => {
     );
   });
 
-  it('leaves you only questions with Auto, and nothing with Always the lead', () => {
+  it('leaves you only questions with Auto, and nothing with Always the agents', () => {
     fc.assert(
       fc.property(design, (item) => {
         const auto = leadApproval(item, { approver: 'auto', lead: 'Lead' }, AT, false);

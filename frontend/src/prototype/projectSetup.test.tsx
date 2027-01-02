@@ -1,5 +1,6 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CLONE_DELAY_MS } from '@/mocks/cloneRemote';
 import { pressBack } from '@/test/pressBack';
 import { PrototypeApp } from './PrototypeShell';
 
@@ -128,6 +129,10 @@ describe('Project setup', () => {
     expect(screen.getByRole('heading', { name: 'architect', level: 3 })).toBeInTheDocument();
     pick('Agent for architect', 'planner');
     expect(screen.getByRole('heading', { name: 'planner', level: 3 })).toBeInTheDocument();
+    press('Add helper agent');
+    pick('New helper agent', 'architect');
+    press('Add');
+    expect(screen.getByRole('heading', { name: 'architect', level: 3 })).toBeInTheDocument();
   });
 
   it('leaves a clear design to the lead with Auto, and names who approved it', () => {
@@ -155,6 +160,27 @@ describe('Project setup', () => {
     go('#/managers/statement-import/settings');
     fireEvent.click(screen.getByRole('link', { name: 'Project setup' }));
     expect(value('Project')).toBe('GrandCapital');
+  });
+
+  it('opens from Managers for the project of the manager shown there', () => {
+    open('#/managers/statement-import');
+    press('Setup');
+    expect(value('Project')).toBe('GrandCapital');
+  });
+
+  it('is copied once to a new project that starts like another one', () => {
+    vi.useFakeTimers();
+    open('#/projects');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Git remote' }), { target: { value: 'git@host:owner/new-game.git' } });
+    pick('Start like', 'GrandCapital');
+    press('Clone project');
+    act(() => {
+      vi.advanceTimersByTime(CLONE_DELAY_MS);
+    });
+    vi.useRealTimers();
+    go('#/project-setup/new-game');
+    expect(card('Who decides').getByRole('button', { name: 'Always you' })).toHaveAttribute('aria-pressed', 'true');
+    expect(value('Effort of the lead')).toMatch(/^High/);
   });
 
   it('is not where Prevention is set: it keeps its own effort, and has no profile to choose', () => {

@@ -14,6 +14,9 @@ export function ChatModelNote({ manager, effort, onChange }: ChatModelNoteProps)
   return (
     <div className="space-y-1">
       {note ? <p className="text-style-caption">{note}</p> : null}
+      {manager.projectId && !manager.lead ? (
+        <p className="text-style-caption">The effort counts for every manager of this project.</p>
+      ) : null}
       <EffortSelect compact label={`Effort of ${manager.name}`} step={{ model, effort }} onChange={onChange} />
     </div>
   );

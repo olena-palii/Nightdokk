@@ -84,7 +84,7 @@ describe('a problem that you report to the lead', () => {
     expect(rolledBack('Show the queue on the page of a run')).not.toBeInTheDocument();
   });
 
-  it('is rolled back with Always the lead also when the cause is not proven', () => {
+  it('is rolled back with Always the agents also when the cause is not proven', () => {
     report(UNPROVEN, starting('agents'));
     expect(rolledBack('Keep the chat open on a narrow screen')).toBeInTheDocument();
   });
