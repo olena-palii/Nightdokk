@@ -91,10 +91,15 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[],
     nextKey,
   });
   const leadSetup = useMockLeadSetup(initialLeadProfiles);
-  const designs = useMockDesigns(boards.store, (projectId) => ({
-    approver: leadSetup.profileOf(projectId).approver,
-    lead: `${projectList.find(({ id }) => id === projectId)?.name ?? projectId} lead`,
-  }));
+  const { profileOf } = leadSetup;
+  const approvalOf = useCallback(
+    (projectId: string) => ({
+      approver: profileOf(projectId).approver,
+      lead: `${projectList.find(({ id }) => id === projectId)?.name ?? projectId} lead`,
+    }),
+    [profileOf, projectList],
+  );
+  const designs = useMockDesigns(boards.store, approvalOf);
   const { tickets } = boards.store;
   const reviewWaitingRuns = useCallback(
     (list: readonly Manager[], managerId: string) => setRuns((previous) => reviewRuns(previous, managerId, { managers: list, tickets })),
