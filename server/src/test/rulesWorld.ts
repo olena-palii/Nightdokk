@@ -80,6 +80,7 @@ export class RulesWorld {
   recovery!: RecoveryWorld;
   answersLeft = Infinity;
   wasStartedTooLate = false;
+  #loop!: NodeLoop;
   readonly #database: Database;
   readonly #outputs = new Map<string, Output>();
   readonly #printed = new Map<string, number>();
@@ -111,6 +112,7 @@ export class RulesWorld {
     this.#logsToRead.length = 0;
     this.limits.restart();
     this.recovery = new RecoveryWorld(this.inner, NO_LOGS);
+    this.#loop = this.#buildLoop();
   }
 
   get podman() {
@@ -211,9 +213,13 @@ export class RulesWorld {
   }
 
   async workInBackground(): Promise<void> {
+    await this.#loop.runDue(new AbortController().signal);
+  }
+
+  #buildLoop(): NodeLoop {
     const { watch, fetches } = this.recovery;
     const { world, waitingActions } = this.inner;
-    const loop = new NodeLoop({
+    return new NodeLoop({
       nodeId: ID,
       nodes: watch,
       scheduler: this.limits.scheduler,
@@ -226,7 +232,6 @@ export class RulesWorld {
       clock: world.clock,
       log: world.log,
     });
-    await loop.runDue(new AbortController().signal);
   }
 
   async #loggingErrors(work: () => void | Promise<void>): Promise<void> {
