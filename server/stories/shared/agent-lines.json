@@ -72,5 +72,11 @@
       "count": 1,
       "kind": "tool_result"
     }
+  ],
+  "wait": [
+    {
+      "prompt": "Which file?",
+      "kind": "waiting_input"
+    }
   ]
 }

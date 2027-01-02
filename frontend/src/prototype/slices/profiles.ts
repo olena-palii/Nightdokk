@@ -1,7 +1,20 @@
 import { useState } from 'react';
 import type { ProfilesStore } from '@/store/profiles';
 import { isChangeSize } from '@/domain/changeSizes';
-import { deprecate, offeredProfiles, restore, setDefault, validMarks, type ProfileMarks } from '@/domain/profileMarks';
+import {
+  allowAllProjects,
+  defaultFor,
+  deprecate,
+  forgetProjects,
+  offeredProfiles,
+  removeProjectDefault,
+  restore,
+  setDefault,
+  setProjectDefault,
+  toggleProject,
+  validMarks,
+  type ProfileMarks,
+} from '@/domain/profileMarks';
 import { isProjectArea } from '@/domain/projectAreas';
 import { runModels } from '@/domain/types';
 import type { OrchestratorProfile } from '@/features/orchestrator-profiles/profiles';
@@ -34,8 +47,8 @@ function limits(value: unknown) {
   );
 }
 
-function validSkills(value: unknown) {
-  return Array.isArray(value) && value.every((skill: unknown) => typeof skill === 'string');
+function textList(value: unknown) {
+  return Array.isArray(value) && value.every((item: unknown) => typeof item === 'string');
 }
 
 function validChoice(value: unknown, isOption: (item: unknown) => boolean) {
@@ -61,7 +74,7 @@ function validStep(step: unknown) {
     typeof step.enabled === 'boolean' &&
     validModel(step) &&
     typeof step.agent === 'string' &&
-    validSkills(step.skills) &&
+    textList(step.skills) &&
     limits(step.limits) &&
     validConditions(step)
   );
@@ -115,14 +128,23 @@ function validDraft(draft: unknown, saved: readonly OrchestratorProfile[]) {
   return record(draft) && saved.some((profile) => profile.name === draft.base) && validStages(draft.stages);
 }
 
+function validStoredMarks(data: Record<string, unknown>) {
+  return (
+    typeof data.default === 'string' &&
+    record(data.projectDefaults) &&
+    textList(Object.values(data.projectDefaults)) &&
+    record(data.projects) &&
+    Object.values(data.projects).every(textList) &&
+    textList(data.deprecated)
+  );
+}
+
 function validLibrary(data: unknown): data is Library {
   return (
     record(data) &&
     Array.isArray(data.saved) &&
     data.saved.every(validProfile) &&
-    typeof data.default === 'string' &&
-    Array.isArray(data.deprecated) &&
-    data.deprecated.every((name: unknown) => typeof name === 'string') &&
+    validStoredMarks(data) &&
     (data.draft === null || validDraft(data.draft, data.saved))
   );
 }
@@ -145,7 +167,15 @@ function loadLibrary(): Library {
   if (raw === null) return { saved: INITIAL_PROFILES, ...INITIAL_MARKS, draft: null };
   const data = migrateLibrary(JSON.parse(raw));
   if (!validLibrary(data) || !validMarks(names(data.saved), data)) throw new Error('Invalid saved run profiles');
-  return { saved: withInitialProfiles(data.saved), draft: changedDraft(data), default: data.default, deprecated: data.deprecated };
+  const { projectDefaults, projects, deprecated } = data;
+  return {
+    saved: withInitialProfiles(data.saved),
+    draft: changedDraft(data),
+    default: data.default,
+    projectDefaults,
+    projects,
+    deprecated,
+  };
 }
 
 function openDraft({ draft, saved }: Library): ProfilesStore['draft'] {
@@ -155,15 +185,19 @@ function openDraft({ draft, saved }: Library): ProfilesStore['draft'] {
   return { base, profile: { name: DRAFT, stages: draft.stages } };
 }
 
-export function useMockProfiles(): ProfilesStore {
+export function useMockProfiles(projectIds: readonly string[]): ProfilesStore {
   const [library, setLibrary] = useState(loadLibrary);
   const choices = library.saved;
   const savedNames = names(choices);
-  const marks: ProfileMarks = { default: library.default, deprecated: library.deprecated };
-  const offered = offeredProfiles(savedNames, marks).flatMap((name) => choices.filter((item) => item.name === name));
-  const [preselected] = offered;
-  if (!preselected) throw new Error('No run profile is offered for new runs');
-  const [editing, setEditing] = useState(library.draft ? DRAFT : preselected.name);
+  const { projectDefaults, projects, deprecated } = library;
+  const marks = forgetProjects({ default: library.default, projectDefaults, projects, deprecated }, projectIds);
+  const saved = (name: string) => {
+    const found = choices.find((item) => item.name === name);
+    if (!found) throw new Error(`Missing run profile ${name}`);
+    return found;
+  };
+  const generalDefault = saved(marks.default);
+  const [editing, setEditing] = useState(library.draft ? DRAFT : generalDefault.name);
   const draft = openDraft(library);
   const editable = draft ? [...choices, draft.profile] : choices;
   const current = editable.find((item) => item.name === editing);
@@ -189,9 +223,10 @@ export function useMockProfiles(): ProfilesStore {
   };
   return {
     modelVersions: CURRENT_VERSIONS,
-    preselected,
+    generalDefault,
     marks,
-    offered,
+    defaultFor: (projectId) => saved(defaultFor(marks, projectId)),
+    offeredFor: (projectId) => offeredProfiles(savedNames, marks, projectId).map(saved),
     choices,
     savedNames,
     editable,
@@ -202,6 +237,10 @@ export function useMockProfiles(): ProfilesStore {
     save,
     canSave,
     setDefault: (name) => mark(setDefault(savedNames, marks, name)),
+    setProjectDefault: (projectId, name) => mark(setProjectDefault(savedNames, marks, projectId, name)),
+    removeProjectDefault: (projectId) => mark(removeProjectDefault(marks, projectId)),
+    toggleProject: (name, projectId) => mark(toggleProject(savedNames, marks, name, projectId)),
+    allowAllProjects: (name) => mark(allowAllProjects(marks, name)),
     deprecate: (name) => mark(deprecate(savedNames, marks, name)),
     restore: (name) => mark(restore(marks, name)),
   };

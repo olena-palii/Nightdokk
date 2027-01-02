@@ -23,6 +23,8 @@ export const DEFINITION_SCOPES: Record<string, readonly string[]> = {
   "feature-lead": ["manager:every"],
   "docs-keeper": ["manager:every"],
   "prevention-lead": ["manager:every"],
+  "project-lead": ["manager:every"],
+  investigator: ["general"],
   "run-routing": ["manager:every"],
   "manager-records": ["manager:every"],
   "task-planning": ["manager:boards"],
@@ -42,6 +44,8 @@ export const AGENT_SKILLS: Record<string, readonly string[]> = {
   "feature-lead": ["repo-search", "manager-records", "run-routing"],
   "docs-keeper": ["repo-search", "manager-records", "run-routing"],
   "prevention-lead": ["manager-records", "run-routing"],
+  "project-lead": ["repo-search", "manager-records", "task-planning"],
+  investigator: ["repo-search", "issue-patterns"],
 };
 
 export const SKILL_EXPECTATIONS: SkillExpectations = {

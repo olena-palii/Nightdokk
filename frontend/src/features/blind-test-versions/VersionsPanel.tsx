@@ -95,9 +95,9 @@ export function useVersions() {
 
 type Comparison = ReturnType<typeof useVersions>;
 
-function AddVersion({ comparison }: { comparison: Comparison }) {
+function AddVersion({ comparison, projectId }: { comparison: Comparison; projectId: string }) {
   const { versions, change } = comparison;
-  const { preselected } = useProfilesStore();
+  const profile = useProfilesStore().defaultFor(projectId);
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const add = (kind: BlindVariantConfig['kind']) => {
@@ -106,9 +106,9 @@ function AddVersion({ comparison }: { comparison: Comparison }) {
         ? defaultVariant(versions.length)
         : {
             kind,
-            profile: preselected,
+            profile,
             id: newId(),
-            label: preselected.name,
+            label: profile.name,
           };
     change([...versions, next]);
     setOpen(false);
@@ -149,14 +149,17 @@ function OrchestratorRow({
   comparison,
   variant,
   index,
+  projectId,
   onRemove,
 }: {
   comparison: Comparison;
   variant: Extract<BlindVariantConfig, { kind: 'orchestrator' }>;
   index: number;
+  projectId: string;
   onRemove: () => void;
 }) {
-  const { choices, offered } = useProfilesStore();
+  const { choices, offeredFor } = useProfilesStore();
+  const offered = offeredFor(projectId);
   const options = offered.includes(variant.profile) ? offered : [...offered, variant.profile];
   const select = (name: string) => {
     const profile = choices.find((item) => item.name === name);
@@ -191,7 +194,7 @@ function OrchestratorRow({
   );
 }
 
-export function VersionsPanel({ comparison }: { comparison: Comparison }) {
+export function VersionsPanel({ comparison, projectId }: { comparison: Comparison; projectId: string }) {
   const { versions, change } = comparison;
   return (
     <div className="space-y-3 border-t border-divider pt-4">
@@ -199,7 +202,7 @@ export function VersionsPanel({ comparison }: { comparison: Comparison }) {
         <h2 className="text-style-heading">
           Versions to compare ({versions.length}/{PRESETS.length})
         </h2>
-        <AddVersion comparison={comparison} />
+        <AddVersion comparison={comparison} projectId={projectId} />
       </div>
       <ol className="space-y-2">
         {versions.map((variant, index) => {
@@ -214,7 +217,14 @@ export function VersionsPanel({ comparison }: { comparison: Comparison }) {
               onRemove={remove}
             />
           ) : (
-            <OrchestratorRow key={variant.id} comparison={comparison} variant={variant} index={index} onRemove={remove} />
+            <OrchestratorRow
+              key={variant.id}
+              comparison={comparison}
+              variant={variant}
+              index={index}
+              projectId={projectId}
+              onRemove={remove}
+            />
           );
         })}
       </ol>

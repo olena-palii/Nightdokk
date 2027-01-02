@@ -43,7 +43,14 @@ it.each([
       steps: version.steps.map((step) => ({ ...step, model: saved, effort: 'high' })),
     })),
   }));
-  const migrated = migrateLibrary({ saved: [{ name: 'Mine', stages }], draft: null, default: 'Mine', deprecated: [] }) as {
+  const migrated = migrateLibrary({
+    saved: [{ name: 'Mine', stages }],
+    draft: null,
+    default: 'Mine',
+    projectDefaults: {},
+    projects: {},
+    deprecated: [],
+  }) as {
     saved: { stages: Stages }[];
   };
   const steps = migrated.saved.flatMap((profile) => profile.stages.flatMap((stage) => stage.versions.flatMap((v) => v.steps)));
@@ -57,6 +64,8 @@ it('renames the old Default profile and turns the old active selection into the 
     saved: [{ name: 'Standard', stages: INITIAL_STAGE_DEFINITIONS }],
     draft: null,
     default: 'Standard',
+    projectDefaults: {},
+    projects: {},
     deprecated: [],
   });
 });
@@ -116,6 +125,8 @@ const library = (stages: unknown) => ({
   saved: [{ name: 'Mine', stages }],
   draft: { base: 'Mine', stages },
   default: 'Mine',
+  projectDefaults: {},
+  projects: {},
   deprecated: [],
 });
 
@@ -187,7 +198,14 @@ it('leaves broken data alone, so the caller can reject it', () => {
 });
 
 it('keeps the marks of a library that already has them', () => {
-  const stored = { saved: [{ name: 'Mine', stages: INITIAL_STAGE_DEFINITIONS }], draft: null, default: 'Mine', deprecated: [] };
+  const stored = {
+    saved: [{ name: 'Mine', stages: INITIAL_STAGE_DEFINITIONS }],
+    draft: null,
+    default: 'Mine',
+    projectDefaults: {},
+    projects: {},
+    deprecated: [],
+  };
   expect(migrateLibrary(stored)).toEqual(stored);
 });
 
@@ -196,6 +214,8 @@ it('makes the preferred profile the default, or the first one that is not deprec
   const draft = { base: 'default', stages: INITIAL_STAGE_DEFINITIONS };
   expect(migrateLibrary({ saved, draft, preferred: 'Mine', deprecated: ['default'] })).toMatchObject({
     default: 'Mine',
+    projectDefaults: {},
+    projects: {},
     deprecated: ['Standard'],
     draft: { base: 'Standard' },
   });
@@ -204,7 +224,7 @@ it('makes the preferred profile the default, or the first one that is not deprec
 
 it('keeps a profile of your own called default once the first profile has its new name', () => {
   const saved = ['standard', 'default'].map((name) => ({ name, stages: INITIAL_STAGE_DEFINITIONS }));
-  expect(migrateLibrary({ saved, draft: null, default: 'default', deprecated: [] })).toMatchObject({
+  expect(migrateLibrary({ saved, draft: null, default: 'default', projectDefaults: {}, projects: {}, deprecated: [] })).toMatchObject({
     saved: [{ name: 'Standard' }, { name: 'default' }],
     default: 'default',
   });
@@ -213,17 +233,19 @@ it('keeps a profile of your own called default once the first profile has its ne
 it('gives the starting profiles their names in words, with their marks and unsaved edits', () => {
   const saved = ['standard', 'low-cost', 'double-review', 'Mine'].map((name) => ({ name, stages: INITIAL_STAGE_DEFINITIONS }));
   const draft = { base: 'double-review', stages: INITIAL_STAGE_DEFINITIONS };
-  expect(migrateLibrary({ saved, draft, default: 'low-cost', deprecated: ['standard'] })).toMatchObject({
+  expect(migrateLibrary({ saved, draft, default: 'low-cost', projectDefaults: {}, projects: {}, deprecated: ['standard'] })).toMatchObject({
     saved: [{ name: 'Standard' }, { name: 'Low cost' }, { name: 'Double review' }, { name: 'Mine' }],
     draft: { base: 'Double review' },
     default: 'Low cost',
+    projectDefaults: {},
+    projects: {},
     deprecated: ['Standard'],
   });
 });
 
 it('keeps an old name when a profile of your own already has the new one', () => {
   const saved = ['low-cost', 'Low Cost'].map((name) => ({ name, stages: INITIAL_STAGE_DEFINITIONS }));
-  const stored = { saved, draft: null, default: 'Low Cost', deprecated: ['low-cost'] };
+  const stored = { saved, draft: null, default: 'Low Cost', projectDefaults: {}, projects: {}, deprecated: ['low-cost'] };
   expect(migrateLibrary(stored)).toEqual(stored);
 });
 

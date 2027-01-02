@@ -1,0 +1,26 @@
+{
+  "about": "A run publishes its work, goes back with the log of a failed check, and ends when you merge on GitHub.",
+  "steps": [
+    {"origin": "GitHub"},
+    {"call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run"},
+    {"pass_seconds": 10},
+    {"call": "GET /api/queue"},
+    {"pass_seconds": 10},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"container": 1, "commits": "feat: one", "says": ["id", "done"], "exits": 0},
+    {"pass_seconds": 20},
+    {"pass_seconds": 180},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"pull_request": 7, "checks": {"tests": "failed"}, "logs": {"tests": "2026-12-11T00:00:00.0Z building\n##[error]it broke\nafter it"}},
+    {"pass_seconds": 40},
+    {"container": 2, "commits": "fix: two", "says": ["id", "done"], "exits": 0},
+    {"pass_seconds": 20},
+    {"pull_request": 7, "checks": {"tests": "passed"}},
+    {"pass_seconds": 30},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"call": "POST /api/runs/{run.id}/approve", "body": {"session_id": "{shown.session_ids.0}"}},
+    {"pull_request": 7, "becomes": "merged"},
+    {"pass_seconds": 300},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"}
+  ]
+}

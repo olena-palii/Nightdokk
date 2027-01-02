@@ -3,6 +3,7 @@ import type { BlindVariantConfig, CreateBlindTestInput } from '@/features/blind-
 import { VersionsPanel, useVersions } from '@/features/blind-test-versions/VersionsPanel';
 
 import { BackRow, Button, Chip, Input, NumberField, Panel, Select, TextArea, type SelectOption } from '@/ui';
+import { useProfilesStore } from '@/store/profiles';
 import { useProjectsStore } from '@/store/projects';
 import { TestOutlook } from '@/features/blind-test-plan/TestOutlook';
 
@@ -142,6 +143,20 @@ export function BlindTestCreatePage({
   const [roundPrompts, setRoundPrompts] = useState<string[]>(['', '', '']);
   const comparison = useVersions();
   const { versions } = comparison;
+  const profiles = useProfilesStore();
+
+  const pickProject = (next: string) => {
+    setProjectId(next);
+    const offered = profiles.offeredFor(next);
+    const replacement = profiles.defaultFor(next);
+    comparison.change(
+      versions.map((item) =>
+        item.kind === 'orchestrator' && !offered.some(({ name }) => name === item.profile.name)
+          ? { ...item, profile: replacement, label: replacement.name }
+          : item,
+      ),
+    );
+  };
 
   const projectOptions: SelectOption<string>[] = projects.map((p) => ({ value: p.id, label: p.name }));
   const promptsValid =
@@ -189,7 +204,7 @@ export function BlindTestCreatePage({
             totalRounds={totalRounds}
             projectOptions={projectOptions}
             onTitle={setTitle}
-            onProjectId={setProjectId}
+            onProjectId={pickProject}
             onRounds={updateRounds}
           />
           <RoundPromptsSection
@@ -201,7 +216,7 @@ export function BlindTestCreatePage({
             onTaskPrompt={setTaskPrompt}
             onRoundPrompt={(idx, value) => setRoundPrompts((prev) => prev.map((item, i) => (i === idx ? value : item)))}
           />
-          <VersionsPanel comparison={comparison} />
+          <VersionsPanel comparison={comparison} projectId={projectId} />
           <LaunchActions versions={versions} totalRounds={totalRounds} canSubmit={canSubmit} onCancel={onCancel} />
         </Panel>
       </form>
