@@ -76,7 +76,7 @@ class StoryGitHub:
         self._tips: dict[str, str] = {}
         self._said = 0
         self._is_origin = False
-        self._owners_refs: str | None = None
+        self._owners_refs: set[str] | None = None
         self._now = now
 
     def remotes(self) -> Remotes:
@@ -90,11 +90,15 @@ class StoryGitHub:
         if is_github and not self._bare.exists():
             _git(self._home, "clone", "--quiet", "--bare", str(self._home), str(self._bare))
             _git(self._home, "commit", "--allow-empty", "-m", "Unfinished work of the owner")
-            self._owners_refs = _git(self._home, "for-each-ref")
+            self._owners_refs = self._refs_of_owner()
 
     def require_untouched_owner(self) -> None:
-        if self._owners_refs not in (None, _git(self._home, "for-each-ref")):
+        if self._owners_refs not in (None, self._refs_of_owner()):
             raise ValueError("The repository of the owner changed")
+
+    def _refs_of_owner(self) -> set[str]:
+        refs = _git(self._home, "for-each-ref", "--format=%(objectname) %(refname)").splitlines()
+        return {ref for ref in refs if ref.split()[1] not in self._requests.owners_branches}
 
     def move_main_on(self, subject: str) -> None:
         commit = _git(self._bare, "commit-tree", "-p", "main", "-m", subject, "main^{tree}")

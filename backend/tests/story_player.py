@@ -1,4 +1,5 @@
 import json
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
@@ -12,6 +13,8 @@ from nightdokk.core.pull_request_checks import CheckOutcome, PullRequestState
 from story_answers import Json, NormalForm, filled
 from story_requests import GitHubTrouble, PodmanTrouble
 from story_world import Answer, Asked, StoryWorld
+
+_LINE_BREAK = re.compile(r"\r\n|\r|\n")
 
 STORIES = Path(__file__).parents[2] / "server" / "stories"
 ROUND_SECONDS = 10
@@ -267,11 +270,9 @@ class _Player:
         waiting = _Waiting(call.call, call.save_as)
         self._open.append(waiting)
         body = filled(call.body, self._answers)
-        form: Json = {
-            name: value.replace("\n", "\r\n") for name, value in (call.form or {}).items()
-        }
         files = [("files", (each.name, each.content.encode(), each.type)) for each in call.files]
-        fields = cast(dict[str, str], filled(form, self._answers)) or None
+        form = cast(dict[str, str], filled(dict(call.form or {}), self._answers))
+        fields = {name: _LINE_BREAK.sub("\r\n", value) for name, value in form.items()} or None
         self._world.call(Asked(method, path, body, fields, files or None), self._note(waiting))
 
     def _note(self, waiting: _Waiting) -> Callable[[Answer], None]:

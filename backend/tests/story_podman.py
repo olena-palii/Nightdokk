@@ -40,6 +40,9 @@ class StoryPodman:
         self._created = 0
         self._commits = 0
 
+    def brings_to_the_owner(self, branch: str) -> None:
+        self._requests.owners_branches.add(f"refs/heads/{branch}")
+
     def request(self, name: str, about: object) -> GitHubTrouble | None:
         self._requests.arrive(name, about)
         self._require_podman()
@@ -241,7 +244,10 @@ class StoryGit(GitVcsAdapter):
         self, target_repo: Path, source_clone: Path, branch_name: str, checked: str | None = None
     ) -> FetchedBranch:
         about = {"workspace": _owner(source_clone), "branch": branch_name}
-        trouble = self._request("fetch", about | self._project(target_repo))
+        project = self._project(target_repo)
+        trouble = self._request("fetch", about | project)
+        if not project:
+            self._podman.brings_to_the_owner(branch_name)
         fetched = super().fetch_branch(target_repo, source_clone, branch_name, checked)
         if trouble is not None:
             raise NodeTimeoutError

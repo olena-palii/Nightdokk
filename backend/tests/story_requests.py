@@ -21,6 +21,7 @@ class StoryRequests:
         self.sent: list[dict[str, object]] = []
         self.held: set[str] = set()
         self.troubles: dict[str, GitHubTrouble] = {}
+        self.owners_branches: set[str] = set()
 
     def arrive(self, name: str, about: object) -> None:
         self.turns.pause("ask")
