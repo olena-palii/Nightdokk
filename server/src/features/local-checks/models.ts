@@ -27,6 +27,8 @@ export class CheckSet {
 export const NIGHTDOKK_CHECKS = new CheckSet([
   ['npm', 'ci', '--prefix', 'frontend'],
   ['npm', 'run', 'check:frontend'],
+  ['npm', 'ci', '--prefix', 'server'],
+  ['npm', 'run', 'check:server'],
 ]);
 
 export interface PendingCheck {
