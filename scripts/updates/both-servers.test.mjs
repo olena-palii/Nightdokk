@@ -151,6 +151,17 @@ test('an update does not change the server, in either direction, and says how to
   }
 });
 
+test('an update does not change the server before the first start either, when there is no database yet', async (context) => {
+  for (const current of Object.keys(CURRENT)) {
+    const { remote, first, databasePath, update } = world(context, current);
+    rmSync(databasePath);
+    if (current === 'python') toTheNewServer(remote);
+    const { phase, problem } = await update({ to: current === 'python' ? null : first });
+    assert.equal(phase, 'failed');
+    assert.match(problem, /nothing was changed/);
+  }
+});
+
 test('an older new server is installed only when it can read every change of the database', async (context) => {
   const { remote, project, databasePath, update } = world(context, 'new server');
   const older = commit(remote, { [`${NEW_MIGRATIONS}/002_second.sql`]: '', 'version.txt': 'older' });
@@ -194,12 +205,16 @@ test('a checkout with the new server is not called older than the database of th
   assert.deepEqual(warnings, []);
   saveServerMigrations(databasePath, [{ name: '001_start.sql' }, { name: '009_later.sql', needs: '009_later.sql' }]);
   warn();
-  assert.match(warnings.join(), /older than your database and does not know 009_later\.sql$/);
+  assert.match(warnings.pop(), /older than your database and does not know 009_later\.sql$/);
+
+  commit(project, { [PYTHON_SIGN]: '' });
+  warn();
+  assert.match(warnings.pop(), /older than your database and does not know 001_start\.sql, 009_later\.sql$/);
 });
 
 test('this checkout has the server that its start scripts start, and the instructions that a refused update names', () => {
   const read = (file) => readFileSync(path.join(REPOSITORY, file), 'utf8');
-  const isNew = read('scripts/run.mjs').includes('server/src/start/main.ts');
+  const isNew = read('scripts/run.mjs').includes('main.ts');
   assert.equal(serverOf(REPOSITORY), isNew ? 'node' : 'python');
   assert.equal(read('docs/development.md').includes('\n### Changing to the new server\n'), isNew);
   assert.ok(readdirSync(path.join(REPOSITORY, NEW_MIGRATIONS)).includes('001_start.sql'));

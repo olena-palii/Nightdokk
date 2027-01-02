@@ -12,14 +12,12 @@ const SERVERS = {
   [NODE]: { sign: 'server/src/start/main.ts', migrations: 'server/src/database/migrations' },
 };
 const FIRST_OF_NODE = '001_start.sql';
-const BY_HAND = 'npm run update does not take this step, so nothing was changed.';
+const BY_HAND =
+  'npm run update does not take this step, so nothing was changed. ' +
+  'How to take it: "Changing to the new server" in docs/development.md, in the repository on GitHub';
 const OTHER_SERVER = {
-  [NODE]:
-    `That version has the new server, which begins with an empty database of its own. ${BY_HAND} ` +
-    'The file docs/development.md of that version says how to take it',
-  [PYTHON]:
-    `That version has the Python server, which cannot open your database and has nothing of what happened in it. ${BY_HAND} ` +
-    'The file docs/development.md of your version says how to go back',
+  [NODE]: `That version has the new server, which begins with an empty database of its own. ${BY_HAND}`,
+  [PYTHON]: `That version has the Python server, which cannot open your database and has nothing of what happened in it. ${BY_HAND}`,
 };
 
 export function serverOf(folder) {
@@ -68,12 +66,16 @@ function appliedMigrations(databasePath) {
   }
 }
 
-export function otherServer(databasePath, folder) {
+function serverBefore(databasePath, running) {
   const applied = appliedMigrations(databasePath);
-  if (applied.length === 0) return null;
-  const madeBy = applied.some(({ name }) => name === FIRST_OF_NODE) ? NODE : PYTHON;
+  if (applied.length === 0) return serverOf(running);
+  return applied.some(({ name }) => name === FIRST_OF_NODE) ? NODE : PYTHON;
+}
+
+export function otherServer(databasePath, folder, running = folder) {
+  const before = serverBefore(databasePath, running);
   const server = serverOf(folder) ?? PYTHON;
-  return server === madeBy ? null : OTHER_SERVER[server];
+  return before === null || server === before ? null : OTHER_SERVER[server];
 }
 
 export function unknownMigrations(databasePath, folder) {

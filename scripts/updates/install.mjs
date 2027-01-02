@@ -76,7 +76,7 @@ export class Installer {
     );
     const commit = await this.#choose(folder, running.shown, to);
     await this.#git(folder, 'checkout', '--quiet', '--detach', commit);
-    this.#checkFits(folder, databasePath);
+    this.#checkFits(folder, databasePath, running.folder);
     if (!always && commit === running.shown.commit) return null;
 
     await this.#build(folder);
@@ -121,9 +121,9 @@ export class Installer {
     );
   }
 
-  #checkFits(folder, databasePath) {
+  #checkFits(folder, databasePath, running) {
     if (!serverOf(folder)) throw new Error('That version is too old: it does not check that it knows the database before it starts');
-    const other = otherServer(databasePath, folder);
+    const other = otherServer(databasePath, folder, running);
     if (other) throw new Error(other);
     const unknown = unknownMigrations(databasePath, folder);
     if (unknown.length > 0) throw new Error(`That version does not know these changes of your database: ${unknown.join(', ')}`);
