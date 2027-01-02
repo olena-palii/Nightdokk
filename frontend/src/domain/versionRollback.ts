@@ -10,6 +10,12 @@ export interface VersionRollback {
   warning: RollbackWarning;
 }
 
+export function repairedSince(count: number, rollbacks: readonly { id: string; target: string }[]): boolean {
+  const isRollback = (id: string) => rollbacks.some((item) => item.id === id);
+  const isUndone = (id: string) => rollbacks.some((item) => item.target === id);
+  return rollbacks.slice(count).some(({ id, target }) => !isRollback(target) && !isUndone(id));
+}
+
 export function goingAway(count: number): string {
   return count === 1 ? 'This change goes away' : `These ${String(count)} changes go away`;
 }

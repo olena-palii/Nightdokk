@@ -123,6 +123,7 @@ function cancelReply(prompt: Prompt, { design, lastReply, moveTo }: TalkContext)
 
 function startReply(prompt: Prompt, { design, moveTo }: TalkContext): string | null {
   if (design.status !== 'design' || !mentions(prompt, ...START)) return null;
+  if (openQuestions(design).length > 0) return `I did not start ${design.id}. Answer its questions first.`;
   moveTo('in_progress');
   return `I started the work on ${design.id}.`;
 }
