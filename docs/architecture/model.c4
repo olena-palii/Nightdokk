@@ -900,6 +900,7 @@ model {
   control.executor -[imports]-> control.adapters
   control.checks -[imports]-> control.adapters
   control.checks -[imports]-> control.executor
+  control.checks -[imports]-> control.features.service
   control.checks -[imports]-> control.libraries.subprocess
   control.features.storage -[imports]-> control.libraries.sqlite3
   control.adapters -[imports]-> control.libraries.subprocess

@@ -47,9 +47,9 @@ it('every error says the same as the Python one', () => {
   expect(SOURCES.flatMap(textsIn)).toEqual(OURS.map(({ name, message }) => [name, message]));
 });
 
-it('every error of the Python ports is here, except the one of the update', () => {
+it('every error of the Python ports is here', () => {
   const names = Array.from(PORTS.matchAll(/^class (\w+Error)\(/gm), ([, name]) => name);
-  expect(names.filter((name) => name !== undefined && !(name in errors))).toEqual(['UpdateCommandError']);
+  expect(names.filter((name) => name !== undefined && !(name in errors))).toEqual([]);
   expect(names.length).toBeGreaterThan(5);
 });
 

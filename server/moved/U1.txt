@@ -1,0 +1,119 @@
+backend/src/nightdokk/adapters/code_repository.py | stays
+backend/src/nightdokk/executor/code_answers.py | stays
+backend/src/nightdokk/executor/code_messages.py | stays
+backend/src/nightdokk/adapters/host.py | abb06677c4a1 | parts moved to server/src/executor/pageBuild.ts
+  _TIMEOUT_SECONDS | replaced by WAIT_MS in server/src/executor/pageBuild.ts
+  _LOOK_SECONDS | left out, because an abort signal says at once when to stop
+  _signal_group | replaced by killGroup in server/src/executor/pageBuild.ts
+  _signal_group_and_see_its_leader_end | replaced by killWithChildren in server/src/executor/pageBuild.ts
+  kill_group | replaced by killWithChildren in server/src/executor/pageBuild.ts
+  LocalHost.run_until | replaced by problemOf in server/src/executor/pageBuild.ts
+  _completed | replaced by problemOf in server/src/executor/pageBuild.ts
+  _end_with_children | replaced by killWithChildren in server/src/executor/pageBuild.ts
+backend/src/nightdokk/adapters/lan.py | e0473deb2552 | moved to server/src/features/network-site/homeAddress.ts, server/src/features/prototype-link/linkSocket.ts
+  _CHUNK_BYTES | left out, because Node reads in pieces itself
+backend/src/nightdokk/adapters/sqlite/update_state.py | 9bdc9721b07b | moved to server/src/database/updateState.ts
+  _BUSY_SECONDS | replaced by BUSY_MS in server/src/database/updateState.ts
+  _Page | replaced by page of State in server/src/database/updateState.ts
+  UpdateState.reader | replaced by pageVersionReader in server/src/database/updateState.ts
+backend/src/nightdokk/adapters/update_command.py | 23758ee1beb6 | moved to server/src/executor/updateCommand.ts
+  _SECONDS | replaced by WAIT_MS in server/src/executor/updateCommand.ts
+  _first_line | replaced by saysSomething in server/src/executor/updateCommand.ts
+backend/src/nightdokk/adapters/web_build.py | 927c15fe35a0 | moved to server/src/features/network-site/builtPages.ts, server/src/executor/pageBuild.ts
+  _FRONTEND | replaced by frontend of PageProgram in server/src/executor/pageBuild.ts
+  newer_pages_for_devices | replaced by newerPages in server/src/features/network-site/builtPages.ts
+  built_site_of | replaced by builtSite in server/src/features/network-site/builtPages.ts
+  build_pages | replaced by pagesBuilder in server/src/executor/pageBuild.ts
+backend/src/nightdokk/features/installation/api.py | d61f8528a72f | moved to server/src/features/installation/feature.ts
+  build_installation_router | replaced by installationRoutes in server/src/features/installation/feature.ts
+backend/src/nightdokk/features/installation/feature.py | 1fab40983cb5 | moved to server/src/features/installation/feature.ts
+  install | left out, because N1 puts the parts together
+backend/src/nightdokk/features/installation/models.py | 651c48a547fa | moved to server/src/features/installation/models.ts
+  Installation.is_under_way | replaced by isUnderWay in server/src/features/installation/models.ts
+  CommandStatus.is_stuck | replaced by isStuck in server/src/features/installation/models.ts
+backend/src/nightdokk/features/installation/service.py | 81a2a7e6fdf7 | moved to server/src/features/installation/installations.ts
+  InstalledCode | replaced by codeIn of InstallationParts in server/src/features/installation/installations.ts
+  InstalledCode.compare_with_main | replaced by compareWithMain of CodeRepository in server/src/core/updates.ts
+  RunningVersion | replaced by InstallationParts in server/src/features/installation/installations.ts
+  InstallationService | replaced by Installations in server/src/features/installation/installations.ts
+  InstallationService._checked_command | moved to server/src/features/installation/installations.ts Installations.checkedCommand
+  InstallationService.status | moved to server/src/features/installation/installations.ts Installations.status
+  InstallationService._last_update | moved to server/src/features/installation/installations.ts Installations.lastUpdate
+  InstallationService.start | moved to server/src/features/installation/installations.ts Installations.start
+  _read | replaced by readStatus in server/src/features/installation/installations.ts
+backend/src/nightdokk/features/updates/api.py | 0187eb4c9ffb | moved to server/src/features/updates/feature.ts
+  build_updates_router | replaced by updateRoutes in server/src/features/updates/feature.ts
+backend/src/nightdokk/features/updates/feature.py | 29b2b033e1d5 | moved to server/src/features/updates/feature.ts
+  install | replaced by installUpdates in server/src/features/updates/feature.ts
+backend/src/nightdokk/features/updates/models.py | 8a6265297f73 | moved to server/src/features/updates/models.ts
+  _ORDER | replaced by the options of ChangeKind in server/src/features/updates/models.ts
+backend/src/nightdokk/features/updates/service.py | 6b6cd67d7794 | parts moved to server/src/features/updates/updates.ts, server/src/core/updates.ts
+  _LISTED_COMMITS
+  CodeRepository
+  CodeRepository.running_code
+  CodeRepository.has_remote
+  CodeRepository.fetch_main
+  CodeRepository.compare_with_main
+  CodeRepository.has_files
+  CheckStoppedError
+  _CHECK_INTERVAL | replaced by CHECK_INTERVAL_MS in server/src/features/updates/updates.ts
+  _RETRY_INTERVAL | replaced by RETRY_INTERVAL_MS in server/src/features/updates/updates.ts
+  _TICK_SECONDS | replaced by TICK_MS in server/src/features/updates/updates.ts
+  _SHORT_COMMIT | moved to server/src/features/updates/models.ts SHORT_COMMIT
+  StartScripts | replaced by FileIds in server/src/core/updates.ts
+  NpmStart | replaced by startScripts and pageVersion of UpdateParts in server/src/features/updates/updates.ts
+  _changed_kinds | replaced by kindsOf in server/src/features/updates/models.ts
+  _state | replaced by stateOf in server/src/features/updates/updates.ts
+  _changed | left out, because a spread does the same
+  UpdateService | replaced by Updates in server/src/features/updates/updates.ts
+  UpdateService.backend_commit | moved to server/src/features/updates/updates.ts Updates.backendCommit
+  UpdateService.status | moved to server/src/features/updates/updates.ts Updates.status
+  UpdateService.stop | moved to server/src/features/updates/updates.ts Updates.stop
+  UpdateService.check_if_due | moved to server/src/features/updates/updates.ts Updates.checkIfDue
+  UpdateService.check_now | moved to server/src/features/updates/updates.ts Updates.checkNow
+  UpdateService._check_main | moved to server/src/features/updates/updates.ts Updates.checkMain
+  UpdateService._not_compared | moved to server/src/features/updates/updates.ts Updates.notCompared
+  UpdateService._check | moved to server/src/features/updates/updates.ts Updates.check
+  UpdateService._kinds | moved to server/src/features/updates/updates.ts Updates.kinds
+  UpdateService._keeps_running | moved to server/src/features/updates/updates.ts Updates.keepsRunning
+  UpdateService._fail | moved to server/src/features/updates/updates.ts Updates.fail
+  UpdateService._compared | moved to server/src/features/updates/updates.ts Updates.compared
+  UpdateService.keep_checking | replaced by run of Updates in server/src/features/updates/updates.ts
+  UpdateService._is_stopped | replaced by a signal that joins both stops in server/src/features/updates/updates.ts
+  UpdateService._at_startup | replaced by atStartup in server/src/features/updates/updates.ts
+  UpdateService._running_code | replaced by start of Updates in server/src/features/updates/updates.ts
+backend/tests/test_updates.py | 0332f8cd61a9 | moved to server/src/executor/codeRepository.test.ts, server/src/features/updates/updates.test.ts
+  test_the_version_stays_the_one_read_at_startup | moved to server/src/executor/codeRepository.test.ts the version stays the one read at the start
+  test_a_detached_checkout_of_a_main_commit_is_compared_as_usual | moved to server/src/executor/codeRepository.test.ts a detached checkout of a commit of main is compared as usual
+  test_a_new_file_that_is_only_staged_is_a_change | moved to server/src/executor/codeRepository.test.ts a new file is a change only when it is staged
+  test_a_local_change_of_history_does_not_count | moved to server/src/executor/codeRepository.test.ts a local change of the history does not count: %s
+  test_a_fetch_that_hangs_is_given_up_with_its_child_processes | left out, because the time limit of a fetch stays in Python
+  test_stopping_ends_a_fetch_that_hangs | moved to server/src/executor/codeRepository.test.ts a stop ends a fetch that hangs, with its child processes
+  test_a_fetch_does_not_start_after_a_stop | left out, because the start of a fetch stays in Python
+  test_a_stop_waits_for_the_fetch_under_way_to_end | moved to server/src/features/updates/updates.test.ts a stop ends the fetch and waits for it: %s
+  test_the_running_app_checks_in_the_background | moved to server/src/features/updates/updates.test.ts the background job looks at once and then every 10 seconds
+  test_a_request_never_fetches | moved to server/src/features/updates/updates.test.ts only a check fetches, and a page of another site cannot ask for one
+  test_check_now_does_not_wait_for_the_next_check_and_moves_it | moved to server/src/features/updates/updates.test.ts a check on request does not wait for the next one and moves it
+  test_a_page_checks_now_and_a_page_of_another_site_cannot | moved to server/src/features/updates/updates.test.ts only a check fetches, and a page of another site cannot ask for one
+backend/tests/test_update_kinds.py | c895c246a148 | moved to server/src/features/updates/models.property.test.ts
+  test_files_that_the_backend_never_runs_have_no_kind | moved to server/src/features/updates/models.property.test.ts files that the server never runs have no kind: %s
+backend/tests/test_update_page.py | 5325a33514dd | parts moved to server/src/features/updates/updates.test.ts, server/src/database/updateState.test.ts
+  test_a_slow_read_of_an_older_state_does_not_replace_a_newer_one | left out, because one read ends before another one starts
+  test_the_page_is_newer_only_while_the_backend_that_it_was_made_for_runs | moved to server/src/database/updateState.test.ts the page is newer only while the code that it was made for runs
+  test_only_an_installed_version_has_a_built_site
+  test_a_state_that_cannot_be_read_does_not_change_the_version
+  test_only_an_installed_version_of_npm_start_has_a_newer_page | moved to server/src/database/updateState.test.ts only an installed version that npm start runs has a newer page
+  test_after_an_update_of_only_the_page_its_version_is_compared_with_main
+  test_nothing_is_promised_where_every_update_restarts_nightdokk
+  test_older_scripts_of_npm_start_do_not_change_what_the_update_command_will_do
+backend/tests/test_update_installation.py | 42989c89b2e2 | moved to server/src/features/installation/installations.test.ts, server/src/executor/updateCommand.test.ts
+  test_a_switch_that_nobody_continues_is_shown_as_stuck | moved to server/src/features/installation/installations.test.ts a switch that nobody continues is shown as stuck: %s at %.1s, %o
+  test_an_image_is_old_only_when_podman_says_so | left out, because image_is_old stays in Python
+  test_after_an_update_of_only_the_page_the_backend_still_answers_for_its_own_folder | moved to server/src/features/installation/installations.test.ts after an update of only the page the server still answers for its own folder
+  test_the_update_runs_in_a_session_of_its_own | moved to server/src/executor/updateCommand.test.ts the update runs in a session of its own, with the code and commit that run
+  test_a_silent_command_does_not_hold_the_request | moved to server/src/executor/updateCommand.test.ts a silent command does not hold the request, and may still begin
+  test_without_node_the_reason_is_given | moved to server/src/executor/updateCommand.test.ts without Node the reason is given, and nothing is left behind
+backend/tests/properties/test_features_updates_models.py | 1093cf8afe17 | moved to server/src/features/updates/models.property.test.ts
+backend/tests/properties/test_features_installation_models.py | 27d3d2646c76 | moved to server/src/features/installation/models.property.test.ts
+backend/tests/test_prototype_link.py | cb638312baf4 | parts moved to server/src/features/prototype-link/linkSocket.test.ts
+  test_a_link_socket_left_behind_does_not_stop_the_next_share

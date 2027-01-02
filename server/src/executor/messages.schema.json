@@ -228,6 +228,43 @@
       "title": "CloneOrder",
       "type": "object"
     },
+    "CodeCommit": {
+      "additionalProperties": false,
+      "properties": { "commit": { "pattern": "^[0-9a-f]{40}$", "title": "Commit", "type": "string" } },
+      "required": ["commit"],
+      "title": "CodeCommit",
+      "type": "object"
+    },
+    "CodeFolder": {
+      "additionalProperties": false,
+      "properties": {
+        "folder": {
+          "description": "A path on the computer of this executor, of a checkout of Nightdokk itself",
+          "title": "Folder",
+          "type": "string"
+        }
+      },
+      "required": ["folder"],
+      "title": "CodeFolder",
+      "type": "object"
+    },
+    "CodeRemote": {
+      "additionalProperties": false,
+      "properties": { "found": { "title": "Found", "type": "boolean" } },
+      "required": ["found"],
+      "title": "CodeRemote",
+      "type": "object"
+    },
+    "CodeVersion": {
+      "additionalProperties": false,
+      "properties": {
+        "commit": { "pattern": "^[0-9a-f]{40}$", "title": "Commit", "type": "string" },
+        "changed": { "title": "Changed", "type": "boolean" }
+      },
+      "required": ["commit", "changed"],
+      "title": "CodeVersion",
+      "type": "object"
+    },
     "CommitCloneOrder": {
       "additionalProperties": false,
       "properties": {
@@ -351,6 +388,20 @@
       ],
       "type": "string"
     },
+    "ExpectedFile": {
+      "additionalProperties": false,
+      "properties": {
+        "path": { "title": "Path", "type": "string" },
+        "git_id": {
+          "anyOf": [{ "type": "string" }, { "type": "null" }],
+          "description": "Null when the commit must not have the file",
+          "title": "Git Id"
+        }
+      },
+      "required": ["path", "git_id"],
+      "title": "ExpectedFile",
+      "type": "object"
+    },
     "Failure": {
       "additionalProperties": false,
       "properties": {
@@ -402,6 +453,28 @@
       "title": "FileRequest",
       "type": "object"
     },
+    "FilesAnswer": {
+      "additionalProperties": false,
+      "properties": { "same": { "title": "Same", "type": "boolean" } },
+      "required": ["same"],
+      "title": "FilesAnswer",
+      "type": "object"
+    },
+    "FilesQuestion": {
+      "additionalProperties": false,
+      "properties": {
+        "folder": {
+          "description": "A path on the computer of this executor, of a checkout of Nightdokk itself",
+          "title": "Folder",
+          "type": "string"
+        },
+        "commit": { "pattern": "^[0-9a-f]{40}$", "title": "Commit", "type": "string" },
+        "files": { "items": { "$ref": "#/$defs/ExpectedFile" }, "title": "Files", "type": "array" }
+      },
+      "required": ["folder", "commit", "files"],
+      "title": "FilesQuestion",
+      "type": "object"
+    },
     "FolderAnswer": {
       "additionalProperties": false,
       "properties": { "exists": { "title": "Exists", "type": "boolean" }, "readable": { "title": "Readable", "type": "boolean" } },
@@ -450,8 +523,8 @@
       "properties": {
         "protocol": {
           "description": "Goes up with every change of a message",
-          "maximum": 6,
-          "minimum": 6,
+          "maximum": 7,
+          "minimum": 7,
           "title": "Protocol",
           "type": "integer"
         },
@@ -576,6 +649,40 @@
       },
       "required": ["container", "after", "follow", "max_bytes"],
       "title": "LogRequest",
+      "type": "object"
+    },
+    "MainAnswer": {
+      "additionalProperties": false,
+      "properties": {
+        "ahead": { "maximum": 9007199254740991, "minimum": 0, "title": "Ahead", "type": "integer" },
+        "behind": { "maximum": 9007199254740991, "minimum": 0, "title": "Behind", "type": "integer" },
+        "missing": { "items": { "$ref": "#/$defs/TitledCommit" }, "title": "Missing", "type": "array" },
+        "changed_files": { "items": { "type": "string" }, "title": "Changed Files", "type": "array" }
+      },
+      "required": ["ahead", "behind", "missing", "changed_files"],
+      "title": "MainAnswer",
+      "type": "object"
+    },
+    "MainQuestion": {
+      "additionalProperties": false,
+      "properties": {
+        "folder": {
+          "description": "A path on the computer of this executor, of a checkout of Nightdokk itself",
+          "title": "Folder",
+          "type": "string"
+        },
+        "commit": { "pattern": "^[0-9a-f]{40}$", "title": "Commit", "type": "string" },
+        "latest": { "pattern": "^[0-9a-f]{40}$", "title": "Latest", "type": "string" },
+        "limit": {
+          "description": "The answer names at most so many missing commits",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "required": ["folder", "commit", "latest", "limit"],
+      "title": "MainQuestion",
       "type": "object"
     },
     "MergeAnswer": {
@@ -913,6 +1020,42 @@
           "required": ["params", "result"],
           "additionalProperties": false
         },
+        "code.commit": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/CodeFolder" }, "result": { "$ref": "#/$defs/CodeCommit" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "code.read_version": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/CodeFolder" }, "result": { "$ref": "#/$defs/CodeVersion" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "code.has_remote": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/CodeFolder" }, "result": { "$ref": "#/$defs/CodeRemote" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "code.fetch_main": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/CodeFolder" }, "result": { "$ref": "#/$defs/CodeCommit" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "code.compare_with_main": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/MainQuestion" }, "result": { "$ref": "#/$defs/MainAnswer" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "code.has_files": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/FilesQuestion" }, "result": { "$ref": "#/$defs/FilesAnswer" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
         "workspace.look": {
           "type": "object",
           "properties": { "params": { "$ref": "#/$defs/WorkspaceId" }, "result": { "$ref": "#/$defs/WorkspaceFolder" } },
@@ -1036,6 +1179,12 @@
         "github.read_comments",
         "github.answer_comment",
         "github.set_resolved",
+        "code.commit",
+        "code.read_version",
+        "code.has_remote",
+        "code.fetch_main",
+        "code.compare_with_main",
+        "code.has_files",
         "workspace.look",
         "workspace.has_uncommitted_changes",
         "workspace.remove",
@@ -1398,6 +1547,16 @@
       "properties": { "thread": { "title": "Thread", "type": "string" }, "resolved": { "title": "Resolved", "type": "boolean" } },
       "required": ["thread", "resolved"],
       "title": "ThreadOrder",
+      "type": "object"
+    },
+    "TitledCommit": {
+      "additionalProperties": false,
+      "properties": {
+        "commit": { "pattern": "^[0-9a-f]{40}$", "title": "Commit", "type": "string" },
+        "title": { "title": "Title", "type": "string" }
+      },
+      "required": ["commit", "title"],
+      "title": "TitledCommit",
       "type": "object"
     },
     "ToExecutor": {

@@ -30,7 +30,7 @@ export function pretendExecutor(node: string, answers: () => Promise<unknown> = 
     'data',
     lineSplitter(10 ** 6, (line) => void answer(JSON.parse(line) as components['schemas']['RequestMessage'])),
   );
-  send({ hello: { protocol: 6, node } });
+  send({ hello: { protocol: 7, node } });
   const end = (): void => connection.end(new Error('The executor has ended'));
   const stop = (): Promise<void> => {
     end();

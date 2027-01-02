@@ -1,5 +1,1 @@
 GET /api/runs/{run_id}/resources
-GET /api/updates
-GET /api/updates/installation
-POST /api/updates/check
-POST /api/updates/installation

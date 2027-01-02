@@ -125,15 +125,19 @@ export class Database implements TransactionPort {
   }
 }
 
-export function readWithoutTrace(file: string, query: Sql): Row[] {
-  const location = pathToFileURL(file);
-  if (!existsSync(`${file}-wal`)) location.searchParams.set('immutable', '1');
-  const connection = new DatabaseSync(location, { readOnly: true, timeout: BUSY_TIMEOUT_MS });
+export function readOnce(file: string | URL, query: Sql, waitMs = BUSY_TIMEOUT_MS): Row[] {
+  const connection = new DatabaseSync(file, { readOnly: true, timeout: waitMs });
   try {
     return connection.prepare(query.text).all(...query.values);
   } finally {
     connection.close();
   }
+}
+
+export function readWithoutTrace(file: string, query: Sql): Row[] {
+  const location = pathToFileURL(file);
+  if (!existsSync(`${file}-wal`)) location.searchParams.set('immutable', '1');
+  return readOnce(location, query);
 }
 
 export function realFile(file: string): string {
