@@ -68,7 +68,9 @@ describe('a stop', () => {
   it('waits for a session that a device starts', async () => {
     const place = new ServerPlace();
     const server = await place.start();
-    const { answer } = await place.startSession(await server.connectDevice());
+    const device = await server.connectDevice();
+    expect((await device.fetch('/api/health?from=device')).status).toBe(200);
+    const { answer } = await place.startSession(device);
 
     server.child.kill('SIGTERM');
     await server.untilSaid('Nightdokk stops');
@@ -80,6 +82,7 @@ describe('a stop', () => {
     expect(await server.ended()).toBe('SIGTERM');
     expect(place.states()).toEqual(['running']);
     expect(server.said('ERROR'), server.lines.join('\n')).toBe(false);
+    expect([server.said('PUT /api/remote-access 200'), server.said('from=device')]).toEqual([true, false]);
   }, 30_000);
 
   async function stopsTheBuild(place: ServerPlace, ask: (server: ServerProcess) => Promise<Response> | null) {
@@ -113,7 +116,8 @@ describe('a stop', () => {
     await stopsTheBuild(place, () => null);
 
     await (await place.start()).openToDevices();
-    expect(await (await device.fetch('/')).text()).toBe('the product\n');
+    const page = await device.fetch('/');
+    expect([page.status, await page.text()]).toEqual([200, 'the product\n']);
   }, 60_000);
 
   it('gives up at its deadline on a session that is still being prepared', async () => {

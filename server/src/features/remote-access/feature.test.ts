@@ -394,6 +394,19 @@ it('a stop gives a device the whole time that is left', async () => {
   await stopped;
 });
 
+it('a change that waits at the limit of the stop is still made', async () => {
+  const built = Promise.withResolvers<undefined>();
+  const computer = await startComputer({ building: built.promise });
+  const turnedOn = computer.change(true);
+  await computer.untilBuilds(1);
+  const turnedOff = computer.change(false);
+  await computer.state();
+  const stopped = computer.stop(0);
+  built.resolve(undefined);
+  await Promise.all([stopped, turnedOn, turnedOff]);
+  expect(computer.database.all(sql`SELECT id FROM remote_access`)).toEqual([]);
+});
+
 it('a request during the stop is refused at once and does not open the access again', async () => {
   const { computer, tablet } = await connected();
   const answer = tablet.get('/api/slow');

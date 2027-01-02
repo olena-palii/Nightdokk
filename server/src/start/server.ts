@@ -67,7 +67,7 @@ export function joinServer(parts: ServerParts & { readonly stopping: AbortSignal
   const backups = new DailyBackups(repository, parts.backups, () => clock.now());
   const { loop, beside } = joinJobs({ ...needs, database, repository, backups, joined: sessions, runs, holdAwake: parts.holdAwake });
   const homeProject = new HomeProject({ projects, home, log });
-  const remote = joinRemoteAccess({ ...parts, database, api: () => answering });
+  const remote = joinRemoteAccess({ ...parts, database, api: () => answering.withoutLog });
   const api = createApi({
     startId: parts.startId,
     log,
@@ -121,7 +121,7 @@ export async function startServer(parts: ServerParts, stop: StopRequest, address
     const listening = await listen(api, address.port, address.host);
     closeApi = (waitMs) => listening.close(waitMs);
     log.info(`Nightdokk serves on http://${address.host.includes(':') ? `[${address.host}]` : address.host}:${String(listening.port)}`);
-    remote.start();
+    if (!stop.signal.aborted) remote.start();
     return { port: listening.port, end };
   } catch (error) {
     stop.askToStop();
