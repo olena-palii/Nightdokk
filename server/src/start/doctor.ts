@@ -5,8 +5,8 @@ import { timeOf } from '../core/time.ts';
 import { LocalHost } from '../executor/localHost.ts';
 import { runDoctor } from '../features/doctor/feature.ts';
 import { databaseFiles, type Environment, projectFolder, required, sessionLimits } from './settings.ts';
+import { withOptions } from './withOptions.ts';
 
-const WRONG_USE = 2;
 const USAGE = 'Usage: doctor --backend-port <port> --frontend-port <port> [--json]';
 
 interface DoctorOptions {
@@ -39,17 +39,8 @@ interface DoctorPlace {
   readonly host?: HostProbe;
 }
 
-export async function doctorCommand(args: readonly string[], { env, code, host = new LocalHost() }: DoctorPlace): Promise<number> {
-  let options: DoctorOptions;
-  try {
-    options = readOptions(args);
-  } catch (error) {
-    if (!(error instanceof TypeError)) throw error;
-    console.error(`${USAGE}\n${error.message}`);
-    return WRONG_USE;
-  }
+async function examine({ asJson, ...ports }: DoctorOptions, { env, code, host = new LocalHost() }: DoctorPlace): Promise<number> {
   projectFolder(env, code);
-  const { asJson, ...ports } = options;
   const setup = {
     ...databaseFiles(env),
     ...ports,
@@ -60,3 +51,10 @@ export async function doctorCommand(args: readonly string[], { env, code, host =
   };
   return runDoctor(host, { setup, now: () => timeOf(new Date()), asJson });
 }
+
+export const doctorCommand = (args: readonly string[], place: DoctorPlace): Promise<number> =>
+  withOptions(
+    USAGE,
+    () => readOptions(args),
+    (options) => examine(options, place),
+  );

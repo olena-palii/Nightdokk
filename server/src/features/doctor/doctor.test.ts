@@ -346,6 +346,35 @@ it('a folder that only looks like a checkout is not Nightdokk', async () => {
   expect((await examined(world)).check('backend port').message).toBe('8000 is held by python (pid 5)');
 });
 
+const serverIn = (checkout: string, rest = ' --host 127.0.0.1 --port 8000 --stop-seconds 60') =>
+  `/opt/homebrew/bin/node ${checkout}/server/src/start/main.ts${rest}`;
+
+it.each(['repository', 'a folder with spaces'])('the new server is found by its command, wherever it runs: %s', async (name) => {
+  const world = doctorWorld();
+  const checkout = path.join(world.root, name);
+  mkdirSync(path.join(checkout, 'server/src/start'), { recursive: true });
+  world.computer.listeners.set(8000, new Map([['5', { program: 'node', command: serverIn(checkout), folder: '/' }]]));
+  const own = '8000 is held by Nightdokk';
+  const other = `${own} from another checkout: ${realpathSync(checkout)} (pid 5)`;
+  expect((await examined(world)).check('backend port').message).toBe(checkout === world.repository ? own : other);
+});
+
+it.each([' doctor --json', ' prototype-link', ' update-kinds abc', '.old'])(
+  'another command of Nightdokk is not its server: %s',
+  async (rest) => {
+    const world = doctorWorld();
+    mkdirSync(path.join(world.repository, 'server/src/start'), { recursive: true });
+    world.computer.listeners.set(8000, new Map([['5', { program: 'node', command: serverIn(world.repository, rest), folder: '/' }]]));
+    expect((await examined(world)).check('backend port').message).toBe('8000 is held by node (pid 5)');
+  },
+);
+
+it('a new server whose checkout is gone is not Nightdokk', async () => {
+  const world = doctorWorld();
+  world.computer.listeners.set(8000, new Map([['5', { program: 'node', command: serverIn('/gone'), folder: '/' }]]));
+  expect((await examined(world)).check('backend port').message).toBe('8000 is held by node (pid 5)');
+});
+
 it('the text output has one line per check', async () => {
   const world = doctorWorld();
   world.computer.podman = completed(0, 'false\n');
