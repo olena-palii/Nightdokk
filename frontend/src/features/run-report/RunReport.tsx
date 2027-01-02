@@ -130,7 +130,13 @@ function Chart({ block }: { block: Extract<ReportBlock, { kind: 'chart' }> }) {
   );
 }
 
-export function RunReport({ run, onOpenIssues }: { run: Run; onOpenIssues?: () => void }) {
+interface ReportProps {
+  run: Run;
+  onOpenIssues?: () => void;
+  hideNoReview?: boolean;
+}
+
+export function RunReport({ run, onOpenIssues, hideNoReview }: ReportProps) {
   return (
     <article aria-label="Agent report" className="space-y-8">
       <Part
@@ -149,7 +155,7 @@ export function RunReport({ run, onOpenIssues }: { run: Run; onOpenIssues?: () =
         <div className="text-style-body">
           <Markdown>{run.review.summary}</Markdown>
         </div>
-        {hasNoReview(run) && <p className="text-style-label text-attention-text">{NO_REVIEW_NOTE}</p>}
+        {!hideNoReview && hasNoReview(run) && <p className="text-style-label text-attention-text">{NO_REVIEW_NOTE}</p>}
       </Part>
       {run.review.blocks.map((block, index) => {
         function renderBlock() {

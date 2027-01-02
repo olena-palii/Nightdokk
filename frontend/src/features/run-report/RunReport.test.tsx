@@ -40,6 +40,17 @@ describe('RunReport', () => {
     expect(screen.getByRole('region', { name: 'Final report' })).toHaveTextContent('No review: no review step fitted this change.');
   });
 
+  it('keeps quiet about the missing review in a blind test, where it would name the version', () => {
+    const run = INITIAL_RUNS.find((item) => item.id === 'run-116');
+    if (!run) throw new Error('Missing run-116');
+    render(
+      <PrototypeStoreProvider>
+        <RunReport run={run} hideNoReview />
+      </PrototypeStoreProvider>,
+    );
+    expect(screen.queryByText(/No review/)).not.toBeInTheDocument();
+  });
+
   it('shows one whole version when Before or After above the swipe comparison is clicked', () => {
     const run = INITIAL_RUNS.find((item) => item.id === 'run-103');
     if (!run) throw new Error('Missing run-103');
