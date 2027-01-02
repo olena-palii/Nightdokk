@@ -1,15 +1,7 @@
 # Stories that the new server cannot play yet: name | pieces of the plan that it waits for.
 # A story leaves this list when it passes and must never come back. It has to leave when each of its
 # pieces has a file in server/moved/. How: docs/development.md, "Stories for both servers".
-a-failed-check | E2 E3 E4 E7 R1 R2 S2 P1 P2 N1
-a-limit-and-going-on-after-it | E2 E3 E4 E6 R1 R2 P1 P2 N1
-a-lost-conversation-during-a-return | E2 E3 E4 E7 R1 R2 S2 P1 P2 N1
 a-reply-with-files | N1
-a-run-to-its-end | E2 E3 E7 R1 R2 S2 P1 P2 N1
-a-signed-out-ai | E2 E3 E4 E6 R1 R2 P1 P2 N1
-an-approval-twice-at-once | E2 E3 E7 R1 R2 S2 P1 P2 N1
-cancel-while-the-agent-starts | E1 E2 E4 R1 R2 P1 P2 N1
-cancel-while-the-agent-works | E1 E2 E3 E4 R1 R2 P1 P2 N1
 github-a-cancel-before-the-merge-wins | N1
 github-a-comment-after-a-failed-merge | N1
 github-a-comment-answered-without-a-commit | N1
@@ -53,6 +45,3 @@ github-one-press-merges | N1
 github-rounds-count-again-after-fix-conflict | N1
 github-the-newest-comment-without-an-answer | N1
 github-waits-in-the-queue-until-github-answers | N1
-lost-answer-to-a-start | E2 R1 P1 P2 N1
-podman-gone-during-a-start | E2 E5 R1 P1 P2 N1
-restart-while-the-agent-works | E2 E3 E5 E8 R1 R2 S2 P1 P2 N1

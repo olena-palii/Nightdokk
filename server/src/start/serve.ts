@@ -13,6 +13,7 @@ import { NewerDatabaseError, UnknownDatabaseError } from '../database/migrations
 import { openDatabase } from '../database/openDatabase.ts';
 import { keepExecutor } from '../executor/keptExecutor.ts';
 import { NodeExecutors } from '../executor/nodeExecutors.ts';
+import { SleepGuard } from '../executor/sleepGuard.ts';
 import { startExecutor } from '../executor/startExecutor.ts';
 import { AntigravityProvider } from '../providers/antigravity.ts';
 import { ClaudeProvider } from '../providers/claude.ts';
@@ -120,6 +121,7 @@ function partsFrom(env: Environment, code: string, log: ConsoleLog): Omit<Server
   const clock = new SystemClock();
   const open = openDatabase(database);
   const data = path.dirname(database);
+  const guard = new SleepGuard(process.platform, log);
   return {
     open,
     backups,
@@ -132,6 +134,7 @@ function partsFrom(env: Environment, code: string, log: ConsoleLog): Omit<Server
     environment: env,
     clock,
     connection: new TlsConnection(),
+    holdAwake: (isAwake) => guard.hold(isAwake),
     providers: agents(),
     keepExecutor: executorOf(code, data, { open, clock, log }),
     log,

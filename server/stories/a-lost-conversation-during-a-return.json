@@ -1,5 +1,6 @@
 {
   "about": "After a failed check the conversation of the agent is lost. One new agent takes over, and it counts as no extra round.",
+  "differs": "The new agent takes over the workspace, and the new server saves the name of the branch as its source. Python saves the path of the folder, which the new server does not know.",
   "steps": [
     { "call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run" },
     { "container": 1, "commits": "Add a button", "says": ["id", "done"], "exits": 0 },

@@ -1,15 +1,59 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { timeOf } from '../core/time.ts';
 import { NodeLoop } from './nodeLoop.ts';
+
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
+const DAY = 24 * 60 * MINUTE;
+const WITH_PODMAN = ['branches', 'runs', 'checks', 'actions', 'unneeded', 'finished'];
 
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
 });
 afterEach(() => void vi.useRealTimers());
 
-it('says when it has looked for the first time', async () => {
+function aLoop() {
+  const began: string[] = [];
+  const broken = new Set<string>();
+  const node = { isRecovered: true, isDown: false, look: vi.fn(() => Promise.resolve()) };
+  const during = new Map<string, () => void>();
+  const kept = { isComplete: true };
+  const job = (name: string) => (): Promise<void> => {
+    began.push(name);
+    during.get(name)?.();
+    return broken.has(name) ? Promise.reject(new Error(`${name} failed`)) : Promise.resolve();
+  };
+  const log = { info: vi.fn(), warning: vi.fn(), error: vi.fn() };
+  const scheduler = { tick: vi.fn(job('sessions')), restartSilence: vi.fn() };
+  const loop = new NodeLoop({
+    nodeId: 'node',
+    nodes: { look: node.look, isRecovered: () => node.isRecovered, isDown: () => node.isDown },
+    scheduler,
+    retention: { run: () => job('database')().then(() => ({ ...kept })) },
+    fetches: { fetchAll: job('branches') },
+    moveRuns: job('runs'),
+    localChecks: { tick: job('checks') },
+    waitingActions: { carryOutWaiting: () => void job('actions')().catch(() => undefined) },
+    cleanup: { stopUnneeded: job('unneeded'), removeFinished: job('finished') },
+    clock: { now: () => timeOf(new Date()) },
+    log,
+  });
   const stopping = new AbortController();
+  const pass = async (milliseconds: number, each = SECOND): Promise<void> => {
+    for (let passed = 0; passed < milliseconds; passed += each) {
+      vi.setSystemTime(Date.now() + each);
+      await loop.runDue(stopping.signal);
+    }
+  };
+  const count = (name: string): number => began.filter((each) => each === name).length;
+  return { loop, began, broken, node, during, kept, log, scheduler, stopping, pass, count };
+}
+
+it('says when it has looked for the first time', async () => {
+  const { loop, node, stopping } = aLoop();
   const answered = Promise.withResolvers<undefined>();
-  const loop = new NodeLoop({ nodeId: 'node', nodes: { look: () => answered.promise } });
+  node.look.mockReturnValue(answered.promise);
   const said = vi.fn();
   void loop.firstLook.then(said);
   const running = loop.run(stopping.signal);
@@ -25,15 +69,89 @@ it.each([
   [5000, 5000],
   [60_000, 10_000],
 ])('a stop waits for a look that takes %i ms for %i ms', async (takes, waits) => {
-  const stopping = new AbortController();
-  const look = vi.fn(() => new Promise<void>((resolve) => setTimeout(resolve, takes)));
+  const { loop, node, stopping, began } = aLoop();
+  node.look.mockImplementation(() => new Promise<void>((resolve) => setTimeout(resolve, takes)));
   const ended = vi.fn();
-  const running = new NodeLoop({ nodeId: 'node', nodes: { look } }).run(stopping.signal).then(ended);
+  const running = loop.run(stopping.signal).then(ended);
   await vi.advanceTimersByTimeAsync(0);
-  expect(look).toHaveBeenCalledExactlyOnceWith('node');
+  expect(node.look).toHaveBeenCalledExactlyOnceWith('node');
   stopping.abort();
   await vi.advanceTimersByTimeAsync(waits - 1);
   expect(ended).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(1);
   await running;
+  expect(began).toEqual([]);
+});
+
+it('each job runs as often as it has to, one after another', async () => {
+  const { loop, began, node, stopping, pass, count } = aLoop();
+  await loop.runDue(stopping.signal);
+  expect(began).toEqual(['sessions', 'database', ...WITH_PODMAN]);
+  await pass(60 * MINUTE);
+  const counted = ['sessions', 'database', ...WITH_PODMAN].map((name) => [name, count(name)]);
+  expect(Object.fromEntries(counted)).toEqual({
+    sessions: 3601,
+    database: 1,
+    branches: 3601,
+    runs: 3601,
+    checks: 3601,
+    actions: 361,
+    unneeded: 361,
+    finished: 2,
+  });
+  expect(node.look).toHaveBeenCalledTimes(361);
+});
+
+it('nothing but the database is kept until the node has recovered', async () => {
+  const { loop, began, node, stopping, scheduler } = aLoop();
+  Object.assign(node, { isRecovered: false, isDown: true });
+  await loop.runDue(stopping.signal);
+  expect(began).toEqual(['database']);
+  expect(scheduler.restartSilence).not.toHaveBeenCalled();
+});
+
+it('the database is kept every day while Podman is down, and then every job runs', async () => {
+  const { loop, began, node, stopping, scheduler, pass, count } = aLoop();
+  node.isDown = true;
+  await loop.runDue(stopping.signal);
+  await pass(2 * DAY, DAY);
+  expect(count('database')).toBe(3);
+  expect(new Set(began)).toEqual(new Set(['sessions', 'database']));
+  expect(scheduler.restartSilence).toHaveBeenCalledTimes(3);
+  expect(scheduler.tick).toHaveBeenLastCalledWith({ isDown: true });
+  node.isDown = false;
+  await pass(SECOND);
+  expect(new Set(began)).toEqual(new Set(['sessions', 'database', ...WITH_PODMAN]));
+  expect(scheduler.restartSilence).toHaveBeenCalledTimes(3);
+  expect(scheduler.tick).toHaveBeenLastCalledWith({ isDown: false });
+});
+
+it('a job that fails does not hold back the others', async () => {
+  const { began, broken, log, pass, count } = aLoop();
+  const all = ['sessions', 'database', ...WITH_PODMAN];
+  for (const name of all) broken.add(name);
+  await pass(6 * MINUTE, 30 * SECOND);
+  expect(new Set(began)).toEqual(new Set(all));
+  expect(count('database')).toBe(2);
+  expect(log.error).toHaveBeenCalledWith('Retention scheduler tick failed', expect.any(Error));
+});
+
+it('the database is kept again after five minutes when something was left', async () => {
+  const { kept, loop, stopping, pass, count } = aLoop();
+  kept.isComplete = false;
+  await loop.runDue(stopping.signal);
+  await pass(5 * MINUTE - SECOND);
+  expect(count('database')).toBe(1);
+  kept.isComplete = true;
+  await pass(SECOND);
+  expect(count('database')).toBe(2);
+  await pass(60 * MINUTE);
+  expect(count('database')).toBe(2);
+});
+
+it.each(['sessions', 'database', ...WITH_PODMAN.slice(0, 3), 'unneeded'])('no job begins after a stop during %s', async (name) => {
+  const { loop, began, during, stopping } = aLoop();
+  during.set(name, () => stopping.abort());
+  await loop.runDue(stopping.signal);
+  expect(began.at(-1)).toBe(name);
 });
