@@ -290,11 +290,12 @@ def test_the_next_executor_deletes_the_texts_of_a_search_that_was_cut_off(
     os.kill(search, signal.SIGKILL)
     searches = tmp_path / "data" / "searches"
     assert any(searches.iterdir())
+    (searches / "mine").mkdir()
 
     following = Started(tmp_path)
     following.read()
 
-    assert list(searches.iterdir()) == []
+    assert [entry.name for entry in searches.iterdir()] == ["mine"]
     following.close_its_input()
     following.wait_for_everything_it_started()
 

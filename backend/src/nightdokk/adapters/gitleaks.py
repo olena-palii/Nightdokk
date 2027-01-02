@@ -34,6 +34,7 @@ _MUST_BE_FOUND = f"ghp_{sha256(b'nightdokk').hexdigest()[:36]}"
 _DEFAULT_RULES = "[extend]\nuseDefault = true\n"
 _ENDS_THE_TEXT = b"#"
 _HIDDEN = "a file with a secret in its name"
+SEARCH_FOLDER = "nightdokk-secrets-"
 INSTALLER = Path("scripts/security/gitleaks.mjs")
 
 _logger = logging.getLogger(__name__)
@@ -135,7 +136,7 @@ class Gitleaks:
         for piece in _all_pieces(list(texts)):
             _refuse_if(is_stopped)
             pieces.append(piece)
-        with TemporaryDirectory(prefix="nightdokk-secrets-", dir=self._folder) as directory:
+        with TemporaryDirectory(prefix=SEARCH_FOLDER, dir=self._folder) as directory:
             for number, piece in enumerate(pieces):
                 _refuse_if(is_stopped)
                 piece.write(Path(directory) / "texts" / str(number))

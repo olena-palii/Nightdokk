@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import IO
 from uuid import UUID
 
+from nightdokk.adapters.gitleaks import SEARCH_FOLDER
 from nightdokk.executor.errors import NotReadyError
 from nightdokk.executor.git_messages import Place, ProjectFolder, ProjectPlace
 
@@ -47,9 +48,10 @@ class DataFolder:
         with (self.root / "executor.lock").open("w") as lock:
             while not _is_locked(lock):
                 keep_waiting(_TRY_AGAIN_SECONDS)
-            for leftovers in (self.uploads, self.searches):
-                if leftovers.exists():
-                    shutil.rmtree(leftovers)
+            if self.uploads.exists():
+                shutil.rmtree(self.uploads)
+            for cut_off in self.searches.glob(f"{SEARCH_FOLDER}*"):
+                shutil.rmtree(cut_off)
             for folder in (self.sessions, self.artifacts, self.uploads, self.searches):
                 folder.mkdir(exist_ok=True)
             yield
