@@ -24,7 +24,7 @@ describe('AgentsView activity', () => {
   it('shows the current stage and context in the orchestrator chat', () => {
     renderView('orchestrators', 'run-104');
     const header = screen.getByLabelText('Current agent');
-    expect(header).toHaveTextContent('Refactor');
+    expect(header).toHaveTextContent('Work ·');
     expect(header).toHaveTextContent('68% context');
   });
 });

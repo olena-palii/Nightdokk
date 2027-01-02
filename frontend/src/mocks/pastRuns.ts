@@ -6,9 +6,6 @@ import { CURRENT_VERSIONS } from "./modelVersions";
 import { PAST_SEEDS, type Gate, type PastSeed } from "./pastRunSeeds";
 
 const STEP_STAGE_OF: Record<string, StageId> = {
-  tester: "reproduce",
-  architect: "implement",
-  coder: "implement",
   verifier: "verify",
   reviewer: "review",
   "security-audit": "review",
@@ -44,24 +41,10 @@ const LAST_MINUTE_OF_DAY = 1439;
 const finishedMinAgo = ({ date, time }: PastSeed) =>
   daysAgo(date) * 1440 + LAST_MINUTE_OF_DAY - (Number(time.slice(0, 2)) * 60 + Number(time.slice(3)));
 
-const REFACTOR_SHARE = 0.2;
-const cents = (value: number) => Math.round(value * 100) / 100;
-
-function withRefactor(step: RunStep): RunStep[] {
-  const tokens = Math.round(step.tokens * REFACTOR_SHARE);
-  const minutes = Math.round(step.minutes * REFACTOR_SHARE);
-  const costUsd = step.costUsd === null ? null : cents(step.costUsd * REFACTOR_SHARE);
-  const rest = step.costUsd === null || costUsd === null ? null : cents(step.costUsd - costUsd);
-  return [
-    { ...step, tokens: step.tokens - tokens, minutes: step.minutes - minutes, costUsd: rest },
-    { ...step, id: "refactor", stage: "refactor", label: "Refactor step", attempts: 1, tokens, minutes, costUsd },
-  ];
-}
-
 function steps(seed: PastSeed): RunStep[] {
-  const all = seed.steps.map(([agent, model, tokens, costUsd, minutes], index): RunStep => ({
+  return seed.steps.map(([agent, model, tokens, costUsd, minutes], index): RunStep => ({
     id: `s${String(index + 1)}`,
-    stage: STEP_STAGE_OF[agent] ?? "implement",
+    stage: STEP_STAGE_OF[agent] ?? "work",
     label: `${agent[0]?.toUpperCase() ?? ""}${agent.slice(1)} step`,
     model,
     modelVersion: VERSIONS[model],
@@ -73,7 +56,6 @@ function steps(seed: PastSeed): RunStep[] {
     tokens,
     costUsd,
   }));
-  return seed.refactored ? all.flatMap((step) => (step.agent === "coder" ? withRefactor(step) : [step])) : all;
 }
 
 function events(seed: PastSeed): Run["events"] {
@@ -89,7 +71,7 @@ function events(seed: PastSeed): Run["events"] {
 function pastRun(seed: PastSeed): Run {
   const { id, profile, report, projectId, title, model, effort, failed, pr } = seed;
   const [path, added, removed] = seed.file;
-  const loops = (seed.back ?? []).map(([gate, reason], index) => ({ ...LOOP_FROM[gate], to: "implement" as const, reason, atMin: 12 * (index + 1) }));
+  const loops = (seed.back ?? []).map(([gate, reason], index) => ({ ...LOOP_FROM[gate], to: "work" as const, reason, atMin: 12 * (index + 1) }));
   return createRun({
     id,
     profile,

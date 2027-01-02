@@ -69,7 +69,7 @@ describe('setup weaknesses of a blind test', () => {
 
   it('counts the stages in which two profiles differ when there is more than one', () => {
     expect(setupWeaknesses([orchestrator(profile('Standard')), orchestrator(profile('Low cost'))], 6)).toEqual([
-      'Profiles Standard and Low cost differ in 5 stages, so a win will not say which one caused it.',
+      'Profiles Standard and Low cost differ in 2 stages, so a win will not say which one caused it.',
     ]);
   });
 

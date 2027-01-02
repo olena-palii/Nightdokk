@@ -53,7 +53,7 @@ const runs: fc.Arbitrary<Run> = fc
       model: 'claude-sonnet',
       effort: 'medium',
       status: { state },
-      stage: 'implement',
+      stage: 'work',
       now: 'Now',
       branch: 'run/run-900',
       steps: made,

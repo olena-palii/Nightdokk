@@ -10,7 +10,7 @@ function scenario(id: string, title: string, seed: Pick<Run, 'status' | 'stage' 
     modelVersion: '5.6',
     effort: 'medium',
     branch: `demo/${id}`,
-    skippedStages: ['reproduce'],
+    skippedStages: [],
     elapsedSec: 600,
     ...seed,
   });
@@ -33,20 +33,20 @@ function pullRequest(seed: Partial<PullRequestSummary>): PullRequestSummary {
 export const RUN_SCENARIOS: Run[] = [
   scenario('question', 'Waiting for an answer', {
     status: { state: 'waiting_input', reason: 'question' },
-    stage: 'reproduce',
+    stage: 'work',
     skippedStages: [],
     now: 'Which browser shows the bug?',
     question: 'Which browser shows the bug?',
   }),
   scenario('auth', 'Provider signed out', {
     status: { state: 'waiting_input', reason: 'auth' },
-    stage: 'implement',
+    stage: 'work',
     now: 'Codex sign-in expired',
     question: 'Codex sign-in expired. Sign in again, then reply to continue.',
   }),
   scenario('rate', 'Rate limit without auto-resume', {
     status: { state: 'waiting_input', reason: 'rate_limit' },
-    stage: 'implement',
+    stage: 'work',
     now: '5h limit reached, auto-resume is off',
     question: 'The 5h limit was reached. Reply to continue when it resets.',
   }),
@@ -58,19 +58,19 @@ export const RUN_SCENARIOS: Run[] = [
   }),
   scenario('time', 'Time limit reached', {
     status: { state: 'waiting_input', reason: 'time_limit' },
-    stage: 'refactor',
+    stage: 'work',
     now: 'Ran for the full 2h',
     question: 'The 2h time limit was reached. Give it more time?',
   }),
   scenario('blocked', 'Blocked by a missing test account', {
     status: { state: 'waiting_input', reason: 'blocked' },
-    stage: 'implement',
+    stage: 'work',
     now: 'The import needs a bank test account',
     question: 'Which test account may the import use?',
   }),
   scenario('failed', 'Agent failed', {
     status: { state: 'failed' },
-    stage: 'refactor',
+    stage: 'work',
     now: 'Container stopped: out of memory',
   }),
   scenario('review', 'Ready for your review', {
@@ -81,9 +81,9 @@ export const RUN_SCENARIOS: Run[] = [
   }),
   scenario('conflict', 'Sent back by a merge conflict', {
     status: { state: 'running' },
-    stage: 'implement',
+    stage: 'work',
     now: 'Merging main and resolving the conflict',
-    loops: [{ from: 'ci', to: 'implement', reason: 'Merge conflict with main', atMin: 8, unmet: 'conflict' }],
+    loops: [{ from: 'ci', to: 'work', reason: 'Merge conflict with main', atMin: 8, unmet: 'conflict' }],
     pr: pullRequest({ conflict: true }),
   }),
   scenario('conflict-review', 'Merge conflict in review', {
@@ -94,9 +94,9 @@ export const RUN_SCENARIOS: Run[] = [
   }),
   scenario('comments', 'Sent back by review comments', {
     status: { state: 'running' },
-    stage: 'implement',
+    stage: 'work',
     now: 'Answering 2 review comments',
-    loops: [{ from: 'ci', to: 'implement', reason: '2 unresolved comments', atMin: 8, unmet: 'comments' }],
+    loops: [{ from: 'ci', to: 'work', reason: '2 unresolved comments', atMin: 8, unmet: 'comments' }],
     pr: pullRequest({ unresolvedComments: 2 }),
   }),
   scenario('unavailable', 'PR state unavailable', {
@@ -107,42 +107,42 @@ export const RUN_SCENARIOS: Run[] = [
   }),
   scenario('limit', 'Rate limit with auto-resume', {
     status: { state: 'paused_limit', resumeAt: '14:30' },
-    stage: 'implement',
+    stage: 'work',
     now: '5h limit reached, resumes 14:30',
   }),
   scenario('starting', 'Agent starting', {
     status: { state: 'provisioning' },
-    stage: 'reproduce',
+    stage: 'work',
     skippedStages: [],
     now: 'Starting the container',
   }),
   scenario('reproducing', 'Reproducing a bug', {
     status: { state: 'running' },
-    stage: 'reproduce',
+    stage: 'work',
     skippedStages: [],
     now: 'Writing a failing test',
   }),
   scenario('loop', 'Third attempt after verify', {
     status: { state: 'running' },
-    stage: 'implement',
+    stage: 'work',
     skippedStages: [],
     now: 'Fixing two failing tests',
     loops: [
-      { from: 'verify', to: 'implement', reason: 'Three tests failed', atMin: 3 },
-      { from: 'verify', to: 'implement', reason: 'Two tests still fail', atMin: 6 },
+      { from: 'verify', to: 'work', reason: 'Three tests failed', atMin: 3 },
+      { from: 'verify', to: 'work', reason: 'Two tests still fail', atMin: 6 },
     ],
   }),
   scenario('changes', 'Changes requested in review', {
     status: { state: 'running' },
-    stage: 'implement',
+    stage: 'work',
     now: 'Working on your requested changes',
-    loops: [{ from: 'review', to: 'implement', reason: 'You requested changes', atMin: 9 }],
+    loops: [{ from: 'review', to: 'work', reason: 'You requested changes', atMin: 9 }],
     pr: pullRequest({}),
   }),
   scenario('ci', 'Checks running', {
     status: { state: 'running' },
     stage: 'ci',
-    skippedStages: ['reproduce', 'refactor'],
+    skippedStages: [],
     now: 'Waiting for CI (3 of 7 checks pending)',
     pr: pullRequest({ checks: { passed: 4, failed: 0, pending: 3 } }),
   }),
@@ -154,7 +154,7 @@ export const RUN_SCENARIOS: Run[] = [
   }),
   scenario('queued', 'Queued', {
     status: { state: 'queued' },
-    stage: 'implement',
+    stage: 'work',
     now: 'Plan approved, waiting for a free agent',
     elapsedSec: 0,
   }),
@@ -165,7 +165,7 @@ export const RUN_SCENARIOS: Run[] = [
   }),
   scenario('cancelled', 'Cancelled', {
     status: { state: 'cancelled' },
-    stage: 'refactor',
+    stage: 'work',
     now: 'Cancelled by you',
   }),
   scenario('merged', 'Merged', {
