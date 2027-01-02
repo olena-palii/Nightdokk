@@ -1,3 +1,4 @@
+import { DUPLICATE_ROWS_CHAT, FINDINGS_ORDER_CHAT, MERCHANT_GROUPS_CHAT } from "./runConversations";
 import type { Run } from "@/domain/types";
 import { planArtifact } from "@/domain/planning";
 import { createRun } from "./createRun";
@@ -13,10 +14,7 @@ export const CREATED_RUNS: Run[] = [
     stage: "review",
     skippedStages: [],
     now: "Preparing the review report",
-    stream: [
-      { stage: "verify", minutesAgo: 4, at: "10:31:02", kind: "text", text: "The reviewer confirmed that P0 and P1 findings stay at the top after a refresh." },
-      { stage: "review", minutesAgo: 2, at: "10:33:19", kind: "text", text: "We haven’t tested more than 100 findings yet. I’ll call that out in the report." },
-    ],
+    stream: FINDINGS_ORDER_CHAT,
     events: [
       { atMin: 31, kind: "pr", label: "PR #219 opened" },
     ],
@@ -116,9 +114,10 @@ export const CREATED_RUNS: Run[] = [
     status: { state: "queued" },
     stage: "work",
     skippedStages: [],
-    now: "Plan approved, waiting for a free agent",
+    now: "Plan approved. Waits in the queue",
     branch: "feat/chime-volume",
     updatedMinAgo: 2,
+    queuedMinAgo: 2,
   }),
   createRun({
     id: "run-110",
@@ -387,6 +386,7 @@ export const CREATED_RUNS: Run[] = [
       ]),
       ...STREAM_ARTIFACTS,
     ],
+    stream: DUPLICATE_ROWS_CHAT,
     branch: "fix/duplicate-import",
     loops: [
       { from: "verify", to: "work", reason: "Three import tests failed", atMin: 26 },
@@ -426,6 +426,7 @@ export const CREATED_RUNS: Run[] = [
     ],
     budget: { unit: "usd", max: 2 },
     worktreeRemoved: true,
+    stream: MERCHANT_GROUPS_CHAT,
     branch: "feat/merchant-groups",
     steps: [
       { id: "s1", stage: "work", label: "Group the lines", model: "claude-sonnet", modelVersion: "5.6", effort: "medium", agent: "coder", state: "done", attempts: 2, minutes: 19, tokens: 52_000, costUsd: 0.22 },

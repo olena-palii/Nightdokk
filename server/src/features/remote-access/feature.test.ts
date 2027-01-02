@@ -7,6 +7,7 @@ import { sql } from '../../database/sql.ts';
 import { askAt, DAY_MS, MINUTE_MS } from '../../test/devices.ts';
 import { API, type Computer, type ConnectedTablet, startComputer, type State, visitorAt, writePages } from '../../test/remoteAccess.ts';
 import { temporaryFolder } from '../../test/storedSession.ts';
+import { RemoteAccessService } from './service.ts';
 
 const REFUSED_CONNECTION = { code: 'ECONNREFUSED' };
 const stateIn = ({ text }: { text: string }): State => JSON.parse(text) as State;
@@ -392,6 +393,47 @@ it('a stop gives a device the whole time that is left', async () => {
 
   expect((await request).text).toBe('answered');
   await stopped;
+});
+
+it('a change that waits at the limit of the stop is still made', async () => {
+  const built = Promise.withResolvers<undefined>();
+  const computer = await startComputer({ building: built.promise });
+  const turnedOn = computer.change(true);
+  await computer.untilBuilds(1);
+  const arrived = Promise.withResolvers<undefined>();
+  const turnOff = Reflect.get(RemoteAccessService.prototype, 'turnOff');
+  const watched = vi.spyOn(RemoteAccessService.prototype, 'turnOff').mockImplementation(function (this: RemoteAccessService) {
+    const turning = turnOff.call(this);
+    arrived.resolve(undefined);
+    return turning;
+  });
+  const turnedOff = computer.change(false);
+  await arrived.promise;
+  watched.mockRestore();
+  const stopped = computer.stop(0);
+  built.resolve(undefined);
+  const answers = await Promise.all([turnedOn, turnedOff]);
+  await stopped;
+  expect(answers.map(({ status }) => status)).toEqual([200, 200]);
+  expect(computer.database.all(sql`SELECT id FROM remote_access`)).toEqual([]);
+});
+
+it('a request during the stop is refused at once and does not open the access again', async () => {
+  const { computer, tablet } = await connected();
+  const answer = tablet.get('/api/slow');
+  await computer.slow.asked.promise;
+  const stopped = computer.stop(60_000);
+
+  const asked = [computer.change(true), computer.change(false), computer.ask('POST', '/links')];
+  for (const { status, text } of await Promise.all(asked)) {
+    expect([status, JSON.parse(text)]).toEqual([503, { detail: 'Nightdokk is stopping' }]);
+  }
+  computer.slow.answer.resolve(undefined);
+
+  expect((await answer).text).toBe('answered');
+  await stopped;
+  await expect(tablet.get('/')).rejects.toMatchObject(REFUSED_CONNECTION);
+  expect(computer.database.all(sql`SELECT id FROM remote_access`)).toHaveLength(1);
 });
 
 it('a stop cuts a device that still waits at the deadline', async () => {

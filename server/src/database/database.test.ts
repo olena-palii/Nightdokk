@@ -1,7 +1,7 @@
 import { copyFileSync, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { setImmediate } from 'node:timers/promises';
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished } from 'vitest';
 import { ID, idOf, NOW } from '../test/samples.ts';
 import { emptyDatabase, storedSession, temporaryFolder } from '../test/storedSession.ts';
 import { Database, isConstraintError, isDatabaseError } from './database.ts';
@@ -20,7 +20,8 @@ function errorOf(work: () => unknown): unknown {
 }
 
 it('pragmas on new connection', () => {
-  const database = emptyDatabase();
+  const database = new Database(path.join(temporaryFolder(), 'test.db'));
+  onTestFinished(() => database.close());
   const pragmas = ['journal_mode', 'foreign_keys', 'auto_vacuum', 'synchronous', 'fullfsync', 'busy_timeout'] as const;
   const queries = {
     journal_mode: sql`PRAGMA journal_mode`,

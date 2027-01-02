@@ -13,6 +13,7 @@ import { type ServerParts, startServer } from '../../start/server.ts';
 import { StopRequest } from '../../start/stopRequest.ts';
 import { WatchedExecutors } from '../connections.ts';
 import { EXECUTOR_PROGRAM } from '../executorProgram.ts';
+import { pretendCodeIn } from '../pretendCode.ts';
 import { IMAGE } from './agents.ts';
 import { trialProvider } from './trialProvider.ts';
 
@@ -47,6 +48,7 @@ const keep: ServerParts['keepExecutor'] = (isRecovered, id) => {
   const start = (signal: AbortSignal) => startExecutor({ ...EXECUTOR_PROGRAM, node: id, data }, signal);
   return {
     executors,
+    codeIn: pretendCodeIn,
     ready: executors.connected(1),
     keep: (stopped) => keepExecutor({ id, start, folders, executors, clock, log }, stopped),
   };
@@ -59,6 +61,9 @@ const server = await startServer(
     backups: path.join(data, 'backups'),
     data,
     home,
+    code: home,
+    commit: null,
+    network: { homeAddress: () => '127.0.0.1' },
     flags: flagsFromEnv({}),
     image: IMAGE,
     startId: '',

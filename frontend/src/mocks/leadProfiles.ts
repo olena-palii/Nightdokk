@@ -34,6 +34,15 @@ const HELPERS: readonly HelperAgent[] = [
     agent: 'researcher',
     skills: ['note-linking', 'repo-search'],
   },
+  {
+    ...HELPER,
+    id: 'picture-maker',
+    name: 'Picture maker',
+    does: 'Makes the pictures for a design: it changes the page in its own copy, takes the picture and marks what is new.',
+    model: 'claude-sonnet',
+    agent: 'picture-maker',
+    skills: ['design-pictures'],
+  },
 ];
 
 export const LEAD_PROFILES: readonly LeadProfile[] = [

@@ -1,7 +1,7 @@
 import type { Log } from '../core/log.ts';
 import type { ClockPort } from '../core/providers.ts';
 import { later, type Time } from '../core/time.ts';
-import { type BackgroundJob, guarded, repeat } from './background.ts';
+import { type BackgroundJob, endsSoonAfter, guarded, repeat } from './background.ts';
 
 const LOOK_MS = 2000;
 const TRY_AGAIN_MS = 60_000;
@@ -32,7 +32,9 @@ export class RepeatedLooks<T> implements BackgroundJob {
   }
 
   async run(stopped: AbortSignal): Promise<void> {
-    await repeat(LOOK_MS, stopped, () => guarded(this.#log, () => this.tick(stopped), `Nightdokk could not look at ${this.#looked.what}`));
+    await repeat(LOOK_MS, stopped, () =>
+      guarded(this.#log, () => endsSoonAfter(stopped, this.tick(stopped)), `Nightdokk could not look at ${this.#looked.what}`),
+    );
   }
 
   async tick(stopped: AbortSignal): Promise<void> {

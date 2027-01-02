@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { RUN_STAGE_LABELS } from '@/domain/orchestratorRuns';
 import { runModels, type ProviderId, type Run } from '@/domain/types';
 import { ProviderLabel } from '@/features/ai-limits/ProviderLabel';
-import { agents, skills } from '@/features/definition-link/definitions';
+import { agents, skills } from '@/features/definition-texts/definitions';
 import { Badge, Button, Select, Panel } from '@/ui';
 import { cohortEffortOptions, withValidEffort } from './cohortEfforts';
 import { cohortModelOptions, modelChoice, modelValue } from './cohortModels';

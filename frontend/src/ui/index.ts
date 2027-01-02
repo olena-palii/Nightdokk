@@ -23,6 +23,7 @@ export { SplitHandle, useStoredShare, type SplitHandleProps, type SplitRange } f
 export { cx, focusRing } from './cx';
 export { addAttachments } from './attachments';
 export { Attachment, Message } from './ChatMessage';
+export { Face } from './Face';
 export { ChatInput, type ChatInputFiles, type ChatInputProps } from './ChatInput';
 export { ChatScroll, scrollerOf, useFollowLatest, type FollowLatest } from './ChatScroll';
 export { ActionMenu, type ActionMenuItem } from './ActionMenu';
@@ -30,7 +31,13 @@ export { AutoGrowTextArea, type AutoGrowTextAreaProps } from './AutoGrowTextArea
 export { Dialog, type DialogProps } from './Dialog';
 export { DocumentSheet, DocumentText } from './DocumentSheet';
 export { Markdown, type RenderLink } from './Markdown';
-export { FloatingChat, type FloatingChatMessage, type FloatingChatProps, type FloatingChatQuickAction } from './FloatingChat';
+export {
+  FloatingChat,
+  type FloatingChatEvent,
+  type FloatingChatMessage,
+  type FloatingChatProps,
+  type FloatingChatQuickAction,
+} from './FloatingChat';
 export { Input, TextArea, type InputProps, type TextAreaProps } from './Input';
 export { PageHeadContext, PageHeadTrailing, type PageHeadSlot } from './PageFrame';
 export { useMediaQuery } from './useMediaQuery';

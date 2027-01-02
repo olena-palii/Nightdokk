@@ -17,6 +17,7 @@ const RETRY_MS = 10_000;
 const BUILD_RETRY_MS = 300_000;
 const CLEANUP_MS = 3_600_000;
 const NOT_OPENED = 'Remote access could not be opened';
+const STOPPING = 'Nightdokk is stopping';
 const UNKNOWN_PROBLEM = 'Something went wrong. The log of Nightdokk says what';
 
 export type Pause = (milliseconds: number, stopped: AbortSignal) => Promise<boolean>;
@@ -50,6 +51,7 @@ const retryAfter = (problem: unknown): number => (problem instanceof SiteNotBuil
 export class RemoteAccessService {
   readonly #parts: ServiceParts;
   readonly #changing = new Lock('other');
+  #isStopping = false;
   #trying: AbortController | null = null;
   #address: NetworkAddress | null = null;
   #problem: string | null = null;
@@ -83,6 +85,7 @@ export class RemoteAccessService {
 
   async stop(waitMs: number): Promise<void> {
     const deadline = performance.now() + waitMs;
+    this.#isStopping = true;
     await this.#changing.hold(async () => {
       this.#stopTrying();
       await this.#parts.site.close(Math.max(0, deadline - performance.now()));
@@ -90,11 +93,11 @@ export class RemoteAccessService {
   }
 
   turnOn(): Promise<void> {
-    return this.#changing.hold(() => this.#openNow());
+    return this.#change(() => this.#openNow());
   }
 
   turnOff(): Promise<void> {
-    return this.#changing.hold(async () => {
+    return this.#change(async () => {
       this.#parts.store.turnOff();
       this.#parts.registry.forgetInMemory();
       this.#address = null;
@@ -104,7 +107,7 @@ export class RemoteAccessService {
 
   newLink(): Promise<DeviceLink> {
     const { registry, clock } = this.#parts;
-    return this.#changing.hold(async () => {
+    return this.#change(async () => {
       if (!this.enabled) throw new RemoteAccessOffError();
       await this.#openNow();
       if (this.#address === null) throw new RemoteAccessOffError();
@@ -133,6 +136,11 @@ export class RemoteAccessService {
 
   removeAll(): void {
     this.#parts.registry.removeAll();
+  }
+
+  async #change<T>(work: () => Promise<T>): Promise<T> {
+    if (this.#isStopping) throw new SiteUnavailableError(STOPPING);
+    return this.#changing.hold(work);
   }
 
   #tryAgainAfter(milliseconds: number): void {

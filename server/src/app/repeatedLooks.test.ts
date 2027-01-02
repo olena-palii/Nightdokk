@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import { later, type Time } from '../core/time.ts';
 import { NOW } from '../test/samples.ts';
 import { RepeatedLooks } from './repeatedLooks.ts';
@@ -85,4 +85,24 @@ it('a wait of zero lets the next look come at once', async () => {
   const { tick } = looksAt(['soon']);
   expect(await tick(0)).toEqual(['soon']);
   expect(await tick(0)).toEqual(['soon']);
+});
+
+it('a stop waits 10 seconds for a look that does not end', async () => {
+  const stop = new AbortController();
+  const looking = Promise.withResolvers<undefined>();
+  const look = (): Promise<void> => {
+    looking.resolve(undefined);
+    return new Promise(() => undefined);
+  };
+  const looked = { what: 'the letters', listed: () => ['a'], keyOf: String, look };
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => void vi.useRealTimers());
+  const ended = vi.fn();
+  const running = new RepeatedLooks(looked, { clock: { now: () => NOW }, log: noLog() }).run(stop.signal).then(ended);
+  await looking.promise;
+  stop.abort();
+  await vi.advanceTimersByTimeAsync(9999);
+  expect(ended).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  await running;
 });
