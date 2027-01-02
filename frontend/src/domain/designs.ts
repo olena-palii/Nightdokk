@@ -13,14 +13,17 @@ import {
 import { matchesSearch } from './keys';
 import type { TicketSource } from './designLines';
 import type { OpenQuestion } from './managers';
-import type { Proof, ProofEvidence } from './proofs';
-import type { StatusChange } from './types';
+import { runPoint, type RunPoint } from './proofs';
+import type { Run, StatusChange } from './types';
 
 export const designStatuses = ['idea', 'design', 'in_progress', 'implemented', 'cancelled'] as const;
 export type DesignStatus = (typeof designStatuses)[number];
 
-export interface DesignProof extends Proof {
-  criterion: string;
+export interface DesignPicture {
+  title: string;
+  columns: readonly string[];
+  before: readonly (readonly string[])[];
+  after: readonly (readonly string[])[];
 }
 
 export interface DesignQuestion extends OpenQuestion {
@@ -43,8 +46,7 @@ export interface Design extends DesignText {
   tags: readonly string[];
   createdAt: string;
   workedAt: string | null;
-  proofs: readonly DesignProof[];
-  pictures: Readonly<Record<string, ProofEvidence>>;
+  pictures: Readonly<Record<string, DesignPicture>>;
   sources: readonly TicketSource[];
   closing: { at: string; text: string } | null;
   history: readonly StatusChange<DesignStatus>[];
@@ -75,14 +77,14 @@ export function reopenStatus(design: Design): DesignStatus | null {
   return missingText(design) === null ? 'design' : 'idea';
 }
 
-export function proofOf({ proofs }: Pick<Design, 'proofs'>, criterion: string): DesignProof | null {
-  return proofs.find((proof) => proof.criterion === criterion) ?? null;
+export function proofOf({ id }: Pick<Design, 'id'>, criterion: string, runs: readonly Run[]): RunPoint | null {
+  return runPoint(runs, (point) => point.design === id && point.text === criterion);
 }
 
 function missingText(design: Design): string | null {
   const text = textOf(design);
   if (sectionBody(text, 'Goal') === '') return 'The goal is not written yet.';
-  return criteriaOf(text).length === 0 ? 'There are no acceptance criteria yet.' : null;
+  return criteriaOf(text).length === 0 ? 'Done when has no points yet.' : null;
 }
 
 export function approvalRefusal(design: Design): string | null {
@@ -92,15 +94,15 @@ export function approvalRefusal(design: Design): string | null {
   return missingText(design);
 }
 
-function unproven(design: Design): string | null {
-  const left = criteriaOf(textOf(design)).filter((criterion) => proofOf(design, criterion)?.state !== 'proven').length;
-  return left === 0 ? null : `${String(left)} ${left === 1 ? 'criterion has' : 'criteria have'} no accepted proof.`;
+function unproven(design: Design, runs: readonly Run[]): string | null {
+  const left = criteriaOf(textOf(design)).filter((criterion) => proofOf(design, criterion, runs)?.state !== 'proven').length;
+  return left === 0 ? null : `${String(left)} ${left === 1 ? 'point has' : 'points have'} no accepted proof.`;
 }
 
-export function moveRefusal(design: Design, status: DesignStatus): string | null {
+export function moveRefusal(design: Design, status: DesignStatus, runs: readonly Run[]): string | null {
   if (!NEXT_STATUSES[design.status].includes(status)) return 'This step is not possible now.';
   if (isClosed(design)) return status === reopenStatus(design) ? null : 'This step is not possible now.';
-  if (status === 'implemented') return missingText(design) ?? unproven(design);
+  if (status === 'implemented') return missingText(design) ?? unproven(design, runs);
   return null;
 }
 
@@ -116,9 +118,9 @@ export function designChange(from: DesignStatus | null, to: DesignStatus, at: st
   return { at, from, to, by: 'You', reason: from !== null && isClosed({ status: from }) ? 'Opened again' : REASONS[to] };
 }
 
-export function moveDesign(design: Design, status: DesignStatus, text: string, at: string): Design {
+export function moveDesign(design: Design, status: DesignStatus, text: string, { at, runs }: { at: string; runs: readonly Run[] }): Design {
   const closes = isClosed({ status });
-  if (moveRefusal(design, status) !== null || (closes && text.trim() === '')) return design;
+  if (moveRefusal(design, status, runs) !== null || (closes && text.trim() === '')) return design;
   return {
     ...design,
     status,
@@ -145,14 +147,6 @@ export function approveDesign(design: Design, version: number, at: string): Desi
 
 export function writeDesign(design: Design, version: DesignVersion): Design {
   return isClosed(design) ? design : saveVersion(design, version);
-}
-
-export function acceptProof(design: Design, proofId: string): Design {
-  if (isClosed(design)) return design;
-  return {
-    ...design,
-    proofs: design.proofs.map((proof) => (proof.id === proofId && proof.state === 'review' ? { ...proof, state: 'proven' } : proof)),
-  };
 }
 
 export function openQuestions(design: Design): readonly DesignQuestion[] {
@@ -189,7 +183,6 @@ export function addIdea(book: DesignBook, { title, projectId, text }: NewIdea, a
     workedAt: null,
     versions: [{ text: text.trim(), author: 'You', reason: 'The idea', at }],
     approvals: [],
-    proofs: [],
     pictures: {},
     sources: [],
     closing: null,

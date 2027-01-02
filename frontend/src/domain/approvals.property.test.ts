@@ -20,7 +20,13 @@ const run = fc.record({
   pr: fc.option(pullRequest),
   review: fc.record({
     summary: fc.string(),
-    criteria: fc.array(fc.record({ text: fc.string(), met: fc.boolean(), evidence: fc.string() }), { maxLength: 3 }),
+    criteria: fc.array(
+      fc.record({
+        text: fc.string(),
+        proof: fc.option(fc.constant({ claim: 'Claim', evidence: { kind: 'test' as const, name: 'name' } })),
+      }),
+      { maxLength: 3 },
+    ),
     blocks: fc.constant([]),
   }),
 }) satisfies fc.Arbitrary<Pick<Run, 'pr' | 'review'>>;
@@ -46,20 +52,22 @@ it('approves only work that the manager may approve, and leaves only work that A
       if (answer.kind === 'send_back') {
         expect(pr).toMatchObject({ state: 'open', unavailableReason: null });
       }
-      const risky = seen.risk !== undefined || candidate.review.criteria.some(({ met }) => !met);
+      const risky = seen.risk !== undefined || candidate.review.criteria.some(({ proof }) => !proof);
       if (answer.kind === 'leave') expect({ position, risky }).toEqual({ position: 'auto', risky: true });
       if (answer.kind === 'approve' && position === 'auto') expect(risky).toBe(false);
     }),
   );
 });
 
-it('claims that every criterion is met only when it is', () => {
+it('claims that every point of Done when is proven only when it is', () => {
   fc.assert(
     fc.property(run, approver, (candidate, position) => {
       const answer = managerAnswer(candidate, position);
       if (answer.kind !== 'approve') return;
-      const met = candidate.review.criteria.every((criterion) => criterion.met);
-      const claim = met ? 'every check passed and every criterion is met.' : 'every check passed, but not every criterion is met.';
+      const met = candidate.review.criteria.every((criterion) => !!criterion.proof);
+      const claim = met
+        ? 'every check passed and every point of Done when is proven.'
+        : 'every check passed, but not every point of Done when is proven.';
       expect(answer.reason).toBe(claim);
     }),
   );

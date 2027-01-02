@@ -21,10 +21,10 @@ it('a log of any size keeps its end, never much more than a million characters',
       const [whole, kept] = [given.join('\n'), lines.join('\n')];
       expect(whole.endsWith(kept)).toBe(true);
       expect(sizeOf(lines)).toBeLessThan(2 * MOST);
-      if (sizeOf(given) <= MOST) expect(kept).toBe(whole);
+      if (sizeOf(given) < MOST) expect(kept).toBe(whole);
       else expect(sizeOf(lines)).toBeGreaterThanOrEqual(MOST);
     }),
-    { examples: [[[MOST, 3]], [[3, MOST]], [[MOST + 1, MOST + 1]]] },
+    { examples: [[[0, MOST]], [[MOST, 3]], [[3, MOST]], [[MOST + 1, MOST + 1]]] },
   );
 });
 

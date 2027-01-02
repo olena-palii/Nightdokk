@@ -1,3 +1,5 @@
+import { pictured, placed, tested } from './donePoints';
+import { DUPLICATE_ROWS_CHAT, FINDINGS_ORDER_CHAT, MERCHANT_GROUPS_CHAT } from "./runConversations";
 import type { Run } from "@/domain/types";
 import { planArtifact } from "@/domain/planning";
 import { createRun } from "./createRun";
@@ -13,10 +15,7 @@ export const CREATED_RUNS: Run[] = [
     stage: "review",
     skippedStages: [],
     now: "Preparing the review report",
-    stream: [
-      { stage: "verify", minutesAgo: 4, at: "10:31:02", kind: "text", text: "The reviewer confirmed that P0 and P1 findings stay at the top after a refresh." },
-      { stage: "review", minutesAgo: 2, at: "10:33:19", kind: "text", text: "We haven’t tested more than 100 findings yet. I’ll call that out in the report." },
-    ],
+    stream: FINDINGS_ORDER_CHAT,
     events: [
       { atMin: 31, kind: "pr", label: "PR #219 opened" },
     ],
@@ -116,9 +115,10 @@ export const CREATED_RUNS: Run[] = [
     status: { state: "queued" },
     stage: "work",
     skippedStages: [],
-    now: "Plan approved, waiting for a free agent",
+    now: "Plan approved. Waits in the queue",
     branch: "feat/chime-volume",
     updatedMinAgo: 2,
+    queuedMinAgo: 2,
   }),
   createRun({
     id: "run-110",
@@ -205,14 +205,11 @@ export const CREATED_RUNS: Run[] = [
     review: {
       summary: "Light and dark themes now share a single palette. Badges use the same color tokens as the rest of the interface.",
       criteria: [
-        { text: "Centralize theme colors", met: true, evidence: "src/styles/palette.css" },
-        { text: "Use palette tokens for badge states", met: true, evidence: "src/ui/Badge.tsx" },
+        pictured('Centralize theme colors', 'Status badges take their colors from the theme.', 'table'),
+        placed('Use palette tokens for badge states', 'A badge names a token, not a color.', { file: 'src/ui/Badge.tsx', was: 'color: #1a7f4b', text: 'color: var(--color-success-text)' }),
       ],
       blocks: [
         { kind: "criteria" },
-        { kind: "comparison", screens: [
-          { id: "palette", title: "Status badges", caption: "Status colors across the agent list", kind: "table", change: "changed" },
-        ] },
       ],
     },
     artifacts: [
@@ -266,7 +263,9 @@ export const CREATED_RUNS: Run[] = [
     review: {
       summary: "The acceptance checklist now shows the result and supporting evidence for each requirement.",
       criteria: [
-        { text: "Display results alongside the evidence", met: true, evidence: "90fe6b3" },
+        pictured('Every criterion shows its mark and its proof', 'Each line of the report has a mark and its proof.', 'table', { design: 'design-31' }),
+        tested('The most serious findings are at the top', 'A finding of the highest level comes first.', 'orders the findings by how serious they are', { design: 'design-31' }),
+        pictured('The report reads well on a phone', 'At 375 pixels nothing runs past the edge.', 'dialog', { design: 'design-31' }),
       ],
       blocks: [{ kind: "criteria" }],
     },
@@ -322,7 +321,10 @@ export const CREATED_RUNS: Run[] = [
     files: [{ path: "src/ui/ReplyBox.tsx", added: 64, removed: 9, uncommitted: false }],
     review: {
       summary: "Agents can now receive an answer directly from the pending question.",
-      criteria: [{ text: "Reply without leaving the run", met: true, evidence: "c3307ae" }],
+      criteria: [
+        pictured('The question and the reply box show on the Requests tab', 'A waiting run shows its question and a reply box.', 'dialog', { design: 'design-12' }),
+        tested('The run continues after the answer', 'A test answers a waiting run and sees it continue.', 'continues the run after an answer', { design: 'design-12' }),
+      ],
       blocks: [
         { kind: "text", title: "Keyboard behavior", body: "Enter sends the answer. Shift+Enter starts a new line." },
         { kind: "criteria" },
@@ -358,13 +360,13 @@ export const CREATED_RUNS: Run[] = [
     id: "run-114",
     projectId: "grand-capital",
     title: "Fix duplicate rows after re-importing a statement",
-    model: "gpt-sol", modelVersion: "6.2", effort: "medium",
+    model: "claude-sonnet", modelVersion: "5.6", effort: "medium",
     status: { state: "running" },
     stage: "work",
     now: "Merging main and answering 2 review comments",
     events: [{ atMin: 38, kind: "pr", label: "PR #222 opened" }],
     maxRounds: 7,
-    budget: { unit: "tokens", max: 200_000 },
+    budget: { unit: "usd", max: 5 },
     proof: {
       reproduce: {
         command: "npm run test -- reimport",
@@ -387,14 +389,15 @@ export const CREATED_RUNS: Run[] = [
       ]),
       ...STREAM_ARTIFACTS,
     ],
+    stream: DUPLICATE_ROWS_CHAT,
     branch: "fix/duplicate-import",
     loops: [
       { from: "verify", to: "work", reason: "Three import tests failed", atMin: 26 },
       { from: "ci", to: "work", reason: "Merge conflict with main, 2 unresolved comments", atMin: 43, unmet: "conflict" },
     ],
     steps: [
-      { id: "s1", stage: "work", label: "Reproduce duplicate rows", model: "gpt-sol", modelVersion: "6.2", effort: "medium", agent: "coder", state: "done", attempts: 1, minutes: 11, tokens: 22_000, costUsd: null },
-      { id: "s2", stage: "work", label: "Match rows by statement reference", model: "gpt-sol", modelVersion: "6.2", effort: "medium", agent: "coder", state: "running", attempts: 3, minutes: 47, tokens: 96_000, costUsd: null },
+      { id: "s1", stage: "work", label: "Reproduce duplicate rows", model: "claude-sonnet", modelVersion: "5.6", effort: "medium", agent: "coder", state: "done", attempts: 1, minutes: 11, tokens: 22_000, costUsd: 0.2 },
+      { id: "s2", stage: "work", label: "Match rows by statement reference", model: "claude-sonnet", modelVersion: "5.6", effort: "medium", agent: "coder", state: "running", attempts: 3, minutes: 47, tokens: 96_000, costUsd: 0.9 },
     ],
     updatedMinAgo: 0,
     elapsedSec: 3480,
@@ -426,6 +429,7 @@ export const CREATED_RUNS: Run[] = [
     ],
     budget: { unit: "usd", max: 2 },
     worktreeRemoved: true,
+    stream: MERCHANT_GROUPS_CHAT,
     branch: "feat/merchant-groups",
     steps: [
       { id: "s1", stage: "work", label: "Group the lines", model: "claude-sonnet", modelVersion: "5.6", effort: "medium", agent: "coder", state: "done", attempts: 2, minutes: 19, tokens: 52_000, costUsd: 0.22 },

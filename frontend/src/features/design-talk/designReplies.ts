@@ -7,12 +7,14 @@ import {
   openQuestions as questionsForYou,
 } from '@/domain/designs';
 import { criteriaOf, sectionBody, sectionsOf, textOf, writeSection, type DesignSection, type DesignVersion } from '@/domain/designText';
+import type { Run } from '@/domain/types';
 import { firstReply, mentions, readPrompt, type Prompt } from '@/features/manager-chat/replyRules';
 
 export interface TalkContext {
   design: Design;
   manager: string;
   lastReply: string | undefined;
+  runs: readonly Run[];
   write: (version: Omit<DesignVersion, 'at'>) => void;
   moveTo: (status: DesignStatus, text?: string) => void;
 }
@@ -25,7 +27,7 @@ interface Question {
 const QUESTIONS: readonly Question[] = [
   { section: 'Goal', ask: 'What should be different for you when this is done?' },
   { section: 'Design', ask: 'What do you see and do, step by step?' },
-  { section: 'Acceptance criteria', ask: 'How will we know that it works? Name what I should prove to you.' },
+  { section: 'Done when', ask: 'How will we know that it works? Name what I should prove to you.' },
   { section: 'Out of scope', ask: 'What should we leave out for now?' },
 ];
 
@@ -33,7 +35,7 @@ const HINTS: readonly (readonly [DesignSection, readonly string[]])[] = [
   ['Out of scope', ['out of scope', 'leave out', 'not now', 'поза межами', 'поки не', 'не роби']],
   ['Accepted limits', ['limit', 'it is fine if', 'accept that', 'обмежен', 'нормально, якщо', 'не страшно']],
   ['Guarantees', ['never', 'always', 'guarantee', 'ніколи', 'завжди', 'гарант']],
-  ['Acceptance criteria', ['prove', 'check that', 'make sure', 'доказ', 'доведи', 'перевір']],
+  ['Done when', ['prove', 'check that', 'make sure', 'доказ', 'доведи', 'перевір']],
   ['Goal', ['goal', 'мета', 'мету', 'ціль']],
 ];
 const NOT_NEEDED = [
@@ -61,7 +63,7 @@ export const waitsForReason = (lastReply: string | undefined) => lastReply === A
 
 function isAnswered(design: Design, section: DesignSection): boolean {
   const text = textOf(design);
-  if (section === 'Acceptance criteria') return criteriaOf(text).length > 0;
+  if (section === 'Done when') return criteriaOf(text).length > 0;
   return sectionBody(text, section) !== '' && (section !== 'Design' || hasLook(design));
 }
 
@@ -149,9 +151,9 @@ function answerReply(prompt: Prompt, context: TalkContext): string | null {
   return `I have what I need, so ${design.id} is a design now. Read it when it suits you, and tell me what to change.`;
 }
 
-function finishReply(prompt: Prompt, { design, moveTo }: TalkContext): string | null {
+function finishReply(prompt: Prompt, { design, moveTo, runs }: TalkContext): string | null {
   if (design.status !== 'in_progress' || !mentions(prompt, ...FINISH)) return null;
-  const refusal = moveRefusal(design, 'implemented');
+  const refusal = moveRefusal(design, 'implemented', runs);
   if (refusal) return `Not yet. ${refusal}`;
   moveTo('implemented', ownDecisions(design));
   return `${design.id} is implemented. If we forgot something, tell me and I will reopen it.`;

@@ -22,14 +22,14 @@ it("has a second Agent review step only in the Double review profile, and cheape
   const reviewers = INITIAL_PROFILES.map(({ stages }) => stages.find(({ id }) => id === "review")?.versions.at(-1)?.steps.length);
   expect(reviewers).toEqual([3, 3, 4]);
   const expensive = INITIAL_PROFILES.map(({ stages }) =>
-    stages.some(({ versions }) => versions.some(({ steps }) => steps.some(({ model }) => model === "claude-opus"))));
+    stages.some(({ versions }) => versions.some(({ steps }) => steps.some(({ model }) => model === "claude-opus" || model === "default"))));
   expect(expensive).toEqual([true, false, true]);
 });
 
 it("gives the run agent one step, with a different model in each profile", () => {
   const steps = INITIAL_PROFILES.map(({ stages }) => stages.find((stage) => stage.id === "work")?.versions.at(-1)?.steps ?? []);
   expect(steps.map((list) => list.map(({ model, skills }) => [model, skills.join()]))).toEqual([
-    [["claude-sonnet", "reproduce,implement,refactor"]],
+    [["default", "reproduce,implement,refactor"]],
     [["claude-haiku", "reproduce,implement"]],
     [["claude-opus", "reproduce,implement,refactor"]],
   ]);

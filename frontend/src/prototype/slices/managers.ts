@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import {
   splitAnswers,
   withDraft,
-  withOwnModel,
+  withOwnEffort,
   type LogEntry,
   type Manager,
   type ManagerLanguage,
@@ -11,12 +11,14 @@ import {
   type ManagerSettings,
 } from '@/domain/managers';
 import { emojiFor } from '@/domain/emojis';
+import { unfollow } from '@/domain/follows';
 import { leadRefusal } from '@/domain/managerBoards';
 import { patchById, updateById } from '@/domain/lists';
 import { newId } from '@/domain/newId';
 import { TODAY } from '@/domain/today';
 import { DEFAULT_MANAGER_PROFILE, MANAGER_PROFILES, RUN_ADVICE } from '@/mocks/managerProfiles';
 import { INITIAL_MANAGERS } from '@/mocks/managers';
+import { ADDED_FOLLOWS } from '@/mocks/wakeUps';
 import type { Board, PrototypeProject } from '@/domain/types';
 import type { LeadSetupStore } from '@/store/leadSetup';
 import type { ManagersStore, NewManager } from '@/store/managers';
@@ -60,6 +62,11 @@ function withGoal(manager: Manager, goal: string): Manager {
   return { ...manager, goal, log: [...manager.log, entry] };
 }
 
+function withoutFollow(manager: Manager, key: string, name: string): Manager {
+  const entry = logged({ by: 'You', kind: 'yours', what: `Took out from Wakes up for: ${name}.`, result: 'The manager is told.' });
+  return { ...manager, follows: unfollow(manager.follows ?? [], key), log: [...manager.log, entry] };
+}
+
 function projectLead(project: Pick<PrototypeProject, 'id' | 'name'>, profile: string): Manager {
   return {
     id: `lead-${project.id}`,
@@ -75,13 +82,14 @@ function projectLead(project: Pick<PrototypeProject, 'id' | 'name'>, profile: st
     criteria: [],
     outOfScope: [],
     regularWork: [],
+    follows: ADDED_FOLLOWS[`lead-${project.id}`] ?? [],
     log: [],
     proofs: [],
     questions: LEAD_QUESTIONS[`lead-${project.id}`] ?? [],
   };
 }
 
-type LeadChange = Partial<Pick<Manager, 'emoji' | 'overrides' | 'questions'>>;
+type LeadChange = Partial<Pick<Manager, 'emoji' | 'overrides' | 'questions' | 'follows' | 'log'>>;
 
 function useProjectLeads(
   projects: readonly PrototypeProject[],
@@ -93,9 +101,9 @@ function useProjectLeads(
     () =>
       projects.map((project) => {
         const lead = projectLead(project, DEFAULT_MANAGER_PROFILE);
-        const { model, effort } = profileOf(project.id);
+        const { effort } = profileOf(project.id);
         const changed = { ...lead, ...changes[lead.id] };
-        return withOwnModel({ ...changed, overrides: { ...changed.overrides, model, effort } }, profiles);
+        return withOwnEffort({ ...changed, overrides: { ...changed.overrides, effort } }, profiles);
       }),
     [projects, profiles, changes, profileOf],
   );
@@ -107,11 +115,11 @@ function useProjectLeads(
     [leads],
   );
   const changeLeadSettings = useCallback(
-    (id: string, { model, effort, ...own }: Partial<ManagerSettings>) => {
+    (id: string, { effort, ...own }: Partial<ManagerSettings>) => {
       const projectId = leads.find((lead) => lead.id === id)?.projectId;
       if (!projectId) return;
-      if (model !== undefined || effort !== undefined) {
-        update(profileOf(projectId).name, { ...(model && { model }), ...(effort && { effort }) });
+      if (effort !== undefined) {
+        update(profileOf(projectId).name, { effort });
       }
       changeLead(id, (lead) => ({ overrides: { ...lead.overrides, ...own } }));
     },
@@ -129,7 +137,7 @@ type ManagerSources = Pick<ArchiveSources, 'setBoards'> & {
 
 export function useMockManagers({ projects, boards, setBoards, reviewWaitingRuns, leadSetup }: ManagerSources) {
   const [managers, setManagers] = useState<readonly Manager[]>(() =>
-    INITIAL_MANAGERS.map((manager) => withOwnModel(manager, MANAGER_PROFILES)),
+    INITIAL_MANAGERS.map((manager) => withOwnEffort({ ...manager, follows: ADDED_FOLLOWS[manager.id] ?? [] }, MANAGER_PROFILES)),
   );
   const [profiles, setProfiles] = useState<readonly ManagerProfile[]>(MANAGER_PROFILES);
   const [chosenId, setChosenId] = useState(INITIAL_MANAGERS[0]?.id);
@@ -157,7 +165,7 @@ export function useMockManagers({ projects, boards, setBoards, reviewWaitingRuns
         const board = boards.find(({ id }) => id === input.boardId);
         const refusal = board ? leadRefusal(managers, board) : null;
         if (refusal) throw new Error(refusal);
-        const manager = withOwnModel(startManager(input, managers), profiles);
+        const manager = withOwnEffort(startManager(input, managers), profiles);
         setManagers((current) => [...current, manager]);
         setChosenId(manager.id);
         return manager.id;
@@ -178,6 +186,13 @@ export function useMockManagers({ projects, boards, setBoards, reviewWaitingRuns
       },
       updateProfile: (name, patch) =>
         setProfiles((current) => current.map((profile) => (profile.name === name ? { ...profile, ...patch } : profile))),
+      stopFollowing: (id, key, name) => {
+        changeLead(id, (lead) => {
+          const { follows, log } = withoutFollow(lead, key, name);
+          return { follows, log };
+        });
+        setManagers((current) => updateById(current, id, (manager) => withoutFollow(manager, key, name)));
+      },
       changeGoal: (id, goal) => setManagers((current) => updateById(current, id, (manager) => withGoal(manager, goal))),
       ...archive.ofManagers,
       draftAnswer: (id, question, draft) => {
@@ -190,22 +205,6 @@ export function useMockManagers({ projects, boards, setBoards, reviewWaitingRuns
         changeLead(id, (lead) => ({ questions: withAnswers(lead).questions }));
         setManagers((current) => updateById(current, id, withAnswers));
       },
-      acceptProof: (id, proofId) =>
-        setManagers((current) =>
-          updateById(current, id, (manager) => ({
-            ...manager,
-            proofs: patchById(manager.proofs, proofId, { state: 'proven' }),
-            log: [
-              ...manager.log,
-              logged({
-                by: 'You',
-                kind: 'yours',
-                what: `Accepted ${proofId}.`,
-                result: 'The part of Done when that it proves is done, and its runs are merged.',
-              }),
-            ],
-          })),
-        ),
     }),
     [boards, managers, leads, changeLead, changeLeadSettings, profiles, chosen, chatOpen, language, archive, reviewWaitingRuns],
   );

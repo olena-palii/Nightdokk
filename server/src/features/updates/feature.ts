@@ -51,7 +51,7 @@ export function updateRoutes(updates: Pick<Updates, 'status' | 'checkNow'>): Ope
   return routes;
 }
 
-export async function installUpdates(parts: UpdateParts): Promise<InstalledFeature & { readonly updates: Updates }> {
-  const updates = await Updates.start(parts);
+export function installUpdates(parts: UpdateParts): InstalledFeature & { readonly updates: Updates } {
+  const updates = new Updates(parts);
   return { routes: updateRoutes(updates), jobs: [updates], updates };
 }

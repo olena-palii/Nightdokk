@@ -1,3 +1,4 @@
+import { COMPANY_NAMES } from '@/domain/companies';
 import { modelName, runModels, type Run, type RunStep } from '@/domain/types';
 
 const provider = (step: RunStep) => runModels[step.model].provider;
@@ -17,7 +18,12 @@ export function fallbackText(run: Run): string | null {
     const now = step.state === 'running' || step.state === 'waiting';
     const [verb, left] = now ? ['works', 'has'] : ['worked', 'had'];
     const task = step.stage === 'review' ? ' on the review' : '';
-    return `${modelName(step.model, step.modelVersion)} ${verb}${task} as the fallback for ${first}, which ${left} no limit left.`;
+    const why =
+      step.fallbackWhy === 'off'
+        ? `because ${COMPANY_NAMES[runModels[step.fallbackFor ?? step.model].provider]} ${now ? 'is' : 'was'} off`
+        : `which ${left} no limit left`;
+    const join = step.fallbackWhy === 'off' ? ' ' : ', ';
+    return `${modelName(step.model, step.modelVersion)} ${verb}${task} as the fallback for ${first}${join}${why}.`;
   });
   return [...new Set(lines), ...sameAiNote(run, used)].join(' ');
 }

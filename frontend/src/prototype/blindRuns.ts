@@ -5,6 +5,8 @@ import type { BlindOptionResult, BlindRound, BlindTest } from '@/features/blind-
 import { profilePlan, workSettings } from '@/features/orchestrator-profiles/profiles';
 import { createRun } from '@/mocks/createRun';
 import { ranOn } from '@/mocks/modelVersions';
+import { INITIAL_MODELS } from '@/mocks/models';
+import { defaultModel } from '@/domain/models';
 
 function optionRun(test: BlindTest, round: BlindRound, option: BlindOptionResult): Run {
   const variant = test.variants.find((item) => item.id === option.variantId);
@@ -13,7 +15,7 @@ function optionRun(test: BlindTest, round: BlindRound, option: BlindOptionResult
   const config =
     variant.kind === 'orchestrator'
       ? {
-          ...profilePlan(variant.profile, []),
+          ...profilePlan(variant.profile, [], defaultModel(INITIAL_MODELS, 'runs', test.projectId)),
           maxRounds: workSettings(variant.profile).limits?.maxRounds ?? DEFAULT_RUN_LIMITS.maxRounds,
         }
       : { model: variant.model, modelVersion: null, effort: variant.effort, workflow: null, steps: [], stage: 'work' as const };

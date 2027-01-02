@@ -150,11 +150,14 @@ class Player {
   }
 }
 
-export async function playStory(story: Story, folder: string, start: StartServer): Promise<PlayedStep[]> {
+export function pretendPartsIn(folder: string): PretendParts {
   const home = `${folder}/home`;
   const clock = new PretendClock();
-  const executor = new PretendExecutor(home, clock);
-  const parts = { folder, home, executor, clock, connection: workingConnection, providers: pretendProviders() };
+  return { folder, home, executor: new PretendExecutor(home, clock), clock, connection: workingConnection, providers: pretendProviders() };
+}
+
+export async function playStory(story: Story, folder: string, start: StartServer): Promise<PlayedStep[]> {
+  const parts = pretendPartsIn(folder);
   const player = new Player(parts, start, await start(parts));
   try {
     const played: PlayedStep[] = [];

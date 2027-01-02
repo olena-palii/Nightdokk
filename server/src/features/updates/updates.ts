@@ -1,10 +1,10 @@
-import { type BackgroundJob, repeat } from '../../app/background.ts';
+import { type BackgroundJob, endsSoonAfter, repeat } from '../../app/background.ts';
 import { ExpectedError } from '../../core/errors.ts';
 import { Lock } from '../../core/lock.ts';
 import type { Log } from '../../core/log.ts';
 import type { ClockPort } from '../../core/providers.ts';
 import { later, type Time } from '../../core/time.ts';
-import type { CodeRepository, FileIds, MainComparison, PageVersionReader, RunningCode } from '../../core/updates.ts';
+import type { CodeRepository, FileIds, MainComparison, PageVersionReader } from '../../core/updates.ts';
 import { type ChangeKind, kindsOf, listed, shortCommit, type UpdateState, type UpdateStatus } from './models.ts';
 
 const CHECK_INTERVAL_MS = 30 * 60_000;
@@ -14,6 +14,7 @@ const LISTED_COMMITS = 100;
 
 export interface UpdateParts {
   readonly code: CodeRepository | null;
+  readonly commit: string | null;
   readonly clock: ClockPort;
   readonly log: Log;
   readonly startScripts: FileIds | null;
@@ -39,11 +40,11 @@ function stateOf({ ahead, behind }: MainComparison, isChanged: boolean): UpdateS
   return isChanged ? 'local_changes' : 'up_to_date';
 }
 
-const atStartup = (running: RunningCode | null): UpdateStatus => ({
-  state: running === null ? 'unknown_version' : 'checking',
-  commit: running?.commit ?? null,
-  short_commit: running === null ? null : shortCommit(running.commit),
-  has_local_changes: running?.changed ?? false,
+const atStartup = (commit: string | null): UpdateStatus => ({
+  state: commit === null ? 'unknown_version' : 'checking',
+  commit,
+  short_commit: commit === null ? null : shortCommit(commit),
+  has_local_changes: false,
   ahead: 0,
   behind: 0,
   missing: [],
@@ -54,28 +55,16 @@ const atStartup = (running: RunningCode | null): UpdateStatus => ({
 
 export class Updates implements BackgroundJob {
   readonly #parts: UpdateParts;
-  readonly #startup: UpdateStatus;
-  readonly #stopped = new AbortController();
-  readonly #stopping: AbortSignal;
   readonly #checking = new Lock('other');
-  readonly #fetching = new Lock('other');
+  #startup: UpdateStatus;
   #status: UpdateStatus;
+  #knowsLocalChanges = false;
   #nextCheck: Time | null = null;
 
-  private constructor(parts: UpdateParts, running: RunningCode | null) {
+  constructor(parts: UpdateParts) {
     this.#parts = parts;
-    this.#stopping = AbortSignal.any([this.#stopped.signal, parts.stopping]);
-    this.#startup = atStartup(running);
+    this.#startup = atStartup(parts.commit);
     this.#status = this.#startup;
-  }
-
-  static async start(parts: UpdateParts): Promise<Updates> {
-    try {
-      return new Updates(parts, parts.code === null ? null : await parts.code.runningCode());
-    } catch (error) {
-      parts.log.warning(`The running version of Nightdokk is unknown: ${(error as Error).message}`);
-      return new Updates(parts, null);
-    }
   }
 
   get backendCommit(): string | null {
@@ -89,27 +78,45 @@ export class Updates implements BackgroundJob {
   }
 
   async run(stopped: AbortSignal): Promise<void> {
-    const ends = AbortSignal.any([stopped, this.#stopped.signal]);
-    if (ends.aborted) return;
-    await this.checkIfDue();
-    await repeat(TICK_MS, ends, () => this.checkIfDue());
-  }
-
-  async stop(): Promise<void> {
-    this.#stopped.abort();
-    await this.#fetching.hold(() => undefined);
+    const look = (): Promise<void> => this.checkIfDue();
+    const checks = async (): Promise<void> => {
+      if (!stopped.aborted) await look();
+      await repeat(TICK_MS, stopped, look);
+      await this.#checking.hold(() => undefined);
+    };
+    await endsSoonAfter(stopped, checks());
   }
 
   checkIfDue(): Promise<void> {
     return this.#checking.hold(() => this.#checkMain({ onlyIfDue: true }));
   }
 
-  checkNow(): Promise<UpdateStatus> {
-    return this.#checking.hold(async () => {
-      await this.#checkMain({ onlyIfDue: false });
-      if (this.#stopping.aborted) throw new CheckStoppedError();
-      return this.status();
+  async checkNow(): Promise<UpdateStatus> {
+    const { stopping } = this.#parts;
+    const answered = new AbortController();
+    const stopped = new Promise<never>((_, reject) => {
+      const leave = (): void => reject(new CheckStoppedError());
+      if (stopping.aborted) leave();
+      else stopping.addEventListener('abort', leave, { once: true, signal: answered.signal });
     });
+    const check = async (): Promise<UpdateStatus> => {
+      await this.#checkMain({ onlyIfDue: false });
+      return this.status();
+    };
+    try {
+      return await Promise.race([stopped, this.#checking.hold(check, { signal: stopping })]);
+    } finally {
+      answered.abort();
+    }
+  }
+
+  async #readLocalChanges(code: CodeRepository): Promise<void> {
+    if (this.#knowsLocalChanges) return;
+    const { commit, changed } = await code.runningCode();
+    if (commit !== this.#startup.commit) return;
+    this.#knowsLocalChanges = true;
+    this.#startup = { ...this.#startup, has_local_changes: changed };
+    if (this.#status.commit === commit) this.#status = { ...this.#status, has_local_changes: changed };
   }
 
   async #checkMain({ onlyIfDue }: { onlyIfDue: boolean }): Promise<void> {
@@ -134,12 +141,13 @@ export class Updates implements BackgroundJob {
 
   async #check(code: CodeRepository, commit: string): Promise<boolean> {
     try {
+      await this.#readLocalChanges(code);
       if (!(await code.hasRemote())) {
         this.#status = { ...this.#status, state: 'no_remote' };
         return true;
       }
-      const latest = await this.#fetching.hold(() => (this.#stopping.aborted ? null : code.fetchMain(this.#stopping)));
-      if (latest === null) return false;
+      if (this.#parts.stopping.aborted) return false;
+      const latest = await code.fetchMain(this.#parts.stopping);
       const comparison = await code.compareWithMain({ commit, latest, limit: LISTED_COMMITS });
       const brings = comparison.behind > 0 ? await this.#kinds(code, latest, comparison) : [];
       this.#status = this.#compared(comparison, brings);
@@ -162,7 +170,7 @@ export class Updates implements BackgroundJob {
   }
 
   #fail(error: Error): void {
-    if (!this.#stopping.aborted && this.#status.state !== 'check_failed') {
+    if (!this.#parts.stopping.aborted && this.#status.state !== 'check_failed') {
       this.#parts.log.warning(`Nightdokk could not check for updates: ${error.message}`);
     }
     this.#status = { ...this.#status, state: 'check_failed' };

@@ -19,7 +19,11 @@ it('gives every mock run, step and stage step an effort its model supports', () 
   ]);
   const stageSteps = INITIAL_STAGE_DEFINITIONS.flatMap((stage) =>
     stage.versions.flatMap((version) =>
-      version.steps.map((step) => ({ where: `${stage.id}/${step.id}`, model: step.model, effort: step.effort })),
+      version.steps.map((step) => ({
+        where: `${stage.id}/${step.id}`,
+        model: step.model === 'default' ? ('claude-opus' as const) : step.model,
+        effort: step.effort,
+      })),
     ),
   );
   const wrong = [...runs, ...stageSteps].filter((item) => !supported(item.model, item.effort)).map((item) => item.where);

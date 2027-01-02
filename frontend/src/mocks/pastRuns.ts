@@ -1,3 +1,4 @@
+import { PAST_POINTS } from './donePoints';
 import type { HistoryEntry } from "@/domain/history";
 import { TODAY } from "@/domain/today";
 import { runModels, type AgentTelemetry, type ReviewFinding, type Run, type RunModelId, type RunStep, type StageId, type StageLoop } from "@/domain/types";
@@ -84,7 +85,7 @@ function pastRun(seed: PastSeed): Run {
   const { id, profile, report, projectId, title, model, effort, failed, pr } = seed;
   const [path, added, removed] = seed.file;
   const loops = (seed.back ?? []).map(([gate, reason], index) => ({ ...LOOP_FROM[gate], to: "work" as const, reason, atMin: 12 * (index + 1) }));
-  return createRun({
+  const run = createRun({
     id,
     profile,
     report,
@@ -112,6 +113,8 @@ function pastRun(seed: PastSeed): Run {
       ? { number: pr, title, state: "merged", checks: { passed: 8, failed: 0, pending: 0 }, review: "approved", conflict: false, unresolvedComments: 0, unavailableReason: null }
       : null,
   });
+  const points = PAST_POINTS[id];
+  return points ? { ...run, review: { ...run.review, criteria: points, blocks: [{ kind: 'criteria' }] } } : run;
 }
 
 export const PAST_RUNS: Run[] = SEEDS.map(pastRun);

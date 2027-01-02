@@ -1,0 +1,4 @@
+backend/src/nightdokk/bootstrap.py | 66b7056c43f5 | parts moved to server/src/start/github.ts
+  job beside | replaced by copies and pullRequests in server/src/start/github.ts
+  job build | replaced by checks, merges and reviews in server/src/start/github.ts
+  job (runtime.secrets,) if runtime.secrets is not None else () | left out, because the executor in Python installs gitleaks itself

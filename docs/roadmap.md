@@ -104,7 +104,7 @@ The order of work. A phase is finished when its features are built; the next one
 | 3. Results | How a run returns its work: the pull request's problems sent back to Work, the run agent's report, your feedback, and the merge | `pr-problems`, `run-report`, `request-changes`, `merge-run` | mvp |
 | 4. Run details | More tabs and information per run: activity, writing to the run agent, proof per stage, the diff, files, the full report page, the ready list, taking a run over, numbers per step, the state of Agent review on GitHub, and what a finished run teaches | `run-activity`, `run-message`, `stage-proof`, `run-diff`, `agent-artifacts`, `run-files`, `report-page`, `ready-list`, `run-takeover`, `step-stats`, `review-status`, `run-retro` | next |
 | 5. Requests and pause | Every run that needs you in one list, and pausing runs | `requests-list`, `saved-endings`, `saved-starts`, `run-pause` | next |
-| 6. Boards | Boards with stories and tasks, their keys, priorities, and links to runs, starting an agent on a task and planning it in its run. The boards manager, which prepares tasks with you, and last the agents manager come with it. A manager you let approves finished work | `boards`, `many-boards`, `item-keys`, `task-priority`, `task-dependencies`, `roadmap-import`, `task-run-link`, `delegate-task`, `task-planning`, `plan-in-run`, `board-badges`, `manager-boards`, `manager-approval`, `manager-agents`, `small-tasks`, `project-lead`, `home-page` | next |
+| 6. Boards | Boards with stories and tasks, their keys, priorities, and links to runs, starting an agent on a task and planning it in its run. The boards manager, which prepares tasks with you, and last the agents manager come with it. The managers and the lead wake up by themselves. A manager you let approves finished work | `boards`, `many-boards`, `item-keys`, `task-priority`, `task-dependencies`, `roadmap-import`, `task-run-link`, `delegate-task`, `task-planning`, `plan-in-run`, `board-badges`, `manager-boards`, `manager-approval`, `manager-agents`, `small-tasks`, `project-lead`, `home-page`, `wake-by-run`, `wake-by-ticket`, `wake-by-manager`, `wake-by-board`, `wake-by-time`, `wake-after-limit` | next |
 | 7. Sessions | The Worktrees tab, renamed Sessions: the sessions of managers, of the agents of runs, and those started outside Nightdokk | `session-mirror` | next |
 | 8. Notes | One new Obsidian vault, its notes in Nightdokk, a page of each project's own docs, and the notes manager | `vault-design`, `vault-notes`, `project-docs`, `note-editing`, `note-runs`, `manager-knowledge` | later |
 
@@ -121,16 +121,16 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 | mvp | 2 | `issue-triage`, `orchestrator-profiles`, `limit-settings`, `review-comments` | **runner:** `issue-triage`, `orchestrator-profiles`, `limit-settings`, `review-comments`<br>**shell:** `orchestrator-profiles`, `limit-settings` |
 | mvp | 3 | `run-report`, `pr-problems` | – |
 | mvp | 4 | `merge-run`, `request-changes` | **report-ui:** `merge-run`, `request-changes` |
-| next | 1 | `boards`, `run-activity`, `agent-artifacts`, `saved-endings`, `projects-page`, `run-diff`, `stage-proof`, `library`, `speech-to-text`, `requests-list`, `load-test`, `version-rollback`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `codex-signals`, `antigravity-signals`, `usage-page`, `model-fallback`, `provider-sign-in`, `project-limits`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue` | **runs-ui:** `run-activity`, `stage-proof`, `stage-columns`<br>**sessions:** `run-activity`, `agent-artifacts`, `saved-endings`, `load-test`, `run-retry`, `session-caches`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `model-fallback`, `provider-sign-in`, `context-size`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types`<br>**shell:** `version-rollback`, `project-filter`, `usage-page`, `model-fallback`, `provider-sign-in`, `project-limits`<br>**runner:** `model-fallback`, `project-limits` |
-| next | 2 | `task-run-link`, `saved-starts`, `run-files`, `library-versions`, `small-tasks`, `project-history`, `item-keys`, `task-dependencies`, `task-priority`, `task-details`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `issue-task-link`, `migration-rollback` | **boards-ui:** `task-run-link`, `small-tasks`, `item-keys`, `task-dependencies`, `task-priority`, `task-details`, `many-boards`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
+| next | 1 | `boards`, `run-activity`, `saved-endings`, `agent-artifacts`, `projects-page`, `library`, `run-diff`, `stage-proof`, `speech-to-text`, `requests-list`, `load-test`, `runs-at-once`, `version-rollback`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `codex-signals`, `antigravity-signals`, `usage-page`, `model-fallback`, `provider-sign-in`, `project-limits`, `processor-shares`, `report-pictures`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue` | **runs-ui:** `run-activity`, `stage-proof`, `stage-columns`<br>**sessions:** `run-activity`, `saved-endings`, `agent-artifacts`, `load-test`, `run-retry`, `session-caches`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `model-fallback`, `provider-sign-in`, `context-size`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types`<br>**runner:** `runs-at-once`, `model-fallback`, `project-limits`, `report-pictures`<br>**shell:** `runs-at-once`, `version-rollback`, `project-filter`, `usage-page`, `model-fallback`, `provider-sign-in`, `project-limits`<br>**sandbox:** `login-broker`, `processor-shares` |
+| next | 2 | `task-run-link`, `small-tasks`, `saved-starts`, `run-files`, `library-versions`, `project-history`, `task-dependencies`, `item-keys`, `task-priority`, `task-details`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `memory-wait`, `many-boards`, `issue-task-link`, `migration-rollback` | **boards-ui:** `task-run-link`, `small-tasks`, `task-dependencies`, `item-keys`, `task-priority`, `task-details`, `many-boards`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
 | next | 3 | `delegate-task`, `report-page`, `run-message`, `change-rollback`, `run-pause`, `ticket-parts`, `board-timeline`, `roadmap-import`, `board-badges`, `issue-keys`, `agent-evals` | **boards-ui:** `delegate-task`, `ticket-parts`, `board-timeline`, `board-badges`<br>**sessions:** `run-message`, `run-pause` |
 | next | 4 | `task-planning`, `chat-inputs`, `ready-list`, `run-takeover`, `multi-answer`, `rollback-statistics` | – |
 | next | 5 | `manager-boards`, `dictation`, `plan-in-run` | – |
 | next | 6 | `project-lead`, `manager-agents`, `manager-approval` | – |
-| next | 7 | `home-page` | – |
-| next | 8 | `lead-setup` | – |
+| next | 7 | `wake-by-run`, `home-page` | – |
+| next | 8 | `lead-setup`, `wake-by-ticket`, `wake-by-manager`, `wake-by-board`, `wake-by-time`, `wake-after-limit` | **sessions:** `wake-by-ticket`, `wake-by-manager`, `wake-by-board`, `wake-by-time`, `wake-after-limit` |
 | next | 9 | `design-approval`, `lead-rollback` | – |
-| later | 1 | `experiments`, `vault-design`, `coordinator`, `skill-usage`, `pr-labels`, `signed-changes`, `node-protocol`, `storage-usage`, `remote-access`, `dictation-settings`, `change-size`, `report-comparison`, `report-choices`, `report-charts`, `read-gateway`, `request-page`, `sounds`, `friction-issues`, `library-editing`, `pr-insights` | **lab-ui:** `experiments`, `friction-issues`<br>**sessions:** `coordinator`, `read-gateway`<br>**shell:** `storage-usage`, `dictation-settings`, `sounds`<br>**report-ui:** `report-comparison`, `report-choices`, `report-charts`, `request-page` |
+| later | 1 | `experiments`, `vault-design`, `coordinator`, `skill-usage`, `pr-labels`, `signed-changes`, `node-protocol`, `storage-usage`, `remote-access`, `dictation-settings`, `change-size`, `report-choices`, `report-charts`, `read-gateway`, `request-page`, `sounds`, `friction-issues`, `library-editing`, `pr-insights` | **lab-ui:** `experiments`, `friction-issues`<br>**sessions:** `coordinator`, `read-gateway`<br>**shell:** `storage-usage`, `dictation-settings`, `sounds`<br>**report-ui:** `report-choices`, `report-charts`, `request-page` |
 | later | 2 | `vault-notes`, `experiment-reports`, `prevention`, `library-stats`, `label-stats`, `workflow-choice`, `run-decisions`, `parallel-work-agents`, `skill-expectations`, `automatic-updates` | **lab-ui:** `experiment-reports`, `prevention`<br>**library-ui:** `library-stats`, `skill-expectations`<br>**runner:** `workflow-choice`, `parallel-work-agents`<br>**runs-ui:** `run-decisions`, `skill-expectations` |
 | later | 3 | `prevention-reports`, `issue-discovery`, `project-docs`, `note-editing`, `note-runs`, `manager-experiments`, `manager-knowledge` | **lab-ui:** `prevention-reports`, `manager-experiments` |
 | later | 4 | `manager-prevention` | – |
@@ -293,7 +293,7 @@ flowchart LR
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
 | `run-activity` | Live activity in the chat: each tool call with its state (running, done, failed), what it printed, commands shown as a terminal; how long the agent thought; its own task list; replies as Markdown with copyable, coloured code. Tool calls keep the provider's call id, so a result always finds its call, and a call that loads a skill keeps the skill's name, which outlives the 90 days events are kept | next | – | `runs-ui`, `sessions`, `providers` |
-| `run-message` | Write to a run's run agent at any time: it reads what you wrote after its turn, or at once if you say to interrupt it. Files can be dropped, pasted or picked, up to 10 of 20 MB each and 50 MB in total, which raises today's limit of 25 MB in total, and a message that fails to send stays in the box | next | `run-activity`, `saved-starts` | `sessions` |
+| `run-message` | You, the manager of its board and the project lead write to a run's run agent, which answers in the same chat; each message shows who wrote it, and nobody writes to the review agents. It reads a message after its turn, or at once if you say to interrupt it; what it does in each state is in the design. Files can be dropped, pasted or picked, up to 10 of 20 MB each and 50 MB in total, which raises today's limit of 25 MB in total, and a message that fails to send stays in the box ([design](./designs/run-messages.md)) | next | `run-activity`, `saved-starts` | `sessions` |
 | `run-retry` | Run a failed run or step again, such as after a provider error or a crashed container, on the same branch | next | – | `sessions` |
 | `run-takeover` | Take a run over, add commits by hand, and give it back to Checks | next | `run-pause`, `independent-review` | `sessions`, `git` |
 | `session-caches` | Agents start with the project's toolchain and shared package caches (npm, uv, cargo), so a run does not download everything again | next | – | `sessions` |
@@ -421,12 +421,15 @@ Each stop reason can be triggered in a test and continued from the app.
 | `antigravity-signals` | Questions and usage limits from Antigravity are recognised | next | – | `providers` |
 | `usage-page` | A page with the usage limits of every provider: how much is left of the 5-hour and the weekly window and when each resets, like the page [Usage](https://github.com/pingdotgg/t3code/blob/113670341c588ceac3cc2f752c3836284e3781af/docs/user/usage.md) in T3 Code | next | – | `shell` |
 | `turn-recovery` | A failed turn is retried, continued, or asks you, depending on why it failed, and a usage limit resumes reliably | mvp | – | `sessions`, `providers` |
-| `model-fallback` | Each run agent and review agent of a profile can have a fallback: a model of another company with its own effort. When the first model has no limit left and resets later than the minutes in Settings (30 by default), or at an unknown time, the fallback takes over. The run says what it waits for or that a fallback works, and each step records the model that did it ([design](./designs/fallback-model.md)). For Antigravity it also needs `antigravity-signals` | next | `orchestrator-profiles`, `turn-recovery`, `limit-settings` | `runner`, `providers`, `shell` |
-| `provider-sign-in` | Settings show whether each provider and account is signed in, and lead you through signing in again after a sign-in stop | next | – | `providers`, `shell` |
+| `model-fallback` | Settings has the tab **Models**: a default model for run agents, managers and the lead, with fallbacks in order and other models per project, and rows of replacements. An agent has **Default** or a model of its own; the lead and managers have none. When a model cannot work and its limit resets later than the minutes in Settings (30 by default), or at an unknown time, the next model takes over, and the run says which and why. Each step records the model that did it ([design](./designs/models.md)). The prototype shows it. For Antigravity it also needs `antigravity-signals` | next | `orchestrator-profiles`, `turn-recovery`, `limit-settings` | `runner`, `providers`, `shell` |
+| `provider-sign-in` | The tab **Accounts** in Settings shows each AI company with its state and plan, leads you through signing in and out without a terminal, and switches a company off ([design](./designs/accounts.md)). The prototype shows it | next | – | `providers`, `shell` |
 | `run-pause` | Pause a run and continue from its last finished turn. One button stops every run at its next safe point, and another resumes them all | next | `saved-starts` | `sessions` |
 | `run-budget` | A dollar limit for providers that report a price, a token limit for the others, and a time limit per run | mvp | – | `sessions` |
 | `limit-settings` | Settings set what a new run starts with, as the prototype's Settings page does: rounds per run, budget per run in dollars for providers that report a price, tokens per run for those that report only tokens, and a time limit. A run that reaches one stops and asks you: one more round, a budget one step higher, more time, or stop | mvp | `round-limit`, `run-budget` | `runner`, `shell` |
 | `project-limits` | Stricter limits for one project, which its runs start with instead of the global ones. Whether a project may set its own is still open ([decision 8](#5-decisions)) | next | `limit-settings` | `runner`, `shell` |
+| `runs-at-once` | Settings set how many runs work at once on a computer, which is 3 in the code today ([design](./designs/more-runs.md), [decision 23](#5-decisions)) | next | – | `runner`, `shell` |
+| `memory-wait` | A run starts only when about 2 GB of memory is free. Until then it waits in the queue and says why, and Home says so when no run works and another program uses the memory ([design](./designs/more-runs.md)) | next | `runs-at-once` | `runner`, `shell` |
+| `processor-shares` | Agents that work at once get equal parts of the processor, and Nightdokk, the project lead and the managers come first ([design](./designs/more-runs.md)) | next | – | `sandbox` |
 
 <!-- generated:diagram -->
 ```mermaid
@@ -444,6 +447,9 @@ flowchart LR
   run-budget["run-budget"]
   limit-settings["limit-settings"]
   project-limits["project-limits"]
+  runs-at-once["runs-at-once"]
+  memory-wait["memory-wait"]
+  processor-shares["processor-shares"]
   orchestrator-profiles --> model-fallback
   turn-recovery --> model-fallback
   limit-settings --> model-fallback
@@ -451,6 +457,7 @@ flowchart LR
   round-limit --> limit-settings
   run-budget --> limit-settings
   limit-settings --> project-limits
+  runs-at-once --> memory-wait
   class turn-recovery,run-budget,limit-settings mvp
   classDef outside stroke-dasharray: 4 4
   classDef mvp stroke-width:3px
@@ -464,12 +471,12 @@ The control plane talks to GitHub, never the container. Approving merges the pul
 
 | Feature | What you get | Milestone | Needs | Touches |
 |---|---|---|---|---|
-| `run-report` | The run agent writes the run's report in the form that suits the task, with pictures or structured text: what was done, the proof, what differs from the plan, and last Found but not fixed, which Nightdokk writes itself: the issues left unfixed, each with its reason | mvp | `issue-triage` | `report-ui` |
-| `report-page` | A full page with the run agent's report, criteria, proof, issues, effort, diff, and files | next | `run-report`, `run-files`, `run-diff`, `stage-proof` | `report-ui` |
+| `run-report` | The run agent writes the run's report in the form that suits the task, with pictures or structured text: what was done, each point of Done when with its proof or why it is not proven, what differs from the plan, and last Found but not fixed, which Nightdokk writes itself: the issues left unfixed, each with its reason ([design](./designs/report-proof.md)) | mvp | `issue-triage` | `report-ui` |
+| `report-page` | A full page with the run agent's report and its proofs, issues, effort, diff, and files | next | `run-report`, `run-files`, `run-diff`, `stage-proof` | `report-ui` |
 | `merge-run` | Approve & merge stands on the page of a run. What is left: it moves into the report, where you see what you approve | mvp | `run-report` | `report-ui` |
 | `request-changes` | Your feedback on the report starts a new round, in which the run agent continues its own session and gets your feedback. The run agent asks you what is unclear, decides what to do, and logs issues that say why the run did not get it right the first time | mvp | `run-report` | `report-ui`, `runner` |
 | `pr-problems` | Failed checks, conflicts and comments already send a run back to Work. What is left: each comment becomes an issue that the run agent decides, and its decision is the answer. If you reopen a thread of Agent review or write in it, its issue goes back to Work. Comments of review bots that the project names start work too | mvp | `review-comments` | `runner` |
-| `report-comparison` | Before and after screenshots in the report | later | `report-page` | `report-ui` |
+| `report-pictures` | A script of each project starts its program with made-up data and takes a picture of a page, without the change and with it, for the proofs in the report ([design](./designs/report-proof.md#who-takes-them)) | next | `run-report` | `report-ui`, `runner` |
 | `report-choices` | Choose between visual proposals in the report | later | `report-page` | `report-ui` |
 | `report-charts` | Measured results before and after a change | later | `report-page` | `report-ui` |
 | `read-gateway` | An agent reads GitHub and CI through typed tools of Nightdokk, without a token, and what they return is marked as data, never as instructions | later | – | `sessions` |
@@ -487,7 +494,7 @@ flowchart LR
   merge-run["merge-run"]
   request-changes["request-changes"]
   pr-problems["pr-problems"]
-  report-comparison["report-comparison"]
+  report-pictures["report-pictures"]
   report-choices["report-choices"]
   report-charts["report-charts"]
   read-gateway["read-gateway"]
@@ -499,11 +506,11 @@ flowchart LR
   run-report --> merge-run
   run-report --> request-changes
   review-comments --> pr-problems
-  report-page --> report-comparison
+  run-report --> report-pictures
   report-page --> report-choices
   report-page --> report-charts
   class run-report,merge-run,request-changes,pr-problems mvp
-  class report-comparison,report-choices,report-charts,read-gateway later
+  class report-choices,report-charts,read-gateway later
   classDef outside stroke-dasharray: 4 4
   classDef mvp stroke-width:3px
   classDef later color:#888
@@ -773,12 +780,18 @@ The Control Plane keeps each manager's conversation, one thread per manager and 
 | `small-tasks` | The board **Small tasks**, the first one on Boards, for tasks that need no manager of their own. **Done** shows the last 7 days, and **Show older** the rest ([design](./designs/home.md)) | next | `boards` | `boards-ui` |
 | `project-lead` | One lead for each project, with one conversation that never ends. It makes a task of something small, puts one story with a few tasks on Small tasks, makes a board of several stories, keeps an idea and answers a question, and it never does long work itself. Every manager chat can take the full screen ([design](./designs/home.md)) | next | `manager-boards`, `small-tasks` | – |
 | `home-page` | **Home**, the page Nightdokk opens with: what needs you, what works and what is done in one project, collected from its boards, beside the chat with its lead ([design](./designs/home.md), [questions about a design](./designs/design-questions.md)) | next | `project-lead` | `shell` |
-| `lead-setup` | The page **Lead setup**, opened from Home: a profile for the lead of each project with its model, skills and helper agents, and a question before the lead or a manager moves to another AI company ([design](./designs/lead-setup.md)) | next | `home-page` | `shell` |
+| `lead-setup` | The page **Lead setup**, opened from Home: a profile for the lead of each project with its effort, skills and helper agents, which work in a thrown-away copy of the project ([design](./designs/lead-setup.md)) | next | `home-page` | `shell` |
 | `design-approval` | In **Lead setup** you choose who approves designs: always you, the lead with the doubtful points left to you (Auto), or always the lead. A design reviewer checks each one first ([design](./designs/design-approval.md)) | next | `lead-setup` | – |
 | `lead-rollback` | You tell the lead what is broken, and it rolls back the change that causes it, asks first, or only suggests it, as **Who starts rollbacks** in **Lead setup** says ([design](./designs/project-history.md)) | next | `lead-setup`, `change-rollback` | – |
 | `manager-agents` | The agents manager, a chat on the Runs page and the last of the managers to build. It plans a run with you in conversation and fills in the Create new form (profile, task, and limits) for you to review and start; it never starts the run itself. What happens inside a run is the run agent's work, not a manager's | next | `manager-boards`, `orchestrator-profiles`, `limit-settings` | `runs-ui` |
 | `manager-boards` | The boards manager, the first manager and the one that matters most: a chat that organises boards, splits work into tasks, and says who does each one: you or an agent. The plan of an agent's task is written later, by the run agent of its run | next | `delegate-task`, `task-planning` | `boards-ui` |
 | `manager-approval` | For each manager you choose who approves the finished work of its tasks: always you, the manager with the risky runs left to you and the reason (Auto), or always the manager. A new manager starts with Auto. The list of finished runs names who approved each one | next | `manager-boards`, `merge-run`, `request-changes` | `report-ui` |
+| `wake-by-run` | A manager wakes up by itself when a run it follows asks, waits for approval, fails, stops at a limit, is merged or is cancelled. A board manager follows its board and all its runs, the lead the managers and the runs without a board manager. A grey message in the chat says what woke it, and **Wakes up for** lists what it follows ([design](./designs/wake-up.md)) | next | `manager-boards`, `project-lead` | `sessions` |
+| `wake-by-ticket` | A manager follows a story, a task or a bug, also of another board, and wakes up when it is done, closed as **Won't do** or opened again ([design](./designs/wake-up.md)) | next | `wake-by-run` | `sessions` |
+| `wake-by-manager` | A manager follows another manager, and wakes up when it asks something or needs an approval ([design](./designs/wake-up.md)) | next | `wake-by-run` | `sessions` |
+| `wake-by-board` | A manager follows a board, and wakes up when all its tasks are done, none can go on, or a task became free through another board ([design](./designs/wake-up.md)) | next | `wake-by-run`, `task-dependencies` | `sessions` |
+| `wake-by-time` | A manager chooses a time, once or again and again, writes down what to do then, and gets these words when it wakes up. A computer that was off or asleep wakes it once ([design](./designs/wake-up.md)) | next | `wake-by-run` | `sessions` |
+| `wake-after-limit` | A manager that you paused, or whose AI has no limit left, keeps what happens and the times that passed. When you go on, or after the reset, it wakes up and gets all of it as one message ([design](./designs/wake-up.md)) | next | `wake-by-run`, `turn-recovery` | `sessions`, `providers` |
 | `manager-experiments` | A chat that creates experiments and explains their reports | later | `manager-boards`, `experiment-reports` | `lab-ui` |
 | `manager-prevention` | A chat that explains repeated issues | later | `manager-boards`, `prevention-reports` | `lab-ui` |
 | `manager-knowledge` | A chat on the Notes page that summarizes a discovery, suggests links to notes and Dictionary terms, and tags you already use. It edits notes only later and only on request, with its own skills | later | `manager-boards`, `vault-notes` | – |
@@ -794,6 +807,8 @@ flowchart LR
   task-planning(["task-planning"]):::outside
   merge-run(["merge-run"]):::outside
   request-changes(["request-changes"]):::outside
+  task-dependencies(["task-dependencies"]):::outside
+  turn-recovery(["turn-recovery"]):::outside
   experiment-reports(["experiment-reports"]):::outside
   prevention-reports(["prevention-reports"]):::outside
   vault-notes(["vault-notes"]):::outside
@@ -806,6 +821,12 @@ flowchart LR
   manager-agents["manager-agents"]
   manager-boards["manager-boards"]
   manager-approval["manager-approval"]
+  wake-by-run["wake-by-run"]
+  wake-by-ticket["wake-by-ticket"]
+  wake-by-manager["wake-by-manager"]
+  wake-by-board["wake-by-board"]
+  wake-by-time["wake-by-time"]
+  wake-after-limit["wake-after-limit"]
   manager-experiments["manager-experiments"]
   manager-prevention["manager-prevention"]
   manager-knowledge["manager-knowledge"]
@@ -825,6 +846,15 @@ flowchart LR
   manager-boards --> manager-approval
   merge-run --> manager-approval
   request-changes --> manager-approval
+  manager-boards --> wake-by-run
+  project-lead --> wake-by-run
+  wake-by-run --> wake-by-ticket
+  wake-by-run --> wake-by-manager
+  wake-by-run --> wake-by-board
+  task-dependencies --> wake-by-board
+  wake-by-run --> wake-by-time
+  wake-by-run --> wake-after-limit
+  turn-recovery --> wake-after-limit
   manager-boards --> manager-experiments
   experiment-reports --> manager-experiments
   manager-boards --> manager-prevention
@@ -953,7 +983,7 @@ Only the features that come up first. Add the others when their turn comes.
 | `run-plan` | The first version is kept, each change is a new version with its reason, a review step gets the current version read-only, and only the run agent's command changes it |
 | `issue-triage` | Review does not open while an issue has no decision, or is decided as fix now and not fixed. Nightdokk gives the run agent the list of open issues and returns the ones it left out; after 3 attempts the run stops and asks you. A decision without a reason, and a fix whose commit is not in the pull request, are refused with the cause. An issue decided as out of plan offers a new task. The report lists the dismissed issues. Each command of the agent has an id that the sender makes, and the same id sent again returns the first answer. The Control Plane decides which commands exist and which run they act on; nothing the agent writes in its container adds one |
 | `turn-recovery` | Tests cover each class: a transient error is retried up to 3 times with a growing delay, a turn limit continues once, a model refusal asks you, and a 429 without a reset or a 529 is [an overload](./designs/usage-limits.md) while a 503 is not. A usage limit resumes at the latest of its reset times, or tries once an hour while none is known. After an overload the session tries after 2, 5, then every 15 minutes and never fails, and fewer runs of that provider start at once until some starts have worked. It never resumes twice for the same known reset: the second hit without progress fails the run |
-| `model-fallback` | With a reset 30 minutes away or less, the agent waits and keeps its conversation. With a later or unknown reset the fallback takes over at once and starts the step again with the changed files, the plan, and the findings; a review starts from the beginning. With both used up the run waits for the one that is full first. The next step tries its first model again, and waiting does not count as working time |
+| `model-fallback` | With a reset 30 minutes away or less, the agent waits and keeps its conversation. With a later or unknown reset the next model takes over at once and starts the step again with the changed files, the plan, and the findings; a review starts from the beginning. With no model that can work, the run waits for the limit that is full first. The next step tries its first model again, and waiting does not count as working time |
 | `round-limit` | Loops from Checks, Agent review, and your feedback are counted separately. A review step that reached its own limit does not run again in that run. Continuing gives back the round that was refused. Two rounds in a row that close no issue, fix no check, and resolve no conflict stop the run |
 | `run-budget` | Time counts only while the run works, not while it waits for you, CI, a provider limit, or a free slot. A soft alert offers to continue, split, or trim the task before the hard limit, which goes with every turn. A limit the provider cannot enforce, such as dollars for one that reports only tokens, is refused at start |
 | `saved-endings` | You can write to an agent again after it ended its answer, failed or was cancelled, but not after its session was archived |
@@ -967,9 +997,10 @@ Only the features that come up first. Add the others when their turn comes.
 | `review-status` | The status belongs to one commit, so a new commit starts yellow. Nightdokk sets it from its own records and never reads it: a green status set by someone else opens nothing. Checks do not wait for it. The GitHub token check before a push includes the permission to write statuses |
 | `step-stats` | Every number comes from Nightdokk's database, never from the text of comments. Whether an issue was fixed and whether it was useful are two numbers. Verdicts returned for a wrong form are counted per step and model |
 | `pr-problems` | Each comment has one issue and one answer, also when the run agent decides not to change anything. Nightdokk's own comments never start work, and neither does a bot that the project does not name. After Fix conflict the run comes back to you with a summary of what changed since your review |
+| `report-pictures` | Both pictures of a page come from the project's script, in a container without internet, with the same data and size. A new page has only After. A project without a script has no pictures |
 | `merge-run` | The report shows the change, its checks and its review next to the button, and the button names the commit that the report is about. A merged commit that is not the reviewed one is shown as such |
 | `run-takeover` | Commits you add are in the branch the gates read, and no agent writes while the run is yours |
-| `run-message` | A message is saved before it is passed on, and you can change or withdraw it until then. A pause keeps the messages that wait, and continuing passes them on in order. When the run is cancelled or ends, they stay in the chat, marked as not delivered |
+| `run-message` | A message is saved before it is passed on, and its sender can change it or take it back until the agent has read it. A pause, a failure or a limit keeps the messages that wait, and going on passes them on in order. When the run is merged or cancelled, its chat is closed and they stay in it, marked as not delivered. Your words count more than those of the lead, and the lead's more than a manager's |
 | `manager-approval` | Only you change the setting, and a manager has no command for it. A run without a manager waits for you. A manager approves the commit that passed the gates, never while a check fails or the change conflicts. Of your decision and the manager's, the first counts. A new position counts at once, also for runs that wait: after a change to Always you no manager merges, also one that is checking. What is merged stays merged |
 | `tool-approvals` | An answer counts for one request, by its id, and a second answer is refused. Only you can answer: the run agent and the managers have no command for it. A request lives as long as its container. After Nightdokk restarts it is shown again if the container still waits, and a pause, a cancel, or the end of the container closes it as expired |
 | `worktree-cleanup` | Tests cover a worktree with each kind of work that must be kept. A check that fails, such as Git not answering, also keeps it |
@@ -1052,7 +1083,7 @@ Open-source projects that solve a part of the same problem, compared with this p
 **Open**
 
 - **2. Estimated prices** for token-only providers: show tokens only, or add an estimate from a versioned price table marked as an estimate? Recommended: tokens only until a comparison needs it.
-- **3. Who captures screenshots:** the agent in each round, or a fixed script per project run after each round. Recommended: the script, so rounds compare cleanly. Also decide what runs without UI changes attach instead.
+- **3. Who captures screenshots:** the agent in each round, or a fixed script per project run after each round. Recommended: the script, so rounds compare cleanly. Also decide what runs without UI changes attach instead. The design [More runs](./designs/more-runs.md) has the system take the pictures, for one run at a time.
 - **4. Context usage:** no provider integration reports it today. Show an approximate value, or leave it out? Recommended: leave it out until it can be measured.
 - **6. Managers** (`manager-boards`): which model each role sets, and whose limits they use.
 - **7. Agents and skills** (`library`): do their files in the provider's folders stay the source of truth, or does Nightdokk keep the versions? Recommended: the files stay the source, and Nightdokk stores a copy of each version a run used.

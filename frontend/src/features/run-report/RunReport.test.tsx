@@ -59,9 +59,8 @@ describe('RunReport', () => {
         <RunReport run={run} />
       </PrototypeStoreProvider>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Swipe' }));
-    const slider = screen.getByLabelText('Screenshot comparison slider');
-    const names = within(screen.getByRole('group', { name: 'Show one version' }));
+    const slider = screen.getByLabelText('The error dialog names the row, computer, before and after');
+    const names = within(within(screen.getByRole('group', { name: 'Computer' })).getByRole('group', { name: 'Show one version' }));
     const before = names.getByRole('button', { name: 'Before' });
     const after = names.getByRole('button', { name: 'After' });
 

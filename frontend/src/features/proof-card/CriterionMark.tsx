@@ -2,7 +2,7 @@ import { StateMark } from '@/ui';
 
 export type CriterionState = 'done' | 'review_ready' | 'not_started';
 
-const LABELS: Record<CriterionState, string> = { done: 'Done:', review_ready: 'Ready for your review:', not_started: 'Not done:' };
+const LABELS: Record<CriterionState, string> = { done: 'Done:', review_ready: 'Waits for the manager:', not_started: 'Not done:' };
 
 export function CriterionMark({ state }: { state: CriterionState }) {
   return (

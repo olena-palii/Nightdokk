@@ -39,11 +39,12 @@ export interface AiLimitsBarProps {
   node?: NodeHealth;
   missing?: string;
   onTryAgain?: (provider: ProviderId) => Promise<void>;
+  accountsHref?: string;
 }
 
 const WINDOW_NAMES = { '5h': 'Session · 5h', '7d': 'Weekly · 7d' } as const;
 
-export function AiLimitsBar({ limits, node = 'online', missing = 'unavailable', onTryAgain }: AiLimitsBarProps) {
+export function AiLimitsBar({ limits, node = 'online', missing = 'unavailable', onTryAgain, accountsHref }: AiLimitsBarProps) {
   const compact = useMediaQuery('(max-width: 975px)');
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -73,18 +74,26 @@ export function AiLimitsBar({ limits, node = 'online', missing = 'unavailable', 
         </>
       )}
       <Popover open={open} anchor={trigger} onClose={() => setOpen(false)} align="end" className="p-3">
-        <LimitsDetail limits={limits} missing={missing} onTryAgain={onTryAgain} />
+        <LimitsDetail
+          limits={limits}
+          missing={missing}
+          onTryAgain={onTryAgain}
+          accountsHref={accountsHref}
+          onLeave={() => setOpen(false)}
+        />
       </Popover>
     </div>
   );
 }
 
 function ShortLimits({ limits }: { limits: readonly ProviderLimit[] }) {
-  return limits.map(({ provider, windows, reachedResetsIn, signIn }) => (
+  return limits.map(({ provider, windows, reachedResetsIn, signIn, off }) => (
     <span key={provider} className="quota quota-short" title={provider}>
       <ProviderLabel provider={provider} />
       <span className="grid">
-        {signIn !== undefined ? (
+        {off ? (
+          'off'
+        ) : signIn !== undefined ? (
           <>
             <span>signed</span>
             <span>out</span>
@@ -103,14 +112,29 @@ function ShortLimits({ limits }: { limits: readonly ProviderLimit[] }) {
 
 const reached = (resetsIn: string) => `limit reached · resets in ${resetsIn}`;
 
-function LimitsDetail({ limits, missing, onTryAgain }: Pick<AiLimitsBarProps, 'limits' | 'onTryAgain'> & { missing: string }) {
+function LimitsDetail({
+  limits,
+  missing,
+  onTryAgain,
+  accountsHref,
+  onLeave,
+}: Pick<AiLimitsBarProps, 'limits' | 'onTryAgain' | 'accountsHref'> & { missing: string; onLeave: () => void }) {
   return (
     <div className="flex w-72 max-w-full flex-col gap-3" role="group" aria-label="Provider limits in detail">
       {limits.map((limit) => (
         <section key={limit.provider} aria-label={`${limit.provider} limits in detail`} className="flex flex-col gap-1.5">
           <ProviderLabel provider={limit.provider} />
-          {limit.signIn !== undefined ? (
-            <SignedOutNotice key={limit.signIn} provider={limit.provider} isTrying={limit.signIn === 'trying'} onTryAgain={onTryAgain} />
+          {limit.off ? (
+            <p className="text-style-caption text-text-muted">Off</p>
+          ) : limit.signIn !== undefined ? (
+            <SignedOutNotice
+              key={limit.signIn}
+              provider={limit.provider}
+              isTrying={limit.signIn === 'trying'}
+              onTryAgain={onTryAgain}
+              accountsHref={accountsHref}
+              onLeave={onLeave}
+            />
           ) : limit.reachedResetsIn !== undefined ? (
             <p className="text-style-caption text-text-secondary first-letter:uppercase">{reached(limit.reachedResetsIn)}</p>
           ) : limit.windows === null ? (
@@ -141,7 +165,7 @@ function LimitsDetail({ limits, missing, onTryAgain }: Pick<AiLimitsBarProps, 'l
   );
 }
 
-function LimitsRow({ limits, node, missing }: Required<Omit<AiLimitsBarProps, 'onTryAgain'>>) {
+function LimitsRow({ limits, node, missing }: Required<Omit<AiLimitsBarProps, 'onTryAgain' | 'accountsHref'>>) {
   const nodeStatus = NODE_LOOKS[node].word;
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-style-caption tabular-nums">
@@ -149,7 +173,9 @@ function LimitsRow({ limits, node, missing }: Required<Omit<AiLimitsBarProps, 'o
         <div key={limit.provider} className="quota" title={limit.provider} role="group" aria-label={`${limit.provider} limits`}>
           <ProviderLabel provider={limit.provider} />
           <div className="grid">
-            {limit.signIn !== undefined ? (
+            {limit.off ? (
+              <span className="text-text-muted">off</span>
+            ) : limit.signIn !== undefined ? (
               <span>signed out</span>
             ) : limit.reachedResetsIn !== undefined ? (
               <span title={`Resets in ${limit.reachedResetsIn}`}>limit reached</span>

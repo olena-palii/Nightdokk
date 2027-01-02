@@ -1,17 +1,17 @@
 import type { ReactNode } from 'react';
 import { effortLabel, type EffortLevel } from '@/domain/effort';
 import { withMember } from '@/domain/lists';
-import { runModels } from '@/domain/types';
+import { nearestEffort, type ModelBlock } from '@/domain/models';
+import { runModels, type RunModelId } from '@/domain/types';
 import { ProviderLabel } from '@/features/ai-limits/ProviderLabel';
 import { DefinitionLink } from '@/features/definition-link/DefinitionLink';
 import { SkillLinks } from '@/features/definition-link/SkillLinks';
-import { agents, skills } from '@/features/definition-link/definitions';
-import { useModelOptions } from '@/features/model-options/useModelOptions';
+import { agents, skills } from '@/features/definition-texts/definitions';
+import { useModelChoices, useModelOptions } from '@/features/model-options/useModelOptions';
 import { EffortSelect, withModel } from '@/features/stage-config/stepEffort';
 import type { StageStepConfig } from '@/features/stage-config/stageData';
 import { LimitsEditor } from '@/features/stage-config/LimitsEditor';
 import { ChipsField } from '@/features/step-conditions/ChipsField';
-import { FallbackFields } from '@/features/fallback/FallbackFields';
 import { Select, type SelectOption, Panel } from '@/ui';
 
 export const AGENT_OPTIONS: readonly SelectOption<string>[] = Object.keys(agents)
@@ -21,16 +21,21 @@ const SKILL_NAMES = Object.keys(skills).sort();
 
 type StepSettings = Pick<StageStepConfig, 'model' | 'agent' | 'limits' | 'skills'> & { effort?: EffortLevel };
 
-export function StepIdentity({ step }: { step: StepSettings }) {
-  const model = runModels[step.model];
+interface ModelPlace {
+  block?: ModelBlock;
+  projectId?: string | undefined;
+}
+
+export function StepIdentity({ step, block, projectId }: { step: StepSettings } & ModelPlace) {
+  const { resolve, label } = useModelChoices(block, projectId);
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1.5 text-style-caption">
-      <ProviderLabel provider={model.provider} />
-      <span>{model.name}</span>
+      <ProviderLabel provider={runModels[resolve(step.model)].provider} />
+      <span>{step.model === 'default' ? label('default') : runModels[step.model].name}</span>
       <span aria-hidden>·</span>
       {step.effort ? (
         <>
-          <span>{effortLabel(step.effort)}</span>
+          <span>{effortLabel(nearestEffort(step.effort, runModels[resolve(step.model)].efforts))}</span>
           <span aria-hidden>·</span>
         </>
       ) : null}
@@ -66,20 +71,33 @@ function AgentField({ label, agent, onChange }: { label: string; agent: string; 
   );
 }
 
-function ModelFields({ name, step, onChange }: { name: string; step: StageStepConfig; onChange: (next: StageStepConfig) => void }) {
-  const modelOptions = useModelOptions();
+function ModelFields({
+  name,
+  step,
+  fixedModel,
+  block,
+  projectId,
+  onChange,
+}: { name: string; step: StageStepConfig; fixedModel?: boolean; onChange: (next: StageStepConfig) => void } & ModelPlace) {
+  const { resolve, choices } = useModelChoices(block, projectId);
   return (
     <>
-      <label className="inline-flex items-center gap-1.5 text-style-caption">
-        <span className="text-text-muted">Model</span>
-        <Select
-          aria-label={`${name} model`}
-          value={step.model}
-          options={modelOptions}
-          onChange={(model) => onChange(withModel(step, model))}
-        />
-      </label>
-      <EffortSelect label={`${name} effort`} step={step} onChange={(effort) => onChange({ ...step, effort })} />
+      {fixedModel ? null : (
+        <label className="inline-flex items-center gap-1.5 text-style-caption">
+          <span className="text-text-muted">Model</span>
+          <Select
+            aria-label={`${name} model`}
+            value={step.model}
+            options={choices}
+            onChange={(model) => onChange(withModel(step, model, resolve(model)))}
+          />
+        </label>
+      )}
+      <EffortSelect
+        label={`${name} effort`}
+        step={{ model: resolve(step.model), effort: step.effort }}
+        onChange={(effort) => onChange({ ...step, effort })}
+      />
     </>
   );
 }
@@ -88,18 +106,18 @@ export function AgentEditor({
   name,
   step,
   action,
-  withFallback = false,
+  fixedModel = false,
+  block,
+  projectId,
   onChange,
 }: {
   name: string;
   step: StageStepConfig;
   action?: ReactNode;
-  withFallback?: boolean;
+  fixedModel?: boolean;
   onChange: (next: StageStepConfig) => void;
-}) {
+} & ModelPlace) {
   const toggleSkill = (skillName: string) => onChange(withSkillToggled(step, skillName));
-  const model = <ModelFields name={name} step={step} onChange={onChange} />;
-  const agent = <AgentField label={`${name} agent`} agent={step.agent} onChange={(next) => onChange({ ...step, agent: next })} />;
 
   return (
     <div className="space-y-3">
@@ -107,24 +125,16 @@ export function AgentEditor({
         <h2 className="text-style-heading">Agent and skills</h2>
         {action}
       </div>
-      {withFallback ? (
-        <>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">{model}</div>
-          <FallbackFields name={name} step={step} onChange={onChange} />
-          <div>{agent}</div>
-        </>
-      ) : (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {model}
-          {agent}
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <ModelFields name={name} step={step} fixedModel={fixedModel} block={block} projectId={projectId} onChange={onChange} />
+        <AgentField label={`${name} agent`} agent={step.agent} onChange={(next) => onChange({ ...step, agent: next })} />
+      </div>
       <ChipsField title="Skills" label={`${name} skills`} options={SKILL_NAMES} chosen={step.skills} onToggle={toggleSkill} />
     </div>
   );
 }
 
-export function StepEditorRow<T extends StepSettings>({
+export function StepEditorRow<T extends StepSettings & { model: RunModelId }>({
   step,
   index,
   name,
@@ -161,7 +171,7 @@ export function StepEditorRow<T extends StepSettings>({
             aria-label={`Model for ${name}`}
             value={step.model}
             options={models}
-            onChange={(model) => onChange(withModel(step, model))}
+            onChange={(model) => onChange(withModel(step, model, model))}
           />
         </label>
         <EffortSelect label={`Effort for ${name}`} step={step} onChange={(effort) => onChange({ ...step, effort })} />

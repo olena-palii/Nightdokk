@@ -130,13 +130,25 @@ const library = (stages: unknown) => ({
   deprecated: [],
 });
 
+const migrated = INITIAL_STAGE_DEFINITIONS.map((stage) =>
+  stage.id === 'work'
+    ? {
+        ...stage,
+        versions: stage.versions.map((version) => ({
+          ...version,
+          steps: version.steps.map((step) => ({ ...step, model: 'claude-sonnet' })),
+        })),
+      }
+    : stage,
+);
+
 it('turns a saved coordinator and its three run agents into the run agent of today', () => {
-  expect(migrateLibrary(library(oldProfile()))).toEqual(library(INITIAL_STAGE_DEFINITIONS));
+  expect(migrateLibrary(library(oldProfile()))).toEqual(library(migrated));
 });
 
 it('takes the instructions of the first published prototype for the default ones', () => {
   const first: unknown = JSON.parse(JSON.stringify(oldProfile()).replaceAll('which agents work', 'which helpers work'));
-  expect(migrateLibrary(library(first))).toEqual(library(INITIAL_STAGE_DEFINITIONS));
+  expect(migrateLibrary(library(first))).toEqual(library(migrated));
 });
 
 it('leaves out the skill of a run agent that was turned off', () => {

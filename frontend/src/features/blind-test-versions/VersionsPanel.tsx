@@ -5,12 +5,13 @@ import { newId } from '@/domain/newId';
 import { runModelIds, runModels, type ProviderId } from '@/domain/types';
 import type { AgentVariant, BlindVariantConfig } from '@/features/blind-test-data/blindTestTypes';
 import { ProfileSummary } from '@/features/blind-test-profiles/ProfilePicker';
-import type { agents, skills } from '@/features/definition-link/definitions';
+import type { agents, skills } from '@/features/definition-texts/definitions';
 import type { StageModelId } from '@/features/stage-config/stageData';
 import { withModel } from '@/features/stage-config/stepEffort';
 import { StepEditorRow } from '@/features/stage-steps/StageStepList';
 
 import { Button, Select, Popover, type SelectOption, Panel } from '@/ui';
+import { useIsOff } from '@/store/accounts';
 import { useProfilesStore } from '@/store/profiles';
 
 const PROVIDER_OPTIONS: readonly SelectOption<ProviderId>[] = [
@@ -54,6 +55,7 @@ function VariantEditorCard({
   onRemove: () => void;
 }) {
   const provider = runModels[variant.model].provider;
+  const isOff = useIsOff();
   const name = `Version ${String(index + 1)}`;
   return (
     <StepEditorRow
@@ -73,12 +75,12 @@ function VariantEditorCard({
           <span>Provider</span>
           <Select
             aria-label={`${name} provider`}
-            options={PROVIDER_OPTIONS}
+            options={PROVIDER_OPTIONS.map((option) => (isOff(option.value) ? { ...option, tag: 'Off' } : option))}
             value={provider}
             onChange={(next) => {
               const model = runModelIds.find((id) => runModels[id].provider === next);
               if (!model) throw new Error(`No models for ${next}`);
-              onChange(withModel(variant, model));
+              onChange(withModel(variant, model, model));
             }}
           />
         </label>

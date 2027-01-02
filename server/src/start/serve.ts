@@ -11,13 +11,17 @@ import type { ProviderPort } from '../core/providers.ts';
 import { SqliteProjectRepository } from '../database/catalog.ts';
 import { NewerDatabaseError, UnknownDatabaseError } from '../database/migrations.ts';
 import { openDatabase } from '../database/openDatabase.ts';
+import { commitAtStart } from '../executor/commitAtStart.ts';
 import { keepExecutor } from '../executor/keptExecutor.ts';
 import { NodeExecutors } from '../executor/nodeExecutors.ts';
+import { SleepGuard } from '../executor/sleepGuard.ts';
 import { startExecutor } from '../executor/startExecutor.ts';
 import { AntigravityProvider } from '../providers/antigravity.ts';
 import { ClaudeProvider } from '../providers/claude.ts';
 import { CodexProvider } from '../providers/codex.ts';
+import { homeAddress } from '../features/network-site/homeAddress.ts';
 import { ConsoleLog } from './consoleLog.ts';
+import type { Network } from './remote.ts';
 import { type ServerParts, startServer } from './server.ts';
 import {
   databaseFiles,
@@ -103,13 +107,14 @@ function executorOf(code: string, data: string, { open, clock, log }: Kept): Ser
     const start = (signal: AbortSignal) => startExecutor({ ...program, node: id }, signal);
     return {
       executors,
+      codeIn: (folder) => executors.of(id).codeIn(folder),
       ready: executors.connected,
       keep: (stopped) => keepExecutor({ id, start, folders, executors, clock, log }, stopped),
     };
   };
 }
 
-function partsFrom(env: Environment, code: string, log: ConsoleLog): Omit<ServerParts, 'starts'> {
+function partsFrom(env: Environment, code: string, log: ConsoleLog): Omit<ServerParts, 'starts' | 'network'> {
   const home = projectFolder(env, code);
   const { database, backups } = databaseFiles(env);
   const image = required(env, 'NIGHTDOKK_SESSION_IMAGE');
@@ -120,11 +125,14 @@ function partsFrom(env: Environment, code: string, log: ConsoleLog): Omit<Server
   const clock = new SystemClock();
   const open = openDatabase(database);
   const data = path.dirname(database);
+  const guard = new SleepGuard(process.platform, log);
   return {
     open,
     backups,
     data,
     home,
+    code,
+    commit: commitAtStart(code, log),
     flags,
     image,
     startId: env['NIGHTDOKK_START'] ?? '',
@@ -132,6 +140,7 @@ function partsFrom(env: Environment, code: string, log: ConsoleLog): Omit<Server
     environment: env,
     clock,
     connection: new TlsConnection(),
+    holdAwake: (isAwake) => guard.hold(isAwake),
     providers: agents(),
     keepExecutor: executorOf(code, data, { open, clock, log }),
     log,
@@ -168,7 +177,7 @@ const isRefusal = (error: unknown): error is Error =>
     'code' in error &&
     (REFUSED_ADDRESSES.includes(error.code) || String(error.code).startsWith('ERR_PARSE_ARGS')));
 
-export async function serve(args: readonly string[], env: Environment, code: string): Promise<void> {
+export async function serve(args: readonly string[], env: Environment, code: string, network: Network = { homeAddress }): Promise<void> {
   const log = new ConsoleLog();
   const starts = new ServerStartGate();
   try {
@@ -176,7 +185,7 @@ export async function serve(args: readonly string[], env: Environment, code: str
     const stop = new StopRequest(starts, stopSeconds * 1000);
     const parts = partsFrom(env, code, log);
     const { stoppedBy } = listenForSignals(stop, log);
-    const server = await startServer({ ...parts, starts }, stop, address);
+    const server = await startServer({ ...parts, starts, network }, stop, address);
     await stop.asked;
     await server.end();
     if (stop.isRestart) process.exit(RESTART_EXIT_CODE);

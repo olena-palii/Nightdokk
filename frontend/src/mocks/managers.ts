@@ -58,7 +58,7 @@ const STATEMENT_IMPORT: Manager = {
 const RUN_RELIABILITY: Manager = {
   id: "run-reliability", name: "Run reliability", emoji: "🛟", projectId: "nightdokk", boardId: "brd-1",
   goal: "A run survives a crash, a slow provider or a full disk without losing work.",
-  profile: "Feature lead", overrides: {}, approver: "auto",
+  profile: "Feature lead", overrides: {}, approver: "you",
   criteria: [
     { text: "A provider that does not answer does not stop a run", done: true },
     { text: "Every event is in the log before the API replies", done: true },
@@ -152,11 +152,7 @@ const PERMANENT_MANAGERS: readonly Manager[] = [
       { text: "No link in the docs is broken", proofId: "proof-1" },
     ],
     outOfScope: ["Explaining how a feature works inside", "Comments in the code"],
-    proofs: [{
-      id: "proof-1", title: "Links in the docs", refs: "run-096", state: "proven",
-      claim: "All 412 links in the docs of three projects open.",
-      evidence: { kind: "command", output: "$ npm run check:links\n\n nightdokk     268 links, 0 broken\n grand-capital 97 links, 0 broken\n orbit-audio   47 links, 0 broken" },
-    }],
+    proofs: [{ id: "proof-1", title: "Links in the docs", refs: "run-096", point: "No link in the docs is broken" }],
     questions: [{
       question: "Should the docs of archived projects stay up to date too?", reason: "No work waits for it yet.",
       options: ["No, only active projects", "Yes, once a month"],

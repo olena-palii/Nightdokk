@@ -3,6 +3,8 @@ import { StoppingError } from '../core/errors.ts';
 import { inNewContext } from '../core/lock.ts';
 import type { Log } from '../core/log.ts';
 
+const LAST_WORK_MS = 10_000;
+
 export interface BackgroundJob {
   run(stopped: AbortSignal): Promise<void>;
 }
@@ -33,6 +35,17 @@ export async function endsWithin(work: Promise<unknown>, milliseconds: number): 
   } finally {
     clearTimeout(timer);
   }
+}
+
+export async function endsSoonAfter(stopped: AbortSignal, work: Promise<unknown>): Promise<void> {
+  const ended = new AbortController();
+  const asked = new Promise<void>((resolve) => stopped.addEventListener('abort', () => resolve(), { once: true, signal: ended.signal }));
+  try {
+    if (!stopped.aborted) await Promise.race([work, asked]);
+  } finally {
+    ended.abort();
+  }
+  if (stopped.aborted) await endsWithin(work, LAST_WORK_MS);
 }
 
 export async function repeat(milliseconds: number, stopped: AbortSignal, look: () => Promise<unknown>): Promise<void> {

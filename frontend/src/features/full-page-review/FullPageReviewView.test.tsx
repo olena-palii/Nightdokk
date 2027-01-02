@@ -81,20 +81,18 @@ describe('FullPageReviewView', () => {
     expect(screen.getByRole('img', { name: /^Stages\./ })).toHaveAccessibleName(expect.stringContaining(stage));
   });
 
-  it('pins the review decision under the final report with criteria and comparisons', () => {
+  it('pins the review decision under the final report with its proofs', () => {
     const onBack = vi.fn();
     render(<ReportHarness onBack={onBack} />);
 
     expect(screen.getByRole('heading', { name: 'Add CSV import validation for multi-currency statements' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Report' }));
-    expect(screen.getByText('Reject mixed-currency rows before DB write')).toBeInTheDocument();
+    expect(screen.getByText('A row with two currencies is rejected with its row number')).toBeInTheDocument();
 
     expect(screen.queryByRole('tab', { name: /Screens/ })).toBeNull();
-    expect(screen.getByRole('img', { name: /Validation Error Dialog \(Before/i })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Swipe' }));
-    const slider = screen.getByLabelText('Screenshot comparison slider');
-    fireEvent.change(slider, { target: { value: '75' } });
-    expect(slider).toHaveValue('75');
+    const label = 'The error dialog names the row, computer, before and after';
+    fireEvent.change(screen.getByLabelText(label), { target: { value: '75' } });
+    expect(screen.getByLabelText(label)).toHaveValue('75');
 
     openDecision();
     const decision = screen.getByRole('complementary', { name: 'Review decision' });
@@ -104,7 +102,7 @@ describe('FullPageReviewView', () => {
     expect(screen.getByRole('tab', { name: 'Report', selected: true })).toBeVisible();
     expect(screen.getByText('merged')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Approve & merge' })).toBeNull();
-    expect(screen.getByLabelText('Screenshot comparison slider')).toHaveValue('75');
+    expect(screen.getByLabelText(label)).toHaveValue('75');
 
     fireEvent.click(screen.getByRole('button', { name: '← Back to agents' }));
     expect(onBack).toHaveBeenCalledTimes(1);

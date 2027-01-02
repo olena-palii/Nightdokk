@@ -32,6 +32,10 @@ export const PAIRS: Case[] = SITUATION_NAMES.flatMap((situation) =>
   ),
 );
 
+export const PAIRS_IN_A_QUICK_ROUND: Case[] = PAIRS.filter(
+  ({ situation, actions }) => ['new', 'running', 'waiting', 'done'].includes(situation) && actions.includes('background work'),
+).map((pair) => ({ ...pair, isQuickRound: true }));
+
 const refused = ({ call, number }: Call): Failure => ({ call, number, outcome: 'refused' });
 
 export const everySwitch: Sweep = async (tried, newDatabase, { every, from } = ALL) => {

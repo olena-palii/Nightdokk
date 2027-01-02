@@ -33,9 +33,8 @@ const attachFiles = async (page: Page) => {
     input.dispatchEvent(new Event('change', { bubbles: true }));
   }, PICTURE);
 };
-const chooseFallback = (agent: string) => async (page: Page) => {
-  await page.getByRole('combobox', { name: `${agent} fallback`, exact: true }).click();
-  await page.getByRole('option', { name: /GPT Sol/ }).click();
+const openModels = (agent: string) => async (page: Page) => {
+  await page.getByRole('combobox', { name: `${agent} model`, exact: true }).click();
 };
 const editDescription = async (page: Page) => {
   await page.getByRole('button', { name: 'Edit description' }).press('Enter');
@@ -77,7 +76,7 @@ export const pageStates: PageState[] = [
   { name: 'Design, the lines of a task', route: 'designs/design-28/1/12%2C44' },
   { name: 'Design, unknown', route: 'designs/design-999' },
   { name: 'Design with many details', route: 'designs/design-28' },
-  { name: 'Design, every proof open', route: 'designs/design-28', open: press(/^Done:\s*A file with 10,000 rows/) },
+  { name: 'Run, pictures of a proof', route: 'run/run-103/report', open: press('Computer and phone'), modal: true },
   { name: 'Design, changes since the approval', route: 'designs/design-28', open: press('Show changes') },
   { name: 'Idea', route: 'designs/design-43' },
   { name: 'Idea, discussion with a manager', route: 'designs/design-43', open: press('Start discussion') },
@@ -91,8 +90,8 @@ export const pageStates: PageState[] = [
   { name: 'Story with a design', route: 'boards/brd-1', open: press('Full-Page Review & Screenshot Diff') },
   { name: 'Story in full view, with a design', route: 'task/st-4' },
   { name: 'Story without a design', route: 'boards/brd-1', open: press('Modular Feature Architecture') },
-  { name: 'Design, proofs to accept', route: 'designs/design-31' },
-  { name: 'Design, not implemented yet', route: 'designs/design-31', open: press('Mark as implemented') },
+  { name: 'Design, accepted proofs', route: 'designs/design-31' },
+  { name: 'Design, not implemented yet', route: 'designs/design-28', open: press('Mark as implemented') },
   { name: 'Design, cancelling', route: 'designs/design-31', open: press('Cancel design'), modal: true },
   { name: 'Design, implemented', route: 'designs/design-12' },
   { name: 'Design, plan', route: 'designs/design-28', open: tab('Plan') },
@@ -116,6 +115,33 @@ export const pageStates: PageState[] = [
     },
   },
   { name: 'Workspace map', route: 'projects', open: press('Workspace map'), closesOnEscape: '.port-map' },
+  { name: 'Accounts', route: 'settings/accounts' },
+  { name: 'Accounts, signing in with a code', route: 'settings/accounts', open: press('Sign in') },
+  {
+    name: 'Accounts, a wrong code',
+    route: 'settings/accounts',
+    open: async (page) => {
+      await press('Sign in')(page);
+      await page.getByRole('textbox', { name: 'Code or address' }).fill('old');
+      await press('Continue')(page);
+    },
+  },
+  {
+    name: 'Accounts, signing in to Codex',
+    route: 'settings/accounts',
+    open: async (page) => {
+      await page.goto('/prototype.html?accounts=signed-out#/settings/accounts');
+      await page.getByRole('listitem', { name: 'Codex' }).getByRole('button', { name: 'Sign in' }).click();
+    },
+  },
+  { name: 'Accounts, asked before signing out', route: 'settings/accounts', open: press('Sign out'), modal: true },
+  {
+    name: 'Accounts, one company on',
+    route: 'settings/accounts',
+    open: async (page) => {
+      for (const name of ['Use Codex', 'Use Antigravity']) await page.getByRole('switch', { name }).click();
+    },
+  },
   { name: 'Provider limits', route: 'projects', open: press('Show provider limits'), closesOnEscape: '[data-popover]' },
   { name: 'Runs, requests', route: 'runs/requests' },
   { name: 'Runs, ready for review', route: 'runs/ready' },
@@ -173,12 +199,30 @@ export const pageStates: PageState[] = [
   { name: 'Stage, work', route: 'stages/work' },
   { name: 'Stage, review', route: 'stages/review' },
   { name: 'Review agent', route: 'stages/rev-design' },
-  { name: 'Stage, work with a fallback', route: 'stages/work', open: chooseFallback('Run agent') },
-  { name: 'Review agent with a fallback', route: 'stages/rev-diff', open: chooseFallback('Diff & risk summary') },
+  { name: 'Stage, work, the list of models', route: 'stages/work', open: openModels('Run agent') },
+  { name: 'Review agent, the list of models', route: 'stages/rev-diff', open: openModels('Diff & risk summary') },
+  { name: 'Models', route: 'settings/models' },
+  { name: 'Models, adding a model', route: 'settings/models', closesOnResize: true, open: press('Add a model to row 3') },
+  { name: 'Models, adding a project', route: 'settings/models', closesOnResize: true, open: press('Add a project to Lead') },
+  {
+    name: 'Home, runs wait for a limit',
+    route: 'home',
+    open: async (page: Page) => {
+      await page.goto('/prototype.html?claude=no-limit#/settings/models');
+      await press('Remove GPT Astra from Runs, all projects')(page);
+      await press('Remove Sonnet from Runs, OrbitAudio')(page);
+      await press('Remove row 1')(page);
+      await press('Remove row 1')(page);
+      await page.evaluate(() => {
+        window.location.hash = '#/home';
+      });
+      await page.getByRole('link', { name: 'Add a fallback' }).waitFor();
+    },
+  },
   { name: 'Run with a working fallback', route: 'run/run-126/overview' },
   { name: 'Run with a working fallback, effort', route: 'run/run-126/effort' },
   { name: 'Run waiting for the first model', route: 'run/run-127/overview' },
-  { name: 'Run waiting for the limit that is full first', route: 'run/run-128/chat' },
+  { name: 'Run waiting for a short limit', route: 'run/run-128/chat' },
   { name: 'Finished run with a fallback review', route: 'run/run-080/report' },
   { name: 'Agents & Skills', route: 'library' },
   { name: 'Skill', route: 'library/design-review' },
@@ -325,15 +369,7 @@ export const pageStates: PageState[] = [
   { name: 'Manager plan', route: 'managers/run-reliability/plan' },
   { name: 'Lead setup', route: 'lead-setup/nightdokk' },
   { name: 'Lead setup, adding a helper agent', route: 'lead-setup/nightdokk', open: press('Add helper agent') },
-  {
-    name: 'Lead setup, change of company',
-    route: 'lead-setup/nightdokk',
-    open: async (page: Page) => {
-      await page.getByRole('combobox', { name: 'Project lead model' }).click();
-      await page.getByRole('option', { name: /^GPT Sol/ }).click();
-    },
-    modal: true,
-  },
+
   { name: 'Lead setup, unknown project', route: 'lead-setup/unknown' },
   { name: 'Projects', route: 'projects' },
   { name: 'Project docs', route: 'docs' },

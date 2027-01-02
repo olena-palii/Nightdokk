@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { BoardChatMessage } from '@/domain/types';
 import type { ChatsStore } from '@/store/chats';
+import { WAKES, type Wake } from '@/mocks/wakeUps';
 import type { FloatingChatMessage } from '@/ui';
 
 function useBoardChat() {
@@ -40,8 +41,25 @@ function useBoardChat() {
   );
 }
 
+const things = (count: number) => (count === 1 ? '1 thing happened' : `${String(count)} things happened`);
+
+const wakeThread = (id: string, wakes: readonly Wake[]): FloatingChatMessage[] =>
+  wakes.flatMap(({ at, after, events, reply: [repliedAt, text] }, index) => [
+    {
+      id: `${id}-woken-${String(index)}`,
+      sender: 'system',
+      text: [`Woken at ${at}`, after && `after ${after}`, things(events.length)].filter(Boolean).join(' · '),
+      events,
+    },
+    { id: `${id}-reply-${String(index)}`, sender: 'assistant', text, at: repliedAt },
+  ]);
+
+const WAKE_THREADS: Readonly<Record<string, readonly FloatingChatMessage[]>> = Object.fromEntries(
+  Object.entries(WAKES).map(([id, wakes]) => [id, wakeThread(id, wakes)]),
+);
+
 function useManagerChats() {
-  const [managerChatThreads, setManagerChatThreads] = useState<Record<string, readonly FloatingChatMessage[]>>({});
+  const [managerChatThreads, setManagerChatThreads] = useState<Record<string, readonly FloatingChatMessage[]>>(WAKE_THREADS);
 
   const appendManagerChat = useCallback(
     (threadKey: string, messages: readonly FloatingChatMessage[]) =>

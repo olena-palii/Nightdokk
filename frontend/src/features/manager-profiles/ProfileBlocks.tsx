@@ -25,14 +25,18 @@ function Rows({ rows }: { rows: readonly { label: string; value: ReactNode }[] }
 }
 
 function AgentBlock({ profile, update }: BlockProps) {
-  const { agent, model, effort, skills } = profile;
+  const { agent, effort, skills } = profile;
   return (
-    <Block title="Agent" note="New managers start with this model and effort. The ones you have keep their own.">
+    <Block
+      title="Agent"
+      note="New managers start with this effort. The ones you have keep their own. Their model is set in Settings, Models.">
       <Panel padding="md">
         <AgentEditor
           name="Manager"
-          step={{ id: 'manager', name: 'Manager', description: '', enabled: true, agent, model, effort, skills }}
-          onChange={(next) => update({ agent: next.agent, model: next.model, effort: next.effort, skills: next.skills })}
+          step={{ id: 'manager', name: 'Manager', description: '', enabled: true, agent, model: 'default', effort, skills }}
+          block="managers"
+          fixedModel
+          onChange={(next) => update({ agent: next.agent, effort: next.effort, skills: next.skills })}
         />
       </Panel>
     </Block>

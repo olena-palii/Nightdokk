@@ -1,14 +1,15 @@
 import { Download, FileText, Maximize2 } from 'lucide-react';
 import { useState } from 'react';
+import { NO_REASON } from '@/domain/proofs';
 import type { Run, RunArtifact } from '@/domain/types';
 import { planMarkdown } from '@/domain/planning';
 import { PlanDocument } from '@/features/run-artifacts/PlanDocument';
 import { Dialog, Panel } from '@/ui';
 
 function Screenshot({ run }: { run: Run }) {
-  const title = run.review.blocks.find((block) => block.kind === 'comparison')?.screens[0].title ?? run.branch;
+  const title = run.branch;
   const rows = run.review.criteria.length
-    ? run.review.criteria
+    ? run.review.criteria.map(({ text, proof }) => ({ text, met: !!proof }))
     : run.steps.map((step) => ({ text: step.label, met: step.state === 'done' }));
   return (
     <svg role="img" aria-label={title} viewBox="0 0 480 164" className="w-full bg-surface-subtle rounded-panel">
@@ -35,7 +36,7 @@ function Screenshot({ run }: { run: Run }) {
 }
 
 function criteriaLines(run: Run): string[] {
-  return run.review.criteria.map((item) => `[${item.met ? 'x' : ' '}] ${item.text} — ${item.evidence}`);
+  return run.review.criteria.map(({ text, proof, why }) => `[${proof ? 'x' : ' '}] ${text} — ${proof?.claim ?? why ?? NO_REASON}`);
 }
 
 function documentMarkdown(run: Run, document: RunArtifact | undefined): string {

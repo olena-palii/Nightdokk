@@ -16,6 +16,7 @@ import {
   type ProfileMarks,
 } from '@/domain/profileMarks';
 import { isProjectArea } from '@/domain/projectAreas';
+import { effortLevels } from '@/domain/effort';
 import { runModels } from '@/domain/types';
 import type { OrchestratorProfile } from '@/features/orchestrator-profiles/profiles';
 import { hasOneAgent, type StageDefinition } from '@/features/stage-config/stageData';
@@ -59,20 +60,14 @@ function validConditions(step: Record<string, unknown>) {
   return validChoice(step.areas, isProjectArea) && validChoice(step.sizes, isChangeSize);
 }
 
+function effortsOf(model: string): readonly string[] | undefined {
+  if (model === 'default') return effortLevels;
+  return Object.hasOwn(runModels, model) ? runModels[model as keyof typeof runModels].efforts : undefined;
+}
+
 function validModel(step: Record<string, unknown>) {
-  if (typeof step.model !== 'string' || !Object.hasOwn(runModels, step.model)) return false;
-  const { efforts } = runModels[step.model as keyof typeof runModels];
-  return typeof step.effort === 'string' && (efforts as readonly string[]).includes(step.effort);
-}
-
-function validFallback({ model, fallback }: Record<string, unknown>) {
-  if (fallback === undefined) return true;
-  if (!record(fallback) || !validModel(fallback)) return false;
-  return runModels[fallback.model as keyof typeof runModels].provider !== runModels[model as keyof typeof runModels].provider;
-}
-
-function validModels(step: Record<string, unknown>) {
-  return validModel(step) && validFallback(step);
+  if (typeof step.model !== 'string') return false;
+  return typeof step.effort === 'string' && (effortsOf(step.model)?.includes(step.effort) ?? false);
 }
 
 function validStep(step: unknown) {
@@ -82,7 +77,7 @@ function validStep(step: unknown) {
     typeof step.name === 'string' &&
     typeof step.description === 'string' &&
     typeof step.enabled === 'boolean' &&
-    validModels(step) &&
+    validModel(step) &&
     typeof step.agent === 'string' &&
     textList(step.skills) &&
     limits(step.limits) &&

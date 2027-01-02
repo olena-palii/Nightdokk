@@ -17,7 +17,7 @@ import { FullPageReviewView } from '@/features/full-page-review/FullPageReviewVi
 import { IssuesView } from '@/features/issues/IssuesView';
 import { LoopLinksProvider, type LoopLinks } from '@/features/loop-links/loopLinks';
 import { experimentStartingToday } from '@/domain/experiment';
-import { agents } from '@/features/definition-link/definitions';
+import { agents } from '@/features/definition-texts/definitions';
 import { NotesView } from '@/features/notes/NotesView';
 import { StatisticsView } from '@/features/statistics/StatisticsView';
 import { HistoryPage } from '@/features/project-history/ProjectHistory';

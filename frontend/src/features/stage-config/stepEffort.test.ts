@@ -13,8 +13,8 @@ describe('effortOptions', () => {
 
 describe('withModel', () => {
   it('keeps the effort when the new model supports it', () =>
-    expect(withModel({ model: 'claude-opus', effort: 'high' }, 'gpt-sol')).toEqual({ model: 'gpt-sol', effort: 'high' }));
+    expect(withModel({ model: 'claude-opus', effort: 'high' }, 'gpt-sol', 'gpt-sol')).toEqual({ model: 'gpt-sol', effort: 'high' }));
 
   it("sets the model's default when the new model does not support the effort", () =>
-    expect(withModel({ model: 'claude-opus', effort: 'max' }, 'gpt-sol')).toEqual({ model: 'gpt-sol', effort: 'medium' }));
+    expect(withModel({ model: 'claude-opus', effort: 'max' }, 'gpt-sol', 'gpt-sol')).toEqual({ model: 'gpt-sol', effort: 'medium' }));
 });

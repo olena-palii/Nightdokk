@@ -14,10 +14,10 @@ export interface ManagersStore {
   advice: Readonly<Record<string, RunAdvice>>;
   chooseManager: (id: string) => void;
   setChatOpen: (open: boolean) => void;
+  stopFollowing: (id: string, key: string, name: string) => void;
   changeGoal: (id: string, goal: string) => void;
   draftAnswer: (id: string, question: string, draft: string) => void;
   answerQuestions: (id: string) => void;
-  acceptProof: (id: string, proofId: string) => void;
   addManager: (input: NewManager) => string;
   renameManager: (id: string, name: string) => void;
   changeEmoji: (id: string, emoji: string) => void;

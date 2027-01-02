@@ -1,6 +1,7 @@
 import type { ChangeSize } from '@/domain/changeSizes';
 import type { ProjectArea } from '@/domain/projectAreas';
 import type { EffortLevel } from '@/domain/effort';
+import type { ModelChoice } from '@/domain/models';
 import type { runModels, StageId } from '@/domain/types';
 
 export type StageConfigId = StageId;
@@ -13,19 +14,13 @@ export interface StageLimits {
   maxTokens?: number;
 }
 
-export interface ModelPick {
-  model: StageModelId;
-  effort: EffortLevel;
-}
-
 export interface StageStepConfig {
   id: string;
   name: string;
   description: string;
   enabled: boolean;
-  model: StageModelId;
+  model: ModelChoice;
   effort: EffortLevel;
-  fallback?: ModelPick;
   agent: string;
   skills: string[];
   limits?: StageLimits;

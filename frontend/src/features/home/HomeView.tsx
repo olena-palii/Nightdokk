@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { HomeDetail as Opened } from '@/domain/route';
+import { SignedOutCompanies } from '@/features/accounts/SignedOutCompanies';
+import { WaitingRunsNote } from '@/features/models/WaitingRunsNote';
 import { SetupButton } from '@/features/agent-setup/SetupButton';
 import { useReviewDraft } from '@/features/pr-problems/useReviewDraft';
 import { PageHeader, cx, useMediaQuery, usePanelWidth } from '@/ui';
 import { HomeDetail } from '@/features/home-detail/HomeDetail';
 import type { HomeTarget, NeedsYouItem } from '@/features/home-lists/homeLists';
 import { NEEDS_YOU_TITLE, NeedsYou, TaskList } from '@/features/home-lists/ListPanels';
-import { useHomeLists } from '@/features/home-lists/useHomeLists';
+import { MemoryTakenNote } from '@/features/memory-taken/MemoryTakenNote';
+import { useHomeLists } from './useHomeLists';
 import { ROOM_FOR_BOTH } from './homeRoom';
 import { useHomeFocus } from './useHomeFocus';
 import { useHomeLead } from './useHomeLead';
@@ -95,6 +98,9 @@ export function HomeView({ detail, onOpen, onClose, onOpenSetup }: HomeViewProps
       <PageHeader title="Home" actions={<SetupButton onClick={() => onOpenSetup(lead.projectId ?? '')} />} />
       <div className={cx(split && 'grid grid-cols-[minmax(0,1fr)] items-start *:[grid-area:1/1]')}>
         <div inert={covered} style={style} className="w-[max(min(100%,20rem),calc(100%-var(--docked-chat,0px)))] space-y-3">
+          <MemoryTakenNote />
+          <SignedOutCompanies />
+          <WaitingRunsNote />
           <NeedsYou items={needsYou} onOpen={open} />
           <TaskList title="Done" tone="text-success-text" empty="Nothing new is done." groups={done} gotIt onOpen={open} />
           <TaskList title="Working" tone="text-info-text" empty="Nothing is being worked on." groups={working} onOpen={open} />

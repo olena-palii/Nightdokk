@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { guarded } from '../app/background.ts';
 import { LogReaders } from '../app/logReaders.ts';
+import { NodeLoop } from '../app/nodeLoop.ts';
 import { OutputEvents } from '../app/outputEvents.ts';
 import { type OpenLog, OutputLimits } from '../app/outputLimits.ts';
 import { OutputReader } from '../app/outputReader.ts';
@@ -79,6 +80,7 @@ export class RulesWorld {
   recovery!: RecoveryWorld;
   answersLeft = Infinity;
   wasStartedTooLate = false;
+  #loop!: NodeLoop;
   readonly #database: Database;
   readonly #outputs = new Map<string, Output>();
   readonly #printed = new Map<string, number>();
@@ -110,6 +112,7 @@ export class RulesWorld {
     this.#logsToRead.length = 0;
     this.limits.restart();
     this.recovery = new RecoveryWorld(this.inner, NO_LOGS);
+    this.#loop = this.#buildLoop();
   }
 
   get podman() {
@@ -210,18 +213,25 @@ export class RulesWorld {
   }
 
   async workInBackground(): Promise<void> {
+    await this.#loop.runDue(new AbortController().signal);
+  }
+
+  #buildLoop(): NodeLoop {
     const { watch, fetches } = this.recovery;
-    const { cleanup } = this.inner.world;
-    await watch.look(ID);
-    if (!watch.isRecovered(ID)) return;
-    const isDown = watch.isDown(ID);
-    if (isDown) this.limits.scheduler.restartSilence();
-    await this.#loggingErrors(() => this.limits.scheduler.tick({ isDown }));
-    if (isDown) return;
-    await this.#loggingErrors(() => fetches.fetchAll(ID));
-    await this.#loggingErrors(() => this.inner.waitingActions.carryOutWaiting());
-    await this.#loggingErrors(() => cleanup.stopUnneeded(ID));
-    await this.#loggingErrors(() => cleanup.removeFinished(ID));
+    const { world, waitingActions } = this.inner;
+    return new NodeLoop({
+      nodeId: ID,
+      nodes: watch,
+      scheduler: this.limits.scheduler,
+      retention: { run: () => Promise.resolve({ isComplete: true }) },
+      fetches,
+      moveRuns: () => Promise.resolve(),
+      localChecks: { tick: () => Promise.resolve() },
+      waitingActions,
+      cleanup: world.cleanup,
+      clock: world.clock,
+      log: world.log,
+    });
   }
 
   async #loggingErrors(work: () => void | Promise<void>): Promise<void> {

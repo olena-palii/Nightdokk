@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { RepeatedLooks } from '../../app/repeatedLooks.ts';
 import type { RunPullRequestsPort } from '../../app/runs.ts';
-import { InvalidValueError, VcsError } from '../../core/errors.ts';
+import { VcsError } from '../../core/errors.ts';
 import type { Executor, Executors, ProjectPlace } from '../../core/executor.ts';
 import { repositoryOfRemote, repositoryUrl } from '../../core/gitHubRepositories.ts';
 import type { Log } from '../../core/log.ts';
@@ -152,13 +152,3 @@ export class PullRequests implements RunPullRequestsPort {
     return executor.github.open(remote, { branch, base, title: titleFrom(subjects), body: bodyFrom(subjects) }, stopped);
   }
 }
-
-export const noPullRequests: RunPullRequestsPort = {
-  facts: () => Promise.resolve(null),
-  remarks: () => Promise.resolve([]),
-  add: (runId, commit) => {
-    throw new InvalidValueError(`Run ${runId} has no pull request, so ${commit} cannot be published`);
-  },
-  sentBack: () => undefined,
-  stopMerge: () => undefined,
-};

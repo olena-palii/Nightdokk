@@ -371,8 +371,8 @@ it('each reader starts only if Podman still answers', async () => {
   const world = new ReadingWorld({ world: first });
   const answers = [false, true, false];
   vi.spyOn(world.world.podman, 'isAvailable', 'get').mockImplementation(() => answers.pop() ?? true);
-  const running = first.records.sessions.listSessions({ state: 'running' });
-  vi.spyOn(first.records.sessions, 'listSessions').mockReturnValue(
+  const running = first.records.sessions.listRunningSessions();
+  vi.spyOn(first.records.sessions, 'listRunningSessions').mockReturnValue(
     running.map((session, number): Session => ({ ...session, container_id: `c${String(number)}` })),
   );
   await world.readers.startMissing();
@@ -387,7 +387,7 @@ it('a node that cannot be asked does not hold up the readers of another', async 
   const world = new ReadingWorld();
   const { sessions } = world.records;
   const unknown: Session = { ...world.session, node_id: 'gone', container_id: 'c9' };
-  vi.spyOn(sessions, 'listSessions').mockReturnValue([unknown, world.session]);
+  vi.spyOn(sessions, 'listRunningSessions').mockReturnValue([unknown, world.session]);
   world.unknownNode = 'gone';
   await world.readers.startMissing();
   expect(world.jobs).toHaveLength(1);

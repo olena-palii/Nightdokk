@@ -11,7 +11,7 @@
     "format:check": "prettier --check \"src/**/*.ts\" \"*.{ts,js,json}\"",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
-    "knip": "knip",
+    "knip": "knip && knip --production",
     "cycles": "dpdm --no-tree --no-warning --no-progress --exit-code circular:1 \"src/**/*.ts\"",
     "check": "npm run format:check && npm run typecheck && npm run lint && npm run knip && npm run cycles",
     "test": "vitest run",

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { vi } from 'vitest';
-import { LimitScheduler } from '../app/limitScheduler.ts';
+import type { LimitScheduler } from '../app/limitScheduler.ts';
 import { ServerStartGate } from '../app/startGate.ts';
 import { inNewContext } from '../core/lock.ts';
 import type { RunPullRequestsPort } from '../app/runs.ts';
@@ -8,8 +8,7 @@ import type { OrchestratorRun } from '../core/run.ts';
 import type { RunProfile } from '../core/runProfile.ts';
 import type { Run } from '../core/runs.ts';
 import { changeSession, type Session } from '../core/session.ts';
-import { noPullRequests } from '../features/pull-requests/pullRequests.ts';
-import { noCopies } from '../features/run-copies/runCopies.ts';
+import { noCopies, noPullRequests } from './withoutGitHub.ts';
 import { type Records, recordsOf } from '../start/records.ts';
 import { type JoinedRuns, joinRuns } from '../start/runs.ts';
 import { type JoinedSessions, joinSessions, type SessionNeeds } from '../start/sessions.ts';
@@ -42,12 +41,10 @@ export class JoinedWorld {
   records!: Records;
   sessions!: JoinedSessions;
   runs!: JoinedRuns;
-  scheduler!: LimitScheduler;
 
   private constructor({ isChecked = false, pullRequests = noPullRequests }: Given) {
     this.#home = isChecked ? HOME : '/projects/nightdokk';
     this.#pullRequests = pullRequests;
-    this.database.runScript('PRAGMA synchronous = OFF');
   }
 
   static async open(given: Given = {}): Promise<JoinedWorld> {
@@ -86,8 +83,11 @@ export class JoinedWorld {
     this.sessions = joinSessions(needs);
     const ofRuns = { database, home: this.#home, joined: this.sessions, pullRequests: this.#pullRequests, sources: noCopies };
     this.runs = joinRuns({ ...needs, ...ofRuns });
-    this.scheduler = this.#scheduler(needs);
     await this.look();
+  }
+
+  get scheduler(): LimitScheduler {
+    return this.sessions.scheduler;
   }
 
   look(): Promise<void> {
@@ -153,16 +153,5 @@ export class JoinedWorld {
   async loseTheContainer(runId: string): Promise<void> {
     await this.executor.of().containers.discard(this.containerOf(runId));
     await this.restart();
-  }
-
-  #scheduler(needs: SessionNeeds): LimitScheduler {
-    const { sessions: joined, records } = this;
-    return new LimitScheduler({
-      ...needs,
-      ...joined,
-      sessions: records.sessions,
-      limits: records.limits,
-      failedStarts: joined.launches.failedStarts,
-    });
   }
 }
