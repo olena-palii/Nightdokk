@@ -36,6 +36,16 @@ function rollbackTitle(rollback: Rollback, all: readonly Rollback[], entries: re
   return takesOut ? `Rollback of “${title}”` : `“${title}” brought back`;
 }
 
+export function standingOf(id: string, rollbacks: readonly Rollback[]): { out: boolean; lastId: string } {
+  let lastId = id;
+  let out = false;
+  for (let next = rollbacks.find((item) => item.target === lastId); next; next = rollbacks.find((item) => item.target === lastId)) {
+    lastId = next.id;
+    out = !out;
+  }
+  return { out, lastId };
+}
+
 export function timeline(entries: readonly HistoryEntry[], rollbacks: readonly Rollback[], since: string): TimelineDay[] {
   const undoing = new Map(rollbacks.map((rollback) => [rollback.target, rollback]));
   const rows: HistoryRow[] = [
