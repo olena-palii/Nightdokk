@@ -8,7 +8,8 @@ SENT_CHARACTERS = 1024 * 1024
 
 
 def _begins_a_line(log: str, at: int) -> bool:
-    start = max(log.rfind("\n", 0, at) + 1, at - _LONGEST_NOISE)
+    earliest = max(at - _LONGEST_NOISE, 0)
+    start = max(log.rfind("\n", earliest, at) + 1, earliest)
     before = _NOISE.sub("", log[start:at])
     return not before or _LINE_END.match(before[-1]) is not None
 

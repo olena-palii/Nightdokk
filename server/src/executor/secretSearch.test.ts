@@ -14,8 +14,9 @@ const SEARCH = `#!${execPath}
 const { globSync, readFileSync, writeFileSync } = require('node:fs');
 const found = globSync(process.argv[3] + '/*/text').flatMap((file) => {
   const lines = readFileSync(file, 'utf8').split('\\n');
-  const secrets = lines.flatMap((line, index) => (line.startsWith('SECRET') ? [{ RuleID: 'found', StartLine: index + 1, File: file }] : []));
-  return [...secrets, { RuleID: 'proof', StartLine: lines.length, File: file }];
+  const at = (rule, isMeant) => lines.flatMap((line, index) => (isMeant(line) ? [{ RuleID: rule, StartLine: index + 1, File: file }] : []));
+  const secrets = at('found', (line) => line.startsWith('SECRET'));
+  return [...secrets, ...at('repaired', (line) => line.endsWith('\ufffd')), { RuleID: 'proof', StartLine: lines.length, File: file }];
 });
 writeFileSync(process.argv[process.argv.indexOf('--report-path') + 1], JSON.stringify(found));
 `;
@@ -55,8 +56,12 @@ it('searches texts, also one with half of a surrogate pair', async () => {
   const { secrets } = await searching();
   const text = (text: string) => ({ where: 'an answer', text, path: null });
 
-  await expect(secrets.findInTexts([text('nothing \ud800')])).resolves.toEqual([]);
-  await expect(secrets.findInTexts([text('SECRET \ud800')])).resolves.toEqual([{ rule: 'found', where: 'an answer' }]);
+  const found = { rule: 'found', where: 'an answer' };
+  const repaired = { rule: 'repaired', where: 'an answer' };
+
+  await expect(secrets.findInTexts([text('nothing')])).resolves.toEqual([]);
+  await expect(secrets.findInTexts([text('nothing \ud800')])).resolves.toEqual([repaired]);
+  await expect(secrets.findInTexts([text('SECRET \ud800')])).resolves.toEqual([found, repaired]);
 });
 
 it('is not ready without its program, and never says that it found nothing', async () => {
