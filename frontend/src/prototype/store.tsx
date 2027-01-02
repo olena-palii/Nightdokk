@@ -20,6 +20,7 @@ import { provideDemoControls } from '@/store/demo';
 import { provideDesigns } from '@/store/designs';
 import { provideExperiments } from '@/store/experiments';
 import { provideInsights } from '@/store/insights';
+import { provideLeadSetup } from '@/store/leadSetup';
 import { provideIssues } from '@/store/issues';
 import { provideLibrary } from '@/store/library';
 import { provideLimits } from '@/store/limits';
@@ -47,6 +48,7 @@ import { useMockDemo } from './slices/demo';
 import { useMockExperiments } from './slices/experiments';
 import { MOCK_INSIGHTS } from './slices/insights';
 import { useMockIssues } from './slices/issues';
+import { useMockLeadSetup } from './slices/leadSetup';
 import { useMockLibrary } from './slices/library';
 import { useMockHome } from './slices/home';
 import { useMockLimits } from './slices/limits';
@@ -92,7 +94,14 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
     (list: readonly Manager[], managerId: string) => setRuns((previous) => reviewRuns(previous, managerId, { managers: list, tickets })),
     [setRuns, tickets],
   );
-  const managers = useMockManagers({ projects: projectList, boards: boards.store.boards, setBoards: boards.setBoards, reviewWaitingRuns });
+  const leadSetup = useMockLeadSetup();
+  const managers = useMockManagers({
+    projects: projectList,
+    boards: boards.store.boards,
+    setBoards: boards.setBoards,
+    reviewWaitingRuns,
+    leadSetup,
+  });
   const boardsStore = useMemo(() => ({ ...boards.store, ...managers.boardArchive }), [boards.store, managers.boardArchive]);
   const issues = useMockIssues({ ...boards.store, runs: runs.store.runs, nextKey });
   const experiments = useMockExperiments();
@@ -137,6 +146,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[])
     provideRunPlans(MOCK_RUN_PLANS),
     provideDemoControls(demo.store),
     provideManagers(managers.store),
+    provideLeadSetup(leadSetup),
   ];
 }
 
