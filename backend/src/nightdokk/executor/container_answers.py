@@ -27,6 +27,7 @@ from nightdokk.executor.messages import (
 from nightdokk.executor.podman_failures import asked
 
 _logger = logging.getLogger(__name__)
+_NOT_REMOVED = "Not every abandoned network is removed"
 
 
 def _state(found: ContainerInfo) -> ContainerState:
@@ -154,13 +155,12 @@ class ContainerAnswers:
 
     def _remove_abandoned(self, _: Nothing) -> Nothing:
         def remove() -> None:
-            failures: list[str] = []
             try:
                 self._node.remove_abandoned_networks()
-            except* (RuntimeError, OSError) as group:
-                failures = [str(failure) for failure in group.exceptions]
-            if failures:
-                raise RuntimeError(f"Not every abandoned network is removed: {'; '.join(failures)}")
+            except ExceptionGroup as group:
+                failures: tuple[Exception, ...] = group.exceptions
+                named = "; ".join(map(str, failures))
+                raise RuntimeError(f"{_NOT_REMOVED}: {named}") from group
 
         asked(self._node, remove)
         return Nothing()

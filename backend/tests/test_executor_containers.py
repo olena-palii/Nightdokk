@@ -2,12 +2,20 @@ import json
 import os
 from collections.abc import Iterator
 from pathlib import Path
+from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
 
 from executor_process import ExecutorProcess
-from nightdokk.core.ports import NodeUnavailableError
+from nightdokk.adapters.podman import LocalPodmanNode, PodmanLimits
+from nightdokk.adapters.podman_commands import PodmanCommands
+from nightdokk.adapters.podman_stats import PodmanContainerLoad
+from nightdokk.core.ports import NodeTimeoutError, NodeUnavailableError
+from nightdokk.executor.channel import Call
+from nightdokk.executor.container_answers import ContainerAnswers
+from nightdokk.executor.folders import DataFolder
+from podman_program import INSTANCE
 
 _NODE, _OWNER = uuid4(), str(uuid4())
 _PODMAN = """#!/bin/sh
@@ -134,3 +142,32 @@ def test_every_network_that_cannot_be_removed_is_named(
     podman.fail_at("network rm")
     with pytest.raises(RuntimeError, match=r"(?=.*rm -- first\)).*rm -- second\)"):
         executor.ask("network.remove_abandoned")
+
+
+def test_an_answer_that_is_late_stays_a_timeout(tmp_path: Path) -> None:
+    def hang(_: tuple[str, ...]) -> str:
+        raise NodeTimeoutError
+
+    commands = PodmanCommands(hang, answers=lambda _: True)
+    limits = PodmanLimits(min_free_bytes=0)
+    podman = Path("/configured/podman")
+    node = LocalPodmanNode(podman, INSTANCE, limits=limits, commands=commands)
+    load = PodmanContainerLoad(podman, INSTANCE, limits, commands)
+    container = {"container": "agent"}
+    asked = {
+        "container.start": container,
+        "container.stop": container,
+        "container.remove": container,
+        "container.discard": container,
+        "container.inspect": container,
+        "container.release_network": container,
+        "container.list": {},
+        "container.load": {},
+        "network.remove_abandoned": {},
+    }
+    handlers = ContainerAnswers(_NODE, node, load, DataFolder(tmp_path)).handlers
+    found = {handler.method.name: handler for handler in handlers}
+    for method, params in asked.items():
+        handler = found[method]
+        with pytest.raises(NodeTimeoutError):
+            handler.answer(handler.method.params.model_validate(params), Mock(spec=Call))

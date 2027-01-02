@@ -145,6 +145,15 @@ it('removes the network of a question about the limits before it says that the q
   expect(removals(podman.calls())).toHaveLength(2);
 });
 
+it('tells that the network of a question stays, also when the answer was found already', async () => {
+  const { podman, node } = await nodeWithPodman();
+  podman.refuseRemovals();
+  const askAndLeave = async (): Promise<void> => {
+    for await (const line of node.askLimits(QUESTION)) if (line === 'two\n') break;
+  };
+  await expect(askAndLeave()).rejects.toThrow('rm is unhappy');
+});
+
 it('removes the network of an open question when the server stops the executor', async () => {
   const { podman, node, stop } = await nodeWithPodman();
   podman.keepSilent();

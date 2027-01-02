@@ -194,7 +194,12 @@ class NodeThroughExecutor:
         self._ask("container.discard", container=container_id)
 
     def remove_abandoned_networks(self) -> None:
-        self._ask("network.remove_abandoned")
+        try:
+            self._ask("network.remove_abandoned")
+        except RuntimeError as exc:
+            if str(exc).startswith("Not every abandoned network is removed: "):
+                raise ExceptionGroup("abandoned networks", [exc]) from exc
+            raise
 
     def _info(self, state: dict[str, Any]) -> ContainerInfo:
         return ContainerInfo(

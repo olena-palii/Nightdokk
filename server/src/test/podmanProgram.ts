@@ -8,6 +8,7 @@ const PROGRAM = `#!/bin/sh
 here=$(dirname "$0")
 echo "$*" >> "$here/calls"
 [ -e "$here/down" ] && { echo 'Cannot connect to Podman' >&2; exit 125; }
+[ -e "$here/stuck" ] && [ "$1" = rm ] && { echo 'rm is unhappy' >&2; exit 125; }
 case "$1 $2" in
   'ps --quiet') ;;
   'ps '*) cat "$here/listed" ;;
@@ -44,6 +45,7 @@ export function podmanOnPath(ids: { session: string; node: string; attempt: stri
   });
   return {
     turnOff: () => appendFileSync(at('down'), ''),
+    refuseRemovals: () => appendFileSync(at('stuck'), ''),
     keepSilent: () => appendFileSync(at('silent'), ''),
     calls: () => readFileSync(at('calls'), 'utf8').split('\n').slice(0, -1),
   };

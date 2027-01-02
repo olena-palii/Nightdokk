@@ -19,7 +19,7 @@ export async function* linesOf(send: (options: LineOptions) => Promise<unknown>,
     state.isEnded = true;
     news.resolve(undefined);
   });
-  const ended = answer.catch(() => undefined);
+  answer.catch(() => undefined);
   try {
     while (!state.isEnded || waiting.length > 0) {
       await news.promise;
@@ -28,9 +28,8 @@ export async function* linesOf(send: (options: LineOptions) => Promise<unknown>,
       waiting = [];
       yield* lines;
     }
-    await answer;
   } finally {
     left.abort();
-    await ended;
+    await answer;
   }
 }

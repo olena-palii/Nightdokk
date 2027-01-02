@@ -214,7 +214,7 @@ def test_one_network_that_cannot_be_removed_does_not_hold_back_the_next(node_of:
             raise RuntimeError("network is being used")
 
     podman.before = refuse
-    with pytest.raises((ExceptionGroup, RuntimeError)):
+    with pytest.raises(ExceptionGroup):
         node_of(podman.commands()).remove_abandoned_networks()
 
     assert podman.networks == ["stuck"]
