@@ -68,4 +68,4 @@ If you take a project out of a profile, its runs that already started keep their
 
 - A profile does not copy changes from another one.
 - The checks of a project are not part of a profile.
-- The lead and the managers have profiles of their own, as before.
+- The lead and the managers have no profiles. Each project sets them up ([Setup of a project](project-setup.md)).

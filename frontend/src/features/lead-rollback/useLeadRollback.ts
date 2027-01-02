@@ -2,13 +2,13 @@ import { answerProblem, confirmedRollback, problemIn, saysYes, type ProblemAnswe
 import type { Manager } from '@/domain/managers';
 import { blockerReason, ROLLBACK_PROJECT, standingOf, timeline } from '@/domain/rollback';
 import { useInsightsStore } from '@/store/insights';
-import { useLeadSetupStore } from '@/store/leadSetup';
+import { useProjectSetupStore } from '@/store/projectSetup';
 import { useRollbacksStore, type AskedRollback } from '@/store/rollbacks';
 
 export function useLeadRollback(manager: Manager) {
   const { history } = useInsightsStore();
   const { rollbacks, since, failures, problems, asked, ask, rollBack } = useRollbacksStore();
-  const { profileOf } = useLeadSetupStore();
+  const { setupOf } = useProjectSetupStore();
   const ownProject = manager.lead && manager.projectId === ROLLBACK_PROJECT;
 
   const targetOf = (id: string): RollbackTarget & { rowId: string; failure?: string } => {
@@ -34,7 +34,7 @@ export function useLeadRollback(manager: Manager) {
 
   const reply = (prompt: string): string | null => {
     if (!ownProject) return null;
-    const starter = profileOf(ROLLBACK_PROJECT).rollbacks;
+    const starter = setupOf(ROLLBACK_PROJECT).decides;
     if (asked && saysYes(prompt)) {
       const target = targetOf(asked.id);
       return act(confirmedRollback(starter, target), target, asked);

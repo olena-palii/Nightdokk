@@ -18,11 +18,13 @@ export function EffortSelect({
   label,
   step,
   compact = false,
+  listNote,
   onChange,
 }: {
   label: string;
   step: { model: RunModelId; effort?: EffortLevel };
   compact?: boolean;
+  listNote?: string | undefined;
   onChange: (effort: EffortLevel) => void;
 }) {
   if (!step.effort) return null;
@@ -34,6 +36,7 @@ export function EffortSelect({
         aria-label={label}
         value={nearestEffort(step.effort, runModels[step.model].efforts)}
         options={effortOptions(step.model)}
+        listNote={listNote}
         onChange={onChange}
       />
     </label>

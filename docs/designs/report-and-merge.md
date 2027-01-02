@@ -90,7 +90,7 @@ After a restart, the system first looks on GitHub whether the change is already 
 
 ### When a conflict appears
 
-| Who approves | What happens |
+| Who decides | What happens |
 | --- | --- |
 | Always you | You press **Fix conflict**. After the checks and the review, the run comes back to you |
 | A manager may approve | The manager has it fixed. After the checks and the review, it looks at the fix and merges |

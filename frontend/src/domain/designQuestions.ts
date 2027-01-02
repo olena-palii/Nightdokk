@@ -8,7 +8,7 @@ import {
   type DesignQuestion,
   isUnfinishedIdea,
 } from './designs';
-import type { DesignApprover } from './leadSetup';
+import type { Decider } from './projectSetup';
 import { changesToApprove, currentVersion, lastApproval, sectionBody, textOf, writeSection } from './designText';
 import { splitAnswers, withDraft } from './managers';
 
@@ -26,7 +26,7 @@ function textWith(design: Design, answers: readonly Pick<DesignAnswer, 'question
   return writeSection(text, 'Design', added);
 }
 
-export function answerDesign(design: Design, approver: DesignApprover, at: string, finished: boolean): Design {
+export function answerDesign(design: Design, approver: Decider, at: string, finished: boolean): Design {
   const { answers, open } = splitAnswers(openQuestions(design, finished));
   if (answers.length === 0) return design;
   const given = answers.map(({ question, answer }) => {
@@ -63,7 +63,7 @@ function decidedByLead(design: Design, lead: string, at: string): Design {
 }
 
 export interface ApprovalBy {
-  approver: DesignApprover;
+  approver: Decider;
   lead: string;
 }
 

@@ -1,5 +1,5 @@
 import { isReadyForYou } from './attention';
-import type { Approver } from './managers';
+import type { Decider } from './projectSetup';
 import type { PullRequestSummary, Run, RunVerdict } from './types';
 
 export interface ManagerView {
@@ -28,7 +28,7 @@ const riskOf = (review: Run['review'], { risk }: ManagerView) => risk ?? (unmet(
 
 const reasonOf = (review: Run['review'], { approval }: ManagerView) => approval ?? (unmet(review) ? SOMETHING_UNMET : EVERYTHING_CHECKED);
 
-export function managerAnswer(run: Pick<Run, 'pr' | 'review'>, approver: Approver, view: ManagerView = {}): ManagerAnswer {
+export function managerAnswer(run: Pick<Run, 'pr' | 'review'>, approver: Decider, view: ManagerView = {}): ManagerAnswer {
   const { pr } = run;
   if (approver === 'you' || pr?.review !== 'awaiting_you') return { kind: 'none' };
   const stop = blocked(pr);

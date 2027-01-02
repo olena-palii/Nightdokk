@@ -1,6 +1,4 @@
-import type { HelperAgent, LeadProfile } from '@/domain/leadSetup';
-
-export const DEFAULT_LEAD_PROFILE = 'Coding';
+import type { HelperAgent, ProjectSetup, ProjectSetups } from '@/domain/projectSetup';
 
 const HELPER = { enabled: true, effort: 'medium' } as const;
 
@@ -45,34 +43,15 @@ const HELPERS: readonly HelperAgent[] = [
   },
 ];
 
-export const LEAD_PROFILES: readonly LeadProfile[] = [
-  {
-    name: DEFAULT_LEAD_PROFILE,
-    effort: 'medium',
-    agent: 'project-lead',
-    approver: 'auto',
-    rollbacks: 'auto',
-    skills: ['manager-records', 'repo-search', 'task-planning'],
-    helpers: HELPERS,
-  },
-  {
-    name: 'Game development',
-    effort: 'medium',
-    agent: 'project-lead',
-    approver: 'auto',
-    rollbacks: 'auto',
-    skills: ['manager-records', 'task-planning'],
-    helpers: HELPERS,
-  },
-  {
-    name: 'Money',
-    effort: 'high',
-    agent: 'project-lead',
-    approver: 'you',
-    rollbacks: 'you',
-    skills: ['manager-records', 'repo-search', 'task-planning'],
-    helpers: HELPERS,
-  },
-];
+export const STANDARD_SETUP: ProjectSetup = {
+  decides: 'auto',
+  lead: { effort: 'medium', skills: ['repo-search'] },
+  managers: { effort: 'medium', skills: ['repo-search'], maxRuns: 3 },
+  helpers: HELPERS,
+};
 
-export const LEAD_CHOICES: Readonly<Record<string, string>> = { 'grand-capital': 'Money' };
+export const PROJECT_SETUPS: ProjectSetups = {
+  nightdokk: STANDARD_SETUP,
+  'grand-capital': { ...STANDARD_SETUP, decides: 'you', lead: { effort: 'high', skills: ['repo-search'] } },
+  'orbit-audio': { ...STANDARD_SETUP, lead: { effort: 'medium', skills: ['repo-search', 'design-review'] } },
+};

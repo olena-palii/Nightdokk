@@ -106,7 +106,7 @@ it('says in the settings of a manager who works instead, and that a new conversa
   fireEvent.change(antigravity().getByRole('textbox', { name: 'Code or address' }), { target: { value: 'abc' } });
   fireEvent.click(antigravity().getByRole('button', { name: 'Continue' }));
   fireEvent.click(screen.getByRole('switch', { name: 'Use Claude' }));
-  goTo('#/managers/run-reliability/settings');
+  goTo('#/managers/prevention/settings');
   expect(
     screen.getByText('Gemini Neon works instead of Opus, because Claude is off. A new conversation starts in this chat.'),
   ).toBeVisible();

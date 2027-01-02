@@ -34,7 +34,7 @@ it('lets no lead approve a new idea in the middle of its discussion', () => {
   const text = '## Goal\n\nFaster.\n\n## Design\n\nOne button.\n\n## Done when\n\n- It works.';
   const told = (full: string) => ({ ...halfTold, versions: halfTold.versions.map((version) => ({ ...version, text: full })) });
 
-  for (const approver of ['auto', 'lead'] as const) {
+  for (const approver of ['auto', 'agents'] as const) {
     const by = { approver, lead: 'Lead' };
     expect(leadApproval(told(text), by, AT, false).approvals).toEqual([]);
     expect(waitsForYou(told(text), false)).toBe(false);

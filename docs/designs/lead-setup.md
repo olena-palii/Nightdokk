@@ -1,39 +1,8 @@
 # Lead setup
 
-Status: approved on 2027-01-01, the Picture maker and the rule for helper agents on 2027-01-02. The page is built in the prototype, not in the product (`lead-setup` in the [roadmap](../roadmap.md)). The settings of both designs it names are on it. Since [Models](models.md), the lead and its helper agents take their default model from Settings.
-
-## Goal
-
-You choose how the lead of each project works: its effort, its skills, its helper agents and what it may decide.
-
-## Why
-
-Projects need different leads. For a game, other skills may be better than for a web page.
-
-## Words
-
-- **Project lead:** the manager that you talk with about a whole project.
-- **Board manager:** the manager that leads the tasks of one board.
-- **Helper agent:** an agent that the lead or a manager calls for one job. It reports back to them.
+Status: replaced on 2027-01-02 by [Setup of a project](project-setup.md). The page Lead setup and its profiles are gone. The rules for helper agents and for the model of the lead still count.
 
 ## Design
-
-### The page
-
-![The page Lead setup](lead-setup/setup.png)
-
-*Added: this page. A new button **Setup** on Home opens it.*
-
-It is built like **Agent setup**. What the lead may decide stands below its skills.
-
-- **Who approves designs** has a [design of its own](design-approval.md).
-- **Who starts rollbacks** is explained in the design of [Project history](project-history.md).
-
-### Profiles
-
-The settings are saved as a profile, as with managers. Each project chooses one, such as Coding or Game development.
-
-A change counts at once, for every project that uses the profile. To change only one project, you save the settings as a new profile.
 
 ### Helper agents
 

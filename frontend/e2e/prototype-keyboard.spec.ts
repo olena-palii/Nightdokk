@@ -25,7 +25,7 @@ const STATES_WITH_FIELDS = [
   'Run in full view, issues',
   'Run, request changes',
   'Manager, settings',
-  'Manager setup',
+  'Project setup',
   'Boards, Story',
   'Boards, new board',
   'Boards, archived',

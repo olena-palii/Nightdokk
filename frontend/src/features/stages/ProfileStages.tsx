@@ -13,7 +13,7 @@ const STAGE_NOTE: Record<RunStageId, string> = {
   checks: 'Gate 1. The pull request must meet all three. If it does not, the run goes back to Work by itself.',
   agent_review:
     'Gate 2. The steps that are on and fit the change run at the same time. One with areas or sizes fits only when the change matches them. If none fits, the run goes on and says “No review”.',
-  review: 'You or the manager approve the commit or request changes. Each manager says who, on its Settings tab.',
+  review: 'You or the manager approve the commit or request changes. Who decides in Project setup says who.',
 };
 
 export function profileTitle({ current, draft }: Pick<ProfilesStore, 'current' | 'draft'>): string {

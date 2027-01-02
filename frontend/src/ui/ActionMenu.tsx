@@ -8,7 +8,7 @@ import { Popover } from './Popover';
 export interface ActionMenuItem {
   id: string;
   label: string;
-  icon: LucideIcon;
+  icon?: LucideIcon;
   count?: number;
   onSelect: () => void;
 }
@@ -16,6 +16,7 @@ export interface ActionMenuItem {
 export interface ActionMenuProps {
   label: string;
   items: readonly ActionMenuItem[];
+  trigger?: LucideIcon;
 }
 
 function nextItemIndex(key: string, index: number, length: number): number | undefined {
@@ -42,7 +43,7 @@ function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
   items[next]?.focus();
 }
 
-export function ActionMenu({ label, items }: ActionMenuProps) {
+export function ActionMenu({ label, items, trigger: TriggerIcon = Ellipsis }: ActionMenuProps) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);
@@ -58,10 +59,10 @@ export function ActionMenu({ label, items }: ActionMenuProps) {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen(!open)}>
-        <Ellipsis size={16} aria-hidden />
+        <TriggerIcon size={16} aria-hidden />
       </Button>
       <Popover open={open} anchor={trigger} onClose={close} align="end">
-        <div role="menu" aria-label={label} onKeyDown={moveFocus} className="flex min-w-48 flex-col gap-0.5 p-1">
+        <div role="menu" aria-label={label} onKeyDown={moveFocus} className="flex max-h-80 min-w-48 flex-col gap-0.5 overflow-y-auto p-1">
           {items.map(({ id, label: name, icon: Icon, count, onSelect }) => (
             <button
               key={id}
@@ -76,7 +77,7 @@ export function ActionMenu({ label, items }: ActionMenuProps) {
                 'flex min-h-11 cursor-pointer items-center gap-2 rounded-control px-3 py-1.5 text-left text-style-body text-text sm:min-h-8',
                 'hover:bg-hover focus-visible:focus-outline-inset',
               )}>
-              <Icon size={14} aria-hidden className="shrink-0 text-text-muted" />
+              {Icon ? <Icon size={14} aria-hidden className="shrink-0 text-text-muted" /> : null}
               <span className="min-w-0 flex-1">{name}</span>
               {count === undefined ? null : <CountBadge count={count} />}
             </button>

@@ -1,5 +1,6 @@
 import { managerAnswer } from '@/domain/approvals';
 import { managerOfBoard } from '@/domain/managerBoards';
+import type { Decider } from '@/domain/projectSetup';
 import type { Manager } from '@/domain/managers';
 import { reported } from '@/domain/runReports';
 import { isReadyForYou } from '@/domain/attention';
@@ -12,8 +13,8 @@ export interface ReviewSources {
   tickets: readonly Ticket[];
 }
 
-function reviewed(waiting: Run, manager: Manager): Run {
-  const answer = managerAnswer(waiting, manager.approver, MANAGER_VIEWS[waiting.id]);
+function reviewed(waiting: Run, manager: Manager, decides: Decider): Run {
+  const answer = managerAnswer(waiting, decides, MANAGER_VIEWS[waiting.id]);
   if (answer.kind === 'none') return { ...waiting, verdict: undefined };
   const run = { ...waiting, managerChecking: undefined };
   switch (answer.kind) {
@@ -28,11 +29,11 @@ function reviewed(waiting: Run, manager: Manager): Run {
   }
 }
 
-export function reviewRuns(runs: Run[], managerId: string, sources: ReviewSources): Run[] {
+export function reviewRuns(runs: Run[], projectId: string, decides: Decider, sources: ReviewSources): Run[] {
   return runs.map((run) => {
-    if (!isReadyForYou(run)) return run;
+    if (!isReadyForYou(run) || run.projectId !== projectId) return run;
     const ticket = sources.tickets.find(({ work }) => work.kind === 'agent' && work.runId === run.id);
     const manager = managerOfBoard(sources.managers, ticket?.boardId);
-    return manager && manager.id === managerId ? reviewed(run, manager) : run;
+    return manager ? reviewed(run, manager, decides) : run;
   });
 }

@@ -1,3 +1,5 @@
-import { LEAD_PROFILES } from '@/mocks/leadProfiles';
+import { PROJECT_SETUPS } from '@/mocks/projectSetups';
 
-export const ALWAYS_YOU = LEAD_PROFILES.map((profile) => ({ ...profile, approver: 'you' as const }));
+export const ALWAYS_YOU = Object.fromEntries(
+  Object.entries(PROJECT_SETUPS).map(([id, setup]) => [id, { ...setup, decides: 'you' as const }]),
+);

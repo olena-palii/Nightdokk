@@ -6,7 +6,6 @@ export const MANAGER_VIEWS: Readonly<Record<string, ManagerView>> = {
 };
 
 const SEEDED_VERDICTS: Readonly<Record<string, RunVerdict>> = {
-  'run-103': { managerId: 'statement-import', decision: 'left', reason: 'the change affects how amounts of money are read from a file.' },
   'run-096': {
     managerId: 'run-reliability',
     decision: 'approved',
