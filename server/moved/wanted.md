@@ -92,6 +92,7 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **Attachments travel in pieces of 1 MiB** through the folder `uploads/`. A file that was not written to the end never appears under its name. In Python a part of it can stay. So `uploads/` and `artifacts/` have to be on one disk that knows hard links. Python needs neither.
 - **The files of a reply are written before the reply is saved**, because a transaction cannot wait for the executor. The server looks at the question before and after. If the executor writes a file although its answer was lost, a file that no reply names can stay in the artifacts of the session, until the retention deletes them. Python leaves one after a crash or a failed save.
 - **Without its executor, Git, files, GitHub and the search for secrets do not answer either.** They count as "Podman is not responding" (`NodeUnavailableError`, no `RemoteError`), although they do not use Podman. In Python they are part of the server.
+- **An executor that no longer answers is ended and started again.** The server sends it a small request 10 seconds after the last answer to one. After 60 seconds without an answer while the computer is awake, every waiting request fails as "Podman is not responding", and the executor is killed if it has not ended 30 seconds later. Python has no executor, and nothing starts its server again when it hangs. In both, a hanging file system or Podman normally holds up only the request that waits for it, so it does not end the executor.
 - **The path of an artifact** may not be absolute or contain `..`. Python has no such check, but it saves no such path.
 - **An error of Git, `gh` or gitleaks over 16,384 characters is shortened** to its start and its end, because a message has a limit.
 - **Of a check log over 1,048,576 characters**, the server gets only the part before the end of its last `##[error]` line, and at most that many characters. In Python the server gets the whole log. The run shows the same, unless more than 98 of 100 characters are times and colors.
@@ -119,6 +120,20 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A symbolic link that leads to itself** in place of `index.html` or `node_modules` is an error. Python takes it as missing.
 - **A build of the pages is done when `npm` has ended and its error output is closed.** Python also waits for a child process that only holds the standard output.
 - **The socket of a shared prototype** may have a longer path than the 103 bytes that Python allows on macOS.
+
+## The doctor and other commands
+
+- **A database of a newer version** is fine for the doctor when this version can read it, as it is for the start of the server. Python's doctor fails on every migration that it does not know.
+- **A database that is not one of this server**, such as the one of the Python server, is named as that. Python's doctor says of a foreign database that migrations are not applied, or that it does not know them.
+- **The reason why the folder of the backups cannot be read** has the words of Node, such as `permission denied`. If the folder is a link that leads to itself, the doctor says so. Python says that there is no daily backup.
+- **A lock file beside the database that cannot be read** makes the doctor say that the database cannot be read and written. Python ends without a report.
+- **A folder that cannot be read**, in `containers/` or as the checkout of a process that holds a port, counts as missing, whatever the reason. Python does so only for some reasons, and otherwise ends without a report.
+- **A `NIGHTDOKK_DB_PATH` that is a folder** has the reason `disk I/O error`. Python says `unable to open database file`.
+- **A memory limit above 2^53** is rounded, and from about 10^21 on it is shown in a short form such as `1e+21`.
+- **A number in the answers of Podman** has only digits and a sign, and the memory of its machine is no text. Python also takes `1_000` and `"8192"`. A byte order mark before an answer is dropped. Podman prints none of them.
+- **A wrong option of the doctor** prints one line on how to use it and ends with 2, as in Python, but in other words. Options cannot be shortened, `--help` is not known, and a port has only digits and is at most 65535.
+- **Git in `update-kinds`** runs in the executor, which starts for this one question with an empty temporary folder. The commit before has to have 40 small hex digits. `npm run update` gives it so.
+- **Links in the paths of the settings** stay in `NIGHTDOKK_BACKUP_DIR`, and in the folders of `NIGHTDOKK_DB_PATH` as long as the file does not exist. Python follows them at once. Both reach the same files, but the doctor shows the path with the link. Only when a `..` goes back over a link, they reach different ones. The paths that `npm start` and `npm run doctor` pass on have no `..`.
 
 ## HTTP
 

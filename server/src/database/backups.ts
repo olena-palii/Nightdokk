@@ -11,6 +11,28 @@ const DAILY_KEPT = 7;
 const WEEKLY_KEPT = 4;
 const DAY = 24 * 60 * 60 * 1000;
 
+export interface FoundBackups {
+  readonly days: readonly string[];
+  readonly invalid: readonly string[];
+}
+
+function isDay(day: string): boolean {
+  const date = new Date(`${day}T00:00:00Z`);
+  return !day.startsWith('0000') && !Number.isNaN(date.getTime()) && date.toISOString().startsWith(day);
+}
+
+export function readDailyBackups(folder: string): FoundBackups {
+  if (statSync(folder, { throwIfNoEntry: false }) === undefined) return { days: [], invalid: [] };
+  const names = readdirSync(folder, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && DAILY.test(entry.name))
+    .map(({ name }) => name);
+  const dayOf = (name: string): string => name.slice('daily-'.length, -'.db'.length);
+  return {
+    days: names.map(dayOf).filter(isDay),
+    invalid: names.filter((name) => !isDay(dayOf(name))),
+  };
+}
+
 const isFileError = (error: unknown): error is Error => error instanceof Error && 'syscall' in error;
 
 const twoDigits = (number: number): string => String(number).padStart(2, '0');

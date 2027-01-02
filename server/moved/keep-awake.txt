@@ -1,0 +1,9 @@
+backend/src/nightdokk/app/background.py | faf526107771 | parts moved to server/src/app/keepAwake.ts
+  KeepAwake
+  KeepAwake.tick
+  KeepAwake.run
+backend/tests/test_keep_awake.py | 1783e7bde4cb | parts moved to server/src/app/keepAwake.test.ts
+  test_the_computer_stays_awake_only_for_a_session_that_works
+  test_the_computer_may_sleep_while_podman_does_not_answer
+  test_one_snapshot_of_the_database_decides
+  test_it_looks_every_second_and_lets_go_when_it_stops
