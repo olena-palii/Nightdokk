@@ -9,6 +9,7 @@ import { newId } from '../../core/ids.ts';
 import { create } from '../../core/model.ts';
 import { Project, type WorktreeInfo } from '../../core/project.ts';
 import type { ArtifactRepositoryPort } from '../../core/repositories.ts';
+import { later } from '../../core/time.ts';
 import { SqliteArtifactRepository } from '../../database/artifacts.ts';
 import { SqliteProjectRepository } from '../../database/catalog.ts';
 import { openDatabase } from '../../database/openDatabase.ts';
@@ -131,8 +132,8 @@ export async function startDemo(folder: string, { port, startId = '' }: { port: 
   const clock = new SystemClock();
   const open = openDatabase(`${folder}/demo.db`);
   const projects = new SqliteProjectRepository(open.database);
-  for (const project of PROJECTS) {
-    projects.createProject(create(Project, { ...project, id: newId(), repo_path: home, created_at: clock.now() }));
+  for (const [index, project] of PROJECTS.entries()) {
+    projects.createProject(create(Project, { ...project, id: newId(), repo_path: home, created_at: later(clock.now(), index) }));
   }
   const executors = new DemoExecutor({ folder, home }, new SqliteArtifactRepository(open.database), clock);
   const starts = new ServerStartGate();
