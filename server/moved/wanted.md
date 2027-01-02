@@ -75,6 +75,7 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **The containers of the local checks start as those of sessions do**, so a lost answer does not end the check, and for a run that is cancelled until just before the start, no container is started. Python looks for the last time after the clone, and stops the container with the next look.
 - **The hour for a local check counts only while the computer is awake**, measured as for connections. In Python on a Mac the hour probably goes on during the sleep, so a check can count as failed after the computer wakes up, although it had less than an hour.
 - **The retention deletes the saved log of a session together with its artifacts.** If the node does not answer, the log is still deleted, and the clones and artifacts wait for a later clean-up. The server log says so once, until a clean-up gets through to that node. The backup is made anyway. In Python the files are on the disk of the server, so nothing waits.
+- **A clean-up that had to leave something** is done again after 5 minutes, not after a day: when the node did not answer, or the fetch of an old clone has to wait. Right after a start the executor is often not connected yet. Python does this only after an error. After a fetch that failed or was refused, both wait a day.
 - **The disk of the server has its own check for free space.** The check of the node no longer covers it. It asks for 1 GB that is free right now. Python asks for 5 GB, and on macOS counts space that the system can clear, which Node cannot read. The node still asks for those 5 GB on its own disk, in the queue and when it creates a container.
 - **Half a line at the end of a saved log is removed** when the log is opened or archived, also one that another container wrote. Order: cut the line, flush the file, then remove the marker.
 - **The folder of the log is flushed** after the marker is renamed and before the line is written, and when the first line creates the log. Without this and the line above, a power cut can damage the log. Both are in [python-mistakes.md](./python-mistakes.md).
@@ -112,11 +113,14 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **The option `--only-known-database` is gone**, because every start compares the database first.
 - **An accepted cancel or archive ends the agent also while Nightdokk stops**, unless Podman fails or the time of the stop is over. Then it waits for the next start. In Python it waits for the next start if the stop came first, so the agent goes on until then.
 - **Background jobs are told to stop as soon as the stop is asked.** Python tells them only after the last request is answered. The server also waits for its loop, but at most 10 seconds for a look at Podman that is still under way, unless the look is stopping a container. Python waits only for the jobs beside the loop.
+- **A cancel or archive that waits for another try comes first in a round**, before the clean-up of the database, fetches, starts and local checks. In Python it comes after them.
+- **The question about the usage limits ends with the server.** The stop cancels it, asks no other provider and waits for it, but at most 10 seconds. In Python the question is not waited for.
 - **The database closes before the executor ends**, and after that the log says nothing more. If starts or jobs are still at work at the deadline, the server leaves without closing it, as in a crash. Python has no executor. It closes the database in any case, but waits for the jobs beside the loop without a limit, and the other threads end with the process.
 - **A request that is still open at the deadline loses its connection.** Python answers it with 500. What is saved is the same.
 - **Nightdokk's own project is registered when the executor answers.** The pages wait for that and for the first look at Podman, together at most 10 seconds. After that the project can appear later. Python registers it before it serves.
 - **The log goes to the standard error output with one form for all lines**, without the address of the visitor. Python writes the requests to the standard output, in the form of its web server.
 - **The log shows Nightdokk's own messages of the level info**, such as "Skipped because Nightdokk is stopping". Python hides them and shows only those of its web server.
+- **All background jobs begin when the executor answers**, or after 10 seconds. Python starts all but the measurement of the agents at once, because it has no executor to wait for.
 
 ## Updates
 
@@ -144,7 +148,8 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A `NIGHTDOKK_DB_PATH` that is a folder** has the reason `disk I/O error`. Python says `unable to open database file`.
 - **A memory limit above 2^53** is rounded, and from about 10^21 on it is shown in a short form such as `1e+21`.
 - **A number in the answers of Podman** has only digits and a sign, and the memory of its machine is no text. Python also takes `1_000` and `"8192"`. A byte order mark before an answer is dropped. Podman prints none of them.
-- **A wrong option of the doctor** prints one line on how to use it and ends with 2, as in Python, but in other words. Options cannot be shortened, `--help` is not known, and a port has only digits and is at most 65535.
+- **The doctor knows the new server** by `server/src/start/main.ts` in its command, and takes the checkout from that path. A relative path counts from the working folder of the process. Another command behind it, such as `doctor`, `prototype-link` or `update-kinds`, is not the server. Python takes the checkout from the working folder of the process, and counts every command of `python -m nightdokk` as the server. This matters only if such a command listens on the port of the backend. The server and the demo of Python are still known too.
+- **A wrong option of the doctor or of `prototype-link`** prints one line on how to use it and ends with 2, as in Python, but in other words. Options cannot be shortened, `--help` is not known, and a port of the doctor has only digits and is at most 65535.
 - **Git in `update-kinds`** runs in the executor, which starts for this one question with an empty temporary folder. The commit before has to have 40 small hex digits. `npm run update` gives it so.
 - **Links in the paths of the settings** stay in `NIGHTDOKK_BACKUP_DIR`, and in the folders of `NIGHTDOKK_DB_PATH` as long as the file does not exist. Python follows them at once. Both reach the same files, but the doctor shows the path with the link. Only when a `..` goes back over a link, they reach different ones. The paths that `npm start` and `npm run doctor` pass on have no `..`.
 
@@ -201,7 +206,7 @@ The length of a text is not a difference: an emoji counts as one character in bo
 ## Overlapping work
 
 - **Taking the same lock twice fails at once.** Python has an `RLock` for the branches and for the runs, and `fetch_once` takes the first one twice through `fetch`. In TypeScript the inner function does not take the lock.
-- **A cancel that arrives while the container of a run starts can be answered before the start is.** The answer to the start then already shows the run as cancelled. In Python, either can come first. The run ends the same way.
+- **A cancel that arrives while the container of a run is created or started can be done before the start is answered.** The answer to the start then shows the run as it is after that: as cancelled, or for a moment as running without the note that it is being cancelled. In Python either can come first. The run ends the same way.
 - **A session turn inside a log turn fails at once**, and so do two turns of one kind, because they could wait for each other for ever.
 - **Turns of a session are first come, first served.** In Python any waiting thread may get the turn next. Two exceptions stay as in Python: after a cancel is asked, all others that wait give up, and a stop lets a waiting report go first. For that the stop gives the turn back, waits until the reports have ended, and then joins the end of the line.
 - **Spawned work that fails is logged.** In Python the thread ends, and the error is only printed.

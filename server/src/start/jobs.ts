@@ -43,7 +43,7 @@ export function joinJobs(needs: JobNeeds) {
   const loop = new NodeLoop({ nodeId, nodes, scheduler, retention, fetches, moveRuns, localChecks, waitingActions, cleanup, clock, log });
   const keepAwake = new KeepAwake({ sessions, states: nodes, nodeId, hold: holdAwake, log });
   const keepChecking = new KeepChecking({ sessions, connections, log });
-  const limitReader = new LimitReader({ sessions, limits, executors, nodeId, providers, image, clock, spawn, log });
+  const limitReader = new LimitReader({ sessions, limits, executors, nodeId, providers, image, clock, log });
   const resourceUsage = new ResourceUsage({
     repository: new SqliteResourceUsageRepository(database),
     executors,

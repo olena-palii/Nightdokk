@@ -5,6 +5,8 @@ import { strip } from '../../core/lines.ts';
 import { type Check, passed, warning } from '../doctor-database/checks.ts';
 
 const BACKEND_COMMAND = / -m (nightdokk|demo\.server)( |$)/;
+const SERVER_COMMAND = /^(.*?[ /]main\.ts)(?! (?:doctor|prototype-link|update-kinds)(?: |$))(?: |$)/;
+const SERVER_FILE = '/server/src/start/main.ts';
 const FRONTEND_COMMAND = /node_modules\/\.bin\/vite( |$)/;
 const SITE_COMMAND = /scripts\/run\.mjs start$/;
 
@@ -25,16 +27,34 @@ function isFolder(folder: string): boolean {
   }
 }
 
+function existingCheckout(folder: string): string | null {
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- the folder of a running process
+  return isFolder(path.join(folder, 'backend/src/nightdokk')) ? realpathSync(folder) : null;
+}
+
+function serverCheckout(folder: string, command: string): string | null {
+  const words = SERVER_COMMAND.exec(command)?.[1]?.split(' ') ?? [];
+  for (let first = 1; first < words.length; first++) {
+    const file = path.resolve(folder, words.slice(first).join(' '));
+    const checkout = file.endsWith(SERVER_FILE) ? existingCheckout(file.slice(0, -SERVER_FILE.length)) : null;
+    if (checkout !== null) return checkout;
+  }
+  return null;
+}
+
+function checkoutAround(folder: string, name: PortName, command: string): string | null {
+  const servesSite = name === 'frontend port' && SITE_COMMAND.test(command);
+  const isKnown = servesSite || (name === 'backend port' ? BACKEND_COMMAND : FRONTEND_COMMAND).test(command);
+  return isKnown ? existingCheckout(servesSite ? folder : path.dirname(folder)) : null;
+}
+
 async function checkoutOf(host: HostProbe, name: PortName, pid: string): Promise<string | null> {
   const command = strip((await host.run(['ps', '-p', pid, '-o', 'command='])).stdout);
   const listing = (await host.run(['lsof', '-a', '-p', pid, '-d', 'cwd', '-Fn'])).stdout;
   const folder = /^n(.*)$/m.exec(listing)?.[1];
   if (folder === undefined) return null;
-  const servesSite = name === 'frontend port' && SITE_COMMAND.test(command);
-  const checkout = servesSite ? folder : path.dirname(folder);
-  const isKnown = servesSite || (name === 'backend port' ? BACKEND_COMMAND : FRONTEND_COMMAND).test(command);
-  // eslint-disable-next-line security/detect-non-literal-fs-filename -- the working folder of a running process
-  return isKnown && isFolder(path.join(checkout, 'backend/src/nightdokk')) ? realpathSync(checkout) : null;
+  const server = name === 'backend port' ? serverCheckout(folder, command) : null;
+  return server ?? checkoutAround(folder, name, command);
 }
 
 async function holdersOf(host: HostProbe, name: PortName, port: number): Promise<Holder[]> {

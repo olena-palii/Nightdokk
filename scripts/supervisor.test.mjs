@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -467,6 +468,19 @@ test('a backend that never answers is ended', async (context) => {
   assert.equal(await run(), 1);
   assert.equal(seen.healthy, 0);
   assert.deepEqual(seen.pids.filter(isRunning), []);
+});
+
+test('a socket that refuses its type of service, which fetch on macOS throws past every catch, does not end the supervisor', async (context) => {
+  const { setTypeOfService } = Socket.prototype;
+  Socket.prototype.setTypeOfService = () => {
+    throw new Error('setTypeOfService EINVAL');
+  };
+  context.after(() => (Socket.prototype.setTypeOfService = setTypeOfService));
+  const { supervisor, run, happens } = await world(context);
+  const ended = run();
+  await happens('healthy 1');
+  supervisor.stop();
+  assert.equal(await ended, 0);
 });
 
 test('a backend that ignores SIGTERM is killed', async (context) => {

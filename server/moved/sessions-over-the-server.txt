@@ -7,7 +7,7 @@ backend/tests/test_sessions_api.py | 428bcf775ccf | parts moved to server/src/st
   test_a_cancel_is_accepted_and_shown_until_its_container_has_stopped | replaced by 'a cancel is shown until Podman has carried it out: the session is $state, Podman $podman' and 'a cancel during an answer is shown until the new container has stopped, and no other answer is taken' in server/src/start/sessionsApi.test.ts
   test_rate_limit_event_replaces_quota_window | replaced by 'a limit that an agent runs into replaces the number measured before' in server/src/start/sessionsApi.test.ts
   test_project_with_session_cannot_be_deleted | replaced by 'a project with a session cannot be deleted' in server/src/start/sessionsApi.test.ts
-  test_the_connections_are_checked_beside_the_background_loop | replaced by 'the connections are checked beside the loop, until the stop' in server/src/start/server.test.ts
+  test_the_connections_are_checked_beside_the_background_loop | replaced by 'the database stays open while a job is at work: %o' in server/src/start/server.test.ts
 backend/tests/test_orchestrator_runner.py | 7e298f8780a1 | parts moved to server/src/start/runsToApproval.test.ts
   test_work_that_comes_back_goes_on_in_the_same_clone_and_waits_for_approval | replaced by 'work that comes back goes on in the same clone with its files, and waits for approval' in server/src/start/runsToApproval.test.ts
   test_the_handed_over_commit_is_the_agents_even_if_the_branch_moves_before_approval | replaced by 'the handed over commit is the one of the agent, even if its branch moves before the approval' in server/src/start/runsToApproval.test.ts

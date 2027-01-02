@@ -56,7 +56,7 @@ export class LogReaders {
   async startMissing(onNode?: string): Promise<void> {
     const { sessions, output, log } = this.#parts;
     const running = new Map<string, Session>();
-    for (const session of sessions.listSessions({ state: 'running' })) {
+    for (const session of sessions.listRunningSessions()) {
       if (session.container_id !== null && !isFinishing(session)) running.set(session.container_id, session);
     }
     const containers = new Set(running.keys());

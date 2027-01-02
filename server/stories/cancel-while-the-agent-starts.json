@@ -1,6 +1,6 @@
 {
   "about": "One agent is cancelled before its container starts, another one after the start was sent. Neither keeps running.",
-  "differs": "Two calls end at the same moment. The new server answers the cancel first, so the start of the run already shows the run as cancelled. Python can do both, and its player always lets the start answer first.",
+  "differs": "The new server finishes the cancel before it answers the start. So the answer to the start shows the first run without the reason that it is being cancelled, and the second run as cancelled already. Python can do both, and its player always lets the start answer first.",
   "steps": [
     { "hold": "create" },
     { "call": "POST /api/runs", "body": {"task": "First task"}, "save_as": "run" },

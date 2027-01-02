@@ -1,4 +1,5 @@
 import type { Rollback } from '@/domain/rollback';
+import type { ReportedProblem } from "@/domain/leadRollback";
 import { TODAY } from '@/domain/today';
 
 export const ROLLBACK_SINCE = `${TODAY} 07:00`;
@@ -33,4 +34,9 @@ export const INITIAL_ROLLBACKS: readonly Rollback[] = [
     by: 'you',
     reason: 'The list jumped while I was reading it',
   },
+];
+
+export const REPORTED_PROBLEMS: readonly ReportedProblem[] = [
+  { says: 'The queue on a run stays empty', words: ['queue', 'empty'], target: 'h-132', proven: true },
+  { says: 'The chat is hard to read on my phone', words: ['chat', 'phone'], target: 'h-130', proven: false },
 ];

@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { get } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
 import { endGroup } from './process-groups.mjs';
 
@@ -28,12 +29,19 @@ export function readGit(folder, ...args) {
 
 export const commitOf = (folder) => readGit(folder, 'rev-parse', '--verify', 'HEAD^{commit}');
 
+const answerOf = (url, signal) =>
+  new Promise((resolve, reject) => {
+    get(url, { agent: false, signal }, (response) => {
+      response.destroy();
+      resolve(response);
+    }).on('error', reject);
+  });
+
 async function answers(url, id, signal) {
   while (!signal.aborted) {
     try {
-      const response = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(TRY_MS)]) });
-      await response.body?.cancel();
-      if (response.ok && response.headers.get('x-nightdokk-start') === id) return true;
+      const { statusCode, headers } = await answerOf(url, AbortSignal.any([signal, AbortSignal.timeout(TRY_MS)]));
+      if (statusCode === 200 && headers['x-nightdokk-start'] === id) return true;
     } catch {}
     await delay(PAUSE_MS, undefined, { signal }).catch(() => {});
   }

@@ -1,12 +1,18 @@
 {
   "about": "A cancel without Podman is kept over a restart and tried again until the agent is stopped.",
   "steps": [
+    { "call": "GET /api/projects", "save_as": "projects" },
+    { "call": "POST /api/sessions", "body": {"project_id": "{projects.0.id}", "title": "Ask first", "provider": "codex", "agent": "coder", "prompt": "Ask first"}, "save_as": "asks" },
+    { "container": 1, "says": ["id", "wait"], "exits": 0 },
+    { "pass_seconds": 10 },
     { "call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run" },
-    { "container": 1, "says": ["id", "progress"] },
+    { "container": 2, "says": ["id", "progress"] },
     { "podman": "gone" },
+    { "call": "POST /api/sessions/{asks.id}/cancel" },
     { "call": "POST /api/sessions/{run.session_ids.0}/cancel" },
     { "pass_seconds": 10 },
     { "restart": true },
+    { "call": "GET /api/sessions/{asks.id}" },
     { "call": "GET /api/runs/{run.id}" },
     { "pass_seconds": 20 },
     { "next": "stop", "gets": "refused" },
@@ -15,6 +21,7 @@
     { "call": "GET /api/runs/{run.id}" },
     { "pass_seconds": 10 },
     { "call": "GET /api/runs/{run.id}" },
+    { "call": "GET /api/sessions/{asks.id}" },
     { "call": "GET /api/sessions/{run.session_ids.0}/events/stream" }
   ]
 }

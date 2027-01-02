@@ -1,7 +1,7 @@
 import type { ClockPort } from '../core/providers.ts';
 import { later, type Time } from '../core/time.ts';
 import type { Log } from '../core/log.ts';
-import { type BackgroundJob, endsWithin, guarded, repeat } from './background.ts';
+import { type BackgroundJob, endsSoonAfter, guarded, repeat } from './background.ts';
 import type { BranchFetches } from './branchFetches.ts';
 import type { ContainerCleanup } from './containerCleanup.ts';
 import type { LimitScheduler } from './limitScheduler.ts';
@@ -11,7 +11,6 @@ import type { WaitingActions } from './waitingActions.ts';
 
 const ROUND_MS = 1000;
 const LOOK_MS = 10_000;
-const LAST_LOOK_MS = 10_000;
 const CONTAINERS_MS = 10_000;
 const CLEANUP_MS = 60 * 60 * 1000;
 const RETENTION_MS = 24 * 60 * 60 * 1000;
@@ -38,6 +37,7 @@ export class NodeLoop implements BackgroundJob {
   readonly #firstLook = Promise.withResolvers<undefined>();
   #nextLook: Time;
   #nextRetention: Time;
+  #nextActions: Time;
   #nextContainers: Time;
   #nextCleanup: Time;
 
@@ -46,6 +46,7 @@ export class NodeLoop implements BackgroundJob {
     const now = parts.clock.now();
     this.#nextLook = now;
     this.#nextRetention = now;
+    this.#nextActions = now;
     this.#nextContainers = now;
     this.#nextCleanup = now;
   }
@@ -67,6 +68,7 @@ export class NodeLoop implements BackgroundJob {
       if (isDue && !stopped.aborted) await work();
     };
     await step(this.#isDue(this.#nextLook), () => this.#look(stopped));
+    await step(!nodes.isDown(nodeId) && this.#isDue(this.#nextActions), () => this.#carryOutActions());
     await step(nodes.isRecovered(nodeId), () => this.#watchSessions());
     await step(this.#isDue(this.#nextRetention), () => this.#keepDatabase());
     if (!nodes.isDown(nodeId)) await this.#workWithPodman(step);
@@ -74,13 +76,13 @@ export class NodeLoop implements BackgroundJob {
 
   async #look(stopped: AbortSignal): Promise<void> {
     const { nodeId, nodes } = this.#parts;
-    const looking = nodes.look(nodeId);
-    const stop = new AbortController();
-    const asked = new Promise<void>((resolve) => stopped.addEventListener('abort', () => resolve(), { once: true, signal: stop.signal }));
-    await Promise.race([looking, asked]);
-    stop.abort();
-    if (stopped.aborted) await endsWithin(looking, LAST_LOOK_MS);
+    await endsSoonAfter(stopped, nodes.look(nodeId));
     this.#nextLook = this.#in(LOOK_MS);
+  }
+
+  async #carryOutActions(): Promise<void> {
+    await this.#guarded(() => this.#parts.waitingActions.carryOutWaiting(), 'Waiting actions could not be listed');
+    this.#nextActions = this.#in(CONTAINERS_MS);
   }
 
   async #watchSessions(): Promise<void> {
@@ -101,12 +103,11 @@ export class NodeLoop implements BackgroundJob {
   }
 
   async #workWithPodman(step: Step): Promise<void> {
-    const { nodeId, fetches, moveRuns, localChecks, waitingActions, cleanup } = this.#parts;
+    const { nodeId, fetches, moveRuns, localChecks, cleanup } = this.#parts;
     await step(true, () => this.#guarded(() => fetches.fetchAll(nodeId), 'Branch fetch scheduler tick failed'));
     await step(true, () => this.#guarded(() => moveRuns(nodeId), 'Orchestrator scheduler tick failed'));
     await step(true, () => this.#guarded(() => localChecks.tick(), 'Local checks tick failed'));
     await step(this.#isDue(this.#nextContainers), async () => {
-      await this.#guarded(() => waitingActions.carryOutWaiting(), 'Waiting actions could not be listed');
       await this.#guarded(() => cleanup.stopUnneeded(nodeId), 'Unneeded containers could not be listed');
       this.#nextContainers = this.#in(CONTAINERS_MS);
     });

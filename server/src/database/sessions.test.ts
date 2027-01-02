@@ -149,7 +149,7 @@ it('lists running sessions, also those that are closed', () => {
   const { database, sessions } = stored();
   for (const number of [2, 3]) sessions.createSession(anotherSession(number, { state: 'running' }));
   new SqliteActionRepository(database).saveClosing(idOf(2), 'cancel', NOW);
-  expect(idsOf(sessions.listRunningSessions()).sort()).toEqual([idOf(2), idOf(3)]);
+  expect(idsOf(sessions.listRunningSessions())).toEqual([idOf(2), idOf(3)]);
 });
 
 it('lists sessions that are over and whose branch nobody fetched', () => {

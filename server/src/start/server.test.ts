@@ -1,11 +1,29 @@
-import { expect, it, vi } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
+import type { BackgroundJob } from '../app/background.ts';
+import { sql } from '../database/sql.ts';
+import { KeepAwake } from '../app/keepAwake.ts';
 import { KeepChecking } from '../app/connectionWatch.ts';
-import { temporaryFolder } from '../test/storedSession.ts';
+import { LimitReader } from '../app/limitReader.ts';
+import { NodeLoop } from '../app/nodeLoop.ts';
+import { ResourceUsage } from '../features/resource-usage/resourceUsage.ts';
 import { serverPartsOf } from '../test/stories/newServer.ts';
 import { pretendPartsIn } from '../test/stories/playStory.ts';
+import { temporaryFolder } from '../test/storedSession.ts';
 import { WholeServer } from '../test/wholeServer.ts';
 import { startServer } from './server.ts';
 import { StopRequest } from './stopRequest.ts';
+
+it('a run shows the load that was measured last', async () => {
+  const nightdokk = await WholeServer.start();
+  const { id } = await nightdokk.startSession();
+  const reading = { container: 'container-1', session: id, cpu_micros: 1, taken_micros: 2, memory_bytes: 4096 };
+  vi.spyOn(nightdokk.parts.executor.containers.port, 'load').mockResolvedValue([reading]);
+  await nightdokk.pass(10);
+  const load = { cpu: null, memory_bytes: 4096 };
+  expect((await nightdokk.ask(`GET /api/runs/${id}/resources`)).body).toMatchObject({
+    sessions: [{ session_id: id, current: load, peak: load }],
+  });
+});
 
 it('sessions, runs, approvals and replies are refused after the stop, and nothing of them is saved', async () => {
   const nightdokk = await WholeServer.start();
@@ -37,12 +55,23 @@ it('sessions, runs, approvals and replies are refused after the stop, and nothin
   expect([(await ask('GET /api/sessions')).body, (await ask('GET /api/runs')).body]).toEqual(before);
 });
 
-it('the connections are checked beside the loop, until the stop', async () => {
-  const checking = vi.spyOn(KeepChecking.prototype, 'run');
-  const parts = serverPartsOf(pretendPartsIn(temporaryFolder()));
-  const stop = new StopRequest(parts.starts, 1000);
-  const server = await startServer(parts, stop, { host: '127.0.0.1', port: 0 });
-  expect(checking).toHaveBeenCalledExactlyOnceWith(stop.signal);
-  stop.askToStop();
-  expect(await server.end()).toBe(true);
-});
+it.each([NodeLoop, KeepAwake, KeepChecking, LimitReader, ResourceUsage])(
+  'the database stays open while a job is at work: %o',
+  async (Job) => {
+    const parts = serverPartsOf(pretendPartsIn(temporaryFolder()));
+    onTestFinished(() => parts.open.close());
+    const held = Promise.withResolvers<undefined>();
+    const run = Reflect.get(Job.prototype, 'run');
+    const isHeld = vi.spyOn(Job.prototype, 'run').mockImplementation(async function (this: BackgroundJob, stopped) {
+      await run.call(this as never, stopped);
+      await held.promise;
+    });
+    const stop = new StopRequest(parts.starts, 500);
+    const server = await startServer(parts, stop, { host: '127.0.0.1', port: 0 });
+    stop.askToStop();
+    expect(await server.end()).toBe(false);
+    expect(isHeld).toHaveBeenCalledExactlyOnceWith(stop.signal);
+    expect(parts.open.database.all(sql`SELECT 1 AS one`)).toEqual([{ one: 1 }]);
+    held.resolve(undefined);
+  },
+);

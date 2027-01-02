@@ -109,7 +109,8 @@ describe('Lead setup', () => {
 
   it('decides the waiting questions at once when every design is left to the lead', () => {
     open('#/lead-setup/nightdokk');
-    press('Always the lead');
+    const approvers = within(screen.getByRole('group', { name: 'Who approves designs' }));
+    fireEvent.click(approvers.getByRole('button', { name: 'Always the lead' }));
     window.history.pushState(null, '', '#/designs/design-34');
     fireEvent(window, new PopStateEvent('popstate'));
     expect(screen.getByText(/^Nightdokk lead approved this text/)).toBeInTheDocument();

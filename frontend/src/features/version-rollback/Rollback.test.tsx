@@ -1,5 +1,6 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { PrototypeApp } from '@/prototype/PrototypeShell';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { mockRollback, ROLLBACK_EXAMPLES } from '@/mocks/versionRollback';
 import { BeforeUpdate } from './RollbackNotes';
@@ -76,5 +77,24 @@ describe('the block Rollback', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Update and reload' }));
     expect(screen.getByText('Updated 5 days ago')).toBeVisible();
     expect(screen.queryByText('These 6 commits were installed.')).not.toBeInTheDocument();
+  });
+
+  it('keeps the notice until the bad change is taken out', () => {
+    window.history.replaceState(null, '', '#/settings/update');
+    render(<PrototypeApp />);
+    const go = (hash: string) =>
+      act(() => {
+        window.location.hash = hash;
+        fireEvent(window, new HashChangeEvent('hashchange'));
+      });
+    fireEvent.click(screen.getByRole('button', { name: 'Rollback and reload' }));
+    expect(screen.getByText(/You rolled back the last update/)).toBeInTheDocument();
+
+    go('#/history');
+    fireEvent.click(screen.getByRole('button', { name: 'Rollback Show the queue on the page of a run' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'What was wrong?' })).getByRole('button', { name: 'Rollback' }));
+    go('#/settings/update');
+
+    expect(screen.queryByText(/You rolled back the last update/)).not.toBeInTheDocument();
   });
 });

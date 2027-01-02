@@ -150,7 +150,7 @@ export async function startNewServer(given: PretendParts) {
     await beside.resourceUsage.sample();
     beside.keepAwake.tick();
     beside.keepChecking.tick();
-    beside.limitReader.tick();
+    await beside.limitReader.tick(going);
   };
   const becomeQuiet = async (): Promise<void> => {
     pauses.letGo();

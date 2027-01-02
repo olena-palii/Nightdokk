@@ -1,0 +1,30 @@
+backend/tests/test_cancel_run.py | 7b0f337966d2 | parts moved to server/src/start/runsWithSessions.test.ts
+  test_a_failed_run_stays_open_until_you_cancel_it_and_keeps_its_reason
+  test_a_cancel_that_cannot_be_saved_leaves_the_run_failed_and_its_sessions_open | replaced by 'a cancel that cannot save %s leaves the run failed and its session open' in server/src/start/runsWithSessions.test.ts
+  test_after_a_restart_the_sessions_of_a_cancelled_run_are_still_archived
+  test_a_working_run_that_you_cancel_stops_its_agent_and_stays_cancelled | replaced by 'a working run that you cancel stops its agent, keeps its commits and stays cancelled' in server/src/start/runsWithSessions.test.ts
+  test_a_cancelled_run_that_waited_is_being_stopped_until_its_session_is_archived | replaced by 'a cancelled run that waited is being stopped until its session is archived: %s' in server/src/start/runsWithSessions.test.ts
+  test_a_cancelled_run_that_waited_for_its_connection_never_continues | replaced by 'a cancelled run that waited for its connection never continues, also if it holds: %s' in server/src/start/runsWithSessions.test.ts
+backend/tests/test_archive.py | ca1343c6df4f | parts moved to server/src/start/runsWithSessions.test.ts
+  test_the_steps_of_a_run_are_archived_only_when_the_run_is_done
+  test_a_cancelled_run_archives_its_steps_and_a_failed_one_does_not | replaced by 'a cancelled run archives its steps and a failed one does not: %s' in server/src/start/runsWithSessions.test.ts
+  test_a_run_does_not_end_while_the_archive_of_a_step_cannot_be_saved
+backend/tests/test_run_capacity.py | f15ac48dd277 | parts moved to server/src/start/runsWithSessions.test.ts
+  test_podman_going_down_pauses_the_runs_and_holds_the_queue
+  test_a_run_says_that_its_step_is_being_cancelled_until_it_is
+backend/tests/test_cancel_orders.py | f1775a50cf11 | parts moved to server/src/app/outputReaderOrders.test.ts
+  test_a_cancel_wins_at_every_point_of | replaced by 'the reader and %j keep the log and the database together in every order' in server/src/app/outputReaderOrders.test.ts for what an agent reports and an outage, 'the rules hold in every order, with a failure: %s, %s and %s' in server/src/app/sessionOrders.test.ts for a stop and another cancel, the same test in server/src/app/sessionOrdersOfALaunch.test.ts for a first start and a start that cannot be stopped, 'from %s, %j keep one agent, one answer and every accepted action in every order: %j' in server/src/app/sessionServiceOrders.test.ts for a reply and a resume, 'a failed start waits while the turn is taken, and a cancelled session stays cancelled' in server/src/app/sessionLaunches.test.ts for a failed start that is saved again, 'a launch keeps the state of a session whose cancel cannot stop it' in the same file for a stop that never works, 'a cancel sent while the session is being stopped still wins: its stop %s' in server/src/app/sessionStops.test.ts for a stalled turn whose agent is still being stopped, and 'a reader that would give up leaves the session to its cancel' in server/src/app/logReaders.test.ts for a log that cannot be read
+backend/tests/test_unsaved_failed_starts.py | d7cc160f2c0b | parts moved to server/src/start/runsWithSessions.test.ts
+  test_a_run_waits_for_a_step_that_is_not_saved_as_failed | replaced by 'a run waits for a step that is not saved as failed, also when its first step was lost: %s' in server/src/start/runsWithSessions.test.ts
+backend/tests/test_workflow_step_orders.py | ec3bf2cc2dc0 | parts moved to server/src/start/runsWithSessions.test.ts
+  test_a_step_that_the_database_does_not_save_as_running_fails_its_run | replaced by 'a step that the database does not save as running fails its run and leaves no agent' in server/src/start/runsWithSessions.test.ts
+backend/tests/test_runs_on_github.py | 4451d040ffcc | parts moved to server/src/start/runsWithSessions.test.ts
+  test_a_run_that_goes_back_is_running_as_soon_as_its_return_is_saved
+backend/src/nightdokk/app/session_repositories.py | 7b37eadc2b18 | parts moved to server/src/start/records.ts
+  SessionRepositories | replaced by recordsOf in server/src/start/records.ts
+  SessionRepositories.folder_of | replaced by ProjectPlaceOf in server/src/app/sessions.ts, because only the executor knows the folders
+backend/src/nightdokk/app/session_host.py | 4b7fb28fd471 | parts moved to server/src/start/sessions.ts
+  SessionStorage | replaced by SessionNeeds in server/src/start/sessions.ts, whose folder data holds the saved output
+  SessionStorage.sign_in_marks | left out, because only the executor knows the folder, and the server asks it for signInMark
+backend/tests/session_world.py | 385f341862eb | moved to server/src/test/rulesWorld.ts
+backend/tests/turns.py | 8feb0f7a5211 | moved to server/src/test/turns.ts
