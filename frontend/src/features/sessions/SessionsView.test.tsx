@@ -103,13 +103,13 @@ describe('SessionsView', () => {
     expect(listed('term-91c2')).not.toBeInTheDocument();
     expect(days()).toEqual([expect.stringMatching(/^Yesterday/)]);
 
-    fireEvent.click(chip('Orchestrator'));
+    fireEvent.click(chip('Run'));
     expect(days().slice(0, 2)).toEqual([expect.stringMatching(/^Today/), expect.stringMatching(/^Yesterday/)]);
   });
 
   it('lists the sessions of the agents of runs apart, each with its role and a link to its run', () => {
     show();
-    fireEvent.click(chip('Orchestrator'));
+    fireEvent.click(chip('Run'));
     expect(listed('session-57')).not.toBeInTheDocument();
     fireEvent.change(screen.getByRole('searchbox', { name: 'Filter sessions' }), { target: { value: 'run-103' } });
     const rows = screen.getAllByRole('row').slice(1);
@@ -124,7 +124,7 @@ describe('SessionsView', () => {
 
   it('shows the session of a run’s agent read-only', () => {
     show();
-    fireEvent.click(chip('Orchestrator'));
+    fireEvent.click(chip('Run'));
     fireEvent.click(screen.getByRole('button', { name: /^Verify · Add CSV import validation/ }));
     const panel = within(screen.getByRole('tabpanel', { name: 'Run details' }));
     expect(panel.getByText(/The message is clear now/)).toBeVisible();
@@ -227,7 +227,7 @@ describe('SessionsView', () => {
     show();
     fireEvent.click(screen.getByRole('button', { name: 'Create new' }));
     const dialog = within(screen.getByRole('dialog', { name: 'Create new' }));
-    expect(dialog.queryByRole('button', { name: 'Orchestrator' })).not.toBeInTheDocument();
+    expect(dialog.queryByLabelText('Profile')).not.toBeInTheDocument();
     fireEvent.change(dialog.getByRole('textbox', { name: 'Task' }), { target: { value: 'Check the backup script' } });
     fireEvent.click(dialog.getByRole('button', { name: 'Start agent' }));
     expect(screen.getByRole('row', { name: /Check the backup script/ })).toHaveAttribute('aria-selected', 'true');

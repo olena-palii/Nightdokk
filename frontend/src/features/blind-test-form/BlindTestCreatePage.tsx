@@ -179,8 +179,8 @@ export function BlindTestCreatePage({
           <div className="space-y-1">
             <h1 className="text-style-title">New blind test</h1>
             <p className="text-style-caption">
-              Give the same task to 2 to 4 versions: agents, orchestrators, or a mix of both. In each round every version does the task
-              once, and you pick the best result without seeing which version made it.
+              Give the same task to 2 to 4 versions: agents, run profiles, or a mix of both. In each round every version does the task once,
+              and you pick the best result without seeing which version made it.
             </p>
           </div>
           <BasicsRow

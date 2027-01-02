@@ -42,9 +42,7 @@ function AgentBlock({ profile, update }: BlockProps) {
 function RoutingBlock({ profile: { routingSkill }, update }: BlockProps) {
   const orchestratorDefault = useProfilesStore().marks.default;
   return (
-    <Block
-      title="Orchestrator for a task"
-      note="The manager chooses an orchestrator profile for each task. You write the rules in the skill.">
+    <Block title="Run profile for a task" note="The manager chooses a run profile for each task. You write the rules in the skill.">
       <Rows
         rows={[
           {

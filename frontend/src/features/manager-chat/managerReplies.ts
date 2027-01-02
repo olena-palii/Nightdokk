@@ -39,8 +39,8 @@ function questionsText({ manager }: DirectionContext): string {
 }
 
 function profileText(routingSkill: string | null): string {
-  if (routingSkill === null) return 'Every task gets the default orchestrator profile, because no skill with rules is chosen.';
-  return `I choose the orchestrator profile for each task by the rules in \`${routingSkill}\`. When no rule fits, I take the default profile.`;
+  if (routingSkill === null) return 'Every task gets the default run profile, because no skill with rules is chosen.';
+  return `I choose the run profile for each task by the rules in \`${routingSkill}\`. When no rule fits, I take the default profile.`;
 }
 
 const RULES: readonly ReplyRule<DirectionContext>[] = [

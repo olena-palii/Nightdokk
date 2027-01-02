@@ -30,7 +30,7 @@ const show = () =>
   );
 
 const goTo = (name: RegExp) =>
-  fireEvent.click(within(screen.getByRole('tablist', { name: 'Agents view sections' })).getByRole('tab', { name }));
+  fireEvent.click(within(screen.getByRole('tablist', { name: 'Runs view sections' })).getByRole('tab', { name }));
 
 const days = () => screen.queryAllByRole('rowheader').map((header) => header.textContent);
 

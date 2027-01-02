@@ -44,14 +44,15 @@ export class PullRequests implements RunPullRequestsPort {
 
   constructor(parts: PullRequestParts) {
     this.#parts = parts;
-    const looked = {
-      what: 'the pull requests',
-      listed: () => parts.repository.unfinished(),
-      keyOf: ({ run, commit, cancelled }: Publication) => `${run} ${commit} ${String(cancelled)}`,
-      isDue: () => true,
-      look: (each: Publication, stopped: AbortSignal) => this.#look(each, stopped),
-    };
-    this.looks = new RepeatedLooks(looked, parts.clock, parts.log);
+    this.looks = new RepeatedLooks<Publication>(
+      {
+        what: 'the pull requests',
+        listed: () => parts.repository.unfinished(),
+        keyOf: ({ run, commit, cancelled }) => `${run} ${commit} ${String(cancelled)}`,
+        look: (each, stopped) => this.#look(each, stopped),
+      },
+      parts,
+    );
   }
 
   async facts(run: OrchestratorRun, head: string | null): Promise<PullRequestFacts | null> {

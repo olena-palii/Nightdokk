@@ -18,7 +18,7 @@ One name for each concept, used in the interface, the code and the documents. A 
 | **Run agent** | The agent that does the whole work of a run and answers for its result. |
 | **Review agent** | An agent that examines the change in the stage Agent review, such as one that looks for security problems. |
 | **Manager** | An agent you talk to about one page or one direction of work, not about a single run. |
-| **Orchestrator profile** | The saved settings of a run: its agents with their models and skills, its review steps, and its limits. |
+| **Run profile** | The saved settings of a run: its agents with their models and skills, its review steps, and its limits. |
 | **Skill** | Written instructions an agent follows for one kind of work. |
 
 ## Where a run is

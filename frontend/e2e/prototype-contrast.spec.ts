@@ -43,8 +43,8 @@ const PAGES = [
     shapes: ['.chart-lead', '.chart-manual', '.level > *'],
   },
   {
-    route: 'agents/requests',
-    title: 'Agents',
+    route: 'runs/requests',
+    title: 'Runs',
     ready: 'Permission',
     shapes: [
       '.level > *',
@@ -74,7 +74,7 @@ const PAGES = [
   {
     route: 'stages',
     title: 'Agent setup',
-    ready: 'Orchestrator profile',
+    ready: 'Run profile',
     shapes: ['.level > *', '[role="switch"]'],
   },
   {

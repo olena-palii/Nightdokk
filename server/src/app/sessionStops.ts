@@ -1,5 +1,6 @@
 import type { Closing } from '../core/endings.ts';
 import { SessionIsClosingError } from '../core/errors.ts';
+import type { Locks } from '../core/lock.ts';
 import type { Log } from '../core/log.ts';
 import type { ClockPort } from '../core/providers.ts';
 import { changeSession, isClosing, isFinishing, type Session } from '../core/session.ts';
@@ -12,6 +13,7 @@ interface StopParts {
   readonly records: SessionRecords;
   readonly clock: ClockPort;
   readonly turns: SessionTurns;
+  readonly logTurns: Locks;
   readonly states: SessionStates;
   readonly containers: SessionContainers;
   readonly logs: { compress(sessionId: string): Promise<void> };
@@ -19,6 +21,7 @@ interface StopParts {
 }
 
 type Save = (session: Session) => Session;
+type SavesEnd = () => boolean | Promise<boolean>;
 
 export interface Accepted {
   readonly session: Session;
@@ -76,12 +79,19 @@ export class SessionStops {
   }
 
   async stop(sessionId: string, still: Still, save: Save): Promise<Session> {
-    const ended = await this.#parts.turns.turnOfAStop(sessionId, (isFree) => this.#saveAndCarryOut(sessionId, isFree && still, save));
+    const { turns, logTurns } = this.#parts;
+    const ended = await turns.turnOfAStop(sessionId, (isFree) =>
+      this.#endAndCarryOut(sessionId, () => isFree && logTurns.hold(sessionId, () => this.saveIfStill(sessionId, still, save))),
+    );
     return ended ?? this.#session(sessionId);
   }
 
-  async report(sessionId: string, still: Still, save: Save): Promise<Session> {
-    const ended = await this.#parts.turns.turnOfAReport(sessionId, (isFree) => this.#saveAndCarryOut(sessionId, isFree && still, save));
+  report(sessionId: string, still: Still, save: Save): Promise<Session> {
+    return this.reportAfter(sessionId, () => this.saveIfStill(sessionId, still, save));
+  }
+
+  async reportAfter(sessionId: string, savesEnd: SavesEnd): Promise<Session> {
+    const ended = await this.#parts.turns.turnOfAReport(sessionId, (isFree) => this.#endAndCarryOut(sessionId, () => isFree && savesEnd()));
     return ended ?? this.#session(sessionId);
   }
 
@@ -140,8 +150,8 @@ export class SessionStops {
     records.sessions.updateSession(changeSession(session, { question_id: null }));
   }
 
-  async #saveAndCarryOut(sessionId: string, still: Still | false, save: Save): Promise<Session | null> {
-    if (still === false || !this.saveIfStill(sessionId, still, save)) return null;
+  async #endAndCarryOut(sessionId: string, savesEnd: SavesEnd): Promise<Session | null> {
+    if (!(await savesEnd())) return null;
     try {
       return await this.#carryOutEnding(this.#session(sessionId));
     } catch (error) {

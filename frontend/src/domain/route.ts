@@ -109,16 +109,16 @@ function openedHistory(part: string | undefined, id: string | undefined): Protot
   return part === 'at' && id ? { page: 'history', at: id } : { page: 'history' };
 }
 
+function parseRuns([a, b, c, d]: RouteParts): PrototypeRoute {
+  if (a === 'sessions') return parseSessions('active', [b, c, d]);
+  const tab = oneOf(agentTabs, a, 'orchestrators');
+  return { page: 'agents', tab, ...openedRun([b, c, d], DEFAULT_DETAIL_TAB[tab]) };
+}
+
 const routeParsers = new Map<string, (parts: RouteParts) => PrototypeRoute>([
   ['home', ([kind, id]) => ({ page: 'home', detail: homeDetail(kind, id) })],
-  [
-    'agents',
-    ([a, b, c, d]) => {
-      if (a === 'sessions') return parseSessions('active', [b, c, d]);
-      const tab = oneOf(agentTabs, a, 'orchestrators');
-      return { page: 'agents', tab, ...openedRun([b, c, d], DEFAULT_DETAIL_TAB[tab]) };
-    },
-  ],
+  ['runs', parseRuns],
+  ['agents', parseRuns],
   ['manager-setup', ([a]) => ({ page: 'manager-setup', profile: a || null })],
   ['sessions', ([a, ...rest]) => parseSessions(oneOf(sessionTabs, a, 'active'), rest)],
   [
@@ -201,6 +201,10 @@ function decodePart(part: string): string {
   }
 }
 
+export function currentAddress(address: string): string {
+  return address.replace(/^#\/agents(?!\/sessions)(?=\/|\?|$)/, '#/runs');
+}
+
 export function parseRoute(hash: string): PrototypeRoute {
   const [head = '', ...rest] = hash.replace(/^#\/?/, '').split('/').map(decodePart);
   const parse = routeParsers.get(head);
@@ -223,7 +227,7 @@ const routeFormatters: { [P in PrototypeRoute['page']]: (route: RouteOf<P>) => (
     if (!detail) return ['home'];
     return ['home', detail.kind, detailId(detail)];
   },
-  agents: (route) => ['agents', ...runListParts(route)],
+  agents: (route) => ['runs', ...runListParts(route)],
   sessions: (route) => ['sessions', ...runListParts(route)],
   run: (route) => ['run', route.runId, route.tab],
   stages: (route) => {
@@ -303,7 +307,7 @@ export function parentRoute(route: PrototypeRoute): PrototypeRoute {
 
 const PAGE_LABELS: Record<Exclude<PrototypeRoute['page'], 'issues'>, string> = {
   home: 'Home',
-  agents: 'Agents',
+  agents: 'Runs',
   sessions: 'Sessions',
   run: 'Run',
   stages: 'Agent setup',

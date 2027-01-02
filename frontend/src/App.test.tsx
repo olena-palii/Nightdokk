@@ -893,7 +893,7 @@ describe('the product Settings page', () => {
   it.each([
     ['#/sessions', 'Loading…'],
     ['#/sessions/active/one/chat', 'Loading…'],
-    ['#/agents/requests', 'Loading…'],
+    ['#/runs/requests', 'Loading…'],
     ['#/run/one/chat', 'Loading…'],
   ])('says on %s only that Nightdokk does not answer, and fills the page by itself', async (address, loading) => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -1187,16 +1187,16 @@ describe('the product Settings page', () => {
     vi.useRealTimers();
   });
 
-  it('leads back to Agents from Settings', async () => {
+  it('leads back to Runs from Settings', async () => {
     render(<App />);
-    expect(await screen.findByText('No agents are working right now.')).toBeInTheDocument();
+    expect(await screen.findByText('No runs are working right now.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     await screen.findByRole('heading', { name: 'Settings' });
-    expect(screen.getByText('No agents are working right now.')).not.toBeVisible();
+    expect(screen.getByText('No runs are working right now.')).not.toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Agents' }));
-    expect(window.location.hash).toBe('#/agents/requests');
-    expect(await screen.findByRole('heading', { name: 'Agents' })).toBeVisible();
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Runs' }));
+    expect(window.location.hash).toBe('#/runs/requests');
+    expect(await screen.findByRole('heading', { name: 'Runs' })).toBeVisible();
   });
 
   it('lists each page once in the menu', () => {
@@ -1204,7 +1204,7 @@ describe('the product Settings page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
     for (const name of ['Pages', 'Main']) {
       const items = within(screen.getByRole('navigation', { name })).getAllByRole('button');
-      expect(items.map((item) => item.textContent)).toEqual(['Agents', 'Sessions']);
+      expect(items.map((item) => item.textContent)).toEqual(['Runs', 'Sessions']);
     }
   });
 
@@ -1218,14 +1218,34 @@ describe('the product Settings page', () => {
     expect(screen.getByRole('link', { name: 'Open prototype' })).toHaveAttribute('href', '/prototype.html');
   });
 
+  it.each([
+    ['#/agents', '#/runs'],
+    ['#/agents/done', '#/runs/done'],
+    ['#/agents/ready/run-1/overview', '#/runs/ready/run-1/overview'],
+  ])('leads the old address %s to %s, on load and later', (old, now) => {
+    window.location.hash = old;
+    render(<App />);
+    expect(window.location.hash).toBe(now);
+    expect(screen.queryByRole('heading', { name: 'Page not found' })).not.toBeInTheDocument();
+    act(() => {
+      window.location.hash = '#/settings';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    act(() => {
+      window.location.hash = old;
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(window.location.hash).toBe(now);
+  });
+
   it('leads an old link to the Inbox to the start page', () => {
     window.location.hash = '#/inbox';
     render(<App />);
-    expect(screen.getByRole('heading', { name: 'Agents' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Runs' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Page not found' })).not.toBeInTheDocument();
   });
 
-  it('says an unknown address has no page instead of showing Agents', () => {
+  it('says an unknown address has no page instead of showing Runs', () => {
     window.location.hash = '#/nowhere';
     render(<App />);
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();

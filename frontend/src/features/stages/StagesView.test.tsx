@@ -56,7 +56,7 @@ describe('StagesView', () => {
   it('opens the profile of a link again after another one was chosen on the plain Stages page', () => {
     const { show } = renderStages(null, 'Low cost');
     show(null);
-    chooseValue(screen.getByRole('combobox', { name: 'Orchestrator profile' }), 'Double review');
+    chooseValue(screen.getByRole('combobox', { name: 'Run profile' }), 'Double review');
     expect(screen.getByRole('region', { name: 'Profile: Double review' })).toBeVisible();
     show(null, 'Low cost');
     expect(screen.getByRole('region', { name: 'Profile: Low cost' })).toBeVisible();
@@ -78,7 +78,7 @@ describe('StagesView', () => {
 
   it('shows the settings under the name of the open profile, and says when they are unsaved edits', () => {
     renderStages(null);
-    chooseValue(screen.getByRole('combobox', { name: 'Orchestrator profile' }), 'Low cost');
+    chooseValue(screen.getByRole('combobox', { name: 'Run profile' }), 'Low cost');
     const block = within(screen.getByRole('region', { name: 'Profile: Low cost' }));
     expect(block.queryByRole('link', { name: 'refactor' })).not.toBeInTheDocument();
     fireEvent.click(block.getByRole('switch', { name: 'Enable Diff & risk summary' }));
