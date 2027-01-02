@@ -259,16 +259,16 @@ To try the backend API without Podman or real CLI credentials:
 npm run demo
 ```
 
-This runs `backend/demo/server.py` (temporary SQLite DB, temporary Git repos, simulated Codex responses; `claude` is not registered and `audio_notifications` is disabled), waits for `http://127.0.0.1:8000/api/health`, then launches Vite and opens **[http://localhost:5173](http://localhost:5173)**.
+This runs `backend/demo/server.py` (temporary SQLite DB, temporary Git repos, simulated responses of `claude` and `codex`; `audio_notifications` is disabled), waits for `http://127.0.0.1:8000/api/health`, then launches Vite and opens **[http://localhost:5173](http://localhost:5173)**.
 
 Interactive API docs are available at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) (opening `http://127.0.0.1:8000/` directly returns `404 Not Found` because port `8000` serves only the API).
 
-Useful simulated prompts with **Codex**:
+Useful simulated prompts:
 - `Wait for my reply` — pauses in `waiting_input` to test replies and file uploads.
 - `Capture a screenshot` — writes a sample PNG artifact.
 - `Read the worktree` — verifies that the selected worktree was cloned.
 
-The new server has the same demo: `NIGHTDOKK_BACKEND_PORT=8100 node server/src/test/demo/main.ts` starts it on port 8100. It needs neither Python nor Git, its second worktree is `feature/demo`, and `claude` and `codex` answer alike. `npm run demo` starts the Python one until the move ends.
+The new server has such a demo too: `NIGHTDOKK_BACKEND_PORT=8100 node server/src/test/demo/main.ts` starts it on port 8100. It needs neither Python nor Git, its second worktree is `feature/demo`, and it has no `/docs`. `npm run demo` starts the Python one until the move ends.
 
 ## Processes that tests start
 

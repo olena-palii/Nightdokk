@@ -1,7 +1,8 @@
 import { Buffer } from 'node:buffer';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { readdirSync } from 'node:fs';
+import { readdirSync, watch } from 'node:fs';
+import { type AddressInfo, createServer } from 'node:net';
 import path from 'node:path';
 import process from 'node:process';
 import { expect, it, onTestFinished } from 'vitest';
@@ -70,9 +71,23 @@ it('the demo tells the real time, so a new link has not expired', async () => {
   expect(Date.parse(created_at)).toBeLessThanOrEqual(Date.now());
 });
 
-it('the demo shows its two projects', async () => {
+it('the demo shows its projects with both worktrees, and a run without a project goes to Nightdokk', async () => {
   const { ask } = await openDemo();
-  expect((await ask<Stored[]>('/api/projects')).map(({ name }) => name).sort()).toEqual(['Alpha', 'Beta']);
+  const projects = await ask<Stored[]>('/api/projects');
+  expect(projects.map(({ name }) => name).sort()).toEqual(['Alpha', 'Beta', 'Nightdokk']);
+  const home = projects.find(({ name }) => name === 'Nightdokk')?.id ?? '';
+  const worktrees = await ask<{ branch: string }[]>(`/api/projects/${home}/worktrees`);
+  expect(worktrees.map(({ branch }) => branch)).toEqual(['main', 'feature/demo']);
+  expect(await ask('/api/runs', { task: 'Add a note' })).toMatchObject({ project_id: home });
+});
+
+it('the demo takes only a folder that exists as a new project', async () => {
+  const { ask, port } = await openDemo();
+  const folder = temporaryFolder();
+  expect(await ask('/api/projects', { name: 'Mine', repo_path: folder })).toMatchObject({ name: 'Mine' });
+  const headers = { 'content-type': 'application/json' };
+  const body = JSON.stringify({ name: 'Lost', repo_path: path.join(folder, 'missing') });
+  expect((await fetch(`http://127.0.0.1:${String(port)}/api/projects`, { method: 'POST', headers, body })).status).toBe(400);
 });
 
 it.each([
@@ -113,16 +128,45 @@ it('the demo captures a screenshot that can be opened', async () => {
   ).toBe('PNG');
 });
 
-it.each(['SIGINT', 'SIGTERM'] as const)('the demo as a program answers for its start and leaves nothing behind: %s', async (signal) => {
+function runDemo(port: number) {
   const TMPDIR = temporaryFolder();
-  const env = { ...process.env, TMPDIR, NIGHTDOKK_BACKEND_PORT: '0', NIGHTDOKK_START: 'this start' };
+  const env = { ...process.env, TMPDIR, NIGHTDOKK_BACKEND_PORT: String(port), NIGHTDOKK_START: 'this start' };
   const child = spawn(process.execPath, [MAIN], { env, stdio: ['ignore', 'ignore', 'pipe'] });
   onTestFinished(() => void child.kill('SIGKILL'));
-  const program = new ServerProcess(child);
+  return { child, program: new ServerProcess(child), left: () => readdirSync(TMPDIR), TMPDIR };
+}
+
+it.each(['SIGINT', 'SIGTERM'] as const)('the demo as a program answers for its start and leaves nothing behind: %s', async (signal) => {
+  const { child, program, left } = runDemo(0);
   await program.untilSaid('serves on');
   expect((await program.fetch('/api/health')).headers.get('x-nightdokk-start')).toBe('this start');
-  expect(readdirSync(TMPDIR)).toHaveLength(1);
+  await program.untilSaid('/api/health');
+  expect(left()).toHaveLength(1);
+  child.kill(signal);
   child.kill(signal);
   await once(child, 'close');
-  expect([child.exitCode, readdirSync(TMPDIR)]).toEqual([0, []]);
+  expect([child.exitCode, left()]).toEqual([0, []]);
+});
+
+it('the demo as a program leaves nothing behind when it is stopped during its start', async () => {
+  const { child, left, TMPDIR } = runDemo(0);
+  const watcher = watch(TMPDIR);
+  onTestFinished(() => {
+    watcher.close();
+  });
+  await once(watcher, 'change');
+  child.kill('SIGTERM');
+  await once(child, 'close');
+  expect(left()).toEqual([]);
+});
+
+it('the demo as a program takes the port it is given, and ends when another program has it', async () => {
+  const other = createServer().listen(0, '127.0.0.1');
+  onTestFinished(() => void other.close());
+  await once(other, 'listening');
+  const { port } = other.address() as AddressInfo;
+  const { child, program, left } = runDemo(port);
+  await once(child, 'close');
+  expect(program.said(`127.0.0.1:${String(port)}`)).toBe(true);
+  expect([child.exitCode, left()]).toEqual([1, []]);
 });

@@ -1,11 +1,12 @@
 import { Buffer } from 'node:buffer';
+import { existsSync } from 'node:fs';
 import { ServerStartGate } from '../../app/startGate.ts';
 import { SystemClock } from '../../app/systemClock.ts';
 import { Artifact } from '../../core/artifact.ts';
 import type { ContainerOrder, Executor } from '../../core/executor.ts';
 import { newId } from '../../core/ids.ts';
 import { create } from '../../core/model.ts';
-import { Project } from '../../core/project.ts';
+import { Project, type WorktreeInfo } from '../../core/project.ts';
 import type { ArtifactRepositoryPort } from '../../core/repositories.ts';
 import { SqliteArtifactRepository } from '../../database/artifacts.ts';
 import { SqliteProjectRepository } from '../../database/catalog.ts';
@@ -19,8 +20,9 @@ import { workingConnection } from '../stories/pretendParts.ts';
 
 const SCREENSHOT = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jNn0AAAAASUVORK5CYII=', 'base64');
 const PROJECTS = [
-  ['Alpha', '#20a890'],
-  ['Beta', '#9d70ff'],
+  { name: 'Nightdokk' },
+  { name: 'Alpha', theme: { accent_color: '#20a890', background_style: 'tint' } },
+  { name: 'Beta', theme: { accent_color: '#9d70ff', background_style: 'tint' } },
 ] as const;
 const STOP_MS = 10_000;
 
@@ -56,10 +58,12 @@ class DemoExecutor {
       },
       projects: {
         ...projects,
-        listWorktrees: async (project) => {
-          const [main, ...rest] = await projects.listWorktrees(project);
-          return main === undefined ? rest : [main, { ...main, path: this.#worktree, branch: 'feature/demo' }, ...rest];
+        lookAt: (place) => {
+          const exists = place === home || place === this.#worktree || existsSync(place);
+          return Promise.resolve({ exists, readable: exists });
         },
+        listWorktrees: async (project) => this.#withWorktree(await projects.listWorktrees(project)),
+        worktreeStatuses: async (project) => this.#withWorktree(await projects.worktreeStatuses(project)),
       },
       workspaces: {
         ...workspaces,
@@ -77,6 +81,10 @@ class DemoExecutor {
 
   beforeRecovery(): Executor {
     return this.#executor;
+  }
+
+  #withWorktree<T extends WorktreeInfo>(found: readonly T[]): T[] {
+    return found.flatMap((main) => [main, { ...main, path: this.#worktree, branch: 'feature/demo' }]);
   }
 
   async #work(container: string): Promise<void> {
@@ -120,9 +128,8 @@ export async function startDemo(folder: string, { port, startId = '' }: { port: 
   const clock = new SystemClock();
   const open = openDatabase(`${folder}/demo.db`);
   const projects = new SqliteProjectRepository(open.database);
-  for (const [name, accent_color] of PROJECTS) {
-    const theme = { accent_color, background_style: 'tint' } as const;
-    projects.createProject(create(Project, { id: newId(), name, repo_path: home, theme, created_at: clock.now() }));
+  for (const project of PROJECTS) {
+    projects.createProject(create(Project, { ...project, id: newId(), repo_path: home, created_at: clock.now() }));
   }
   const executors = new DemoExecutor({ folder, home }, new SqliteArtifactRepository(open.database), clock);
   const starts = new ServerStartGate();
@@ -135,7 +142,7 @@ export async function startDemo(folder: string, { port, startId = '' }: { port: 
     flags: { audio_notifications: false },
     image: 'demo',
     startId,
-    logsRequests: false,
+    logsRequests: true,
     environment: { NIGHTDOKK_FORBIDDEN_PHRASES: `${folder}/phrases.txt` },
     clock,
     connection: workingConnection,
