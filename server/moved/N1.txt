@@ -5,11 +5,11 @@ backend/tests/test_stories.py | 5808ac497fa9 | moved to server/src/test/stories/
   test_answers_get_the_same_names_in_both_languages | replaced by 'answers get the same names in both languages' in server/src/test/stories/stories.test.ts
 backend/tests/story_answers.py | 53005ca2b325 | moved to server/src/test/stories/answers.ts
   the file itself | replaced by server/src/test/stories/answers.ts
-backend/tests/story_github.py | 79d9cdf03d5f | moved to server/src/test/stories/pretendGitHub.ts
+backend/tests/story_github.py | 79d9cdf03d5f | moved to server/src/test/stories/pretendGitHub.ts, server/src/test/stories/pretendGit.ts
   the file itself | replaced by server/src/test/stories/pretendGitHub.ts
-backend/tests/story_player.py | e36bae25eead | moved to server/src/test/stories/playStory.ts
+backend/tests/story_player.py | e36bae25eead | moved to server/src/test/stories/playStory.ts, server/src/test/stories/story.ts
   the file itself | replaced by server/src/test/stories/playStory.ts
-backend/tests/story_podman.py | 8257317a0ae2 | moved to server/src/test/stories/pretendContainers.ts
+backend/tests/story_podman.py | 8257317a0ae2 | moved to server/src/test/stories/pretendContainers.ts, server/src/test/stories/pretendGit.ts, server/src/test/stories/pretendExecutor.ts
   the file itself | replaced by server/src/test/stories/pretendContainers.ts
 backend/tests/story_requests.py | e5021a421841 | moved to server/src/test/stories/pretendRequests.ts
   the file itself | replaced by server/src/test/stories/pretendRequests.ts
