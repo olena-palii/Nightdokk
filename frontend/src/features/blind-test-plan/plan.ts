@@ -90,20 +90,15 @@ function mixedProfileChanges(orchestrators: readonly OrchestratorVariant[]): str
   return [`Profiles ${names} differ in ${String(differing.length)} stages, so a win will not say which one caused it.`];
 }
 
-function modelsOf(profile: OrchestratorProfile, defaultModel: RunModelId): Set<string> {
-  const resolved = frozenProfile(profile, defaultModel);
-  const steps = resolved.stages.flatMap(activeSteps);
-  return new Set([workSettings(resolved).model, ...steps.map((step) => step.model)]);
+function modelsOf(profile: OrchestratorProfile): Set<string> {
+  const steps = profile.stages.flatMap(activeSteps);
+  return new Set([workSettings(profile).model, ...steps.map((step) => step.model)]);
 }
 
-function foreignModels(
-  variants: readonly BlindVariantConfig[],
-  orchestrators: readonly OrchestratorVariant[],
-  defaultModel: RunModelId,
-): string[] {
+function foreignModels(variants: readonly BlindVariantConfig[], orchestrators: readonly OrchestratorVariant[]): string[] {
   return variants.flatMap((variant, index) => {
     if (variant.kind !== 'job') return [];
-    const other = orchestrators.find(({ profile }) => !modelsOf(profile, defaultModel).has(variant.model));
+    const other = orchestrators.find(({ profile }) => !modelsOf(profile).has(variant.model));
     if (!other) return [];
     const model = runModels[variant.model].name;
     return [
@@ -122,14 +117,17 @@ function tooFewRounds(versions: number, rounds: number): string[] {
   ];
 }
 
-export function setupWeaknesses(variants: readonly BlindVariantConfig[], rounds: number, defaultModel: RunModelId): string[] {
+export function setupWeaknesses(chosen: readonly BlindVariantConfig[], rounds: number, defaultModel: RunModelId): string[] {
+  const variants = chosen.map((variant) =>
+    variant.kind === 'orchestrator' ? { ...variant, profile: frozenProfile(variant.profile, defaultModel) } : variant,
+  );
   const agents = variants.filter((variant) => variant.kind === 'job');
   const orchestrators = variants.filter((variant) => variant.kind === 'orchestrator');
   return [
     ...repeatedSetups(variants),
     ...mixedAgentChanges(agents),
     ...mixedProfileChanges(orchestrators),
-    ...foreignModels(variants, orchestrators, defaultModel),
+    ...foreignModels(variants, orchestrators),
     ...tooFewRounds(variants.length, rounds),
   ];
 }

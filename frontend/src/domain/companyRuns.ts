@@ -81,19 +81,18 @@ interface TakeOver {
 
 function takenOver(run: Run, { from, to, why }: TakeOver, now: string): Run {
   const { efforts } = runModels[to];
-  const steps = run.steps.map((step) =>
-    isCurrent(step)
-      ? {
-          ...step,
-          model: to,
-          modelVersion: null,
-          effort: nearestEffort(step.effort, efforts),
-          state: 'running' as const,
-          fallbackFor: step.fallbackFor ?? from,
-          fallbackWhy: why,
-        }
-      : step,
-  );
+  const moved = ({ fallbackFor, ...step }: RunStep): RunStep => {
+    delete step.fallbackWhy;
+    return {
+      ...step,
+      model: to,
+      modelVersion: null,
+      effort: nearestEffort(step.effort, efforts),
+      state: 'running',
+      ...(to !== fallbackFor && { fallbackFor: fallbackFor ?? from, fallbackWhy: why }),
+    };
+  };
+  const steps = run.steps.map((step) => (isCurrent(step) ? moved(step) : step));
   const effort = nearestEffort(run.effort, efforts);
   return { ...run, model: to, modelVersion: null, effort, steps, status: { state: 'running' }, now };
 }

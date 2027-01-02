@@ -26,7 +26,11 @@ export function workSettings(profile: OrchestratorProfile) {
 export function frozenProfile(profile: OrchestratorProfile, defaultModel: RunModelId): OrchestratorProfile {
   const freeze = (entry: StageVersionEntry): StageVersionEntry => ({
     ...entry,
-    steps: entry.steps.map((step) => (step.model === 'default' ? { ...step, model: defaultModel } : step)),
+    steps: entry.steps.map((step) =>
+      step.model === 'default'
+        ? { ...step, model: defaultModel, effort: nearestEffort(step.effort, runModels[defaultModel].efforts) }
+        : step,
+    ),
   });
   return { ...profile, stages: profile.stages.map((stage) => ({ ...stage, versions: stage.versions.map(freeze) })) };
 }

@@ -165,3 +165,13 @@ it('names who works instead of a default that cannot work, and nobody while it w
   expect(standInFor(lead, { accounts: on, limits: [noLimit('claude', '10m', '19:40')] }, rules)).toBeNull();
   expect(standInFor(lead, { accounts: on, limits: [] }, rules)).toBeNull();
 });
+
+it('says nothing about a fallback when a step goes back to its own model', () => {
+  const stopped = run(
+    { state: 'paused_limit', resumeAt: '06:00' },
+    { model: 'claude-sonnet', steps: [step({ model: 'claude-sonnet', fallbackFor: 'gpt-sol' })] },
+  );
+  const [moved] = withCompanyReasons([stopped], { accounts: off, limits: [] }, rulesWith(['gpt-sol']));
+  expect(moved?.steps[0]?.model).toBe('gpt-sol');
+  expect(moved?.steps[0]?.fallbackFor).toBeUndefined();
+});

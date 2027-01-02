@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentVariant, BlindVariantConfig } from '@/features/blind-test-data/blindTestTypes';
-import type { OrchestratorProfile } from '@/features/orchestrator-profiles/profiles';
+import { frozenProfile, type OrchestratorProfile } from '@/features/orchestrator-profiles/profiles';
 import { INITIAL_PROFILES } from '@/mocks/profiles';
 import { setupWeaknesses, tokenCeilingText } from './plan';
 
@@ -50,6 +50,14 @@ describe('setup weaknesses of a blind test', () => {
   it('names the versions that are the same setup, also among different ones', () => {
     expect(setupWeaknesses([agent(), sol, agent({ skills: ['test-suite'] })], 6, 'claude-opus')).toEqual([
       'Version 1 and Version 3 are the same setup, so picking between them is only luck. Change one of them.',
+    ]);
+  });
+
+  it('treats a Default profile and one that names the default model as the same setup', () => {
+    const standard = profile('Standard');
+    const named = { ...frozenProfile(standard, 'claude-opus'), name: 'named' };
+    expect(setupWeaknesses([orchestrator(standard), orchestrator(named)], 6, 'claude-opus')).toEqual([
+      'Version 1 and Version 2 are the same setup, so picking between them is only luck. Change one of them.',
     ]);
   });
 
