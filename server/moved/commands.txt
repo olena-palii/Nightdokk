@@ -1,0 +1,6 @@
+backend/src/nightdokk/bootstrap.py | 66b7056c43f5 | parts moved to server/src/start/commands.ts, server/src/start/doctor.ts, server/src/start/prototypeLink.ts
+  main | replaced by runCommand in server/src/start/commands.ts
+  _doctor | replaced by doctorCommand in server/src/start/doctor.ts
+  _prototype_link | replaced by prototypeLinkCommand in server/src/start/prototypeLink.ts
+backend/tests/test_instances.py | 41579a5715ba | parts moved to server/src/start/main.test.ts
+  test_a_wrong_project_folder_is_refused_before_a_database_is_made | moved to server/src/start/main.test.ts a wrong project folder is refused before a database is made: $command.0 $wrong

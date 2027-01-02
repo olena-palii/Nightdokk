@@ -95,7 +95,7 @@ Differences from Python on purpose are in [`wanted.md`](../server/moved/wanted.m
 
 ### The start and the stop
 
-`node server/src/start/main.ts --host 127.0.0.1 --port <port>` starts the whole server, with the settings of the Python backend. `joinSessions`, `joinRuns` and `joinServer` in `server/src/start/` make each part once and give it to the others.
+`node server/src/start/main.ts --host 127.0.0.1 --port <port>` starts the whole server, with the settings of the Python backend. With `doctor`, `prototype-link` or `update-kinds` as the first argument it runs that command instead (`commands.ts`). `joinSessions`, `joinRuns` and `joinServer` in `server/src/start/` make each part once and give it to the others.
 
 - **The start** checks the settings and looks for Git, then locks and opens the database, and starts the executor. It serves after the first look at Podman, or after 10 seconds. A refused start shows only its reason.
 - **The stop** refuses new agents, then waits for the open requests, the background jobs, and the starts and stops of agents, in this order. Then it closes the database before it ends the executor. Otherwise a working agent would be saved as waiting, only because its executor is gone.
