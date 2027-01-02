@@ -6,7 +6,7 @@ export function useProfileColour(): (name: string) => string {
   const { savedNames } = useProfilesStore();
   return (name) => {
     const place = savedNames.indexOf(name);
-    if (place < 0) throw new Error(`Unknown orchestrator profile ${name}`);
+    if (place < 0) throw new Error(`Unknown run profile ${name}`);
     return `var(--color-viz-${String(SERIES[place % SERIES.length])})`;
   };
 }

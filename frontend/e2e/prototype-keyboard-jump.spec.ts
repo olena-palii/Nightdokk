@@ -8,7 +8,7 @@ for (const { screen, keyboard } of keyboardScreens) {
 
   test(`the page makes room before a known keyboard opens at ${size}`, async ({ page }) => {
     await page.setViewportSize(screen);
-    await page.goto('/prototype.html#/agents/orchestrators');
+    await page.goto('/prototype.html#/runs/orchestrators');
     const search = page.getByPlaceholder(/^Search runs/);
     await expect(search).toBeVisible();
     const closed = await frameBoxes(page);

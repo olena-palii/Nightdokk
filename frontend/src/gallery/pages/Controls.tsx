@@ -74,7 +74,7 @@ export function ButtonsPage() {
 
       <Section title="Back">
         <Example title="Back to the previous page">
-          <BackRow destination="Agents" onBack={() => {}} />
+          <BackRow destination="Runs" onBack={() => {}} />
         </Example>
       </Section>
 

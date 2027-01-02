@@ -4,7 +4,7 @@ export const DEFAULT_MANAGER_PROFILE = "Feature lead";
 
 const PAGE_SKILLS: readonly PageSkill[] = [
   { page: "Boards", skill: "task-planning", help: "Splits work into tasks and dependencies" },
-  { page: "Agents", skill: "run-follow-up", help: "Reads runs, answers them or sends them back" },
+  { page: "Runs", skill: "run-follow-up", help: "Reads runs, answers them or sends them back" },
   { page: "Issues", skill: "issue-patterns", help: "Finds problems that come back" },
   { page: "Notes", skill: "note-linking", help: "Writes down what was learned and links it" },
 ];
@@ -34,7 +34,7 @@ export const MANAGER_PROFILES: readonly ManagerProfile[] = [
     actions: [{ what: "Start a run that fixes the docs", rule: "itself" }],
     wakes: "A pull request merges, and every Friday",
     opensOn: ["Notes"],
-    pageSkills: onPages("Agents", "Notes"),
+    pageSkills: onPages("Runs", "Notes"),
   },
   {
     name: "Prevention",
@@ -44,7 +44,7 @@ export const MANAGER_PROFILES: readonly ManagerProfile[] = [
     actions: [{ what: "Start an experiment", rule: "asks" }],
     wakes: "Every Monday",
     opensOn: ["Prevention", "Experiments"],
-    pageSkills: onPages("Agents", "Issues"),
+    pageSkills: onPages("Runs", "Issues"),
   },
 ];
 

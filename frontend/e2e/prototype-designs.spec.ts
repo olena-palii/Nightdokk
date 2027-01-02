@@ -16,10 +16,10 @@ async function boxOf(part: Locator) {
   return { left: box.x, right: box.x + box.width, middle: box.y + box.height / 2 };
 }
 
-test('every design takes one line as high as a finished run in Agents', async ({ page }) => {
+test('every design takes one line as high as a finished run in Runs', async ({ page }) => {
   await openDesigns(page, laptop);
   const designs = await rowHeights(page.locator('.design-grid tbody tr:not(.run-day)'));
-  await page.goto('/prototype.html#/agents/done');
+  await page.goto('/prototype.html#/runs/done');
   const runs = page.locator('.run-list tbody tr:not(.run-day)');
   await expect(runs.first()).toBeVisible();
   const [run] = await rowHeights(runs);

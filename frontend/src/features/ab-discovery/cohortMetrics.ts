@@ -93,10 +93,10 @@ function runTypeTitle(orch: RunAverages, jobs: RunAverages): string | null {
   const completion = Math.sign(orch.completionRate - jobs.completionRate);
   if (speed === 0 && completion === 0) return null;
   if (speed !== 0 && completion !== 0 && speed !== completion) {
-    const [faster, steadier] = speed > 0 ? ['Orchestrators', 'Jobs'] : ['Jobs', 'Orchestrators'];
+    const [faster, steadier] = speed > 0 ? ['Runs', 'Jobs'] : ['Jobs', 'Runs'];
     return `${faster} are faster, but ${steadier} complete more often (speed vs completion trade-off)`;
   }
-  const leader = speed + completion > 0 ? 'Orchestrators' : 'Jobs';
+  const leader = speed + completion > 0 ? 'Runs' : 'Jobs';
   if (speed === 0) return `${leader} complete more often at the same speed`;
   return completion === 0 ? `${leader} are faster at the same completion rate` : `${leader} are faster and complete more often`;
 }
@@ -112,7 +112,7 @@ function runTypeClusterFindings(runs: readonly Run[]): DiscoveryFinding[] {
       id: 'cluster-run-kind',
       kind: 'cluster',
       title,
-      detail: `Orchestrators (${String(orch.count)} runs, ${String(orch.completionRate)}% done, ${String(orch.avgMinutes)}m avg) vs Jobs (${String(jobs.count)} runs, ${String(jobs.completionRate)}% done, ${String(jobs.avgMinutes)}m avg).`,
+      detail: `Runs (${String(orch.count)}, ${String(orch.completionRate)}% done, ${String(orch.avgMinutes)}m avg) vs Jobs (${String(jobs.count)}, ${String(jobs.completionRate)}% done, ${String(jobs.avgMinutes)}m avg).`,
       confidence: sampleConfidence(orch.count, jobs.count),
       compare: {
         a: { ...EMPTY_COHORT_FILTER, kind: 'orchestrator' },

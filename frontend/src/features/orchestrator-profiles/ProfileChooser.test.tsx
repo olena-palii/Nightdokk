@@ -24,7 +24,7 @@ function show() {
   );
 }
 
-const list = () => screen.getByRole('combobox', { name: 'Orchestrator profile' });
+const list = () => screen.getByRole('combobox', { name: 'Run profile' });
 const choose = (name: string) => chooseValue(list(), name);
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const button = (name: string) => screen.queryByRole('button', { name });

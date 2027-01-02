@@ -30,7 +30,7 @@ export interface DirectSessionsViewProps {
 
 const KINDS: readonly { value: ListedSessionKind; label: string }[] = [
   { value: 'working', label: 'Internal' },
-  { value: 'orchestrator', label: 'Orchestrator' },
+  { value: 'orchestrator', label: 'Run' },
 ];
 
 function emptyText({ answered, connection }: SessionsStore, tab: SessionTab, term: string): string {

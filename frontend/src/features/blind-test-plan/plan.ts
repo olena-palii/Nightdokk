@@ -138,10 +138,10 @@ export function tokenCeilingText(variants: readonly BlindVariantConfig[], rounds
   }
   const agents = variants.filter((variant) => variant.kind === 'job');
   const orchestratorRuns = (variants.length - agents.length) * rounds;
-  if (agents.length === 0) return 'No token ceiling for the whole test: orchestrator runs follow their profile limits.';
+  if (agents.length === 0) return 'No token ceiling for the whole test: runs with a run profile follow the limits of their profile.';
   const ceiling = formatTokens(agents.reduce((sum, variant) => sum + (variant.limits?.maxTokens ?? 0) * rounds, 0));
   if (orchestratorRuns > 0) {
-    return `Agent runs can use at most ${ceiling} tokens. The ${String(orchestratorRuns)} orchestrator runs come on top, within their profile limits.`;
+    return `Single agents can use at most ${ceiling} tokens. The ${String(orchestratorRuns)} runs with a run profile come on top, within the limits of their profile.`;
   }
   return `The whole test can use at most ${ceiling} tokens, over ${String(variants.length * rounds)} runs.`;
 }

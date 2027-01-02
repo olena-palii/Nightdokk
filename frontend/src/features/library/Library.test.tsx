@@ -35,7 +35,7 @@ it('keeps switches and version edits across navigation without rewriting histori
 });
 
 it('links each step to its agent and expands recorded skill usage', async () => {
-  window.location.hash = '#/agents/orchestrators/run-104/effort';
+  window.location.hash = '#/runs/orchestrators/run-104/effort';
   render(<PrototypeApp />);
   const step = screen.getByLabelText('Skills for Build shared UI primitives');
   fireEvent.click(step);
@@ -52,8 +52,8 @@ it('links each step to its agent and expands recorded skill usage', async () => 
   expect(
     openList(screen.getByRole('combobox', { name: 'Preview version' })).getByRole('option', { name: 'v2 · Main' }),
   ).toBeInTheDocument();
-  await pressBack('← Back to Agents');
-  expect(window.location.hash).toBe('#/agents/orchestrators/run-104/effort');
+  await pressBack('← Back to Runs');
+  expect(window.location.hash).toBe('#/runs/orchestrators/run-104/effort');
 });
 
 it('returns to the same Prevention report after inspecting an agent version', async () => {

@@ -88,7 +88,7 @@ const answerBox = () => screen.getByRole('textbox', { name: 'Reply to Fix the lo
 
 describe('an opened run', () => {
   it('says that the work is ready for you and that nobody reviewed it, and names no step', async () => {
-    await open(`#/agents/ready/${waiting.id}/overview`);
+    await open(`#/runs/ready/${waiting.id}/overview`);
     const head = screen.getByRole('group', { name: 'Run status' });
     expect(head).toHaveTextContent('Ready for your review');
     expect(within(head).getByRole('img')).toHaveAccessibleName(/; No agent review yet; You: ready for review$/);
@@ -104,7 +104,7 @@ describe('an opened run', () => {
       change(waiting.id, { state: 'completed', approval: null });
       return Promise.resolve({} as Awaited<ReturnType<typeof api.approve>>);
     });
-    await open('#/agents/ready');
+    await open('#/runs/ready');
     await press('Add a map');
     expect(screen.getByRole('region', { name: 'Decision' })).toHaveTextContent('Ready for your review');
     await press('Approve');
@@ -117,7 +117,7 @@ describe('an opened run', () => {
 
   it('says why an approval was refused, and lets you try again', async () => {
     vi.spyOn(api, 'approve').mockRejectedValue(new Error('The run moved on'));
-    await open(`#/agents/requests/${waiting.id}/overview`);
+    await open(`#/runs/requests/${waiting.id}/overview`);
     await press('Approve');
     expect(screen.getByRole('region', { name: 'Decision' })).toHaveTextContent('Approving failed: The run moved on');
     expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
@@ -132,7 +132,7 @@ describe('an opened run', () => {
       change(waiting.id, fields);
       return Promise.reject(new Error('The run moved on'));
     });
-    await open(`#/agents/requests/${waiting.id}/overview`);
+    await open(`#/runs/requests/${waiting.id}/overview`);
     await press('Approve');
     expect(screen.getByRole('region', { name: /^(Decision|Run note)$/ })).toHaveTextContent('Approving failed: The run moved on');
   });
@@ -145,7 +145,7 @@ describe('an opened run', () => {
       change(asking.id, { question });
       return Promise.reject(new Error('This question is closed'));
     });
-    await open(`#/agents/requests/${asking.id}/chat`);
+    await open(`#/runs/requests/${asking.id}/chat`);
     fireEvent.change(answerBox(), { target: { value: 'The first one' } });
     await press('Reply');
     expect(screen.getByRole('region', { name: /^(Decision|Run note)$/ })).toHaveTextContent(
@@ -153,12 +153,17 @@ describe('an opened run', () => {
     );
   });
 
+  it('names the asker the run agent', async () => {
+    await open(`#/runs/requests/${asking.id}/chat`);
+    expect(screen.getByRole('log')).toHaveTextContent('Run agentNeeds your answer');
+  });
+
   it('cancels a run after asking, and follows it until its agent has stopped', async () => {
     const cancel = vi.spyOn(api, 'cancelRun').mockImplementation(() => {
       change(asking.id, { state: 'cancelled', question: null, reason: { kind: 'cancelling' }, finished_at: '2026-12-05T12:00:00Z' });
       return Promise.resolve({} as Awaited<ReturnType<typeof api.cancelRun>>);
     });
-    await open(`#/agents/requests/${asking.id}/overview`);
+    await open(`#/runs/requests/${asking.id}/overview`);
     await press('Cancel');
     expect(screen.getByRole('dialog', { name: 'Cancel run?' })).toHaveTextContent('This will stop aaaaaaaa.');
     expect(cancel).not.toHaveBeenCalled();
@@ -175,7 +180,7 @@ describe('an opened run', () => {
 
   it('keeps the question open and says why when a run was not cancelled', async () => {
     vi.spyOn(api, 'cancelRun').mockRejectedValue(new ApiError(409, 'The run is completed'));
-    await open(`#/agents/requests/${broken.id}/overview`);
+    await open(`#/runs/requests/${broken.id}/overview`);
     await press('Cancel');
     expect(screen.getByRole('dialog')).not.toHaveTextContent('This will stop');
     await press('Cancel run');
@@ -189,7 +194,7 @@ describe('an opened run', () => {
         fail = () => reject(new ApiError(409, 'The run is completed'));
       }),
     );
-    await open(`#/agents/requests/${asking.id}/overview`);
+    await open(`#/runs/requests/${asking.id}/overview`);
     await press('Cancel');
     await press('Cancel run');
     expect(screen.getByRole('button', { name: 'Keep run' })).toBeDisabled();
@@ -206,7 +211,7 @@ describe('an opened run', () => {
     'does not say that the run goes on when the answer was lost: %s',
     async (lost) => {
       vi.spyOn(api, 'cancelRun').mockRejectedValue(lost);
-      await open(`#/agents/requests/${asking.id}/overview`);
+      await open(`#/runs/requests/${asking.id}/overview`);
       vi.mocked(api.run).mockRejectedValueOnce(new Error('offline'));
       await press('Cancel');
       await press('Cancel run');
@@ -233,7 +238,7 @@ describe('an opened run', () => {
   });
 
   it('shows the cancelled run from the answer itself, also when nothing can be read after it', async () => {
-    await open(`#/agents/requests/${waiting.id}/overview`);
+    await open(`#/runs/requests/${waiting.id}/overview`);
     vi.spyOn(api, 'cancelRun').mockImplementation(() => {
       vi.mocked(api.run).mockRejectedValue(new Error('offline'));
       return Promise.resolve({ ...waiting, state: 'cancelled', approval: null, finished_at: '2026-12-05T12:00:00Z' } as Run);
@@ -248,7 +253,7 @@ describe('an opened run', () => {
 
   it('notices later that a failed run was cancelled', async () => {
     change(broken.id, { finished_at: '2026-12-05T11:30:00Z' });
-    await open(`#/agents/requests/${broken.id}/overview`);
+    await open(`#/runs/requests/${broken.id}/overview`);
     vi.spyOn(api, 'cancelRun').mockRejectedValue(new TypeError('Failed to fetch'));
     await press('Cancel');
     await press('Cancel run');
@@ -261,7 +266,7 @@ describe('an opened run', () => {
 
   it('sends one approval, however often you press', async () => {
     const approve = vi.spyOn(api, 'approve').mockReturnValue(new Promise(() => undefined));
-    await open(`#/agents/requests/${waiting.id}/overview`);
+    await open(`#/runs/requests/${waiting.id}/overview`);
     await press('Approve');
     await press('Approve');
     expect(approve).toHaveBeenCalledTimes(1);
@@ -269,7 +274,7 @@ describe('an opened run', () => {
 
   it('answers the question, and keeps the text when it was not sent', async () => {
     const reply = vi.spyOn(api, 'reply').mockRejectedValueOnce(new Error('offline'));
-    await open('#/agents/requests');
+    await open('#/runs/requests');
     await press('Fix the login');
     await press(/The second/);
     await press('Reply');
@@ -286,7 +291,7 @@ describe('an opened run', () => {
   });
 
   it('keeps an unsent answer while you look at another tab or run', async () => {
-    await open(`#/agents/requests/${asking.id}/chat`);
+    await open(`#/runs/requests/${asking.id}/chat`);
     fireEvent.change(answerBox(), { target: { value: 'The first one' } });
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
     await settle();
@@ -298,7 +303,7 @@ describe('an opened run', () => {
 
   it('shows why a step failed, and what each step took', async () => {
     vi.mocked(api.session).mockResolvedValue({ ...step, state: 'failed', error_message: 'No space left' } as unknown as Session);
-    await open(`#/agents/requests/${broken.id}/effort`);
+    await open(`#/runs/requests/${broken.id}/effort`);
     expect(screen.getByRole('note', { name: 'Run failure' })).toHaveTextContent('The work failed: No space left');
     const row = within(screen.getByRole('region', { name: 'Step times' })).getByRole('listitem');
     expect(row).toHaveTextContent('coder · claude-opus-5-6');
@@ -307,7 +312,7 @@ describe('an opened run', () => {
 
   it('opens on its own page in a small window, with the way back to the list', async () => {
     window.innerWidth = 390;
-    await open('#/agents/ready');
+    await open('#/runs/ready');
     await press('Add a map');
     expect(window.location.hash).toBe(`#/run/${waiting.id}`);
     expect(screen.getByRole('heading', { level: 1, name: 'Add a map' })).toBeInTheDocument();
@@ -340,7 +345,7 @@ describe('a run with a pull request', () => {
 
   it('links it, and shows how many checks passed while it waits', async () => {
     runs = [run('dddddddd-4', 'Show the backup time', waits)];
-    await open('#/agents/orchestrators/dddddddd-4/overview');
+    await open('#/runs/orchestrators/dddddddd-4/overview');
     expect(screen.getByRole('link', { name: 'Pull request #281 on GitHub' })).toHaveAttribute('href', pullRequest.url);
     expect(screen.getByText('Waiting for the checks on GitHub: 5 of 8 passed')).toBeVisible();
     expect(screen.getByText('5 passed')).toBeVisible();
@@ -357,7 +362,7 @@ describe('a run with a pull request', () => {
       return Promise.resolve({ commit });
     });
     runs = [run('dddddddd-4', 'Show the backup time', asks)];
-    await open('#/agents/requests/dddddddd-4/overview');
+    await open('#/runs/requests/dddddddd-4/overview');
     expect(decision()).toHaveTextContent('GitHub started no checks. Continue without them?');
     expect(screen.getByRole('button', { name: 'Stop the run' })).toBeEnabled();
     await press(name);
@@ -375,7 +380,7 @@ describe('a run with a pull request', () => {
       run('ffffffff-6', 'Broke later', { ...ready, skipped_stages: ['agent_review'], pull_request: judged('broken') }),
       run('abababab-7', 'On its way', { ...ready, pull_request: judged('no_checks', { merge }) }),
     ];
-    await open('#/agents/ready/dddddddd-4/overview');
+    await open('#/runs/ready/dddddddd-4/overview');
     expect(decision()).toHaveTextContent('Pull request #281 waits for your review');
     expect(screen.getByRole('button', { name: 'Check again' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
@@ -394,7 +399,7 @@ describe('a run with a pull request', () => {
     const judgement = { verdict: 'passed', conflict: false, passed: 8, total: 8 };
     const ready = { ...waits, state: 'waiting_input', stage: 'review', pull_request: { ...pullRequest, judgement } };
     runs = [run('dddddddd-4', 'Show the backup time', ready)];
-    await open('#/agents/ready/dddddddd-4/overview');
+    await open('#/runs/ready/dddddddd-4/overview');
     expect(decision()).toHaveTextContent('Pull request #281 waits for your review');
     runs = [
       run('dddddddd-4', 'Show the backup time', {
@@ -411,7 +416,7 @@ describe('a run with a pull request', () => {
     const judgement = { verdict: 'conflict', conflict: true, passed: 8, total: 8 };
     const ready = { ...waits, state: 'waiting_input', stage: 'review', pull_request: { ...pullRequest, judgement } };
     runs = [run('dddddddd-4', 'Show the backup time', ready)];
-    await open('#/agents/ready/dddddddd-4/overview');
+    await open('#/runs/ready/dddddddd-4/overview');
     expect(decision()).toHaveTextContent('Pull request #281 has a merge conflict');
     await press('Fix conflict');
     expect(answer).toHaveBeenCalledExactlyOnceWith('dddddddd-4', commit, 'conflict/fix');
@@ -420,7 +425,7 @@ describe('a run with a pull request', () => {
   it('says why an answer was refused', async () => {
     vi.spyOn(api, 'answerPullRequest').mockRejectedValue(new Error('The run moved on'));
     runs = [run('dddddddd-4', 'Show the backup time', asks)];
-    await open('#/agents/requests/dddddddd-4/overview');
+    await open('#/runs/requests/dddddddd-4/overview');
     await press('Check again');
     expect(decision()).toHaveTextContent('The answer was not sent: The run moved on');
   });

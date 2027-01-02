@@ -83,7 +83,7 @@ export function AgentsView({
   };
 
   return (
-    <section aria-label="Agents" className="flex h-full min-h-0 flex-col">
+    <section aria-label="Runs" className="flex h-full min-h-0 flex-col">
       <AgentsHeader
         onOpenSetup={onOpenSetup}
         onCreate={() => setCreating(true)}

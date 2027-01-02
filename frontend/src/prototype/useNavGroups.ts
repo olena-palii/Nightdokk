@@ -85,7 +85,7 @@ function families(route: PrototypeRoute, counts: NavCounts): NavGroup[] {
       items: [
         {
           page: 'agents',
-          label: 'Agents',
+          label: 'Runs',
           route: agentsRoute('requests'),
           active: route.page === 'agents' || route.page === 'run',
           count: counts.waiting,

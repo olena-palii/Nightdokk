@@ -46,7 +46,7 @@ function VersionIdentity({ row, revealed, rank }: { row: Standing; revealed: boo
       <p className="text-style-label text-heading">{row.name}</p>
       <p className="flex flex-wrap items-center gap-x-1.5 text-style-caption text-text-muted">
         <ProviderLabel provider={runModels[settings.model].provider} />
-        <span>{variant.kind === 'job' ? 'Agent' : 'Orchestrator'}</span>
+        <span>{variant.kind === 'job' ? 'Agent' : 'Run'}</span>
         <span aria-hidden>·</span>
         <span>{settings.agent}</span>
         {settings.skills.length > 0 ? (

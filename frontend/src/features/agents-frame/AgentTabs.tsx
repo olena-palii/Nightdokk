@@ -19,7 +19,7 @@ export function AgentTabs<Tab extends AgentTab>({ counts, value, onChange }: Age
   return (
     <div className="@container shrink-0">
       <Tabs
-        label="Agents view sections"
+        label="Runs view sections"
         tabs={TABS.filter(isShown).map((tab) => ({ ...tab, count: counts[tab.id] }))}
         value={value}
         onChange={onChange}

@@ -97,7 +97,7 @@ describe('the Sessions page', () => {
   it('lists the sessions you talk to, and those of runs under their own button', async () => {
     await open('#/sessions/active');
     expect(titles()).toEqual(['Rename the folder', 'Speed up the map']);
-    await press('Orchestrator');
+    await press('Run');
     expect(titles()).toEqual(['Fix it: implement']);
     await press('Internal');
     fireEvent.click(screen.getByRole('tab', { name: /Archived/ }));
@@ -128,6 +128,11 @@ describe('the Sessions page', () => {
     expect(chat.getByText('Which folder?')).toBeInTheDocument();
   });
 
+  it('names the asker the session agent', async () => {
+    await open(`#/sessions/active/${asking.id}/chat`);
+    expect(screen.getByRole('log')).toHaveTextContent('Session agentNeeds your answer');
+  });
+
   it('still says why an answer was refused when its question is gone', async () => {
     vi.spyOn(api, 'reply').mockImplementation(() => {
       question = null;
@@ -141,7 +146,7 @@ describe('the Sessions page', () => {
 
   it('sends you to the run to answer the agent of a run, and cannot archive it', async () => {
     await open(`#/sessions/active/${step.id}/chat`);
-    expect(screen.getByRole('button', { name: 'Orchestrator' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Run' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText(/You answer and approve in its run/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'dddddddd' })).toHaveAttribute('href', '#/run/dddddddd-4');
     expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument();
@@ -153,7 +158,7 @@ describe('the Sessions page', () => {
     await press('Rename the folder');
     expect(Stream.open.map(({ url }) => url)).toEqual([`/api/sessions/${asking.id}/events/stream`]);
     const reads = vi.mocked(api.allSessions).mock.calls.length;
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'Pages' })).getByRole('button', { name: /Agents/ }));
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Pages' })).getByRole('button', { name: /Runs/ }));
     await settle(30_000);
     expect(Stream.open).toEqual([]);
     expect(api.allSessions).toHaveBeenCalledTimes(reads);

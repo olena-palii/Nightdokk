@@ -31,7 +31,7 @@ const FILTERS: readonly { value: SessionFilter; label: string }[] = [
   { value: 'working', label: 'Internal' },
   { value: 'external', label: 'External' },
   { value: 'blind_test', label: 'Blind tests' },
-  { value: 'orchestrator', label: 'Orchestrator' },
+  { value: 'orchestrator', label: 'Run' },
 ];
 
 function emptyMessage(term: string, filter: SessionFilter, tab: SessionTab): string {
