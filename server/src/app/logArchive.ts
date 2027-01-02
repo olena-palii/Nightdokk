@@ -15,9 +15,11 @@ import {
   O_EXCL,
   O_RDONLY,
   O_WRONLY,
+  removeFolder,
   removeHalfLine,
   removeIfThere,
   sizeOf,
+  withExpectedErrors,
   withFile,
 } from './logFiles.ts';
 import type { SessionHost } from './sessions.ts';
@@ -92,6 +94,11 @@ export class LogArchive {
     };
     const failure = `The log of session ${sessionId} stays uncompressed`;
     await this.#host.logTurns.hold(sessionId, () => guarded(this.#log, archive, failure));
+  }
+
+  async delete(sessionId: string): Promise<void> {
+    const folder = this.folderOf(sessionId);
+    await this.#host.logTurns.hold(sessionId, () => withExpectedErrors(() => removeFolder(folder)));
   }
 
   compressLeftOver(sessionIds: Iterable<string>): void {
