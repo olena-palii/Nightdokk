@@ -1,9 +1,11 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
+import { text } from 'node:stream/consumers';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { UpdateCommandError } from '../core/errors.ts';
 import { readJson } from '../core/model.ts';
@@ -49,6 +51,37 @@ it('the update runs in a session of its own, with the code and commit that run',
   const groupOf = (id: string | number): string => run(folder, 'ps', '-o', 'pgid=', '-p', String(id));
   expect(groupOf(pid)).toBe(pid);
   expect(groupOf(process.pid)).not.toBe(pid);
+});
+
+it('the update goes on after the server that started it has ended', async () => {
+  const code = temporaryFolder();
+  const waiting = createServer();
+  waiting.listen(0, '127.0.0.1');
+  await once(waiting, 'listening');
+  onTestFinished(() => void waiting.close());
+  const { port } = waiting.address() as { port: number };
+  const update = `
+    const socket = require('node:net').connect(${String(port)}, '127.0.0.1');
+    socket.once('data', () => {
+      console.log('a later step');
+      console.error('a later problem');
+      setImmediate(() => socket.end('still here'));
+    });
+    console.log('started');
+  `;
+  mkdirSync(path.join(code, 'scripts'));
+  writeFileSync(
+    path.join(code, 'scripts/run.mjs'),
+    `import { createRequire } from 'node:module';\nconst require = createRequire('/');${update}`,
+  );
+  const connected = once(waiting, 'connection') as Promise<[Socket]>;
+
+  const owner = spawn(process.execPath, [path.join(import.meta.dirname, '../test/updateOwner.ts'), code], { stdio: 'inherit' });
+  expect(await once(owner, 'exit')).toEqual([0, null]);
+
+  const [socket] = await connected;
+  socket.write('the server has ended');
+  expect(await text(socket)).toBe('still here');
 });
 
 it.each([

@@ -1,10 +1,10 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   // Nothing starts the server yet, so the tests are the entries: code that no test reaches is unused.
-  // The tests of a killed server and of a shared prototype start executorOwner.ts, databaseOwner.ts and prototypeOwner.ts as processes.
+  // Some tests start executorOwner.ts, databaseOwner.ts, prototypeOwner.ts and updateOwner.ts as processes.
   // The types and interfaces that the streams share are entries until N1 joins the parts.
   "entry": [
-    "src/test/{databaseOwner,executorOwner,prototypeOwner}.ts",
+    "src/test/{databaseOwner,executorOwner,prototypeOwner,updateOwner}.ts",
     "src/core/*.ts",
     "src/app/{background,nodes,runs,sessions,starting}.ts",
     "src/api/feature.ts",
