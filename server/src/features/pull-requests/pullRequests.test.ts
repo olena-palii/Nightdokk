@@ -254,7 +254,7 @@ describe('what a run asks about its pull request', () => {
 
   it('a conflict counts for the newest commit, and the agent gets the newest base and the comments', async () => {
     const world = await conflictedWorld();
-    world.told.push({ key: 1, place: null, text: 'owner: why?' });
+    world.comment('owner: why?');
     expect(await world.requests.facts(world.run, ONE)).toMatchObject({ has_conflict: true, has_comments: true });
     expect(await world.requests.facts(world.run, TWO)).toMatchObject({ has_conflict: false });
     const name = `newest-base-${ONE.slice(0, 12)}.bundle`;
@@ -268,10 +268,11 @@ describe('what a run asks about its pull request', () => {
 
   it('a run that is sent back forgets the conflict, the comments and the approval', async () => {
     const world = await conflictedWorld();
-    world.told.push({ key: 1, place: null, text: 'owner: why?' });
+    world.comment('owner: why?');
     world.set(sql`conflict_fix = 'ready'`);
     approve(world, 'refused');
     expect(await world.requests.facts(world.run, ONE)).toMatchObject({ may_fix_conflict: true });
+    await world.requests.remarks(world.run, 'session');
     world.requests.sentBack(world.run.id);
     expect(await world.requests.facts(world.run, ONE)).toMatchObject({ may_fix_conflict: false, has_comments: false });
     expect(approvals(world)).toEqual([]);

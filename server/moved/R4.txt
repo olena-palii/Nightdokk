@@ -1,0 +1,34 @@
+backend/src/nightdokk/features/request_answers/api.py | 931c4c4d4fbb | moved to server/src/features/request-answers/feature.ts
+  build_request_answers_router | replaced by requestAnswerRoutes in server/src/features/request-answers/feature.ts
+backend/src/nightdokk/features/request_answers/feature.py | 232e06ea086d | moved to server/src/features/request-answers/feature.ts
+  router | left out, because N1 puts the parts together
+backend/src/nightdokk/features/request_answers/ports.py | 350245bb8c59 | moved to server/src/features/request-answers/repository.ts
+  RequestAnswersRepositoryPort | left out, because there is one repository, and the tests use it with a real database
+backend/src/nightdokk/features/request_answers/service.py | 07830e1499db | moved to server/src/features/request-answers/requestAnswers.ts
+backend/src/nightdokk/features/request_answers/sqlite.py | 93828cf4c24f | moved to server/src/features/request-answers/repository.ts
+  _HAS_NO_ANSWER | replaced by hasNoAnswer in server/src/features/request-answers/repository.ts
+  _forget_refusal | replaced by andForgetRefusal in server/src/features/request-answers/repository.ts
+backend/src/nightdokk/features/request_comments/feature.py | c2332bd0112a | moved to server/src/features/request-comments/requestComments.ts
+  CommentsHost | replaced by RequestCommentParts in server/src/features/request-comments/requestComments.ts
+  CommentsHost.files | replaced by files of AnswerSources in server/src/features/request-comments/agentAnswers.ts
+  CommentsHost.clock | replaced by clock of RequestCommentParts in server/src/features/request-comments/requestComments.ts
+  CommentsRuntime | left out, because every executor has a GitHub and a search for secrets
+  of_runs | left out, because N1 puts the parts together
+  build | left out, because N1 puts the parts together
+backend/src/nightdokk/features/request_comments/models.py | 8ac07dd5197e | moved to server/src/features/request-comments/models.ts
+backend/src/nightdokk/features/request_comments/ports.py | a418e06edf3f | moved to server/src/features/request-comments/repository.ts
+  RequestCommentsRepositoryPort | left out, because there is one repository, and the tests use it with a real database
+backend/src/nightdokk/features/request_comments/service.py | caf8f5bdc22e | moved to server/src/features/request-comments/requestComments.ts, server/src/features/request-comments/agentAnswers.ts
+  _READ_AGAIN | replaced by TRY_AGAIN_MS in server/src/app/repeatedLooks.ts
+  _ANSWERS | replaced by Answers in server/src/features/request-comments/agentAnswers.ts
+  AgentAnswers | replaced by shownAnswer in server/src/features/request-comments/agentAnswers.ts
+  AgentAnswers.can_be_shown | replaced by isReady in server/src/features/request-comments/requestComments.ts
+  AgentAnswers.read | replaced by shownAnswer in server/src/features/request-comments/agentAnswers.ts
+  RequestComments.at_what | replaced by what of looks in server/src/features/request-comments/requestComments.ts
+  RequestComments._listed | replaced by listed of looks in server/src/features/request-comments/requestComments.ts
+  RequestComments._key | replaced by keyOf of looks in server/src/features/request-comments/requestComments.ts
+backend/src/nightdokk/features/request_comments/sqlite.py | 5021ba56adf1 | moved to server/src/features/request-comments/repository.ts
+  SqliteRunComments | replaced by SqliteRequestCommentsRepository in server/src/features/request-comments/repository.ts
+  SqliteRunComments.has_open | replaced by hasOpen in server/src/features/request-comments/repository.ts
+  SqliteRunComments.tell | replaced by tell in server/src/features/request-comments/repository.ts
+  SqliteRunComments.sent | replaced by sent in server/src/features/request-comments/repository.ts
