@@ -82,9 +82,9 @@ async function secretsIn(order: WorkspaceBranch, { secrets }: Executor): Promise
 const isOver = ({ state, archived_at }: Session): boolean => TERMINAL_STATES.has(state) || archived_at !== null;
 
 const stillAs =
-  ({ state, container_id }: Session): Still =>
+  ({ container_id }: Session): Still =>
   (session) =>
-    session.state === state && session.container_id === container_id;
+    session.container_id === container_id;
 
 export class BranchFetches {
   readonly #parts: FetchParts;
