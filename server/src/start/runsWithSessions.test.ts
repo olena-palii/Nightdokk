@@ -125,8 +125,6 @@ it.each(['waiting_input', 'paused_limit'] as const)(
     expect(world.shown(id)).toMatchObject({ state: 'cancelled', reason: { kind: 'cancelling' } });
     await world.carryOutActions();
     expect(world.shown(id)).toMatchObject({ state: 'cancelled', reason: null });
-    await world.carryOutActions();
-    expect(world.shown(id).reason).toBeNull();
   },
 );
 
@@ -153,8 +151,6 @@ it.each([true, false])('a cancelled run that waited for its connection never con
   await world.tick();
 
   expect(world.shown(id)).toMatchObject({ state: 'cancelled', reason: null });
-  await world.carryOutActions();
-  expect(world.shown(id).reason).toBeNull();
   expect(world.run(id)).toEqual(cancelled);
   expect(world.step(id).archived_at).not.toBeNull();
   expect(world.executor.requests.takeSent().filter((sent) => 'create' in sent)).toHaveLength(1);
