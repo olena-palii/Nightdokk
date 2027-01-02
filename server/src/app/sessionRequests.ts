@@ -123,9 +123,9 @@ export class SessionRequests implements SessionActions {
   async #hasUncommittedChanges(session: Session): Promise<boolean | null> {
     const { workspaces } = this.#executorOf(session);
     const workspace = workspaceOf(session);
+    const { exists } = await workspaces.look(workspace);
+    if (!exists) return false;
     try {
-      const { exists } = await workspaces.look(workspace);
-      if (!exists) return false;
       return await workspaces.hasUncommittedChanges(workspace);
     } catch (error) {
       if (!UNREADABLE.some((kind) => error instanceof kind)) throw error;

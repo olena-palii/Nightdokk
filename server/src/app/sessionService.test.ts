@@ -54,6 +54,12 @@ it('a new session is cloned from its source, started and read', async () => {
   expect(world.reading.jobs).toHaveLength(1);
 });
 
+it('a worktree that cannot be read does not stop a start from another one', async () => {
+  const world = aNewSession();
+  world.computer.unreadable.add('/projects/feature');
+  expect((await world.start()).state).toBe('running');
+});
+
 it('a source is found by its branch or its path', async () => {
   for (const source_ref of ['feature', '/projects/feature']) {
     const world = aNewSession({}, { source_ref });
@@ -440,6 +446,7 @@ const ENDED = [
 it.each(ENDED)('an archive keeps the state of a session whose agent does not work: %s', async (line, state) => {
   const world = aNewSession();
   await world.startAndRead(line);
+  world.world.now = later(world.world.now, 60_000);
   expect(world.service.archive(world.session.id).archiving).toBe(true);
   expect(await world.runJobs()).toMatchObject({ state, archived_at: world.world.now, archiving: false, question_id: null });
 });
@@ -476,6 +483,7 @@ it('an archived session refuses everything and stays as it is', async () => {
   expect(world.service.archive(id)).toEqual(archived);
   expect(world.session).toEqual(archived);
   expect(world.jobs).toEqual([]);
+  expect(world.commands).toHaveLength(1);
 });
 
 it('a cancel leaves the saved output as it is, and an archive compresses it', async () => {
