@@ -472,10 +472,10 @@ From then on, use `npm start` and `npm run update` as before.
 | The command names runs, sessions or containers that are not finished | Nothing has moved. Run `npm run move-server -- --old`, finish or cancel them in the old version, stop it, and run `npm run move-server` again |
 | The command names sessions whose commits are not in your project yet | Nothing has moved. Do the same as in the row above, and leave the old version running for a minute. If it does not help, or you do not need the commits, run `npm run move-server -- --leave-commits`. Their folders stay in `data/sessions/` |
 | Podman does not answer, or the packages cannot be installed | Nothing has moved. Repair what the message names and run `npm run move-server` again |
-| `npm start` says that your data is still that of the old server | The change is not finished. Run `npm run move-server` |
+| `npm start` says that your data is still that of the old server | The change is not finished, or you went back. Run `npm run move-server`, or `npm run move-server -- --old` to go on with the old version |
 | The new server does not start | Your old data is untouched. Run `npm run doctor`. To work with the old version meanwhile, run `npm run move-server -- --old` |
 
-**The way back.** Stop Nightdokk and run `npm run move-server -- --old`. It starts the old version with the old data. Finish or cancel the agents of the new server first, because they go on without being shown. Nothing from the new server appears in the old one. If you change to the new server again later, it goes on with the data it had.
+**The way back.** Stop Nightdokk and run `npm run move-server -- --old`. It starts the old version with the old data. Finish or cancel the agents of the new server first, because they go on without being shown. Nothing from the new server appears in the old one. Until you change again, start the old version with this command each time, because `npm start` refuses. If you change to the new server again later, it goes on with the data it had.
 
 If the command says that no installed version is left, take the last version with the old server from Git:
 

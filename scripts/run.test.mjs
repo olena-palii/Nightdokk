@@ -40,11 +40,20 @@ function world(context, { node = '>=24.12.0', installed = true } = {}) {
 test('nothing that uses the data starts before the data is moved, also not the code of the checkout', (context) => {
   const { folder, run } = world(context);
   saveMigrations(path.join(folder, 'data/nightdokk.db'), ['001_first.sql']);
-  for (const args of [['start'], ['start', '--here'], ['backend'], ['update'], ['update', '--status']]) {
+  for (const args of [['start'], ['start', '--here'], ['backend'], ['update']]) {
     const { status, stderr, calls } = run(...args);
     assert.deepEqual([args, status, calls], [args, 1, '']);
-    assert.match(stderr, /still that of the old server\. To move to the new one: npm run move-server\n$/);
+    assert.match(
+      stderr,
+      /still that of the old server\. To move to the new one: npm run move-server\nTo go on with the old version .*: npm run move-server -- --old\n$/,
+    );
   }
+});
+
+test('the state of an update can be read before the data is moved', (context) => {
+  const { folder, run } = world(context);
+  saveMigrations(path.join(folder, 'data/nightdokk.db'), ['001_first.sql']);
+  assert.deepEqual(run('update', '--here', '--status'), { status: 0, stderr: '', calls: '' });
 });
 
 test('the doctor is the one of the new server, with its database', (context) => {
