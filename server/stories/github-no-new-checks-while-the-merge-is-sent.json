@@ -1,0 +1,20 @@
+{
+  "about": "The checks cannot start again while the merge is on its way.",
+  "steps": [
+    {"origin": "GitHub"},
+    {"call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run"},
+    {"pass_seconds": 20},
+    {"container": 1, "commits": "feat: one", "says": ["id", "done"], "exits": 0},
+    {"pass_seconds": 20},
+    {"pass_seconds": 960},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"call": "POST /api/runs/{run.id}/checks/skip", "body": {"commit": "{shown.pull_request.commit}"}},
+    {"pass_seconds": 20},
+    {"next": "merge", "gets": "unreachable"},
+    {"call": "POST /api/runs/{run.id}/merge", "body": {"commit": "{shown.pull_request.commit}"}},
+    {"call": "POST /api/runs/{run.id}/checks/again", "body": {"commit": "{shown.pull_request.commit}"}},
+    {"pass_seconds": 20},
+    {"call": "POST /api/runs/{run.id}/checks/again", "body": {"commit": "{shown.pull_request.commit}"}},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"}
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "about": "A conflict of a run that waits for you waits too, until you press the button.",
+  "steps": [
+    {"origin": "GitHub"},
+    {"call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run"},
+    {"pass_seconds": 20},
+    {"container": 1, "commits": "feat: one", "says": ["id", "done"], "exits": 0},
+    {"pass_seconds": 20},
+    {"pull_request": 7, "checks": {"tests": "passed"}},
+    {"pass_seconds": 30},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"call": "POST /api/runs/{run.id}/conflict/fix", "body": {"commit": "{shown.pull_request.commit}"}},
+    {"main_moves_on": "feat: main moved on"},
+    {"pull_request": 7, "has_conflict": true},
+    {"pass_seconds": 310},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"call": "POST /api/runs/{run.id}/conflict/fix", "body": {"commit": "{shown.pull_request.commit}"}},
+    {"pass_seconds": 20},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"container": 2, "commits": "fix: take in main", "says": ["id", "done"], "exits": 0},
+    {"pull_request": 7, "has_conflict": false},
+    {"pass_seconds": 20},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"pull_request": 7, "checks": {"tests": "passed"}},
+    {"pass_seconds": 30},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"}
+  ]
+}

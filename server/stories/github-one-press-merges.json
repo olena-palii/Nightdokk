@@ -1,0 +1,21 @@
+{
+  "about": "One press merges the approved commit and ends the run.",
+  "steps": [
+    {"origin": "GitHub"},
+    {"call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run"},
+    {"pass_seconds": 20},
+    {"container": 1, "commits": "feat: one", "says": ["id", "done"], "exits": 0},
+    {"pass_seconds": 20},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"call": "POST /api/runs/{run.id}/merge", "body": {"commit": "{shown.pull_request.commit}"}},
+    {"pull_request": 7, "checks": {"tests": "passed"}},
+    {"pass_seconds": 30},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"call": "POST /api/runs/{run.id}/merge", "body": {"commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}},
+    {"call": "POST /api/runs/{run.id}/merge", "body": {"commit": "{shown.pull_request.commit}"}},
+    {"call": "POST /api/runs/{run.id}/merge", "body": {"commit": "{shown.pull_request.commit}"}},
+    {"pass_seconds": 20},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"call": "POST /api/runs/{run.id}/merge", "body": {"commit": "{shown.pull_request.commit}"}}
+  ]
+}

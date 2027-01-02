@@ -1,0 +1,24 @@
+{
+  "about": "A new agent after a lost conversation is told all comments and answers them.",
+  "steps": [
+    {"origin": "GitHub"},
+    {"call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run"},
+    {"pass_seconds": 20},
+    {"container": 1, "commits": "feat: one", "says": ["id", "done"], "exits": 0},
+    {"pass_seconds": 20},
+    {"pull_request": 7, "checks": {"tests": "passed"}},
+    {"pass_seconds": 30},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"pull_request": 7, "comment": {"says": "First", "thread": "T1"}},
+    {"pass_seconds": 370},
+    {"pull_request": 7, "comment": {"says": "Second", "thread": "T2"}},
+    {"pass_seconds": 60},
+    {"container": 2, "says": ["forgotten"], "exits": 0},
+    {"pass_seconds": 20},
+    {"container": 3, "commits": "fix: both", "answers": ["One", "Two"], "says": ["id", "done"], "exits": 0},
+    {"pass_seconds": 80},
+    {"pull_request": 7, "comment": {"says": "Third", "thread": "T3"}},
+    {"pass_seconds": 370},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"}
+  ]
+}
