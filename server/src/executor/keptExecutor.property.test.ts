@@ -4,6 +4,7 @@ import { expect, it, vi } from 'vitest';
 import { NodeUnavailableError } from '../core/errors.ts';
 import { WatchedExecutors } from '../test/connections.ts';
 import { pretendExecutor } from '../test/pretendExecutors.ts';
+import { PretendClock } from '../test/stories/pretendParts.ts';
 import { idOf } from '../test/samples.ts';
 import { keepExecutor } from './keptExecutor.ts';
 
@@ -43,6 +44,7 @@ it('an executor is connected only when it knows every folder, and misses no late
         {
           id: NODE,
           executors,
+          clock: new PretendClock(),
           log: { info: vi.fn(), warning: vi.fn(), error: vi.fn() },
           folders: () => [...stored].map(([id, folder]) => ({ id, folder, worktrees: null })),
           start: () => {

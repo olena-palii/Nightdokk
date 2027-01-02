@@ -113,7 +113,7 @@ def main() -> None:
     data = DataFolder(arguments.data.resolve())
     limits = _podman_limits(arguments.min_free_bytes)
     installer: Path | None = arguments.gitleaks_installer
-    search = Gitleaks(LocalHost().run_until, installer or Path())
+    search = Gitleaks(LocalHost().run_until, installer or Path(), data.searches)
     handlers = (*_handlers(data, search), *_podman_handlers(node, data, limits))
     for number in (signal.SIGINT, signal.SIGHUP, signal.SIGTERM):
         signal.signal(number, _until_stdin_closes)
