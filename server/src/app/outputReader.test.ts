@@ -405,20 +405,17 @@ it('blocked hosts are reported before the session finishes', async () => {
   expect(world.world.podman.calls.filter((call) => call.startsWith('release'))).toEqual(['release c1']);
 });
 
-it.each(['works', 'refused'] as const)(
-  'the state is stored with its events after the network is released: the release %s',
-  async (outcome) => {
-    const world = new ReadingWorld();
-    world.world.podman.blocked = BLOCKED;
-    const seen: string[] = [];
-    world.world.podman.pause = (label) => {
-      if (!label.startsWith('release')) return Promise.resolve('works');
-      seen.push(world.session.state);
-      return Promise.resolve(outcome);
-    };
-    expect((await world.read('id', 'done')).state).toBe('completed');
-    expect(seen).toEqual(['running']);
-    expect(payloads(world, 'state_changed').at(-1)).toEqual({ state: 'completed' });
-    expect(payloads(world, 'network_blocked')).toEqual(outcome === 'works' ? [BLOCKED] : []);
-  },
-);
+it.each(['works', 'refused'] as const)('the session ends only after the network is released: the release %s', async (outcome) => {
+  const world = new ReadingWorld();
+  world.world.podman.blocked = BLOCKED;
+  const seen: string[] = [];
+  world.world.podman.pause = (label) => {
+    if (!label.startsWith('release')) return Promise.resolve('works');
+    seen.push(world.session.state);
+    return Promise.resolve(outcome);
+  };
+  expect((await world.read('id', 'done')).state).toBe('completed');
+  expect(seen).toEqual(['running']);
+  expect(payloads(world, 'state_changed').at(-1)).toEqual({ state: 'completed' });
+  expect(payloads(world, 'network_blocked')).toEqual(outcome === 'works' ? [BLOCKED] : []);
+});

@@ -37,7 +37,10 @@ async function waiting(): Promise<Waiting> {
   return world;
 }
 
-it.each([WEEK_ENDS, 20 * MINUTE])('an hourly wait moves to the reset that became known: after %i ms', async (resetsAfter) => {
+it.each([
+  ['later than the next try', WEEK_ENDS],
+  ['earlier than the next try', 20 * MINUTE],
+] as const)('an hourly wait moves to the reset that became known: %s', async (_, resetsAfter) => {
   const world = await waiting();
   world.learn(resetsAfter);
   expect(await world.lookAt(10 * SECOND)).toBe('paused_limit');
