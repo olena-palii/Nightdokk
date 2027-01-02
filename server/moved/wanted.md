@@ -20,7 +20,7 @@ The TypeScript server differs from the Python one in these points, and a review 
 - **`NaN` in JSON** is refused, because it is not JSON.
 - **Whole numbers over 2^53** are refused as a count, because JavaScript would round them.
 - **`\d` in a regular expression** means only 0 to 9, not the digits of other scripts.
-- **Ids** are accepted only as 8-4-4-4-12 characters with hyphens, in small or capital letters. Python also takes them without hyphens or in braces. No page writes them so.
+- **Ids** are accepted only as 8-4-4-4-12 characters with hyphens, in small or capital letters. Python also takes them without hyphens or in braces. Only the key of a new run comes so from a page, see "An id in a request".
 - **Times** have milliseconds, Python has microseconds. Nothing may depend on two events having different times: order by id. `Time` takes only the form with `T`, seconds, a zone and `:` in its offset. Python also takes a space, small letters, `+0000`, a comma or seconds since 1970. What an agent prints in another form, its parser turns into a date first and then calls `timeOf`.
 - **The text of an error about wrong data** comes from Zod, not from Pydantic. Our own rules in it, such as `stop must be the latest stop`, keep their words, and all broken rules are named, not only the first.
 - **A name or value inside an error** is printed as it is, in single quotes. Python changes the quotes for a text with a quote in it, and escapes a backslash or a line break. This holds for the provider in "No provider is configured as", the value in "Invalid boolean value for feature flag", and the step in "The workflow has no step" and "is followed by another step". Only a person reads these texts.
@@ -91,7 +91,7 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A query parameter given twice**, such as `?tag=a&tag=b`, is refused with 422. Python takes the last one. The pages never send one twice.
 - **A number in a query** has only digits and a sign. Python also takes `50.0` and `1_0`. The pages never write them like that.
 - **Broken UTF-8 in a query**, such as `?tag=%FF`, is kept as the text `%FF`. Python replaces it by `�`. No page sends it.
-- **An id in a request** has its dashes. Only the key of a new run may come without them, as the pages send it. Python takes every id also without dashes, in braces, or after `urn:uuid:`. The pages send all other ids as they got them.
+- **An id in a request** has its dashes. Only the key of a new run may come without them, and the id in `GET /api/runs/{run_id}`, because the pages send their own key in both. Python takes every id also without dashes, in braces, or after `urn:uuid:`. The pages send all other ids as they got them.
 - **Yes or no in a JSON body** is `true` or `false`. Python also takes texts such as `"yes"`, and `1` and `0`. Only `needs_graphics` of a new session is one, and no page sends it.
 
 ## Other devices
