@@ -53,7 +53,7 @@ export class LogReaders {
     this.#parts.spawn(() => this.#run({ id: sessionId, container }), `The log reader of session ${sessionId} ended unexpectedly`);
   }
 
-  async startMissing(): Promise<void> {
+  async startMissing(onNode?: string): Promise<void> {
     const { sessions, output, log } = this.#parts;
     const running = new Map<string, Session>();
     for (const session of sessions.listSessions({ state: 'running' })) {
@@ -65,7 +65,7 @@ export class LogReaders {
     const missing = Map.groupBy(running.values(), ({ node_id }) => node_id);
     const startOn = ([node, found]: [string, Session[]]): Promise<boolean> =>
       guarded(log, () => this.#startOn(node, found), `The log readers of node ${node} could not start`);
-    await Promise.all([...missing].map(startOn));
+    await Promise.all([...missing].filter(([node]) => onNode === undefined || node === onNode).map(startOn));
   }
 
   async #startOn(nodeId: string, sessions: readonly Session[]): Promise<void> {

@@ -63,7 +63,7 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A call to Podman that fails while Podman does not respond** fails with "Podman is not responding". Python tells the error of the command. A command that hangs fails with "Podman did not finish in time" in both. The kind of the error has to say whether the container can still be looked at.
 - **A container that is gone** is named in the error of `start` and `inspect`, as `No such container: <id>`. Python tells the error of the command.
 - **The ceiling of a container** (`ContainerPort.ceiling`) fails while the executor is gone. Python only reads its settings. The caller has to keep the last answer and use it then, because the page shows no peaks without a ceiling. Without an earlier answer the peaks are hidden until the executor is back.
-- **An answer about the limits is dropped** when its program ends with an error, or runs out of time, before the server has stopped it. Python no longer looks at the program after the answer. The server asks again at the next turn, in Python after 5 minutes while an agent works and after 30 minutes otherwise.
+- **An answer about the limits is dropped** when its program ends with an error, or runs out of time, before the server has stopped it. Python no longer looks at the program after the answer. The server asks again after 5 minutes while an agent works and after 30 minutes otherwise, as Python does after every question.
 - **The containers belong to the data folder**, because their instance id is made from its path. Python makes it from the path of the database, so neither server sees the containers of the other.
 - **Without Podman on `PATH`** the executor starts, and the node counts as not responding. Python refuses to start.
 - **The lines of a log come after an offset.** The executor keeps no position, so a new connection can go on.
@@ -158,6 +158,12 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **`source_ref` of the first session of a run** without a chosen source is the path of the owner's folder, as in Python, because the project has it. If it starts from the copy of a project, or a later session takes over a workspace, it is the name of the branch, where Python writes the path of the folder. A chosen source stays what was chosen. No page shows it, and nothing reads it after the start.
 - **Each computer fetches its own copy of a project**, and has its own problem and its own time for the next try. Python has one of each for a project.
 - **A run whose computer does not answer waits in the queue with that reason**, and its project is asked for again after a minute. Python reads the address of the project itself, so this cannot happen there.
+
+## Connections to the AI providers
+
+- **The time the computer was awake** is counted by the server itself: twice a second it adds the time that passed, at most 750 ms at once. Python uses `time.monotonic`, which stands still while a Mac sleeps. The clock of Node goes on. If the server itself is blocked for more than about 1.25 seconds between two checks, in one piece or several, this can count as a sleep too. Then the minute for which a connection must hold starts again, and a session that was silent before it can wait for the connection instead of being stopped as silent.
+- **The check of a connection to an AI provider** ends after 10 seconds in all, with the search for the address. Python gives each address of the host 5 seconds to connect and then 5 seconds for the handshake, and does not limit the search. So a host whose first two addresses do not answer can count as reached in Python and not here.
+- **The check trusts only the certificates that Node brings**, and those in `NODE_EXTRA_CA_CERTS`. Python trusts those of OpenSSL on the computer, also through `SSL_CERT_FILE`.
 
 ## Overlapping work
 

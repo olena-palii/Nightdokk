@@ -6,7 +6,7 @@ import { changeSession, isClosing, type ResumeProblem, type Session } from '../c
 import type { AgentOrder, AgentStarts } from './agentStarts.ts';
 import type { SessionContainers } from './containers.ts';
 import { FailedStarts } from './failedStarts.ts';
-import { withProblem } from './recovery.ts';
+import { namingOf } from './sessionHolds.ts';
 import type { SessionRecords, SessionStates } from './sessionStates.ts';
 import type { SessionStops } from './sessionStops.ts';
 import type { SessionTurns } from './sessionTurns.ts';
@@ -127,13 +127,8 @@ export class SessionLaunches {
   }
 
   #nameProblem(expected: Session, found: ResumeProblem): void {
-    const isNews = ({ container_id, state, recovery }: Session): boolean =>
-      container_id === expected.container_id && state === expected.state && recovery.problem?.kind !== found.kind;
-    this.#parts.stops.saveIfStill(expected.id, isNews, (session) => {
-      const named = withProblem(session, found);
-      this.#parts.records.sessions.updateSession(named);
-      return named;
-    });
+    const { still, save } = namingOf(this.#parts.records.sessions, expected, found);
+    this.#parts.stops.saveIfStill(expected.id, still, save);
   }
 
   #saveFailedStartIfFree(sessionId: string, error: string): Promise<Session | null> {
