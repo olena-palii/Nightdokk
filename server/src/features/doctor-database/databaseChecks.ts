@@ -28,7 +28,7 @@ function databaseCheck(file: string, state: DatabaseState): Check {
     case 'foreign':
       return failure(DATABASE, {
         message: `${file} is not a database of this server`,
-        fix: 'name another file in NIGHTDOKK_DB_PATH',
+        fix: 'if it holds the data of the old server, run `npm run move-server`; if not, name another file in NIGHTDOKK_DB_PATH',
       });
     case 'unusable':
       return failure(DATABASE, {
