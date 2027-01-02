@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { NodeUnavailableError } from '../core/errors.ts';
 import { changeSession } from '../core/session.ts';
 import { later } from '../core/time.ts';
@@ -328,4 +328,28 @@ it('a recovery begins only when Podman answers', async () => {
   own.podman.isThere = () => false;
   await expect(own.recover()).rejects.toThrow(NodeUnavailableError);
   expect(own.podman.calls).toEqual([]);
+});
+
+it('a start that is saved as failed right before its container is taken over keeps what was saved', async () => {
+  const own = aRecovery('provisioning');
+  own.podman.add(own.session.id, AGENT);
+  const { stops, launches } = own.world;
+  const save = stops.saveAlone.bind(stops);
+  let failed: unknown = null;
+  vi.spyOn(stops, 'saveAlone').mockImplementationOnce(async (id, change) => {
+    await launches.failStart(id, 'no image');
+    failed = own.session;
+    return save(id, change);
+  });
+  await own.recover();
+  expect(own.session).toMatchObject({ state: 'failed', error_message: 'no image', container_id: null });
+  expect(own.session).toEqual(failed);
+});
+
+it('the log of a container that is taken over is read from its first line', async () => {
+  const own = aRecovery('provisioning');
+  own.records.sessions.updateSession(changeSession(own.session, { stream_line_offset: 5 }));
+  const started = own.podman.add(own.session.id, AGENT);
+  await own.recoverAfterARestart();
+  expect([own.session.container_id, own.session.stream_line_offset]).toEqual([started, 0]);
 });
