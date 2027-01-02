@@ -53,3 +53,15 @@ it('a sign-in says whether it works and whether a run may try it', async () => {
     ],
   });
 });
+
+it('a sign-in may be tried again after you say that you signed in', async () => {
+  const { post, tryAgain } = storedApi(emptyDatabase());
+  tryAgain.mockReturnValueOnce({ provider: 'codex', works: false, shown_by: 1, signed_in_at: 2 });
+
+  expect(await post('/api/sign-ins/codex/try-again')).toEqual({
+    status: 200,
+    body: { provider: 'codex', works: false, may_try: true },
+  });
+  expect(tryAgain).toHaveBeenCalledExactlyOnceWith('codex');
+  expect((await post('/api/sign-ins/other/try-again')).status).toBe(404);
+});
