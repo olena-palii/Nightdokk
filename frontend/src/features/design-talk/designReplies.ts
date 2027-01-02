@@ -1,3 +1,4 @@
+import { partsRefusal } from '@/domain/designParts';
 import {
   moveRefusal,
   ownDecisions,
@@ -161,7 +162,10 @@ function finishReply(prompt: Prompt, { design, moveTo, runs }: TalkContext): str
 
 function changeReply(prompt: Prompt, { design, manager, write }: TalkContext): string {
   const [section] = HINTS.find(([, words]) => mentions(prompt, ...words)) ?? ['Design' as const];
-  write({ text: withAnswer(textOf(design), section, prompt.text), author: manager, reason: prompt.text });
+  const text = withAnswer(textOf(design), section, prompt.text);
+  const refusal = partsRefusal(text);
+  if (refusal) return `I did not write that. ${refusal} Tell me in fewer words.`;
+  write({ text, author: manager, reason: prompt.text });
   return `I wrote that into ${section}. Look at the change, and tell me if I understood you wrong.`;
 }
 

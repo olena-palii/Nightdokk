@@ -1,5 +1,25 @@
-export const designSections = ['Goal', 'Design', 'Guarantees', 'Out of scope', 'Accepted limits', 'Done when'] as const;
+export const designSections = [
+  'Goal',
+  'Why',
+  'Words',
+  'Design',
+  'Risks',
+  'Limitations',
+  'Guarantees',
+  'Out of scope',
+  'Accepted limits',
+  'Done when',
+] as const;
 export type DesignSection = (typeof designSections)[number];
+
+export interface DesignPicture {
+  title: string;
+  columns: readonly string[];
+  before: readonly (readonly string[])[];
+  after: readonly (readonly string[])[];
+}
+
+export type DesignPictures = Readonly<Record<string, DesignPicture>>;
 
 export interface DesignVersion {
   text: string;
@@ -7,6 +27,7 @@ export interface DesignVersion {
   reason: string;
   at: string;
   small?: true;
+  pictures?: DesignPictures;
 }
 
 export interface NumberedVersion extends DesignVersion {
@@ -107,6 +128,15 @@ export function approveText<T extends DesignText>(design: T, version: number, at
   return { ...design, approvals: [...design.approvals, { version, at }] };
 }
 
+const NO_PICTURES: DesignPictures = {};
+
+export function picturesOf(design: Pick<DesignText, 'versions'>, version = currentVersion(design)): DesignPictures {
+  return design.versions[version - 1]?.pictures ?? NO_PICTURES;
+}
+
 export function saveVersion<T extends DesignText>(design: T, version: DesignVersion): T {
-  return version.text === textOf(design) ? design : { ...design, versions: [...design.versions, version] };
+  const kept = design.versions.at(-1)?.pictures;
+  const pictures = version.pictures ?? kept;
+  if (version.text === textOf(design) && JSON.stringify(pictures) === JSON.stringify(kept)) return design;
+  return { ...design, versions: [...design.versions, { ...version, ...(pictures ? { pictures } : {}) }] };
 }
