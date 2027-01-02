@@ -1,0 +1,37 @@
+backend/src/nightdokk/app/failed_starts.py | a31d47a77486 | moved to server/src/app/failedStarts.ts
+backend/src/nightdokk/app/launching.py | 8c7405b36e58 | moved to server/src/app/launching.ts
+  LaunchPlace | replaced by AgentPlace in server/src/app/launching.ts
+  check_workspace | replaced by the look at the workspace in agentOrder in server/src/app/launching.ts
+  container_spec | replaced by agentOrder in server/src/app/launching.ts
+backend/src/nightdokk/app/workspaces.py | 3d83d4e76232 | parts moved to server/src/app/launching.ts
+  UnsafeWorkspaceError
+backend/src/nightdokk/app/recovery.py | 5aa4c21c7bd1 | parts moved to server/src/app/recovery.ts
+  with_problem
+backend/src/nightdokk/app/session_executor.py | 44776057705e | parts moved to server/src/app/sessionLaunches.ts
+  NO_CONNECTION
+  SessionExecutor.launch | moved to server/src/app/sessionLaunches.ts SessionLaunches.launch
+  SessionExecutor._guarded | replaced by mayStartNow in SessionLaunches.#startAgent in server/src/app/sessionLaunches.ts
+  SessionExecutor._save_launch | replaced by SessionLaunches.#save in server/src/app/sessionLaunches.ts
+  SessionExecutor.fail_start | moved to server/src/app/sessionLaunches.ts SessionLaunches.failStart
+  SessionExecutor._save_failed_start_if_free | replaced by SessionLaunches.#saveFailedStartIfFree in server/src/app/sessionLaunches.ts
+  SessionExecutor.save_failed_start | replaced by SessionLaunches.#saveFailedStart in server/src/app/sessionLaunches.ts
+  SessionExecutor._name_problem | replaced by SessionLaunches.#nameProblem in server/src/app/sessionLaunches.ts
+backend/tests/test_cancel.py | dd58f0749ecd | parts moved to server/src/app/sessionLaunches.test.ts
+  test_a_cancel_while_a_container_starts_waits_for_it_and_stops_it | replaced by 'a cancel while a container starts waits for it and stops it: %s' in server/src/app/sessionLaunches.test.ts
+  test_a_launch_keeps_the_state_of_a_session_whose_cancel_cannot_stop_it | replaced by 'a launch keeps the state of a session whose cancel cannot stop it: %s' in server/src/app/sessionLaunches.test.ts
+  test_a_cancel_before_the_last_look_starts_no_agent | replaced by 'a cancel before the last look starts no agent: %s' in server/src/app/sessionLaunches.test.ts
+  test_a_cancel_stops_a_container_that_could_be_neither_saved_nor_stopped | replaced by 'a cancel stops a container that could be neither saved nor stopped: %s' in server/src/app/sessionLaunches.test.ts
+  test_the_next_resume_stops_a_container_that_could_be_neither_saved_nor_stopped | replaced by 'the next launch stops a container that could be neither saved nor stopped: %s' in server/src/app/sessionLaunches.test.ts
+  test_a_failed_start_does_not_replace_a_cancel | replaced by 'a failed start is saved, and not over a cancel' in server/src/app/sessionLaunches.test.ts
+  test_no_container_starts_after_the_session_was_closed_while_the_old_one_stops | replaced by 'no container starts after the session was closed while the old one stops: %s, %s' in server/src/app/sessionLaunches.test.ts
+  test_no_container_starts_while_a_cancel_is_under_way | replaced by 'no container starts while a cancel is under way or after it: %s' in server/src/app/sessionLaunches.test.ts
+  test_no_container_starts_once_a_cancel_has_finished | replaced by 'no container starts while a cancel is under way or after it: %s' in server/src/app/sessionLaunches.test.ts
+backend/tests/test_unsaved_failed_starts.py | d7cc160f2c0b | parts moved to server/src/app/sessionLaunches.test.ts
+  test_a_failed_start_is_saved_once_the_database_accepts_it
+  test_one_failure_that_cannot_be_saved_does_not_hold_back_another
+  test_a_start_still_under_way_is_left_alone | replaced by 'a failed start waits while the turn is taken, and a cancelled session stays cancelled' in server/src/app/sessionLaunches.test.ts
+  test_a_cancelled_session_stays_cancelled | replaced by 'a failed start waits while the turn is taken, and a cancelled session stays cancelled' in server/src/app/sessionLaunches.test.ts
+  test_a_failed_start_that_is_not_saved_leaves_the_session_to_its_cancel | replaced by 'a failed start that is not saved leaves the session to a cancel that Podman holds up' in server/src/app/sessionLaunches.test.ts
+backend/tests/test_container_cleanup.py | d694db9dea29 | parts moved to server/src/app/sessionLaunches.test.ts
+  test_a_failed_start_leaves_the_session_to_a_cancel_that_podman_holds_up | replaced by 'a start that fails after a cancel leaves the session to the cancel, also while Podman is off' in server/src/app/sessionLaunches.test.ts
+  test_a_cancel_sent_just_before_a_failed_start_is_recorded_still_wins | replaced by 'a failed start is saved, and not over a cancel' in server/src/app/sessionLaunches.test.ts

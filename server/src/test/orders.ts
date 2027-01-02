@@ -2,7 +2,7 @@ import { setImmediate } from 'node:timers/promises';
 
 const MOST_STEPS = 200;
 
-export type Outcome = 'works' | 'refused' | 'lost' | 'late' | 'gone';
+export type Outcome = 'works' | 'refused' | 'lost' | 'late' | 'gone' | 'cut off' | 'done but refused';
 const FAULTS: readonly Outcome[] = ['refused', 'lost', 'late', 'gone'];
 
 interface Parked {
