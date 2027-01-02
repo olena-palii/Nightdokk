@@ -1,9 +1,7 @@
 import type { DesignApprover, LeadProfile, RollbackStarter } from '@/domain/leadSetup';
-import { useCompanyChange } from '@/features/company-change/useCompanyChange';
 import { Block } from '@/features/manager-profiles/ProfileBlock';
 import { Part } from '@/features/page-part/Part';
 import { ChoiceChips } from '@/features/review-cost-parts/ChoiceChips';
-import type { StageStepConfig } from '@/features/stage-config/stageData';
 import { AgentEditor } from '@/features/stage-steps/StageStepList';
 import type { LeadProfileChange } from '@/store/leadSetup';
 import { Panel } from '@/ui';
@@ -27,18 +25,24 @@ const STARTERS: Record<RollbackStarter, { label: string; means: string }> = {
 };
 const STARTER_OPTIONS = (Object.keys(STARTERS) as RollbackStarter[]).map((value) => ({ value, label: STARTERS[value].label }));
 
-export function LeadPart({ profile, update }: { profile: LeadProfile; update: (patch: LeadProfileChange) => void }) {
-  const { model, effort, agent, skills } = profile;
-  const { change, question } = useCompanyChange<StageStepConfig>(model, 'lead', (next) =>
-    update({ model: next.model, effort: next.effort, agent: next.agent, skills: next.skills }),
-  );
+interface LeadPartProps {
+  profile: LeadProfile;
+  projectId: string;
+  update: (patch: LeadProfileChange) => void;
+}
+
+export function LeadPart({ profile, projectId, update }: LeadPartProps) {
+  const { effort, agent, skills } = profile;
   return (
     <Block title="Project lead" note="One per project. It talks with you, writes designs and gives work to the managers.">
       <Panel padding="md" className="space-y-4">
         <AgentEditor
           name="Project lead"
-          step={{ id: 'lead', name: 'Project lead', description: '', enabled: true, agent, model, effort, skills }}
-          onChange={change}
+          step={{ id: 'lead', name: 'Project lead', description: '', enabled: true, agent, model: 'default', effort, skills }}
+          block="lead"
+          projectId={projectId}
+          fixedModel
+          onChange={(next) => update({ effort: next.effort, agent: next.agent, skills: next.skills })}
         />
         <Part title={APPROVES}>
           <ChoiceChips label={APPROVES} options={OPTIONS} value={profile.approver} onChange={(approver) => update({ approver })} />
@@ -49,7 +53,6 @@ export function LeadPart({ profile, update }: { profile: LeadProfile; update: (p
           <p className="text-style-caption">{STARTERS[profile.rollbacks].means}</p>
         </Part>
       </Panel>
-      {question}
     </Block>
   );
 }

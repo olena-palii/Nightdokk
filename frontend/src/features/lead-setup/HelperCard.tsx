@@ -1,8 +1,8 @@
-import { anotherCompany, type HelperAgent } from '@/domain/leadSetup';
+import type { HelperAgent } from '@/domain/leadSetup';
 import { withMember } from '@/domain/lists';
 import { DefinitionLink } from '@/features/definition-link/DefinitionLink';
 import { agents, skills } from '@/features/definition-texts/definitions';
-import { useModelOptions } from '@/features/model-options/useModelOptions';
+import { useModelChoices } from '@/features/model-options/useModelOptions';
 import { LimitsEditor } from '@/features/stage-config/LimitsEditor';
 import { EffortSelect, withModel } from '@/features/stage-config/stepEffort';
 import { ChipsField } from '@/features/step-conditions/ChipsField';
@@ -16,12 +16,8 @@ export const AGENT_NAMES = Object.keys(agents).sort();
 const AGENT_OPTIONS: readonly SelectOption<string>[] = AGENT_NAMES.map((name) => ({ value: name, label: name }));
 const SKILL_NAMES = Object.keys(skills).sort();
 
-function ModelRow({ helper, onChange }: { helper: HelperAgent; onChange: (next: HelperAgent) => void }) {
-  const modelOptions = useModelOptions();
-  const fallbacks: readonly SelectOption<string>[] = [
-    { value: '', label: 'None, wait' },
-    ...modelOptions.filter(({ value }) => anotherCompany(helper.model, value)),
-  ];
+function ModelRow({ helper, projectId, onChange }: { helper: HelperAgent; projectId?: string; onChange: (next: HelperAgent) => void }) {
+  const { resolve, choices } = useModelChoices('lead', projectId);
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-style-caption">
       <label className="inline-flex items-center gap-1.5">
@@ -29,31 +25,28 @@ function ModelRow({ helper, onChange }: { helper: HelperAgent; onChange: (next: 
         <Select
           aria-label={`Model for ${helper.name}`}
           value={helper.model}
-          options={modelOptions}
-          onChange={(model) =>
-            onChange({
-              ...helper,
-              ...withModel({ model: helper.model, effort: helper.effort }, model),
-              fallback: helper.fallback && !anotherCompany(model, helper.fallback) ? null : helper.fallback,
-            })
-          }
+          options={choices}
+          onChange={(model) => onChange(withModel(helper, model, resolve(model)))}
         />
       </label>
-      <EffortSelect label={`Effort for ${helper.name}`} step={helper} onChange={(effort) => onChange({ ...helper, effort })} />
-      <label className="inline-flex items-center gap-1.5">
-        <span className="text-text-muted">Fallback</span>
-        <Select
-          aria-label={`Fallback for ${helper.name}`}
-          value={helper.fallback ?? ''}
-          options={fallbacks}
-          onChange={(value) => onChange({ ...helper, fallback: modelOptions.find((option) => option.value === value)?.value ?? null })}
-        />
-      </label>
+      <EffortSelect
+        label={`Effort for ${helper.name}`}
+        step={{ model: resolve(helper.model), effort: helper.effort }}
+        onChange={(effort) => onChange({ ...helper, effort })}
+      />
     </div>
   );
 }
 
-export function HelperCard({ helper, onChange }: { helper: HelperAgent; onChange: (next: HelperAgent) => void }) {
+export function HelperCard({
+  helper,
+  projectId,
+  onChange,
+}: {
+  helper: HelperAgent;
+  projectId?: string;
+  onChange: (next: HelperAgent) => void;
+}) {
   return (
     <Panel as="li" padding="md" className="space-y-3">
       <div className="flex items-start justify-between gap-3">
@@ -69,7 +62,7 @@ export function HelperCard({ helper, onChange }: { helper: HelperAgent; onChange
           />
         )}
       </div>
-      <ModelRow helper={helper} onChange={onChange} />
+      <ModelRow helper={helper} {...(projectId ? { projectId } : {})} onChange={onChange} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-style-caption">
         <span className="inline-flex items-center gap-2">
           <label className="inline-flex items-center gap-1.5">

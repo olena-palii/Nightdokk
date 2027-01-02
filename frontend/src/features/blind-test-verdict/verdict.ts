@@ -35,7 +35,9 @@ function baseName(variant: BlindVariantConfig, ran: readonly Versions[]): string
 }
 
 function detail(variant: BlindVariantConfig, ran: readonly Versions[]): string {
-  return variant.kind === 'orchestrator' ? ranName(workSettings(variant.profile).model, ran) : variant.agent;
+  if (variant.kind !== 'orchestrator') return variant.agent;
+  const { model } = workSettings(variant.profile);
+  return model === 'default' ? 'Default' : ranName(model, ran);
 }
 
 export function versionNames(variants: readonly BlindVariantConfig[], options: readonly BlindOptionResult[] = []): Map<string, string> {

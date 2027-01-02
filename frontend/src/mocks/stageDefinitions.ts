@@ -1,9 +1,9 @@
 import type { EffortLevel } from "@/domain/effort";
+import type { ModelChoice } from "@/domain/models";
 import type { ProjectArea } from "@/domain/projectAreas";
 import type {
   StageDefinition,
   StageLimits,
-  StageModelId,
   StageStepConfig,
   StageVersionEntry,
 } from "@/features/stage-config/stageData";
@@ -12,7 +12,7 @@ function step(
   id: string,
   name: string,
   description: string,
-  config: { model: StageModelId; effort: EffortLevel; agent: string; skills: string[]; enabled?: boolean; limits?: StageLimits; areas?: ProjectArea[] },
+  config: { model: ModelChoice; effort: EffortLevel; agent: string; skills: string[]; enabled?: boolean; limits?: StageLimits; areas?: ProjectArea[] },
 ): StageStepConfig {
   return {
     id,
@@ -44,7 +44,7 @@ const WORK_NAME = "Run agent";
 const WORK_SUMMARY = "Makes the task clear, changes the code, answers the review and writes the report.";
 const WORK_SKILLS = ["reproduce", "implement", "refactor"];
 
-const workStep = (model: StageModelId, effort: EffortLevel) =>
+const workStep = (model: ModelChoice, effort: EffortLevel) =>
   step("work-agent", WORK_NAME, WORK_SUMMARY, { model, effort, agent: "coder", skills: WORK_SKILLS });
 
 export const INITIAL_STAGE_DEFINITIONS: StageDefinition[] = [
@@ -59,7 +59,7 @@ export const INITIAL_STAGE_DEFINITIONS: StageDefinition[] = [
       "Check that the task has enough input and ask the owner when it does not. Write a short plan. Change the code, then fix each finding of the review or write why not. Write the report.",
       "For a bug, write a failing test first. Ask only what you cannot find out yourself.",
       { maxRounds: 7, maxMinutes: 90, maxTokens: 500_000 },
-      { v1: [workStep("claude-sonnet", "medium")], v2: [workStep("claude-sonnet", "medium")] },
+      { v1: [workStep("claude-sonnet", "medium")], v2: [workStep("default", "medium")] },
     ),
   },
   {
@@ -78,7 +78,7 @@ export const INITIAL_STAGE_DEFINITIONS: StageDefinition[] = [
           step("rev-diff", "Diff & risk summary", "Read the diff and name the risky layers.", { model: "claude-opus", effort: "high", agent: "reviewer", skills: ["code-review"], limits: { maxStarts: 3, maxMinutes: 15, maxTokens: 60_000 } }),
         ],
         v2: [
-          step("rev-diff", "Diff & risk summary", "Read the diff and name the risky layers.", { model: "claude-opus", effort: "high", agent: "reviewer", skills: ["code-review"], limits: { maxStarts: 3, maxMinutes: 15, maxTokens: 60_000 } }),
+          step("rev-diff", "Diff & risk summary", "Read the diff and name the risky layers.", { model: "default", effort: "high", agent: "reviewer", skills: ["code-review"], limits: { maxStarts: 3, maxMinutes: 15, maxTokens: 60_000 } }),
           step("rev-design", "Visual & UX review pass", "Check the look and the theme of changed screens.", { model: "claude-sonnet", effort: "medium", agent: "reviewer", skills: ["design-review"], limits: { maxStarts: 2, maxMinutes: 10, maxTokens: 30_000 }, areas: ["ui"] }),
           step("rev-criteria", "Acceptance criteria check", "Compare the result with the plan and name what is missing.", { model: "gpt-sol", effort: "medium", agent: "verifier", skills: ["test-suite"], limits: { maxStarts: 1, maxMinutes: 10, maxTokens: 30_000 } }),
         ],

@@ -5,7 +5,9 @@ import { ProfileSummary } from '@/features/blind-test-profiles/ProfilePicker';
 import { workSettings, type OrchestratorProfile } from '@/features/orchestrator-profiles/profiles';
 
 import { Button, DialogActions, Input, NumberField, Select, type SelectOption } from '@/ui';
-import { providerNames } from './providerNames';
+import { COMPANY_NAMES } from '@/domain/companies';
+import { useIsOff } from '@/store/accounts';
+import { useModelChoices } from '@/features/model-options/useModelOptions';
 import { TaskField } from './TaskField';
 import type { NewRunInput } from './newRunTypes';
 import { offeredOptions } from '@/features/orchestrator-profiles/profileOptions';
@@ -14,7 +16,7 @@ import { useProjectsStore } from '@/store/projects';
 import { useLimitsStore } from '@/store/limits';
 
 const providers = [...new Set(runModelIds.map((id) => runModels[id].provider))];
-const providerOptions: SelectOption<ProviderId>[] = providers.map((value) => ({ value, label: providerNames[value] }));
+const offTag = (off: boolean) => (off ? { tag: 'Off' } : {});
 const modelsOf = (provider: ProviderId) => runModelIds.filter((id) => runModels[id].provider === provider);
 
 function Field({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
@@ -38,6 +40,12 @@ function AgentChoice({
   onChange: (model: RunModelId, effort: EffortLevel) => void;
 }) {
   const { provider, efforts, defaultEffort } = runModels[model];
+  const isOff = useIsOff();
+  const providerOptions: SelectOption<ProviderId>[] = providers.map((value) => ({
+    value,
+    label: COMPANY_NAMES[value],
+    ...offTag(isOff(value)),
+  }));
   const pickModel = (next: RunModelId) => {
     const supported: readonly EffortLevel[] = runModels[next].efforts;
     onChange(next, supported.includes(effort) ? effort : runModels[next].defaultEffort);
@@ -57,7 +65,7 @@ function AgentChoice({
           aria-label="Model"
           value={model}
           onChange={pickModel}
-          options={modelsOf(provider).map((value) => ({ value, label: runModels[value].name }))}
+          options={modelsOf(provider).map((value) => ({ value, label: runModels[value].name, ...offTag(isOff(provider)) }))}
         />
       </Field>
       <Field label="Effort">
@@ -139,7 +147,7 @@ function ProfileField({
           options={offeredOptions(profiles, projectId, project?.name ?? projectId)}
         />
       </Field>
-      <ProfileSummary profile={profile} showManager />
+      <ProfileSummary profile={profile} projectId={projectId} showManager />
     </div>
   );
 }
@@ -173,7 +181,8 @@ export function NewRunForm({ only, onCreate, onCancel }: { only?: 'job'; onCreat
   const [effort, setEffort] = useState<EffortLevel>(runModels['claude-sonnet'].defaultEffort);
   const { profile, defaultProfile, setPicked, pickProject } = useProfileChoice(profiles, projectId, setProjectId);
 
-  const provider = mode === 'job' ? runModels[model].provider : runModels[workSettings(profile).model].provider;
+  const { resolve } = useModelChoices('runs', projectId);
+  const provider = runModels[mode === 'job' ? model : resolve(workSettings(profile).model)].provider;
   const canSubmit = (prompt.trim() !== '' || files.length > 0) && base.trim() !== '';
   const submit = () => {
     if (!canSubmit) return;

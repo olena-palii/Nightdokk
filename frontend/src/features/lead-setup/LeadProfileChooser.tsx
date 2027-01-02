@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { copyNameProblem, type LeadProfile } from '@/domain/leadSetup';
-import { useCompanyChange } from '@/features/company-change/useCompanyChange';
+import { copyNameProblem } from '@/domain/leadSetup';
 import type { PrototypeProject } from '@/domain/types';
 import { useLeadSetupStore } from '@/store/leadSetup';
 import { useProjectsStore } from '@/store/projects';
@@ -45,8 +44,7 @@ function CopyForm({ projectId }: { projectId: string }) {
 export function LeadProfileChooser({ project }: { project: PrototypeProject }) {
   const { profiles, profileOf, choose } = useLeadSetupStore();
   const { projects } = useProjectsStore();
-  const { name, model } = profileOf(project.id);
-  const company = useCompanyChange<LeadProfile>(model, 'lead', (next) => choose(project.id, next.name));
+  const { name } = profileOf(project.id);
   const others = projects.filter(({ id }) => id !== project.id && profileOf(id).name === name).map((other) => other.name);
   return (
     <Panel padding="md" className="space-y-3">
@@ -56,10 +54,7 @@ export function LeadProfileChooser({ project }: { project: PrototypeProject }) {
         className="w-80 max-w-full"
         value={name}
         options={profiles.map((profile) => ({ value: profile.name, label: profile.name }))}
-        onChange={(next) => {
-          const chosen = profiles.find((profile) => profile.name === next);
-          if (chosen) company.change(chosen);
-        }}
+        onChange={(next) => choose(project.id, next)}
       />
       <p className="text-style-caption [overflow-wrap:anywhere]">
         {project.name} uses this profile.{' '}
@@ -69,7 +64,6 @@ export function LeadProfileChooser({ project }: { project: PrototypeProject }) {
         <summary className="cursor-pointer hover:text-heading">Copy {name} under a new name</summary>
         <CopyForm projectId={project.id} />
       </details>
-      {company.question}
     </Panel>
   );
 }

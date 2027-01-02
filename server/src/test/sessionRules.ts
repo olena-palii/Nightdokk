@@ -113,6 +113,7 @@ export interface Case extends Plan {
   readonly output?: Output;
   readonly failures?: readonly Failure[];
   readonly agentsFinishMeanwhile?: boolean;
+  readonly isQuickRound?: boolean;
 }
 
 const isRefused = (error: unknown): boolean =>
@@ -138,10 +139,13 @@ class Trial {
 
   async run(): Promise<void> {
     const { world, turns } = this;
-    const { situation, actions, output = FINISHED } = this.#case;
+    const { situation, actions, output = FINISHED, isQuickRound = false } = this.#case;
     const { prepare, state }: Situation = SITUATIONS[situation];
     world.outputs.push(output);
+    const untilAllIsDue = isQuickRound ? 0 : HOUR;
+    world.pass(-untilAllIsDue);
     await world.workInBackground();
+    world.pass(untilAllIsDue);
     await prepare(world);
     this.#state = world.state;
     expect(this.#state).toBe(state);

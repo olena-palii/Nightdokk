@@ -1,7 +1,8 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import type { HelperAgent, LeadProfile } from '@/domain/leadSetup';
-import { runModels } from '@/domain/types';
+import { runModels, type RunModelId } from '@/domain/types';
+import { useModelChoices } from '@/features/model-options/useModelOptions';
 import { newId } from '@/domain/newId';
 import type { agents } from '@/features/definition-texts/definitions';
 import { Block } from '@/features/manager-profiles/ProfileBlock';
@@ -9,22 +10,26 @@ import type { LeadProfileChange } from '@/store/leadSetup';
 import { Button, Panel, Select } from '@/ui';
 import { AGENT_NAMES, HelperCard, isAgent, roleOf } from './HelperCard';
 
-const NEW_HELPER_MODEL = 'claude-sonnet';
-
-const newHelper = (agent: keyof typeof agents): HelperAgent => ({
+const newHelper = (agent: keyof typeof agents, model: RunModelId): HelperAgent => ({
   ...roleOf(agent),
   id: newId(),
   added: true,
   enabled: true,
-  model: NEW_HELPER_MODEL,
-  effort: runModels[NEW_HELPER_MODEL].defaultEffort,
-  fallback: null,
+  model: 'default',
+  effort: runModels[model].defaultEffort,
   agent,
   limits: { maxMinutes: 10, maxTokens: 30_000 },
   skills: [],
 });
 
-function AddHelper({ free, onAdd, onClose }: { free: readonly string[]; onAdd: (helper: HelperAgent) => void; onClose: () => void }) {
+interface AddHelperProps {
+  free: readonly string[];
+  model: RunModelId;
+  onAdd: (helper: HelperAgent) => void;
+  onClose: () => void;
+}
+
+function AddHelper({ free, model, onAdd, onClose }: AddHelperProps) {
   const [agent, setAgent] = useState(free[0] ?? '');
   return (
     <Panel padding="sm" className="flex flex-wrap items-center gap-2">
@@ -34,7 +39,7 @@ function AddHelper({ free, onAdd, onClose }: { free: readonly string[]; onAdd: (
         options={free.map((name) => ({ value: name, label: name }))}
         onChange={setAgent}
       />
-      <Button size="sm" variant="primary" onClick={() => (isAgent(agent) ? onAdd(newHelper(agent)) : undefined)}>
+      <Button size="sm" variant="primary" onClick={() => (isAgent(agent) ? onAdd(newHelper(agent, model)) : undefined)}>
         Add
       </Button>
       <Button size="sm" variant="ghost" onClick={onClose}>
@@ -44,7 +49,14 @@ function AddHelper({ free, onAdd, onClose }: { free: readonly string[]; onAdd: (
   );
 }
 
-export function HelperAgents({ profile, update }: { profile: LeadProfile; update: (patch: LeadProfileChange) => void }) {
+interface HelperAgentsProps {
+  profile: LeadProfile;
+  projectId: string;
+  update: (patch: LeadProfileChange) => void;
+}
+
+export function HelperAgents({ profile, projectId, update }: HelperAgentsProps) {
+  const { resolve } = useModelChoices('lead', projectId);
   const [adding, setAdding] = useState(false);
   const { helpers } = profile;
   const free = AGENT_NAMES.filter((name) => !helpers.some((helper) => helper.agent === name));
@@ -62,6 +74,7 @@ export function HelperAgents({ profile, update }: { profile: LeadProfile; update
       {adding ? (
         <AddHelper
           free={free}
+          model={resolve('default')}
           onClose={() => setAdding(false)}
           onAdd={(helper) => {
             update({ helpers: [...helpers, helper] });
@@ -74,6 +87,7 @@ export function HelperAgents({ profile, update }: { profile: LeadProfile; update
           <HelperCard
             key={helper.id}
             helper={helper}
+            projectId={projectId}
             onChange={(next) => update({ helpers: helpers.map((item) => (item.id === next.id ? next : item)) })}
           />
         ))}
