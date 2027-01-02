@@ -296,6 +296,16 @@ it('nothing is deleted when the database cannot be made smaller', async () => {
   expect(world.kept(id)).toEqual(ALL);
 });
 
+it('a clone that cannot be removed ends the clean-up, and its session keeps its files', async () => {
+  const world = new Cleanup();
+  world.repository.setAutoBackup(true);
+  const id = world.archived(5, 31, { branch_fetch: FETCHED });
+  world.clones.refusesToRemove = true;
+  await expect(world.retention.run()).rejects.toThrow('Refusing to remove');
+  expect(world.kept(id)).toEqual(ALL);
+  expect(existsSync(path.join(world.folder, 'backups'))).toBe(false);
+});
+
 it('a link in place of the log folder is left alone', async () => {
   const world = new Cleanup();
   const id = world.archived(5, 31);

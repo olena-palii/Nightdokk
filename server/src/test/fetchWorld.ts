@@ -30,6 +30,7 @@ export class PretendClones {
   readonly artifacts = new Set<string>();
   problem: string | null = null;
   isSearchReady = true;
+  refusesToRemove = false;
   afterLook: (clone: Clone) => void = () => undefined;
   real: Pick<Executor, 'workspaces' | 'secrets' | 'files'> | null = null;
   readonly downNodes = new Set<string>();
@@ -62,7 +63,11 @@ export class PretendClones {
     };
     const workspaces: Partial<Executor['workspaces']> = {
       look: ({ id }) => answer(() => ({ exists: this.all.has(id), folder: null })),
-      remove: (workspace) => answer(() => void this.all.delete(workspace.id)),
+      remove: ({ id }) =>
+        answer(() => {
+          if (this.refusesToRemove) throw new VcsError(`Refusing to remove ${id}`);
+          this.all.delete(id);
+        }),
       addedByBranch: ({ workspace }) => answer(() => this.#read(workspace, ({ head, texts }) => ({ head, texts: [...texts] }))),
       fetchBranch: ({ project, workspace, checked }) =>
         answer(() => {
