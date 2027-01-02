@@ -73,7 +73,7 @@ function PlanDecision({ run }: { run: Run }) {
 
 function chatAuthor(run: Run): string {
   if (run.agentOf) return run.agentOf.role;
-  return run.kind === 'job' ? 'Session agent' : 'Coordinator';
+  return run.kind === 'job' ? 'Session agent' : 'Run agent';
 }
 
 function decideFor(run: Run, decide: RunsStore['decideToolCall']): DecideCall | undefined {

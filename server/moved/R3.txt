@@ -45,3 +45,4 @@ backend/src/nightdokk/core/request_comments.py | 2d8cd6741d39 | parts moved to s
   RunCommentsPort.has_open | replaced by hasOpen of RunComments in server/src/features/pull-requests/pullRequests.ts
   RunCommentsPort.tell | replaced by tell of RunComments in server/src/features/pull-requests/pullRequests.ts
   RunCommentsPort.sent | replaced by sent of RunComments in server/src/features/pull-requests/pullRequests.ts
+backend/tests/properties/test_core_run_pull_requests.py | 82a272e135bd | moved to server/src/features/pull-requests/pullRequests.test.ts

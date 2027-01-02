@@ -82,7 +82,7 @@ Internal commands for running the mock UI server, individual services, linters, 
 - **Length of a text:** `textOf(1, 100)` and `countCharacters` count an emoji as one character. `length` and `max` of Zod do not.
 - **Errors** have the words of the Python ones. `NotFoundError` stands for `LookupError` and `InvalidValueError` for `ValueError`, also when data breaks a rule. `ExpectedError` stands for what Python catches as `LookupError`, `ValueError`, `OSError` or `RuntimeError`. `StoppingError`, `StartRefusedError`, `UnsavedFailedStartError` and an error of the database are not among them. The code that talks to the executor turns its `ExecutorError` into these errors, and every kind without a class of its own into `ExecutorFailedError`. Code that uses files of the server, such as `ServerDisk`, `CheckLogs` and the saved log, turns an error of `node:fs` into an `ExpectedError` too. Only the check of the free space fails with `DiskFullError`.
 - **Database calls are synchronous.** A function that decides and writes does both inside `transaction`, without `await`. A `transaction` inside another one joins it. A function that returns a promise does not compile there, and neither does an asynchronous `saveWith` or `endRun`.
-- **Calls to the executor return promises** and go through `executors.of(nodeId)`. Before a node is recovered they fail with `NodeUnavailableError`, but `isAvailable` never fails: it answers `false` then, and also when the executor is gone. Only the recovery gets `ExecutorsForRecovery`, which does not wait for that. Between the last look for a cancel and the sending of `start` there is no `await`, also not in the code behind `executors`. After a call with a signal fails, look at `signal.aborted` first.
+- **Calls to the executor return promises** and go through `executors.of(nodeId)`. Before a node is recovered, calls about its containers, images and free space fail with `NodeUnavailableError`. Git and files only need a connected executor, so a job that has to wait for the recovery before it touches them does that itself. `isAvailable` never fails: it answers `false` before the recovery, and also when the executor is gone. Only the recovery gets `ExecutorsForRecovery`, which does not wait for that. Between the last look for a cancel and the sending of `start` there is no `await`, also not in the code behind `executors`. After a call with a signal fails, look at `signal.aborted` first.
 - **`lookAt`** answers `exists` only for a folder, not for a file.
 - **The stop** has one deadline, the one of the first `stop`, on the clock of `performance.now()`. Each `stop` returns it.
 - **`Place`** of a workspace has the id from `workspaceId(session)`. In a run that is the id of the run, because its sessions share one. `clone` creates the folder.
@@ -100,14 +100,16 @@ The endpoints are in `server/src/api/` and in `feature.ts` of each feature. Copy
 | Kind | Example |
 |---|---|
 | An answer without input | [`health.ts`](../server/src/api/health.ts) |
+| A list that the page narrows down | `listRuns` in [`runs.ts`](../server/src/api/runs.ts) |
+| A download | `artifactContent` in [`sessionReading.ts`](../server/src/api/sessionReading.ts), with [`download.ts`](../server/src/api/download.ts) |
 | An action with a JSON body | `acknowledgeStop` in [`sessions.ts`](../server/src/api/sessions.ts) |
 | A live stream | `stream` in `sessions.ts`, with [`liveEvents.ts`](../server/src/api/liveEvents.ts) |
 | An upload | `reply` in `sessions.ts`, with [`forms.ts`](../server/src/api/forms.ts) |
 
 - **Describe** it with `createRoute` and `operation({ name, method, path })`. `name` is the name of the Python function, because the pages' types contain it. Take the input with `c.req.valid`. Add `INVALID_INPUT` to the responses when there is input.
-- **Name** each schema that Python names, with `named('Session', schema)`. [`sessionSchemas.ts`](../server/src/api/sessionSchemas.ts) does this for the types of `core/`. A schema that differs between a request and an answer needs two names, as in Python.
+- **Name** each schema that Python names, with `named('Session', schema)`. [`sessionSchemas.ts`](../server/src/api/sessionSchemas.ts) does this for the types of sessions and events in `core/`, [`runSchemas.ts`](../server/src/api/runSchemas.ts) for runs, and [`answers.ts`](../server/src/api/answers.ts) for the rest. A schema that differs between a request and an answer needs two names, as in Python.
 - **Body:** always use `jsonBody`, which makes it required. Without that, a request without a `Content-Type` skips the check.
-- **Query and form values** arrive as text. Wrap the schema of a number in `numberFromText`. For a yes or no, put `z.preprocess` before `z.boolean()`, not `z.stringbool()`, which is described as a text.
+- **Query and form values** arrive as text. Wrap the schema of a number in `numberFromText`. Wrap a yes or no in `yesOrNoFromText`.
 - **A value that may be null** in a query, or as the whole answer, is `orNull(schema)`. `.nullable()` there gives a wrong description. Inside a named schema both work.
 - **Errors:** `httpErrors([[NotFoundError, 404]], () => ...)` gives an error its status, and the first line that fits counts. The pages read `{"detail": ...}`. Any other error is logged and answers 500.
 - **Live stream:** look at the session before its events, or the last event can get lost. End when `stream.aborted` or the server stops. Each event has an id, and the browser sends the last one as `Last-Event-ID` after a lost connection.
@@ -316,16 +318,22 @@ npm run api-types
 
 ## Messages to the executor
 
-The TypeScript server will leave Podman, Git and the files of sessions to a Python process, the executor in `backend/src/nightdokk/executor/`. So far the executor only sends lines back, and nothing starts it except the tests.
+The TypeScript server will leave Podman, Git and the files of sessions to a Python process, the executor in `backend/src/nightdokk/executor/`. So far it answers the messages about Git, the folders of projects and the files of sessions. It refuses the others with `not_supported`, and nothing starts it except the tests.
 
 - **Where they are described.** [`messages.py`](../backend/src/nightdokk/executor/messages.py) has the list of methods. The messages are there, in `git_messages.py` and in `github_messages.py`. After a change, raise `PROTOCOL` in `fields.py`, run `npm run executor-messages` and commit `messages.schema.json` and `messages.ts` in `server/src/executor/`. Never edit those two by hand. `npm run check:executor-messages`, part of `npm run check`, the commit hook and CI's Repository checks job, fails when they are out of date.
 - **Examples.** [`executor_messages.json`](../backend/tests/fixtures/executor_messages.json) has valid and broken messages, with the answer written by hand. The tests of both sides read it. Zod ignores a keyword of JSON Schema that it does not know, so a keyword fails the server's tests until an example breaks it and both sides refuse that example. A rule for a value belongs in a named type in `fields.py`, because a validator never reaches Zod.
 - **Ports.** `npm run check:executor-messages` also compares the ports that stay in Python with the messages. It fails when a method has no message, or when a parameter or an answer no longer matches. [`executor_port_table.py`](../backend/src/repo_checks/executor_port_table.py) says which message belongs to which method, what differs and why, and which ports need no message. Every `Protocol` class in `backend/src/nightdokk/` has to be there.
 - **How they travel.** One JSON object per line, at most 8 MiB, over the standard input and output of the executor. Its first line is `hello`. Each request has an id, and its answer is a result or an error with a kind. Some methods send lines before the result. A long line travels in pieces.
 - **Cancel.** The answer still comes after a cancel, and says what was done.
-- **The end.** When one side ends, the other notices that the connection closed. The executor then ends too. In the server every waiting request fails with "Podman is not responding". The same happens after a message that cannot be read.
+- **The end.** When one side ends, the other notices that the connection closed. The executor then lets its running work finish for 10 seconds (`--finish-seconds`), tells the programs it started to stop, and ends after 10 more seconds at the latest. It never kills them, because a killed Git leaves lock files behind. It holds `executor.lock` in its data folder until then, so a new executor on that folder says `hello` only after the old one has ended. In the server every waiting request fails with "Podman is not responding". The same happens after a message that cannot be read.
 - **Paths.** A message names a session, a check or a project by its id. Only a field whose description says so holds a path, and it belongs to the computer of that executor.
 - **Two folders of a project.** A Git message says `owner` for the folder that you chose, or `copy` for the copy that the executor fetches from GitHub for runs. A message that has only the id of a project says in its name or its description which folder it means.
+
+The code in between:
+
+- **In Python,** `git_answers.py` and `file_answers.py` answer the messages with the adapters that the Python server uses too. `--data` names the folder that holds `sessions/`, `artifacts/`, `uploads/` and `projects/`, and only `folders.py` turns an id into a path in it. A new message needs a line in `handlers` of its file, and the executor does not start if the types there are not those in `messages.py`.
+- **In the server,** `NodeExecutors` in `server/src/executor/` gives the executor of a node, and `ownErrors.ts` turns the kinds of errors into the errors of `core/errors.ts`.
+- **Tests.** The tests of Git in `backend/tests/` take the fixture `vcs`, so each runs twice: with the adapter directly and through the process.
 
 The code that uses these messages has to follow these rules:
 
@@ -333,6 +341,8 @@ The code that uses these messages has to follow these rules:
 - **Secrets and forbidden phrases.** `secrets.find_in_branch` and `git.added_by_branch` read the branch one after the other. Compare the `head` of both answers, and fetch the branch only with that commit as `checked`.
 - **Time limits.** The client waits for an answer without a limit. Each caller needs its own.
 - **A new start.** Nothing starts the executor again after it ends. Until the new one has said `hello`, the server treats it as "Podman is not responding".
+- **Folders of projects.** The executor forgets them when it ends, and answers requests at the same time. So send `project.set_folder` for each project after every start, and wait for the answer before the next request about that project. A project without a folder gives the kind `not_ready`, which the server also treats as "Podman is not responding". The kind has a second meaning only in methods that start with `secrets.`: the search itself is not ready. So those keep their message.
+- **Attachments.** The pieces of `writeAttachment` go to `uploads/` first. The file appears under its name only after the last piece, and never replaces another one. A second upload with the same name fails until the executor starts again, so give each try a new name. `uploads/` and `artifacts/` have to be on one disk that knows hard links. The executor empties `uploads/` when it starts. When the last answer is lost, the whole file can be there without an entry in the database.
 - **Errors.** `errors.py` turns the exception classes of `core/` into kinds of errors. `files.read_artifact` raises `NoSuchArtifactError` when the file, or a folder on the way to it, does not exist. Every other problem with the file stays `failed`. Move those classes together with the Podman and Git code.
 
 The tests in `server/src/executor/` start the real Python process from `backend/.venv`, which `npm run setup` creates.

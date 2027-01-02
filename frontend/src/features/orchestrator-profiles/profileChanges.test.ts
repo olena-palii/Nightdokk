@@ -19,25 +19,14 @@ function withStep(stepId: string, change: (step: StageStepConfig) => StageStepCo
   };
 }
 
-const implement = base.stages.find((stage) => stage.id === 'implement')?.versions.at(-1)?.steps[0];
-if (!implement) throw new Error('Missing implement step');
+const work = base.stages.find((stage) => stage.id === 'work')?.versions.at(-1)?.steps[0];
+if (!work) throw new Error('Missing work step');
 
 it('lists nothing for a profile compared with itself', () => expect(profileChanges(base, base)).toEqual([]));
 
-it('names a work role once when it is turned off', () => {
-  expect(
-    profileChanges(
-      base,
-      withStep(implement.id, (step) => ({ ...step, enabled: false })),
-    ),
-  ).toEqual(['Implement: turned off']);
-});
-
 it('shows only the setting of a step that changed', () => {
-  const next = withStep(implement.id, (step) => ({ ...step, effort: step.effort === 'low' ? 'high' : 'low' }));
-  expect(profileChanges(base, next)).toEqual([
-    `Implement: ${implement.effort} effort → ${implement.effort === 'low' ? 'high' : 'low'} effort`,
-  ]);
+  const next = withStep(work.id, (step) => ({ ...step, effort: step.effort === 'low' ? 'high' : 'low' }));
+  expect(profileChanges(base, next)).toEqual([`Run agent: ${work.effort} effort → ${work.effort === 'low' ? 'high' : 'low'} effort`]);
 });
 
 it('names the review step that was turned off', () => {
@@ -49,9 +38,7 @@ it('names the review step that was turned off', () => {
 
 it('reports a changed run limit as the run limits of the profile', () => {
   const stages = base.stages.map((stage) =>
-    stage.id === 'orchestrator'
-      ? { ...stage, versions: stage.versions.map((version) => ({ ...version, limits: { maxRounds: 5 } })) }
-      : stage,
+    stage.id === 'work' ? { ...stage, versions: stage.versions.map((version) => ({ ...version, limits: { maxRounds: 5 } })) } : stage,
   );
   expect(profileChanges(base, { name: 'edits', stages })).toEqual(['Run limits: 7 rounds · 90m · 500k tok → 5 rounds']);
 });

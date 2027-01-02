@@ -55,7 +55,7 @@ describe('AgentsManagerBot', () => {
     expect(screen.getByText(/Nothing blocks PR #218.*To merge it yourself/)).toBeInTheDocument();
 
     ask('request changes: Name the column in the error');
-    expect(screen.getByText(/Sent run-103 back to Implement/)).toBeInTheDocument();
+    expect(screen.getByText(/Sent run-103 back to Work/)).toBeInTheDocument();
     ask('Is it ready to merge?');
     expect(screen.getByText(/PR #218 is not ready to merge/)).toBeInTheDocument();
   });

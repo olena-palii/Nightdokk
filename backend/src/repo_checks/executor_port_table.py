@@ -172,7 +172,7 @@ TABLE = Table(
                 "files.write_attachment",
                 Differs(
                     renamed={"session_id": "session"},
-                    added={"offset": "A file travels in pieces"},
+                    added={"offset": "A file travels in pieces", "is_last": "The same"},
                 ),
                 NotSent(SavedAttachment, "The server chooses the id and the name"),
             ),

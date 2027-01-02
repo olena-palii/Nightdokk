@@ -9,7 +9,7 @@ const MINUTES_PER_DAY = 1440;
 function returned(daysAgo: number): Run {
   const [run] = INITIAL_RUNS;
   if (!run) throw new Error('No run');
-  return { ...run, updatedMinAgo: daysAgo * MINUTES_PER_DAY, loops: [{ from: 'ci', to: 'implement', reason: 'CI failed', atMin: 5 }] };
+  return { ...run, updatedMinAgo: daysAgo * MINUTES_PER_DAY, loops: [{ from: 'ci', to: 'work', reason: 'CI failed', atMin: 5 }] };
 }
 
 it('counts the returns of the chosen period only', () => {

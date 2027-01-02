@@ -12,7 +12,7 @@ const groups = ['builder', 'reviewer', 'fixer'] as const;
 const groupOf = (run: Run) => run.profile;
 const loop = fc.record({
   from: fc.constantFrom('ci' as const, 'review' as const),
-  to: fc.constant('implement' as const),
+  to: fc.constant('work' as const),
   reason: fc.constant('Rework'),
   atMin: fc.nat(100),
   byOwner: fc.constant(true as const),
@@ -22,7 +22,7 @@ const run: fc.Arbitrary<Run> = fc
     profile: fc.constantFrom(...groups),
     model: fc.constantFrom(...runModelIds),
     status: fc.record({ state: fc.constantFrom('completed' as const, 'failed' as const, 'running' as const) }),
-    stage: fc.constantFrom('implement' as const, 'ci' as const, 'review' as const),
+    stage: fc.constantFrom('work' as const, 'ci' as const, 'review' as const),
     loops: fc.array(loop, { maxLength: 2 }),
     events: fc.constantFrom([], [{ atMin: 1, kind: 'ask' as const, label: 'Asked' }]),
     budget: fc.option(fc.record({ unit: fc.constant('usd' as const), max: fc.nat(10) })),

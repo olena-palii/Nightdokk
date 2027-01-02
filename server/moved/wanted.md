@@ -66,6 +66,17 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **The markers of Python are not read**, neither those with two numbers nor those with four. The logs of the new server start empty, and the marker is JSON now.
 - **The text of an error of the disk** is the one of Node, such as `ENOSPC: no space left on device, write`. Python writes `[Errno 28] No space left on device`. It can appear in the error of a session.
 - **The first line creates the folder and an empty log before the marker**, so that one flush of the folder covers the log and its marker. After a stop before the first line is written, the archive holds an empty log, where Python makes none.
+- **A project whose folder the executor does not know yet** counts as "Podman is not responding". In Python the folder comes with every call, so this cannot happen. Methods that start with `secrets.` keep the message instead, because there the kind also means that the search is not ready.
+- **Removing a workspace that is not there** counts as done, so a repeated request does not fail. Python refuses it. A folder that is no clone of Nightdokk is still refused.
+- **A clone from a worktree** is made only if the executor finds the path in the list of the project's worktrees at that moment. Python looks it up before the start only.
+- **A file is read in pieces.** When the file changes or a new one takes its name during a download, the download has to start again. If it changes during each of five tries to read one piece, the piece fails. Python keeps the old file open and sends the rest of it.
+- **Attachments travel in pieces of 1 MiB** through the folder `uploads/`. A file that was not written to the end never appears under its name. In Python a part of it can stay. So `uploads/` and `artifacts/` have to be on one disk that knows hard links. Python needs neither.
+- **Without its executor, Git and files do not answer either.** They count as "Podman is not responding", although they do not use Podman. In Python they are part of the server.
+- **The path of an artifact** may not be absolute or contain `..`. Python has no such check, but it saves no such path.
+- **An error of Git over 16,384 characters is shortened** to its start and its end, because a message has a limit.
+- **The error "Run workspace is missing"** cannot name the path, because the executor gives no path for a folder that is not there.
+- **A folder that cannot be looked at**, because a folder above it is closed or its name is too long, counts as not there and not readable. Python ends such a request with an internal error when a project is added.
+- **A worktree whose path is not valid UTF-8** is left out of the list, because JSON cannot carry it.
 - **A `SavedLog` refuses a line until it is opened, and again after a failed write.** Python allows both, but no code does it. The model needs the log to be opened again.
 
 ## HTTP
@@ -74,6 +85,10 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A body that is not JSON** gets 400, and a JSON body sent as another type gets 415. Python answers 422 for both. Invalid UTF-8 in a JSON body gets 400 in both, and is never replaced by `�`. The pages and the commands in the README send JSON as JSON.
 - **A form that ends in the middle** gets 400. Python takes the fields that arrived whole and drops the rest, so an upload could be missing without an error.
 - **A wrong method on a known path** gets 404 instead of 405, and a path with a slash at its end gets 404 instead of a redirect. `HEAD` on the path of a `GET` gets 200 instead of 405. The pages use none of them.
+- **While the executor does not answer**, the endpoints that need the disk of its computer answer 503: the worktrees of a project, and the folder, the archive question and the content of an artifact of a session. In Python the server reads that disk itself, so this cannot happen there.
+- **A query parameter given twice**, such as `?tag=a&tag=b`, is refused with 422. Python takes the last one. The pages never send one twice.
+- **A number in a query** has only digits and a sign. Python also takes `50.0` and `1_0`. The pages never write them like that.
+- **Broken UTF-8 in a query**, such as `?tag=%FF`, is kept as the text `%FF`. Python replaces it by `�`. No page sends it.
 
 ## Other devices
 

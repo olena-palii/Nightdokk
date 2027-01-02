@@ -182,6 +182,38 @@ Give the file, the steps of the attack and the smallest fix.`,
 };
 
 export const skills = {
+  reproduce: `Show the problem with a test before you change the code.
+
+## When to use
+
+Something is broken.
+
+## Steps
+
+1. Write the smallest test that shows the problem.
+2. Run it and confirm that it fails for the expected reason.
+3. Fix the problem and run the test again.`,
+  implement: `Make the change the task asks for.
+
+## When to use
+
+In every task.
+
+## Steps
+
+1. Read the plan and the code around the change.
+2. Change only what the task needs.
+3. Add a test that fails without the change.`,
+  refactor: `Make the code easier to understand without changing what it does.
+
+## When to use
+
+The change works, but its code is hard to understand.
+
+## Rules
+
+- Keep the behavior.
+- Run the tests after each step.`,
   'design-review': `Check contrast, focus order and palette tokens across themes.
 
 ## What to check

@@ -7,6 +7,8 @@ The move carries these over as they are, so that a difference always means a mis
 | Half a line at the end of a saved log stays when another container wrote it, and when the log is archived | `SavedLog.open`, `LogArchive.compress` | done right in E8 |
 | The folder is not flushed after the marker is renamed, nor when the first line creates the log | `SavedLog._announce`, `SavedLog.append` | done right in E8 |
 | If the server stops after the archive of a log has its name and before the log is deleted, both stay. Every later start logs "stays uncompressed", because an existing archive is never replaced. Nothing is lost, and the retention deletes both | `archive_stream` with `keep_existing`, called by `LogArchive.compress` | kept |
+| If removing a workspace is interrupted after its `.git` is damaged, the folder stays and every later try refuses it | `GitVcsAdapter.remove_workspace` | kept |
+| If a clone is stopped while it checks out its files, the folder stays without its mark `pushurl = DISABLED`, so removing the workspace refuses it. It holds no work of an agent yet | `GitVcsAdapter._clone` | kept |
 | The error says "failure must only be set when the run failed", but a cancelled run may have one too | `OrchestratorRun` | kept |
 | The Git remote `C:\repo` gives the host `c` | `remote_host` | kept |
 | A Git remote with a line break after `https:` gives the host `https` | `remote_host` | kept |
@@ -22,3 +24,6 @@ The move carries these over as they are, so that a difference always means a mis
 | Backups are sorted by the date in their name. If the clock was wrong and seven daily or four weekly copies have a later date, a new copy is deleted as soon as it is made | `RetentionService._rotate` | kept |
 | If the server is killed while it makes a backup, the folder with the unfinished copy stays in `backups` for ever | `RetentionService._rotate` | kept |
 | A backup that already has the name of today or of this week is not checked again. If that file is empty or damaged, no new copy is made and the backup counts as good | `RetentionService._rotate` | kept |
+| If a newer commit is added while GitHub starts the checks of the older one again, the newer one shows "waiting" and loses its saved problem until it is published | `SqliteRequestChecksRepository.save_started_again` | kept |
+| If a newer commit is added while broken checks of the older one are read, a refused merge is forgotten although no check starts again | `SqliteRequestChecksRepository.want_recheck` | kept |
+| One saved answer about checks that cannot be read stops the reading of the checks of all runs | `SqliteRequestChecksRepository.published` | kept |

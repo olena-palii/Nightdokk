@@ -256,12 +256,12 @@ describe('what a run asks about its pull request', () => {
     world.requests.stopMerge(world.run.id);
   });
 
-  it('without GitHub there is nothing to publish', async () => {
+  it('without github no run has a pull request and none is asked for', async () => {
     const { run } = new RequestWorld();
     expect(await noPullRequests.facts(run, ONE)).toBeNull();
     expect(await noPullRequests.remarks(run, 'session')).toEqual([]);
     noPullRequests.sentBack(run.id);
     noPullRequests.stopMerge(run.id);
-    expect(() => noPullRequests.add(run.id, ONE)).toThrow('has no pull request');
+    expect(() => noPullRequests.add(run.id, ONE)).toThrow(`Run ${run.id} has no pull request, so ${ONE} cannot be published`);
   });
 });
