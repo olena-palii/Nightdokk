@@ -318,18 +318,21 @@ def test_the_rest_of_a_log_is_read_only_after_the_container_has_ended(tmp_path: 
 
 
 @pytest.mark.parametrize(
-    ("log", "after"),
-    [("echo one", 0), ("echo one; echo other", 0), ("echo one; echo two", 5)],
+    ("log", "after", "line"),
+    [("echo one", 0, 2), ("echo one; echo other", 0, 2), ("echo one; echo two", 5, 3)],
     ids=["shorter", "another line", "shorter than the saved place"],
 )
 def test_a_log_that_is_not_the_one_read_before_is_an_error(
-    tmp_path: Path, log: str, after: int
+    tmp_path: Path, log: str, after: int, line: int
 ) -> None:
     podman = _container(tmp_path, _Says(live="echo one; echo two", log=log, runs="echo one"))
     with _talking(podman) as talk:
         talk.ask(**{**_FOLLOW, "after": after})
         _, answer = _lines_and_answer(talk)
-    assert "is not the same as what was read" in answer["error"]["message"]
+    problem = answer["error"]["message"]
+    assert problem.endswith(
+        f"container one is not the same as what was read from it before, first in line {line}"
+    )
 
 
 @pytest.mark.parametrize(
@@ -364,12 +367,28 @@ def test_the_error_output_of_an_agent_comes_after_its_other_lines(
     assert answer == {"id": 1, "result": {"lines": 4 - after}}
 
 
-def test_a_container_from_before_the_update_keeps_its_outputs_together(tmp_path: Path) -> None:
-    both = "echo err >&2; echo out"
+@pytest.mark.parametrize("question", [_FOLLOW, _ENDED], ids=["followed", "ended"])
+def test_a_container_from_before_the_update_keeps_its_outputs_together(
+    tmp_path: Path, question: dict[str, object]
+) -> None:
+    both = "echo err 1 >&2; echo out; echo err 2 >&2"
     podman = _container(tmp_path, _Says(live=both, log=both))
     with _talking(podman) as talk:
-        talk.ask(**{**_FOLLOW, "after": 1})
-        assert _lines_and_answer(talk)[0] == ["out\n"]
+        talk.ask(**{**question, "after": 1})
+        assert _lines_and_answer(talk)[0] == ["out\n", "err 2\n"]
+
+
+@pytest.mark.parametrize("after", [0, 1])
+@pytest.mark.parametrize("question", [_FOLLOW, _ENDED], ids=["followed", "ended"])
+def test_an_agent_that_only_reports_an_error_is_heard(
+    tmp_path: Path, question: dict[str, object], after: int
+) -> None:
+    says = "{ echo Reading; echo 'Error: no rollout found for thread id 7'; } >&2"
+    podman = _container(tmp_path, _Says(live=says, log=says, outputs="apart"))
+    with _talking(podman) as talk:
+        talk.ask(**{**question, "after": after})
+        lines, _ = _lines_and_answer(talk)
+    assert lines == ["Reading\n", "Error: no rollout found for thread id 7\n"][after:]
 
 
 @pytest.mark.parametrize("outputs", ["''", "apart"], ids=["together", "apart"])

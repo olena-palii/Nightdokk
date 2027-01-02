@@ -1,4 +1,4 @@
-import hashlib
+from array import array
 from collections.abc import Callable, Iterator
 from functools import partial
 from tempfile import TemporaryFile
@@ -19,23 +19,11 @@ OUTPUTS_APART = ("--label", f"{_OUTPUTS_LABEL}=apart")
 
 
 class LogDiffersError(RuntimeError):
-    def __init__(self, container_id: str) -> None:
+    def __init__(self, container_id: str, line: int) -> None:
         super().__init__(
-            f"The log of container {container_id} is not the same as what was read from it before"
+            f"The log of container {container_id} is not the same as what was read from it before, "
+            f"first in line {line}"
         )
-
-
-class _Read:
-    def __init__(self) -> None:
-        self.count = 0
-        self._digest = hashlib.sha256()
-
-    def add(self, piece: str) -> None:
-        self.count += 1
-        self._digest.update(piece.encode())
-
-    def is_same(self, other: "_Read") -> bool:
-        return self._digest.digest() == other._digest.digest()
 
 
 def _one_after_the_other(stdout: Iterator[str], stderr: Iterator[str]) -> Iterator[str]:
@@ -74,21 +62,21 @@ class PodmanLogs:
             container_id=container_id,
             output=Output.STDOUT if is_apart else Output.TOGETHER,
         )
-        live = _Read()
+        live = array("q")
         for piece in self._live(commands):
-            live.add(piece)
-            if live.count > after:
+            live.append(hash(piece))
+            if len(live) > after:
                 yield piece
-        again = _Read()
+        read, line = max(len(live), after), 0
         with TemporaryFile("w+", encoding="utf-8", newline="") as rest:
-            for piece in self._whole(container_id, self._commands.follow, is_apart=is_apart):
-                again.add(piece)
-                if again.count == live.count and not again.is_same(live):
-                    raise LogDiffersError(container_id)
-                if again.count > max(live.count, after):
+            whole = self._whole(container_id, self._commands.follow, is_apart=is_apart)
+            for line, piece in enumerate(whole, 1):
+                if line <= len(live) and live[line - 1] != hash(piece):
+                    raise LogDiffersError(container_id, line)
+                if line > read:
                     rest.write(piece)
-            if again.count < max(live.count, after):
-                raise LogDiffersError(container_id)
+            if line < read:
+                raise LogDiffersError(container_id, line + 1)
             rest.seek(0)
             yield from iter(partial(rest.readline, self._longest), "")
 
