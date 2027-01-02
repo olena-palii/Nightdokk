@@ -461,7 +461,7 @@ Nightdokk's server moved from Python to TypeScript. The new one begins with an e
    git pull && npm run move-server
    ```
 
-   The command checks that no agent is left, installs the packages, copies the old database to `data/backups/before-the-new-server.db`, and starts the new server.
+   The command checks that no agent is left, installs the packages, copies the old database to a new file `data/backups/before-the-new-server-<date>-<id>.db`, and starts the new server.
 5. Add your projects, choose your settings and connect your devices again.
 
 From then on, use `npm start` and `npm run update` as before.
@@ -473,9 +473,12 @@ From then on, use `npm start` and `npm run update` as before.
 | The command names sessions whose commits are not in your project yet | Nothing has moved. Do the same as in the row above, and leave the old version running for a minute. If it does not help, or you do not need the commits, run `npm run move-server -- --leave-commits`. Their folders stay in `data/sessions/` |
 | Podman does not answer, or the packages cannot be installed | Nothing has moved. Repair what the message names and run `npm run move-server` again |
 | `npm start` says that your data is still that of the old server | The change is not finished, or you went back. Run `npm run move-server`, or `npm run move-server -- --old` to go on with the old version |
+| The command says that it works only with the normal folders | Nothing has moved. Remove `NIGHTDOKK_DB_PATH` and `NIGHTDOKK_BACKUP_DIR` from your settings and run it again |
+| `npm start` says that the old version still runs | Stop the old version with Ctrl+C in its terminal |
+| A command says that a Nightdokk still runs without its start scripts | End that process as the message says, then run the command again |
 | The new server does not start | Your old data is untouched. Run `npm run doctor`. To work with the old version meanwhile, run `npm run move-server -- --old` |
 
-**The way back.** Stop Nightdokk and run `npm run move-server -- --old`. It starts the old version with the old data. Finish or cancel the agents of the new server first, because they go on without being shown. Nothing from the new server appears in the old one. Until you change again, start the old version with this command each time, because `npm start` refuses. If you change to the new server again later, it goes on with the data it had.
+**The way back.** Stop Nightdokk and run `npm run move-server -- --old`. It starts the old version with the old data. Finish or cancel the agents of the new server first, because they go on without being shown. Nothing from the new server appears in the old one. The list of devices and the setting of remote access are again those of the old version too: a device that you removed since then has access again, and remote access that you turned off since then is on again. Check both in Settings. Until you change again, start the old version with this command each time, because `npm start` refuses. If you change to the new server again later, it goes on with the data it had.
 
 If the command says that no installed version is left, take the last version with the old server from Git:
 
@@ -484,8 +487,6 @@ git checkout "$(git log -1 --format=%h main -- backend/src/nightdokk/adapters/sq
 ```
 
 Then run `npm run setup` and `npm start`. To leave it again, run `git switch main`.
-
-**With a database path of your own** in `NIGHTDOKK_DB_PATH`, leave the setting as it is and name a new file in another folder in step 4: `npm run move-server -- --to <new file>`. Afterwards the command says what to set. For the way back, set it to the old file again first.
 
 ## Database schema
 
@@ -503,7 +504,7 @@ npm run schema
 
 This is about a version with the Python server. The new server makes such copies from its second migration on.
 
-Before an update changes the database schema, Nightdokk copies the database to `schema-<version>-<id>.db` in `backups/` next to it, or in the folder `server/` inside `NIGHTDOKK_BACKUP_DIR`, and logs the path. `<version>` is the number or time that starts the name of the newest migration the copy holds, and `<id>` differs between sets of migrations, so two schemas never share a copy. The 3 newest copies are kept, whether `auto_backup` is on or not.
+Before an update changes the database schema, Nightdokk copies the database to `schema-<version>-<id>.db` in `backups/` next to it, or in `NIGHTDOKK_BACKUP_DIR`, and logs the path. `<version>` is the number or time that starts the name of the newest migration the copy holds, and `<id>` differs between sets of migrations, so two schemas never share a copy. The 3 newest copies are kept, whether `auto_backup` is on or not.
 
 `npm run update` tries the migrations on a temporary copy first, and never puts a copy back by itself. To go back by hand, in the project folder:
 
@@ -518,6 +519,12 @@ Before an update changes the database schema, Nightdokk copies the database to `
 
    ```sh
    npm run update -- --status
+   ```
+
+   If your checkout already has the new server, this reads the record of the new server. Read the one of the old server with:
+
+   ```sh
+   NIGHTDOKK_DB_PATH="$PWD/data/nightdokk.db" npm run update -- --status
    ```
 
 4. Check out that commit and install its packages:

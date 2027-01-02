@@ -6,12 +6,19 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { instanceOf, placesOf, runMove, startProblem } from './move-server.mjs';
 import { holdLock, UpdateStore, versionsFolder } from './updates/store.mjs';
-import { projectWithRemote, write } from './updates/testing.mjs';
+import { leaveOldServer, projectWithRemote, write } from './updates/testing.mjs';
 
 const SCRIPT = path.resolve(import.meta.dirname, 'move-server.mjs');
 const PYTHON_SQLITE = path.resolve(import.meta.dirname, '../backend/src/nightdokk/adapters/sqlite');
 const SCHEMA = readFileSync(path.join(PYTHON_SQLITE, 'schema.sql'), 'utf8');
-const COPY = 'before-the-new-server.db';
+const COPY = /^before-the-new-server-\d{4}-\d\d-\d\d-[0-9a-f]{8}\.db$/;
+
+function copiesOf(project) {
+  const backups = path.join(project, 'data/backups');
+  const names = readdirSync(backups);
+  for (const name of names) assert.match(name, COPY);
+  return names.map((name) => path.join(backups, name));
+}
 
 const statesOf = (table) => {
   const definition = SCHEMA.slice(SCHEMA.indexOf(`CREATE TABLE ${table} (`));
@@ -57,6 +64,7 @@ function world(context) {
       asked.push(args.join(' '));
       return { status: 0, stdout: '[{"State": "exited"}, {"State": "created"}]' };
     },
+    python: (_, args) => spawnSync('python3', args, { encoding: 'utf8' }),
     install: (folder) => steps.push(`install ${folder}`),
     start: async (folder, args, env) => {
       steps.push([folder, ...args, env.NIGHTDOKK_DB_PATH].join(' '));
@@ -70,7 +78,7 @@ function world(context) {
     ...{ project, databasePath, env, tools, asked, steps, said },
     newPath: path.join(project, 'data/server/nightdokk.db'),
     run: (...args) => runMove(env, project, args, tools),
-    isOpen: () => placesOf(env, project).moved === null,
+    isOpen: () => !placesOf(env, project).isMoved,
     text: () => said.join('\n'),
   };
 }
@@ -104,11 +112,11 @@ test('the move copies the old data, leaves it in place and starts the new server
   assert.deepEqual(asked, [`ps --all --filter label=nightdokk.instance_id=${instanceOf(databasePath)} --format json`]);
   assert.deepEqual(steps, [`install ${project}`, `${project} start ${newPath}`]);
   assert.deepEqual(readFileSync(databasePath), before);
-  const backups = path.join(project, 'data/backups');
-  assert.deepEqual(readdirSync(backups), [COPY]);
-  assert.equal(statSync(path.join(backups, COPY)).mode & 0o777, 0o600);
+  const [copy, ...more] = copiesOf(project);
+  assert.deepEqual(more, []);
+  assert.equal(statSync(copy).mode & 0o777, 0o600);
   assert.equal(
-    change(path.join(backups, COPY), (copy) => copy.prepare('SELECT title FROM sessions').get().title),
+    change(copy, (database) => database.prepare('SELECT title FROM sessions').get().title),
     'Done',
   );
   assert.equal(startProblem(env, project), null);
@@ -123,9 +131,7 @@ test('changes that are only in the write-ahead log are in the copy too', async (
   context.after(() => open.close());
   open.exec("PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0; INSERT INTO schema_migrations VALUES ('late.sql', 'x')");
   assert.equal(await run(), 0);
-  const isThere = change(path.join(project, 'data/backups', COPY), (copy) =>
-    copy.prepare("SELECT 1 FROM schema_migrations WHERE name = 'late.sql'").get(),
-  );
+  const isThere = change(copiesOf(project)[0], (copy) => copy.prepare("SELECT 1 FROM schema_migrations WHERE name = 'late.sql'").get());
   assert.ok(isThere);
 });
 
@@ -183,32 +189,136 @@ for (const [name, prepare, reason] of [
   ]),
   ['Podman does not answer', ({ tools }) => (tools.podman = () => ({ status: 125, stdout: '' })), /Podman does not answer/],
   ['Podman is missing', ({ tools }) => (tools.podman = () => ({ status: null, stdout: null })), /Podman does not answer/],
+  [
+    'Python does not answer',
+    ({ tools }) => (tools.python = () => ({ status: null, stdout: null })),
+    /Python did not answer, so nobody knows/,
+  ],
+  [
+    'Python says something else',
+    ({ tools }) => (tools.python = () => ({ status: 0, stdout: '' })),
+    /Python did not answer, so nobody knows/,
+  ],
   ['Node is too old', ({ tools }) => (tools.node = '24.9.1'), /needs Node 24\.12\.0 or newer, and this is 24\.9\.1/],
   ['Node is a version behind', ({ tools }) => (tools.node = '22.13.0'), /needs Node 24\.12\.0/],
-  ['a file is named that is not needed', () => {}, /--to is only for/],
+  [
+    'the new place holds something else',
+    ({ project }) => {
+      mkdirSync(path.join(project, 'data/other'));
+      change(path.join(project, 'data/other/nightdokk.db'), (database) => database.exec('CREATE TABLE notes (text TEXT)'));
+      symlinkSync(path.join(project, 'data/other'), path.join(project, 'data/server'));
+    },
+    /exists already and is not a database of the new server/,
+  ],
 ]) {
   test(`nothing is moved when ${name}`, async (context) => {
     const found = world(context);
     installOldVersion(found);
     prepare(found);
-    const args = name.startsWith('a file') ? ['--to', 'x.db'] : [];
-    assert.equal(await found.run(...args), 1);
+    assert.equal(await found.run(), 1);
     assert.match(found.text(), reason);
     assert.match(found.text(), /\nTo go on with the old version and your old data: npm run move-server -- --old$/);
-    isUntouched(found);
+    assert.ok(found.isOpen());
+    assert.ok(!existsSync(path.join(found.project, 'data/backups')));
+    assert.deepEqual(found.steps, []);
   });
 }
 
-test('a newer Node is fine, and the copy goes where the setting says', async (context) => {
-  const { project, tools, env, run } = world(context);
+test('a newer Node is fine', async (context) => {
+  const { tools, run } = world(context);
   tools.node = '26.0.0';
-  env.NIGHTDOKK_BACKUP_DIR = '../copies';
-  tools.start = async (_folder, _args, settings) => {
-    assert.equal(settings.NIGHTDOKK_BACKUP_DIR, path.join(project, 'copies'));
+  assert.equal(await run(), 0);
+});
+
+test('with places of its own nothing is moved or started', async (context) => {
+  const found = world(context);
+  installOldVersion(found);
+  for (const name of ['NIGHTDOKK_DB_PATH', 'NIGHTDOKK_BACKUP_DIR']) {
+    found.env[name] = found.databasePath;
+    for (const args of [[], ['--old']]) {
+      found.said.length = 0;
+      assert.equal(await found.run(...args), 1);
+      assert.equal(found.text(), `npm run move-server works only with the normal folders. Remove ${name} from your settings first`);
+      isUntouched(found);
+    }
+    found.env[name] = '';
+  }
+  assert.equal(await found.run('--to', 'x.db'), 1);
+  assert.match(found.text(), /Unknown option '--to'/);
+  isUntouched(found);
+  assert.equal(await found.run(), 0);
+  assert.equal(copiesOf(found.project).length, 1);
+});
+
+test('a second move keeps the copy of the first one', async (context) => {
+  const { project, databasePath, run } = world(context);
+  assert.equal(await run(), 0);
+  const [first] = copiesOf(project);
+  const before = readFileSync(first);
+  await run('--old');
+  addSession(databasePath, { title: 'Later', state: 'completed' });
+  assert.equal(await run(), 0);
+  assert.equal(copiesOf(project).length, 2);
+  assert.deepEqual(readFileSync(first), before);
+});
+
+test('a start that was cut before the new database had tables does not stop a later move', async (context) => {
+  const { newPath, run, isOpen } = world(context);
+  assert.equal(await run(), 0);
+  change(newPath, (database) => database.exec('PRAGMA journal_mode = WAL'));
+  await run('--old');
+  assert.equal(await run(), 0);
+  assert.ok(!isOpen());
+});
+
+test('the new server cannot start as long as the old one runs by --old', async (context) => {
+  const found = world(context);
+  installOldVersion(found);
+  const locked = [];
+  found.tools.start = async () => {
+    locked.push(holdLock(versionsFolder(found.newPath), 'supervisor'));
     return 0;
   };
-  assert.equal(await run(), 0);
-  assert.deepEqual(readdirSync(path.join(project, 'copies')), [COPY]);
+  assert.equal(await found.run('--old'), 0);
+  assert.deepEqual(locked, [null]);
+  holdLock(versionsFolder(found.newPath), 'supervisor').release();
+});
+
+test('nothing is moved while an old server still runs without its start scripts', async (context) => {
+  const found = world(context);
+  const server = await leaveOldServer(context, found.databasePath);
+  assert.equal(await found.run(), 1);
+  assert.match(found.text(), /An old Nightdokk still runs without its start scripts\. End it first/);
+  assert.match(found.text(), new RegExp(`: kill ${server.pid}\\n|To find its process: ps ax`));
+  isUntouched(found);
+  await server.end();
+  assert.equal(await found.run(), 0);
+  assert.ok(!found.isOpen());
+});
+
+test('the move is not taken back while a new server still runs without its start scripts', async (context) => {
+  const found = world(context);
+  const folder = installOldVersion(found);
+  assert.equal(await found.run(), 0);
+  const server = holdLock(path.dirname(found.newPath), path.basename(found.newPath));
+  assert.equal(await found.run('--old'), 1);
+  assert.match(found.text(), /A new Nightdokk still runs without its start scripts\. End it first/);
+  assert.ok(!found.isOpen());
+  assert.ok(!found.steps.some((step) => step.startsWith(folder)));
+  server.release();
+  assert.equal(await found.run('--old'), 0);
+  assert.ok(found.isOpen());
+});
+
+test('the move is not taken back while the old server runs already', async (context) => {
+  const found = world(context);
+  installOldVersion(found);
+  assert.equal(await found.run(), 0);
+  const held = holdLock(versionsFolder(found.databasePath), 'supervisor');
+  assert.equal(await found.run('--old'), 1);
+  assert.match(found.text(), /Nightdokk is running/);
+  assert.ok(!found.isOpen());
+  held.release();
 });
 
 for (const [lock, reason] of [
@@ -260,9 +370,9 @@ test('a move that fails or is cut names the way back and goes on with the next c
   assert.equal(await run(), 1);
   isUntouched(found);
   tools.install = install;
-  write(project, { [`data/backups/${COPY}.pending`]: 'half a copy' });
+  write(project, { 'data/backups/before-the-new-server-2027-01-01-0123abcd.db.pending': 'half a copy' });
   assert.equal(await run(), 0);
-  assert.deepEqual(readdirSync(path.join(project, 'data/backups')), [COPY]);
+  assert.equal(copiesOf(project).length, 1);
 });
 
 test('a damaged database is not taken for a good copy', async (context) => {
@@ -275,6 +385,7 @@ test('a damaged database is not taken for a good copy', async (context) => {
   database.close();
   assert.equal(await found.run(), 1);
   assert.match(found.text(), /The copy of the old data is damaged/);
+  assert.deepEqual(copiesOf(found.project), []);
   assert.ok(found.isOpen());
 });
 
@@ -316,6 +427,7 @@ test('the old version starts again with the old data, and the move is open again
   assert.equal(steps.at(-1), `${folder} start ${databasePath}`);
   assert.ok(isOpen());
   assert.ok(text().includes(`What happened in the new server stays in ${newPath}. An agent that still works`));
+  assert.match(text(), /Remote access and its devices are again as they were before the move/);
 
   rmSync(folder, { recursive: true });
   assert.equal(await run('--old'), 1);
@@ -327,73 +439,6 @@ test('a new server that ends with an error names the way back', async (context) 
   found.tools.start = async () => 3;
   assert.equal(await found.run(), 3);
   assert.match(found.text(), /Start it again: npm start\nIf it never starts:\nTo go on with the old version.*--old$/);
-});
-
-test('with a database path of its own the setting names the old file until the move is done', async (context) => {
-  const found = world(context);
-  const { project, databasePath, env, run, steps, text } = found;
-  env.NIGHTDOKK_DB_PATH = databasePath;
-  const folder = installOldVersion(found);
-  const other = path.join(project, 'data/other/new.db');
-  const link = path.join(project, 'link.db');
-  symlinkSync(databasePath, link);
-  const linked = path.join(project, 'linked');
-  symlinkSync(path.dirname(databasePath), linked);
-  const foreign = path.join(project, 'foreign.db');
-  write(project, { 'foreign.db': '' });
-  for (const [args, reason] of [
-    [[], /name a new file: npm run move-server -- --to <new file>/],
-    [['--to'], /Name the new file/],
-    [['--to', '--old'], /Name the new file/],
-    [['--to', databasePath], /holds data of the old server/],
-    [['--to', link], /holds data of the old server/],
-    [['--to', path.join(project, 'data/new.db')], /is in the folder of your old data/],
-    [['--to', path.join(linked, 'new.db')], /is in the folder of your old data/],
-    [['--to', foreign], /exists already and is not a database of the new server/],
-  ]) {
-    assert.equal(await run(...args), 1);
-    assert.match(text(), reason);
-    isUntouched(found);
-  }
-  assert.match(
-    startProblem(env, project),
-    /To move to the new one: npm run move-server\nTo go on with the old version and your old data: npm run move-server -- --old$/,
-  );
-
-  assert.equal(await run('--to', other), 0);
-  assert.equal(steps.at(-1), `${project} start ${other}`);
-  assert.ok(text().endsWith(`From now on set NIGHTDOKK_DB_PATH to ${other}`));
-  assert.equal(await run('--to', `${other}2`), 1);
-  assert.ok(text().includes(`moved already, to ${other}. Leave out --to`));
-  assert.equal(startProblem(env, project), `NIGHTDOKK_DB_PATH still names your old data. Set it to ${other}`);
-
-  env.NIGHTDOKK_DB_PATH = other;
-  assert.equal(startProblem(env, project), null);
-  assert.equal(await run(), 0);
-  assert.equal(steps.at(-1), `${project} start ${other}`);
-  assert.equal(await run('--old'), 1);
-  assert.match(text(), /If you changed NIGHTDOKK_DB_PATH for the move, set it back first/);
-  env.NIGHTDOKK_DB_PATH = databasePath;
-  assert.equal(await run('--old'), 0);
-  assert.equal(steps.at(-1), `${folder} start ${databasePath}`);
-
-  mkdirSync(path.dirname(other), { recursive: true });
-  change(other, (database) =>
-    database.exec("CREATE TABLE schema_migrations (name TEXT); INSERT INTO schema_migrations VALUES ('001_start.sql')"),
-  );
-  assert.equal(await run('--to', other), 0);
-  assert.equal(steps.at(-1), `${project} start ${other}`);
-  env.NIGHTDOKK_DB_PATH = other;
-  assert.equal(await run('--to', other), 0);
-  assert.equal(steps.at(-1), `${project} start ${other}`);
-});
-
-test('a setting that names no old data is refused together with a new file', async (context) => {
-  const found = world(context);
-  found.env.NIGHTDOKK_DB_PATH = path.join(found.project, 'data/mistyped.db');
-  assert.equal(await found.run('--to', 'new.db'), 1);
-  assert.match(found.text(), /no data of the old server in .*mistyped\.db/);
-  assert.deepEqual(found.steps, []);
 });
 
 test('the id of an installation is the one that the Python server gives its containers', (context) => {
@@ -410,13 +455,14 @@ test('the command as a program asks Podman, installs and starts', (context) => {
   mkdirSync(bin);
   write(project, {
     'bin/podman': '#!/bin/sh\necho "podman $1" >> calls\necho "[]"\nexit "${PODMAN_ENDS:-0}"\n',
+    'bin/uv': '#!/bin/sh\nwhile [ "$1" != python ]; do shift; done\nshift\nexec python3 "$@"\n',
     'scripts/run.mjs': `
       import { appendFileSync } from 'node:fs';
       appendFileSync('calls', process.argv.slice(2).join(' ') + ' ' + process.env.NIGHTDOKK_DB_PATH + '\\n');
       if (process.argv[2] === process.env.FAILS) process.exit(1);
     `,
   });
-  chmodSync(path.join(bin, 'podman'), 0o755);
+  for (const name of ['podman', 'uv']) chmodSync(path.join(bin, name), 0o755);
   const run = (extra = {}, ...args) => {
     rmSync(path.join(project, 'calls'), { force: true });
     const inherited = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('NIGHTDOKK_')));
@@ -432,46 +478,18 @@ test('the command as a program asks Podman, installs and starts', (context) => {
   assert.match(failed.stderr, /could not be installed\. Nothing was moved/);
   assert.equal(failed.calls, 'podman ps\nsetup undefined\n');
   const own = { NIGHTDOKK_DB_PATH: databasePath };
-  assert.match(run(own).stderr, /name a new file/);
+  assert.match(run(own).stderr, /works only with the normal folders/);
 
   const moved = run();
   assert.deepEqual([moved.status, moved.calls], [0, `podman ps\nsetup undefined\nstart ${newPath}\n`]);
 });
 
-test('after the move the place of the project folder can change, and a record that is cut counts as no move', async (context) => {
-  const found = world(context);
-  const { project, databasePath, run, isOpen, env } = found;
+test('a record of the move that is cut counts as no move', async (context) => {
+  const { project, databasePath, run, isOpen, env } = world(context);
   assert.equal(await run(), 0);
-  const marker = path.join(versionsFolder(databasePath), 'moved.json');
-  write(path.dirname(marker), { 'moved.json': JSON.stringify({ to: '/before/data/server/nightdokk.db' }) });
-  assert.equal(placesOf(env, project).newPath, found.newPath);
-  write(path.dirname(marker), { 'moved.json': '' });
+  write(versionsFolder(databasePath), { 'moved.json': '' });
   assert.ok(isOpen());
-  assert.match(
-    startProblem(env, project),
-    /To move to the new one: npm run move-server\nTo go on with the old version and your old data: npm run move-server -- --old$/,
-  );
+  assert.match(startProblem(env, project), /To move to the new one: npm run move-server/);
   assert.equal(await run(), 0);
   assert.ok(!isOpen());
-});
-
-test('the way back works when the place of the new data is gone', async (context) => {
-  const found = world(context);
-  const { databasePath, env, run, steps } = found;
-  const folder = installOldVersion(found);
-  env.NIGHTDOKK_DB_PATH = databasePath;
-  write(versionsFolder(databasePath), { 'moved.json': JSON.stringify({ to: '/dev/null/gone/new.db' }) });
-  assert.equal(await run('--old'), 0);
-  assert.deepEqual(steps, [`${folder} start ${databasePath}`]);
-});
-
-test('a new file in a place that cannot be used is not remembered', async (context) => {
-  const found = world(context);
-  found.env.NIGHTDOKK_DB_PATH = found.databasePath;
-  assert.equal(await found.run('--to', '/dev/null/new.db'), 1);
-  assert.match(found.text(), /mkdir '\/dev\/null'/);
-  assert.ok(found.isOpen());
-  const good = path.join(found.project, 'data/new/new.db');
-  assert.equal(await found.run('--to', good), 0);
-  assert.equal(found.steps.at(-1), `${found.project} start ${good}`);
 });

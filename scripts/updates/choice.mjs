@@ -81,6 +81,15 @@ function serverOfData(databasePath) {
 export const hasPythonData = (databasePath) => serverOfData(databasePath) === PYTHON;
 export const hasNodeData = (databasePath) => serverOfData(databasePath) === NODE;
 
+export function isEmptyDatabase(databasePath) {
+  const database = new DatabaseSync(databasePath, { readOnly: true });
+  try {
+    return !database.prepare('SELECT 1 FROM sqlite_master').get();
+  } finally {
+    database.close();
+  }
+}
+
 function serverBefore(databasePath, running) {
   return serverOfData(databasePath) ?? serverOf(running);
 }

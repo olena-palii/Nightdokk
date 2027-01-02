@@ -1,67 +1,137 @@
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import {
+  chmodSync,
+  existsSync,
+  linkSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import { backendEnv } from './backend-env.mjs';
 import { nodeProblem } from './node-version.mjs';
-import { chosenVersion, hasNodeData, hasNodeServer, hasPythonData, runVersion } from './updates/choice.mjs';
-import { holdLock, versionsFolder } from './updates/store.mjs';
+import { chosenVersion, hasNodeData, hasNodeServer, hasPythonData, isEmptyDatabase, runVersion } from './updates/choice.mjs';
+import { holdLock, realPath, shareLock, versionsFolder } from './updates/store.mjs';
 
 const URL_NAMESPACE = Buffer.from('6ba7b8119dad11d180b400c04fd430c8', 'hex');
-const COPY = 'before-the-new-server.db';
+const COPY = 'before-the-new-server-';
+const PENDING = '.pending';
+const OWN_PLACES = ['NIGHTDOKK_DB_PATH', 'NIGHTDOKK_BACKUP_DIR'];
 const SHOWN = 10;
 const PODMAN_MS = 30_000;
+const LOCK_WAIT_MS = 1_000;
 const COMMAND = 'npm run move-server';
 const GO_ON_WITH_OLD = `To go on with the old version and your old data: ${COMMAND} -- --old`;
 const LEAVE = '--leave-commits';
 const LIVE_STATES = ['running', 'paused', 'stopping'];
 const OVER = "('completed', 'failed', 'cancelled')";
 const DOCS = 'docs/development.md, under "Changing to the new server"';
-const NEEDS_A_FILE = [
-  'NIGHTDOKK_DB_PATH names your old data, and the new server needs a file of its own.',
-  `Leave the setting as it is for now, and name a new file: ${COMMAND} -- --to <new file>`,
-].join('\n');
+const RUNS = 'Nightdokk is running. Stop it first: press Ctrl+C in its terminal';
+const UPDATES = 'An update is running. Wait until it has ended';
+const MOVES = `${COMMAND} already runs, or the Nightdokk that it started. Stop it first: press Ctrl+C in its terminal`;
+
+const ASKS_FOR_LOCK = `
+import fcntl, sys
+try:
+    with open(sys.argv[1]) as lock:
+        fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    print("free")
+except FileNotFoundError:
+    print("free")
+except BlockingIOError:
+    print("held")
+`;
+
+const heldWhileRunning = [];
+
+const databaseLockOf = (databasePath) => `${realPath(databasePath)}.lock`;
+
+function pythonOfUv(code, args) {
+  const program = ['--directory', path.join(code, 'backend'), 'run', '--frozen', 'python', ...args];
+  return spawnSync('uv', program, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
+}
+
+function leftServer(name, lockFile) {
+  const { stdout } = spawnSync('lsof', ['-t', lockFile], { encoding: 'utf8' });
+  const processes = stdout?.trim().split(/\s+/).join(' ');
+  const how = processes ? `: kill ${processes}` : '. To find its process: ps ax | grep -E "nightdokk|server/src/start/main.ts"';
+  return new Error(`${name} Nightdokk still runs without its start scripts. End it first${how}`);
+}
+
+function refuseLeftOldServer(oldPath, code, python) {
+  const lockFile = databaseLockOf(oldPath);
+  const { status, stdout } = python(code, ['-c', ASKS_FOR_LOCK, lockFile]);
+  const answer = status === 0 ? stdout.trim() : null;
+  if (answer === 'held') throw leftServer('An old', lockFile);
+  if (answer !== 'free')
+    throw new Error('Python did not answer, so nobody knows whether an old Nightdokk still runs. Run npm run setup and try again');
+}
+
+function refuseLeftNewServer(newPath) {
+  const lockFile = databaseLockOf(newPath);
+  if (!existsSync(lockFile)) return;
+  const lock = shareLock(path.dirname(lockFile), path.basename(lockFile, '.lock'));
+  if (!lock) throw leftServer('A new', lockFile);
+  lock.release();
+}
 
 const markerOf = (oldPath) => path.join(versionsFolder(oldPath), 'moved.json');
 
-function movedTo(oldPath) {
+function hasMarker(oldPath) {
   try {
-    return JSON.parse(readFileSync(markerOf(oldPath), 'utf8')).to;
+    return Boolean(JSON.parse(readFileSync(markerOf(oldPath), 'utf8')));
   } catch (error) {
-    if (error.code === 'ENOENT' || error instanceof SyntaxError) return null;
+    if (error.code === 'ENOENT' || error instanceof SyntaxError) return false;
     throw error;
   }
 }
 
-export function placesOf(env, code, to = null) {
+export function placesOf(env, code) {
   const settings = backendEnv(env, code);
   const project = settings.NIGHTDOKK_PROJECT_DIR;
-  const isOwn = Boolean(env.NIGHTDOKK_DB_PATH);
-  const oldPath = isOwn ? settings.NIGHTDOKK_DB_PATH : path.join(project, 'data/nightdokk.db');
-  const chosen = isOwn ? to && path.resolve(to) : path.join(project, 'data/server/nightdokk.db');
-  const saved = movedTo(oldPath);
-  const moved = saved && !isOwn ? chosen : saved;
+  const oldPath = path.join(project, 'data/nightdokk.db');
+  const newPath = path.join(project, 'data/server/nightdokk.db');
   return {
-    settings,
-    code,
-    project,
-    isOwn,
-    oldPath,
-    moved,
-    chosen,
-    newPath: moved ?? chosen,
-    backups: settings.NIGHTDOKK_BACKUP_DIR ?? path.join(path.dirname(oldPath), 'backups'),
+    ...{ settings, code, project, oldPath, newPath },
+    isNormal: versionsFolder(settings.NIGHTDOKK_DB_PATH) === versionsFolder(newPath),
+    isMoved: hasMarker(oldPath),
+    backups: path.join(project, 'data/backups'),
   };
 }
 
 export function startProblem(env, code) {
-  const { oldPath, moved, isOwn } = placesOf(env, code);
-  if (!hasPythonData(oldPath)) return null;
-  if (!moved) return `Your data is still that of the old server. To move to the new one: ${COMMAND}\n${GO_ON_WITH_OLD}`;
-  return isOwn ? `NIGHTDOKK_DB_PATH still names your old data. Set it to ${moved}` : null;
+  const { settings, oldPath, isNormal, isMoved } = placesOf(env, code);
+  const databasePath = settings.NIGHTDOKK_DB_PATH;
+  if (hasPythonData(databasePath)) {
+    return `${databasePath} holds data of the old server, which this version cannot open. Leave NIGHTDOKK_DB_PATH empty and run: ${COMMAND}`;
+  }
+  if (!isNormal || isMoved || !hasPythonData(oldPath)) return null;
+  return `Your data is still that of the old server. To move to the new one: ${COMMAND}\n${GO_ON_WITH_OLD}`;
+}
+
+export function holdOldServerBack(env, code) {
+  const { oldPath, isNormal } = placesOf(env, code);
+  if (isNormal && hasPythonData(oldPath)) {
+    const lock = holdLock(versionsFolder(oldPath), 'supervisor', LOCK_WAIT_MS);
+    if (!lock) throw new Error(`The old version still runs with ${oldPath}. Stop it first: press Ctrl+C in its terminal`);
+    heldWhileRunning.push(lock);
+  }
+  const problem = startProblem(env, code);
+  if (problem) throw new Error(problem);
+}
+
+export function databaseInUse(env, code) {
+  const { settings, oldPath, isNormal, isMoved } = placesOf(env, code);
+  return isNormal && !isMoved && hasPythonData(oldPath) ? oldPath : settings.NIGHTDOKK_DB_PATH;
 }
 
 export function instanceOf(databasePath) {
@@ -145,40 +215,45 @@ function requireNoAgent(databasePath, podman) {
 
 function copyOldData(oldPath, backups) {
   mkdirSync(backups, { recursive: true });
-  const copy = path.join(backups, COPY);
-  const pending = `${copy}.pending`;
-  rmSync(pending, { force: true });
-  const database = new DatabaseSync(oldPath, { readOnly: true });
-  try {
-    database.prepare('VACUUM INTO ?').run(pending);
-  } finally {
-    database.close();
+  for (const name of readdirSync(backups)) {
+    if (name.startsWith(COPY) && name.endsWith(PENDING)) rmSync(path.join(backups, name), { force: true });
   }
-  chmodSync(pending, 0o600);
-  const copied = new DatabaseSync(pending, { readOnly: true });
-  const [{ integrity_check: answer }] = copied.prepare('PRAGMA integrity_check').all();
-  copied.close();
-  if (answer !== 'ok' || !hasPythonData(pending)) throw new Error(`The copy of the old data is damaged: ${answer}`);
-  renameSync(pending, copy);
+  const day = new Date().toISOString().slice(0, 10);
+  const copy = path.join(backups, `${COPY}${day}-${randomUUID().slice(0, 8)}.db`);
+  const pending = `${copy}${PENDING}`;
+  try {
+    const database = new DatabaseSync(oldPath, { readOnly: true });
+    try {
+      database.prepare('VACUUM INTO ?').run(pending);
+    } finally {
+      database.close();
+    }
+    chmodSync(pending, 0o600);
+    requireGoodCopy(pending);
+    linkSync(pending, copy);
+  } finally {
+    rmSync(pending, { force: true });
+  }
   return copy;
 }
 
-function requireFreeFile(file, oldPath) {
-  if (hasPythonData(file)) throw new Error(`${file} holds data of the old server. Name a new file`);
-  if (existsSync(file) && !hasNodeData(file))
-    throw new Error(`${file} exists already and is not a database of the new server. Name a new file`);
-  if (path.dirname(versionsFolder(file)) === path.dirname(versionsFolder(oldPath))) {
-    throw new Error(
-      `${file} is in the folder of your old data, and the two servers would share their files. Name a file in another folder`,
-    );
-  }
+function requireGoodCopy(file) {
+  const copied = new DatabaseSync(file, { readOnly: true });
+  const [{ integrity_check: answer }] = copied.prepare('PRAGMA integrity_check').all();
+  copied.close();
+  if (answer !== 'ok' || !hasPythonData(file)) throw new Error(`The copy of the old data is damaged: ${answer}`);
+}
+
+function requireUsableNewFile(file) {
+  if (!existsSync(file) || hasNodeData(file) || (!hasPythonData(file) && isEmptyDatabase(file))) return;
+  throw new Error(`${file} exists already and is not a database of the new server. Put it in another folder first`);
 }
 
 function saveMove(oldPath, newPath, copy) {
   mkdirSync(path.dirname(newPath), { recursive: true });
   const marker = markerOf(oldPath);
-  writeFileSync(`${marker}.pending`, `${JSON.stringify({ to: newPath, copy, at: new Date().toISOString() }, null, 2)}\n`);
-  renameSync(`${marker}.pending`, marker);
+  writeFileSync(`${marker}${PENDING}`, `${JSON.stringify({ copy, at: new Date().toISOString() }, null, 2)}\n`);
+  renameSync(`${marker}${PENDING}`, marker);
 }
 
 function holdLocks(databasePath, problems) {
@@ -195,10 +270,6 @@ function holdLocks(databasePath, problems) {
   return release;
 }
 
-const RUNS = 'Nightdokk is running. Stop it first: press Ctrl+C in its terminal';
-const UPDATES = 'An update is running. Wait until it has ended';
-const MOVES = `${COMMAND} already runs, or the Nightdokk that it started. Stop it first: press Ctrl+C in its terminal`;
-
 const podmanProgram = (args) => spawnSync('podman', args, { encoding: 'utf8', timeout: PODMAN_MS });
 
 function installPackages(code) {
@@ -212,23 +283,26 @@ class ServerMove {
 
   constructor(read, tools = {}) {
     this.#read = read;
-    this.#tools = { podman: podmanProgram, install: installPackages, start: runVersion, node: process.versions.node, ...tools };
+    this.#tools = {
+      podman: podmanProgram,
+      python: pythonOfUv,
+      install: installPackages,
+      start: runVersion,
+      node: process.versions.node,
+      ...tools,
+    };
   }
 
-  async move({ isNamed, leavesCommits }) {
+  async move({ leavesCommits }) {
     const { code, oldPath } = this.#read();
     if (!hasNodeServer(code)) throw new Error('This checkout does not have the new server yet. Get it first: git pull');
     if (!hasPythonData(oldPath)) {
-      if (isNamed && !hasNodeData(oldPath))
-        throw new Error(`There is no data of the old server in ${oldPath}. Check the setting NIGHTDOKK_DB_PATH`);
       console.log('Nothing has to be moved');
       return this.#startNew();
     }
     const release = holdLocks(oldPath, { move: MOVES });
     try {
-      const { moved, chosen } = this.#read();
-      if (moved && isNamed && chosen !== moved) throw new Error(`Your data is moved already, to ${moved}. Leave out --to`);
-      if (!moved) this.#prepare(isNamed, leavesCommits);
+      if (!this.#read().isMoved) this.#prepare(leavesCommits);
       return await this.#startNew();
     } finally {
       release();
@@ -236,25 +310,22 @@ class ServerMove {
   }
 
   async #startNew() {
-    const { code, settings, oldPath, newPath, isOwn, moved } = this.#read();
-    if (moved && isOwn) console.log(`From now on set NIGHTDOKK_DB_PATH to ${moved}`);
-    const databasePath = isOwn && !moved ? oldPath : newPath;
-    const ended = await this.#tools.start(code, ['start'], { ...settings, NIGHTDOKK_DB_PATH: databasePath });
-    if (ended !== 0 && moved)
+    const { code, settings, newPath, isMoved } = this.#read();
+    const ended = await this.#tools.start(code, ['start'], { ...settings, NIGHTDOKK_DB_PATH: newPath });
+    if (ended !== 0 && isMoved)
       console.error(`Nightdokk ended with an error. Start it again: npm start\nIf it never starts:${this.wayBack()}`);
     return ended;
   }
 
-  #prepare(isNamed, leavesCommits) {
-    const { code, oldPath, newPath, isOwn, backups } = this.#read();
-    const { podman, install, node } = this.#tools;
-    if (isNamed && !isOwn) throw new Error('--to is only for a file that NIGHTDOKK_DB_PATH names. Leave it out');
-    if (!newPath) throw new Error(NEEDS_A_FILE);
-    requireFreeFile(newPath, oldPath);
+  #prepare(leavesCommits) {
+    const { code, oldPath, newPath, backups } = this.#read();
+    const { podman, python, install, node } = this.#tools;
+    requireUsableNewFile(newPath);
     const problem = nodeProblem(code, node);
     if (problem) throw new Error(problem);
     const release = holdLocks(oldPath, { supervisor: RUNS, update: UPDATES });
     try {
+      refuseLeftOldServer(oldPath, code, python);
       requireNoWork(oldPath, leavesCommits);
       requireNoAgent(oldPath, podman);
       install(code);
@@ -282,39 +353,55 @@ class ServerMove {
   }
 
   async startOld() {
-    const { settings, oldPath, moved } = this.#read();
-    if (!hasPythonData(oldPath)) {
-      throw new Error(`There is no data of the old server in ${oldPath}. If you changed NIGHTDOKK_DB_PATH for the move, set it back first`);
-    }
-    const release = holdLocks(oldPath, { move: MOVES });
+    const { settings, oldPath, newPath } = this.#read();
+    if (!hasPythonData(oldPath)) throw new Error(`There is no data of the old server in ${oldPath}`);
+    const releaseTurn = holdLocks(oldPath, { move: MOVES });
     try {
-      if (moved) {
-        if (existsSync(path.dirname(moved))) holdLocks(moved, { supervisor: RUNS })();
-        console.log(`What happened in the new server stays in ${moved}. An agent that still works there goes on without being shown`);
+      const letNewServerStart = holdLocks(newPath, { supervisor: RUNS });
+      try {
+        holdLocks(oldPath, { supervisor: RUNS })();
+        refuseLeftNewServer(newPath);
+        this.#takeBack();
+        const version = this.#installedVersion();
+        if (!version) throw new Error(`No installed version is left to start. What to do: ${DOCS}`);
+        return await this.#tools.start(version.folder, ['start'], { ...settings, NIGHTDOKK_DB_PATH: oldPath });
+      } finally {
+        letNewServerStart();
       }
-      rmSync(markerOf(oldPath), { force: true });
-      const version = this.#installedVersion();
-      if (!version) throw new Error(`No installed version is left to start. What to do: ${DOCS}`);
-      return await this.#tools.start(version.folder, ['start'], { ...settings, NIGHTDOKK_DB_PATH: oldPath });
     } finally {
-      release();
+      releaseTurn();
     }
+  }
+
+  #takeBack() {
+    const { oldPath, newPath, isMoved } = this.#read();
+    rmSync(markerOf(oldPath), { force: true });
+    if (!isMoved) return;
+    console.log(`What happened in the new server stays in ${newPath}. An agent that still works there goes on without being shown`);
+    console.log('Remote access and its devices are again as they were before the move. Check both in Settings');
   }
 }
 
+function readOptions(env, args) {
+  const own = OWN_PLACES.filter((name) => env[name]);
+  if (own.length > 0)
+    throw new Error(`${COMMAND} works only with the normal folders. Remove ${own.join(' and ')} from your settings first`);
+  return parseArgs({ args, options: { old: { type: 'boolean' }, 'leave-commits': { type: 'boolean' } } }).values;
+}
+
 export async function runMove(env, code, args, tools) {
-  const isNamed = args.includes('--to');
-  const to = isNamed ? args[args.indexOf('--to') + 1] : null;
-  if (isNamed && (!to || to.startsWith('--'))) {
-    console.error(`Name the new file: ${COMMAND} -- --to <new file>`);
+  let options;
+  try {
+    options = readOptions(env, args);
+  } catch (error) {
+    console.error(error.message);
     return 1;
   }
-  const move = new ServerMove(() => placesOf(env, code, to), tools);
-  const isBack = args.includes('--old');
+  const move = new ServerMove(() => placesOf(env, code), tools);
   try {
-    return await (isBack ? move.startOld() : move.move({ isNamed, leavesCommits: args.includes(LEAVE) }));
+    return await (options.old ? move.startOld() : move.move({ leavesCommits: options['leave-commits'] }));
   } catch (error) {
-    console.error(isBack ? error.message : `${error.message}${move.wayBack()}`);
+    console.error(options.old ? error.message : `${error.message}${move.wayBack()}`);
     return 1;
   }
 }

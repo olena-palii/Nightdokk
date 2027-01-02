@@ -268,6 +268,12 @@ describe('a stop', () => {
     expect(performance.now() - asked).toBeLessThan(5000);
   }, 30_000);
 
+  it('starts the executor with the Python that it is given', async () => {
+    const place = new ServerPlace();
+    place.launch({}, [...LOCAL, '--python', place.ownPython()]);
+    await place.untilMarked('executor-asked');
+  }, 30_000);
+
   it('during the start opens no port for devices, so those of the last address stay', async () => {
     const place = new ServerPlace();
     const env = place.installPages();

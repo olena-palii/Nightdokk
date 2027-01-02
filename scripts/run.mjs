@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { AUTH_PROVIDERS, probeSignIns } from './auth-status.mjs';
 import { backendEnv } from './backend-env.mjs';
 import { IMAGE_LABEL, removeOldImages } from './image-label.mjs';
-import { startProblem } from './move-server.mjs';
+import { databaseInUse, holdOldServerBack, startProblem } from './move-server.mjs';
 import { nodeProblem } from './node-version.mjs';
 import { freePort } from './ports.mjs';
 import { markSignIn } from './sign-in-mark.mjs';
@@ -131,7 +131,7 @@ function runAuth(provider) {
     ...config.command,
   ]);
   try {
-    markSignIn(backendEnv(process.env, realpathSync.native(process.cwd())).NIGHTDOKK_DB_PATH, provider);
+    markSignIn(databaseInUse(process.env, realpathSync.native(process.cwd())), provider);
   } catch (error) {
     console.error(`You are signed in, but Nightdokk could not be told: ${error.message}`);
     console.error('Open the provider limits at the bottom of its page and press Try again.');
@@ -257,8 +257,9 @@ async function backendCommand(mode, port, env, folder, output) {
   const options = { cwd: path.join(folder, 'server'), env, stdio: 'inherit' };
   if (mode === 'demo') return [process.execPath, [serverFile(folder, 'test/demo/main.ts')], options];
   const findPython = ['--directory', path.join(folder, 'backend'), 'run', '--frozen', 'python', '-c', 'import sys; print(sys.executable)'];
-  if (!(await output('uv', findPython, { env }))) return null;
-  const address = ['--host', '127.0.0.1', '--port', port, '--stop-seconds', String(STOP_SECONDS)];
+  const python = await output('uv', findPython, { env });
+  if (!python) return null;
+  const address = ['--host', '127.0.0.1', '--port', port, '--stop-seconds', String(STOP_SECONDS), '--python', python];
   return [process.execPath, [serverFile(folder), ...address], options];
 }
 
@@ -282,6 +283,7 @@ async function openVersions(env, code, { follow, own, kept }) {
   const { VersionSwitch } = await import('./updates/switch.mjs');
   try {
     const versions = new VersionSwitch({ env, code, follow, kept });
+    holdOldServerBack(env, code);
     if (own) versions.refuseAnOpenUpdate();
     versions.warnAboutOlderCode(code);
     return versions;

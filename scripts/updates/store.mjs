@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 const NOTHING_YET = { project: null, current: null, previous: null, running: null, page: null, update: null };
 const SQLITE_BUSY = 5;
 
-function realPath(place) {
+export function realPath(place) {
   if (existsSync(place)) return realpathSync.native(place);
   const parent = path.dirname(place);
   return parent === place ? place : path.join(realPath(parent), path.basename(place));
