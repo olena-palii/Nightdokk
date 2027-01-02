@@ -161,9 +161,10 @@ const CANCELLED: [string, Outcome, string[]][] = [
 ];
 
 it.each(CANCELLED)('no other container is created after a cancel: during %s, %s', async (label, outcome, calls) => {
-  const { podman, start } = aStart({ [label]: [outcome] });
+  const { podman, start, pause } = aStart({ [label]: [outcome] });
   await expect(start(undefined, undefined, () => !podman.calls.includes(label))).rejects.toThrow();
   expect(podman.calls).toEqual(calls);
+  expect(pause).not.toHaveBeenCalled();
   expect(podman.all.size).toBe(0);
 });
 
