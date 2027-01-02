@@ -52,7 +52,7 @@ const ICONS = {
   checks: ListChecks,
   agent_review: Eye,
   review: User,
-  'manager-setup': SlidersHorizontal,
+  'project-setup': SlidersHorizontal,
   'blind-tests': EyeOff,
 } as const;
 

@@ -8,7 +8,7 @@ export interface DirectionContext {
   manager: Manager;
   proofs: readonly ShownProof[];
   plan: Plan;
-  routingSkill: string | null;
+  routingSkill: string;
   changeGoal: (goal: string) => void;
 }
 
@@ -40,8 +40,7 @@ function questionsText({ manager }: DirectionContext): string {
   return manager.questions.map(({ question, reason }, index) => `${String(index + 1)}. ${question} ${reason}`).join('\n');
 }
 
-function profileText(routingSkill: string | null): string {
-  if (routingSkill === null) return 'Every task gets the default run profile of its project, because no skill with rules is chosen.';
+function profileText(routingSkill: string): string {
   return `I choose the run profile for each task by the rules in \`${routingSkill}\`. When no rule fits, I take the default profile of the project.`;
 }
 

@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { STEP_STAGE } from '@/domain/stages';
 import { RUN_STAGE_LABELS } from '@/domain/orchestratorRuns';
-import { SetupHead, type SetupTab } from '@/features/agent-setup/SetupHead';
 import { InstructionsEditor } from '@/features/library-meta/DefinitionMeta';
 import { Statistics } from '@/features/statistics/Statistics';
 import {
@@ -13,7 +12,7 @@ import {
   type StageVersionEntry,
 } from '@/features/stage-config/stageData';
 import { useStageUsage } from '@/features/stage-config/stageUsage';
-import { BackRow, Badge, Button, EmptyState, Panel, Select } from '@/ui';
+import { BackRow, Badge, Button, EmptyState, Panel, Select, PageHeader } from '@/ui';
 import { AgentEditor } from '@/features/stage-steps/StageStepList';
 import { ReviewAgentDetail } from '@/features/review-agents/ReviewAgentDetail';
 import { ReviewAgents } from '@/features/review-agents/ReviewAgents';
@@ -212,7 +211,6 @@ export interface StagesViewProps {
   backLabel: string;
   onBack: () => void;
   onSelectStage: (key: string, version?: string) => void;
-  onSetupTab: (tab: SetupTab) => void;
   onPreview: (id: StageConfigId, version: string) => void;
   onTrackExperiment: (id: StageConfigId, name: string, version: string) => void;
 }
@@ -231,7 +229,6 @@ export function StagesView({
   backLabel,
   onBack,
   onSelectStage,
-  onSetupTab,
   onPreview,
   onTrackExperiment,
 }: StagesViewProps) {
@@ -286,10 +283,9 @@ export function StagesView({
   return (
     <div className="space-y-4">
       {profile === undefined ? back : <BackRow destination={backLabel} onBack={onBack} />}
-      <SetupHead
-        tab="orchestrators"
+      <PageHeader
+        title="Agent setup"
         subtitle="When Work is done, Nightdokk opens the pull request. Both gates must pass before your review."
-        onTabChange={onSetupTab}
       />
 
       <ProfileStages onSelectStage={onSelectStage} />

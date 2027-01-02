@@ -1,12 +1,10 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
-import type { HelperAgent, LeadProfile } from '@/domain/leadSetup';
+import type { HelperAgent } from '@/domain/projectSetup';
 import { runModels, type RunModelId } from '@/domain/types';
 import { useModelChoices } from '@/features/model-options/useModelOptions';
 import { newId } from '@/domain/newId';
 import type { agents } from '@/features/definition-texts/definitions';
-import { Block } from '@/features/manager-profiles/ProfileBlock';
-import type { LeadProfileChange } from '@/store/leadSetup';
 import { Button, Panel, Select } from '@/ui';
 import { AGENT_NAMES, HelperCard, isAgent, roleOf } from './HelperCard';
 
@@ -49,48 +47,43 @@ function AddHelper({ free, model, onAdd, onClose }: AddHelperProps) {
 }
 
 interface HelperAgentsProps {
-  profile: LeadProfile;
+  helpers: readonly HelperAgent[];
   projectId: string;
-  update: (patch: LeadProfileChange) => void;
+  onChange: (helpers: readonly HelperAgent[]) => void;
 }
 
-export function HelperAgents({ profile, projectId, update }: HelperAgentsProps) {
+export function HelperAgents({ helpers, projectId, onChange }: HelperAgentsProps) {
   const { resolve } = useModelChoices('lead', projectId);
   const [adding, setAdding] = useState(false);
-  const { helpers } = profile;
   const free = AGENT_NAMES.filter((name) => !helpers.some((helper) => helper.agent === name));
   return (
-    <Block
-      title="Helper agents"
-      note="The lead and the managers of boards call them for one job."
-      action={
-        adding || !free.length ? null : (
-          <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>
-            <Plus size={14} aria-hidden /> Add helper agent
-          </Button>
-        )
-      }>
-      {adding ? (
-        <AddHelper
-          free={free}
-          model={resolve('default')}
-          onClose={() => setAdding(false)}
-          onAdd={(helper) => {
-            update({ helpers: [...helpers, helper] });
-            setAdding(false);
-          }}
-        />
-      ) : null}
+    <>
       <ul className="space-y-2">
         {helpers.map((helper) => (
           <HelperCard
             key={helper.id}
             helper={helper}
             projectId={projectId}
-            onChange={(next) => update({ helpers: helpers.map((item) => (item.id === next.id ? next : item)) })}
+            onChange={(next) => onChange(helpers.map((item) => (item.id === next.id ? next : item)))}
           />
         ))}
       </ul>
-    </Block>
+      {adding ? (
+        <AddHelper
+          free={free}
+          model={resolve('default')}
+          onClose={() => setAdding(false)}
+          onAdd={(helper) => {
+            onChange([...helpers, helper]);
+            setAdding(false);
+          }}
+        />
+      ) : null}
+      {adding || !free.length ? null : (
+        <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>
+          <Plus size={14} aria-hidden /> Add helper agent
+        </Button>
+      )}
+    </>
   );
 }

@@ -2,7 +2,6 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { pressBack } from '@/test/pressBack';
 import { PrototypeApp } from './PrototypeShell';
-import { chooseValue } from '@/test/select';
 
 const emojisOf = (element: HTMLElement | null) =>
   [...(element?.querySelectorAll('[data-emoji]') ?? [])].map((face) => face.getAttribute('data-emoji'));
@@ -196,93 +195,6 @@ describe('managers', () => {
     expect(screen.getByRole('tab', { name: 'Phone layout' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('lets one manager differ from its profile, and keeps the others as they were', () => {
-    open('#/managers/run-reliability/settings');
-    const list = (name: string) => screen.getByRole('combobox', { name });
-    expect(list('Effort')).toHaveAttribute('data-value', 'medium');
-    chooseValue(list('Effort'), 'high');
-    chooseValue(list('When a run asks'), 'leave');
-    const mostRuns = () => screen.getByRole('spinbutton', { name: 'Most runs at once' });
-    fireEvent.change(mostRuns(), { target: { value: '2' } });
-    fireEvent.blur(mostRuns());
-    press('Notification chimes');
-    expect(mostRuns()).toHaveValue('5');
-    expect(list('Effort')).toHaveAttribute('data-value', 'medium');
-    expect(list('When a run asks')).toHaveAttribute('data-value', 'answer');
-    press('Run reliability');
-    expect(list('Effort')).toHaveAttribute('data-value', 'high');
-    expect(list('When a run asks')).toHaveAttribute('data-value', 'leave');
-    expect(mostRuns()).toHaveValue('2');
-  });
-
-  it('gives the effort of a profile only to new managers, and its other settings to every manager', () => {
-    open('#/managers');
-    press('Setup');
-    chooseValue(screen.getByRole('combobox', { name: 'Manager effort' }), 'low');
-    chooseValue(screen.getByRole('combobox', { name: 'When a run asks' }), 'leave');
-    fireEvent.click(pages().getByRole('button', { name: /^Managers/ }));
-    press('Run reliability');
-    fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
-    expect(screen.getByRole('combobox', { name: 'Effort' })).toHaveAttribute('data-value', 'medium');
-    expect(screen.getByRole('combobox', { name: 'When a run asks' })).toHaveAttribute('data-value', 'leave');
-    press('Create new');
-    const dialog = within(screen.getByRole('dialog', { name: 'New manager' }));
-    fireEvent.change(dialog.getByRole('textbox', { name: 'Name' }), { target: { value: 'Phone layout' } });
-    fireEvent.change(dialog.getByRole('textbox', { name: 'Goal' }), { target: { value: 'Every page fits a phone.' } });
-    fireEvent.click(dialog.getByRole('button', { name: 'Create manager' }));
-    fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
-    expect(screen.getByRole('region', { name: 'Phone layout' })).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Effort' })).toHaveAttribute('data-value', 'low');
-    expect(screen.getByRole('combobox', { name: 'When a run asks' })).toHaveAttribute('data-value', 'leave');
-    fireEvent.click(screen.getByRole('link', { name: 'Feature lead' }));
-    chooseValue(screen.getByRole('combobox', { name: 'Manager effort' }), 'high');
-    fireEvent.click(pages().getByRole('button', { name: /^Managers/ }));
-    press('Phone layout');
-    fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
-    expect(screen.getByRole('combobox', { name: 'Effort' })).toHaveAttribute('data-value', 'low');
-  });
-
-  it('opens the default profile of orchestrators, whichever one was open there, and leads back', async () => {
-    open('#/stages');
-    const shown = () => screen.getByRole('combobox', { name: 'Run profile' });
-    chooseValue(shown(), 'Low cost');
-    fireEvent.click(screen.getByRole('tab', { name: 'Managers' }));
-    fireEvent.click(screen.getByRole('link', { name: 'Standard' }));
-    expect(shown()).toHaveAttribute('data-value', 'Standard');
-    await pressBack('← Back to Manager setup');
-    expect(screen.getByRole('heading', { name: 'Manager setup', level: 1 })).toBeInTheDocument();
-  });
-
-  it('says when there is no such profile of managers', () => {
-    open('#/manager-setup/unknown');
-    expect(screen.getByText('There is no such manager profile.')).toBeInTheDocument();
-    expect(screen.queryByRole('combobox', { name: 'Manager profile' })).toBeNull();
-  });
-
-  it('shows the setup of managers beside that of orchestrators', () => {
-    open('#/stages');
-    fireEvent.click(screen.getByRole('tab', { name: 'Managers' }));
-    expect(screen.getByRole('heading', { name: 'Manager setup', level: 1 })).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Manager profile' })).toHaveTextContent('Feature lead');
-    chooseValue(screen.getByRole('combobox', { name: 'Manager profile' }), 'Prevention');
-    expect(screen.getByRole('combobox', { name: 'Start an experiment' })).toHaveTextContent('Asks you first');
-    chooseValue(screen.getByRole('combobox', { name: 'Skill with the rules' }), '');
-    expect(screen.getByText('Every task gets')).toBeInTheDocument();
-  });
-
-  it('adds a skill on some pages, and leads to what the skill says', () => {
-    open('#/manager-setup');
-    const row = () => within(screen.getByRole('region', { name: 'Skills by page' })).getByRole('row', { name: /^Boards/ });
-    fireEvent.click(within(row()).getByRole('combobox', { name: 'Skill for Boards' }));
-    fireEvent.click(screen.getByRole('option', { name: 'repo-search' }));
-    expect(within(row()).getByRole('link', { name: 'View skill: repo-search' })).toBeInTheDocument();
-    pick('Manager profile', 'Prevention');
-    expect(screen.queryByRole('row', { name: /^Boards/ })).toBeNull();
-    expect(screen.getByRole('region', { name: 'What it may do' })).toHaveTextContent('Chat opens with it onPrevention, Experiments');
-    fireEvent.click(screen.getByRole('link', { name: 'View skill: issue-patterns' }));
-    expect(screen.getByText('Find issues that share a cause.')).toBeInTheDocument();
-  });
-
   it('archives the board together with its manager', () => {
     open('#/managers/statement-import/settings');
     press('Archive the manager');
@@ -441,7 +353,7 @@ it('plans the tickets of the board, and says why one cannot start yet', () => {
   render(<PrototypeApp />);
   const part = (name: string) => within(details()).getByRole('region', { name });
   expect(part('Can start')).toHaveTextContent('ND-11');
-  expect(part('Can start')).toHaveTextContent('up to 5 runs at once');
+  expect(part('Can start')).toHaveTextContent('up to 3 runs at once');
   expect(part('Next, step 1')).toHaveTextContent(/ND-8.*Waits for ND-7/);
   expect(details()).not.toHaveTextContent('ND-72');
 });

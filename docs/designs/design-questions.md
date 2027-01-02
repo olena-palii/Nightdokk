@@ -56,7 +56,7 @@ The design is a tab of its story and opens on **Text** ([the page of a design](.
 
 ### After your answers
 
-| Who approves designs | What happens |
+| Who decides | What happens |
 | --- | --- |
 | Auto | The design is approved with your answers |
 | Always you | **Approve** appears once the answers are in the design |

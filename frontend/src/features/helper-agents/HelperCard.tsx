@@ -1,4 +1,4 @@
-import type { HelperAgent } from '@/domain/leadSetup';
+import type { HelperAgent } from '@/domain/projectSetup';
 import { withMember } from '@/domain/lists';
 import { DefinitionLink } from '@/features/definition-link/DefinitionLink';
 import { agents, skills } from '@/features/definition-texts/definitions';
@@ -15,7 +15,7 @@ export const AGENT_NAMES = Object.keys(agents).sort();
 const AGENT_OPTIONS: readonly SelectOption<string>[] = AGENT_NAMES.map((name) => ({ value: name, label: name }));
 const SKILL_NAMES = Object.keys(skills).sort();
 
-function ModelRow({ helper, projectId, onChange }: { helper: HelperAgent; projectId?: string; onChange: (next: HelperAgent) => void }) {
+function ModelRow({ helper, projectId, onChange }: { helper: HelperAgent; projectId: string; onChange: (next: HelperAgent) => void }) {
   const { resolve, choices } = useModelChoices('lead', projectId);
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-style-caption">
@@ -37,32 +37,11 @@ function ModelRow({ helper, projectId, onChange }: { helper: HelperAgent; projec
   );
 }
 
-export function HelperCard({
-  helper,
-  projectId,
-  onChange,
-}: {
-  helper: HelperAgent;
-  projectId?: string;
-  onChange: (next: HelperAgent) => void;
-}) {
+function HelperFields({ helper, projectId, onChange }: { helper: HelperAgent; projectId: string; onChange: (next: HelperAgent) => void }) {
   return (
-    <Panel as="li" padding="md" className="space-y-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 space-y-0.5">
-          <h3 className="text-style-subheading">{helper.name}</h3>
-          <p className="text-style-caption">{helper.does}</p>
-        </div>
-        {helper.required ? null : (
-          <Switch
-            aria-label={`Enable ${helper.name}`}
-            checked={helper.enabled}
-            onCheckedChange={(enabled) => onChange({ ...helper, enabled })}
-          />
-        )}
-      </div>
-      <ModelRow helper={helper} {...(projectId ? { projectId } : {})} onChange={onChange} />
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-style-caption">
+    <>
+      <ModelRow helper={helper} projectId={projectId} onChange={onChange} />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <span className="inline-flex items-center gap-2">
           <label className="inline-flex items-center gap-1.5">
             <span className="text-text-muted">Agent</span>
@@ -83,6 +62,45 @@ export function HelperCard({
         chosen={helper.skills}
         onToggle={(skill) => onChange({ ...helper, skills: withMember(helper.skills, skill, !helper.skills.includes(skill)) })}
       />
+    </>
+  );
+}
+
+export function HelperCard({
+  helper,
+  projectId,
+  onChange,
+}: {
+  helper: HelperAgent;
+  projectId: string;
+  onChange: (next: HelperAgent) => void;
+}) {
+  const { choices } = useModelChoices('lead', projectId);
+  const model = choices.find(({ value }) => value === helper.model)?.label ?? helper.model;
+  return (
+    <Panel as="li" padding="md" className="space-y-1">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-0.5">
+          <h3 className="text-style-subheading">{helper.name}</h3>
+          <p className="text-style-caption">{helper.does}</p>
+          <p className="text-style-caption">Model: {model}</p>
+        </div>
+        {helper.required ? null : (
+          <Switch
+            aria-label={`Enable ${helper.name}`}
+            checked={helper.enabled}
+            onCheckedChange={(enabled) => onChange({ ...helper, enabled })}
+          />
+        )}
+      </div>
+      <details className="text-style-caption">
+        <summary aria-label={`Change ${helper.name}`} className="w-fit cursor-pointer py-1 hover:text-heading">
+          Change
+        </summary>
+        <div className="space-y-3 pt-2">
+          <HelperFields helper={helper} projectId={projectId} onChange={onChange} />
+        </div>
+      </details>
     </Panel>
   );
 }

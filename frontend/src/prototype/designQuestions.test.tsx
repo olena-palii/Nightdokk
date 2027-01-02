@@ -2,15 +2,15 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PrototypeApp } from './PrototypeShell';
 import { ALWAYS_YOU } from '@/test/alwaysYou';
-import type { LeadProfile } from '@/domain/leadSetup';
+import type { ProjectSetups } from '@/domain/projectSetup';
 
 const DESIGN = 'A container sees only the folders it needs';
 const READ = 'May an agent read your other projects?';
 const FOLDER = 'What happens when an agent needs one more folder?';
 
-function open(hash: string, leadProfiles?: readonly LeadProfile[]) {
+function open(hash: string, setups?: ProjectSetups) {
   window.history.replaceState(null, '', hash);
-  render(<PrototypeApp leadProfiles={leadProfiles} />);
+  render(<PrototypeApp setups={setups} />);
 }
 const go = (hash: string) => {
   window.location.hash = hash;

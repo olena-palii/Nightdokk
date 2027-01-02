@@ -1,69 +1,44 @@
-import { settingsOf, type Manager, type ManagerSettings } from '@/domain/managers';
+import { settingsOf, type Manager } from '@/domain/managers';
 import { RecordLink } from '@/features/linked-text/RecordLink';
 import { useWorkingModel } from '@/features/models/useWorkingModel';
 import { Part } from '@/features/page-part/Part';
 import { EffortSelect } from '@/features/stage-config/stepEffort';
-import { useLeadSetupStore } from '@/store/leadSetup';
 import { useManagersStore } from '@/store/managers';
 import { runModels } from '@/domain/types';
-import { ApproverPart } from './ApproverPart';
-import { MAX_RUNS, MaxRunsField, RUN_ASKS, RunAsksField } from './SettingField';
+import { MAX_RUNS, MaxRunsField } from './SettingField';
 
-function LeadProfilePart({ projectId }: { projectId: string }) {
-  const { profileOf } = useLeadSetupStore();
+function SetupPart({ projectId }: { projectId: string }) {
   return (
-    <Part title="Lead profile" note="Its effort, skills and helper agents are set in Lead setup.">
+    <Part title="Setup" note="Effort, skills, helper agents and who decides are set once for the whole project.">
       <p className="text-style-body">
-        <RecordLink to={{ page: 'lead-setup', projectId }}>{profileOf(projectId).name}</RecordLink>
+        <RecordLink to={{ page: 'project-setup', projectId }}>Project setup</RecordLink>
       </p>
     </Part>
   );
 }
 
-function EffortPart({
-  settings,
-  projectId,
-  change,
-}: {
-  settings: ManagerSettings;
-  projectId: string | undefined;
-  change: (patch: Partial<ManagerSettings>) => void;
-}) {
-  const { model, note } = useWorkingModel('managers', projectId);
-  return (
-    <Part title="Effort" note={note ?? `It uses ${runModels[model].name}, set in Settings, Models.`}>
-      <EffortSelect label="Effort" step={{ model, effort: settings.effort }} onChange={(effort) => change({ effort })} />
-    </Part>
-  );
-}
-
-export function WorkSettings({ manager }: { manager: Manager }) {
+function OwnSettings({ manager }: { manager: Manager }) {
   const { profiles, changeSettings } = useManagersStore();
   const profile = profiles.find(({ name }) => name === manager.profile);
   if (!profile) throw new Error(`Manager ${manager.name} has an unknown profile`);
   const settings = settingsOf(manager, profile);
-  const change = (patch: Partial<typeof settings>) => changeSettings(manager.id, patch);
+  const { model, note } = useWorkingModel('managers', undefined);
   return (
     <>
-      {manager.lead ? (
-        <LeadProfilePart projectId={manager.projectId ?? ''} />
-      ) : (
-        <>
-          <Part title="Profile" note={profile.about}>
-            <p className="text-style-body">
-              <RecordLink to={{ page: 'manager-setup', profile: profile.name }}>{profile.name}</RecordLink>
-            </p>
-          </Part>
-          <EffortPart settings={settings} projectId={manager.projectId ?? undefined} change={change} />
-        </>
-      )}
+      <Part title="Effort" note={note ?? `It uses ${runModels[model].name}, set in Settings, Models.`}>
+        <EffortSelect
+          label="Effort"
+          step={{ model, effort: settings.effort }}
+          onChange={(effort) => changeSettings(manager.id, { effort })}
+        />
+      </Part>
       <Part title={MAX_RUNS}>
-        <MaxRunsField value={settings.maxRuns} onChange={change} />
+        <MaxRunsField value={settings.maxRuns} onChange={(patch) => changeSettings(manager.id, patch)} />
       </Part>
-      <Part title={RUN_ASKS}>
-        <RunAsksField value={settings.whenRunAsks} onChange={change} />
-      </Part>
-      {manager.lead ? null : <ApproverPart manager={manager} />}
     </>
   );
+}
+
+export function WorkSettings({ manager }: { manager: Manager }) {
+  return manager.projectId ? <SetupPart projectId={manager.projectId} /> : <OwnSettings manager={manager} />;
 }

@@ -6,7 +6,7 @@ import { openQuestions, waitsForYou } from './designs';
 import { lastApproval } from './designText';
 
 const design = fc.constantFrom(...INITIAL_DESIGNS);
-const approver = fc.constantFrom('you' as const, 'auto' as const, 'lead' as const);
+const approver = fc.constantFrom('you' as const, 'auto' as const, 'agents' as const);
 const AT = '2026-12-14 09:00';
 
 describe('the approval of the lead', () => {
@@ -24,7 +24,7 @@ describe('the approval of the lead', () => {
     fc.assert(
       fc.property(design, (item) => {
         const auto = leadApproval(item, { approver: 'auto', lead: 'Lead' }, AT, false);
-        const lead = leadApproval(item, { approver: 'lead', lead: 'Lead' }, AT, false);
+        const lead = leadApproval(item, { approver: 'agents', lead: 'Lead' }, AT, false);
         const asked = openQuestions(auto, false).length > 0;
         return (asked || !waitsForYou(auto, false)) && !waitsForYou(lead, false) && (!asked || lastApproval(auto) === lastApproval(item));
       }),
