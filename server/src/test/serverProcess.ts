@@ -1,6 +1,17 @@
 import { type ChildProcessByStdio, spawn } from 'node:child_process';
 import { EventEmitter, once } from 'node:events';
-import { chmodSync, existsSync, type FSWatcher, mkdirSync, rmSync, symlinkSync, watch, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  type FSWatcher,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  watch,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { createInterface } from 'node:readline';
@@ -19,10 +30,22 @@ echo "$*" >> "$here/asked"
 [ -e "$here/down" ] && { echo 'Cannot connect to Podman' >&2; exit 125; }
 case "$1 $2" in
   'ps --quiet') ;;
-  'ps '*) echo '[]' ;;
+  'ps '*)
+    case "$*" in
+      *status=running*)
+        touch "$here/measuring"
+        while [ -e "$here/podman" ] && [ ! -e "$here/measured" ]; do sleep 0.02; done
+        printf '[{"Id": "agent", "Labels": {"nightdokk.session_id": "%s"}}]' "$(cat "$here/session")" ;;
+      *) echo '[]' ;;
+    esac ;;
+  'stats '*) echo 'agent|1000|2000|4096' ;;
   'image inspect') echo source=one ;;
   'create --name') echo proxy ;;
-  'create '*) echo agent ;;
+  'create '*)
+    for word; do
+      case "$word" in nightdokk.session_id=*) echo "\${word#*=}" > "$here/session" ;; esac
+    done
+    echo agent ;;
   'logs --follow') case "$*" in *egress*) echo '{"listening": 3128}' ;; *) exec sleep 60 ;; esac ;;
   'container inspect') echo 10.89.0.2 ;;
   'start --') case "$3" in agent) touch "$here/preparing"; while [ -e "$here/podman" ] && [ ! -e "$here/release" ]; do sleep 0.02; done ;; esac ;;
@@ -100,23 +123,29 @@ export class ServerPlace {
   readonly folder = temporaryFolder();
   readonly home = repository(path.join(this.folder, 'home'));
   readonly database = path.join(this.folder, 'data/nightdokk.db');
-  readonly code = path.join(this.folder, 'code');
+  #code = path.join(this.folder, 'code');
   readonly #programs = path.join(this.folder, 'bin');
 
   readonly #changes: FSWatcher;
 
   constructor() {
-    for (const folder of [this.#programs, path.join(this.code, 'scripts/security')]) mkdirSync(folder, { recursive: true });
+    for (const folder of [this.#programs, path.join(this.#code, 'scripts/security')]) mkdirSync(folder, { recursive: true });
     this.#changes = watch(this.#programs);
     onTestFinished(() => this.#changes.close());
-    symlinkSync(EXECUTOR_PROGRAM.folder, path.join(this.code, 'backend'));
-    writeFileSync(path.join(this.code, 'scripts/security/gitleaks.mjs'), 'process.exit(1);\n');
+    symlinkSync(EXECUTOR_PROGRAM.folder, path.join(this.#code, 'backend'));
+    writeFileSync(path.join(this.#code, 'scripts/security/gitleaks.mjs'), 'process.exit(1);\n');
     this.#program(path.join(this.#programs, 'podman'), PODMAN);
     this.#program(path.join(this.#programs, 'git'), GIT);
   }
 
+  moveCode(): void {
+    const old = this.#code;
+    this.#code = path.join(this.folder, 'other-code');
+    renameSync(old, this.#code);
+  }
+
   silenceExecutor(): void {
-    const backend = path.join(this.code, 'backend');
+    const backend = path.join(this.#code, 'backend');
     rmSync(backend);
     mkdirSync(path.join(backend, '.venv/bin'), { recursive: true });
     this.#program(
@@ -139,15 +168,26 @@ export class ServerPlace {
     return existsSync(path.join(this.#programs, 'asked'));
   }
 
+  takeAsked(): string[] {
+    const file = path.join(this.#programs, 'asked');
+    const asked = readFileSync(file, 'utf8').split('\n').filter(Boolean);
+    rmSync(file);
+    return [...new Set(asked)].sort();
+  }
+
   get hasDatabase(): boolean {
     return existsSync(path.dirname(this.database));
   }
 
-  mark(name: 'down' | 'hangs' | 'release' | 'git-waits' | 'git-goes-on'): void {
+  mark(name: 'down' | 'hangs' | 'release' | 'git-waits' | 'git-goes-on' | 'measured'): void {
     writeFileSync(path.join(this.#programs, name), '');
   }
 
-  async untilMarked(name: 'asked' | 'preparing' | 'git-asked' | 'executor-asked'): Promise<void> {
+  unmark(name: 'down' | 'hangs'): void {
+    rmSync(path.join(this.#programs, name));
+  }
+
+  async untilMarked(name: 'asked' | 'preparing' | 'git-asked' | 'executor-asked' | 'measuring'): Promise<void> {
     while (!existsSync(path.join(this.#programs, name))) await once(this.#changes, 'change');
   }
 
@@ -163,7 +203,7 @@ export class ServerPlace {
       NIGHTDOKK_SESSION_IMAGE: 'image',
       ...env,
     };
-    const child = spawn(process.execPath, [MAIN, this.code, ...args], { env: settings, stdio: ['ignore', 'inherit', 'pipe'] });
+    const child = spawn(process.execPath, [MAIN, this.#code, ...args], { env: settings, stdio: ['ignore', 'inherit', 'pipe'] });
     onTestFinished(() => void child.kill('SIGKILL'));
     return new ServerProcess(child);
   }
@@ -184,6 +224,10 @@ export class ServerPlace {
 
   eventIds(): unknown[] {
     return readOnce(this.database, sql`SELECT id FROM events ORDER BY id`).map(({ id }) => id);
+  }
+
+  memoryPeaks(): unknown[] {
+    return readOnce(this.database, sql`SELECT memory_peak_bytes AS peak FROM session_resource_usage`).map(({ peak }) => peak);
   }
 
   states(): unknown[] {

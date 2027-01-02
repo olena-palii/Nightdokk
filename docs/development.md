@@ -96,10 +96,13 @@ Differences from Python on purpose are in [`wanted.md`](../server/moved/wanted.m
 
 ### The start and the stop
 
-`node server/src/start/main.ts --host 127.0.0.1 --port <port>` starts the whole server, with the settings of the Python backend. With `doctor`, `prototype-link` or `update-kinds` as the first argument it runs that command instead (`commands.ts`). `joinSessions`, `joinRuns` and `joinServer` in `server/src/start/` make each part once and give it to the others.
+`node server/src/start/main.ts --host 127.0.0.1 --port <port>` starts the whole server, with the settings of the Python backend. With `doctor`, `prototype-link` or `update-kinds` as the first argument it runs that command instead (`commands.ts`). `joinSessions`, `joinRuns`, `joinJobs` and `joinServer` in `server/src/start/` make each part once and give it to the others. GitHub, updates and the connection from other devices are not joined yet.
+
+- **The loop**, `NodeLoop` in `server/src/app/nodeLoop.ts`, does one job after another, once a second: it looks at Podman, watches the sessions, keeps the database, fetches branches, moves the runs on, starts the checks, carries out saved actions and cleans up containers. Some of them have a longer interval. A job that fails does not stop the others. Work that must not overlap with these jobs goes here.
+- **The jobs beside it** keep the computer awake, try lost connections again, read the limits and measure the agents. They may overlap with everything.
 
 - **The start** checks the settings and looks for Git, then locks and opens the database, and starts the executor. It serves after the first look at Podman, or after 10 seconds. A refused start shows only its reason.
-- **The stop** refuses new agents, then waits for the open requests, the background jobs, and the starts and stops of agents, in this order. Then it closes the database before it ends the executor. Otherwise a working agent would be saved as waiting, only because its executor is gone.
+- **The stop** refuses new agents, then waits for the open requests, the loop and the jobs beside it, and the starts and stops of agents, in this order. Then it closes the database before it ends the executor. Otherwise a working agent would be saved as waiting, only because its executor is gone.
 - **An accepted cancel or archive** still ends the agent during the stop. If Podman fails or the time is over, the action stays saved for the next start. Work that the stop must wait for calls `holdStop` of the start gate at once, not when its turn comes.
 - **The deadline** is 60 seconds after the first signal, or `--stop-seconds`. Then the server leaves as in a crash, and the next start recovers what was cut off. The executor gets up to 5 seconds more, which fits into the 70 seconds that `scripts/supervisor.mjs` waits. The stop waits at most 10 seconds for a look at Podman, but up to the deadline for a container that the look is stopping.
 
@@ -775,7 +778,7 @@ GitHub is `story_github.py` in Python, with a real repository in the folder of t
 After each step, both wait until nothing more can happen without the next one. No step sleeps. Ids and commits are replaced by their order of appearance, such as `<id 1>`, and times by the seconds since the story began, such as `<time +70s>`. The fields of an answer are sorted by name.
 
 - **Add a story:** write the file, run `npm run stories`, and read its result line by line: it is what the new server will have to do. Put a mistake into Python and see the story fail. If Python gives a random order, change the story: two runs need time between them, for example.
-- **Take one off the waiting list:** `waiting.txt` names the stories that the new server cannot play yet, with the pieces of the plan that each needs. Delete the line, and the test plays the story on the server of `newServer.ts`. A test fails when all pieces of a waiting story are finished. Only the review sees that a story came back, so never put one back.
+- **Take one off the waiting list:** `waiting.txt` names the stories that the new server cannot play yet, with the pieces of the plan that each needs. Delete the line, and the test plays the story on the server of `newServer.ts`. That is the whole server of `joinServer`, with a pretend executor and a pretend clock. Other tests can start it too, as `server/src/start/server.test.ts` does. A test fails when all pieces of a waiting story are finished. Only the review sees that a story came back, so never put one back.
 - **Differ on purpose:** a story with `differs` and a reason has a second result in `new-server/`, written by hand. The reason also has to be in `server/moved/wanted.md`.
 
 The Python part is deleted together with the Python server. The stories and their results stay.

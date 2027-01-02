@@ -1,0 +1,24 @@
+{
+  "about": "The server starts while Podman does not answer. It shows what it knows, refuses a reply, and goes on when Podman is back.",
+  "steps": [
+    { "call": "GET /api/projects", "save_as": "projects" },
+    { "call": "POST /api/sessions", "body": {"project_id": "{projects.0.id}", "title": "Ask first", "provider": "codex", "agent": "coder", "prompt": "Ask first"}, "save_as": "asks" },
+    { "container": 1, "says": ["id", "wait"], "exits": 0 },
+    { "pass_seconds": 10 },
+    { "call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "works" },
+    { "container": 2, "says": ["id", "progress"] },
+    { "podman": "gone" },
+    { "restart": true },
+    { "call": "GET /api/runs" },
+    { "call": "GET /api/sessions/{asks.id}", "save_as": "question" },
+    { "call": "POST /api/sessions/{asks.id}/reply", "form": {"question": "{question.question_id}", "text": "this file"} },
+    { "pass_seconds": 20 },
+    { "podman": "back" },
+    { "pass_seconds": 10 },
+    { "pass_seconds": 60 },
+    { "container": 3, "commits": "Add a button", "says": ["done"], "exits": 0 },
+    { "pass_seconds": 10 },
+    { "call": "GET /api/runs" },
+    { "call": "POST /api/sessions/{asks.id}/reply", "form": {"question": "{question.question_id}", "text": "this file"} }
+  ]
+}

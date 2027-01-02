@@ -160,7 +160,9 @@ export class SqliteSessionRepository extends TransactionalRepository implements 
   }
 
   listRunningSessions(): Session[] {
-    return this.database.all(sql`SELECT ${SESSION_COLUMNS} FROM sessions WHERE state = 'running'`).map(rowToSession);
+    return this.database
+      .all(sql`SELECT ${SESSION_COLUMNS} FROM sessions WHERE state = 'running' ORDER BY created_at, id`)
+      .map(rowToSession);
   }
 
   listUnfetchedSessions(): Session[] {

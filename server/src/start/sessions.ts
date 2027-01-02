@@ -5,6 +5,7 @@ import { BranchFetches } from '../app/branchFetches.ts';
 import { ConnectionWatch } from '../app/connectionWatch.ts';
 import { ContainerCleanup } from '../app/containerCleanup.ts';
 import { SessionContainers } from '../app/containers.ts';
+import { LimitScheduler } from '../app/limitScheduler.ts';
 import { LogArchive } from '../app/logArchive.ts';
 import { LogReaders } from '../app/logReaders.ts';
 import { NodeWatch } from '../app/nodeWatch.ts';
@@ -51,6 +52,7 @@ export interface SessionNeeds {
   readonly spawn: Spawn;
   readonly log: Log;
   readonly agentPauses?: ConstructorParameters<typeof AgentStarts>[1];
+  readonly readerPause?: (milliseconds: number) => Promise<unknown>;
 }
 
 function joinSaving({ records, executors, clock, starts, spawn, log, data }: SessionNeeds) {
@@ -68,7 +70,7 @@ function joinSaving({ records, executors, clock, starts, spawn, log, data }: Ses
 type Saving = ReturnType<typeof joinSaving>;
 
 function joinReading(needs: SessionNeeds, { logTurns, archive, states, stops }: Saving) {
-  const { records, executors, providers, clock, spawn, log } = needs;
+  const { records, executors, providers, clock, spawn, log, readerPause } = needs;
   const { sessions } = records;
   const holds = new SessionHolds({ sessions, executors, clock, states, stops });
   const output = new OutputReader({
@@ -83,7 +85,17 @@ function joinReading(needs: SessionNeeds, { logTurns, archive, states, stops }: 
     states,
     stops,
   });
-  const readers = new LogReaders({ sessions, executors, clock, spawn, output, holds, stops, log });
+  const readers = new LogReaders({
+    sessions,
+    executors,
+    clock,
+    spawn,
+    output,
+    holds,
+    stops,
+    log,
+    ...(readerPause && { wait: readerPause }),
+  });
   return { holds, output, readers };
 }
 
@@ -130,6 +142,22 @@ export function joinSessions(needs: SessionNeeds) {
     uploads: new ReplyUploads({ executors, clock, log }),
     waitingActions,
   });
+  const scheduler = new LimitScheduler({
+    nodeId,
+    sessions,
+    limits: records.limits,
+    executors,
+    nodes,
+    connections,
+    signIns,
+    service,
+    holds: reading.holds,
+    stops,
+    readers,
+    failedStarts: launches.failedStarts,
+    clock,
+    log,
+  });
   const requests = new SessionRequests({ ...records, service, executors, nodes, nodeId, clock, log });
   const fetches = new BranchFetches({ sessions, stops, executors, nodes, projectPlaceOf, environment, clock, log });
   const forRuns: SessionsForRuns = {
@@ -152,6 +180,7 @@ export function joinSessions(needs: SessionNeeds) {
     waitingActions,
     serverDisk: disk,
     service,
+    scheduler,
     requests,
     fetches,
     forRuns,

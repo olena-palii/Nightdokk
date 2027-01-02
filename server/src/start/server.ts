@@ -1,19 +1,18 @@
 import { performance } from 'node:perf_hooks';
 import { createApi } from '../api/app.ts';
 import { listen } from '../api/listen.ts';
-import { type BackgroundJob, endsWithin, guarded, spawnWith } from '../app/background.ts';
+import { type BackgroundJob, endsWithin, guarded, type Spawn, spawnWith } from '../app/background.ts';
 import { HomeProject } from '../app/homeProject.ts';
-import { NodeLoop } from '../app/nodeLoop.ts';
 import { ProjectService } from '../app/projectService.ts';
 import type { FeatureFlags } from '../core/flags.ts';
 import { DailyBackups } from '../database/backups.ts';
 import { registerLocalNode } from '../database/catalog.ts';
 import type { OpenDatabase } from '../database/openDatabase.ts';
 import { SqliteRetentionRepository } from '../database/retention.ts';
-import { noPullRequests } from '../features/pull-requests/pullRequests.ts';
-import { noCopies } from '../features/run-copies/runCopies.ts';
 import type { ConsoleLog } from './consoleLog.ts';
 import { endInOrder } from './endInOrder.ts';
+import { joinGitHub } from './github.ts';
+import { joinJobs } from './jobs.ts';
 import { recordsOf } from './records.ts';
 import { RequestsUnderWay } from './requestsUnderWay.ts';
 import { routesOf } from './routes.ts';
@@ -23,7 +22,7 @@ import type { StopRequest } from './stopRequest.ts';
 
 const FIRST_LOOK_MS = 10_000;
 
-type GivenToSessions = 'clock' | 'connection' | 'providers' | 'image' | 'data' | 'environment' | 'starts' | 'agentPauses';
+type GivenToSessions = 'clock' | 'connection' | 'providers' | 'image' | 'data' | 'environment' | 'starts' | 'agentPauses' | 'readerPause';
 
 export interface KeptExecutor {
   readonly executors: SessionNeeds['executors'];
@@ -37,7 +36,9 @@ export interface ServerParts extends Pick<SessionNeeds, GivenToSessions> {
   readonly home: string;
   readonly flags: FeatureFlags;
   readonly startId: string;
+  readonly spawn?: Spawn;
   readonly logsRequests: boolean;
+  readonly holdAwake: (isAwake: boolean) => void;
   readonly log: Pick<ConsoleLog, 'info' | 'warning' | 'error' | 'beQuiet'>;
   readonly keepExecutor: (isRecovered: (nodeId: string) => boolean, nodeId: string) => KeptExecutor;
 }
@@ -48,27 +49,28 @@ export function joinServer(parts: ServerParts) {
   const nodeId = registerLocalNode(database, clock.now());
   const records = recordsOf(database);
   const { executors, keep, ready } = parts.keepExecutor((node) => sessions.nodes.isRecovered(node), nodeId);
+  const github = joinGitHub();
   const needs: SessionNeeds = {
     ...parts,
     records,
     executors,
     nodeId,
-    projectPlaceOf: ({ project_id }) => ({ id: project_id, folder: 'owner' }),
-    spawn: spawnWith(log),
+    projectPlaceOf: github.projectPlaceOf,
+    spawn: parts.spawn ?? spawnWith(log),
   };
   const sessions = joinSessions(needs);
-  const runs = joinRuns({ ...needs, database, home, joined: sessions, pullRequests: noPullRequests, sources: noCopies });
+  const runs = joinRuns({ ...needs, ...github, database, home, joined: sessions });
   const projects = new ProjectService({ projects: records.projects, executors, nodeId, clock, log });
-  const backups = new DailyBackups(new SqliteRetentionRepository(database, log), parts.backups, () => clock.now());
-  const loop = new NodeLoop({ nodeId, nodes: sessions.nodes });
+  const repository = new SqliteRetentionRepository(database, log);
+  const backups = new DailyBackups(repository, parts.backups, () => clock.now());
+  const { loop, beside } = joinJobs({ ...needs, database, repository, backups, joined: sessions, runs, holdAwake: parts.holdAwake });
   const homeProject = new HomeProject({ projects, home, log });
-  const jobs: BackgroundJob[] = [];
   const api = createApi({
     startId: parts.startId,
     log,
-    routes: routesOf({ ...parts, database, records, sessions, runs, projects, backups }),
+    routes: routesOf({ ...parts, database, records, sessions, runs, projects, backups, resourceUsage: beside.resourceUsage }),
   });
-  return { api: new RequestsUnderWay(api, parts.logsRequests ? log : null), keep, ready, loop, homeProject, jobs };
+  return { api: new RequestsUnderWay(api, parts.logsRequests ? log : null), keep, ready, loop, homeProject, beside, github: github.jobs };
 }
 
 export interface StartedServer {
@@ -78,7 +80,7 @@ export interface StartedServer {
 
 export async function startServer(parts: ServerParts, stop: StopRequest, address: { host: string; port: number }): Promise<StartedServer> {
   const { open, starts, log } = parts;
-  const { api, keep, ready, loop, homeProject, jobs } = joinServer(parts);
+  const { api, keep, ready, loop, homeProject, beside, github } = joinServer(parts);
   const executorStopped = new AbortController();
   const kept = keep(executorStopped.signal);
   const executorAnswers = endsWithin(Promise.race([ready, stop.asked]), FIRST_LOOK_MS);
@@ -87,7 +89,7 @@ export async function startServer(parts: ServerParts, stop: StopRequest, address
     await guarded(log, () => job.run(stop.signal), 'A background job ended unexpectedly');
   };
   const registered = run(homeProject);
-  const ended = Promise.all([registered, ...[loop, ...jobs].map(run)]);
+  const ended = Promise.all([registered, ...[loop, ...Object.values(beside), ...github].map(run)]);
   const end = (endRequests: (waitMs: number) => Promise<void>): Promise<boolean> =>
     endInOrder({
       deadline: stop.deadline,
