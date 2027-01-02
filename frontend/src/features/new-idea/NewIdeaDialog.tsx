@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { projectOption } from '@/features/projects/projectOption';
+import { useBoardsStore } from '@/store/boards';
 import { useDesignsStore } from '@/store/designs';
 import { useProjectsStore } from '@/store/projects';
 import { AutoGrowTextArea, Button, Dialog, Input, Select } from '@/ui';
@@ -11,6 +12,7 @@ interface NewIdeaDialogProps {
 
 export function NewIdeaDialog({ onClose, onCreated }: NewIdeaDialogProps) {
   const { createIdea } = useDesignsStore();
+  const { addIdeaStory } = useBoardsStore();
   const { projects, selectedProjectIds } = useProjectsStore();
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
@@ -23,7 +25,7 @@ export function NewIdeaDialog({ onClose, onCreated }: NewIdeaDialogProps) {
         className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
-          if (ready) onCreated(createIdea({ title, text, projectId }));
+          if (ready) onCreated(createIdea({ title, text, projectId, storyId: addIdeaStory(projectId, title) }));
         }}>
         <div className="space-y-1">
           <label htmlFor={`${id}-title`} className="block text-style-label">

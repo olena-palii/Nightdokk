@@ -1,12 +1,11 @@
-import { isClosed, type Design } from '@/domain/designs';
-import { STATUS_LABELS } from '@/features/design-parts/labels';
+import type { Design } from '@/domain/designs';
+import { STATE_LABELS } from '@/features/design-parts/labels';
 import { useDesignManager } from '@/features/design-parts/useDesignManager';
+import { useDesignFinished, useDesignState } from '@/features/design-parts/useDesignState';
 import { useChatLog } from '@/features/manager-chat/useChatLog';
-import { useChatsStore } from '@/store/chats';
 import { useDesignsStore } from '@/store/designs';
-import { useRunsStore } from '@/store/runs';
 import { FloatingChat } from '@/ui';
-import { designReply, greeting, waitsForReason } from './designReplies';
+import { designReply, greeting } from './designReplies';
 
 interface DesignTalkProps {
   design: Design;
@@ -15,25 +14,20 @@ interface DesignTalkProps {
   placed?: 'beside' | 'over';
 }
 
-const CANCEL = { label: 'We do not need it', prompt: 'We do not need it' };
 const MANAGER = 'Manager';
-const KEEP = { label: 'Keep it', prompt: 'Keep it' };
 
 export function DesignTalk({ design, open, onOpenChange, placed }: DesignTalkProps) {
-  const { write, moveTo } = useDesignsStore();
+  const { write } = useDesignsStore();
   const manager = useDesignManager()(design);
-  const { runs } = useRunsStore();
+  const finished = useDesignFinished()(design);
+  const state = useDesignState()(design);
   const title = manager?.name ?? design.title;
-  const thread = `design:${design.id}`;
-  const lastReply = useChatsStore().managerChatThreads[thread]?.at(-1)?.text;
-  const { messages, send } = useChatLog(thread, (prompt) =>
+  const { messages, send } = useChatLog(`design:${design.id}`, (prompt) =>
     designReply(prompt, {
       design,
       manager: manager?.name ?? MANAGER,
-      lastReply,
-      runs,
+      finished,
       write: (version) => write(design.id, version),
-      moveTo: (status, text) => moveTo(design.id, status, text),
     }),
   );
   return (
@@ -42,14 +36,14 @@ export function DesignTalk({ design, open, onOpenChange, placed }: DesignTalkPro
       author={MANAGER}
       emoji={manager?.emoji}
       subtitle={`Manager, ${design.id}`}
-      badgeLabel={STATUS_LABELS[design.status]}
+      badgeLabel={STATE_LABELS[state]}
       badgeTone="quiet"
       open={open}
+      quickActions={[]}
       launcher={placed === undefined}
       docked={placed === 'beside'}
       onOpenChange={onOpenChange}
-      quickActions={isClosed(design) ? [] : [waitsForReason(lastReply) ? KEEP : CANCEL]}
-      welcome={greeting(design)}
+      welcome={greeting(design, finished)}
       messages={messages}
       inputLabel={`Write to ${title}`}
       inputPlaceholder="Write to the manager…"

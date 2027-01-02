@@ -1,6 +1,7 @@
-import { approvalRefusal, isClosed, openQuestions, type Design } from '@/domain/designs';
+import { approvalRefusal, openQuestions, type Design, isUnfinishedIdea } from '@/domain/designs';
 import { changesSinceApproval, changesToApprove, currentVersion, lastApproval } from '@/domain/designText';
 import { count, momentLabel } from '@/features/design-parts/labels';
+import { useDesignFinished } from '@/features/design-parts/useDesignState';
 import { useDesignsStore } from '@/store/designs';
 import { Button, Panel } from '@/ui';
 
@@ -14,7 +15,7 @@ function ApprovalRequest({ design, onCompare }: ApprovalPanelProps) {
   const approval = lastApproval(design);
   const approved = approval !== null;
   const changes = changesSinceApproval(design);
-  const refusal = approvalRefusal(design);
+  const refusal = approvalRefusal(design, false);
   const waits = !approved || changesToApprove(design).length > 0;
   return (
     <Panel
@@ -58,19 +59,30 @@ function ApprovalRequest({ design, onCompare }: ApprovalPanelProps) {
   );
 }
 
+interface ApprovedProps {
+  approval: NonNullable<ReturnType<typeof lastApproval>>;
+  current?: boolean;
+  earlier?: boolean;
+}
+
+function Approved({ approval, current = false, earlier = false }: ApprovedProps) {
+  return (
+    <p className="text-style-caption">
+      {approval.by ?? 'You'} approved {earlier ? 'an earlier version' : 'this text'}: {momentLabel(approval.at)}.
+      {current ? ' No changes since then.' : null}
+      {current && approval.by ? ' You can still object: tell the lead, and it makes a task.' : null}
+    </p>
+  );
+}
+
 export function ApprovalPanel(props: ApprovalPanelProps) {
   const { design } = props;
-  if (isClosed(design) || design.status === 'idea' || openQuestions(design).length > 0) return null;
-  const refusal = approvalRefusal(design);
+  const finished = useDesignFinished()(design);
   const approval = lastApproval(design);
+  if (finished) return approval ? <Approved approval={approval} earlier={changesToApprove(design).length > 0} /> : null;
+  if (openQuestions(design, finished).length > 0 || isUnfinishedIdea(design)) return null;
+  const refusal = approvalRefusal(design, finished);
   if (!approval && refusal !== null) return <p className="text-style-caption">Not approved yet. {refusal}</p>;
-  if (approval && changesSinceApproval(design).length === 0) {
-    return (
-      <p className="text-style-caption">
-        {approval.by ?? 'You'} approved this text: {momentLabel(approval.at)}. No changes since then.
-        {approval.by ? ' You can still object: tell the lead, and it makes a task.' : null}
-      </p>
-    );
-  }
+  if (approval && changesSinceApproval(design).length === 0) return <Approved approval={approval} current />;
   return <ApprovalRequest {...props} />;
 }

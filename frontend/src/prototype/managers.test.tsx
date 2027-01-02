@@ -153,11 +153,12 @@ describe('managers', () => {
     expect(details()).not.toHaveTextContent('Started GC-5, GC-7 and GC-8.');
   });
 
-  it('lists the designs of a manager with their status, and each design leads back to its manager', () => {
+  it('lists the designs of a manager with their state, and each design leads back to its manager', () => {
     open('#/managers/statement-import');
     const designs = within(within(details()).getByRole('region', { name: 'Designs' }));
-    expect(designs.getAllByRole('img').map((icon) => icon.getAttribute('aria-label'))).toEqual(['In progress']);
+    expect(designs.getAllByRole('img').map((icon) => icon.getAttribute('aria-label'))).toEqual(['Waits for you', 'Draft']);
     fireEvent.click(designs.getByRole('link', { name: 'Import statements in several currencies' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
     fireEvent.click(screen.getByRole('link', { name: 'Statement import' }));
     expect(window.location.hash).toBe('#/managers/statement-import/overview');
   });

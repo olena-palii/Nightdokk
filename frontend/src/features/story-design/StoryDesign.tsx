@@ -1,49 +1,48 @@
-import { designOfStory, designOfTicket, storyOfDesign, storyRefusal } from '@/domain/designStories';
+import { formatRoute } from '@/domain/route';
+import { designOfStory, designOfTicket, storyOfDesign } from '@/domain/designStories';
+import { ticketProjectId } from '@/domain/tasks';
 import { ticketType } from '@/domain/tickets';
 import type { Ticket } from '@/domain/types';
-import { DesignStatusIcon } from '@/features/design-parts/DesignStatusIcon';
+import { DesignStateIcon } from '@/features/design-parts/DesignStateIcon';
+import { useDesignState } from '@/features/design-parts/useDesignState';
 import { RecordLink } from '@/features/linked-text/RecordLink';
+import { useTicketBook } from '@/features/ticket-book/useTicketBook';
 import { useBoardsStore } from '@/store/boards';
 import { useDesignsStore } from '@/store/designs';
-import { Button, Select } from '@/ui';
+import { Button } from '@/ui';
 
-const NOTHING = '';
-
-function ChooseDesign({ story }: { story: Ticket }) {
-  const { boards, tickets } = useBoardsStore();
-  const { designs, chooseDesign } = useDesignsStore();
-  const offered = designs.filter((design) => storyRefusal(design, story, { designs, tickets, boards }) === null);
-  if (offered.length === 0)
-    return <p className="text-style-caption">No design to choose. Every open design of this project already has a story.</p>;
+function WriteDesign({ story }: { story: Ticket }) {
+  const { boards } = useBoardsStore();
+  const { createIdea } = useDesignsStore();
+  const write = () => {
+    const projectId = ticketProjectId(story, boards);
+    const designId = createIdea({ title: story.title, text: '', projectId, storyId: story.id });
+    window.location.hash = formatRoute({ page: 'designs', designId });
+  };
   return (
-    <Select
-      aria-label={`Design of ${story.title}`}
-      value={NOTHING}
-      options={[{ value: NOTHING, label: 'Choose a design' }, ...offered.map(({ id, title }) => ({ value: id, label: `${id} ${title}` }))]}
-      onChange={(id) => {
-        if (id !== NOTHING) chooseDesign(story.id, id);
-      }}
-      className="w-80 max-w-full"
-    />
+    <Button size="sm" onClick={write}>
+      Write a design
+    </Button>
   );
 }
 
 export function StoryDesign({ ticket }: { ticket: Ticket }) {
   const { tickets } = useBoardsStore();
-  const { designs, removeDesign } = useDesignsStore();
-  const isStory = ticketType(ticket) === 'story';
+  const { designs } = useDesignsStore();
+  const stateOf = useDesignState();
+  const { columnOf } = useTicketBook();
   const own = designOfStory(ticket, designs);
   const design = designOfTicket(ticket, { designs, tickets });
-  if (!design && !isStory) return null;
-  const story = design && !own ? storyOfDesign(design, tickets) : null;
+  const writable = !design && ticketType(ticket) === 'story' && columnOf(ticket) !== 'done';
+  if (own || (!design && !writable)) return null;
   return (
     <section aria-label="Design" className="space-y-2">
       <h3 className="text-style-heading">Design</h3>
       {design ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-style-body">
+        <div className="flex flex-wrap items-start gap-x-3 gap-y-1 text-style-body">
           <span className="flex min-w-0 items-start gap-2">
             <span className="mt-0.5 flex">
-              <DesignStatusIcon status={design.status} />
+              <DesignStateIcon state={stateOf(design)} />
             </span>
             <span className="min-w-0 wrap-anywhere">
               <RecordLink to={{ page: 'designs', designId: design.id }}>
@@ -51,15 +50,11 @@ export function StoryDesign({ ticket }: { ticket: Ticket }) {
               </RecordLink>
             </span>
           </span>
-          {story ? <span className="text-style-caption">of the story {story.key}</span> : null}
-          {own ? (
-            <Button size="sm" variant="ghost" aria-label={`Remove ${own.id} from ${ticket.key}`} onClick={() => removeDesign(ticket.id)}>
-              Remove
-            </Button>
-          ) : null}
+          <span className="text-style-caption">of the story {storyOfDesign(design, tickets)?.key}</span>
         </div>
-      ) : null}
-      {isStory && !own ? <ChooseDesign story={ticket} /> : null}
+      ) : (
+        <WriteDesign story={ticket} />
+      )}
     </section>
   );
 }

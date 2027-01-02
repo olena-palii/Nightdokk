@@ -25,6 +25,7 @@ for (const screen of [monitor, laptop, tabletPortrait, phone]) {
       await expect(page).toHaveURL((url) => url.hash === route);
       await settle(page);
       if (!(await back.isVisible())) continue;
+      await scrollEverything(page, 0);
       const before = await back.boundingBox();
       const title = await page.getByRole('heading', { level: 1 }).first().boundingBox();
       await scrollEverything(page, 1);

@@ -1,12 +1,12 @@
 import {
   approvalRefusal,
   approveDesign,
-  isClosed,
   openQuestions,
   writeDesign,
   type Design,
   type DesignAnswer,
   type DesignQuestion,
+  isUnfinishedIdea,
 } from './designs';
 import type { DesignApprover } from './leadSetup';
 import { changesToApprove, currentVersion, lastApproval, sectionBody, textOf, writeSection } from './designText';
@@ -26,32 +26,25 @@ function textWith(design: Design, answers: readonly Pick<DesignAnswer, 'question
   return writeSection(text, 'Design', added);
 }
 
-function started(design: Design, reason: string, at: string): Design {
-  if (design.status !== 'design') return design;
-  const change = { at, from: design.status, to: 'in_progress', by: 'Nightdokk', reason } as const;
-  return { ...design, status: change.to, workedAt: at, history: [...design.history, change] };
-}
-
-function approvedAndStarted(design: Design, at: string): Design {
-  if (approvalRefusal(design) !== null) return design;
-  return started(approveDesign(design, currentVersion(design), at), 'Approved with your answers', at);
-}
-
-export function answerDesign(design: Design, approver: DesignApprover, at: string): Design {
-  const { answers, open } = splitAnswers(openQuestions(design));
+export function answerDesign(design: Design, approver: DesignApprover, at: string, finished: boolean): Design {
+  const { answers, open } = splitAnswers(openQuestions(design, finished));
   if (answers.length === 0) return design;
   const given = answers.map(({ question, answer }) => {
     const askedBy = design.questions?.find((item) => item.question === question)?.askedBy ?? '';
     return { question, answer, askedBy, at };
   });
-  const written = writeDesign(design, {
-    text: textWith(design, given),
-    author: design.versions[0]?.author ?? 'You',
-    reason: given.length === 1 ? 'Your answer' : 'Your answers',
-    at,
-  });
+  const written = writeDesign(
+    design,
+    {
+      text: textWith(design, given),
+      author: design.versions[0]?.author ?? 'You',
+      reason: given.length === 1 ? 'Your answer' : 'Your answers',
+      at,
+    },
+    finished,
+  );
   const next = { ...written, questions: open, answers: [...(design.answers ?? []), ...given] };
-  return open.length > 0 || approver === 'you' ? next : approvedAndStarted(next, at);
+  return open.length > 0 || approver === 'you' ? next : approveDesign(next, currentVersion(next), at, finished);
 }
 
 const CHOICES_TITLE = '### Choices of the lead';
@@ -62,19 +55,24 @@ function choiceOf({ options, recommended }: DesignQuestion): string {
 }
 
 function decidedByLead(design: Design, lead: string, at: string): Design {
-  const asked = openQuestions(design);
+  const asked = openQuestions(design, false);
   if (asked.length === 0) return design;
   const choices = asked.map((item) => ({ question: item.question, answer: choiceOf(item) }));
-  const written = writeDesign(design, { text: textWith(design, choices, CHOICES_TITLE), author: lead, reason: 'Choices of the lead', at });
-  return { ...written, questions: [] };
+  const version = { text: textWith(design, choices, CHOICES_TITLE), author: lead, reason: 'Choices of the lead', at };
+  return { ...writeDesign(design, version, false), questions: [] };
 }
 
-export function leadApproval(design: Design, approver: DesignApprover, lead: string, at: string): Design {
-  if (approver === 'you' || isClosed(design) || design.status === 'idea') return design;
-  if (approver === 'auto' && openQuestions(design).length > 0) return design;
+export interface ApprovalBy {
+  approver: DesignApprover;
+  lead: string;
+}
+
+export function leadApproval(design: Design, { approver, lead }: ApprovalBy, at: string, finished: boolean): Design {
+  if (approver === 'you' || finished || isUnfinishedIdea(design)) return design;
+  if (approver === 'auto' && openQuestions(design, finished).length > 0) return design;
   const decided = decidedByLead(design, lead, at);
-  if (approvalRefusal(decided) !== null || (lastApproval(decided) && changesToApprove(decided).length === 0)) return design;
-  const approved = approveDesign(decided, currentVersion(decided), at);
+  if (approvalRefusal(decided, finished) !== null || (lastApproval(decided) && changesToApprove(decided).length === 0)) return design;
+  const approved = approveDesign(decided, currentVersion(decided), at, finished);
   const approvals = approved.approvals.map((item, index) => (index === approved.approvals.length - 1 ? { ...item, by: lead } : item));
-  return started({ ...approved, approvals }, `Approved by ${lead}`, at);
+  return { ...approved, approvals };
 }

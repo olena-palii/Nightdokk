@@ -3,6 +3,7 @@ import { getBoardNotificationCounts } from '@/features/board-tabs/boardNotificat
 import { usePlanOf } from '@/features/manager-plan/usePlan';
 import { useShownManagers } from '@/features/manager-plan/useShownManagers';
 import { waitsForYou } from '@/domain/designs';
+import { useDesignFinished } from '@/features/design-parts/useDesignState';
 import { isWorkingRun } from '@/domain/format';
 import { agentsRoute, sessionsRoute, type PrototypeRoute } from '@/domain/route';
 import type { WorkspacePage, StatusTone } from '@/ui';
@@ -157,6 +158,7 @@ export function useNavGroups(route: PrototypeRoute): { groups: NavGroup[]; count
   const { runs } = useRunsStore();
   const { designs } = useDesignsStore();
   const { tickets } = useBoardsStore();
+  const finished = useDesignFinished();
   const { unreadBoardChatCounts } = useChatsStore();
   const attention = useAttention();
   const managers = useShownManagers();
@@ -167,7 +169,7 @@ export function useNavGroups(route: PrototypeRoute): { groups: NavGroup[]; count
     ready: attention.ready.length,
     waiting: attention.waiting,
     managers: managers.filter((item) => !item.archivedOn && ['needs_you', 'failed'].includes(planOf(item).state)).length,
-    designs: designs.filter((design) => waitsForYou(design) && isProjectVisible(design.projectId)).length,
+    designs: designs.filter((design) => waitsForYou(design, finished(design)) && isProjectVisible(design.projectId)).length,
     running: runs.filter((run) => isWorkingRun(run) && isProjectVisible(run.projectId) && run.status.state === 'running').length,
     boardNotifications: displayedBoards.reduce(
       (sum, board) =>

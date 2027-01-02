@@ -1,8 +1,11 @@
 import { useState, type ReactNode } from 'react';
+import { designOfStory } from '@/domain/designStories';
+import type { Design } from '@/domain/designs';
 import { managerOfBoard } from '@/domain/managerBoards';
 import { ticketProjectId } from '@/domain/tasks';
 import type { BoardTask } from '@/domain/types';
 import { useBoardCards } from '@/features/board-cards/useBoardCards';
+import { DesignBody } from '@/features/design-page/DesignBody';
 import { ManagerLink } from '@/features/design-parts/ManagerLink';
 import { TypeIcon } from '@/features/task-type/TypeIcon';
 import { ItemKey } from '@/features/item-keys/ItemKey';
@@ -10,6 +13,7 @@ import { ProjectLabel } from '@/features/projects/ProjectLabel';
 import { TaskLabels, TaskOwner, type RunFileTarget } from '@/features/task-card/TaskCard';
 import { DesignPlaces } from '@/features/task-details/DesignPlaces';
 import { TaskComments } from '@/features/task-comments/TaskComments';
+import type { OpenedPlace } from '@/features/design-versions/DesignVersions';
 import { StoryDesign } from '@/features/story-design/StoryDesign';
 import { TaskDescription } from '@/features/task-description/TaskDescription';
 import { TaskFiles } from '@/features/task-files/TaskFiles';
@@ -21,9 +25,10 @@ import { TaskTitle } from '@/features/task-title/TaskTitle';
 import { ParentLink } from '@/features/task-type/ParentName';
 import { TypePicker } from '@/features/ticket-type/TypePicker';
 import { useTicketType } from '@/features/ticket-type/useTicketType';
-import { TicketHistory } from '@/features/status-history/TicketHistory';
+import { TicketHistory, useHistoryCount } from '@/features/status-history/TicketHistory';
 import { TicketVersions } from '@/features/ticket-versions/TicketVersions';
 import { useBoardsStore } from '@/store/boards';
+import { useDesignsStore } from '@/store/designs';
 import { useManagersStore } from '@/store/managers';
 import { BackRow, EmptyState, PageHeadTrailing, Panel, Tabs } from '@/ui';
 
@@ -35,6 +40,24 @@ export interface TaskPageProps {
   backLabel: string;
   onBack: () => void;
   onOpenRun: (runId: string, target?: RunFileTarget) => void;
+  design?: { place?: OpenedPlace };
+}
+
+type PageTab = 'overview' | 'design' | 'history' | 'versions';
+
+interface OpenTicketProps {
+  ticket: BoardTask;
+  onOpenRun: TaskPageProps['onOpenRun'];
+  asked: TaskPageProps['design'];
+}
+
+function pageTabs(design: Design | null, history: number, versions: number) {
+  return [
+    { id: 'overview' as const, label: 'Overview' },
+    ...(design ? [{ id: 'design' as const, label: 'Design' }] : []),
+    { id: 'history' as const, label: 'History', count: history },
+    { id: 'versions' as const, label: 'Versions', count: versions },
+  ];
 }
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -83,9 +106,11 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function OpenTicketPage({ ticket, onOpenRun }: { ticket: BoardTask; onOpenRun: TaskPageProps['onOpenRun'] }) {
+function OpenTicketPage({ ticket, onOpenRun, asked }: OpenTicketProps) {
   const { getCardProps } = useBoardCards({ taskId: undefined, onOpenRun, onOpenDetails: () => undefined });
-  const [tab, setTab] = useState<'overview' | 'history' | 'versions'>('overview');
+  const [tab, setTab] = useState<PageTab>(asked ? 'design' : 'overview');
+  const design = designOfStory(ticket, useDesignsStore().designs);
+  const history = useHistoryCount(ticket);
   const typing = useTicketType(ticket);
   const typeField = <TypePicker {...typing} />;
   const card = getCardProps(ticket);
@@ -126,17 +151,9 @@ function OpenTicketPage({ ticket, onOpenRun }: { ticket: BoardTask; onOpenRun: T
         <TaskTitle ticket={ticket} level={1} />
         <TaskLabels {...card} />
       </div>
-      <Tabs
-        label="Parts of the ticket"
-        tabs={[
-          { id: 'overview', label: 'Overview' },
-          { id: 'history', label: 'History', count: ticket.history?.length ?? 0 },
-          { id: 'versions', label: 'Versions', count: ticket.versions?.length ?? 0 },
-        ]}
-        value={tab}
-        onChange={setTab}
-      />
+      <Tabs label="Parts of the ticket" tabs={pageTabs(design, history, ticket.versions?.length ?? 0)} value={tab} onChange={setTab} />
       {tab === 'overview' ? overview : null}
+      {tab === 'design' && design ? <DesignBody key={design.id} design={design} place={asked?.place} onStoryPage /> : null}
       {tab === 'history' ? (
         <Panel padding="md">
           <TicketHistory ticket={ticket} />
@@ -147,14 +164,14 @@ function OpenTicketPage({ ticket, onOpenRun }: { ticket: BoardTask; onOpenRun: T
   );
 }
 
-export function TaskPage({ taskId, backLabel, onBack, onOpenRun }: TaskPageProps) {
+export function TaskPage({ taskId, backLabel, onBack, onOpenRun, design }: TaskPageProps) {
   const { tickets } = useBoardsStore();
   const ticket = tickets.find(({ id }) => id === taskId);
   return (
     <>
       <BackRow destination={backLabel} onBack={onBack} trailing={<PageHeadTrailing />} />
       {ticket ? (
-        <OpenTicketPage key={ticket.id} ticket={ticket} onOpenRun={onOpenRun} />
+        <OpenTicketPage key={ticket.id} ticket={ticket} onOpenRun={onOpenRun} asked={design} />
       ) : (
         <EmptyState>Ticket {taskId} was not found.</EmptyState>
       )}
