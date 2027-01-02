@@ -23,7 +23,10 @@ export interface HelperAgent {
 
 export type DesignApprover = 'you' | 'auto' | 'lead';
 
+export type RollbackStarter = 'you' | 'auto' | 'lead';
+
 export interface LeadProfile {
+  rollbacks: RollbackStarter;
   approver: DesignApprover;
   name: string;
   model: RunModelId;
