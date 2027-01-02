@@ -2,7 +2,7 @@ import { chanceOfLuck, confidenceOf, type Confidence } from '@/domain/blindConfi
 import { effortLabel } from '@/domain/effort';
 import { modelName, type RunModelId } from '@/domain/types';
 import type { BlindOptionKey, BlindOptionResult, BlindTest, BlindVariantConfig } from '@/features/blind-test-data/blindTestTypes';
-import { managerSettings } from '@/features/orchestrator-profiles/profiles';
+import { workSettings } from '@/features/orchestrator-profiles/profiles';
 
 export interface RoundMark {
   roundNumber: number;
@@ -35,7 +35,9 @@ function baseName(variant: BlindVariantConfig, ran: readonly Versions[]): string
 }
 
 function detail(variant: BlindVariantConfig, ran: readonly Versions[]): string {
-  return variant.kind === 'orchestrator' ? ranName(managerSettings(variant.profile).model, ran) : variant.agent;
+  if (variant.kind !== 'orchestrator') return variant.agent;
+  const { model } = workSettings(variant.profile);
+  return model === 'default' ? 'Default' : ranName(model, ran);
 }
 
 export function versionNames(variants: readonly BlindVariantConfig[], options: readonly BlindOptionResult[] = []): Map<string, string> {

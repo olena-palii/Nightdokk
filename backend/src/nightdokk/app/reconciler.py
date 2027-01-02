@@ -4,7 +4,7 @@ from nightdokk.app.container_cleanup import ContainerCleanup
 from nightdokk.app.node_watch import require_node
 from nightdokk.app.sessions import SessionService
 from nightdokk.core.ports import ExecutionNodePort
-from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
+from nightdokk.core.state_machine import SessionState
 
 
 class StartupReconciler:
@@ -14,7 +14,7 @@ class StartupReconciler:
         self.cleanup = ContainerCleanup(sessions)
 
     def reconcile(self) -> None:
-        ended = self._ended_with_log()
+        archived = self._archived_with_log()
         active = {
             session.id: session
             for state in (SessionState.PROVISIONING, SessionState.RUNNING)
@@ -35,16 +35,16 @@ class StartupReconciler:
             self._sessions.fail_missing_container(missing)
         self.cleanup.stop_unneeded()
         require_node(self._execution)
-        if stopped := ended - self.cleanup.sessions_not_stopped():
-            self._sessions.logs.archive_left_over(stopped)
+        if stopped := archived - self.cleanup.sessions_not_stopped():
+            self._sessions.logs.compress_left_over(stopped)
 
-    def _ended_with_log(self) -> set[UUID]:
+    def _archived_with_log(self) -> set[UUID]:
         folders = self._sessions.logs.folders_with_log()
-        return {ended for name in folders if (ended := self._ended_session(name))}
+        return {found for name in folders if (found := self._archived_session(name))}
 
-    def _ended_session(self, folder: str) -> UUID | None:
+    def _archived_session(self, folder: str) -> UUID | None:
         try:
             session = self._sessions.get_session(UUID(folder))
         except (LookupError, ValueError):
             return None
-        return session.id if session.state in TERMINAL_STATES else None
+        return session.id if session.archived_at is not None else None

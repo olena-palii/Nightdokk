@@ -44,6 +44,7 @@ jobs:
       backend: ${{ steps.changes.outputs.backend }}
       models: ${{ steps.changes.outputs.models }}
       frontend: ${{ steps.changes.outputs.frontend }}
+      server: ${{ steps.changes.outputs.server }}
       lockfile: ${{ steps.changes.outputs.lockfile }}
     steps:
       # For the hash of the lock file, which names the caches.
@@ -65,6 +66,7 @@ jobs:
             echo "backend=true" >> "$GITHUB_OUTPUT"
             echo "models=true" >> "$GITHUB_OUTPUT"
             echo "frontend=true" >> "$GITHUB_OUTPUT"
+            echo "server=true" >> "$GITHUB_OUTPUT"
             echo "lockfile=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -73,17 +75,19 @@ jobs:
           echo "$files"
           all='^(\.github/workflows/ci\.yml|package\.json)$'
           has() { grep -qE "$1" <<<"$files" && echo true || echo false; }
-          if [ "$(has "$all")" = true ]; then backend=true; models=true; frontend=true; else
-            backend=$(has '^(backend/|scripts/.*\.py$)')
+          if [ "$(has "$all")" = true ]; then backend=true; models=true; frontend=true; server=true; else
+            backend=$(has '^(backend/|server/stories/|scripts/.*\.py$|scripts/auth-status\.mjs$)')
             models=$(has '^backend/(models/|pyproject\.toml$|uv\.lock$|\.python-version$)')
             frontend=$(has '^(frontend/|\.prettierrc$|scripts/ports\.mjs$)')
+            server=$(has '^(server/|backend/(src/nightdokk/(executor|core)/|tests/fixtures/executor_messages\.json$|pyproject\.toml$|uv\.lock$|\.python-version$)|scripts/parser-recordings/|\.prettierrc$|frontend/eslint-no-comments\.js$)')
           fi
           echo "backend=$backend" >> "$GITHUB_OUTPUT"
           echo "models=$models" >> "$GITHUB_OUTPUT"
           echo "frontend=$frontend" >> "$GITHUB_OUTPUT"
+          echo "server=$server" >> "$GITHUB_OUTPUT"
           lockfile=$(has '^frontend/package-lock\.json$')
           echo "lockfile=$lockfile" >> "$GITHUB_OUTPUT"
-          echo "backend=$backend models=$models frontend=$frontend lockfile=$lockfile"
+          echo "backend=$backend models=$models frontend=$frontend server=$server lockfile=$lockfile"
 
       # A pull request on main's lock file reads main's frontend caches. When main has none for
       # this lock file, such as after 7 days unused, this starts cache-frontend-dependencies.yml
@@ -193,6 +197,21 @@ jobs:
       - name: API types
         run: npm run check:api-types
 
+      - name: Messages to the executor
+        run: npm run check:executor-messages
+
+      # Describes the endpoints of the TypeScript server and compares them with Python's, on every
+      # pull request: a change on either side alone can make them differ.
+      - name: Install the server's dependencies
+        working-directory: server
+        run: npm ci
+
+      - name: API of the TypeScript server
+        run: npm run check:server-api
+
+      - name: Recorded results of the parsers
+        run: npm run check:recordings
+
       - name: Install the architecture model's dependencies
         run: npm ci --prefix docs/architecture
 
@@ -210,6 +229,10 @@ jobs:
       # No test sleeps, retries, or is skipped without a reason, unless it is on the list that only shrinks.
       - name: Test hygiene
         run: npm run check:test-hygiene
+
+      # What the Python server has and the TypeScript server has no partner for yet.
+      - name: List of what moves to TypeScript
+        run: npm run check:moved
 
       - name: Comments in root scripts
         run: npm run check:comments
@@ -262,6 +285,9 @@ jobs:
         working-directory: backend
         run: uv sync --locked
 
+      - name: Install gitleaks, which some tests run
+        run: node scripts/security/gitleaks.mjs install
+
       - name: Ruff, Pyright, import-linter, Pytest
         run: npm run check:backend
 
@@ -309,6 +335,46 @@ jobs:
 
       - name: Typecheck, ESLint, knip, dpdm, Vitest, build
         run: npm run check:frontend
+
+  # The TypeScript server, which nothing starts yet. It needs Node 24, which runs .ts files
+  # directly. The checks that read all code, such as the import rules, are in the repository job.
+  server:
+    name: Server Quality & Tests
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install locked dependencies
+        working-directory: server
+        run: npm ci
+
+      # The tests start the Python executor.
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: "**/uv.lock"
+          prune-cache: true
+
+      - name: Install the executor
+        working-directory: backend
+        run: uv sync --frozen --no-dev
+
+      - name: Format, typecheck, ESLint, knip, dpdm
+        run: npm run check:server
+
+      # Also when a check above failed, so one run reports both.
+      - name: Vitest
+        if: ${{ !cancelled() }}
+        run: npm run test:server
 
   # Built once for all parts of the layout tests.
   prototype:

@@ -62,7 +62,7 @@ test('ESLint rejects TypeScript that builds SQL in a template, runs a command or
 });
 
 test('every tracked package-lock.json is audited', () => {
-  assert.deepEqual(npmLockFolders().sort(), ['docs/architecture', 'frontend']);
+  assert.deepEqual(npmLockFolders().sort(), ['docs/architecture', 'frontend', 'server']);
 });
 
 test('npm audit names a vulnerable package with its severity', () => {

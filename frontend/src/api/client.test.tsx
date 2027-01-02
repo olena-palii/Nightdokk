@@ -2,25 +2,40 @@ import { act, render, screen, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { useEventStream } from '@/hooks/useEventStream';
+import { onConnection } from './answers';
 import { api } from './client';
 
 afterEach(() => vi.unstubAllGlobals());
 
 test('reports the HTTP status and validation messages', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail: [{ msg: 'Field required' }] }), { status: 422 })));
-  await expect(api.health()).rejects.toMatchObject({
+  await expect(api.health(new AbortController().signal)).rejects.toMatchObject({
     name: 'ApiError',
     status: 422,
     message: 'Field required',
   });
 });
 
+test('tells that Nightdokk answered also after an action and a refusal, but not without an answer', async () => {
+  const heard = vi.fn();
+  const stopListening = onConnection(heard);
+  const fetched = vi.fn().mockRejectedValueOnce(new TypeError('Load failed'));
+  vi.stubGlobal('fetch', fetched);
+  await expect(api.changeBackupSettings({ auto_backup: true })).rejects.toThrow('Nightdokk does not answer');
+  expect(heard).not.toHaveBeenCalled();
+  fetched.mockResolvedValueOnce(new Response('{}')).mockResolvedValueOnce(new Response('{}', { status: 409 }));
+  await api.changeBackupSettings({ auto_backup: true });
+  await expect(api.changeBackupSettings({ auto_backup: true })).rejects.toThrow();
+  expect(heard.mock.calls).toEqual([[false], [false]]);
+  stopListening();
+});
+
 const issue = { title: 'Slow test', details: '', priority: 'P1', tags: ['ci'], process_cause: null } as const;
 const decision = { kind: 'fix_now', reason: 'Quick', useful: true } as const;
 
 test.each([
-  ['POST', '/api/runs', { task: 'Fix it', tags: ['ci'] }, () => api.startRun('Fix it', ['ci'])],
-  ['POST', '/api/orchestrators/run/approve', { session_id: 'step' }, () => api.approve('run', 'step')],
+  ['POST', '/api/runs', { task: 'Fix it', tags: ['ci'], key: 'k1' }, () => api.startRun('Fix it', ['ci'], 'k1')],
+  ['POST', '/api/runs/run/approve', { session_id: 'step' }, () => api.approve('run', 'step')],
   ['POST', '/api/runs/run/issues', issue, () => api.addIssue('run', { ...issue, tags: [...issue.tags] })],
   ['PUT', '/api/issues/issue/decision', decision, () => api.decideIssue('issue', decision)],
 ])('sends %s %s with the fields that the server reads', async (method, path, body, send) => {
@@ -48,7 +63,7 @@ test('sends a reply with the number of its question and its files', async () => 
 const frame = (id: number, kind: string, payload: unknown) =>
   JSON.stringify({ id, session_id: 'session', kind, payload_json: JSON.stringify(payload), created_at: '2026-01-01T00:00:00Z' });
 
-function renderStream(frames: string[]) {
+function renderStream(frames: string[], lastEvent?: string) {
   const source = new EventTarget();
   const close = vi.fn();
   const connect = vi.fn(function () {
@@ -72,10 +87,14 @@ function renderStream(frames: string[]) {
       ),
     );
   }
+  vi.useFakeTimers();
   render(createElement(EventList));
   act(() => {
     for (const data of frames) source.dispatchEvent(new MessageEvent('message', { data }));
+    if (lastEvent) source.dispatchEvent(new Event(lastEvent));
+    vi.advanceTimersByTime(1_000);
   });
+  vi.useRealTimers();
   const texts = (name: string) =>
     within(screen.getByRole('list', { name }))
       .queryAllByRole('listitem')
@@ -83,12 +102,12 @@ function renderStream(frames: string[]) {
   return { connect, close, events: texts('Session events'), rejected: texts('Rejected events') };
 }
 
-test('accumulates events once and closes on a final state', () => {
+test('accumulates events once and closes when the server says that nothing follows', () => {
   const first = frame(1, 'tool_call', { name: 'read' });
   const long = frame(2, 'input_requested', { truncated: true });
   const last = frame(3, 'state_changed', { state: 'completed' });
 
-  const stream = renderStream([first, first, long, last]);
+  const stream = renderStream([first, first, long, last], 'over');
 
   expect(stream.connect).toHaveBeenCalledWith('/api/sessions/session/events/stream');
   expect(stream.events).toEqual(['tool_call', 'input_requested', 'state_changed']);
@@ -96,8 +115,8 @@ test('accumulates events once and closes on a final state', () => {
   expect(stream.close).toHaveBeenCalledOnce();
 });
 
-test('keeps the stream open when a session starts running', () => {
-  const stream = renderStream([frame(1, 'state_changed', { state: 'running' })]);
+test.each(['running', 'completed'])('keeps the stream open when a session becomes %s, because a run may continue it', (state) => {
+  const stream = renderStream([frame(1, 'state_changed', { state })]);
 
   expect(stream.events).toEqual(['state_changed']);
   expect(stream.close).not.toHaveBeenCalled();
@@ -140,4 +159,24 @@ test.each([
   expect(stream.rejected).toEqual([problem]);
   expect(log).toHaveBeenCalledWith(`Live event rejected: ${problem}`, data);
   log.mockRestore();
+});
+
+test('reads the runs of all sessions, also when they fill more than one page', async () => {
+  const ids = Array.from({ length: 1_000 }, (_, index) => `run-${String(index)}`);
+  const fetched = vi.fn<(url: string) => Promise<Response>>((url) => {
+    const before = new URL(url, 'http://localhost').searchParams.get('before');
+    const from = before === null ? 0 : ids.indexOf(before) + 1;
+    return Promise.resolve(new Response(JSON.stringify(ids.slice(from, from + 500).map((id) => ({ id })))));
+  });
+  vi.stubGlobal('fetch', fetched);
+  const runs = await api.sessionRuns(new AbortController().signal);
+  expect(runs.map(({ id }) => id)).toEqual(ids);
+  expect(fetched).toHaveBeenCalledTimes(3);
+});
+
+test('asks only for the sessions with an open question, in one request', async () => {
+  const fetched = vi.fn<(url: string) => Promise<Response>>(() => Promise.resolve(new Response('[]')));
+  vi.stubGlobal('fetch', fetched);
+  await api.askingSessionRuns(new AbortController().signal);
+  expect(fetched.mock.calls.map(([url]) => url)).toEqual(['/api/runs?kind=session&asking=true&limit=500']);
 });

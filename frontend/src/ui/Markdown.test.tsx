@@ -63,4 +63,10 @@ describe('Markdown', () => {
       expect(document.querySelector('pre')).toHaveTextContent('const a = 1;');
     });
   });
+
+  it('strikes text through only between two tildes', () => {
+    const { container } = render(<Markdown>{'It takes 5~10 minutes and 20~30 files. ~~Dropped~~'}</Markdown>);
+    expect(container).toHaveTextContent('It takes 5~10 minutes and 20~30 files. Dropped');
+    expect([...container.querySelectorAll('del')].map((struck) => struck.textContent)).toEqual(['Dropped']);
+  });
 });

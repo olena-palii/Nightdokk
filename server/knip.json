@@ -1,0 +1,13 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  // `npm run knip` runs twice. The first run finds what neither the server nor a test uses.
+  // The second, with --production, reads only what ends with "!" and finds what only tests use.
+  // Some tests start executorOwner.ts, databaseOwner.ts, prototypeOwner.ts, serverOwner.ts and updateOwner.ts as processes.
+  "entry": [
+    "src/test/{databaseOwner,executorOwner,prototypeOwner,serverOwner,updateOwner}.ts",
+    "src/test/demo/main.ts",
+    "src/start/{apiSchema,main}.ts!"
+  ],
+  "project": ["src/**/*.ts!", "!src/test/**!", "!src/**/*.test.ts!"],
+  "ignoreExportsUsedInFile": true
+}

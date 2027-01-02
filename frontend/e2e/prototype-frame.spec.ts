@@ -2,9 +2,8 @@ import { expect, test } from '@playwright/test';
 import { laptop, monitor, phone, screens, tabletLandscape, tabletPortrait } from './screens';
 
 const PAGES = [
-  '#/inbox',
-  '#/agents/requests',
-  '#/agents/orchestrators',
+  '#/runs/requests',
+  '#/runs/orchestrators',
   '#/sessions/active',
   '#/run/run-104/effort',
   '#/projects',
@@ -17,7 +16,7 @@ const PAGES = [
   '#/statistics/profiles',
   '#/experiments',
   '#/blind-tests',
-  '#/knowledge',
+  '#/notes',
   '#/settings',
 ] as const;
 
@@ -66,12 +65,12 @@ for (const { width, height } of screens) {
 }
 
 for (const { width, height } of [tabletLandscape, laptop, monitor]) {
-  test(`the Agents head and tab strip keep one box across the Agents tabs at ${String(width)}px`, async ({ page }) => {
+  test(`the Runs head and tab strip keep one box across the Runs tabs at ${String(width)}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await page.goto('/prototype.html#/agents/requests');
+    await page.goto('/prototype.html#/runs/requests');
     const boxes = async () => {
       const head = await page.locator('.page-head-slot:visible').boundingBox();
-      const tabs = await page.getByRole('tablist', { name: 'Agents view sections' }).boundingBox();
+      const tabs = await page.getByRole('tablist', { name: 'Runs view sections' }).boundingBox();
       const rows = await page.locator('.page-head').evaluate((el) => {
         const boxes = [...el.querySelectorAll('button, input')].map((c) => c.getBoundingClientRect());
         return Math.max(...boxes.map((b) => b.top)) < Math.min(...boxes.map((b) => b.bottom)) ? 1 : 2;
@@ -109,9 +108,9 @@ for (const { width, height } of screens) {
 }
 
 for (const { route, opener, title } of [
-  { route: 'agents/orchestrators', opener: 'Create new', title: 'Create new' },
+  { route: 'runs/orchestrators', opener: 'Create new', title: 'Create new' },
   { route: 'experiments', opener: 'Create experiment', title: 'Create Experiment' },
-  { route: 'knowledge', opener: 'New note', title: 'New note' },
+  { route: 'notes', opener: 'New note', title: 'New note' },
   { route: 'issues/issues', opener: 'Edit OA-10', title: 'Edit OA-10' },
 ]) {
   test(`the ${title} dialog shows its whole title and close button on a phone`, async ({ page }) => {
@@ -132,7 +131,7 @@ for (const { route, opener, title } of [
 
 test('a phone page keeps at least 55% of the height for its content', async ({ page }) => {
   await page.setViewportSize(phone);
-  for (const hash of ['#/inbox', '#/projects', '#/statistics/overview', '#/agents/orchestrators', '#/boards', '#/settings']) {
+  for (const hash of ['#/projects', '#/statistics/overview', '#/runs/orchestrators', '#/boards', '#/settings']) {
     await page.goto(`/prototype.html${hash}`);
     const box = await page.locator('.workspace-scroll:visible').boundingBox();
     expect((box?.height ?? 0) / phone.height, hash).toBeGreaterThanOrEqual(0.55);
@@ -158,17 +157,17 @@ test('the limits and the node status keep their place from page to page, with or
 
 test('in reading mode the floating launcher leaves the book frame alone on a laptop', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/knowledge');
+  await page.goto('/prototype.html#/notes');
   await page.getByRole('button', { name: 'Expand' }).last().click();
   await expect(page.locator('.shift-mast')).toBeHidden();
-  const launcher = await page.getByRole('button', { name: 'Open Statement import · Manager' }).boundingBox();
+  const launcher = await page.getByRole('button', { name: 'Open Documentation · Manager' }).boundingBox();
   const book = await page.locator('.book').boundingBox();
   expect(launcher && book && book.y + book.height <= launcher.y).toBe(true);
 });
 
 test('Boards All tasks keeps the column headings in view while the page scrolls', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/boards');
+  await page.goto('/prototype.html#/boards/brd-1');
   await page.getByRole('button', { name: 'Status', exact: true }).click();
   const heading = page.getByRole('region', { name: 'All tasks Waiting' }).locator('header');
   const scroller = page.locator('.workspace-scroll:visible');
@@ -232,7 +231,7 @@ test('tags on Issues and Prevention never break inside a word', async ({ page })
 for (const { width, height } of [laptop, tabletPortrait]) {
   test(`the run list does not widen past its table at ${String(width)}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await page.goto('/prototype.html#/agents/orchestrators');
+    await page.goto('/prototype.html#/runs/orchestrators');
     const panel = page.getByRole('tabpanel', { name: 'Run list' });
     await expect(panel.getByRole('table')).toBeVisible();
     const widths = await panel.evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
@@ -241,7 +240,7 @@ for (const { width, height } of [laptop, tabletPortrait]) {
 }
 
 test('focus mode keeps the run controls and the selected tab available across reload', async ({ page }) => {
-  await page.goto('/prototype.html#/agents/requests');
+  await page.goto('/prototype.html#/runs/requests');
   await page.getByRole('button', { name: 'Enter focus mode' }).click();
   await expect(page.getByRole('navigation', { name: 'Pages' })).toBeHidden();
   await page.getByRole('tab', { name: /Ready for review/ }).click();

@@ -1,0 +1,82 @@
+{
+  "done": [
+    {
+      "model": null,
+      "counts": {
+        "input_tokens": 2,
+        "output_tokens": 1,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0
+      },
+      "total_of": "done",
+      "kind": "token_usage"
+    },
+    {
+      "kind": "completed"
+    }
+  ],
+  "forgotten": [
+    {
+      "message": "No such conversation",
+      "kind": "conversation_lost"
+    }
+  ],
+  "id": [
+    {
+      "session_id": "provider-id",
+      "kind": "session_id"
+    }
+  ],
+  "progress": [
+    {
+      "name": "read",
+      "running": false,
+      "kind": "tool_call"
+    },
+    {
+      "model": null,
+      "counts": {
+        "input_tokens": 5,
+        "output_tokens": 3,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0
+      },
+      "total_of": "progress",
+      "kind": "token_usage"
+    }
+  ],
+  "quota": [
+    {
+      "resets_at": "2026-12-11T00:05:00.000Z",
+      "window": "5h",
+      "overloaded": false,
+      "kind": "rate_limit"
+    }
+  ],
+  "signed out": [
+    {
+      "stop": "sign_in",
+      "message": "Failed to authenticate",
+      "kind": "stop"
+    }
+  ],
+  "tool": [
+    {
+      "name": "bash",
+      "running": true,
+      "kind": "tool_call"
+    }
+  ],
+  "tool done": [
+    {
+      "count": 1,
+      "kind": "tool_result"
+    }
+  ],
+  "wait": [
+    {
+      "prompt": "Which file?",
+      "kind": "waiting_input"
+    }
+  ]
+}

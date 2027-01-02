@@ -9,6 +9,7 @@ import { cohortColours, cohortNames } from '@/features/cohort-filter/cohortName'
 import { CohortSelector } from '@/features/cohort-filter/CohortSelector';
 import type { CohortFilter } from '@/features/cohort-filter/cohortTypes';
 import { filterCohort } from '@/features/cohort-filter/filterCohort';
+import { fittingPart } from '@/domain/modelWork';
 import { ExtendedStatistics, type StatisticRow } from './ExtendedStatistics';
 
 interface CohortComparisonProps {
@@ -51,8 +52,14 @@ export function CohortComparison({ runs, skillInvocations, filterA, filterB, onC
   const tags = [...new Set(runs.flatMap((r) => r.tags))].sort();
   const cohortA = filterCohort(runs, filterA, skillInvocations);
   const cohortB = filterCohort(runs, filterB, skillInvocations);
-  const summaryA = runAverages(cohortA);
-  const summaryB = runAverages(cohortB);
+  const summaryA = runAverages(
+    cohortA,
+    cohortA.map((run) => fittingPart(run, filterA)),
+  );
+  const summaryB = runAverages(
+    cohortB,
+    cohortB.map((run) => fittingPart(run, filterB)),
+  );
   const [nameA, nameB] = cohortNames(filterA, filterB);
   const [colourA, colourB] = cohortColours(filterA, filterB);
   const [cardA] = scoreCards(cohortA, () => nameA, [nameA]);
@@ -62,7 +69,7 @@ export function CohortComparison({ runs, skillInvocations, filterA, filterB, onC
     <Panel padding="md" className="space-y-4">
       <div>
         <h2 className="text-style-heading">Which of two groups of runs does better?</h2>
-        <p className="text-style-caption">Compare providers, models, orchestrators vs jobs, or custom filtered sets of runs.</p>
+        <p className="text-style-caption">Compare providers, models, runs vs jobs, or custom filtered sets of runs.</p>
       </div>
 
       <div className="grid gap-3 lg:grid-cols-2">

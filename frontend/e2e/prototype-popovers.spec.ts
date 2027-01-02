@@ -2,10 +2,11 @@ import { expect, test, type Page } from '@playwright/test';
 import { laptop, phone, tabletLandscape, tabletPortrait } from './screens';
 
 const DETAILS = [
-  '#/agents/orchestrators/run-104/chat',
-  '#/agents/orchestrators/run-110/overview',
+  '#/runs/orchestrators/run-104/chat',
+  '#/runs/orchestrators/run-110/overview',
   '#/run/run-104/effort',
   '#/stages/review',
+  '#/stages/rev-diff',
   '#/library/design-review',
   '#/blind-tests/new',
   '#/blind-tests/bt-1',
@@ -20,7 +21,7 @@ const AT_LEAST: Record<string, number> = {
 };
 
 async function mapPages(page: Page): Promise<string[]> {
-  await page.goto('/prototype.html#/inbox');
+  await page.goto('/prototype.html#/projects');
   await page.getByRole('button', { name: 'Workspace map' }).click();
   const labels = await page.getByRole('navigation', { name: 'Main' }).locator('section button').allTextContents();
   await page.keyboard.press('Escape');
@@ -94,6 +95,8 @@ for (const { width, height } of [laptop, tabletLandscape, tabletPortrait, phone]
         await document.fonts.ready;
         await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
       });
+      const docked = page.getByRole('button', { name: /^Close .* lead$/ });
+      if (await docked.isVisible()) await docked.click();
       const names = await openersOf(page);
       found.push(`${hash}: ${names.join(' | ')}`);
       expect(names.length, `${hash} openers`).toBeGreaterThanOrEqual(AT_LEAST[hash] ?? 1);
@@ -120,10 +123,10 @@ for (const { width, height } of [laptop, tabletLandscape, tabletPortrait, phone]
   });
 }
 
-const MODEL = 'Implement model';
+const MODEL = 'Run agent model';
 
 for (const { hash, name } of [
-  { hash: '#/stages/implement', name: MODEL },
+  { hash: '#/stages/work', name: MODEL },
   { hash: '#/blind-tests/new', name: 'Add version' },
 ]) {
   test(`the keyboard opens, enters and leaves the ${name} popup on ${hash}`, async ({ page }) => {

@@ -12,7 +12,15 @@ export interface PageState {
 const press = (name: string | RegExp) => (page: Page) => page.getByRole('button', { name }).first().click();
 const tab = (name: string | RegExp) => (page: Page) => page.getByRole('tab', { name }).first().click();
 
-const RUN_TABS = ['chat', 'report', 'overview', 'plan', 'decisions', 'stream', 'changes', 'effort', 'issues'];
+const answerAll = async (page: Page) => {
+  await tab(/^Questions/)(page);
+  await press(/No, only the project it works on/)(page);
+  await press(/It asks you/)(page);
+  await press('Send 2 answers')(page);
+  await tab(/^History/)(page);
+};
+
+const RUN_TABS = ['chat', 'report', 'overview', 'plan', 'stream', 'changes', 'effort', 'issues'];
 
 const PICTURE =
   '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#345"/><circle cx="200" cy="150" r="90" fill="#8ac"/></svg>';
@@ -25,6 +33,9 @@ const attachFiles = async (page: Page) => {
     input.dispatchEvent(new Event('change', { bubbles: true }));
   }, PICTURE);
 };
+const openModels = (agent: string) => async (page: Page) => {
+  await page.getByRole('combobox', { name: `${agent} model`, exact: true }).click();
+};
 const editDescription = async (page: Page) => {
   await page.getByRole('button', { name: 'Edit description' }).press('Enter');
 };
@@ -36,10 +47,17 @@ const boardAction = (name: string | RegExp) => async (page: Page) => {
 };
 
 export const pageStates: PageState[] = [
-  { name: 'Knowledge', route: 'knowledge' },
-  { name: 'Knowledge in reading mode', route: 'knowledge', open: press('Expand') },
-  { name: 'Knowledge, new note', route: 'knowledge', open: press('New note'), modal: true },
-  { name: 'Knowledge, new tag', route: 'knowledge/note-3', open: press('Add tag'), closesOnEscape: '[aria-label="New tag"]' },
+  { name: 'Notes', route: 'notes' },
+  { name: 'Notes in reading mode', route: 'notes', open: press('Expand') },
+  { name: 'Notes, new note', route: 'notes', open: press('New note'), modal: true },
+  { name: 'Notes, new tag', route: 'notes/note-3', open: press('Add tag'), closesOnEscape: '[aria-label="New tag"]' },
+  { name: 'Home', route: 'home' },
+  { name: 'Home, the tasks of a manager', route: 'home', open: press('Run reliability, 12 tasks') },
+  { name: 'Home, a report to approve', route: 'home/report/run-075' },
+  { name: 'Home, the questions of a manager', route: 'home/questions/run-reliability' },
+  { name: 'Home, a design with questions', route: 'home/design/design-34' },
+  { name: 'Home, a design to read', route: 'home/design/design-28' },
+  { name: 'Home, the work of the project lead', route: 'home', open: press('Nightdokk lead, 2 queued, 1 failed') },
   { name: 'Designs', route: 'designs' },
   { name: 'Designs, new idea', route: 'designs', open: press('New idea'), modal: true },
   {
@@ -58,15 +76,33 @@ export const pageStates: PageState[] = [
   { name: 'Design, the lines of a task', route: 'designs/design-28/1/12%2C44' },
   { name: 'Design, unknown', route: 'designs/design-999' },
   { name: 'Design with many details', route: 'designs/design-28' },
-  { name: 'Design, every proof open', route: 'designs/design-28', open: press(/^Done:\s*A file with 10,000 rows/) },
+  { name: 'Run, pictures of a proof', route: 'run/run-103/report', open: press('Computer and phone'), modal: true },
   { name: 'Design, changes since the approval', route: 'designs/design-28', open: press('Show changes') },
   { name: 'Idea', route: 'designs/design-43' },
   { name: 'Idea, discussion with a manager', route: 'designs/design-43', open: press('Start discussion') },
-  { name: 'Design, not approved yet', route: 'designs/design-34' },
-  { name: 'Design, choosing its place', route: 'designs/design-34', open: press('Change place') },
-  { name: 'Design, choosing its manager', route: 'designs/design-34', open: press('Change manager') },
-  { name: 'Design, led by two managers', route: 'designs/design-23' },
-  { name: 'Design, proofs to accept', route: 'designs/design-31' },
+  { name: 'Design, with questions', route: 'designs/design-34' },
+  { name: 'Design, questions', route: 'designs/design-34', open: tab(/^Questions/) },
+  { name: 'Design, answered questions in the history', route: 'designs/design-34', open: answerAll },
+  { name: 'Design without a story', route: 'designs/design-38' },
+  { name: 'Design, mentioned in tickets and designs', route: 'designs/design-12' },
+  { name: 'Task, mentions of a design', route: 'task/tsk-13' },
+  { name: 'Boards, small tasks', route: 'boards' },
+  { name: 'Story with a design', route: 'boards/brd-1', open: press('Full-Page Review & Screenshot Diff') },
+  { name: 'Story in full view, with a design', route: 'task/st-4' },
+  { name: 'Story without a design', route: 'boards/brd-1', open: press('Modular Feature Architecture') },
+  { name: 'Design, accepted proofs', route: 'designs/design-31', open: tab('Overview') },
+  { name: 'Design, proofs that wait', route: 'designs/design-28', open: tab('Overview') },
+  { name: 'Design, unchanged parts of two versions', route: 'designs/design-31', open: press('6 parts without changes') },
+  {
+    name: 'Design, one part at a time',
+    route: 'designs/design-31',
+    open: async (page) => {
+      await tab('Overview')(page);
+      await press('One part at a time')(page);
+    },
+  },
+  { name: 'Design, large picture', route: 'designs/design-34', open: press('Make the picture Folders large'), modal: true },
+  { name: 'Design, not implemented yet', route: 'designs/design-28', open: press('Mark as implemented') },
   { name: 'Design, cancelling', route: 'designs/design-31', open: press('Cancel design'), modal: true },
   { name: 'Design, implemented', route: 'designs/design-12' },
   { name: 'Design, plan', route: 'designs/design-28', open: tab('Plan') },
@@ -89,46 +125,71 @@ export const pageStates: PageState[] = [
       await page.getByRole('button', { name: '← Back to Designs' }).waitFor();
     },
   },
-  { name: 'Inbox', route: 'inbox' },
-  { name: 'Inbox, note became an idea', route: 'inbox', open: press(/into a design idea$/) },
-  { name: 'Workspace map', route: 'inbox', open: press('Workspace map'), closesOnEscape: '.port-map' },
-  { name: 'Provider limits', route: 'inbox', open: press('Show provider limits'), closesOnEscape: '[data-popover]' },
-  { name: 'Agents, requests', route: 'agents/requests' },
-  { name: 'Agents, ready for review', route: 'agents/ready' },
-  { name: 'Agents, running', route: 'agents/orchestrators' },
-  { name: 'Agents, done', route: 'agents/done' },
-  { name: 'Agents, create new', route: 'agents/orchestrators', open: press('Create new'), modal: true },
-  { name: 'Agents, manager', route: 'agents/orchestrators', open: press(/^Open .* Manager$/) },
-  { name: 'Agents, permission request', route: 'agents/requests/run-110/chat' },
-  { name: 'Agents, link a board task', route: 'agents/orchestrators/run-118/overview', open: press('No task'), modal: true },
-  ...RUN_TABS.map((name) => ({ name: `Run beside the list, ${name}`, route: `agents/orchestrators/run-104/${name}` })),
+  { name: 'Workspace map', route: 'projects', open: press('Workspace map'), closesOnEscape: '.port-map' },
+  { name: 'Accounts', route: 'settings/accounts' },
+  { name: 'Accounts, signing in with a code', route: 'settings/accounts', open: press('Sign in') },
+  {
+    name: 'Accounts, a wrong code',
+    route: 'settings/accounts',
+    open: async (page) => {
+      await press('Sign in')(page);
+      await page.getByRole('textbox', { name: 'Code or address' }).fill('old');
+      await press('Continue')(page);
+    },
+  },
+  {
+    name: 'Accounts, signing in to Codex',
+    route: 'settings/accounts',
+    open: async (page) => {
+      await page.goto('/prototype.html?accounts=signed-out#/settings/accounts');
+      await page.getByRole('listitem', { name: 'Codex' }).getByRole('button', { name: 'Sign in' }).click();
+    },
+  },
+  { name: 'Accounts, asked before signing out', route: 'settings/accounts', open: press('Sign out'), modal: true },
+  {
+    name: 'Accounts, one company on',
+    route: 'settings/accounts',
+    open: async (page) => {
+      for (const name of ['Use Codex', 'Use Antigravity']) await page.getByRole('switch', { name }).click();
+    },
+  },
+  { name: 'Provider limits', route: 'projects', open: press('Show provider limits'), closesOnEscape: '[data-popover]' },
+  { name: 'Runs, requests', route: 'runs/requests' },
+  { name: 'Runs, ready for review', route: 'runs/ready' },
+  { name: 'Runs, running', route: 'runs/orchestrators' },
+  { name: 'Runs, done', route: 'runs/done' },
+  { name: 'Runs, create new', route: 'runs/orchestrators', open: press('Create new'), modal: true },
+  { name: 'Runs, manager', route: 'runs/orchestrators', open: press(/^Open .* Manager$/) },
+  {
+    name: 'Runs, manager on the full screen',
+    route: 'runs/orchestrators',
+    open: async (page) => {
+      await page.getByRole('button', { name: /^Open .* Manager$/ }).click();
+      await page.getByRole('button', { name: /^Full screen for / }).click();
+    },
+  },
+  {
+    name: 'Runs, list of managers and project leads',
+    route: 'runs/orchestrators',
+    open: async (page) => {
+      await page.getByRole('button', { name: /^Open .* Manager$/ }).click();
+      await page.getByRole('combobox', { name: 'Manager to talk to' }).click();
+    },
+  },
+  { name: 'Runs, permission request', route: 'runs/requests/run-110/chat' },
+  { name: 'Runs, link a board task', route: 'runs/orchestrators/run-118/overview', open: press('No task'), modal: true },
+  ...RUN_TABS.map((name) => ({ name: `Run beside the list, ${name}`, route: `runs/orchestrators/run-104/${name}` })),
   ...RUN_TABS.map((name) => ({ name: `Run in full view, ${name}`, route: `run/run-103/${name}` })),
-  { name: 'Finished run, report', route: 'agents/done/run-111/report' },
-  { name: 'Finished run, issues', route: 'agents/done/run-111/issues' },
-  { name: 'Finished run, effort', route: 'agents/orchestrators/run-061/effort' },
-  { name: 'Run plan, compared versions', route: 'agents/orchestrators/run-104/plan', open: press('Compare versions') },
-  { name: 'Run plan, first version', route: 'agents/orchestrators/run-104/plan', open: press(/^Version 1/) },
-  { name: 'Working run, chat', route: 'agents/orchestrators/run-107/chat' },
-  { name: 'Working run, effort', route: 'agents/orchestrators/run-107/effort' },
-  { name: 'Second finished run, report', route: 'agents/done/run-112/report' },
-  { name: 'Second run, decisions', route: 'agents/orchestrators/run-108/decisions' },
-  { name: 'Run stopped at its budget, decisions', route: 'agents/orchestrators/run-118/decisions' },
-  {
-    name: 'Run decisions with actions',
-    route: 'agents/orchestrators/run-104/decisions',
-    open: (page) => page.getByRole('switch', { name: 'Show actions' }).click(),
-  },
-  {
-    name: 'Second run, decisions with actions',
-    route: 'agents/orchestrators/run-108/decisions',
-    open: (page) => page.getByRole('switch', { name: 'Show actions' }).click(),
-  },
-  {
-    name: 'Run to review, decisions with actions',
-    route: 'agents/orchestrators/run-103/decisions',
-    open: (page) => page.getByRole('switch', { name: 'Show actions' }).click(),
-  },
-  { name: 'Run, request changes', route: 'agents/ready/run-103/overview', open: press('Request changes') },
+  { name: 'Finished run, report', route: 'runs/done/run-111/report' },
+  { name: 'Finished run, issues', route: 'runs/done/run-111/issues' },
+  { name: 'Finished run, approved by the manager', route: 'runs/done/run-096/report' },
+  { name: 'Finished run, effort', route: 'runs/orchestrators/run-061/effort' },
+  { name: 'Run plan, compared versions', route: 'runs/orchestrators/run-104/plan', open: press('Compare versions') },
+  { name: 'Run plan, first version', route: 'runs/orchestrators/run-104/plan', open: press(/^Version 1/) },
+  { name: 'Working run, chat', route: 'runs/orchestrators/run-107/chat' },
+  { name: 'Working run, effort', route: 'runs/orchestrators/run-107/effort' },
+  { name: 'Second finished run, report', route: 'runs/done/run-112/report' },
+  { name: 'Run, request changes', route: 'runs/ready/run-103/overview', open: press('Request changes') },
   { name: 'Sessions, active', route: 'sessions/active' },
   { name: 'Sessions, archived', route: 'sessions/archived' },
   {
@@ -138,17 +199,42 @@ export const pageStates: PageState[] = [
   },
   { name: 'Sessions, open session', route: 'sessions/active/session-57/chat' },
   { name: 'Sessions, finished session', route: 'sessions/active/session-58/chat' },
-  { name: 'Sessions, agents of runs', route: 'sessions/active/session-111/chat' },
+  { name: 'Sessions, agents of runs', route: 'sessions/active/session-104/chat' },
   { name: 'Sessions, agents of runs, archived', route: 'sessions/archived/session-176/chat' },
-  { name: 'Session of a run’s agent in full view', route: 'run/session-111' },
+  { name: 'Session of a run’s agent in full view', route: 'run/session-104' },
   { name: 'Sessions, archive a session', route: 'sessions/active/session-58/chat', open: press('Archive'), modal: true },
   { name: 'Sessions, open archived session', route: 'sessions/archived/desk-2c18/chat' },
   { name: 'Sessions, create new', route: 'sessions/active', open: press('Create new'), modal: true },
   { name: 'Stages', route: 'stages' },
   { name: 'Stages, opened from a profile link', route: 'stages/profile/Low%20cost' },
-  { name: 'Stage, coordinator', route: 'stages/orchestrator' },
-  { name: 'Stage, implement', route: 'stages/implement' },
+  { name: 'Stage, work', route: 'stages/work' },
   { name: 'Stage, review', route: 'stages/review' },
+  { name: 'Review agent', route: 'stages/rev-design' },
+  { name: 'Stage, work, the list of models', route: 'stages/work', open: openModels('Run agent') },
+  { name: 'Review agent, the list of models', route: 'stages/rev-diff', open: openModels('Diff & risk summary') },
+  { name: 'Models', route: 'settings/models' },
+  { name: 'Models, adding a model', route: 'settings/models', closesOnResize: true, open: press('Add a model to row 3') },
+  { name: 'Models, adding a project', route: 'settings/models', closesOnResize: true, open: press('Add a project to Lead') },
+  {
+    name: 'Home, runs wait for a limit',
+    route: 'home',
+    open: async (page: Page) => {
+      await page.goto('/prototype.html?claude=no-limit#/settings/models');
+      await press('Remove GPT Astra from Runs, all projects')(page);
+      await press('Remove Sonnet from Runs, OrbitAudio')(page);
+      await press('Remove row 1')(page);
+      await press('Remove row 1')(page);
+      await page.evaluate(() => {
+        window.location.hash = '#/home';
+      });
+      await page.getByRole('link', { name: 'Add a fallback' }).waitFor();
+    },
+  },
+  { name: 'Run with a working fallback', route: 'run/run-126/overview' },
+  { name: 'Run with a working fallback, effort', route: 'run/run-126/effort' },
+  { name: 'Run waiting for the first model', route: 'run/run-127/overview' },
+  { name: 'Run waiting for a short limit', route: 'run/run-128/chat' },
+  { name: 'Finished run with a fallback review', route: 'run/run-080/report' },
   { name: 'Agents & Skills', route: 'library' },
   { name: 'Skill', route: 'library/design-review' },
   { name: 'Skill, editing instructions', route: 'library/code-review', open: press('Edit instructions') },
@@ -157,16 +243,16 @@ export const pageStates: PageState[] = [
   { name: 'Skill without an expectation', route: 'library/repo-search' },
   ...['Story', 'Priority', 'Blocks', 'Status', 'List', 'Timeline'].map((name) => ({
     name: `Boards, ${name}`,
-    route: 'boards',
+    route: 'boards/brd-1',
     open: boardView(name),
   })),
   { name: 'Boards, Timeline of a long chain', route: 'boards/brd-3', open: boardView('Timeline') },
   {
     name: 'Boards, Timeline with done tasks',
-    route: 'boards',
+    route: 'boards/brd-1',
     open: async (page: Page) => {
       await boardView('Timeline')(page);
-      await press('Show 13 done')(page);
+      await press('Show 15 done')(page);
     },
   },
   {
@@ -177,19 +263,21 @@ export const pageStates: PageState[] = [
       await page.getByRole('button', { name: 'Paths of ND-63' }).click();
     },
   },
-  { name: 'Boards, story details', route: 'boards', open: press(/^Modular Feature Architecture/) },
+  { name: 'Boards, story details', route: 'boards/brd-1', open: press(/^Modular Feature Architecture/) },
   { name: 'Boards, tasks without a story', route: 'boards/brd-3' },
-  { name: 'Boards, board actions', route: 'boards', open: press('Board actions'), closesOnEscape: '[data-popover]' },
-  { name: 'Boards, new board', route: 'boards', open: boardAction('New board'), closesOnEscape: '[aria-label="New board name"]' },
-  { name: 'Boards, archived', route: 'boards', open: boardAction(/^Archived boards/) },
+  { name: 'Boards, board actions', route: 'boards/brd-1', open: press('Board actions'), closesOnEscape: '[data-popover]' },
+  { name: 'Boards, archiving a board with its manager', route: 'boards/brd-2', open: boardAction('Archive board'), modal: true },
+  { name: 'Boards, new manager of a board', route: 'boards/brd-3', open: boardAction('Add a manager'), modal: true },
+  { name: 'Boards, new board', route: 'boards/brd-1', open: boardAction('New board'), closesOnEscape: '[aria-label="New board name"]' },
+  { name: 'Boards, archived', route: 'boards/brd-1', open: boardAction(/^Archived boards/) },
   {
     name: 'Boards, task details',
-    route: 'boards',
+    route: 'boards/brd-1',
     open: openTask,
   },
   {
     name: 'Boards, task comments',
-    route: 'boards',
+    route: 'boards/brd-1',
     open: async (page: Page) => {
       await openTask(page);
       await page.getByRole('tab', { name: /^Comments/ }).click();
@@ -198,15 +286,28 @@ export const pageStates: PageState[] = [
   },
   {
     name: 'Boards, task relations',
-    route: 'boards',
+    route: 'boards/brd-1',
     open: async (page: Page) => {
       await openTask(page);
       await page.getByRole('tab', { name: 'Relations' }).click();
     },
   },
   {
+    name: 'Boards, splitting a ticket that has an agent',
+    route: 'boards/brd-1',
+    open: async (page: Page) => {
+      await page.getByRole('button', { name: 'Extract AI Limits header widget' }).first().click();
+      await page.getByRole('tab', { name: 'Relations' }).click();
+      await page.getByRole('combobox', { name: 'Kind of relation' }).click();
+      await page.getByRole('option', { name: 'Parts' }).click();
+      await page.getByRole('textbox', { name: 'Title of a new ticket, or a key' }).fill('Move the styles of the widget');
+      await page.getByRole('button', { name: 'Add', exact: true }).click();
+      await page.getByRole('button', { name: 'Give the agent to the new ticket' }).waitFor();
+    },
+  },
+  {
     name: 'Boards, attached files',
-    route: 'boards',
+    route: 'boards/brd-1',
     open: async (page: Page) => {
       await openTask(page);
       await attachFiles(page);
@@ -214,7 +315,7 @@ export const pageStates: PageState[] = [
   },
   {
     name: 'Boards, versions of a description',
-    route: 'boards',
+    route: 'boards/brd-1',
     open: async (page: Page) => {
       await openTask(page);
       await page.getByRole('tab', { name: /^Versions/ }).click();
@@ -222,7 +323,7 @@ export const pageStates: PageState[] = [
   },
   {
     name: 'Boards, history of a task',
-    route: 'boards',
+    route: 'boards/brd-1',
     open: async (page: Page) => {
       await openTask(page);
       await page.getByRole('tab', { name: /^History/ }).click();
@@ -277,6 +378,10 @@ export const pageStates: PageState[] = [
   { name: 'Manager setup, permanent manager', route: 'manager-setup/Prevention' },
   { name: 'Manager with regular work, plan', route: 'managers/documentation/plan' },
   { name: 'Manager plan', route: 'managers/run-reliability/plan' },
+  { name: 'Lead setup', route: 'lead-setup/nightdokk' },
+  { name: 'Lead setup, adding a helper agent', route: 'lead-setup/nightdokk', open: press('Add helper agent') },
+
+  { name: 'Lead setup, unknown project', route: 'lead-setup/unknown' },
   { name: 'Projects', route: 'projects' },
   { name: 'Project docs', route: 'docs' },
   { name: 'Project docs, a branch', route: 'docs/grand-capital/fix%2Fstatement-rounding' },
@@ -301,7 +406,9 @@ export const pageStates: PageState[] = [
     closesOnResize: true,
   },
   { name: 'Statistics, profiles', route: 'statistics/profiles' },
-  { name: 'Statistics, history', route: 'statistics/history' },
+  { name: 'Project history', route: 'history' },
+  { name: 'Project history, rollbacks', route: 'history/rollbacks' },
+  { name: 'Project history, what was wrong', route: 'history', open: press(/^Rollback Show the queue/), modal: true },
   { name: 'Statistics, reviews', route: 'statistics/reviews' },
   { name: 'Statistics, review cost', route: 'statistics/reviews/cost' },
   {

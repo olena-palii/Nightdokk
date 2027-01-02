@@ -1,9 +1,9 @@
 import { chanceOfLuck, oddsText, roundsForClearSweep } from '@/domain/blindConfidence';
 import { effortLabel } from '@/domain/effort';
 import { formatTokens } from '@/domain/format';
-import { runModels } from '@/domain/types';
+import { runModels, type RunModelId } from '@/domain/types';
 import type { AgentVariant, BlindVariantConfig } from '@/features/blind-test-data/blindTestTypes';
-import { mainVersion, managerSettings, type OrchestratorProfile } from '@/features/orchestrator-profiles/profiles';
+import { frozenProfile, mainVersion, workSettings, type OrchestratorProfile } from '@/features/orchestrator-profiles/profiles';
 import type { StageDefinition, StageLimits, StageStepConfig } from '@/features/stage-config/stageData';
 
 type OrchestratorVariant = Extract<BlindVariantConfig, { kind: 'orchestrator' }>;
@@ -36,7 +36,6 @@ function stepKey(step: StageStepConfig): string {
 
 function activeSteps(stage: StageDefinition): StageStepConfig[] {
   const steps = mainVersion(stage).steps;
-  if (stage.id === 'orchestrator') return steps;
   return stage.enabled ? steps.filter((step) => step.enabled) : [];
 }
 
@@ -93,7 +92,7 @@ function mixedProfileChanges(orchestrators: readonly OrchestratorVariant[]): str
 
 function modelsOf(profile: OrchestratorProfile): Set<string> {
   const steps = profile.stages.flatMap(activeSteps);
-  return new Set([managerSettings(profile).model, ...steps.map((step) => step.model)]);
+  return new Set([workSettings(profile).model, ...steps.map((step) => step.model)]);
 }
 
 function foreignModels(variants: readonly BlindVariantConfig[], orchestrators: readonly OrchestratorVariant[]): string[] {
@@ -118,7 +117,10 @@ function tooFewRounds(versions: number, rounds: number): string[] {
   ];
 }
 
-export function setupWeaknesses(variants: readonly BlindVariantConfig[], rounds: number): string[] {
+export function setupWeaknesses(chosen: readonly BlindVariantConfig[], rounds: number, defaultModel: RunModelId): string[] {
+  const variants = chosen.map((variant) =>
+    variant.kind === 'orchestrator' ? { ...variant, profile: frozenProfile(variant.profile, defaultModel) } : variant,
+  );
   const agents = variants.filter((variant) => variant.kind === 'job');
   const orchestrators = variants.filter((variant) => variant.kind === 'orchestrator');
   return [
@@ -139,10 +141,10 @@ export function tokenCeilingText(variants: readonly BlindVariantConfig[], rounds
   }
   const agents = variants.filter((variant) => variant.kind === 'job');
   const orchestratorRuns = (variants.length - agents.length) * rounds;
-  if (agents.length === 0) return 'No token ceiling for the whole test: orchestrator runs follow their profile limits.';
+  if (agents.length === 0) return 'No token ceiling for the whole test: runs with a run profile follow the limits of their profile.';
   const ceiling = formatTokens(agents.reduce((sum, variant) => sum + (variant.limits?.maxTokens ?? 0) * rounds, 0));
   if (orchestratorRuns > 0) {
-    return `Agent runs can use at most ${ceiling} tokens. The ${String(orchestratorRuns)} orchestrator runs come on top, within their profile limits.`;
+    return `Single agents can use at most ${ceiling} tokens. The ${String(orchestratorRuns)} runs with a run profile come on top, within the limits of their profile.`;
   }
   return `The whole test can use at most ${ceiling} tokens, over ${String(variants.length * rounds)} runs.`;
 }

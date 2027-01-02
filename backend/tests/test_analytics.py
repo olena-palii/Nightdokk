@@ -5,7 +5,7 @@ from uuid import uuid4
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from demo.fakes import NOW, FakeClock, FakeExecutionNode, FakeProvider
+from demo.fakes import NOW, FakeClock, FakeConnection, FakeExecutionNode, FakeProvider
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
 from nightdokk.adapters.sqlite.usage import SqliteTokenUsageRepository
@@ -45,7 +45,9 @@ def test_tag_analytics(stored_session: tuple[Database, Session]) -> None:
         ("before", "after"),
     )
     usage.record_usage(UsageRecord(first.id, "codex", "default", "x", TokenCounts(10, 4), NOW))
-    usage.record_usage(UsageRecord(first.id, "codex", "default", "x", TokenCounts(4, 2), NOW))
+    usage.record_usage(
+        UsageRecord(first.id, "codex", "default", "x", TokenCounts(4, 2), NOW, ("next", ""))
+    )
     usage.record_usage(UsageRecord(identifier, "codex", "default", "y", TokenCounts(20, 10), NOW))
 
     app = FastAPI()
@@ -91,6 +93,7 @@ def test_the_control_plane_serves_tag_analytics(tmp_path: Path) -> None:
         database=DatabaseFiles(tmp_path / "test.db"),
         git_binary=Path(GIT),
         runtime=SessionRuntime(
+            connection=FakeConnection(),
             execution=FakeExecutionNode(),
             providers={"codex": FakeProvider()},
             storage=SessionStorage(tmp_path / "sessions", tmp_path / "artifacts", 100, 4096),

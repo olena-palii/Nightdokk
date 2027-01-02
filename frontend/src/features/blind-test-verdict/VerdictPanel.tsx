@@ -1,13 +1,14 @@
 import { EyeOff, RotateCw, Trophy } from 'lucide-react';
 import { CONFIDENCE_LABELS, oddsText, roundsForClearSweep, type Confidence } from '@/domain/blindConfidence';
 import { formatElapsed, formatTokens } from '@/domain/format';
-import { hasNoMark } from '@/domain/profileMarks';
 import { runModels } from '@/domain/types';
 import { ProviderLabel } from '@/features/ai-limits/ProviderLabel';
 import type { BlindTest } from '@/features/blind-test-data/blindTestTypes';
-import { managerSettings } from '@/features/orchestrator-profiles/profiles';
+import { workSettings } from '@/features/orchestrator-profiles/profiles';
 import { Badge, Button, Panel, cx, focusRing, type StatusTone } from '@/ui';
 import { useProfilesStore } from '@/store/profiles';
+import { winnerAction } from './winnerAction';
+import { useProjectsStore } from '@/store/projects';
 import { standings, verdictOf, type Standing, type Verdict } from './verdict';
 
 const CONFIDENCE_TONES: Record<Confidence, StatusTone> = { clear: 'done', likely: 'review', unsure: 'attention' };
@@ -40,13 +41,13 @@ function RoundMarks({ row, onOpenRound }: { row: Standing; onOpenRound: (roundNu
 function VersionIdentity({ row, revealed, rank }: { row: Standing; revealed: boolean; rank: number }) {
   if (!revealed) return <span className="text-style-label text-heading">Hidden version {rank}</span>;
   const { variant } = row;
-  const settings = variant.kind === 'job' ? variant : managerSettings(variant.profile);
+  const settings = variant.kind === 'job' ? variant : workSettings(variant.profile);
   return (
     <div className="min-w-0 space-y-0.5">
       <p className="text-style-label text-heading">{row.name}</p>
       <p className="flex flex-wrap items-center gap-x-1.5 text-style-caption text-text-muted">
-        <ProviderLabel provider={runModels[settings.model].provider} />
-        <span>{variant.kind === 'job' ? 'Agent' : 'Orchestrator'}</span>
+        {settings.model === 'default' ? null : <ProviderLabel provider={runModels[settings.model].provider} />}
+        <span>{variant.kind === 'job' ? 'Agent' : 'Run'}</span>
         <span aria-hidden>·</span>
         <span>{settings.agent}</span>
         {settings.skills.length > 0 ? (
@@ -134,20 +135,36 @@ function Headline({ verdict, rounds }: { verdict: Verdict; rounds: number }) {
   );
 }
 
-function UseWinner({ winner, sure, onOpenStages }: { winner: Standing['variant']; sure: boolean; onOpenStages: () => void }) {
-  const { marks, savedNames, setDefault } = useProfilesStore();
+function UseWinner({
+  winner,
+  projectId,
+  sure,
+  onOpenStages,
+}: {
+  winner: Standing['variant'];
+  projectId: string;
+  sure: boolean;
+  onOpenStages: () => void;
+}) {
+  const variant = sure ? 'primary' : 'secondary';
   if (winner.kind === 'job') {
     return (
-      <Button size="sm" variant={sure ? 'primary' : 'secondary'} onClick={onOpenStages}>
+      <Button size="sm" variant={variant} onClick={onOpenStages}>
         Set it on a step in Agent setup
       </Button>
     );
   }
-  const name = winner.profile.name;
-  const allowed = hasNoMark(savedNames, marks, name);
+  return <UseProfile name={winner.profile.name} projectId={projectId} variant={variant} />;
+}
+
+function UseProfile({ name, projectId, variant }: { name: string; projectId: string; variant: 'primary' | 'secondary' }) {
+  const profiles = useProfilesStore();
+  const { projects } = useProjectsStore();
+  const project = projects.find((item) => item.id === projectId)?.name ?? projectId;
+  const { label, apply } = winnerAction(profiles, name, { id: projectId, name: project });
   return (
-    <Button size="sm" variant={sure ? 'primary' : 'secondary'} disabled={!allowed} onClick={() => setDefault(name)}>
-      {marks.default === name ? `${name} is the default profile` : allowed ? `Set ${name} as default` : `${name} is deprecated`}
+    <Button size="sm" variant={variant} disabled={!apply} onClick={apply}>
+      {label}
     </Button>
   );
 }
@@ -170,7 +187,9 @@ function NextSteps({
     <div className="space-y-2">
       <h3 className="text-style-overline">What next</h3>
       <div className="flex flex-wrap items-center gap-2">
-        {verdict.kind === 'winner' ? <UseWinner winner={verdict.winner.variant} sure={sure} onOpenStages={onOpenStages} /> : null}
+        {verdict.kind === 'winner' ? (
+          <UseWinner winner={verdict.winner.variant} projectId={test.projectId} sure={sure} onOpenStages={onOpenStages} />
+        ) : null}
         <Button size="sm" variant={sure ? 'secondary' : 'primary'} onClick={() => onRepeat(moreRounds)}>
           <RotateCw size={14} aria-hidden />
           Repeat with {moreRounds} rounds

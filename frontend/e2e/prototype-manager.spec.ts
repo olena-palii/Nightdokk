@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { laptop, phone } from './screens';
 
-const OPEN = { name: 'Open Statement import · Manager' };
+const OPEN = { name: 'Open Documentation · Manager' };
 
 async function pageBox(page: Page) {
   return page.locator('.workspace-scroll:visible').boundingBox();
@@ -10,10 +10,10 @@ async function pageBox(page: Page) {
 for (const { width, height } of [laptop, phone]) {
   test(`the manager is a floating window that leaves the page alone at ${String(width)}x${String(height)}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await page.goto('/prototype.html#/knowledge');
+    await page.goto('/prototype.html#/notes');
     const before = await pageBox(page);
     await page.getByRole('button', OPEN).click();
-    const win = page.getByRole('dialog', { name: 'Statement import · Manager' });
+    const win = page.getByRole('dialog', { name: 'Documentation · Manager' });
     await expect(win).toBeVisible();
     expect(await pageBox(page), 'the page keeps its width and height').toEqual(before);
     const head = await page.locator('.page-head-slot:visible').boundingBox();
@@ -35,7 +35,7 @@ for (const { width, height } of [laptop, phone]) {
       return out;
     }, head.y + head.height);
     expect(covered).toEqual([]);
-    await expect(win.getByRole('button', { name: 'Close Statement import · Manager' })).toBeVisible();
+    await expect(win.getByRole('button', { name: 'Close Documentation · Manager' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(win).toHaveCount(0);
   });
@@ -43,11 +43,11 @@ for (const { width, height } of [laptop, phone]) {
 
 test('the window resizes from its corner and keeps its size when closed and opened again', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/knowledge');
+  await page.goto('/prototype.html#/notes');
   await page.getByRole('button', OPEN).click();
-  const win = page.getByRole('dialog', { name: 'Statement import · Manager' });
+  const win = page.getByRole('dialog', { name: 'Documentation · Manager' });
   const before = await win.boundingBox();
-  const handle = await page.getByRole('button', { name: 'Resize Statement import · Manager' }).boundingBox();
+  const handle = await page.getByRole('button', { name: 'Resize Documentation · Manager' }).boundingBox();
   if (!before || !handle) throw new Error('Missing window');
   await page.mouse.move(handle.x + 8, handle.y + 8);
   await page.mouse.down();
@@ -56,18 +56,18 @@ test('the window resizes from its corner and keeps its size when closed and open
   const after = await win.boundingBox();
   expect(after?.width).toBeGreaterThan(before.width + 50);
   expect(after?.height).toBe(before.height + 70);
-  await page.getByRole('button', { name: 'Close Statement import · Manager' }).click();
+  await page.getByRole('button', { name: 'Close Documentation · Manager' }).click();
   await page.getByRole('button', OPEN).click();
   expect(await win.boundingBox()).toEqual(after);
 });
 
 test('the left grip changes only the width of the window', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/knowledge');
+  await page.goto('/prototype.html#/notes');
   await page.getByRole('button', OPEN).click();
-  const win = page.getByRole('dialog', { name: 'Statement import · Manager' });
+  const win = page.getByRole('dialog', { name: 'Documentation · Manager' });
   const before = await win.boundingBox();
-  const grip = await win.getByRole('button', { name: 'Resize width of Statement import · Manager' }).boundingBox();
+  const grip = await win.getByRole('button', { name: 'Resize width of Documentation · Manager' }).boundingBox();
   if (!before || !grip) throw new Error('Missing window');
   const [x, y] = [grip.x + grip.width / 2, grip.y + grip.height / 2];
   await page.mouse.move(x, y);
@@ -79,11 +79,11 @@ test('the left grip changes only the width of the window', async ({ page }) => {
 
 test('in reading mode the window opens from the floating launcher', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/knowledge');
+  await page.goto('/prototype.html#/notes');
   await page.getByRole('button', { name: 'Expand' }).click();
   await expect(page.locator('.shift-mast')).toBeHidden();
   await page.getByRole('button', OPEN).click();
-  const win = page.getByRole('dialog', { name: 'Statement import · Manager' });
+  const win = page.getByRole('dialog', { name: 'Documentation · Manager' });
   const box = await win.boundingBox();
   const launcher = await page.getByRole('button', OPEN).boundingBox();
   expect(box && launcher && box.y + box.height <= launcher.y).toBe(true);
@@ -91,10 +91,10 @@ test('in reading mode the window opens from the floating launcher', async ({ pag
 
 test('on a phone the manager expands above the page title and can shrink again', async ({ page }) => {
   await page.setViewportSize(phone);
-  await page.goto('/prototype.html#/knowledge');
+  await page.goto('/prototype.html#/notes');
   await page.getByRole('button', OPEN).click();
-  const win = page.getByRole('dialog', { name: 'Statement import · Manager' });
-  const grip = win.getByRole('button', { name: 'Resize height of Statement import · Manager' });
+  const win = page.getByRole('dialog', { name: 'Documentation · Manager' });
+  const grip = win.getByRole('button', { name: 'Resize height of Documentation · Manager' });
   const before = await win.boundingBox();
   if (!before) throw new Error('Missing window');
   await grip.click();
@@ -103,7 +103,7 @@ test('on a phone the manager expands above the page title and can shrink again',
   expect(expanded.y).toBeGreaterThanOrEqual(0);
   expect(expanded.y).toBeLessThan(before.y);
   expect(expanded.y + expanded.height).toBe(before.y + before.height);
-  await expect(win.getByRole('button', { name: 'Close Statement import · Manager' })).toBeInViewport();
+  await expect(win.getByRole('button', { name: 'Close Documentation · Manager' })).toBeInViewport();
   await grip.click();
   expect(await win.boundingBox()).toEqual(before);
   await grip.press('ArrowDown');

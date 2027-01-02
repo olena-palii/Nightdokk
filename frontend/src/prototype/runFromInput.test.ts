@@ -9,12 +9,12 @@ const common = {
   prompt: 'Fix it\nmore',
   files: [],
   base: 'develop',
-  limits: { maxRounds: 3, maxBudgetUsd: 2, maxTokens: 1000 },
+  limits: { maxRounds: 3, maxBudgetUsd: 2, maxTokens: 1000, fallbackWaitMin: 30 },
 };
 
 describe('runFromInput', () => {
   it('queues a run with the task as its first message and the limits of the form', () => {
-    const run = runFromInput({ ...common, kind: 'job', profile, model: 'claude-opus', effort: 'high' }, 'run-1');
+    const run = runFromInput({ ...common, kind: 'job', profile, model: 'claude-opus', effort: 'high' }, 'run-1', 'claude-opus');
     expect(run).toMatchObject({
       title: 'Fix it',
       base: 'develop',
@@ -28,9 +28,9 @@ describe('runFromInput', () => {
 
   it('keeps the name of the profile it was launched with', () => {
     const launched = { ...profile, name: 'night-crew' };
-    expect(runFromInput({ ...common, kind: 'orchestrator', profile: launched }, 'run-2').profile).toBe('night-crew');
-    expect(runFromInput({ ...common, kind: 'job', profile: launched, model: 'claude-haiku', effort: 'low' }, 'run-3').profile).toBe(
-      'night-crew',
-    );
+    expect(runFromInput({ ...common, kind: 'orchestrator', profile: launched }, 'run-2', 'claude-opus').profile).toBe('night-crew');
+    expect(
+      runFromInput({ ...common, kind: 'job', profile: launched, model: 'claude-haiku', effort: 'low' }, 'run-3', 'claude-opus').profile,
+    ).toBe('night-crew');
   });
 });

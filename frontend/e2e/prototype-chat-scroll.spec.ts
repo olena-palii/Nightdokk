@@ -4,7 +4,7 @@ import { phone, tabletLandscape, tabletPortrait } from './screens';
 
 test.use({ hasTouch: true, isMobile: true });
 
-const RUN_CHATS = ['#/run/run-105/chat', '#/agents/orchestrators/run-105/chat'];
+const RUN_CHATS = ['#/run/run-105/chat', '#/runs/orchestrators/run-105/chat'];
 
 async function expectNoSidewaysScroll(log: Locator) {
   await expect(log).toBeVisible();
@@ -24,7 +24,7 @@ async function expectNoSidewaysScrollInEveryTheme(page: Page, log: Locator) {
 }
 
 async function openManager(page: Page) {
-  await page.goto('/prototype.html#/inbox');
+  await page.goto('/prototype.html#/projects');
   await page.getByRole('button', { name: /^Open .*manager/i }).click();
   return page.getByRole('dialog').getByRole('log');
 }
@@ -83,7 +83,7 @@ function sidewaysParents(log: Locator) {
 for (const screen of [tabletLandscape, tabletPortrait]) {
   test(`a slanted swipe in the agent details moves nothing sideways at ${String(screen.width)}px`, async ({ page }) => {
     await page.setViewportSize(screen);
-    await page.goto('/prototype.html#/agents/orchestrators/run-105/chat');
+    await page.goto('/prototype.html#/runs/orchestrators/run-105/chat');
     const log = page.getByRole('log');
     await expect(log).toBeVisible();
     const { x, y, width, height } = await log.evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect);

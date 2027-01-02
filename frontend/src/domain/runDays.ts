@@ -1,4 +1,4 @@
-import { dayBefore, dayOf } from './today';
+import { dayBefore, TODAY } from './today';
 import type { Run } from './types';
 
 const MINUTES_PER_DAY = 1440;
@@ -17,20 +17,15 @@ export function groupByDay<T>(items: readonly T[], dayOf: (item: T) => string): 
   return [...new Set(items.map((item) => dayOf(item)))].map((day) => ({ day, items: items.filter((item) => dayOf(item) === day) }));
 }
 
-function weekday(day: string): string {
-  if (day === dayBefore(0)) return 'Today';
-  if (day === dayBefore(1)) return 'Yesterday';
+function weekday(day: string, today: string): string {
+  if (day === today) return 'Today';
+  if (day === dayBefore(1, today)) return 'Yesterday';
   return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
 }
 
-export function dayHeading(day: string): { name: string; date: string } {
+export function dayHeading(day: string, today = TODAY): { name: string; date: string } {
   const date = new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-  return { name: weekday(day), date };
-}
-
-export function periodLabel(from: string, to: string): string {
-  const [first, last] = [dayHeading(dayOf(from)).date, dayHeading(dayOf(to)).date];
-  return first === last ? first : `${first} – ${last}`;
+  return { name: weekday(day, today), date };
 }
 
 export function finishClock({ updatedMinAgo }: Pick<Run, 'updatedMinAgo'>): string {

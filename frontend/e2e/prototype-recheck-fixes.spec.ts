@@ -29,13 +29,13 @@ test('session rows use the width of their box on a portrait tablet', async ({ pa
 });
 
 for (const [hash, width, height] of [
-  ['agents/done', phone.width, phone.height],
-  ['agents/requests', phone.width, phone.height],
-  ['agents/orchestrators/run-110/overview', tabletLandscape.width, tabletLandscape.height],
+  ['runs/done', phone.width, phone.height],
+  ['runs/requests', phone.width, phone.height],
+  ['runs/orchestrators/run-110/overview', tabletLandscape.width, tabletLandscape.height],
 ] as const) {
-  test(`the Agents list tabs fit one row on ${hash} at ${String(width)}px`, async ({ page }) => {
+  test(`the Runs list tabs fit one row on ${hash} at ${String(width)}px`, async ({ page }) => {
     await open(page, hash, width, height);
-    const strip = page.getByRole('tablist', { name: 'Agents view sections' });
+    const strip = page.getByRole('tablist', { name: 'Runs view sections' });
     await expect(strip.getByRole('tab', { name: /^Ready for review/ })).toBeVisible();
     const shape = await strip.evaluate((element) => {
       const tabs = [...element.querySelectorAll('[role="tab"]')].map((tab) => tab.getBoundingClientRect());
@@ -63,8 +63,8 @@ async function lowScrollers(page: Page) {
   );
 }
 
-test('Knowledge shows the list and the note at a usable height on a phone', async ({ page }) => {
-  await open(page, 'knowledge', phone.width, phone.height);
+test('Notes shows the list and the note at a usable height on a phone', async ({ page }) => {
+  await open(page, 'notes', phone.width, phone.height);
   const contents = page.getByRole('region', { name: 'Contents' });
   const note = page.getByRole('region', { name: 'Note page' });
   await contents.or(note).first().scrollIntoViewIfNeeded();
@@ -86,7 +86,7 @@ test('Knowledge shows the list and the note at a usable height on a phone', asyn
 
 for (const { width, height } of [laptop, tabletLandscape]) {
   test(`the run's round and status stay on one line at ${String(width)}x${String(height)}`, async ({ page }) => {
-    await open(page, 'agents/orchestrators/run-110/overview', width, height);
+    await open(page, 'runs/orchestrators/run-110/overview', width, height);
     const line = page.getByRole('group', { name: 'Run status' }).getByText(/^Round 1 \/ 7/);
     await expect(line).toContainText('permission');
     expect(

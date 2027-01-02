@@ -1,38 +1,36 @@
-import { DecidedForYou } from '@/features/decided-for-you/DecidedForYou';
+import { FoundNotFixed } from '@/features/found-not-fixed/FoundNotFixed';
 import { DeviationsSection, OmissionsSection } from '@/features/plan-deviations/PlanDeviations';
 import { Part } from '@/features/page-part/Part';
 import { PullRequestLink } from '@/features/pull-request-link/PullRequestLink';
 import { isReadyForYou } from '@/domain/attention';
+import { hasNoReview, NO_REVIEW_NOTE } from '@/domain/stages';
 import { Check, FileText } from 'lucide-react';
 import { Fragment } from 'react';
 
 import { choiceKeys, type ReportBlock, type ReportOption, type Run } from '@/domain/types';
 import { cx, focusRing, Markdown, Panel } from '@/ui';
-import { Comparison } from './Comparison';
-import { MockShot } from './MockShot';
+import { NotProven } from '@/features/proof-card/NotProven';
+import { ProofBody } from '@/features/proof-card/ProofBody';
+import { MockShot } from '@/features/mock-shot/MockShot';
 import { useRunsStore } from '@/store/runs';
 
-function Criteria({ run }: { run: Run }) {
+function DoneWhen({ run }: { run: Run }) {
+  if (run.review.criteria.length === 0) return null;
   return (
-    <Part title="Acceptance criteria">
-      {run.review.criteria.length === 0 ? (
-        <p className="text-style-caption">No acceptance criteria recorded.</p>
-      ) : (
-        <ul className="space-y-1.5">
-          {run.review.criteria.map((criterion) => (
-            <li key={criterion.text} className="flex flex-wrap items-baseline gap-2 text-style-body">
-              <span aria-hidden="true" className={criterion.met ? 'text-success-text' : 'text-attention-text'}>
-                {criterion.met ? '✓' : '○'}
-              </span>
-              <span className={criterion.met ? undefined : 'text-attention-text'}>
-                {criterion.text}
-                {criterion.met ? '' : ' (not met)'}
-              </span>
-              <span className="text-style-code text-text-faint">{criterion.evidence}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+    <Part title="Done when">
+      <ul className="space-y-5">
+        {run.review.criteria.map((point) => (
+          <li key={point.text} className="flex items-start gap-2.5">
+            <span aria-hidden="true" className={cx('text-style-body', point.proof ? 'text-success-text' : 'text-attention-text')}>
+              {point.proof ? '✓' : '○'}
+            </span>
+            <div className="min-w-0 flex-1 space-y-2">
+              <p className="text-style-label text-text-muted">{point.text}</p>
+              {point.proof ? <ProofBody proof={point.proof} title={point.text} runId={run.id} /> : <NotProven why={point.why} />}
+            </div>
+          </li>
+        ))}
+      </ul>
     </Part>
   );
 }
@@ -129,7 +127,13 @@ function Chart({ block }: { block: Extract<ReportBlock, { kind: 'chart' }> }) {
   );
 }
 
-export function RunReport({ run, onOpenIssues }: { run: Run; onOpenIssues?: () => void }) {
+interface ReportProps {
+  run: Run;
+  onOpenIssues?: () => void;
+  hideNoReview?: boolean;
+}
+
+export function RunReport({ run, onOpenIssues, hideNoReview }: ReportProps) {
   return (
     <article aria-label="Agent report" className="space-y-8">
       <Part
@@ -148,6 +152,7 @@ export function RunReport({ run, onOpenIssues }: { run: Run; onOpenIssues?: () =
         <div className="text-style-body">
           <Markdown>{run.review.summary}</Markdown>
         </div>
+        {!hideNoReview && hasNoReview(run) && <p className="text-style-label text-attention-text">{NO_REVIEW_NOTE}</p>}
       </Part>
       {run.review.blocks.map((block, index) => {
         function renderBlock() {
@@ -161,13 +166,11 @@ export function RunReport({ run, onOpenIssues }: { run: Run; onOpenIssues?: () =
                 </Part>
               );
             case 'criteria':
-              return <Criteria run={run} />;
+              return <DoneWhen run={run} />;
             case 'deviations':
               return <DeviationsSection items={block.items} />;
             case 'omissions':
               return <OmissionsSection items={block.items} />;
-            case 'comparison':
-              return <Comparison run={run} screens={block.screens} />;
             case 'choices':
               return <Choices run={run} block={block} index={index} />;
             case 'chart':
@@ -176,7 +179,7 @@ export function RunReport({ run, onOpenIssues }: { run: Run; onOpenIssues?: () =
         }
         return <Fragment key={index}>{renderBlock()}</Fragment>;
       })}
-      <DecidedForYou runId={run.id} onOpenIssues={onOpenIssues} />
+      <FoundNotFixed runId={run.id} onOpenIssues={onOpenIssues} />
     </article>
   );
 }

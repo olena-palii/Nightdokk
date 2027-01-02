@@ -3,6 +3,7 @@ from collections.abc import Callable, Generator
 from contextlib import closing, contextmanager, suppress
 from dataclasses import replace
 from datetime import timedelta
+from itertools import product
 from pathlib import Path
 from threading import Event, Thread, current_thread
 from uuid import UUID
@@ -34,6 +35,7 @@ from support import (
     CancelDuringLaunch,
     Lifecycle,
     after_a_restart,
+    after_the_last_look,
     before_waiting,
     cancel_now,
     log_readers,
@@ -41,7 +43,11 @@ from support import (
 )
 
 type Launch = Callable[[Lifecycle], Session]
-type CancelsAt = Callable[[Lifecycle, pytest.MonkeyPatch], None]
+type Close = Callable[[SessionService, UUID], Session]
+type ClosesAt = Callable[[Lifecycle, pytest.MonkeyPatch, Close], None]
+
+CLOSING: tuple[Close, ...] = (SessionService.cancel, SessionService.archive)
+CLOSES = pytest.mark.parametrize("close", CLOSING, ids=["cancel", "archive"])
 
 
 def _first_start(lifecycle: Lifecycle) -> Session:
@@ -135,56 +141,57 @@ CHANGES_CONTAINERS = (
 )
 
 
-def _cancel_while_it_starts(lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch) -> None:
+def _close_while_it_starts(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, close: Close
+) -> None:
     service, session, execution, _, _ = lifecycle
     start = execution.start_container
 
-    def start_and_cancel(spec: ContainerSpec) -> str:
+    def start_and_close(spec: ContainerSpec) -> str:
         started = start(spec)
-        service.cancel(session.id)
+        close(service, session.id)
         return started
 
     with monkeypatch.context() as patch:
-        patch.setattr(execution, "start_container", start_and_cancel)
+        patch.setattr(execution, "start_container", start_and_close)
         service.start(session, "hello")
 
 
-def _cancel_after(*lines: str) -> CancelsAt:
-    def act(lifecycle: Lifecycle, _: pytest.MonkeyPatch) -> None:
+def _close_after(*lines: str) -> ClosesAt:
+    def act(lifecycle: Lifecycle, _: pytest.MonkeyPatch, close: Close) -> None:
         service, session, execution, *_rest = lifecycle
         service.start(session, "hello")
         execution.lines = list(lines)
         execution.interrupt = True
         with suppress(ConnectionError):
             service.consume_logs(session.id)
-        service.cancel(session.id)
+        close(service, session.id)
 
     return act
 
 
-@pytest.mark.parametrize(
-    "cancelled",
-    [
-        (_cancel_while_it_starts, SessionState.PROVISIONING),
-        (_cancel_after("id\n"), SessionState.RUNNING),
-        (_cancel_after("id\n", "quota\n"), SessionState.PAUSED_LIMIT),
-        (_cancel_after("id\n", "wait\n"), SessionState.WAITING_INPUT),
-    ],
-    ids=["starting", "silent", "paused", "waiting"],
-)
-def test_after_a_restart_only_the_cancel_touches_a_cancelled_session(
+CLOSED = {
+    "starting": (_close_while_it_starts, SessionState.PROVISIONING),
+    "silent": (_close_after("id\n"), SessionState.RUNNING),
+    "paused": (_close_after("id\n", "quota\n"), SessionState.PAUSED_LIMIT),
+    "waiting": (_close_after("id\n", "wait\n"), SessionState.WAITING_INPUT),
+}
+
+
+@pytest.mark.parametrize("closed", tuple(product(CLOSED.values(), CLOSING)))
+def test_after_a_restart_only_the_saved_action_touches_a_session_that_is_being_closed(
     lifecycle: Lifecycle,
     stored_session: tuple[Database, Session],
     monkeypatch: pytest.MonkeyPatch,
-    cancelled: tuple[CancelsAt, SessionState],
+    closed: tuple[tuple[ClosesAt, SessionState], Close],
 ) -> None:
     service, session, execution, clock, _ = lifecycle
-    cancel, state = cancelled
-    cancel(lifecycle, monkeypatch)
+    (close_at, state), close = closed
+    close_at(lifecycle, monkeypatch, close)
     execution.released.clear()
     log_readers(service).clear()
     before = service.get_session(session.id)
-    assert (before.state, before.cancelling) == (state, True)
+    assert (before.state, before.is_closing) == (state, True)
     asked: list[str] = []
 
     def record(name: str) -> None:
@@ -213,7 +220,11 @@ def test_after_a_restart_only_the_cancel_touches_a_cancelled_session(
     log_readers(service).clear()
     service.waiting_actions.carry_out_waiting()
     run_jobs(service)
-    assert service.get_session(session.id).state is SessionState.CANCELLED
+    works = state in (SessionState.PROVISIONING, SessionState.RUNNING)
+    is_cancelled = works or close is SessionService.cancel
+    after = service.get_session(session.id)
+    assert after.state is (SessionState.CANCELLED if is_cancelled else state)
+    assert (after.archived_at is None) == (close is SessionService.cancel)
 
 
 def test_a_cancel_that_is_sent_twice_is_carried_out_once(lifecycle: Lifecycle) -> None:
@@ -258,9 +269,11 @@ def test_a_cancel_is_answered_at_once_while_the_container_starts(
     start = execution.start_container
     answered: list[Session] = []
 
-    def cancel_too_early(spec: ContainerSpec) -> str:
+    def cancel() -> None:
         answered.append(service.cancel(session.id))
-        return start(spec)
+
+    def cancel_too_early(spec: ContainerSpec) -> str:
+        return start(after_the_last_look(spec, cancel))
 
     monkeypatch.setattr(execution, "start_container", cancel_too_early)
     assert service.start(session, "hello").cancelling
@@ -269,6 +282,26 @@ def test_a_cancel_is_answered_at_once_while_the_container_starts(
     run_jobs(service)
     assert service.get_session(session.id).state is SessionState.CANCELLED
     assert execution.stopped == ["1"]
+
+
+@pytest.mark.parametrize("launch", [_first_start, _reply, _limit_resume])
+def test_a_cancel_before_the_last_look_starts_no_agent(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, launch: Launch
+) -> None:
+    service, session, execution, _, _ = lifecycle
+    _prepare(lifecycle, launch)
+    before = len(execution.launched)
+    start = execution.start_container
+
+    def cancel_first(spec: ContainerSpec) -> str:
+        service.cancel(session.id)
+        return start(spec)
+
+    monkeypatch.setattr(execution, "start_container", cancel_first)
+    launch(lifecycle)
+    run_jobs(service)
+    assert service.get_session(session.id).state is SessionState.CANCELLED
+    assert len(execution.launched) == before
 
 
 def _network_reports(service: SessionService, session: Session) -> int:
@@ -362,7 +395,8 @@ def test_a_failed_start_does_not_replace_a_cancel(
 ) -> None:
     service, session, execution, _, _ = lifecycle
 
-    def fail(_: ContainerSpec) -> str:
+    def fail(spec: ContainerSpec) -> str:
+        assert spec.may_start()
         raise RuntimeError("no such image")
 
     monkeypatch.setattr(execution, "start_container", fail)
@@ -374,25 +408,28 @@ def test_a_failed_start_does_not_replace_a_cancel(
     assert service.get_session(session.id).state is SessionState.CANCELLED
 
 
+@CLOSES
 @pytest.mark.parametrize("launch", [_reply, _limit_resume])
-def test_no_container_starts_after_a_cancel_that_came_while_the_old_one_stops(
-    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, launch: Launch
+def test_no_container_starts_after_the_session_was_closed_while_the_old_one_stops(
+    lifecycle: Lifecycle, monkeypatch: pytest.MonkeyPatch, launch: Launch, close: Close
 ) -> None:
     service, session, execution, _, _ = lifecycle
     _prepare(lifecycle, launch)
     listed = execution.list_managed_containers
 
-    def cancel_meanwhile() -> list[ContainerInfo]:
+    def close_meanwhile() -> list[ContainerInfo]:
         monkeypatch.setattr(execution, "list_managed_containers", listed)
-        service.cancel(session.id)
+        close(service, session.id)
         return listed()
 
-    monkeypatch.setattr(execution, "list_managed_containers", cancel_meanwhile)
+    monkeypatch.setattr(execution, "list_managed_containers", close_meanwhile)
 
-    assert launch(lifecycle).cancelling
+    assert launch(lifecycle).is_closing
     assert len(execution.launched) == 1
     run_jobs(service)
-    assert service.get_session(session.id).state is SessionState.CANCELLED
+    ended = service.get_session(session.id)
+    assert (ended.is_closing, len(execution.launched)) == (False, 1)
+    assert (ended.state is SessionState.CANCELLED) == (close is SessionService.cancel)
 
 
 @pytest.mark.parametrize("launch", [_reply, _limit_resume])

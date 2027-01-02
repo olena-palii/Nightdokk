@@ -7,6 +7,7 @@ import { Statistics } from '@/features/statistics/Statistics';
 import { LimitsEditor } from '@/features/stage-config/LimitsEditor';
 import {
   hasOneAgent,
+  shownVersion,
   type StageConfigId,
   type StageDefinition,
   type StageLimits,
@@ -14,16 +15,14 @@ import {
   type StageVersionEntry,
 } from '@/features/stage-config/stageData';
 import { useStageUsage } from '@/features/stage-config/stageUsage';
-import { BackRow, Badge, Button, EmptyState, Panel, Select, Switch } from '@/ui';
-import { AgentEditor, StageStepList } from '@/features/stage-steps/StageStepList';
+import { BackRow, Badge, Button, EmptyState, Panel, Select } from '@/ui';
+import { AgentEditor } from '@/features/stage-steps/StageStepList';
+import { ReviewAgentDetail } from '@/features/review-agents/ReviewAgentDetail';
+import { ReviewAgents } from '@/features/review-agents/ReviewAgents';
+import { findReviewAgent } from '@/features/review-agents/reviewAgentPlace';
 import { useLinkedProfile } from '@/features/orchestrator-profiles/useLinkedProfile';
 import { useProfilesStore } from '@/store/profiles';
 import { ProfileStages, profileTitle } from './ProfileStages';
-
-function resolveShownVersion(version: string | undefined, main: number, total: number): number {
-  const parsed = Number(/^v(\d+)$/.exec(version ?? '')?.[1] ?? main);
-  return parsed >= 1 && parsed <= total ? parsed : main;
-}
 
 function versionOptionsFor(item: StageDefinition) {
   return item.versions
@@ -65,7 +64,7 @@ function StageDetailHeader({
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-style-title">{item.name}</h1>
           <Badge tone="quiet">Profile: {profile}</Badge>
-          {item.id === 'orchestrator' ? null : <Badge tone="quiet">{RUN_STAGE_LABELS[STEP_STAGE[item.id]].label}</Badge>}
+          <Badge tone="quiet">{RUN_STAGE_LABELS[STEP_STAGE[item.id]].label}</Badge>
           <Badge tone={isMain ? 'done' : 'quiet'}>
             {isMain ? `v${String(item.main)} (main)` : `Viewing v${String(shown)} · main is v${String(item.main)}`}
           </Badge>
@@ -98,7 +97,7 @@ function StageDetailHeader({
   );
 }
 
-function OrchestratorInstructions({
+function WorkInstructions({
   item,
   shown,
   onSaveNew,
@@ -131,35 +130,27 @@ function StageParts({
   item,
   entry,
   patchVersion,
+  onEditStep,
 }: {
   item: StageDefinition;
   entry: StageVersionEntry;
   patchVersion: (patch: Partial<StageVersionEntry>) => void;
+  onEditStep: (stepId: string) => void;
 }) {
   const [agent] = entry.steps;
   if (hasOneAgent(item.kind)) {
     if (!agent) return null;
-    const change = (next: StageStepConfig) => patchVersion({ steps: [next] });
     return (
       <div className="border-t border-divider pt-4">
-        <AgentEditor
-          name={item.name}
-          step={agent}
-          onChange={change}
-          action={
-            item.kind === 'work' ? (
-              <Switch
-                aria-label={`Enable ${item.name}`}
-                checked={agent.enabled}
-                onCheckedChange={(enabled) => change({ ...agent, enabled })}
-              />
-            ) : null
-          }
-        />
+        <AgentEditor name={item.name} step={agent} onChange={(next: StageStepConfig) => patchVersion({ steps: [next] })} />
       </div>
     );
   }
-  return <StageStepList steps={entry.steps} onChange={(steps: StageStepConfig[]) => patchVersion({ steps })} />;
+  return (
+    <div className="border-t border-divider pt-4">
+      <ReviewAgents steps={entry.steps} onChange={(steps) => patchVersion({ steps })} onEdit={onEditStep} />
+    </div>
+  );
 }
 
 function StageDetail({
@@ -168,17 +159,19 @@ function StageDetail({
   update,
   onPreview,
   onTrackExperiment,
+  onEditStep,
 }: {
   item: StageDefinition;
   version?: string;
   update: (next: StageDefinition) => void;
   onPreview: (id: StageConfigId, version: string) => void;
   onTrackExperiment: (id: StageConfigId, name: string, version: string) => void;
+  onEditStep: (stepId: string, version: string) => void;
 }) {
-  const shown = resolveShownVersion(version, item.main, item.versions.length);
+  const shown = shownVersion(version, item.main, item.versions.length);
   const entry = item.versions[shown - 1];
   if (!entry) return null;
-  const isOrch = item.kind === 'orchestrator';
+  const isWork = item.kind === 'work';
 
   const patchVersion = (patch: Partial<StageVersionEntry>) => {
     const versions = item.versions.map((ver, i) => (i === shown - 1 ? { ...ver, ...patch } : ver));
@@ -198,18 +191,18 @@ function StageDetail({
         shown={shown}
         update={update}
         onPreview={onPreview}
-        onSaveNewVersion={isOrch ? undefined : () => saveNewVersion()}
+        onSaveNewVersion={isWork ? undefined : () => saveNewVersion()}
         onTrackExperiment={onTrackExperiment}
       />
-      {isOrch ? (
-        <OrchestratorInstructions
+      {isWork ? (
+        <WorkInstructions
           item={item}
           shown={shown}
           onSaveNew={(nextText) => saveNewVersion(nextText)}
           onSaveCurrent={(nextText) => patchVersion({ instructions: nextText })}
         />
       ) : null}
-      {isOrch ? null : (
+      {isWork ? null : (
         <div className="space-y-2 border-t border-divider pt-4">
           <h2 className="text-style-heading">Limits</h2>
           <LimitsEditor
@@ -220,7 +213,7 @@ function StageDetail({
           />
         </div>
       )}
-      <StageParts item={item} entry={entry} patchVersion={patchVersion} />
+      <StageParts item={item} entry={entry} patchVersion={patchVersion} onEditStep={(stepId) => onEditStep(stepId, `v${String(shown)}`)} />
     </Panel>
   );
 }
@@ -232,10 +225,16 @@ export interface StagesViewProps {
   profile?: string;
   backLabel: string;
   onBack: () => void;
-  onSelectStage: (id: StageConfigId) => void;
+  onSelectStage: (key: string, version?: string) => void;
   onSetupTab: (tab: SetupTab) => void;
   onPreview: (id: StageConfigId, version: string) => void;
   onTrackExperiment: (id: StageConfigId, name: string, version: string) => void;
+}
+
+function findOpened(stages: readonly StageDefinition[], stageKey: string | null, version: string | undefined) {
+  const selected = stages.find((item) => item.id === stageKey) ?? null;
+  const reviewAgent = findReviewAgent(stages, stageKey, version);
+  return { selected, reviewAgent, missing: stageKey !== null && !selected && !reviewAgent };
 }
 
 export function StagesView({
@@ -250,19 +249,29 @@ export function StagesView({
   onPreview,
   onTrackExperiment,
 }: StagesViewProps) {
+  const profiles = useProfilesStore();
   const {
     current: { stages },
     update,
-  } = useProfilesStore();
+  } = profiles;
   const { known } = useLinkedProfile(profile, stageKey !== null);
-  const selected = stages.find((item) => item.id === stageKey) ?? null;
-  const stageUsage = useStageUsage(selected?.id ?? null);
+  const { selected, reviewAgent, missing } = findOpened(stages, stageKey, version);
+  const stageUsage = useStageUsage(selected ? { stage: selected.id, name: selected.id } : null);
 
-  if (!known || (stageKey && !selected)) {
+  if (!known || missing) {
     return (
       <div className="space-y-4">
         <BackRow destination={backLabel} onBack={onBack} />
         <EmptyState>{known ? 'Unknown stage.' : 'Unknown profile.'}</EmptyState>
+      </div>
+    );
+  }
+
+  if (reviewAgent) {
+    return (
+      <div className="space-y-5">
+        <BackRow destination={backLabel} onBack={onBack} />
+        <ReviewAgentDetail key={reviewAgent.step.id} place={reviewAgent} profile={profileTitle(profiles)} update={update} />
       </div>
     );
   }
@@ -278,6 +287,7 @@ export function StagesView({
           update={update}
           onPreview={onPreview}
           onTrackExperiment={onTrackExperiment}
+          onEditStep={onSelectStage}
         />
         <section aria-label="Statistics" className="space-y-3">
           <h2 className="text-style-heading">Performance for {selected.name}</h2>

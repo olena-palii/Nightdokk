@@ -1,38 +1,37 @@
 import argparse
-import asyncio
 import logging
 import os
 import shutil
 import signal
 import sys
-from collections.abc import AsyncGenerator, Callable, Mapping
-from contextlib import asynccontextmanager
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import timedelta
 from functools import partial
 from pathlib import Path
-from threading import Event, Thread
-from types import FrameType
-from uuid import NAMESPACE_URL, UUID, uuid5
+from uuid import NAMESPACE_URL, uuid5
 
-import uvicorn
 from fastapi import FastAPI
-from starlette.types import Lifespan
 
 from nightdokk import __version__
-from nightdokk.adapters import env
+from nightdokk.adapters import env, gitleaks
 from nightdokk.adapters.clock import SystemClock
 from nightdokk.adapters.code_repository import GitCodeRepository
-from nightdokk.adapters.host import LocalHost
+from nightdokk.adapters.connection import TlsConnection
+from nightdokk.adapters.env import DatabaseFiles
+from nightdokk.adapters.host import LocalHost, SleepGuard
 from nightdokk.adapters.lan import LinkSocket, NoHomeNetworkError, home_address, when_stdin_closes
+from nightdokk.adapters.on_github import on_github
 from nightdokk.adapters.podman import LocalPodmanNode, image_is_old
+from nightdokk.adapters.podman_stats import PodmanContainerLoad
 from nightdokk.adapters.providers.antigravity import AntigravityProvider
 from nightdokk.adapters.providers.claude import ClaudeProvider
 from nightdokk.adapters.providers.codex import CodexProvider
+from nightdokk.adapters.session_files import LocalSessionFiles
 from nightdokk.adapters.sqlite.catalog import (
     SqliteNodeRepository,
     SqliteProjectRepository,
     SqliteSnapshotRepository,
+    register_local_node,
 )
 from nightdokk.adapters.sqlite.database import Database, lock_database
 from nightdokk.adapters.sqlite.known_database import (
@@ -48,34 +47,44 @@ from nightdokk.adapters.sqlite.sessions import (
     SqliteEventRepository,
     SqliteSessionRepository,
 )
-from nightdokk.adapters.sqlite.update_state import UpdateState
+from nightdokk.adapters.sqlite.sign_ins import SqliteSignInRepository
+from nightdokk.adapters.sqlite.update_state import UpdateState, installed_version
 from nightdokk.adapters.sqlite.usage import SqliteLimitRepository, SqliteTokenUsageRepository
 from nightdokk.adapters.update_command import NodeUpdateCommand
 from nightdokk.adapters.vcs import GitVcsAdapter
-from nightdokk.adapters.web_build import build_pages, newer_pages_for_devices
-from nightdokk.adapters.yaml_loader import load_orchestrator_yaml
+from nightdokk.adapters.web_build import build_pages, built_site_of, newer_pages_for_devices
 from nightdokk.api.limits import build_limits_router
 from nightdokk.api.nodes import build_nodes_router
-from nightdokk.api.orchestrators import OrchestratorApi, build_orchestrators_router
 from nightdokk.api.projects import build_projects_router
+from nightdokk.api.queue import build_queue_router
 from nightdokk.api.routes import build_api_router, create_fastapi_app
 from nightdokk.api.runs import build_runs_router
 from nightdokk.api.sessions import SessionApi, build_sessions_router
-from nightdokk.app.background import BackgroundLoop, Jobs
+from nightdokk.api.sign_ins import build_sign_ins_router
+from nightdokk.app.background import (
+    BackgroundLoop,
+    Jobs,
+    KeepAwake,
+    KeepChecking,
+    KeepReadingLimits,
+)
 from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.catalog import CatalogService
+from nightdokk.app.check_logs import read_check_log
+from nightdokk.app.connections import ConnectionWatch
 from nightdokk.app.health import HealthService
-from nightdokk.app.limits import LimitScheduler, QuotaRefresher
+from nightdokk.app.limit_reader import LimitReader, LimitSource
+from nightdokk.app.limits import LimitScheduler
 from nightdokk.app.node_gate import NodeGate
-from nightdokk.app.node_watch import NodeWatch
-from nightdokk.app.orchestrator_requests import WorkflowRequests
+from nightdokk.app.node_watch import Heartbeat, NodeWatch
 from nightdokk.app.orchestrator_runner import (
     OrchestratorRepositories,
     OrchestratorRunner,
     Placement,
     StepHooks,
 )
-from nightdokk.app.projects import InvalidProjectPathError, ProjectService
+from nightdokk.app.projects import ProjectService
+from nightdokk.app.queue_gate import QueueGate
 from nightdokk.app.reconciler import StartupReconciler
 from nightdokk.app.retention import RetentionPolicy, RetentionService
 from nightdokk.app.run_starts import RunStarter
@@ -84,14 +93,15 @@ from nightdokk.app.session_host import SessionHost, SessionStorage, in_thread
 from nightdokk.app.session_repositories import SessionRepositories
 from nightdokk.app.session_requests import RequestRepositories, SessionRequests
 from nightdokk.app.sessions import SessionService
+from nightdokk.core.connection import AwakeClockPort, ConnectionPort
+from nightdokk.core.container_load import ContainerLoadPort
 from nightdokk.core.flags import FeatureFlags
 from nightdokk.core.ports import (
-    ClockPort,
-    DuplicateProjectNameError,
     ExecutionNodePort,
     PageVersionReader,
     ProviderPort,
 )
+from nightdokk.core.pull_requests import Remotes
 from nightdokk.core.run_capacity import MAX_WORKING_RUNS
 from nightdokk.features.analytics import feature as analytics
 from nightdokk.features.doctor import feature as doctor
@@ -99,10 +109,18 @@ from nightdokk.features.installation import feature as installation
 from nightdokk.features.issues import feature as issues
 from nightdokk.features.local_checks import feature as local_checks
 from nightdokk.features.prototype_link import feature as prototype_link
+from nightdokk.features.pull_requests import feature as pull_requests
 from nightdokk.features.remote_access import feature as remote_access
+from nightdokk.features.request_answers import feature as request_answers
+from nightdokk.features.request_checks import feature as request_checks
+from nightdokk.features.request_comments import feature as request_comments
+from nightdokk.features.request_merges import feature as request_merges
+from nightdokk.features.resource_usage import feature as resource_usage
+from nightdokk.features.run_copies import feature as run_copies
 from nightdokk.features.settings import feature as settings
 from nightdokk.features.update_try import feature as update_try
 from nightdokk.features.updates import feature as updates
+from nightdokk.server import STOP_WAIT, DockServer, lifespan_of
 
 _CODE_FOLDER = Path(__file__).resolve().parents[3]
 
@@ -111,77 +129,25 @@ _CODE_FOLDER = Path(__file__).resolve().parents[3]
 class SessionRuntime:
     execution: ExecutionNodePort
     providers: Mapping[str, ProviderPort]
+    connection: ConnectionPort
     storage: SessionStorage
     image: str
-    clock: ClockPort
+    clock: AwakeClockPort
     home: Path
     code: Path | None = None
     update_command: installation.UpdateCommand | None = None
     image_is_old: Callable[[], bool] = lambda: False
     page_version: PageVersionReader | None = None
-
-
-@dataclass(frozen=True)
-class DatabaseFiles:
-    path: Path
-    backup_directory: Path | None = None
-
-    @property
-    def backups(self) -> Path:
-        if self.backup_directory is not None:
-            return self.backup_directory
-        return self.path.parent / "backups"
+    installed: Path | None = None
+    keep_awake: Callable[[bool], None] = lambda _: None
+    container_load: ContainerLoadPort | None = None
+    limit_source: LimitSource | None = None
+    remotes: Remotes | None = None
+    secrets: gitleaks.Gitleaks | None = None
 
 
 _logger = logging.getLogger(__name__)
-
-
-_STOP_WAIT = timedelta(seconds=60)
 _RESTART_EXIT_CODE = 75
-_FIRST_RECOVERY_SECONDS = 10
-
-
-def _lifespan(
-    database: Database, service: SessionService, jobs: BackgroundLoop
-) -> Lifespan[FastAPI]:
-    @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
-        jobs.refresh_quotas()
-        stopped, tried_to_recover = Event(), Event()
-        thread = Thread(target=jobs.run, args=(stopped, tried_to_recover), daemon=True)
-        thread.start()
-        await asyncio.to_thread(tried_to_recover.wait, _FIRST_RECOVERY_SECONDS)
-        try:
-            yield
-        finally:
-            service.starts.stop(_STOP_WAIT.total_seconds())
-            stopped.set()
-            if not await asyncio.to_thread(service.starts.wait):
-                _logger.warning("Sessions were still being prepared when the stop deadline passed")
-            database.close()
-
-    return lifespan
-
-
-def _register_local_node(database: Database, clock: ClockPort) -> UUID:
-    node_id = uuid5(NAMESPACE_URL, "nightdokk:local-execution-node")
-    with database.write() as conn:
-        conn.execute(
-            """
-            INSERT INTO nodes (id, name, transport, capabilities_json, status, created_at)
-            VALUES (?, 'local', 'local', '["cpu","xvfb"]', 'online', ?)
-            ON CONFLICT(id) DO NOTHING
-            """,
-            (str(node_id), clock.now().isoformat()),
-        )
-    return node_id
-
-
-def _register_home(projects: ProjectService, home: Path) -> None:
-    try:
-        projects.ensure_project("Nightdokk", home)
-    except (InvalidProjectPathError, DuplicateProjectNameError, OSError):
-        _logger.exception("Nightdokk could not register its own repository as a project")
 
 
 def _migrated(database: DatabaseFiles) -> Database:
@@ -200,15 +166,27 @@ def _compose(
 ) -> tuple[FastAPI, SessionService]:
     db = _migrated(database)
     clock = runtime.clock
-    node_id = _register_local_node(db, clock)
+    nodes = SqliteNodeRepository(db)
+    node_id = register_local_node(db, clock.now())
     for directory in (runtime.storage.workspaces, runtime.storage.artifacts):
         directory.mkdir(parents=True, exist_ok=True)
     projects = SqliteProjectRepository(db)
     execution = NodeGate(runtime.execution)
-    host = SessionHost(execution, GitVcsAdapter(git_binary), clock, runtime.storage, in_thread)
+    connections = ConnectionWatch(runtime.connection, runtime.providers, clock, in_thread)
+    host = SessionHost(
+        execution=execution,
+        vcs=GitVcsAdapter(git_binary),
+        files=LocalSessionFiles(runtime.storage.workspaces, runtime.storage.artifacts),
+        clock=clock,
+        storage=runtime.storage,
+        spawn=in_thread,
+        connections=connections,
+    )
     limits = SqliteLimitRepository(db)
     sessions = SqliteSessionRepository(db)
     usage = SqliteTokenUsageRepository(db)
+    copies = run_copies.build(db, runtime.remotes, clock)
+    requested = pull_requests.build(db, runtime.remotes, clock, request_comments.of_runs(db))
     repositories = SessionRepositories(
         sessions=sessions,
         events=SqliteEventRepository(db),
@@ -217,6 +195,8 @@ def _compose(
         limits=limits,
         artifacts=SqliteArtifactRepository(db),
         projects=projects,
+        sign_ins=SqliteSignInRepository(db),
+        copy_for_run=copies.copy_for_run,
     )
     service = SessionService(
         repositories=repositories,
@@ -225,24 +205,24 @@ def _compose(
         image=runtime.image,
     )
     snapshots = SqliteSnapshotRepository(db)
-    nodes = SqliteNodeRepository(db)
-    branches = BranchFetcher(repositories=repositories, host=host, environment=os.environ)
+    branches = BranchFetcher(
+        repositories=repositories, host=host, environment=os.environ, secrets=runtime.secrets
+    )
     reconciler = StartupReconciler(service, execution)
-    cleanup = reconciler.cleanup
     home = runtime.home.resolve()
+    gate = QueueGate(host, repositories, service.sign_ins, runtime.image)
     runner = OrchestratorRunner(
         repositories=OrchestratorRepositories(
-            runs=SqliteOrchestratorRepository(db),
-            snapshots=snapshots,
-            projects=projects,
-            nodes=nodes,
+            runs=SqliteOrchestratorRepository(db), snapshots=snapshots, projects=projects
         ),
         sessions=service,
-        placement=Placement(node_id, MAX_WORKING_RUNS),
+        placement=Placement(node_id, MAX_WORKING_RUNS, gate),
         hooks=StepHooks(
             branches.fetch_once,
-            local_checks.log_reader(host.storage.artifacts),
+            partial(read_check_log, host.storage.artifacts),
             local_checks.run_is_checked(db, home),
+            requested.requests,
+            copies.source,
         ),
     )
     retention = RetentionService(
@@ -251,7 +231,7 @@ def _compose(
         host=host,
         policy=RetentionPolicy(backups=database.backups),
     )
-    node = NodeWatch(execution)
+    node = NodeWatch(execution, Heartbeat(nodes, node_id, runtime.execution, clock))
     checks = local_checks.build(
         db,
         local_checks.CheckWiring(host, service.starts, runtime.image, node_id, home),
@@ -262,37 +242,57 @@ def _compose(
             recover=partial(execution.recover, reconciler.reconcile),
             scheduler=LimitScheduler(service, clock),
             node=node,
-            refresh_quotas=QuotaRefresher(limits, runtime.providers).refresh,
             keep_database=retention.run,
             fetch_branches=branches.tick,
             advance_workflows=runner.tick,
             run_checks=checks.tick,
-            remove_containers=cleanup.remove_finished,
-            stop_containers=cleanup.stop_unneeded,
+            remove_containers=reconciler.cleanup.remove_finished,
+            stop_containers=reconciler.cleanup.stop_unneeded,
             carry_out_actions=service.waiting_actions.carry_out_waiting,
         ),
     )
     project_service = ProjectService(projects=projects, vcs=host.vcs, clock=clock)
-    _register_home(project_service, home)
+    project_service.register_home(home)
     runs = RunService(SqliteRunRepository(db), sessions, usage, node)
-    starter = RunStarter(runner, projects, home)
-    stored = RequestRepositories(projects, snapshots)
-    requests = SessionRequests(service, stored, node_id, execution)
+    runs.held_runs = lambda: runner.held_runs
+    requests = SessionRequests(
+        service, RequestRepositories(projects, snapshots), node_id, execution
+    )
     catalog = CatalogService(nodes, limits)
     routers = [
         build_api_router(HealthService(version=__version__, flags=flags)),
         build_projects_router(project_service),
-        build_orchestrators_router(
-            OrchestratorApi(WorkflowRequests(runner, load_orchestrator_yaml), flags)
-        ),
         build_sessions_router(SessionApi(service, requests, runs)),
-        build_runs_router(runs, starter),
+        build_runs_router(runs, RunStarter(runner, projects, home), runner),
+        build_queue_router(lambda: () if node.down else runner.queue_holds),
         build_limits_router(catalog),
+        build_sign_ins_router(service.sign_ins),
         build_nodes_router(catalog),
+        request_answers.router(db, clock),
     ]
-    app = create_fastapi_app(__version__, routers, lifespan=_lifespan(db, service, jobs))
+    beside = (
+        *copies.beside,
+        *requested.beside,
+        *request_checks.build(db, runtime.remotes, runtime.storage.artifacts, clock),
+        *request_merges.build(db, runtime.remotes, clock),
+        *request_comments.build(db, runtime, host, os.environ),
+        *((runtime.secrets,) if runtime.secrets is not None else ()),
+        KeepAwake(sessions, node, runtime.keep_awake),
+        KeepChecking(service, connections),
+        KeepReadingLimits(LimitReader(repositories, host, runtime.limit_source)),
+    )
+    app = create_fastapi_app(
+        __version__,
+        routers,
+        lifespan=lifespan_of(db, service, jobs, beside),
+    )
     analytics.install(app, db)
     issues.install(app, db, clock)
+
+    def working() -> bool:
+        return sessions.has_working_session() and not node.down
+
+    resource_usage.install(app, db, runtime.container_load, working)
     settings.install(app, db, retention)
     remote_access.install(
         app,
@@ -301,7 +301,8 @@ def _compose(
             clock,
             home_address,
             lambda folder: build_pages(folder, lambda: service.starts.stopping),
-            lambda: service.starts.stop(_STOP_WAIT.total_seconds()),
+            lambda: service.starts.stop(STOP_WAIT.total_seconds()),
+            built_site=built_site_of(runtime.installed),
             newer_pages=lambda: newer_pages_for_devices(runtime.page_version),
         ),
     )
@@ -330,25 +331,9 @@ def build_app(
     return app
 
 
-def _database_files_from_env() -> DatabaseFiles:
-    path = Path(env.required("NIGHTDOKK_DB_PATH")).resolve()
-    backups = os.environ.get("NIGHTDOKK_BACKUP_DIR")
-    return DatabaseFiles(path, Path(backups).resolve() if backups else None)
-
-
-def _project_folder_from_env() -> Path:
-    value = os.environ.get("NIGHTDOKK_PROJECT_DIR")
-    if not value:
-        return _CODE_FOLDER
-    folder = Path(value)
-    if not folder.is_absolute() or not folder.is_dir():
-        raise RuntimeError(f"NIGHTDOKK_PROJECT_DIR must be an existing absolute folder: {value}")
-    return folder.resolve()
-
-
 def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, SessionService]:
-    home = _project_folder_from_env()
-    database = _database_files_from_env()
+    home = env.load_project_folder_from_env(_CODE_FOLDER)
+    database = env.database_files_from_env()
     git_binary = shutil.which("git")
     if git_binary is None:
         raise RuntimeError("git binary not found on PATH")
@@ -361,22 +346,24 @@ def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, Se
     lock_database(database_path)
     if only_known_database:
         refuse_unknown_migrations(database_path)
-
+    instance_id = uuid5(NAMESPACE_URL, database_path.as_uri())
+    limits = env.load_podman_limits_from_env(os.environ)
+    node = LocalPodmanNode(podman, instance_id, limits=limits)
+    providers = {
+        "claude": ClaudeProvider("claude"),
+        "codex": CodexProvider("codex"),
+        "antigravity": AntigravityProvider("agy"),
+    }
+    git = Path(git_binary)
     return _compose(
         flags=env.load_feature_flags_from_env(),
         database=database,
-        git_binary=Path(git_binary),
+        git_binary=git,
         runtime=SessionRuntime(
-            execution=LocalPodmanNode(
-                podman,
-                uuid5(NAMESPACE_URL, database_path.as_uri()),
-                limits=env.load_podman_limits_from_env(os.environ),
-            ),
-            providers={
-                "claude": ClaudeProvider("claude"),
-                "codex": CodexProvider("codex"),
-                "antigravity": AntigravityProvider("agy"),
-            },
+            execution=node,
+            limit_source=LimitSource(node, providers, image),
+            providers=providers,
+            connection=TlsConnection(),
             storage=SessionStorage(
                 database_path.parent / "sessions",
                 database_path.parent / "artifacts",
@@ -392,6 +379,11 @@ def _compose_from_env(*, only_known_database: bool = False) -> tuple[FastAPI, Se
             else None,
             image_is_old=partial(image_is_old, podman, image, doctor.image_label(_CODE_FOLDER)),
             page_version=UpdateState.reader(os.environ, _CODE_FOLDER, home),
+            installed=installed_version(os.environ, _CODE_FOLDER),
+            keep_awake=SleepGuard(sys.platform).hold,
+            container_load=PodmanContainerLoad(podman, instance_id, limits),
+            remotes=on_github(git, database_path.parent / "projects"),
+            secrets=gitleaks.Gitleaks(LocalHost().run_until, _CODE_FOLDER / gitleaks.INSTALLER),
         ),
     )
 
@@ -405,42 +397,14 @@ def start_headers() -> list[tuple[str, str]]:
     return [("x-nightdokk-start", os.environ.get("NIGHTDOKK_START", ""))]
 
 
-class _DockServer(uvicorn.Server):
-    def __init__(self, app: FastAPI, sessions: SessionService, address: argparse.Namespace) -> None:
-        super().__init__(
-            uvicorn.Config(
-                app,
-                host=address.host,
-                port=address.port,
-                timeout_graceful_shutdown=address.stop_seconds,
-                headers=start_headers(),
-            )
-        )
-        self._sessions = sessions
-        self._stop_seconds: int = address.stop_seconds
-        self.restart_requested = False
-
-    def handle_exit(self, sig: int, frame: FrameType | None) -> None:
-        self._sessions.starts.stop(self._stop_seconds)
-        if self.restart_requested:
-            self.restart_requested = False
-            self.should_exit = False
-        super().handle_exit(sig, frame)
-
-    def restart(self, _signal: int, _frame: FrameType | None) -> None:
-        self._sessions.starts.stop(self._stop_seconds)
-        self.restart_requested = True
-        self.should_exit = True
-
-
 def _doctor(options: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="nightdokk doctor")
     parser.add_argument("--backend-port", type=int, required=True)
     parser.add_argument("--frontend-port", type=int, required=True)
     parser.add_argument("--json", action="store_true")
     arguments = parser.parse_args(options)
-    _project_folder_from_env()
-    database = _database_files_from_env()
+    env.load_project_folder_from_env(_CODE_FOLDER)
+    database = env.database_files_from_env()
     setup = doctor.DoctorSetup(
         database=database.path,
         backups=database.backups,
@@ -477,7 +441,7 @@ def main() -> None:
     if sys.argv[1:2] == ["prototype-link"]:
         sys.exit(_prototype_link(sys.argv[2:]))
     if sys.argv[1:] == ["update-try"]:
-        copy = _database_files_from_env()
+        copy = env.database_files_from_env()
         trial = update_try.Trial(copy.path, lambda: _migrated(copy).close(), build_app_from_env)
         sys.exit(update_try.run(trial, when_stdin_closes))
     if sys.argv[1:2] == ["update-kinds"]:
@@ -485,14 +449,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="nightdokk")
     parser.add_argument("--host", required=True)
     parser.add_argument("--port", type=int, required=True)
-    parser.add_argument("--stop-seconds", type=int, default=int(_STOP_WAIT.total_seconds()))
+    parser.add_argument("--stop-seconds", type=int, default=int(STOP_WAIT.total_seconds()))
     parser.add_argument("--only-known-database", action="store_true")
+    parser.set_defaults(logs_requests=env.logs_requests_from_env(os.environ))
     arguments = parser.parse_args()
     try:
         app, sessions = _compose_from_env(only_known_database=arguments.only_known_database)
     except UnknownMigrationsError as error:
         sys.exit(str(error))
-    server = _DockServer(app, sessions, arguments)
+    server = DockServer(app, sessions, arguments, start_headers())
     signal.signal(signal.SIGUSR1, server.restart)
     server.run()
     if server.restart_requested:

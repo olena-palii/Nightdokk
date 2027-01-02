@@ -1,3 +1,4 @@
+import { tested, unproven } from './donePoints';
 import { seedReport } from "./runReports";
 import type { Run } from "@/domain/types";
 import { planArtifact } from "@/domain/planning";
@@ -15,7 +16,7 @@ export const JOB_RUNS: Run[] = [
     model: "claude-opus", modelVersion: "5.6", effort: "high",
     status: { state: "running" },
     stage: "verify",
-    skippedStages: ["reproduce"],
+    skippedStages: [],
     now: "Running hypothesis property tests on backup snapshots",
     question: null,
     events: [],
@@ -40,7 +41,7 @@ export const JOB_RUNS: Run[] = [
     worktree: "~/Projects/worktrees/nightdokk/sqlite-backup",
     head: "7e31c44",
     loops: [
-      { from: "verify", to: "implement", reason: "Snapshot missed writes committed during the backup", atMin: 5 },
+      { from: "verify", to: "work", reason: "Snapshot missed writes committed during the backup", atMin: 5 },
     ],
     tags: ["sqlite", "reliability"],
     updatedMinAgo: 1,
@@ -67,7 +68,7 @@ export const JOB_RUNS: Run[] = [
     review: {
       summary: "Verifying SQLite Online Backup API (VACUUM INTO) under 50 concurrent writer threads.",
       criteria: [
-        { text: "Zero SQLITE_BUSY failures across 50 iterations", met: true, evidence: "test_backup.py" },
+        tested('Zero SQLITE_BUSY failures across 50 iterations', '50 backups during writes all succeed.', 'backs up while 50 writers write', { log: true }),
       ],
       blocks: [{ kind: "criteria" }],
     },
@@ -80,13 +81,13 @@ export const JOB_RUNS: Run[] = [
     title: "Tune notification chime envelope to prevent clipping",
     workflow: null,
     model: "gpt-sol", modelVersion: "6.2", effort: "medium",
-    status: { state: "paused_limit", resumeAt: "03:18" },
-    stage: "implement",
+    status: { state: "paused_limit", resumeAt: "19:40" },
+    stage: "work",
     skippedStages: [],
-    now: "Paused on Codex 5h quota limit; auto-resumes at 03:18",
+    now: "Paused on Codex 5h quota limit; auto-resumes at 19:40",
     question: null,
     events: [
-      { atMin: 76, kind: "limit", label: "Codex 5h limit reached, resumes 03:18" },
+      { atMin: 76, kind: "limit", label: "Codex 5h limit reached, resumes 19:40" },
     ],
     maxRounds: 7,
     budget: { unit: "tokens", max: 120_000 },
@@ -116,8 +117,8 @@ export const JOB_RUNS: Run[] = [
     worktree: "~/Projects/worktrees/orbit-audio/chime-envelope",
     head: "3f80a11",
     loops: [
-      { from: "verify", to: "implement", reason: "Peak amplitude still above -1 dBFS", atMin: 28 },
-      { from: "verify", to: "implement", reason: "Click artifact returned on short chimes", atMin: 55 },
+      { from: "verify", to: "work", reason: "Peak amplitude still above -1 dBFS", atMin: 28 },
+      { from: "verify", to: "work", reason: "Click artifact returned on short chimes", atMin: 55 },
     ],
     tags: ["audio", "quota"],
     updatedMinAgo: 12,
@@ -128,23 +129,17 @@ export const JOB_RUNS: Run[] = [
       { id: "s1", label: "Adjust WebAudio gain ramp", model: "gpt-sol", modelVersion: "6.2", effort: "medium", agent: "coder", state: "waiting", attempts: 3, minutes: 78, tokens: 95_000, costUsd: null },
     ],
     stream: [
-      { stage: "implement", minutesAgo: 12, at: "02:26:33", kind: "warn", text: "Rate limit reached for Codex 5h window. Scheduled resume at 03:18." },
+      { stage: "work", minutesAgo: 12, at: "19:04:33", kind: "warn", text: "Rate limit reached for Codex 5h window. Scheduled resume at 19:40." },
     ],
     findings: [],
     files: [{ path: "src/audio/chime.ts", added: 14, removed: 6, uncommitted: true }],
     review: {
       summary: "Adjusted WebAudio gain ramp to eliminate click artifacts on short notification chimes.",
       criteria: [
-        { text: "Peak amplitude stays below -1 dBFS", met: false, evidence: "Paused on Codex 5h quota" },
+        unproven('A chime never clips', 'The run paused on the Codex quota before it measured the chimes.', 'design-37'),
       ],
       blocks: [
         { kind: "criteria" },
-        {
-          kind: "comparison",
-          screens: [
-            { id: "scr-5", title: "Waveform Envelope", caption: "Attack/release ramp comparison", kind: "chart", change: "changed" },
-          ],
-        },
       ],
     },
   },
@@ -157,12 +152,12 @@ export const JOB_RUNS: Run[] = [
     title: "Find why the nightly backup grew",
     model: "claude-sonnet", modelVersion: "5.6", effort: "medium",
     status: { state: "completed" },
-    stage: "implement",
+    stage: "work",
     now: "Answered: session logs are kept uncompressed",
     branch: "nightdokk/session-58",
     stream: [
-      { stage: "implement", minutesAgo: 58, at: "09:40:12", kind: "bash", text: "du -sh data/sessions", call: { id: "session-58-1", status: "done", output: "2.1G\tdata/sessions", seconds: 2 } },
-      { stage: "implement", minutesAgo: 55, at: "09:43:40", kind: "done", text: "Most of the new size is `stream.jsonl` of finished sessions. They are stored uncompressed. Do you want me to write a task for compressing them?" },
+      { stage: "work", minutesAgo: 58, at: "09:40:12", kind: "bash", text: "du -sh data/sessions", call: { id: "session-58-1", status: "done", output: "2.1G\tdata/sessions", seconds: 2 } },
+      { stage: "work", minutesAgo: 55, at: "09:43:40", kind: "done", text: "Most of the new size is `stream.jsonl` of finished sessions. They are stored uncompressed. Do you want me to write a task for compressing them?" },
     ],
     updatedMinAgo: 28_800,
     elapsedSec: 240,

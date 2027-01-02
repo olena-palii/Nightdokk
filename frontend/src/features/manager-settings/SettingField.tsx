@@ -1,5 +1,5 @@
 import type { ActionRule, ManagerSettings, RunQuestionRule } from '@/domain/managers';
-import { skills } from '@/features/definition-link/definitions';
+import { skills } from '@/features/definition-texts/definitions';
 import { NumberField, Select, type SelectOption } from '@/ui';
 
 const RUN_QUESTION_OPTIONS: readonly SelectOption<RunQuestionRule>[] = [

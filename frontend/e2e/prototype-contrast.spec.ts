@@ -22,17 +22,7 @@ const PAGES = [
     route: 'statistics/profiles',
     title: 'Statistics',
     ready: 'How its runs ended',
-    shapes: [
-      '.bar-meter',
-      '.chart-bad',
-      '.chart-checks',
-      '.chart-good',
-      '.chart-review',
-      '.chart-waiting',
-      '.chart-warn',
-      '.chart-work',
-      '.level > *',
-    ],
+    shapes: ['.chart-bad', '.chart-checks', '.chart-good', '.chart-review', '.chart-waiting', '.chart-warn', '.chart-work', '.level > *'],
   },
   {
     route: 'statistics/reviews',
@@ -53,8 +43,8 @@ const PAGES = [
     shapes: ['.chart-lead', '.chart-manual', '.level > *'],
   },
   {
-    route: 'agents/requests',
-    title: 'Agents',
+    route: 'runs/requests',
+    title: 'Runs',
     ready: 'Permission',
     shapes: [
       '.level > *',
@@ -84,7 +74,7 @@ const PAGES = [
   {
     route: 'stages',
     title: 'Agent setup',
-    ready: 'Orchestrator profile',
+    ready: 'Run profile',
     shapes: ['.level > *', '[role="switch"]'],
   },
   {

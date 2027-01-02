@@ -6,21 +6,24 @@ import pytest
 
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.sessions import SqliteEventRepository
+from nightdokk.app.recovery import UNFINISHED
 from nightdokk.app.stream_files import ReplyFile
 from nightdokk.core.models import Session
 from nightdokk.core.ports import (
     TokenCounts,
 )
 from nightdokk.core.state_machine import SessionState
-from support import Lifecycle, open_question
+from support import Lifecycle, archive_now, open_question
 
 
-def test_completion_archives_logs_and_records_unknown_usage(lifecycle: Lifecycle) -> None:
+def test_only_an_archive_compresses_logs_and_records_unknown_usage(lifecycle: Lifecycle) -> None:
     service, session, execution, _, usage = lifecycle
     execution.lines = ["id\n", "raw agent output\n", "done\n"]
     assert service.start(session, "hello").state is SessionState.RUNNING
     assert service.consume_logs(session.id).state is SessionState.COMPLETED
     directory = service.artifact_directory(session.id)
+    assert (directory / "stream.jsonl").read_bytes() == b"id\nraw agent output\ndone\n"
+    archive_now(service, session.id)
     assert not (directory / "stream.jsonl").exists()
     assert (
         gzip.decompress((directory / "stream.jsonl.gz").read_bytes())
@@ -102,7 +105,7 @@ def test_a_suppressed_warning_does_not_count_towards_the_event_limit(
     while events.count_events(session.id) < 30:
         events.append_event(session.id, "tool_call", "{}", clock.now())
     execution.lines = ["new a"]
-    assert service.consume_logs(session.id).state is SessionState.COMPLETED
+    assert service.consume_logs(session.id).error_message == UNFINISHED
 
 
 def test_preflight_failure_stores_no_session(lifecycle: Lifecycle) -> None:

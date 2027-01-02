@@ -61,9 +61,11 @@ export function scrollEverything(page: Page, share = 0.5) {
   );
 }
 
+const STOPS_WHEN_YOU_LEAVE = '[aria-label="Start dictation"]';
+
 async function nextControl(page: Page, done: readonly string[]): Promise<Control | null> {
   return page.evaluate(
-    ({ controls, done, mark }) => {
+    ({ controls, done, mark, leftOut }) => {
       for (const marked of document.querySelectorAll(`[${mark}]`)) marked.removeAttribute(mark);
       const kindOf = (element: Element) => {
         const path = [];
@@ -80,7 +82,7 @@ async function nextControl(page: Page, done: readonly string[]): Promise<Control
       const free = parts
         .flatMap((part) => [...part.querySelectorAll(controls)])
         .filter((element) => element.checkVisibility() && !element.matches(':disabled, [aria-disabled="true"], [readonly]'))
-        .filter((element) => element.getAttribute('aria-selected') !== 'true')
+        .filter((element) => element.getAttribute('aria-selected') !== 'true' && !element.matches(leftOut))
         .map((element) => ({ element, kind: kindOf(element) }))
         .filter(({ kind }) => !done.includes(kind));
       const first = free[0];
@@ -90,7 +92,7 @@ async function nextControl(page: Page, done: readonly string[]): Promise<Control
       const name = last.element.getAttribute('aria-label') ?? last.element.textContent;
       return { kind: last.kind, name: name.trim().slice(0, 60) };
     },
-    { controls: CONTROLS, done, mark: MARK },
+    { controls: CONTROLS, done, mark: MARK, leftOut: STOPS_WHEN_YOU_LEAVE },
   );
 }
 
@@ -110,6 +112,8 @@ export async function changeNextControl(page: Page, done: string[]): Promise<Con
   else if (role === 'combobox') {
     await target.evaluate((element: HTMLElement) => element.click());
     await page.getByRole('option').last().click();
+    const company = page.getByRole('button', { name: 'Change company' });
+    if (await company.isVisible()) await company.click();
   } else if (tag === 'TEXTAREA' || (tag === 'INPUT' && !['checkbox', 'radio'].includes(type ?? ''))) {
     await target.fill(numeric ? '2' : 'a');
     await target.blur();

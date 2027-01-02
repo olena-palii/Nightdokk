@@ -9,7 +9,10 @@ RunLoad = tuple[OrchestratorRunState, SessionState | None]
 
 
 def holds_place(run: OrchestratorRunState, step: SessionState | None) -> bool:
-    return run == OrchestratorRunState.RUNNING and step != SessionState.WAITING_INPUT
+    return run == OrchestratorRunState.RUNNING and step not in (
+        SessionState.WAITING_INPUT,
+        SessionState.COMPLETED,
+    )
 
 
 def free_places(capacity: int, loads: Iterable[RunLoad]) -> int:

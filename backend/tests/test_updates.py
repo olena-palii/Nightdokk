@@ -11,7 +11,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from demo.fakes import FakeClock, FakeExecutionNode, FakeProvider
+from demo.fakes import FakeClock, FakeConnection, FakeExecutionNode, FakeProvider
 from nightdokk.adapters import git as git_adapter
 from nightdokk.adapters.code_repository import GitCodeRepository
 from nightdokk.app.session_host import SessionStorage
@@ -522,7 +522,7 @@ def _slow_remote(installed: Path, tmp_path: Path) -> int:
     reader = os.open(alive, os.O_RDONLY | os.O_NONBLOCK)
     script = tmp_path / "slow-ssh"
     script.write_text(
-        f"#!/bin/sh\nexec 3>'{alive}'\necho started >&3\nsleep 60 &\nwait\n", encoding="utf-8"
+        f"#!/bin/sh\nexec 3>'{alive}'\nsleep 60 &\necho started >&3\nwait\n", encoding="utf-8"
     )
     script.chmod(0o700)
     _git(installed, "remote", "set-url", "origin", "ssh://example.invalid/repo")
@@ -649,6 +649,7 @@ def _app(root: Path, code: Path | None) -> FastAPI:
         database=DatabaseFiles(root / "test.db"),
         git_binary=Path(GIT),
         runtime=SessionRuntime(
+            connection=FakeConnection(),
             execution=FakeExecutionNode(),
             providers={"codex": FakeProvider()},
             storage=SessionStorage(root / "sessions", root / "artifacts", 100, 4096),

@@ -1,9 +1,10 @@
 import type { ChangeSize } from '@/domain/changeSizes';
 import type { ProjectArea } from '@/domain/projectAreas';
 import type { EffortLevel } from '@/domain/effort';
+import type { ModelChoice } from '@/domain/models';
 import type { runModels, StageId } from '@/domain/types';
 
-export type StageConfigId = 'orchestrator' | StageId;
+export type StageConfigId = StageId;
 export type StageModelId = keyof typeof runModels;
 
 export interface StageLimits {
@@ -18,7 +19,7 @@ export interface StageStepConfig {
   name: string;
   description: string;
   enabled: boolean;
-  model: StageModelId;
+  model: ModelChoice;
   effort: EffortLevel;
   agent: string;
   skills: string[];
@@ -36,15 +37,20 @@ export interface StageVersionEntry {
 export interface StageDefinition {
   id: StageConfigId;
   name: string;
-  kind: 'orchestrator' | 'work' | 'stage';
+  kind: 'work' | 'stage';
   summary: string;
   enabled: boolean;
   main: number;
   versions: StageVersionEntry[];
 }
 
+export function shownVersion(version: string | undefined, main: number, total: number): number {
+  const parsed = Number(/^v(\d+)$/.exec(version ?? '')?.[1] ?? main);
+  return parsed >= 1 && parsed <= total ? parsed : main;
+}
+
 export function hasOneAgent(kind: StageDefinition['kind']): boolean {
-  return kind === 'orchestrator' || kind === 'work';
+  return kind === 'work';
 }
 
 export function formatStageLimits(limits?: StageLimits): string | null {

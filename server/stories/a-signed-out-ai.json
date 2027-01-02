@@ -1,0 +1,26 @@
+{
+  "about": "The AI is signed out. Its run waits and a second one stays in the queue until you sign in and try again.",
+  "steps": [
+    { "call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run" },
+    { "container": 1, "says": ["id", "signed out"], "exits": 1 },
+    { "pass_seconds": 10 },
+    { "call": "GET /api/runs/{run.id}" },
+    { "call": "GET /api/sign-ins" },
+    { "call": "POST /api/runs", "body": {"task": "Second task"}, "save_as": "second" },
+    { "pass_seconds": 10 },
+    { "call": "GET /api/runs/{second.id}" },
+    { "call": "GET /api/queue" },
+    { "pass_seconds": 120 },
+    { "call": "GET /api/runs/{run.id}" },
+    { "call": "POST /api/sign-ins/claude/try-again" },
+    { "pass_seconds": 20 },
+    { "call": "GET /api/runs/{run.id}" },
+    { "call": "GET /api/runs/{second.id}" },
+    { "container": 2, "says": ["progress"] },
+    { "pass_seconds": 20 },
+    { "call": "GET /api/runs/{run.id}" },
+    { "call": "GET /api/runs/{second.id}" },
+    { "call": "GET /api/queue" },
+    { "call": "GET /api/sign-ins" }
+  ]
+}

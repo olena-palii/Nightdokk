@@ -5,7 +5,8 @@ import { useApiRunDetails } from './useApiRunDetails';
 
 type Run = Awaited<ReturnType<typeof api.run>>;
 
-const run = (id: string, finished_at: string | null = null) => ({ id, kind: 'workflow', steps: [], finished_at }) as unknown as Run;
+const run = (id: string, finished_at: string | null = null) =>
+  ({ id, kind: 'workflow', steps: [], state: finished_at === null ? 'running' : 'completed', finished_at }) as unknown as Run;
 
 function lateAnswer() {
   let answer: (run: Run) => void = () => undefined;
@@ -52,7 +53,7 @@ describe('useApiRunDetails', () => {
 
   it('reads each step with the reason why it waits or failed', async () => {
     const usage = { input_tokens: 1200, output_tokens: 300 };
-    const steps = ['limit', 'podman', 'retry', 'broken', 'works', 'cancel'].map((id) => ({
+    const steps = ['limit', 'podman', 'retry', 'broken', 'works', 'cancel', 'offline', 'reconnects', 'gone'].map((id) => ({
       session_id: id,
       models: ['claude-opus-5'],
       usage,
@@ -63,12 +64,17 @@ describe('useApiRunDetails', () => {
       podman: { paused_limit: { resume_at }, recovery: { problem: { kind: 'node_unavailable' } } },
       retry: { paused_limit: { resume_at }, recovery: { problem: { kind: 'retrying', error: 'no such image' } } },
       broken: { state: 'failed', error_message: 'exit 1', paused_limit: null },
-      works: { state: 'running', paused_limit: null, orchestrator: { step_id: 'plan' } },
+      works: { state: 'running', paused_limit: null, recovery: { problem: null }, orchestrator: { step_id: 'plan' } },
       cancel: { state: 'running', cancelling: true, paused_limit: { resume_at }, recovery: { problem: null } },
+      offline: { state: 'paused_limit', paused_limit: { resume_at }, recovery: { problem: { kind: 'no_connection' } } },
+      reconnects: { state: 'running', paused_limit: null, recovery: { problem: { kind: 'no_connection' } } },
+      gone: { state: 'cancelled', paused_limit: null, recovery: { problem: { kind: 'no_connection' } } },
     };
     vi.spyOn(api, 'run').mockResolvedValue({ ...run('a'), steps } as unknown as Run);
     vi.spyOn(api, 'session').mockImplementation((id) =>
-      Promise.resolve({ id, title: `Step ${id}`, agent: 'coder', ...sessions[id] } as unknown as Awaited<ReturnType<typeof api.session>>),
+      Promise.resolve({ id, title: `Step ${id}`, agent: 'coder', archived_at: null, ...sessions[id] } as unknown as Awaited<
+        ReturnType<typeof api.session>
+      >),
     );
     const { result } = openRun('a');
     await seconds(0);
@@ -81,6 +87,9 @@ describe('useApiRunDetails', () => {
       ['broken', { kind: 'session_failed', error: 'exit 1' }],
       ['works', null],
       ['cancel', { kind: 'cancelling' }],
+      ['offline', { kind: 'no_connection' }],
+      ['reconnects', { kind: 'no_connection' }],
+      ['gone', null],
     ]);
     expect(found[4]).toMatchObject({ title: 'Step works', agent: 'coder', step_id: 'plan', models: ['claude-opus-5'], usage });
   });
@@ -147,5 +156,26 @@ describe('useApiRunDetails', () => {
     expect(read).toHaveBeenCalledTimes(1);
     rerender('a');
     expect(result.current.load).toMatchObject({ phase: 'found', run: { id: 'a' } });
+  });
+
+  it('calls a run missing when its address holds no id', async () => {
+    vi.spyOn(api, 'run').mockRejectedValue(new ApiError(422, 'Input should be a valid UUID'));
+    const { result } = openRun('nothing');
+    await seconds(0);
+    expect(result.current.load).toEqual({ phase: 'missing' });
+  });
+
+  it('stops asking while its page is hidden, and keeps what it knows', async () => {
+    const read = vi.spyOn(api, 'run').mockResolvedValue(run('a'));
+    const { result, rerender } = renderHook((shown: boolean) => useApiRunDetails('a', shown), { initialProps: true });
+    await seconds(0);
+    const before = read.mock.calls.length;
+    rerender(false);
+    await seconds(30);
+    expect(read).toHaveBeenCalledTimes(before);
+    expect(result.current.load).toMatchObject({ phase: 'found', run: { id: 'a' } });
+    rerender(true);
+    await seconds(0);
+    expect(read).toHaveBeenCalledTimes(before + 1);
   });
 });

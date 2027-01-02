@@ -4,9 +4,9 @@ Approved on 2026-12-30. The parts that are not built yet are in the [roadmap](..
 
 ## Goal
 
-When you cancel a session, it ends as cancelled, whatever else happens at that moment. When you answer an agent, it gets your answer once. A session ends when you or the orchestrator say so, not when the agent stops talking. Neither depends on whether Podman answers just then or the system restarts.
+When you cancel a session, it ends as cancelled, whatever else happens at that moment. When you answer an agent, it gets your answer once. A session ends when you or the run say so, not when the agent stops talking. Neither depends on whether Podman answers just then or the system restarts.
 
-A **session** here is one agent at work in its own container. Each step of an orchestrator run is a session too, not only the ones on the Sessions page.
+A **session** here is one agent at work in its own container. Each step of a run is a session too, not only the ones on the Sessions page.
 
 ## Why
 
@@ -18,7 +18,7 @@ A session is changed from several places: your buttons, the reader of the agent'
 - **A restart forgets a cancel.** That a cancel is under way is known only in memory. If the system stops at that moment, the session goes on after the restart.
 - **A slow answer holds up the others.** Replies are handled one at a time across all sessions.
 - **An answer is refused while Podman does not answer.** You have to send it again yourself.
-- **An agent ends its own session.** When it stops without a question, the session is closed for good and you cannot write to it again. A coordinator could not lead a run this way, and a work agent could not continue after your feedback.
+- **An agent ends its own session.** When it stops without a question, the session is closed for good and you cannot write to it again. The run agent could not continue after your feedback.
 
 ### Why now
 
@@ -28,7 +28,7 @@ Pausing a run and writing to a working agent add two more ways to stop and start
 
 ### Words
 
-- An **action** is what should happen to a session: start, reply, resume, pause, end of an answer, failure, cancel, or archive. It comes from you, from the orchestrator, or from the system itself, for example when an agent has ended its answer.
+- An **action** is what should happen to a session: start, reply, resume, pause, end of an answer, failure, cancel, or archive. It comes from you, from the run, or from the system itself, for example when an agent has ended its answer.
 - An action is **accepted** when it is saved in the database, and **refused** when the system decides not to save it. For example, a second cancel is refused, because the first one already does the work. If the database does not answer, the action is neither: you see an error and can send it again.
 - The **current container** of a session is the one whose agent got the message of the latest start, reply, or resume.
 - A **report** is an action that the system saves about an agent: the end of its answer, its failure, or a pause for a limit.
@@ -118,13 +118,13 @@ A session can be archived at any time. The archive is an action like the others:
 Only the one who started a session archives it, never the agent in it:
 
 - **You**, for a session in which you talk to an agent directly. Until then it stays in the list of active sessions. It has no running container unless its agent works, so an open session only takes up disk space.
-- **The orchestrator**, for the sessions of a run. A run is over when it is Done or Cancelled. Then the archive of each of its sessions is saved together with the end of the run, so none is forgotten. A run in Review still waits for you, and a Failed run can be tried again, so neither is over, and their sessions stay open.
+- **The run**, for its sessions. A run is over when it is Done or Cancelled. Then the archive of each of its sessions is saved together with the end of the run, so none is forgotten. A run in Review still waits for you, and a Failed run can be tried again, so neither is over, and their sessions stay open. To close a Failed run, you cancel it: it becomes Cancelled, and its sessions are archived with it.
 
 ### Containers
 
 Each container that the system starts for an agent has labels: which copy of the system started it, for which session, and for which action. The system asks Podman for all containers with its own label, on the whole computer. It does not count or touch any other container. The system itself does not run in a container.
 
-Each agent of a run has its own session and container. So when a work agent has finished and the coordinator still works, the first container is stopped and the second one runs.
+Each agent of a run has its own session and container. So when the run agent has finished and a review agent works, the first container is stopped and the second one runs.
 
 What is kept when no agent works:
 
@@ -135,7 +135,7 @@ What is kept when no agent works:
 
 The project files are in a folder on your disk, not in the container. So a new container finds them as they were left, also the changes that are not committed.
 
-No other session uses the folder of a session in which you talk to an agent directly. The agents of a run work on the same change, so they share the folder of the run and take turns. Only a review that changes files, such as mutation testing, works on a copy of its own. The coordinator can only read it. When a work agent is called again, it may find changes that another agent of its run made meanwhile.
+No other session uses the folder of a session in which you talk to an agent directly. The agents of a run work on the same change, so they share the folder of the run. Agents that change files take turns. Review steps that only read work at the same time. A review that changes files, such as mutation testing, works on a copy of its own. When the run agent is called again, it may find changes that another agent of its run made meanwhile.
 
 What an agent had only inside the container, such as a program it installed or a server it started, is gone when the container stops.
 
@@ -169,7 +169,7 @@ The last two are already built.
 | Save every action in the database, and let one executor per session carry it out | A saved action survives a restart. Containers are changed in one place, so a new action, such as a pause, only has to be saved |
 | Accept a cancel at once and finish it as soon as Podman allows | You press once and do not have to watch whether Podman is back |
 | Handle replies one at a time for each session | Sessions do not depend on each other, so a slow one holds up no other |
-| Let only you or the orchestrator close a session | A run waits in Review until you approve it or ask for changes, so its agents must still be reachable |
+| Let only you or the run close a session | A run waits in Review until you approve it or ask for changes, so its agents must still be reachable |
 | Save a reply also while Podman does not answer, and give it to the agent when Podman is back | Your text is not lost, and you do not have to send it again |
 
 ### What you see
@@ -217,7 +217,7 @@ At every change of a session or an action:
 27. An action is never Given up after an agent got its message.
 28. A reply to a question is saved only while that question is open.
 29. A session is archived only by the one who started it.
-30. The system never deletes or overwrites the files or the conversation of a session that is not archived.
+30. The system never deletes or overwrites the files or the conversation of a session that is not archived, except messages that are more than 90 days old.
 
 At every refused action:
 
@@ -241,7 +241,7 @@ What "matches" means in 4 is in the table [Session state after each action](#ses
 ## Out of scope
 
 - When the files of a closed session are deleted, and what happens to changes that were not committed.
-- The run of an orchestrator as a whole: its queue, which step comes next, and approvals. The orchestrator still decides which session starts.
+- The run as a whole: its queue, which step comes next, and approvals. The run still decides which session starts.
 - A new session or a new run while Podman does not answer. It is still refused.
 - How often and how long a session tries again after an error of the provider.
 - Pausing a run and writing to a working agent. They are built on top of this.

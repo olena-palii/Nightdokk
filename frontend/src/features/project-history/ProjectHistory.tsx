@@ -1,15 +1,47 @@
-import { formatTokens } from '@/domain/format';
-
-import { EmptyState } from '@/ui';
-import { HistoryEntryItem } from './HistoryEntryItem';
-import { HistoryTotals } from './HistoryTotals';
-import { formatDay, groupByDay, summarize, type HistoryEntry } from '@/domain/history';
+import { EmptyState, PageHeader, Tabs, type TabItem } from '@/ui';
+import { RecordLink } from '@/features/linked-text/RecordLink';
+import { RollbackStatistics } from '@/features/rollback-statistics/RollbackStatistics';
+import { HistoryTotals } from '@/features/history-totals/HistoryTotals';
+import { Timeline } from './Timeline';
+import { summarize, type HistoryEntry } from '@/domain/history';
+import { timeline, type Rollback } from '@/domain/rollback';
 import { useRunsStore } from '@/store/runs';
 import { useInsightsStore } from '@/store/insights';
 import { useProjectsStore } from '@/store/projects';
+import { useRollbacksStore } from '@/store/rollbacks';
 
-function HistoryTimeline({ entries, onOpenRun }: { entries: readonly HistoryEntry[]; onOpenRun: (runId: string) => void }) {
+function UpdateWaits({ rollbacks }: { rollbacks: readonly Rollback[] }) {
+  const { installedAt } = useRollbacksStore();
+  const waiting = rollbacks.filter((rollback) => `${rollback.date} ${rollback.time}` > installedAt).length;
+  if (waiting === 0) return null;
+  return (
+    <p role="status" className="text-style-body">
+      {waiting === 1 ? '1 rollback waits' : `${String(waiting)} rollbacks wait`} for the next update.{' '}
+      <RecordLink to={{ page: 'settings', section: 'update' }}>Open Update</RecordLink>
+    </p>
+  );
+}
+
+type HistoryTab = 'history' | 'rollbacks';
+
+const TABS: readonly TabItem<HistoryTab>[] = [
+  { id: 'history', label: 'History' },
+  { id: 'rollbacks', label: 'Rollbacks' },
+];
+
+function History({
+  entries,
+  rollbacks,
+  at,
+  onOpenRun,
+}: {
+  at: string | undefined;
+  entries: readonly HistoryEntry[];
+  rollbacks: readonly Rollback[];
+  onOpenRun: (runId: string) => void;
+}) {
   const { runs } = useRunsStore();
+  const { since } = useRollbacksStore();
   if (entries.length === 0) {
     return <EmptyState>No history yet. Runs appear here once an agent starts working.</EmptyState>;
   }
@@ -21,32 +53,39 @@ function HistoryTimeline({ entries, onOpenRun }: { entries: readonly HistoryEntr
           cleanedUp={new Set(entries.map((entry) => entry.runId).filter((id) => !runs.some((run) => run.id === id))).size}
         />
       </div>
-      <div className="min-w-0 space-y-3">
-        {groupByDay(entries).map((day) => (
-          <section key={day.date} aria-label={formatDay(day.date)}>
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 pb-2">
-              <h2 className="text-style-heading">{formatDay(day.date)}</h2>
-              <span className="text-style-caption tabular-nums">{formatTokens(day.tokens)} tokens</span>
-            </div>
-            <ol>
-              {day.entries.map((entry) => (
-                <HistoryEntryItem key={entry.id} entry={entry} run={runs.find((run) => run.id === entry.runId)} onOpenRun={onOpenRun} />
-              ))}
-            </ol>
-          </section>
-        ))}
-      </div>
+      <Timeline days={timeline(entries, rollbacks, since)} onOpenRun={onOpenRun} pointedId={at} />
     </div>
   );
 }
 
-export function HistoryPage({ onOpenRun }: { onOpenRun: (runId: string) => void }) {
+export function HistoryPage({
+  tab,
+  at,
+  onTabChange,
+  onOpenRun,
+}: {
+  tab: HistoryTab;
+  at?: string;
+  onTabChange: (tab: HistoryTab) => void;
+  onOpenRun: (runId: string) => void;
+}) {
   const { history } = useInsightsStore();
+  const { rollbacks } = useRollbacksStore();
   const { isProjectVisible } = useProjectsStore();
+  const shown = rollbacks.filter((rollback) => isProjectVisible(rollback.projectId));
 
   return (
-    <div className="@container">
-      <HistoryTimeline entries={history.filter((entry) => isProjectVisible(entry.projectId))} onOpenRun={onOpenRun} />
-    </div>
+    <section aria-label="Project history" className="@container space-y-4">
+      <PageHeader title="Project history" />
+      <Tabs placement="head" label="Project history sections" tabs={TABS} value={tab} onChange={onTabChange} />
+      {tab === 'rollbacks' ? (
+        <RollbackStatistics />
+      ) : (
+        <>
+          <UpdateWaits rollbacks={shown} />
+          <History entries={history.filter((entry) => isProjectVisible(entry.projectId))} rollbacks={shown} at={at} onOpenRun={onOpenRun} />
+        </>
+      )}
+    </section>
   );
 }

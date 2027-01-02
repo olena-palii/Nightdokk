@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { agentsRoute, formatRoute, INBOX_ROUTE, parseRoute, sessionsRoute, type PrototypeRoute } from './route';
+import { agentsRoute, formatRoute, parseRoute, sessionsRoute, type PrototypeRoute, currentAddress } from './route';
 
 const ROUTES: readonly [address: string, route: PrototypeRoute][] = [
-  ['#/agents/requests', agentsRoute('requests')],
-  ['#/agents/requests/run-104/changes', { page: 'agents', tab: 'requests', runId: 'run-104', detailTab: 'changes' }],
-  ['#/agents/ready/run-103/report', { page: 'agents', tab: 'ready', runId: 'run-103', detailTab: 'report' }],
+  ['#/runs/requests', agentsRoute('requests')],
+  ['#/runs/requests/run-104/changes', { page: 'agents', tab: 'requests', runId: 'run-104', detailTab: 'changes' }],
+  ['#/runs/ready/run-103/report', { page: 'agents', tab: 'ready', runId: 'run-103', detailTab: 'report' }],
   ['#/sessions/active', sessionsRoute('active')],
   ['#/sessions/archived/session-57/chat', sessionsRoute('archived', 'session-57')],
-  ['#/inbox', INBOX_ROUTE],
   ['#/stages', { page: 'stages', stageKey: null }],
   ['#/manager-setup', { page: 'manager-setup', profile: null }],
   ['#/stages/profile/Low%20cost', { page: 'stages', stageKey: null, profile: 'Low cost' }],
   ['#/stages/verify/v1', { page: 'stages', stageKey: 'verify', version: 'v1' }],
+  ['#/history', { page: 'history' }],
+  ['#/history/rollbacks', { page: 'history', tab: 'rollbacks' }],
+  ['#/history/at/rollback-1', { page: 'history', at: 'rollback-1' }],
   ['#/statistics/compare', { page: 'statistics', tab: 'compare' }],
   ['#/statistics/reviews', { page: 'statistics', tab: 'reviews', part: 'findings' }],
   ['#/statistics/reviews/cost', { page: 'statistics', tab: 'reviews', part: 'cost' }],
@@ -32,15 +34,31 @@ describe('routes', () => {
   });
 
   it('opens Ready on the report and Requests on the chat', () => {
-    expect(parseRoute('#/agents/ready/run-103')).toMatchObject({ detailTab: 'report' });
-    expect(parseRoute('#/agents/requests/run-104')).toMatchObject({ detailTab: 'chat' });
+    expect(parseRoute('#/runs/ready/run-103')).toMatchObject({ detailTab: 'report' });
+    expect(parseRoute('#/runs/requests/run-104')).toMatchObject({ detailTab: 'chat' });
   });
 
   it.each([
+    ['#/agents', '#/runs'],
+    ['#/agents/', '#/runs/'],
+    ['#/agents/done/run-111/issues', '#/runs/done/run-111/issues'],
+    ['#/agents?from=mail', '#/runs?from=mail'],
+    ['#/agents/sessions/run-104', '#/agents/sessions/run-104'],
+    ['#/agentsmith', '#/agentsmith'],
+  ])('renames the old address %s to %s', (old, now) => {
+    expect(currentAddress(old)).toBe(now);
+  });
+
+  it.each([
+    ['#/agents', '#/runs/orchestrators'],
+    ['#/agents/requests/run-104/changes', '#/runs/requests/run-104/changes'],
     ['#/agents/sessions', '#/sessions/active'],
     ['#/agents/sessions/run-104/effort', '#/sessions/active/run-104/effort'],
     ['#/agents/sessions/run-104/overview/plan', '#/sessions/active/run-104/plan'],
     ['#/run/run-104/overview/plan', '#/run/run-104/plan'],
+    ['#/statistics/history', '#/history'],
+    ['#/knowledge', '#/notes'],
+    ['#/knowledge/note-3', '#/notes/note-3'],
   ])('reads the old address %s as %s', (old, now) => {
     expect(formatRoute(parseRoute(old))).toBe(now);
   });

@@ -1,7 +1,7 @@
 import { formatTokens, formatUsd, runTotals } from './format';
 import type { ProviderId, Run, RunBudget, RunLimits } from './types';
 
-export const DEFAULT_RUN_LIMITS: RunLimits = { maxRounds: 7, maxBudgetUsd: 5, maxTokens: 2_000_000 };
+export const DEFAULT_RUN_LIMITS: RunLimits = { maxRounds: 7, maxBudgetUsd: 5, maxTokens: 2_000_000, fallbackWaitMin: 30 };
 
 const PRICED_PROVIDERS: ReadonlySet<ProviderId> = new Set(['claude']);
 

@@ -33,11 +33,11 @@ function VaultPreview() {
 }
 
 const NOTE_DEMOS: readonly { title: string; noteId: string; runs: Run[] }[] = [
-  { title: 'Note with runs', noteId: 'note-1', runs: INITIAL_RUNS },
-  { title: 'Note without runs', noteId: 'note-2', runs: INITIAL_RUNS },
+  { title: 'Note with runs', noteId: 'note-7', runs: INITIAL_RUNS },
+  { title: 'Note without runs', noteId: 'note-5', runs: INITIAL_RUNS },
   {
     title: 'Note with a missing run',
-    noteId: 'note-1',
+    noteId: 'note-7',
     runs: INITIAL_RUNS.filter((run) => run.id !== 'run-104'),
   },
 ];

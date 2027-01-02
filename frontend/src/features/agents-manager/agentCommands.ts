@@ -32,6 +32,7 @@ const archivedReply = (run: Run) => `${run.id} is archived and read-only.`;
 
 function sendReply(run: Run, text: string, actions: AgentActions): string {
   if (run.status.state !== 'waiting_input') return `${run.id} is not waiting for an answer.`;
+  if (run.status.reason === 'auth') return `${run.id} waits for a sign-in. Sign in under Settings, Accounts.`;
   if (run.status.reason === 'plan_approval') return `${run.id} has a plan to approve. Approve it or ask for a change in its chat.`;
   actions.replyToRun(run.id, text);
   return run.planning ? `Sent your answer to ${run.id}. It goes on with the plan.` : `Sent your reply to ${run.id}. It is working again.`;
@@ -48,7 +49,7 @@ function runCommand(command: string, run: Run, text: string, actions: AgentActio
     default:
       if (run.pr?.review !== 'awaiting_you') return `${run.id} is not waiting for your review.`;
       actions.decidePr(run.id, changesRequested(run.pr, run.base, text));
-      return `Sent ${run.id} back to Implement: ${text}`;
+      return `Sent ${run.id} back to Work: ${text}`;
   }
 }
 

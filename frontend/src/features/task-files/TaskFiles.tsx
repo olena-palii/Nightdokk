@@ -8,19 +8,16 @@ export function TaskFiles({ ticket }: { ticket: Ticket }) {
   const { setTicketFiles } = useBoardsStore();
   const [problem, setProblem] = useState<string | null>(null);
   const files = ticket.files ?? [];
-  const tiles: TileFile[] = [
-    ...(ticket.images ?? []).map(({ id, name, url }) => ({ id, name, source: url })),
-    ...files.map((file, index) => ({
-      id: `file-${String(index)}`,
-      name: file.name,
-      source: file,
-      onRemove: () =>
-        setTicketFiles(
-          ticket.id,
-          files.filter((kept) => kept !== file),
-        ),
-    })),
-  ];
+  const tiles: TileFile[] = files.map((file, index) => ({
+    id: `file-${String(index)}`,
+    name: file.name,
+    source: file,
+    onRemove: () =>
+      setTicketFiles(
+        ticket.id,
+        files.filter((kept) => kept !== file),
+      ),
+  }));
 
   const attach = (incoming: readonly File[]) => {
     if (incoming.length === 0) return;

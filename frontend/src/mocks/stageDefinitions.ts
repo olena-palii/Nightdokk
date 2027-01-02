@@ -1,9 +1,9 @@
 import type { EffortLevel } from "@/domain/effort";
+import type { ModelChoice } from "@/domain/models";
 import type { ProjectArea } from "@/domain/projectAreas";
 import type {
   StageDefinition,
   StageLimits,
-  StageModelId,
   StageStepConfig,
   StageVersionEntry,
 } from "@/features/stage-config/stageData";
@@ -12,7 +12,7 @@ function step(
   id: string,
   name: string,
   description: string,
-  config: { model: StageModelId; effort: EffortLevel; agent: string; skills: string[]; enabled?: boolean; limits?: StageLimits; areas?: ProjectArea[] },
+  config: { model: ModelChoice; effort: EffortLevel; agent: string; skills: string[]; enabled?: boolean; limits?: StageLimits; areas?: ProjectArea[] },
 ): StageStepConfig {
   return {
     id,
@@ -40,96 +40,28 @@ function versioned(
   ];
 }
 
-type AgentConfig = Pick<StageStepConfig, "model" | "effort" | "agent" | "skills">;
+const WORK_NAME = "Run agent";
+const WORK_SUMMARY = "Makes the task clear, changes the code, answers the review and writes the report.";
+const WORK_SKILLS = ["reproduce", "implement", "refactor"];
 
-function workRole(
-  role: { id: "reproduce" | "implement" | "refactor"; name: string; summary: string; limits: StageLimits },
-  text: { base: string; extra: string },
-  pair: { v1: AgentConfig; v2: AgentConfig },
-): StageDefinition {
-  const { id, name, summary, limits } = role;
-  const agent = (config: AgentConfig) => [step(id, name, summary, config)];
-  return {
-    id,
-    name,
-    kind: "work",
-    summary,
-    enabled: true,
-    main: 2,
-    versions: versioned(text.base, text.extra, limits, { v1: agent(pair.v1), v2: agent(pair.v2) }),
-  };
-}
+const workStep = (model: ModelChoice, effort: EffortLevel) =>
+  step("work-agent", WORK_NAME, WORK_SUMMARY, { model, effort, agent: "coder", skills: WORK_SKILLS });
 
 export const INITIAL_STAGE_DEFINITIONS: StageDefinition[] = [
   {
-    id: "orchestrator",
-    name: "Coordinator",
-    kind: "orchestrator",
-    summary: "Leads one run: asks for missing input, chooses the route through Work, decides every issue and writes the report.",
+    id: "work",
+    name: WORK_NAME,
+    kind: "work",
+    summary: WORK_SUMMARY,
     enabled: true,
     main: 2,
     versions: versioned(
-      "Check that the task has enough input and ask the owner when it does not. Choose which agents work and in what order. Decide what to do with everything the checks and the reviewers return.",
-      "Record every decision with its reason, and ask the owner only when you cannot decide.",
+      "Check that the task has enough input and ask the owner when it does not. Write a short plan. Change the code, then fix each finding of the review or write why not. Write the report.",
+      "For a bug, write a failing test first. Ask only what you cannot find out yourself.",
       { maxRounds: 7, maxMinutes: 90, maxTokens: 500_000 },
-      {
-        v1: [
-          step("orch-main", "Coordinator", "Leads one run from the task to the report.", { model: "claude-sonnet", effort: "medium", agent: "autonomous", skills: ["repo-search"] }),
-        ],
-        v2: [
-          step("orch-main", "Coordinator", "Leads one run from the task to the report.", { model: "claude-opus", effort: "high", agent: "autonomous", skills: ["repo-search", "code-review"] }),
-        ],
-      },
+      { v1: [workStep("claude-sonnet", "medium")], v2: [workStep("default", "medium")] },
     ),
   },
-  workRole(
-    {
-      id: "reproduce",
-      name: "Reproduce",
-      summary: "Confirm the reported bug or baseline behavior with a focused failing test before editing code.",
-      limits: { maxRounds: 2, maxMinutes: 20, maxTokens: 80_000 },
-    },
-    {
-      base: "Create a minimal failing test or command that reproduces the issue before touching production code.",
-      extra: "Attach command output and expected vs actual diff to RunProof.",
-    },
-    {
-      v1: { model: "claude-sonnet", effort: "medium", agent: "tester", skills: ["test-suite"] },
-      v2: { model: "claude-sonnet", effort: "medium", agent: "tester", skills: ["repo-search", "test-suite"] },
-    },
-  ),
-  workRole(
-    {
-      id: "implement",
-      name: "Implement",
-      summary: "Write the agreed change within architectural boundaries and project conventions.",
-      limits: { maxRounds: 3, maxMinutes: 45, maxTokens: 250_000 },
-    },
-    {
-      base: "Implement the approved plan cleanly without speculative fallbacks or out-of-scope edits.",
-      extra: "Keep feature folders under 400 lines and run targeted tests before handoff.",
-    },
-    {
-      v1: { model: "claude-sonnet", effort: "medium", agent: "coder", skills: ["repo-search"] },
-      v2: { model: "claude-sonnet", effort: "medium", agent: "coder", skills: ["repo-search", "test-suite"] },
-    },
-  ),
-  workRole(
-    {
-      id: "refactor",
-      name: "Refactor",
-      summary: "Tighten structure, remove duplication, and verify complexity/file limits after green tests.",
-      limits: { maxRounds: 2, maxMinutes: 20, maxTokens: 90_000 },
-    },
-    {
-      base: "Simplify helpers, remove dead code, and verify complexity limits without altering behavior.",
-      extra: "Ensure no circular imports or unused exports remain.",
-    },
-    {
-      v1: { model: "gpt-sol", effort: "medium", agent: "coder", skills: ["code-review"] },
-      v2: { model: "gpt-sol", effort: "medium", agent: "coder", skills: ["code-review", "repo-search"] },
-    },
-  ),
   {
     id: "review",
     name: "Agent review",
@@ -139,14 +71,14 @@ export const INITIAL_STAGE_DEFINITIONS: StageDefinition[] = [
     main: 2,
     versions: versioned(
       "Read the whole diff and the list of decided issues. Report each issue with its place and its reason. Change no file.",
-      "Report only what the coordinator can act on.",
+      "Report only what the run agent can act on.",
       { maxRounds: 2, maxMinutes: 30, maxTokens: 120_000 },
       {
         v1: [
           step("rev-diff", "Diff & risk summary", "Read the diff and name the risky layers.", { model: "claude-opus", effort: "high", agent: "reviewer", skills: ["code-review"], limits: { maxStarts: 3, maxMinutes: 15, maxTokens: 60_000 } }),
         ],
         v2: [
-          step("rev-diff", "Diff & risk summary", "Read the diff and name the risky layers.", { model: "claude-opus", effort: "high", agent: "reviewer", skills: ["code-review"], limits: { maxStarts: 3, maxMinutes: 15, maxTokens: 60_000 } }),
+          step("rev-diff", "Diff & risk summary", "Read the diff and name the risky layers.", { model: "default", effort: "high", agent: "reviewer", skills: ["code-review"], limits: { maxStarts: 3, maxMinutes: 15, maxTokens: 60_000 } }),
           step("rev-design", "Visual & UX review pass", "Check the look and the theme of changed screens.", { model: "claude-sonnet", effort: "medium", agent: "reviewer", skills: ["design-review"], limits: { maxStarts: 2, maxMinutes: 10, maxTokens: 30_000 }, areas: ["ui"] }),
           step("rev-criteria", "Acceptance criteria check", "Compare the result with the plan and name what is missing.", { model: "gpt-sol", effort: "medium", agent: "verifier", skills: ["test-suite"], limits: { maxStarts: 1, maxMinutes: 10, maxTokens: 30_000 } }),
         ],

@@ -1,7 +1,7 @@
 import { Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { DefinitionLink } from '@/features/definition-link/DefinitionLink';
-import { agents } from '@/features/definition-link/definitions';
+import { agents } from '@/features/definition-texts/definitions';
 
 import { AutoGrowTextArea, Badge, Button, CodeTag, DocumentSheet, DocumentText } from '@/ui';
 import { scopeOptionFor, sortScopesInOrder } from './scopeData';

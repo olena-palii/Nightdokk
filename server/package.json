@@ -1,0 +1,48 @@
+{
+  "name": "nightdokk-server",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24.12.0"
+  },
+  "scripts": {
+    "format": "prettier --write \"src/**/*.ts\" \"*.{ts,js,json}\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"*.{ts,js,json}\"",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
+    "knip": "knip && knip --production",
+    "cycles": "dpdm --no-tree --no-warning --no-progress --exit-code circular:1 \"src/**/*.ts\"",
+    "check": "npm run format:check && npm run typecheck && npm run lint && npm run knip && npm run cycles",
+    "test": "vitest run",
+    "test:properties": "vitest run --passWithNoTests .property.test"
+  },
+  "overrides": {
+    "dpdm": {
+      "glob": "^15.0.4"
+    }
+  },
+  "dependencies": {
+    "@fastify/busboy": "^3.2.7",
+    "@hono/node-server": "^2.2.0",
+    "@hono/zod-openapi": "^1.7.0",
+    "hono": "^4.13.28",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^24.19.5",
+    "dpdm": "^4.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-security": "^4.2.1",
+    "eslint-plugin-sonarjs": "^4.2.3",
+    "eslint-plugin-sql": "^3.4.1",
+    "fast-check": "^4.11.0",
+    "knip": "^6.53.0",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^4.1.12"
+  }
+}

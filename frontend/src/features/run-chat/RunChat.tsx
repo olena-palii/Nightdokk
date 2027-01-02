@@ -1,16 +1,18 @@
 import { Download } from 'lucide-react';
-import { useId, useRef } from 'react';
+import { useId, useRef, type RefObject } from 'react';
 
 import { formatElapsed, formatUsage, runTotals } from '@/domain/format';
 import { stepName } from '@/domain/stages';
 import type { Run } from '@/domain/types';
 import { runRole } from '@/domain/runReports';
-import { Message, useFollowLatest, type TabItem } from '@/ui';
+import { messageFate } from '@/domain/runMessages';
+import { AgentIcon, Message, useFollowLatest, type TabItem } from '@/ui';
 import { QuestionPrompt } from '@/features/agent-question/QuestionPrompt';
 import { AgentIdentity } from '@/features/agent-identity/AgentIdentity';
 import { PlanApproval } from '@/features/task-planning/PlanApproval';
 import { ChatComposer } from './ChatComposer';
 import { ChatLog } from './ChatLog';
+import type { MessageActions } from '@/features/run-message/SentMessage';
 import { conversationMarkdown } from '@/features/chat-export/exportChat';
 import { useManagersStore } from '@/store/managers';
 import { useRunsStore, type RunsStore } from '@/store/runs';
@@ -73,7 +75,7 @@ function PlanDecision({ run }: { run: Run }) {
 
 function chatAuthor(run: Run): string {
   if (run.agentOf) return run.agentOf.role;
-  return run.kind === 'job' ? 'Session agent' : 'Coordinator';
+  return run.kind === 'job' ? 'Session agent' : 'Run agent';
 }
 
 function decideFor(run: Run, decide: RunsStore['decideToolCall']): DecideCall | undefined {
@@ -87,41 +89,55 @@ function approvalNote(run: Run): string | undefined {
   return ours && !canWrite(run) ? 'Not answered; the session ended.' : undefined;
 }
 
+function useMessageActions(runId: string, input: RefObject<HTMLTextAreaElement | null>): MessageActions {
+  const { changeMessage } = useRunsStore();
+  return {
+    onEdit: (message, text) => changeMessage(runId, message, text),
+    onTakeBack: (message) => {
+      changeMessage(runId, message, null);
+      input.current?.focus({ preventScroll: true });
+    },
+  };
+}
+
 export function RunChat({ run, session, onChanges }: { run: Run; session: boolean; onChanges: () => void }) {
   const { messageRun, replyToRun, decideToolCall } = useRunsStore();
   const chat = useChatDraft(run.id);
-  const { draft, files, answer, correction, update } = chat;
+  const { draft, files, answer, update } = chat;
   const follow = useFollowLatest(run.stream.length);
   const author = chatAuthor(run);
-  const speaker = runRole(run) ?? author;
+  const speaker = runRole(run) === 'Manager' ? 'Manager' : author;
   const running = run.status.state === 'running';
   const input = useRef<HTMLTextAreaElement>(null);
+  const messageActions = useMessageActions(run.id, input);
   const promptId = useId();
-  const pending = !run.archived && run.status.state === 'waiting_input' && run.question;
+  const fate = messageFate(run);
+  const pending = fate === 'answers' && run.question;
+  const live = running || wakesOnMessage(run) || fate === 'before_approval';
 
   const { managers, advice } = useManagersStore();
   const given = advice[run.id];
   const adviser = managers.find(({ id, archivedOn }) => id === given?.managerId && !archivedOn);
 
-  const answering = Boolean(pending && !correction);
-  const ready = answering ? Boolean(answer.trim()) : Boolean(draft.trim() || files.length);
+  const answering = Boolean(pending);
+  const ready = Boolean((answering ? answer : draft).trim() || files.length);
 
   function send(interrupt: boolean): string | null {
     if (!ready) return null;
     if (!navigator.onLine) return 'You are offline, so nothing was sent. Your message is kept; send it again when you are back online.';
     follow.setReadingHistory(false);
     if (answering) {
-      replyToRun(run.id, answer);
-      update({ answer: '' });
+      replyToRun(run.id, answer, files);
+      update({ answer: '', files: [] });
       return null;
     }
     messageRun(run.id, draft, files, interrupt);
-    update({ draft: '', files: [], correction: false });
+    update({ draft: '', files: [] });
     return null;
   }
 
   const question = pending && (
-    <Message author={speaker} meta="Needs your answer">
+    <Message author={speaker} picture={<AgentIcon frame="portrait" />} bare meta="Needs your answer">
       <QuestionPrompt
         question={pending}
         targetId={run.id}
@@ -129,7 +145,7 @@ export function RunChat({ run, session, onChanges }: { run: Run; session: boolea
         draft={answer}
         recommended={given && adviser ? { ...given, by: 'Manager' } : undefined}
         onSelect={(value) => {
-          update({ answer: value, correction: false });
+          update({ answer: value });
           input.current?.focus({ preventScroll: true });
         }}
       />
@@ -147,6 +163,7 @@ export function RunChat({ run, session, onChanges }: { run: Run; session: boolea
         approval={<PlanDecision run={run} />}
         onChanges={onChanges}
         answers={{ origin: run.origin, onDecide: decideFor(run, decideToolCall), note: approvalNote(run) }}
+        actions={messageActions}
       />
       <div className="shrink-0" data-chat-footer>
         <ChatFooter
@@ -159,7 +176,7 @@ export function RunChat({ run, session, onChanges }: { run: Run; session: boolea
               promptId={promptId}
               chat={chat}
               onSend={send}
-              mode={{ answering, pending: Boolean(pending), running, finished: wakesOnMessage(run), ready }}
+              mode={{ answering, running, live, ready }}
             />
           }
         />

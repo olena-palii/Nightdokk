@@ -3,24 +3,6 @@ import { createRun } from "./createRun";
 
 export const MANAGER_BOT_RUNS: Run[] = [
   createRun({
-    id: "mgr-inbox",
-    kind: "job",
-    category: "manager",
-    workflow: null,
-    origin: "nightdokk",
-    projectId: "nightdokk",
-    title: "Inbox Manager bot",
-    model: "claude-sonnet", modelVersion: "5.6", effort: "medium",
-    status: { state: "running" },
-    stage: "implement",
-    now: "Watching 3 inbox items and proposing board tasks",
-    branch: "main",
-    worktree: "~/Projects/worktrees/nightdokk/mgr-inbox",
-    updatedMinAgo: 4,
-    elapsedSec: 620,
-    contextPercent: 18,
-  }),
-  createRun({
     id: "mgr-boards",
     kind: "job",
     category: "manager",

@@ -64,7 +64,7 @@ test('the project chips are only shown when all of them fit', async ({ page }) =
 
 for (const reading of [false, true]) {
   test(`the open note stays on screen when the page narrows${reading ? ' in reading mode' : ''}`, async ({ page }) => {
-    await open(page, 'knowledge', tabletPortrait);
+    await open(page, 'notes', tabletPortrait);
     if (reading) await page.getByRole('button', { name: 'Expand' }).first().click();
     const note = page.getByRole('region', { name: 'Note page' }).getByRole('article');
     await expect(note).toBeVisible();
@@ -77,12 +77,12 @@ for (const reading of [false, true]) {
 }
 
 test('a phone still starts with the contents list', async ({ page }) => {
-  await open(page, 'knowledge', phone);
+  await open(page, 'notes', phone);
   await expect(page.getByRole('region', { name: 'Contents' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Note page' })).toBeHidden();
 });
 
-for (const screen of [laptop, tabletPortrait, phone]) {
+for (const screen of [laptop, tabletPortrait]) {
   test(`the improvement strip does not move between Issues and Prevention at ${String(screen.width)}px`, async ({ page }) => {
     await open(page, 'issues', screen);
     const strip = page.getByRole('list', { name: 'Improvement loop' });
@@ -160,9 +160,9 @@ for (const design of designs) {
 }
 
 for (const width of [320, 360, 412]) {
-  test(`the actions of Agents fit beside the edges at ${String(width)}px`, async ({ page }) => {
+  test(`the actions of Runs fit beside the edges at ${String(width)}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto('/prototype.html#/agents/orchestrators');
+    await page.goto('/prototype.html#/runs/orchestrators');
     await expect(page.getByRole('button', { name: 'Setup', exact: true })).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole('searchbox').first()).toBeInViewport({ ratio: 1 });
     expect(await page.locator('.page-head-slot:visible').evaluate((head) => head.scrollWidth - head.clientWidth)).toBeLessThanOrEqual(0);

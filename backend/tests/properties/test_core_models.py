@@ -151,7 +151,7 @@ def test_snapshot_digest_must_match_its_payload(payload: str, other: str) -> Non
 
 
 @given(st.sampled_from(OrchestratorRunState), st.booleans())
-def test_a_workflow_run_keeps_a_failure_only_when_it_failed(
+def test_a_workflow_run_keeps_a_failure_only_when_it_failed_or_was_cancelled_after(
     state: OrchestratorRunState, failed: bool
 ) -> None:
     fields: dict[str, object] = {
@@ -166,7 +166,7 @@ def test_a_workflow_run_keeps_a_failure_only_when_it_failed(
         "created_at": NOW,
         "updated_at": NOW,
     }
-    if failed and state != OrchestratorRunState.FAILED:
+    if failed and state not in {"failed", "cancelled"}:
         with pytest.raises(ValidationError, match="only be set when the run failed"):
             OrchestratorRun.model_validate(fields)
     else:

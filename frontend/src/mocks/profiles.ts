@@ -18,7 +18,7 @@ const lowCostStages = changeSteps((stage, steps) =>
   steps.map((step): StageStepConfig =>
     stage.id === "review"
       ? { ...step, model: "claude-sonnet", effort: "medium" }
-      : { ...step, model: "claude-haiku", effort: "low", enabled: stage.id !== "refactor" },
+      : { ...step, model: "claude-haiku", effort: "low", skills: step.skills.filter((skill) => skill !== "refactor") },
   ),
 );
 
@@ -36,8 +36,8 @@ const SECURITY_REVIEW: StageStepConfig = {
 };
 
 const doubleReviewStages = changeSteps((stage, steps) => {
-  if (stage.id === "orchestrator") return steps.map((step) => ({ ...step, model: "gpt-sol", effort: "medium" }));
-  if (stage.id === "implement") return steps.map((step) => ({ ...step, model: "claude-opus", effort: "high" }));
+  if (stage.id === "work")
+    return steps.map((step): StageStepConfig => ({ ...step, model: "claude-opus", effort: "high" }));
   return stage.id === "review" ? [...steps, SECURITY_REVIEW] : steps;
 });
 
@@ -47,4 +47,4 @@ export const INITIAL_PROFILES: OrchestratorProfile[] = [
   { name: DOUBLE_REVIEW, stages: doubleReviewStages },
 ];
 
-export const INITIAL_MARKS: ProfileMarks = { default: DEFAULT_PROFILE, deprecated: [] };
+export const INITIAL_MARKS: ProfileMarks = { default: DEFAULT_PROFILE, projectDefaults: {}, projects: {}, deprecated: [] };

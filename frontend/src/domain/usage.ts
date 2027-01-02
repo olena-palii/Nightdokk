@@ -25,7 +25,7 @@ export function addUsage(rows: Usage[], row: Usage): void {
 }
 
 export function reviewRejections(run: Run): number {
-  return run.loops.filter((loop) => loop.from === 'review' && !loop.byOwner).length;
+  return run.loops.filter((loop) => loop.from === 'review' && !loop.byOwner && !loop.byManager).length;
 }
 
 export interface RunAverages {
@@ -39,7 +39,7 @@ export interface RunAverages {
   avgOwnerReturns: number;
 }
 
-export function runAverages(runs: readonly Run[]): RunAverages {
+export function runAverages(runs: readonly Run[], parts: readonly Run[] = runs): RunAverages {
   if (runs.length === 0) {
     return {
       count: 0,
@@ -53,12 +53,12 @@ export function runAverages(runs: readonly Run[]): RunAverages {
     };
   }
   const per = (total: number) => total / runs.length;
-  const sum = (value: (run: Run) => number) => runs.reduce((total, run) => total + value(run), 0);
+  const sum = (value: (run: Run) => number, of: readonly Run[] = runs) => of.reduce((total, run) => total + value(run), 0);
   return {
     count: runs.length,
-    avgTokens: Math.round(per(sum((run) => runTotals(run).tokens))),
+    avgTokens: Math.round(per(sum((run) => runTotals(run).tokens, parts))),
     avgRounds: Number(per(sum((run) => run.loops.length + 1)).toFixed(1)),
-    avgMinutes: Math.round(per(sum((run) => run.elapsedSec / 60))),
+    avgMinutes: Math.round(per(sum((run) => run.elapsedSec / 60, parts))),
     completionRate: Math.round(per(runs.filter((run) => run.status.state === 'completed').length) * 100),
     avgReviewRejections: Number(per(sum(reviewRejections)).toFixed(2)),
     avgQuestions: Number(per(sum(askCount)).toFixed(2)),

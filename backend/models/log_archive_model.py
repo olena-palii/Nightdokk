@@ -28,24 +28,24 @@ class Step(Enum):
 
 class Protection(Enum):
     RETRY_AT_START = auto()
-    ONLY_ENDED = auto()
-    KEEP_ARCHIVE = auto()
+    ONLY_ARCHIVED = auto()
+    KEEP_COMPRESSED = auto()
     SCAN_BEFORE_READERS = auto()
     SKIP_LIVE_CONTAINER = auto()
-    ARCHIVE_BEFORE_UNLINK = auto()
+    COMPRESS_BEFORE_UNLINK = auto()
     COMPRESS_LAST = auto()
 
 
 @dataclass(frozen=True)
 class State:
-    ended: bool = False
+    archived: bool = False
     container: bool = True
     log: File = File.LOG
     temporary: File = File.NONE
-    archive: File = File.NONE
+    compressed: File = File.NONE
     start: Start = Start.SCAN
     found: bool = False
-    ending: Step = Step.IDLE
+    archiving: Step = Step.IDLE
     background: Step = Step.IDLE
     clean: bool = True
     two_workers: bool = False
@@ -63,24 +63,24 @@ class Model:
     def next_states(self, state: State) -> Iterator[State]:
         if state.container:
             yield from self._container(state)
-        if state.start is not Start.SCAN and not state.ended:
-            yield replace(state, ended=True, ending=Step.CREATE)
+        if state.start is not Start.SCAN and not state.archived:
+            yield replace(state, archived=True, archiving=Step.CREATE)
         if state.start is not Start.SERVING:
             yield from self._start(state)
-        for step, name in ((state.ending, "ending"), (state.background, "background")):
+        for step, name in ((state.archiving, "archiving"), (state.background, "background")):
             if step is not Step.IDLE:
-                after, then = self._archive(state, step, name)
+                after, then = self._compress(state, step)
                 yield replace(after, **{name: then})
                 if state.failures:
                     failed = replace(state, failures=state.failures - 1, clean=False)
                     yield replace(failed, **{name: Step.IDLE})
         if state.crashes:
             yield State(
-                state.ended,
+                state.archived,
                 state.container,
                 state.log,
                 state.temporary,
-                state.archive,
+                state.compressed,
                 failures=state.failures,
                 crashes=state.crashes - 1,
             )
@@ -89,18 +89,18 @@ class Model:
         yield replace(state, container=False)
         if state.log is File.NONE:
             yield replace(state, log=File.AGENT)
-        if state.archive is File.NONE:
-            yield replace(state, archive=File.AGENT, clean=False)
+        if state.compressed is File.NONE:
+            yield replace(state, compressed=File.AGENT, clean=False)
 
     def _finds(self, state: State) -> bool:
         return (
             self._has(Protection.RETRY_AT_START)
-            and (state.ended or not self._has(Protection.ONLY_ENDED))
+            and (state.archived or not self._has(Protection.ONLY_ARCHIVED))
             and state.log is not File.NONE
         )
 
     def _cut_off(self, state: State) -> Iterator[State]:
-        begun = state.start is not Start.SCAN and state.ending is Step.IDLE
+        begun = state.start is not Start.SCAN and state.archiving is Step.IDLE
         if begun and state.failures:
             failures = state.failures - 1
             yield replace(state, start=Start.SCAN, failures=failures, clean=False)
@@ -109,7 +109,7 @@ class Model:
         yield from self._cut_off(state)
         match state.start:
             case Start.SCAN:
-                clean = state.ended and state.archive is File.NONE
+                clean = state.archived and state.compressed is File.NONE
                 found = self._finds(state)
                 yield replace(state, start=Start.READERS, found=found, clean=clean)
             case Start.READERS:
@@ -118,7 +118,7 @@ class Model:
                 yield replace(state, start=Start.STOP, found=found)
             case Start.STOP:
                 yield replace(
-                    state, start=Start.CHECK, container=state.container and not state.ended
+                    state, start=Start.CHECK, container=state.container and not state.archived
                 )
                 if state.failures:
                     failures = state.failures - 1
@@ -134,19 +134,19 @@ class Model:
             case Start.SERVING:
                 pass
 
-    def _archive(self, state: State, step: Step, name: str) -> tuple[State, Step]:
-        unlink_first = not self._has(Protection.ARCHIVE_BEFORE_UNLINK)
-        keep_existing = name == "background" and self._has(Protection.KEEP_ARCHIVE)
+    def _compress(self, state: State, step: Step) -> tuple[State, Step]:
+        unlink_first = not self._has(Protection.COMPRESS_BEFORE_UNLINK)
+        keep_existing = self._has(Protection.KEEP_COMPRESSED)
         match step:
             case Step.CREATE if state.log is not File.NONE:
                 return replace(state, temporary=File.HALF), Step.WRITE
             case Step.WRITE:
                 log = File.NONE if unlink_first else state.log
                 return replace(state, temporary=state.log, log=log), Step.REPLACE
-            case Step.REPLACE if keep_existing and state.archive is not File.NONE:
+            case Step.REPLACE if keep_existing and state.compressed is not File.NONE:
                 return replace(state, temporary=File.NONE), Step.IDLE
             case Step.REPLACE if state.temporary is not File.NONE:
-                return replace(state, archive=state.temporary, temporary=File.NONE), Step.UNLINK
+                return replace(state, compressed=state.temporary, temporary=File.NONE), Step.UNLINK
             case Step.UNLINK:
                 return replace(state, log=File.NONE), Step.IDLE
             case _:
@@ -155,15 +155,15 @@ class Model:
 
 def broken(state: State) -> set[str]:
     background = state.background is not Step.IDLE
-    done = state.start is Start.SERVING and not background and state.ending is Step.IDLE
+    done = state.start is Start.SERVING and not background and state.archiving is Step.IDLE
     checks = {
-        "the log is lost": File.LOG not in (state.log, state.archive),
-        "a session that has not ended is touched": background and not state.ended,
+        "the log is lost": File.LOG not in (state.log, state.compressed),
+        "a session that is not archived is touched": background and not state.archived,
         "a file is read while its container runs": background and state.container,
         "two workers compress one log": state.two_workers,
         "a clean start leaves the log uncompressed": done
         and state.clean
-        and state.archive is not File.LOG,
+        and state.compressed is not File.LOG,
     }
     return {name for name, failed in checks.items() if failed}
 

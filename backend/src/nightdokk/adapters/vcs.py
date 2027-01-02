@@ -1,3 +1,4 @@
+import os
 import re
 import shutil
 import stat
@@ -6,7 +7,8 @@ from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 
 from nightdokk.adapters.git import CloneGit, Git
-from nightdokk.core.forbidden import added_lines
+from nightdokk.adapters.git_patch import added_lines
+from nightdokk.adapters.manifests import manifest_names
 from nightdokk.core.models import WorktreeInfo, WorktreeStatus
 from nightdokk.core.ports import (
     AddedText,
@@ -78,7 +80,6 @@ _SHOW = [
     "log",
     "-1",
     "--format=",
-    "--diff-merges=first-parent",
     "--no-ext-diff",
     "--no-textconv",
     "--no-color",
@@ -99,8 +100,16 @@ def _commit_texts(git: GitRun, sha: str) -> list[AddedText]:
     return found
 
 
+def _show(git: GitRun, sha: str) -> list[str]:
+    parents = git(["rev-list", "--parents", "-1", sha]).split()[1:]
+    merged = "remerge" if len(parents) == len(("ours", "theirs")) else "first-parent"
+    return [*_SHOW, f"--diff-merges={merged}"]
+
+
 def _added_names(git: GitRun, sha: str) -> list[AddedText]:
-    tokens = [token for token in git([*_SHOW, "--name-status", "-z", sha]).split("\0") if token]
+    tokens = [
+        token for token in git([*_show(git, sha), "--name-status", "-z", sha]).split("\0") if token
+    ]
     found: list[AddedText] = []
     index = 0
     while index < len(tokens):
@@ -108,15 +117,15 @@ def _added_names(git: GitRun, sha: str) -> list[AddedText]:
         count = 2 if status[0] in "RC" else 1
         if status[0] in "ACR":
             name = tokens[index + count]
-            found.append(AddedText(f"the name of {name} (commit {sha[:8]})", name))
+            found.append(AddedText(f"the name of {name} (commit {sha[:8]})", name, name))
         index += count + 1
     return found
 
 
 def _added_text(git: GitRun, sha: str) -> list[AddedText]:
-    patch = git([*_SHOW, "-p", "-U0", "--text", "--diff-filter=ACMRT", sha])
+    patch = git([*_show(git, sha), "-p", "-U0", "--text", "--diff-filter=ACMRT", sha])
     return [
-        AddedText(f"{path}:{number} (commit {sha[:8]})", text)
+        AddedText(f"{path}:{number} (commit {sha[:8]})", text, path)
         for path, number, text in added_lines(patch)
     ]
 
@@ -199,6 +208,10 @@ class GitVcsAdapter:
         self._clone(source_path, target_dir, "--no-checkout")
         self._git.check_out_agent_commit(target_dir, commit)
 
+    def has_uncommitted_changes(self, clone: Path) -> bool:
+        with self._git.agent_clone(clone) as agent:
+            return bool(agent.uncommitted_changes().strip())
+
     def _has_commit(self, repo: Path, sha: str) -> bool:
         try:
             return bool(self._run(["for-each-ref", "--count=1", "--contains", sha], repo))
@@ -238,12 +251,22 @@ class GitVcsAdapter:
         return FetchedBranch(changed=changed, head=tips[branch_ref])
 
     def added_by_branch(
-        self, target_repo: Path, source_clone: Path, branch_name: str
+        self,
+        target_repo: Path,
+        source_clone: Path,
+        branch_name: str,
+        is_stopped: Callable[[], bool] = lambda: False,
     ) -> BranchAdditions:
+        def refuse_if_stopped() -> None:
+            if is_stopped():
+                raise VcsError(f"Reading what {branch_name} adds was stopped")
+
         with self._git.agent_clone(source_clone) as clone:
+            refuse_if_stopped()
             tip = _branch_tips(clone).get(f"refs/heads/{branch_name}")
             if tip is None:
                 raise VcsError(f"Branch {branch_name} does not exist in {source_clone}")
+            refuse_if_stopped()
             if self._has_commit(target_repo, tip):
                 return BranchAdditions(tip, ())
             with TemporaryDirectory(prefix="nightdokk-quarantine-") as directory:
@@ -251,6 +274,7 @@ class GitVcsAdapter:
                 self._borrow_objects(target_repo, scratch)
 
                 def git(args: list[str]) -> str:
+                    refuse_if_stopped()
                     return self._git.run_in_scratch(scratch, args)
 
                 git(["fetch", "--quiet", "--no-tags", str(target_repo), _TARGET_REFS])
@@ -282,6 +306,18 @@ class GitVcsAdapter:
         if "origin" not in self._run(["remote"], repo_path).split():
             return None
         return self._run(["remote", "get-url", "origin"], repo_path).strip()
+
+    def manifest_names(self, repo_path: Path) -> frozenset[str]:
+        return manifest_names(repo_path)
+
+    def is_folder(self, path: Path) -> bool:
+        return path.is_dir()
+
+    def can_read_folder(self, path: Path) -> bool:
+        return os.access(path, os.R_OK | os.X_OK)
+
+    def has_workspace(self, workspace: Path) -> bool:
+        return workspace.exists()
 
     def list_files(self, repo_path: Path) -> list[PurePosixPath]:
         listing = self._run(

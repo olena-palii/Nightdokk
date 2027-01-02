@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useInstallationStore, useIsUpdating } from '@/store/installation';
 import { useUpdatesStore } from '@/store/updates';
 import { Button } from '@/ui';
@@ -35,21 +35,32 @@ function useShownVersion() {
   return { version: lastVersion?.commit === running ? lastVersion : null, problem: null };
 }
 
-export function UpdatePanel() {
+function VersionProblems({ problem, checkProblem }: { problem: string | null; checkProblem: string | null }) {
+  return (
+    <>
+      {problem === null ? null : <Problem>The version is unavailable: {problem}</Problem>}
+      {checkProblem === null ? null : <Problem>Your last check failed: {checkProblem}</Problem>}
+    </>
+  );
+}
+
+export function UpdatePanel({ note }: { note?: ReactNode }) {
   const { checking, problem: checkProblem, check } = useCheck();
   const { version, problem } = useShownVersion();
   const { lastRead } = useInstallationStore();
   const { version: read } = useUpdatesStore();
-  if (read.status === 'loading') return <p className="text-style-caption">Loading…</p>;
+  const loading = read.status === 'loading' ? <p className="text-style-caption">Loading…</p> : null;
+  if (loading && lastRead === null) return loading;
   return (
     <div className="space-y-4">
       {version === null && lastRead === null ? null : <VersionPanel shortCommit={version?.short_commit ?? null} />}
       <InstallPanel
         version={version}
+        note={note}
         versionProblem={
           <>
-            {problem === null ? null : <Problem>The version is unavailable: {problem}</Problem>}
-            {checkProblem === null ? null : <Problem>Your last check failed: {checkProblem}</Problem>}
+            {loading}
+            <VersionProblems problem={problem} checkProblem={checkProblem} />
           </>
         }
         checkButton={

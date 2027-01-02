@@ -1,20 +1,21 @@
-import { moveRefusal, reopenStatus, type Design, type DesignStatus } from '@/domain/designs';
+import { partsRefusal } from '@/domain/designParts';
 import {
-  changesSinceApproval,
-  criteriaOf,
-  sectionBody,
-  sectionsOf,
-  textOf,
-  writeSection,
-  type DesignSection,
-  type DesignVersion,
-} from '@/domain/designText';
+  moveRefusal,
+  ownDecisions,
+  reopenStatus,
+  type Design,
+  type DesignStatus,
+  openQuestions as questionsForYou,
+} from '@/domain/designs';
+import { criteriaOf, sectionBody, sectionsOf, textOf, writeSection, type DesignSection, type DesignVersion } from '@/domain/designText';
+import type { Run } from '@/domain/types';
 import { firstReply, mentions, readPrompt, type Prompt } from '@/features/manager-chat/replyRules';
 
 export interface TalkContext {
   design: Design;
   manager: string;
   lastReply: string | undefined;
+  runs: readonly Run[];
   write: (version: Omit<DesignVersion, 'at'>) => void;
   moveTo: (status: DesignStatus, text?: string) => void;
 }
@@ -27,7 +28,7 @@ interface Question {
 const QUESTIONS: readonly Question[] = [
   { section: 'Goal', ask: 'What should be different for you when this is done?' },
   { section: 'Design', ask: 'What do you see and do, step by step?' },
-  { section: 'Acceptance criteria', ask: 'How will we know that it works? Name what I should prove to you.' },
+  { section: 'Done when', ask: 'How will we know that it works? Name what I should prove to you.' },
   { section: 'Out of scope', ask: 'What should we leave out for now?' },
 ];
 
@@ -35,7 +36,7 @@ const HINTS: readonly (readonly [DesignSection, readonly string[]])[] = [
   ['Out of scope', ['out of scope', 'leave out', 'not now', 'поза межами', 'поки не', 'не роби']],
   ['Accepted limits', ['limit', 'it is fine if', 'accept that', 'обмежен', 'нормально, якщо', 'не страшно']],
   ['Guarantees', ['never', 'always', 'guarantee', 'ніколи', 'завжди', 'гарант']],
-  ['Acceptance criteria', ['prove', 'check that', 'make sure', 'доказ', 'доведи', 'перевір']],
+  ['Done when', ['prove', 'check that', 'make sure', 'доказ', 'доведи', 'перевір']],
   ['Goal', ['goal', 'мета', 'мету', 'ціль']],
 ];
 const NOT_NEEDED = [
@@ -63,7 +64,7 @@ export const waitsForReason = (lastReply: string | undefined) => lastReply === A
 
 function isAnswered(design: Design, section: DesignSection): boolean {
   const text = textOf(design);
-  if (section === 'Acceptance criteria') return criteriaOf(text).length > 0;
+  if (section === 'Done when') return criteriaOf(text).length > 0;
   return sectionBody(text, section) !== '' && (section !== 'Design' || hasLook(design));
 }
 
@@ -87,6 +88,8 @@ export function greeting(design: Design): string {
     : `We talk about “${design.title}” here. Tell me what to change, and I will write it into the design.`;
 }
 
+const GIVEN_ANSWERS = /^(?=### (?:Your answers|Choices of the lead)$)/m;
+
 const asList = (text: string) =>
   text
     .split('\n')
@@ -99,8 +102,9 @@ function withAnswer(text: string, section: DesignSection, answer: string): strin
   if (section === 'Goal') return writeSection(text, section, answer);
   const prepared = writeSection(text, 'Goal', sectionBody(text, 'Goal'));
   const before = sectionBody(prepared, section);
-  const [added, gap] = section === 'Design' ? [answer, '\n\n'] : [asList(answer), '\n'];
-  return writeSection(prepared, section, `${before}${gap}${added}`);
+  if (section !== 'Design') return writeSection(prepared, section, `${before}\n${asList(answer)}`);
+  const [own = '', ...given] = before.split(GIVEN_ANSWERS);
+  return writeSection(prepared, section, [`${own.trim()}\n\n${answer}`, ...given].join('\n\n').trim());
 }
 
 export const reopenedReply = ({ id }: Design) => `I reopened ${id}. What should I change?`;
@@ -132,8 +136,7 @@ function cancelReply(prompt: Prompt, { design, lastReply, moveTo }: TalkContext)
 
 function startReply(prompt: Prompt, { design, moveTo }: TalkContext): string | null {
   if (design.status !== 'design' || !mentions(prompt, ...START)) return null;
-  const refusal = moveRefusal(design, 'in_progress');
-  if (refusal) return `Not yet. ${refusal}`;
+  if (questionsForYou(design).length > 0) return `I did not start ${design.id}. Answer its questions first.`;
   moveTo('in_progress');
   return `I started the work on ${design.id}.`;
 }
@@ -149,21 +152,23 @@ function answerReply(prompt: Prompt, context: TalkContext): string | null {
   write({ text: withAnswer(textOf(design), asked.section, prompt.text), author: manager, reason: reasonFor(asked.section) });
   if (next) return `I wrote that down. ${next.ask}`;
   moveTo('design');
-  return `I have what I need, so ${design.id} is a design now. Read it and approve it, or tell me what to change.`;
+  return `I have what I need, so ${design.id} is a design now. Read it when it suits you, and tell me what to change.`;
 }
 
-function finishReply(prompt: Prompt, { design, moveTo }: TalkContext): string | null {
+function finishReply(prompt: Prompt, { design, moveTo, runs }: TalkContext): string | null {
   if (design.status !== 'in_progress' || !mentions(prompt, ...FINISH)) return null;
-  const refusal = moveRefusal(design, 'implemented');
+  const refusal = moveRefusal(design, 'implemented', runs);
   if (refusal) return `Not yet. ${refusal}`;
-  const own = changesSinceApproval(design).map(({ reason, author }) => `- ${reason}${author.startsWith('run-') ? ` See ${author}.` : ''}`);
-  moveTo('implemented', own.length > 0 ? own.join('\n') : 'Nothing.');
+  moveTo('implemented', ownDecisions(design));
   return `${design.id} is implemented. If we forgot something, tell me and I will reopen it.`;
 }
 
 function changeReply(prompt: Prompt, { design, manager, write }: TalkContext): string {
   const [section] = HINTS.find(([, words]) => mentions(prompt, ...words)) ?? ['Design' as const];
-  write({ text: withAnswer(textOf(design), section, prompt.text), author: manager, reason: prompt.text });
+  const text = withAnswer(textOf(design), section, prompt.text);
+  const refusal = partsRefusal(text, textOf(design));
+  if (refusal) return `I did not write that. ${refusal} Tell me in fewer words.`;
+  write({ text, author: manager, reason: prompt.text });
   return `I wrote that into ${section}. Look at the change, and tell me if I understood you wrong.`;
 }
 

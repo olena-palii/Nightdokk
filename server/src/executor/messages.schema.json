@@ -1,0 +1,1672 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Messages between the server and an executor, one JSON object per line",
+  "max_line_bytes": 8388608,
+  "anyOf": [{ "$ref": "#/$defs/ToExecutor" }, { "$ref": "#/$defs/FromExecutor" }],
+  "$defs": {
+    "AddedText": {
+      "additionalProperties": false,
+      "properties": {
+        "where": { "title": "Where", "type": "string" },
+        "text": { "title": "Text", "type": "string" },
+        "path": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Path" }
+      },
+      "required": ["where", "text", "path"],
+      "title": "AddedText",
+      "type": "object"
+    },
+    "AnswerOrder": {
+      "additionalProperties": false,
+      "properties": {
+        "repository": { "$ref": "#/$defs/Repository" },
+        "number": { "maximum": 9007199254740991, "minimum": 0, "title": "Number", "type": "integer" },
+        "comment": { "title": "Comment", "type": "string" },
+        "thread": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Thread" },
+        "url": { "title": "Url", "type": "string" },
+        "text": {
+          "anyOf": [{ "type": "string" }, { "type": "null" }],
+          "description": "Null when the agent gave no answer",
+          "title": "Text"
+        }
+      },
+      "required": ["repository", "number", "comment", "thread", "url", "text"],
+      "title": "AnswerOrder",
+      "type": "object"
+    },
+    "ArtifactCopy": {
+      "additionalProperties": false,
+      "properties": {
+        "source": { "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "title": "Source", "type": "string" },
+        "target": { "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "title": "Target", "type": "string" }
+      },
+      "required": ["source", "target"],
+      "title": "ArtifactCopy",
+      "type": "object"
+    },
+    "AttachmentName": {
+      "additionalProperties": false,
+      "properties": {
+        "session": { "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "title": "Session", "type": "string" },
+        "name": { "title": "Name", "type": "string" }
+      },
+      "required": ["session", "name"],
+      "title": "AttachmentName",
+      "type": "object"
+    },
+    "AttachmentPiece": {
+      "additionalProperties": false,
+      "properties": {
+        "session": { "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "title": "Session", "type": "string" },
+        "name": { "title": "Name", "type": "string" },
+        "offset": { "maximum": 9007199254740991, "minimum": 0, "title": "Offset", "type": "integer" },
+        "content": { "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$", "title": "Content", "type": "string" },
+        "is_last": { "description": "The file gets its name only after the last piece", "title": "Is Last", "type": "boolean" }
+      },
+      "required": ["session", "name", "offset", "content", "is_last"],
+      "title": "AttachmentPiece",
+      "type": "object"
+    },
+    "Availability": {
+      "additionalProperties": false,
+      "properties": { "available": { "title": "Available", "type": "boolean" } },
+      "required": ["available"],
+      "title": "Availability",
+      "type": "object"
+    },
+    "BaseAnswer": {
+      "additionalProperties": false,
+      "properties": { "made": { "description": "False when there is nothing newer", "title": "Made", "type": "boolean" } },
+      "required": ["made"],
+      "title": "BaseAnswer",
+      "type": "object"
+    },
+    "BaseOrder": {
+      "additionalProperties": false,
+      "properties": {
+        "project": {
+          "description": "Its copy has the base",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "base": { "title": "Base", "type": "string" },
+        "known": {
+          "description": "The file has only the commits that this one lacks",
+          "pattern": "^[0-9a-f]{40}$",
+          "title": "Known",
+          "type": "string"
+        },
+        "session": {
+          "description": "The file goes into its artifacts",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "title": "Session",
+          "type": "string"
+        },
+        "name": { "title": "Name", "type": "string" }
+      },
+      "required": ["project", "base", "known", "session", "name"],
+      "title": "BaseOrder",
+      "type": "object"
+    },
+    "BranchFetch": {
+      "additionalProperties": false,
+      "properties": {
+        "project": { "$ref": "#/$defs/ProjectPlace" },
+        "workspace": { "$ref": "#/$defs/Place" },
+        "branch": { "title": "Branch", "type": "string" },
+        "checked": { "anyOf": [{ "pattern": "^[0-9a-f]{40}$", "type": "string" }, { "type": "null" }], "title": "Checked" }
+      },
+      "required": ["project", "workspace", "branch", "checked"],
+      "title": "BranchFetch",
+      "type": "object"
+    },
+    "BranchFetched": {
+      "additionalProperties": false,
+      "properties": {
+        "changed": { "title": "Changed", "type": "boolean" },
+        "head": { "pattern": "^[0-9a-f]{40}$", "title": "Head", "type": "string" }
+      },
+      "required": ["changed", "head"],
+      "title": "BranchFetched",
+      "type": "object"
+    },
+    "BranchHead": {
+      "additionalProperties": false,
+      "properties": { "head": { "pattern": "^[0-9a-f]{40}$", "title": "Head", "type": "string" } },
+      "required": ["head"],
+      "title": "BranchHead",
+      "type": "object"
+    },
+    "BranchPushOrder": {
+      "additionalProperties": false,
+      "properties": {
+        "project": { "$ref": "#/$defs/ProjectPlace" },
+        "url": { "title": "Url", "type": "string" },
+        "branch": { "title": "Branch", "type": "string" },
+        "commit": { "pattern": "^[0-9a-f]{40}$", "title": "Commit", "type": "string" }
+      },
+      "required": ["project", "url", "branch", "commit"],
+      "title": "BranchPushOrder",
+      "type": "object"
+    },
+    "CancelMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "cancel": {
+          "description": "The id of a request. Its answer still comes",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Cancel",
+          "type": "integer"
+        }
+      },
+      "required": ["cancel"],
+      "title": "CancelMessage",
+      "type": "object"
+    },
+    "Ceiling": {
+      "additionalProperties": false,
+      "properties": {
+        "cpus": { "maximum": 9007199254740991, "minimum": 0, "title": "Cpus", "type": "integer" },
+        "memory_bytes": { "maximum": 9007199254740991, "minimum": 0, "title": "Memory Bytes", "type": "integer" }
+      },
+      "required": ["cpus", "memory_bytes"],
+      "title": "Ceiling",
+      "type": "object"
+    },
+    "ChangesAnswer": {
+      "additionalProperties": false,
+      "properties": { "found": { "title": "Found", "type": "boolean" } },
+      "required": ["found"],
+      "title": "ChangesAnswer",
+      "type": "object"
+    },
+    "CheckId": {
+      "additionalProperties": false,
+      "properties": {
+        "check": { "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "title": "Check", "type": "string" }
+      },
+      "required": ["check"],
+      "title": "CheckId",
+      "type": "object"
+    },
+    "CheckInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "name": { "title": "Name", "type": "string" },
+        "outcome": { "enum": ["passed", "failed", "broken", "pending"], "title": "Outcome", "type": "string" },
+        "url": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Url" },
+        "may_be_required": { "title": "May Be Required", "type": "boolean" }
+      },
+      "required": ["name", "outcome", "url", "may_be_required"],
+      "title": "CheckInfo",
+      "type": "object"
+    },
+    "CheckLogRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "repository": { "$ref": "#/$defs/Repository" },
+        "url": { "description": "The page of the check", "title": "Url", "type": "string" }
+      },
+      "required": ["repository", "url"],
+      "title": "CheckLogRequest",
+      "type": "object"
+    },
+    "CloneOrder": {
+      "additionalProperties": false,
+      "properties": {
+        "project": { "$ref": "#/$defs/ProjectPlace" },
+        "worktree": {
+          "anyOf": [{ "type": "string" }, { "type": "null" }],
+          "description": "A path on the computer of this executor, of a listed worktree of the owner",
+          "title": "Worktree"
+        },
+        "branch": { "title": "Branch", "type": "string" },
+        "workspace": { "$ref": "#/$defs/Place" }
+      },
+      "required": ["project", "worktree", "branch", "workspace"],
+      "title": "CloneOrder",
+      "type": "object"
+    },
+    "CodeCommit": {
+      "additionalProperties": false,
+      "properties": { "commit": { "pattern": "^[0-9a-f]{40}$", "title": "Commit", "type": "string" } },
+      "required": ["commit"],
+      "title": "CodeCommit",
+      "type": "object"
+    },
+    "CodeFolder": {
+      "additionalProperties": false,
+      "properties": {
+        "folder": {
+          "description": "A path on the computer of this executor, of a checkout of Nightdokk itself",
+          "title": "Folder",
+          "type": "string"
+        }
+      },
+      "required": ["folder"],
+      "title": "CodeFolder",
+      "type": "object"
+    },
+    "CodeRemote": {
+      "additionalProperties": false,
+      "properties": { "found": { "title": "Found", "type": "boolean" } },
+      "required": ["found"],
+      "title": "CodeRemote",
+      "type": "object"
+    },
+    "CodeVersion": {
+      "additionalProperties": false,
+      "properties": {
+        "commit": { "pattern": "^[0-9a-f]{40}$", "title": "Commit", "type": "string" },
+        "changed": { "title": "Changed", "type": "boolean" }
+      },
+      "required": ["commit", "changed"],
+      "title": "CodeVersion",
+      "type": "object"
+    },
+    "CommitCloneOrder": {
+      "additionalProperties": false,
+      "properties": {
+        "project": { "$ref": "#/$defs/ProjectPlace" },
+        "commit": { "pattern": "^[0-9a-f]{40}$", "title": "Commit", "type": "string" },
+        "workspace": { "$ref": "#/$defs/Place" }
+      },
+      "required": ["project", "commit", "workspace"],
+      "title": "CommitCloneOrder",
+      "type": "object"
+    },
+    "ContainerId": {
+      "additionalProperties": false,
+      "properties": { "container": { "title": "Container", "type": "string" } },
+      "required": ["container"],
+      "title": "ContainerId",
+      "type": "object"
+    },
+    "ContainerOrder": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt": {
+          "description": "New for each start, the same when a create is repeated",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "title": "Attempt",
+          "type": "string"
+        },
+        "owner": { "$ref": "#/$defs/Place", "description": "Its artifacts are mounted" },
+        "workspace": { "$ref": "#/$defs/Place", "description": "The session whose clone is mounted, or the check" },
+        "image": { "title": "Image", "type": "string" },
+        "command": { "items": { "type": "string" }, "title": "Command", "type": "array" },
+        "provider": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Provider" },
+        "hosts": { "items": { "type": "string" }, "title": "Hosts", "type": "array" },
+        "needs_graphics": { "title": "Needs Graphics", "type": "boolean" }
+      },
+      "required": ["attempt", "owner", "workspace", "image", "command", "provider", "hosts", "needs_graphics"],
+      "title": "ContainerOrder",
+      "type": "object"
+    },
+    "ContainerState": {
+      "additionalProperties": false,
+      "properties": {
+        "id": { "title": "Id", "type": "string" },
+        "attempt": {
+          "anyOf": [{ "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "type": "string" }, { "type": "null" }],
+          "title": "Attempt"
+        },
+        "session": { "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "title": "Session", "type": "string" },
+        "running": { "title": "Running", "type": "boolean" },
+        "started": { "title": "Started", "type": "boolean" },
+        "network_open": { "title": "Network Open", "type": "boolean" },
+        "exit_code": {
+          "anyOf": [{ "maximum": 9007199254740991, "minimum": -9007199254740991, "type": "integer" }, { "type": "null" }],
+          "title": "Exit Code"
+        }
+      },
+      "required": ["id", "attempt", "session", "running", "started", "network_open", "exit_code"],
+      "title": "ContainerState",
+      "type": "object"
+    },
+    "ContainerStates": {
+      "additionalProperties": false,
+      "properties": { "containers": { "items": { "$ref": "#/$defs/ContainerState" }, "title": "Containers", "type": "array" } },
+      "required": ["containers"],
+      "title": "ContainerStates",
+      "type": "object"
+    },
+    "Conversation": {
+      "additionalProperties": false,
+      "properties": {
+        "url": { "title": "Url", "type": "string" },
+        "said": { "items": { "$ref": "#/$defs/Said" }, "title": "Said", "type": "array" },
+        "thread": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Thread" },
+        "resolved": { "title": "Resolved", "type": "boolean" },
+        "place": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Place" }
+      },
+      "required": ["url", "said", "thread", "resolved", "place"],
+      "title": "Conversation",
+      "type": "object"
+    },
+    "CopyOrder": {
+      "additionalProperties": false,
+      "properties": {
+        "project": {
+          "description": "Its copy is made or brought up to date",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "title": "Project",
+          "type": "string"
+        },
+        "url": { "title": "Url", "type": "string" },
+        "base": { "title": "Base", "type": "string" }
+      },
+      "required": ["project", "url", "base"],
+      "title": "CopyOrder",
+      "type": "object"
+    },
+    "Echo": {
+      "additionalProperties": false,
+      "properties": {
+        "lines": { "items": { "type": "string" }, "title": "Lines", "type": "array" },
+        "repeat": { "maximum": 9007199254740991, "minimum": 0, "title": "Repeat", "type": "integer" }
+      },
+      "required": ["lines", "repeat"],
+      "title": "Echo",
+      "type": "object"
+    },
+    "ErrorKind": {
+      "enum": [
+        "node_timeout",
+        "node_unavailable",
+        "no_such_container",
+        "no_such_artifact",
+        "branch_moved",
+        "vcs",
+        "remote",
+        "disk_full",
+        "invalid_request",
+        "not_supported",
+        "not_ready",
+        "failed"
+      ],
+      "type": "string"
+    },
+    "ExpectedFile": {
+      "additionalProperties": false,
+      "properties": {
+        "path": { "title": "Path", "type": "string" },
+        "git_id": {
+          "anyOf": [{ "type": "string" }, { "type": "null" }],
+          "description": "Null when the commit must not have the file",
+          "title": "Git Id"
+        }
+      },
+      "required": ["path", "git_id"],
+      "title": "ExpectedFile",
+      "type": "object"
+    },
+    "Failure": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "$ref": "#/$defs/ErrorKind" },
+        "message": { "title": "Message", "type": "string" },
+        "problem": { "anyOf": [{ "$ref": "#/$defs/RemoteProblem" }, { "type": "null" }], "description": "Only for the kind remote" }
+      },
+      "required": ["kind", "message", "problem"],
+      "title": "Failure",
+      "type": "object"
+    },
+    "FailureMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "id": { "maximum": 9007199254740991, "minimum": 0, "title": "Id", "type": "integer" },
+        "error": { "$ref": "#/$defs/Failure" }
+      },
+      "required": ["id", "error"],
+      "title": "FailureMessage",
+      "type": "object"
+    },
+    "FileNames": {
+      "additionalProperties": false,
+      "properties": { "names": { "items": { "type": "string" }, "title": "Names", "type": "array" } },
+      "required": ["names"],
+      "title": "FileNames",
+      "type": "object"
+    },
+    "FilePiece": {
+      "additionalProperties": false,
+      "properties": {
+        "version": { "description": "Another one when the file was changed or replaced", "title": "Version", "type": "string" },
+        "content": { "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$", "title": "Content", "type": "string" },
+        "is_last": { "title": "Is Last", "type": "boolean" }
+      },
+      "required": ["version", "content", "is_last"],
+      "title": "FilePiece",
+      "type": "object"
+    },
+    "FileRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "session": { "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "title": "Session", "type": "string" },
+        "path": { "description": "Inside the artifacts of the session", "title": "Path", "type": "string" },
+        "offset": { "maximum": 9007199254740991, "minimum": 0, "title": "Offset", "type": "integer" },
+        "size": { "maximum": 1048576, "minimum": 1, "title": "Size", "type": "integer" }
+      },
+      "required": ["session", "path", "offset", "size"],
+      "title": "FileRequest",
+      "type": "object"
+    },
+    "FilesAnswer": {
+      "additionalProperties": false,
+      "properties": { "same": { "title": "Same", "type": "boolean" } },
+      "required": ["same"],
+      "title": "FilesAnswer",
+      "type": "object"
+    },
+    "FilesQuestion": {
+      "additionalProperties": false,
+      "properties": {
+        "folder": {
+          "description": "A path on the computer of this executor, of a checkout of Nightdokk itself",
+          "title": "Folder",
+          "type": "string"
+        },
+        "commit": { "pattern": "^[0-9a-f]{40}$", "title": "Commit", "type": "string" },
+        "files": { "items": { "$ref": "#/$defs/ExpectedFile" }, "title": "Files", "type": "array" }
+      },
+      "required": ["folder", "commit", "files"],
+      "title": "FilesQuestion",
+      "type": "object"
+    },
+    "FolderAnswer": {
+      "additionalProperties": false,
+      "properties": { "exists": { "title": "Exists", "type": "boolean" }, "readable": { "title": "Readable", "type": "boolean" } },
+      "required": ["exists", "readable"],
+      "title": "FolderAnswer",
+      "type": "object"
+    },
+    "FolderPath": {
+      "additionalProperties": false,
+      "properties": { "path": { "description": "A path on the computer of this executor", "title": "Path", "type": "string" } },
+      "required": ["path"],
+      "title": "FolderPath",
+      "type": "object"
+    },
+    "FoundSecret": {
+      "additionalProperties": false,
+      "properties": { "rule": { "title": "Rule", "type": "string" }, "where": { "title": "Where", "type": "string" } },
+      "required": ["rule", "where"],
+      "title": "FoundSecret",
+      "type": "object"
+    },
+    "FoundSecrets": {
+      "additionalProperties": false,
+      "properties": { "secrets": { "items": { "$ref": "#/$defs/FoundSecret" }, "title": "Secrets", "type": "array" } },
+      "required": ["secrets"],
+      "title": "FoundSecrets",
+      "type": "object"
+    },
+    "FreeSpace": {
+      "additionalProperties": false,
+      "properties": { "free_bytes": { "maximum": 9007199254740991, "minimum": 0, "title": "Free Bytes", "type": "integer" } },
+      "required": ["free_bytes"],
+      "title": "FreeSpace",
+      "type": "object"
+    },
+    "FromExecutor": {
+      "anyOf": [
+        { "$ref": "#/$defs/HelloMessage" },
+        { "$ref": "#/$defs/LineMessage" },
+        { "$ref": "#/$defs/ResultMessage" },
+        { "$ref": "#/$defs/FailureMessage" }
+      ]
+    },
+    "Hello": {
+      "additionalProperties": false,
+      "properties": {
+        "protocol": {
+          "description": "Goes up with every change of a message",
+          "maximum": 7,
+          "minimum": 7,
+          "title": "Protocol",
+          "type": "integer"
+        },
+        "node": { "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "title": "Node", "type": "string" }
+      },
+      "required": ["protocol", "node"],
+      "title": "Hello",
+      "type": "object"
+    },
+    "HelloMessage": {
+      "additionalProperties": false,
+      "properties": { "hello": { "$ref": "#/$defs/Hello" } },
+      "required": ["hello"],
+      "title": "HelloMessage",
+      "type": "object"
+    },
+    "ImageAge": {
+      "additionalProperties": false,
+      "properties": { "old": { "title": "Old", "type": "boolean" } },
+      "required": ["old"],
+      "title": "ImageAge",
+      "type": "object"
+    },
+    "ImageAnswer": {
+      "additionalProperties": false,
+      "properties": { "found": { "anyOf": [{ "type": "boolean" }, { "type": "null" }], "title": "Found" } },
+      "required": ["found"],
+      "title": "ImageAnswer",
+      "type": "object"
+    },
+    "ImageName": {
+      "additionalProperties": false,
+      "properties": { "image": { "title": "Image", "type": "string" } },
+      "required": ["image"],
+      "title": "ImageName",
+      "type": "object"
+    },
+    "ImageWithLabel": {
+      "additionalProperties": false,
+      "properties": { "image": { "title": "Image", "type": "string" }, "label": { "title": "Label", "type": "string" } },
+      "required": ["image", "label"],
+      "title": "ImageWithLabel",
+      "type": "object"
+    },
+    "LimitsQuestion": {
+      "additionalProperties": false,
+      "properties": {
+        "provider": { "title": "Provider", "type": "string" },
+        "image": { "title": "Image", "type": "string" },
+        "hosts": { "items": { "type": "string" }, "title": "Hosts", "type": "array" },
+        "command": { "items": { "type": "string" }, "title": "Command", "type": "array" },
+        "input_lines": { "items": { "type": "string" }, "title": "Input Lines", "type": "array" }
+      },
+      "required": ["provider", "image", "hosts", "command", "input_lines"],
+      "title": "LimitsQuestion",
+      "type": "object"
+    },
+    "LineCount": {
+      "additionalProperties": false,
+      "properties": { "lines": { "maximum": 9007199254740991, "minimum": 0, "title": "Lines", "type": "integer" } },
+      "required": ["lines"],
+      "title": "LineCount",
+      "type": "object"
+    },
+    "LineMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "id": { "maximum": 9007199254740991, "minimum": 0, "title": "Id", "type": "integer" },
+        "line": { "$ref": "#/$defs/LinePiece" }
+      },
+      "required": ["id", "line"],
+      "title": "LineMessage",
+      "type": "object"
+    },
+    "LinePiece": {
+      "additionalProperties": false,
+      "properties": {
+        "index": { "maximum": 9007199254740991, "minimum": 0, "title": "Index", "type": "integer" },
+        "text": { "title": "Text", "type": "string" },
+        "is_last": { "description": "False while more pieces of the same line follow", "title": "Is Last", "type": "boolean" }
+      },
+      "required": ["index", "text", "is_last"],
+      "title": "LinePiece",
+      "type": "object"
+    },
+    "Load": {
+      "additionalProperties": false,
+      "properties": { "readings": { "items": { "$ref": "#/$defs/LoadReading" }, "title": "Readings", "type": "array" } },
+      "required": ["readings"],
+      "title": "Load",
+      "type": "object"
+    },
+    "LoadReading": {
+      "additionalProperties": false,
+      "properties": {
+        "container": { "title": "Container", "type": "string" },
+        "session": { "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "title": "Session", "type": "string" },
+        "cpu_micros": { "maximum": 9007199254740991, "minimum": 0, "title": "Cpu Micros", "type": "integer" },
+        "taken_micros": { "maximum": 9007199254740991, "minimum": 0, "title": "Taken Micros", "type": "integer" },
+        "memory_bytes": { "maximum": 9007199254740991, "minimum": 0, "title": "Memory Bytes", "type": "integer" }
+      },
+      "required": ["container", "session", "cpu_micros", "taken_micros", "memory_bytes"],
+      "title": "LoadReading",
+      "type": "object"
+    },
+    "LogRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "container": { "title": "Container", "type": "string" },
+        "after": {
+          "description": "Lines to leave out at the start",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "After",
+          "type": "integer"
+        },
+        "follow": { "title": "Follow", "type": "boolean" },
+        "max_bytes": {
+          "anyOf": [{ "maximum": 9007199254740991, "minimum": 0, "type": "integer" }, { "type": "null" }],
+          "title": "Max Bytes"
+        }
+      },
+      "required": ["container", "after", "follow", "max_bytes"],
+      "title": "LogRequest",
+      "type": "object"
+    },
+    "MainAnswer": {
+      "additionalProperties": false,
+      "properties": {
+        "ahead": { "maximum": 9007199254740991, "minimum": 0, "title": "Ahead", "type": "integer" },
+        "behind": { "maximum": 9007199254740991, "minimum": 0, "title": "Behind", "type": "integer" },
+        "missing": { "items": { "$ref": "#/$defs/TitledCommit" }, "title": "Missing", "type": "array" },
+        "changed_files": { "items": { "type": "string" }, "title": "Changed Files", "type": "array" }
+      },
+      "required": ["ahead", "behind", "missing", "changed_files"],
+      "title": "MainAnswer",
+      "type": "object"
+    },
+    "MainQuestion": {
+      "additionalProperties": false,
+      "properties": {
+        "folder": {
+          "description": "A path on the computer of this executor, of a checkout of Nightdokk itself",
+          "title": "Folder",
+          "type": "string"
+        },
+        "commit": { "pattern": "^[0-9a-f]{40}$", "title": "Commit", "type": "string" },
+        "latest": { "pattern": "^[0-9a-f]{40}$", "title": "Latest", "type": "string" },
+        "limit": {
+          "description": "The answer names at most so many missing commits",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "required": ["folder", "commit", "latest", "limit"],
+      "title": "MainQuestion",
+      "type": "object"
+    },
+    "MergeAnswer": {
+      "additionalProperties": false,
+      "properties": { "commit": { "pattern": "^[0-9a-f]{40}$", "title": "Commit", "type": "string" } },
+      "required": ["commit"],
+      "title": "MergeAnswer",
+      "type": "object"
+    },
+    "MergeOrder": {
+      "additionalProperties": false,
+      "properties": {
+        "repository": { "$ref": "#/$defs/Repository" },
+        "number": { "maximum": 9007199254740991, "minimum": 0, "title": "Number", "type": "integer" },
+        "commit": {
+          "description": "GitHub refuses when the branch has another one",
+          "pattern": "^[0-9a-f]{40}$",
+          "title": "Commit",
+          "type": "string"
+        },
+        "title": { "title": "Title", "type": "string" }
+      },
+      "required": ["repository", "number", "commit", "title"],
+      "title": "MergeOrder",
+      "type": "object"
+    },
+    "Methods": {
+      "type": "object",
+      "properties": {
+        "executor.echo": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/Echo" }, "result": { "$ref": "#/$defs/LineCount" } },
+          "required": ["params", "result"],
+          "additionalProperties": false,
+          "description": "Sends lines. The same lines, as often as asked"
+        },
+        "container.workspace_problem": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/WorkspaceQuestion" }, "result": { "$ref": "#/$defs/WorkspaceAnswer" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "container.create": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/ContainerOrder" }, "result": { "$ref": "#/$defs/ContainerId" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "container.start": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/ContainerId" }, "result": { "$ref": "#/$defs/Nothing" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "container.stop": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/ContainerId" }, "result": { "$ref": "#/$defs/Nothing" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "container.remove": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/ContainerId" }, "result": { "$ref": "#/$defs/Nothing" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "container.discard": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/ContainerId" }, "result": { "$ref": "#/$defs/Nothing" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "container.list": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/Nothing" }, "result": { "$ref": "#/$defs/ContainerStates" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "container.inspect": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/ContainerId" }, "result": { "$ref": "#/$defs/ContainerState" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "container.read_lines": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/LogRequest" }, "result": { "$ref": "#/$defs/LineCount" } },
+          "required": ["params", "result"],
+          "additionalProperties": false,
+          "description": "Sends lines. The output of the container"
+        },
+        "container.release_network": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/ContainerId" }, "result": { "$ref": "#/$defs/NetworkReport" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "container.ceiling": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/Nothing" }, "result": { "$ref": "#/$defs/Ceiling" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "container.load": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/Nothing" }, "result": { "$ref": "#/$defs/Load" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "network.remove_abandoned": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/Nothing" }, "result": { "$ref": "#/$defs/Nothing" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "limits.ask": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/LimitsQuestion" }, "result": { "$ref": "#/$defs/LineCount" } },
+          "required": ["params", "result"],
+          "additionalProperties": false,
+          "description": "Sends lines. The output of the agent CLI"
+        },
+        "node.check": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/Nothing" }, "result": { "$ref": "#/$defs/Availability" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "node.has_image": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/ImageName" }, "result": { "$ref": "#/$defs/ImageAnswer" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "node.image_is_old": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/ImageWithLabel" }, "result": { "$ref": "#/$defs/ImageAge" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "node.check_free_space": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/Nothing" }, "result": { "$ref": "#/$defs/FreeSpace" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "node.read_sign_in_mark": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/ProviderName" }, "result": { "$ref": "#/$defs/SignInMark" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "project.set_folder": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/ProjectFolder" }, "result": { "$ref": "#/$defs/Nothing" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "folder.look": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/FolderPath" }, "result": { "$ref": "#/$defs/FolderAnswer" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "git.list_worktrees": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/ProjectId" }, "result": { "$ref": "#/$defs/Worktrees" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "git.worktree_statuses": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/ProjectId" }, "result": { "$ref": "#/$defs/WorktreeStates" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "git.create_clone": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/CloneOrder" }, "result": { "$ref": "#/$defs/Nothing" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "git.clone_commit": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/CommitCloneOrder" }, "result": { "$ref": "#/$defs/Nothing" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "git.fetch_branch": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/BranchFetch" }, "result": { "$ref": "#/$defs/BranchFetched" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "git.added_by_branch": {
+          "type": "object",
+          "properties": {
+            "params": { "$ref": "#/$defs/WorkspaceBranch" },
+            "result": { "$ref": "#/$defs/BranchHead" },
+            "line": { "$ref": "#/$defs/AddedText" }
+          },
+          "required": ["params", "result", "line"],
+          "additionalProperties": false,
+          "description": "Sends lines. One added text in each line, as JSON"
+        },
+        "secrets.check": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/Nothing" }, "result": { "$ref": "#/$defs/Availability" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "secrets.find_in_branch": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/SecretSearch" }, "result": { "$ref": "#/$defs/SecretReport" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "secrets.find_in_texts": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/TextSearch" }, "result": { "$ref": "#/$defs/FoundSecrets" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "git.remote_url": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/ProjectQuestion" }, "result": { "$ref": "#/$defs/RemoteUrl" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "git.manifest_names": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/ProjectQuestion" }, "result": { "$ref": "#/$defs/FileNames" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "git.push": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/BranchPushOrder" }, "result": { "$ref": "#/$defs/PushAnswer" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "git.new_subjects": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/ProjectCommit" }, "result": { "$ref": "#/$defs/Subjects" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "git.has_work": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/WorkQuestion" }, "result": { "$ref": "#/$defs/WorkAnswer" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "git.refresh_copy": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/CopyOrder" }, "result": { "$ref": "#/$defs/Nothing" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "git.write_newest_base": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/BaseOrder" }, "result": { "$ref": "#/$defs/BaseAnswer" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "github.read_pull_request": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/PullRequestNumber" }, "result": { "$ref": "#/$defs/PullRequestChecks" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "github.find_pull_request": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/PullRequestSearch" }, "result": { "$ref": "#/$defs/PullRequestFound" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "github.open_pull_request": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/PullRequestOrder" }, "result": { "$ref": "#/$defs/PullRequestInfo" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "github.close_pull_request": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/PullRequestNumber" }, "result": { "$ref": "#/$defs/PullRequestInfo" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "github.reopen_pull_request": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/PullRequestNumber" }, "result": { "$ref": "#/$defs/PullRequestInfo" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "github.merge_pull_request": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/MergeOrder" }, "result": { "$ref": "#/$defs/MergeAnswer" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "github.rerun_checks": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/RerunOrder" }, "result": { "$ref": "#/$defs/RerunAnswer" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "github.read_check_log": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/CheckLogRequest" }, "result": { "$ref": "#/$defs/LineCount" } },
+          "required": ["params", "result"],
+          "additionalProperties": false,
+          "description": "Sends lines. The log of the check"
+        },
+        "github.read_comments": {
+          "type": "object",
+          "properties": {
+            "params": { "$ref": "#/$defs/PullRequestNumber" },
+            "result": { "$ref": "#/$defs/LineCount" },
+            "line": { "$ref": "#/$defs/Conversation" }
+          },
+          "required": ["params", "result", "line"],
+          "additionalProperties": false,
+          "description": "Sends lines. One conversation in each line, as JSON"
+        },
+        "github.answer_comment": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/AnswerOrder" }, "result": { "$ref": "#/$defs/Nothing" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "github.set_resolved": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/ThreadOrder" }, "result": { "$ref": "#/$defs/Nothing" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "code.commit": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/CodeFolder" }, "result": { "$ref": "#/$defs/CodeCommit" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "code.read_version": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/CodeFolder" }, "result": { "$ref": "#/$defs/CodeVersion" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "code.has_remote": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/CodeFolder" }, "result": { "$ref": "#/$defs/CodeRemote" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "code.fetch_main": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/CodeFolder" }, "result": { "$ref": "#/$defs/CodeCommit" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "code.compare_with_main": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/MainQuestion" }, "result": { "$ref": "#/$defs/MainAnswer" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "code.has_files": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/FilesQuestion" }, "result": { "$ref": "#/$defs/FilesAnswer" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "workspace.look": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/WorkspaceId" }, "result": { "$ref": "#/$defs/WorkspaceFolder" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "workspace.has_uncommitted_changes": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/WorkspaceId" }, "result": { "$ref": "#/$defs/ChangesAnswer" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "workspace.remove": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/WorkspaceId" }, "result": { "$ref": "#/$defs/Nothing" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "files.create_folders": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/SessionId" }, "result": { "$ref": "#/$defs/Nothing" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "files.copy_artifacts": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/ArtifactCopy" }, "result": { "$ref": "#/$defs/Nothing" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "files.read_artifact": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/FileRequest" }, "result": { "$ref": "#/$defs/FilePiece" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "files.write_attachment": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/AttachmentPiece" }, "result": { "$ref": "#/$defs/Nothing" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "files.remove_attachment": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/AttachmentName" }, "result": { "$ref": "#/$defs/Nothing" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "files.delete_artifacts": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/SessionId" }, "result": { "$ref": "#/$defs/Nothing" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "files.start_check": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/CheckId" }, "result": { "$ref": "#/$defs/Nothing" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "files.create_check_artifacts": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/CheckId" }, "result": { "$ref": "#/$defs/Nothing" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        },
+        "files.delete_check": {
+          "type": "object",
+          "properties": { "params": { "$ref": "#/$defs/CheckId" }, "result": { "$ref": "#/$defs/Nothing" } },
+          "required": ["params", "result"],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "executor.echo",
+        "container.workspace_problem",
+        "container.create",
+        "container.start",
+        "container.stop",
+        "container.remove",
+        "container.discard",
+        "container.list",
+        "container.inspect",
+        "container.read_lines",
+        "container.release_network",
+        "container.ceiling",
+        "container.load",
+        "network.remove_abandoned",
+        "limits.ask",
+        "node.check",
+        "node.has_image",
+        "node.image_is_old",
+        "node.check_free_space",
+        "node.read_sign_in_mark",
+        "project.set_folder",
+        "folder.look",
+        "git.list_worktrees",
+        "git.worktree_statuses",
+        "git.create_clone",
+        "git.clone_commit",
+        "git.fetch_branch",
+        "git.added_by_branch",
+        "secrets.check",
+        "secrets.find_in_branch",
+        "secrets.find_in_texts",
+        "git.remote_url",
+        "git.manifest_names",
+        "git.push",
+        "git.new_subjects",
+        "git.has_work",
+        "git.refresh_copy",
+        "git.write_newest_base",
+        "github.read_pull_request",
+        "github.find_pull_request",
+        "github.open_pull_request",
+        "github.close_pull_request",
+        "github.reopen_pull_request",
+        "github.merge_pull_request",
+        "github.rerun_checks",
+        "github.read_check_log",
+        "github.read_comments",
+        "github.answer_comment",
+        "github.set_resolved",
+        "code.commit",
+        "code.read_version",
+        "code.has_remote",
+        "code.fetch_main",
+        "code.compare_with_main",
+        "code.has_files",
+        "workspace.look",
+        "workspace.has_uncommitted_changes",
+        "workspace.remove",
+        "files.create_folders",
+        "files.copy_artifacts",
+        "files.read_artifact",
+        "files.write_attachment",
+        "files.remove_attachment",
+        "files.delete_artifacts",
+        "files.start_check",
+        "files.create_check_artifacts",
+        "files.delete_check"
+      ],
+      "additionalProperties": false
+    },
+    "NetworkReport": {
+      "additionalProperties": false,
+      "properties": { "blocked": { "anyOf": [{ "$ref": "#/$defs/RefusedHosts" }, { "type": "null" }] } },
+      "required": ["blocked"],
+      "title": "NetworkReport",
+      "type": "object"
+    },
+    "Nothing": { "additionalProperties": false, "properties": {}, "title": "Nothing", "type": "object" },
+    "PauseMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "pause": {
+          "description": "The id of a request that sends no more lines for now",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Pause",
+          "type": "integer"
+        }
+      },
+      "required": ["pause"],
+      "title": "PauseMessage",
+      "type": "object"
+    },
+    "Place": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["session", "check"], "title": "Kind", "type": "string" },
+        "id": { "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "title": "Id", "type": "string" }
+      },
+      "required": ["kind", "id"],
+      "title": "Place",
+      "type": "object"
+    },
+    "ProjectCommit": {
+      "additionalProperties": false,
+      "properties": {
+        "project": { "$ref": "#/$defs/ProjectPlace" },
+        "commit": { "pattern": "^[0-9a-f]{40}$", "title": "Commit", "type": "string" }
+      },
+      "required": ["project", "commit"],
+      "title": "ProjectCommit",
+      "type": "object"
+    },
+    "ProjectFolder": {
+      "additionalProperties": false,
+      "properties": {
+        "project": { "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "title": "Project", "type": "string" },
+        "folder": { "description": "A path on the computer of this executor", "title": "Folder", "type": "string" },
+        "worktrees": {
+          "anyOf": [{ "type": "string" }, { "type": "null" }],
+          "description": "A path on the computer of this executor",
+          "title": "Worktrees"
+        }
+      },
+      "required": ["project", "folder", "worktrees"],
+      "title": "ProjectFolder",
+      "type": "object"
+    },
+    "ProjectId": {
+      "additionalProperties": false,
+      "properties": {
+        "project": {
+          "description": "Its folder that the owner chose",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "title": "Project",
+          "type": "string"
+        }
+      },
+      "required": ["project"],
+      "title": "ProjectId",
+      "type": "object"
+    },
+    "ProjectPlace": {
+      "additionalProperties": false,
+      "properties": {
+        "id": { "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "title": "Id", "type": "string" },
+        "folder": {
+          "description": "The folder that the owner chose, or the copy that the executor keeps",
+          "enum": ["owner", "copy"],
+          "title": "Folder",
+          "type": "string"
+        }
+      },
+      "required": ["id", "folder"],
+      "title": "ProjectPlace",
+      "type": "object"
+    },
+    "ProjectQuestion": {
+      "additionalProperties": false,
+      "properties": { "project": { "$ref": "#/$defs/ProjectPlace" } },
+      "required": ["project"],
+      "title": "ProjectQuestion",
+      "type": "object"
+    },
+    "ProviderName": {
+      "additionalProperties": false,
+      "properties": { "provider": { "title": "Provider", "type": "string" } },
+      "required": ["provider"],
+      "title": "ProviderName",
+      "type": "object"
+    },
+    "PullRequestChecks": {
+      "additionalProperties": false,
+      "properties": {
+        "state": { "enum": ["open", "closed", "merged"], "title": "State", "type": "string" },
+        "head": { "pattern": "^[0-9a-f]{40}$", "title": "Head", "type": "string" },
+        "has_conflict": { "anyOf": [{ "type": "boolean" }, { "type": "null" }], "title": "Has Conflict" },
+        "checks": { "items": { "$ref": "#/$defs/CheckInfo" }, "title": "Checks", "type": "array" },
+        "all_listed": { "title": "All Listed", "type": "boolean" },
+        "required": { "items": { "type": "string" }, "title": "Required", "type": "array" },
+        "title": { "title": "Title", "type": "string" },
+        "merged_as": { "anyOf": [{ "pattern": "^[0-9a-f]{40}$", "type": "string" }, { "type": "null" }], "title": "Merged As" }
+      },
+      "required": ["state", "head", "has_conflict", "checks", "all_listed", "required", "title", "merged_as"],
+      "title": "PullRequestChecks",
+      "type": "object"
+    },
+    "PullRequestFound": {
+      "additionalProperties": false,
+      "properties": { "pull_request": { "anyOf": [{ "$ref": "#/$defs/PullRequestInfo" }, { "type": "null" }] } },
+      "required": ["pull_request"],
+      "title": "PullRequestFound",
+      "type": "object"
+    },
+    "PullRequestInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "number": { "maximum": 9007199254740991, "minimum": 0, "title": "Number", "type": "integer" },
+        "url": { "title": "Url", "type": "string" },
+        "state": { "enum": ["open", "closed", "merged"], "title": "State", "type": "string" }
+      },
+      "required": ["number", "url", "state"],
+      "title": "PullRequestInfo",
+      "type": "object"
+    },
+    "PullRequestNumber": {
+      "additionalProperties": false,
+      "properties": {
+        "repository": { "$ref": "#/$defs/Repository" },
+        "number": { "maximum": 9007199254740991, "minimum": 0, "title": "Number", "type": "integer" }
+      },
+      "required": ["repository", "number"],
+      "title": "PullRequestNumber",
+      "type": "object"
+    },
+    "PullRequestOrder": {
+      "additionalProperties": false,
+      "properties": {
+        "repository": { "$ref": "#/$defs/Repository" },
+        "branch": { "title": "Branch", "type": "string" },
+        "base": { "title": "Base", "type": "string" },
+        "title": { "title": "Title", "type": "string" },
+        "body": { "title": "Body", "type": "string" }
+      },
+      "required": ["repository", "branch", "base", "title", "body"],
+      "title": "PullRequestOrder",
+      "type": "object"
+    },
+    "PullRequestSearch": {
+      "additionalProperties": false,
+      "properties": { "repository": { "$ref": "#/$defs/Repository" }, "branch": { "title": "Branch", "type": "string" } },
+      "required": ["repository", "branch"],
+      "title": "PullRequestSearch",
+      "type": "object"
+    },
+    "PushAnswer": {
+      "additionalProperties": false,
+      "properties": { "pushed": { "title": "Pushed", "type": "boolean" } },
+      "required": ["pushed"],
+      "title": "PushAnswer",
+      "type": "object"
+    },
+    "RefusedHost": {
+      "additionalProperties": false,
+      "properties": {
+        "host": { "title": "Host", "type": "string" },
+        "count": { "maximum": 9007199254740991, "minimum": 0, "title": "Count", "type": "integer" }
+      },
+      "required": ["host", "count"],
+      "title": "RefusedHost",
+      "type": "object"
+    },
+    "RefusedHosts": {
+      "additionalProperties": false,
+      "properties": {
+        "hosts": { "items": { "$ref": "#/$defs/RefusedHost" }, "title": "Hosts", "type": "array" },
+        "more_hosts": { "maximum": 9007199254740991, "minimum": 0, "title": "More Hosts", "type": "integer" }
+      },
+      "required": ["hosts", "more_hosts"],
+      "title": "RefusedHosts",
+      "type": "object"
+    },
+    "RemoteProblem": {
+      "enum": ["unreachable", "signed_out", "no_right", "refused", "branch_moved", "no_github", "local_git", "elsewhere"],
+      "type": "string"
+    },
+    "RemoteUrl": {
+      "additionalProperties": false,
+      "properties": { "url": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Url" } },
+      "required": ["url"],
+      "title": "RemoteUrl",
+      "type": "object"
+    },
+    "Repository": {
+      "additionalProperties": false,
+      "properties": { "owner": { "title": "Owner", "type": "string" }, "name": { "title": "Name", "type": "string" } },
+      "required": ["owner", "name"],
+      "title": "Repository",
+      "type": "object"
+    },
+    "RequestMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "id": { "maximum": 9007199254740991, "minimum": 0, "title": "Id", "type": "integer" },
+        "method": { "title": "Method", "type": "string" },
+        "params": { "additionalProperties": true, "title": "Params", "type": "object" }
+      },
+      "required": ["id", "method", "params"],
+      "title": "RequestMessage",
+      "type": "object"
+    },
+    "RerunAnswer": {
+      "additionalProperties": false,
+      "properties": { "started": { "title": "Started", "type": "boolean" } },
+      "required": ["started"],
+      "title": "RerunAnswer",
+      "type": "object"
+    },
+    "RerunOrder": {
+      "additionalProperties": false,
+      "properties": {
+        "repository": { "$ref": "#/$defs/Repository" },
+        "commit": { "pattern": "^[0-9a-f]{40}$", "title": "Commit", "type": "string" }
+      },
+      "required": ["repository", "commit"],
+      "title": "RerunOrder",
+      "type": "object"
+    },
+    "ResultMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "id": { "maximum": 9007199254740991, "minimum": 0, "title": "Id", "type": "integer" },
+        "result": { "additionalProperties": true, "title": "Result", "type": "object" }
+      },
+      "required": ["id", "result"],
+      "title": "ResultMessage",
+      "type": "object"
+    },
+    "ResumeMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "resume": {
+          "description": "The id of a paused request that goes on",
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "title": "Resume",
+          "type": "integer"
+        }
+      },
+      "required": ["resume"],
+      "title": "ResumeMessage",
+      "type": "object"
+    },
+    "Said": {
+      "additionalProperties": false,
+      "properties": {
+        "id": { "title": "Id", "type": "string" },
+        "author": { "title": "Author", "type": "string" },
+        "body": { "title": "Body", "type": "string" },
+        "at": { "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?Z$", "title": "At", "type": "string" },
+        "may_change": { "title": "May Change", "type": "boolean" },
+        "by_this_account": { "title": "By This Account", "type": "boolean" },
+        "is_draft": { "title": "Is Draft", "type": "boolean" }
+      },
+      "required": ["id", "author", "body", "at", "may_change", "by_this_account", "is_draft"],
+      "title": "Said",
+      "type": "object"
+    },
+    "SecretReport": {
+      "additionalProperties": false,
+      "properties": {
+        "head": { "description": "The commit that was searched", "pattern": "^[0-9a-f]{40}$", "title": "Head", "type": "string" },
+        "secrets": { "items": { "$ref": "#/$defs/FoundSecret" }, "title": "Secrets", "type": "array" }
+      },
+      "required": ["head", "secrets"],
+      "title": "SecretReport",
+      "type": "object"
+    },
+    "SecretSearch": {
+      "additionalProperties": false,
+      "properties": {
+        "project": { "$ref": "#/$defs/ProjectPlace" },
+        "workspace": { "$ref": "#/$defs/Place" },
+        "branch": { "title": "Branch", "type": "string" },
+        "limit": {
+          "description": "The answer has at most so many secrets",
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "required": ["project", "workspace", "branch", "limit"],
+      "title": "SecretSearch",
+      "type": "object"
+    },
+    "SessionId": {
+      "additionalProperties": false,
+      "properties": {
+        "session": { "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "title": "Session", "type": "string" }
+      },
+      "required": ["session"],
+      "title": "SessionId",
+      "type": "object"
+    },
+    "SignInMark": {
+      "additionalProperties": false,
+      "properties": {
+        "mark": {
+          "anyOf": [{ "type": "string" }, { "type": "null" }],
+          "description": "Without spaces around it, null when there is no file. A file that cannot be read is an error",
+          "title": "Mark"
+        }
+      },
+      "required": ["mark"],
+      "title": "SignInMark",
+      "type": "object"
+    },
+    "Subjects": {
+      "additionalProperties": false,
+      "properties": { "subjects": { "items": { "type": "string" }, "title": "Subjects", "type": "array" } },
+      "required": ["subjects"],
+      "title": "Subjects",
+      "type": "object"
+    },
+    "TextSearch": {
+      "additionalProperties": false,
+      "properties": { "texts": { "items": { "$ref": "#/$defs/AddedText" }, "title": "Texts", "type": "array" } },
+      "required": ["texts"],
+      "title": "TextSearch",
+      "type": "object"
+    },
+    "ThreadOrder": {
+      "additionalProperties": false,
+      "properties": { "thread": { "title": "Thread", "type": "string" }, "resolved": { "title": "Resolved", "type": "boolean" } },
+      "required": ["thread", "resolved"],
+      "title": "ThreadOrder",
+      "type": "object"
+    },
+    "TitledCommit": {
+      "additionalProperties": false,
+      "properties": {
+        "commit": { "pattern": "^[0-9a-f]{40}$", "title": "Commit", "type": "string" },
+        "title": { "title": "Title", "type": "string" }
+      },
+      "required": ["commit", "title"],
+      "title": "TitledCommit",
+      "type": "object"
+    },
+    "ToExecutor": {
+      "anyOf": [
+        { "$ref": "#/$defs/RequestMessage" },
+        { "$ref": "#/$defs/CancelMessage" },
+        { "$ref": "#/$defs/PauseMessage" },
+        { "$ref": "#/$defs/ResumeMessage" }
+      ]
+    },
+    "WorkAnswer": {
+      "additionalProperties": false,
+      "properties": { "has_work": { "title": "Has Work", "type": "boolean" } },
+      "required": ["has_work"],
+      "title": "WorkAnswer",
+      "type": "object"
+    },
+    "WorkQuestion": {
+      "additionalProperties": false,
+      "properties": {
+        "project": { "$ref": "#/$defs/ProjectPlace" },
+        "commit": { "pattern": "^[0-9a-f]{40}$", "title": "Commit", "type": "string" },
+        "base": { "title": "Base", "type": "string" }
+      },
+      "required": ["project", "commit", "base"],
+      "title": "WorkQuestion",
+      "type": "object"
+    },
+    "WorkspaceAnswer": {
+      "additionalProperties": false,
+      "properties": { "problem": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Problem" } },
+      "required": ["problem"],
+      "title": "WorkspaceAnswer",
+      "type": "object"
+    },
+    "WorkspaceBranch": {
+      "additionalProperties": false,
+      "properties": {
+        "project": { "$ref": "#/$defs/ProjectPlace" },
+        "workspace": { "$ref": "#/$defs/Place" },
+        "branch": { "title": "Branch", "type": "string" }
+      },
+      "required": ["project", "workspace", "branch"],
+      "title": "WorkspaceBranch",
+      "type": "object"
+    },
+    "WorkspaceFolder": {
+      "additionalProperties": false,
+      "properties": {
+        "exists": { "title": "Exists", "type": "boolean" },
+        "folder": {
+          "anyOf": [{ "type": "string" }, { "type": "null" }],
+          "description": "A path to show, if it is a folder",
+          "title": "Folder"
+        }
+      },
+      "required": ["exists", "folder"],
+      "title": "WorkspaceFolder",
+      "type": "object"
+    },
+    "WorkspaceId": {
+      "additionalProperties": false,
+      "properties": { "workspace": { "$ref": "#/$defs/Place" } },
+      "required": ["workspace"],
+      "title": "WorkspaceId",
+      "type": "object"
+    },
+    "WorkspaceQuestion": {
+      "additionalProperties": false,
+      "properties": { "provider": { "title": "Provider", "type": "string" }, "workspace": { "$ref": "#/$defs/Place" } },
+      "required": ["provider", "workspace"],
+      "title": "WorkspaceQuestion",
+      "type": "object"
+    },
+    "Worktree": {
+      "additionalProperties": false,
+      "properties": {
+        "path": { "description": "A path on the computer of this executor", "title": "Path", "type": "string" },
+        "branch": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Branch" },
+        "head": { "pattern": "^[0-9a-f]{40}$", "title": "Head", "type": "string" }
+      },
+      "required": ["path", "branch", "head"],
+      "title": "Worktree",
+      "type": "object"
+    },
+    "WorktreeState": {
+      "additionalProperties": false,
+      "properties": {
+        "path": { "description": "A path on the computer of this executor", "title": "Path", "type": "string" },
+        "branch": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Branch" },
+        "head": { "pattern": "^[0-9a-f]{40}$", "title": "Head", "type": "string" },
+        "is_dirty": { "title": "Is Dirty", "type": "boolean" }
+      },
+      "required": ["path", "branch", "head", "is_dirty"],
+      "title": "WorktreeState",
+      "type": "object"
+    },
+    "WorktreeStates": {
+      "additionalProperties": false,
+      "properties": { "worktrees": { "items": { "$ref": "#/$defs/WorktreeState" }, "title": "Worktrees", "type": "array" } },
+      "required": ["worktrees"],
+      "title": "WorktreeStates",
+      "type": "object"
+    },
+    "Worktrees": {
+      "additionalProperties": false,
+      "properties": { "worktrees": { "items": { "$ref": "#/$defs/Worktree" }, "title": "Worktrees", "type": "array" } },
+      "required": ["worktrees"],
+      "title": "Worktrees",
+      "type": "object"
+    }
+  }
+}

@@ -91,6 +91,10 @@ RUN set -eu; \
 COPY --chmod=0755 agy/deny-web-tools /usr/local/bin/nightdokk-deny-web-tools
 COPY --chmod=0644 agy/hooks.json /opt/nightdokk/.agents/hooks.json
 
+# Claude Code's settings for every session. Managed settings override what the agent can write, and
+# this file belongs to root on the read-only root (SPEC.md#24-containers).
+COPY --chmod=0644 claude/managed-settings.json /etc/claude-code/managed-settings.json
+
 # Non-root workspace user. Its uid and gid are the 1000:1000 that podman.py and scripts/run.mjs
 # map to you with --userns=keep-id. DISPLAY is set by podman.py only for runs that start Xvfb.
 RUN groupadd --gid 1000 agent \
@@ -101,6 +105,8 @@ RUN groupadd --gid 1000 agent \
 USER agent
 WORKDIR /workspace
 
-ENV CLAUDE_CONFIG_DIR=/home/agent/.claude
+# Claude Code looks at the second variable before it reads the managed settings, so it has to be here.
+ENV CLAUDE_CONFIG_DIR=/home/agent/.claude \
+    CLAUDE_CODE_STARTUP_FAILURE_RESULTS=1
 
 CMD ["/bin/bash"]

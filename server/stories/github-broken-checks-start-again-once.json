@@ -1,0 +1,21 @@
+{
+  "about": "Broken checks start again once by themselves. Then the run asks, and you start them again.",
+  "steps": [
+    {"origin": "GitHub"},
+    {"call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run"},
+    {"pass_seconds": 20},
+    {"container": 1, "commits": "feat: one", "says": ["id", "done"], "exits": 0},
+    {"pass_seconds": 20},
+    {"pull_request": 7, "checks": {"tests": "broken"}},
+    {"pass_seconds": 30},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"pass_seconds": 40},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"call": "POST /api/runs/{run.id}/checks/again", "body": {"commit": "{shown.pull_request.commit}"}},
+    {"pull_request": 7, "checks": {"tests": "passed"}},
+    {"pass_seconds": 20},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"pass_seconds": 30},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"}
+  ]
+}

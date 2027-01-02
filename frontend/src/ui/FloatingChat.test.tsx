@@ -41,6 +41,22 @@ describe('FloatingChat', () => {
     expect(onSend).toHaveBeenCalledWith('In euros\nWhere are we?', []);
   });
 
+  it('shows what woke the manager, with a link, and keeps it in the export', () => {
+    renderChat([
+      {
+        id: 'w',
+        sender: 'system',
+        text: 'Woken at 09:14 · 2 things happened',
+        events: [{ text: 'run-7 asks a question', href: '#/run/run-7' }, { text: 'Every morning: read' }],
+      },
+    ]);
+    expect(screen.getByText('Woken at 09:14 · 2 things happened')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'run-7 asks a question' })).toHaveAttribute('href', '#/run/run-7');
+    expect(screen.getByText('Every morning: read')).toBeVisible();
+    const exported = screen.getByRole('link', { name: 'Export the conversation as Markdown' }).getAttribute('href') ?? '';
+    expect(decodeURIComponent(exported)).toContain('Woken at 09:14 · 2 things happened\n\n- run-7 asks a question\n- Every morning: read');
+  });
+
   it('closes on Escape and gives the focus back to its launcher', () => {
     renderChat();
     expect(screen.getByRole('dialog', { name: 'Agents Manager' })).toBeInTheDocument();
@@ -97,6 +113,24 @@ describe('FloatingChat', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     fireEvent.click(screen.getByRole('button', { name: 'Open Agents Manager' }));
     expect(Number.parseInt(dialog().style.width, 10)).toBe(after);
+  });
+
+  it('takes the full screen and returns to the size it had', () => {
+    window.sessionStorage.clear();
+    renderChat();
+    const size = () => {
+      const { width, height } = screen.getByRole('dialog', { name: 'Agents Manager' }).style;
+      return [width, height];
+    };
+    const button = () => screen.getByRole('button', { name: 'Full screen for Agents Manager' });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Resize Agents Manager' }), { key: 'ArrowRight' });
+    const before = size();
+    fireEvent.click(button());
+    expect(size()).toEqual([`${String(window.innerWidth - 16)}px`, `${String(window.innerHeight - 16)}px`]);
+    expect(button()).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(button());
+    expect(size()).toEqual(before);
+    expect(button()).toHaveAttribute('aria-pressed', 'false');
   });
 
   it("sends pasted files with the message, as an agent's chat does", () => {

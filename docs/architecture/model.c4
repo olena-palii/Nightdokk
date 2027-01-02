@@ -127,7 +127,7 @@ model {
         #closed
         description 'Creates the adapters and passes them to the services; runs the background scheduler'
         metadata {
-          path ['backend/src/nightdokk/bootstrap.py', 'backend/src/nightdokk/api_schema.py', 'backend/src/nightdokk/__init__.py', 'backend/src/nightdokk/__main__.py']
+          path ['backend/src/nightdokk/bootstrap.py', 'backend/src/nightdokk/api_schema.py', 'backend/src/nightdokk/server.py', 'backend/src/nightdokk/__init__.py', 'backend/src/nightdokk/__main__.py']
         }
       }
 
@@ -160,9 +160,27 @@ model {
           }
         }
         runner = module 'OrchestratorRunner' {
-          description 'Runs multi-step YAML workflows, one session per step'
+          description 'Moves each workflow run on: work, checks, back to work, approval'
           metadata {
             file 'backend/src/nightdokk/app/orchestrator_runner.py'
+          }
+        }
+        repeatedLooks = module 'repeated_looks' {
+          description 'Lets a thread look at GitHub again and again, and keeps when each thing is looked at next'
+          metadata {
+            file 'backend/src/nightdokk/app/repeated_looks.py'
+          }
+        }
+        runRemarks = module 'RunRemarks' {
+          description 'Writes what an agent must fix when its work goes back: failed checks, a conflict, a forbidden mention'
+          metadata {
+            file 'backend/src/nightdokk/app/run_remarks.py'
+          }
+        }
+        queueGate = module 'QueueGate' {
+          description 'Says which shared problem, such as a usage limit or a full disk, holds the queued runs'
+          metadata {
+            file 'backend/src/nightdokk/app/queue_gate.py'
           }
         }
         runProfiles = module 'Run profiles' {
@@ -175,6 +193,24 @@ model {
           description 'Resumes sessions when a provider limit resets'
           metadata {
             file 'backend/src/nightdokk/app/limits.py'
+          }
+        }
+        limitReader = module 'LimitReader' {
+          description 'Asks each provider what is left of its usage limits'
+          metadata {
+            file 'backend/src/nightdokk/app/limit_reader.py'
+          }
+        }
+        connections = module 'ConnectionWatch' {
+          description 'Checks whether each provider\'s AI can be reached, and since when'
+          metadata {
+            file 'backend/src/nightdokk/app/connections.py'
+          }
+        }
+        signIns = module 'SignIns' {
+          description 'Keeps whether each provider is signed in, and reads the marks of your sign-ins'
+          metadata {
+            file 'backend/src/nightdokk/app/sign_ins.py'
           }
         }
         reconciler = module 'StartupReconciler' {
@@ -205,6 +241,12 @@ model {
           description 'Notes the checks that still use their container, so the cleanup leaves it alone'
           metadata {
             file 'backend/src/nightdokk/app/containers_in_use.py'
+          }
+        }
+        checkLogs = module 'Check logs' {
+          description 'Writes the output of a run\'s checks to a file and reads it for the agent that fixes them'
+          metadata {
+            file 'backend/src/nightdokk/app/check_logs.py'
           }
         }
         branches = module 'BranchFetcher' {
@@ -292,7 +334,7 @@ model {
           }
         }
         logArchive = module 'LogArchive' {
-          description 'Compresses the log of an ended session, and at a start the logs left uncompressed'
+          description 'Compresses the log of an archived session, and at a start the logs left uncompressed'
           metadata {
             file 'backend/src/nightdokk/app/log_archive.py'
           }
@@ -315,12 +357,6 @@ model {
             file 'backend/src/nightdokk/app/recovery.py'
           }
         }
-        egress = module 'Manifests' {
-          description 'Finds the manifests in your checkout that decide which registries a session reaches'
-          metadata {
-            file 'backend/src/nightdokk/app/egress.py'
-          }
-        }
         workspaces = module 'Workspaces' {
           description 'Where a session\'s clone comes from'
           metadata {
@@ -328,7 +364,7 @@ model {
           }
         }
         retention = module 'RetentionService' {
-          description 'Removes old events and workspaces; daily backups when turned on'
+          description 'Removes old events and the files of archived sessions; daily backups when turned on'
           metadata {
             file 'backend/src/nightdokk/app/retention.py'
           }
@@ -357,14 +393,8 @@ model {
             file 'backend/src/nightdokk/app/session_requests.py'
           }
         }
-        workflows = module 'WorkflowRequests' {
-          description 'Starts a workflow run from its YAML, and approves the finished step that a request names'
-          metadata {
-            file 'backend/src/nightdokk/app/orchestrator_requests.py'
-          }
-        }
         runStarts = module 'RunStarter' {
-          description 'Starts a workflow run from a task in the user words, with a built-in workflow'
+          description 'Starts a workflow run from a task in the user words, with the built-in profile'
           metadata {
             file 'backend/src/nightdokk/app/run_starts.py'
           }
@@ -395,6 +425,9 @@ model {
         doctor_database = module 'doctor_database/' {
           description 'The doctor\'s database and backup checks, and the shape of every check'
         }
+        inbox = module 'inbox/' {
+          description 'Holds the table of the removed Inbox, so the thoughts you saved there are kept'
+        }
         issues = module 'issues/' {
           description 'Keeps a run\'s issues in one list, whoever logged them, with a decision from a fixed list'
         }
@@ -406,6 +439,24 @@ model {
         }
         prototype_link = module 'prototype_link/' {
           description 'Serves the built prototype, and nothing else, to devices of the home network'
+        }
+        pull_requests = module 'pull_requests/' {
+          description 'Pushes a run\'s branch to GitHub, opens its one pull request, and closes it after a cancel'
+        }
+        request_answers = module 'request_answers/' {
+          description 'Takes your answers about the pull request of a run: check again, continue without checks, fix a conflict'
+        }
+        request_comments = module 'request_comments/' {
+          description 'Reads the comments on the pull request of a run, sends them back to work and posts the answers of the agent'
+        }
+        request_merges = module 'request_merges/' {
+          description 'Merges the pull request of a run that you approved, and only the approved commit'
+        }
+        request_checks = module 'request_checks/' {
+          description 'Reads the checks of each open pull request and records whether the commit passed'
+        }
+        run_copies = module 'run_copies/' {
+          description 'Keeps a copy of a project, fetched from GitHub, from which its runs start'
         }
         remote_access = module 'remote_access/' {
           description 'Opens the product to devices of the home network, makes one-time links and removes devices'
@@ -466,6 +517,9 @@ model {
         models = module 'Models and state machine' {
           description 'Sessions, projects, runs and the allowed state changes'
         }
+        endings = module 'endings' {
+          description 'How a session comes to rest: how an answer ended, which is saved before its container stops, what closes a session, a cancel or an archive, and the interface that saves both'
+        }
         flags = module 'Feature flags' {
           description 'Which optional parts are switched on'
         }
@@ -495,11 +549,11 @@ model {
         git = module 'GitVcsAdapter' {
           description 'Runs the git CLI'
         }
+        session_files = module 'LocalSessionFiles' {
+          description 'Creates, opens, copies and deletes the files of a session and of a local check, without following links'
+        }
         providers = module 'Providers' {
           description 'Builds each agent CLI command and reads its output: Claude, Codex, Antigravity'
-        }
-        yaml = module 'YAML loader' {
-          description 'Reads workflow definitions'
         }
         host = module 'LocalHost' {
           description 'Runs the commands the doctor asks for and tries its ports'
@@ -518,8 +572,15 @@ model {
         }
       }
 
+      executor = module 'executor/' {
+        description 'A process for the TypeScript server: describes their messages and answers them. The Control Plane never starts it'
+        metadata {
+          path 'backend/src/nightdokk/executor'
+        }
+      }
+
       checks = module 'repo_checks/' {
-        description 'Checks CI runs on this repository: project configs and pull request labels. The Control Plane never imports it'
+        description 'Checks CI runs on this repository: project configs, labels and the messages to the executor. Only CI and hooks run it'
         metadata {
           path 'backend/src/repo_checks'
         }
@@ -544,6 +605,92 @@ model {
           description 'Runs other programs (podman, git, gh): only the adapters for them use it'
           metadata {
             package 'subprocess'
+          }
+        }
+      }
+    }
+
+    server = container 'Server' {
+      technology 'TypeScript, Node.js'
+      description 'Takes over from the Control Plane once it is complete; nothing starts it yet'
+
+      start = module 'start/' {
+        #closed
+        description 'Creates the parts, connects them and starts the server'
+        metadata {
+          path 'server/src/start'
+        }
+      }
+      api = module 'api/' {
+        description 'HTTP endpoints and the live event stream'
+        metadata {
+          path 'server/src/api'
+        }
+      }
+      features = module 'features/' {
+        description 'One folder per product feature'
+        metadata {
+          path 'server/src/features'
+        }
+      }
+      services = module 'app/' {
+        description 'Use cases: sessions, runs and the queue'
+        metadata {
+          path 'server/src/app'
+        }
+      }
+      core = module 'core/' {
+        #shared
+        description 'Types, rules and the interfaces between the parts; imports none of them, and all may import it'
+        metadata {
+          path 'server/src/core'
+        }
+      }
+      database = module 'database/' {
+        description 'The database, its migrations and what is stored in it'
+        metadata {
+          path 'server/src/database'
+        }
+      }
+      executor = module 'executor/' {
+        description 'Starts and asks the Python executor for Podman, Git and the files of agents, and starts the few other programs'
+        metadata {
+          path 'server/src/executor'
+        }
+      }
+      providers = module 'providers/' {
+        description 'Builds each agent CLI command and reads its output: Claude, Codex, Antigravity'
+        metadata {
+          path 'server/src/providers'
+        }
+      }
+      tests = module 'Tests' {
+        #closed
+        description 'Unit tests next to the code, and their setup; they may import any part of the server'
+        metadata {
+          path ['server/src/test', 'server/src/**/*.test.ts']
+        }
+      }
+
+      libraries = layer 'Libraries' {
+        description 'Outside libraries that only some parts may import'
+
+        hono = library 'hono' {
+          description 'The web framework: only the HTTP parts and start/ use it'
+          metadata {
+            package ['hono', '@hono/zod-openapi', '@hono/node-server', '@fastify/busboy']
+          }
+        }
+        sqlite = library 'node:sqlite' {
+          description 'The database driver: only database/ uses it'
+          metadata {
+            package 'node:sqlite'
+          }
+        }
+        childProcess = library 'node:child_process' {
+          description 'Runs other programs: only executor/ uses it'
+          metadata {
+            package ['node:child_process', 'child_process']
           }
         }
       }
@@ -582,8 +729,8 @@ model {
     technology 'HTTP/JSON, server-sent events'
   }
   control.adapters.sqlite -[uses]-> db 'reads and writes'
-  control.services.sessions -[uses]-> files 'writes output, reads artifacts'
-  control.services.retention -[uses]-> files 'removes old folders'
+  control.services.sessions -[uses]-> files 'writes output'
+  control.adapters.session_files -[uses]-> files 'creates, opens, copies and deletes'
   control.adapters.git -[uses]-> repos 'lists worktrees, clones from, fetches session branches into'
   control.adapters.git -[uses]-> files 'creates a clone per session'
   control.adapters.podman -[uses]-> sandbox 'starts, stops, reads output' {
@@ -592,6 +739,10 @@ model {
   sandbox -[uses]-> files 'edits the clone, saves artifacts'
   sandbox -[uses]-> logins 'signs in with'
   sandbox -[uses]-> ai 'sends prompts'
+
+  server.executor -[uses]-> control.executor 'starts and asks' {
+    technology 'JSON lines over standard input and output'
+  }
 
   // Control Plane layers
   control.bootstrap -[uses]-> control.api 'adds routes'
@@ -605,8 +756,12 @@ model {
   control.services.runner -[uses]-> control.core.ports 'uses'
   control.services.reconciler -[uses]-> control.core.ports 'uses'
   control.services.nodeGate -[uses]-> control.core.ports 'uses'
+  control.services.queueGate -[uses]-> control.core.ports 'reads limits through'
   control.services.containers -[uses]-> control.core.ports 'uses'
   control.services.limits -[uses]-> control.core.ports 'uses'
+  control.services.limitReader -[uses]-> control.core.ports 'uses'
+  control.services.connections -[uses]-> control.core.ports 'uses'
+  control.services.signIns -[uses]-> control.core.ports 'stores sign-ins through'
   control.services.retention -[uses]-> control.core.ports 'uses'
   control.services.branches -[uses]-> control.core.ports 'uses'
   control.services.workspaces -[uses]-> control.core.ports 'uses'
@@ -643,11 +798,23 @@ model {
   control.features.local_checks -[uses]-> control.services.sessions 'starts check containers through the session host of'
   control.features.local_checks -[uses]-> control.adapters.sqlite 'reads handed-over commits and writes verdicts through'
   control.features.local_checks -[uses]-> control.core.ports 'uses'
+  control.features.pull_requests -[uses]-> control.adapters.sqlite 'stores the pull request of a run through'
+  control.features.pull_requests -[uses]-> control.core.ports 'reads the time through'
+  control.features.request_answers -[uses]-> control.adapters.sqlite 'stores your answers through'
+  control.features.request_comments -[uses]-> control.adapters.sqlite 'stores comments and their answers through'
+  control.features.request_comments -[uses]-> control.core.ports 'reads the time through'
+  control.features.request_merges -[uses]-> control.adapters.sqlite 'stores approvals and merges through'
+  control.features.request_merges -[uses]-> control.core.ports 'reads the time through'
+  control.features.request_answers -[uses]-> control.core.ports 'reads the time through'
+  control.features.request_checks -[uses]-> control.adapters.sqlite 'stores what the checks said through'
+  control.features.request_checks -[uses]-> control.core.ports 'reads the time through'
+  control.features.run_copies -[uses]-> control.adapters.sqlite 'remembers which runs started from a copy through'
+  control.features.run_copies -[uses]-> control.core.ports 'reads the time through'
   control.adapters.sqlite -[implements]-> control.core.ports 'implements'
   control.adapters.podman -[implements]-> control.core.ports 'implements'
   control.adapters.git -[implements]-> control.core.ports 'implements'
+  control.adapters.session_files -[implements]-> control.core.ports 'implements'
   control.adapters.providers -[implements]-> control.core.ports 'implements'
-  control.adapters.yaml -[uses]-> control.core.models 'validates with'
 
   // Import rules. A rule says which part may import which; an import between two layers that
   // no rule allows is forbidden. `importsTypes` allows type-only imports. Imports inside one
@@ -730,8 +897,38 @@ model {
   control.features.http -[imports]-> control.libraries.fastapi
   control.features.wiring -[imports]-> control.libraries.fastapi
   control.adapters.sqlite -[imports]-> control.libraries.sqlite3
+  control.executor -[imports]-> control.adapters
   control.checks -[imports]-> control.adapters
+  control.checks -[imports]-> control.executor
+  control.checks -[imports]-> control.features.service
   control.checks -[imports]-> control.libraries.subprocess
   control.features.storage -[imports]-> control.libraries.sqlite3
   control.adapters -[imports]-> control.libraries.subprocess
+
+  // start/ connects everything. A feature stores and serves its own data, so it reaches database/ and api/.
+  server.start -[imports]-> server.api
+  server.start -[imports]-> server.features
+  server.start -[imports]-> server.services
+  server.start -[imports]-> server.database
+  server.start -[imports]-> server.executor
+  server.start -[imports]-> server.providers
+  server.start -[imports]-> server.libraries.hono
+  server.api -[imports]-> server.services
+  server.api -[imports]-> server.libraries.hono
+  server.features -[imports]-> server.services
+  server.features -[imports]-> server.database
+  server.features -[imports]-> server.api
+  server.features -[imports]-> server.libraries.hono
+  server.tests -[imports]-> server.start
+  server.tests -[imports]-> server.api
+  server.tests -[imports]-> server.features
+  server.tests -[imports]-> server.services
+  server.tests -[imports]-> server.database
+  server.tests -[imports]-> server.executor
+  server.tests -[imports]-> server.providers
+  server.tests -[imports]-> server.libraries.hono
+  server.tests -[imports]-> server.libraries.sqlite
+  server.tests -[imports]-> server.libraries.childProcess
+  server.database -[imports]-> server.libraries.sqlite
+  server.executor -[imports]-> server.libraries.childProcess
 }

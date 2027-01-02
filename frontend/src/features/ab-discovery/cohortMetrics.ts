@@ -1,7 +1,9 @@
 import { runAverages, type RunAverages } from '@/domain/usage';
 import { count } from '@/domain/usageMetrics';
-import { effortLabel, effortLevels } from '@/domain/effort';
-import { modelName, runProvider, type ExperimentRecord, type Run } from '@/domain/types';
+import { effortLabel, effortLevels, type EffortLevel } from '@/domain/effort';
+import { modelName, type ExperimentRecord, type ModelRecord, type Run } from '@/domain/types';
+import { filterCohort } from '@/features/cohort-filter/filterCohort';
+import { fittingPart, modelWork } from '@/domain/modelWork';
 import { EMPTY_COHORT_FILTER, type CohortFilter } from '@/features/cohort-filter/cohortTypes';
 
 export interface DiscoveryFinding {
@@ -23,9 +25,17 @@ function sampleConfidence(a: number, b: number): 'high' | 'medium' | 'low' {
   return smaller >= MEDIUM_CONFIDENCE_RUNS ? 'medium' : 'low';
 }
 
+function chosenAverages(runs: readonly Run[], filter: CohortFilter): RunAverages {
+  const chosen = filterCohort(runs, filter);
+  return runAverages(
+    chosen,
+    chosen.map((run) => fittingPart(run, filter)),
+  );
+}
+
 function providerClusterFindings(runs: readonly Run[]): DiscoveryFinding[] {
-  const claude = runAverages(runs.filter((r) => runProvider(r) === 'claude'));
-  const codex = runAverages(runs.filter((r) => runProvider(r) === 'codex'));
+  const claude = chosenAverages(runs, { ...EMPTY_COHORT_FILTER, provider: 'claude' });
+  const codex = chosenAverages(runs, { ...EMPTY_COHORT_FILTER, provider: 'codex' });
   if (claude.count === 0 || codex.count === 0) return [];
   const tokenDiff = claude.avgTokens - codex.avgTokens;
   if (tokenDiff === 0) return [];
@@ -51,26 +61,23 @@ function providerClusterFindings(runs: readonly Run[]): DiscoveryFinding[] {
 
 const MIN_EFFORT_RUNS = 2;
 
-function byVersion(runs: readonly Run[]): Map<string, Run[]> {
-  const groups = new Map<string, Run[]>();
-  for (const run of runs) {
-    const key = `${run.model}@${run.modelVersion ?? ''}`;
-    groups.set(key, [...(groups.get(key) ?? []), run]);
-  }
-  return groups;
+function modelVersions(runs: readonly Run[]): Map<string, ModelRecord> {
+  return new Map(runs.flatMap(modelWork).map((work) => [`${work.model}@${work.modelVersion ?? ''}`, work]));
 }
 
 function effortClusterFindings(runs: readonly Run[]): DiscoveryFinding[] {
   const findings: DiscoveryFinding[] = [];
-  for (const [key, modelRuns] of byVersion(runs)) {
-    const levels = effortLevels.filter((effort) => modelRuns.filter((run) => run.effort === effort).length >= MIN_EFFORT_RUNS);
+  for (const [key, { model, modelVersion }] of modelVersions(runs)) {
+    if (modelVersion === null) continue;
+    const choice = { ...EMPTY_COHORT_FILTER, model, modelVersion };
+    const atEffort = (effort: EffortLevel) => filterCohort(runs, { ...choice, effort });
+    const levels = effortLevels.filter((effort) => atEffort(effort).length >= MIN_EFFORT_RUNS);
     const low = levels[0];
     const high = levels[levels.length - 1];
     if (low === undefined || high === undefined || low === high) continue;
-    const lowStats = runAverages(modelRuns.filter((run) => run.effort === low));
-    const highStats = runAverages(modelRuns.filter((run) => run.effort === high));
+    const lowStats = chosenAverages(runs, { ...choice, effort: low });
+    const highStats = chosenAverages(runs, { ...choice, effort: high });
     if (lowStats.avgTokens === highStats.avgTokens) continue;
-    const { model, modelVersion } = modelRuns[0] as Run;
     const name = modelName(model, modelVersion);
     const pct = Math.round((Math.abs(highStats.avgTokens - lowStats.avgTokens) / Math.max(1, lowStats.avgTokens)) * 100);
     findings.push({
@@ -80,8 +87,8 @@ function effortClusterFindings(runs: readonly Run[]): DiscoveryFinding[] {
       detail: `${effortLabel(low)} (${String(lowStats.count)} runs, ${String(Math.round(lowStats.avgTokens / 1000))}k avg, ${String(lowStats.completionRate)}% done) vs ${effortLabel(high)} (${String(highStats.count)} runs, ${String(Math.round(highStats.avgTokens / 1000))}k avg, ${String(highStats.completionRate)}% done).`,
       confidence: sampleConfidence(lowStats.count, highStats.count),
       compare: {
-        a: { ...EMPTY_COHORT_FILTER, model, modelVersion: modelVersion ?? 'all', effort: low },
-        b: { ...EMPTY_COHORT_FILTER, model, modelVersion: modelVersion ?? 'all', effort: high },
+        a: { ...choice, effort: low },
+        b: { ...choice, effort: high },
       },
     });
   }
@@ -93,10 +100,10 @@ function runTypeTitle(orch: RunAverages, jobs: RunAverages): string | null {
   const completion = Math.sign(orch.completionRate - jobs.completionRate);
   if (speed === 0 && completion === 0) return null;
   if (speed !== 0 && completion !== 0 && speed !== completion) {
-    const [faster, steadier] = speed > 0 ? ['Orchestrators', 'Jobs'] : ['Jobs', 'Orchestrators'];
+    const [faster, steadier] = speed > 0 ? ['Runs', 'Jobs'] : ['Jobs', 'Runs'];
     return `${faster} are faster, but ${steadier} complete more often (speed vs completion trade-off)`;
   }
-  const leader = speed + completion > 0 ? 'Orchestrators' : 'Jobs';
+  const leader = speed + completion > 0 ? 'Runs' : 'Jobs';
   if (speed === 0) return `${leader} complete more often at the same speed`;
   return completion === 0 ? `${leader} are faster at the same completion rate` : `${leader} are faster and complete more often`;
 }
@@ -112,7 +119,7 @@ function runTypeClusterFindings(runs: readonly Run[]): DiscoveryFinding[] {
       id: 'cluster-run-kind',
       kind: 'cluster',
       title,
-      detail: `Orchestrators (${String(orch.count)} runs, ${String(orch.completionRate)}% done, ${String(orch.avgMinutes)}m avg) vs Jobs (${String(jobs.count)} runs, ${String(jobs.completionRate)}% done, ${String(jobs.avgMinutes)}m avg).`,
+      detail: `Runs (${String(orch.count)}, ${String(orch.completionRate)}% done, ${String(orch.avgMinutes)}m avg) vs Jobs (${String(jobs.count)}, ${String(jobs.completionRate)}% done, ${String(jobs.avgMinutes)}m avg).`,
       confidence: sampleConfidence(orch.count, jobs.count),
       compare: {
         a: { ...EMPTY_COHORT_FILTER, kind: 'orchestrator' },

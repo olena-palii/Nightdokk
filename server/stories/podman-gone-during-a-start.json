@@ -1,0 +1,18 @@
+{
+  "about": "Podman stops answering while it creates a container. Later it is back and the next run starts.",
+  "steps": [
+    { "hold": "create" },
+    { "call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run" },
+    { "podman": "gone" },
+    { "let_go": "create" },
+    { "call": "GET /api/runs", "save_as": "runs" },
+    { "pass_seconds": 10 },
+    { "call": "POST /api/runs", "body": {"task": "While Podman is gone"}, "save_as": "refused" },
+    { "podman": "back" },
+    { "pass_seconds": 10 },
+    { "call": "GET /api/runs" },
+    { "call": "POST /api/runs", "body": {"task": "After that"}, "save_as": "second" },
+    { "container": 1, "says": ["id", "progress"] },
+    { "call": "GET /api/runs/{second.id}" }
+  ]
+}

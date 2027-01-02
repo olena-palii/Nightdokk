@@ -1,3 +1,9 @@
+CREATE TABLE agent_starts (
+    session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+    number INTEGER NOT NULL CHECK (number > 0),
+    has_worked INTEGER NOT NULL DEFAULT 0 CHECK (has_worked IN (0, 1))
+) WITHOUT ROWID;
+
 CREATE TABLE artifacts (
     id TEXT PRIMARY KEY,
     session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
@@ -37,6 +43,15 @@ CREATE TABLE events (
 );
 
 CREATE INDEX events_by_session ON events (session_id);
+
+CREATE TABLE inbox_items (
+    id TEXT PRIMARY KEY,
+    text TEXT NOT NULL CHECK (text <> ''),
+    created_at TEXT NOT NULL,
+    dismissed_at TEXT
+);
+
+CREATE INDEX inbox_items_shown ON inbox_items (created_at) WHERE dismissed_at IS NULL;
 
 CREATE TABLE issue_tags (
     issue_id TEXT NOT NULL REFERENCES issues(id),
@@ -114,10 +129,47 @@ CREATE TABLE projects (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE provider_sign_ins (
+    provider TEXT PRIMARY KEY,
+    counter INTEGER NOT NULL DEFAULT 0 CHECK (counter >= 0),
+    shown_by INTEGER NOT NULL DEFAULT 0 CHECK (shown_by BETWEEN 0 AND counter),
+    works INTEGER CHECK (works IN (0, 1)),
+    signed_in_at INTEGER NOT NULL DEFAULT 0 CHECK (signed_in_at BETWEEN 0 AND counter),
+    seen_mark TEXT,
+    try_session_id TEXT,
+    fewer INTEGER NOT NULL DEFAULT 0 CHECK (fewer >= 0),
+    lowered_at INTEGER NOT NULL DEFAULT 0 CHECK (lowered_at >= 0),
+    worked INTEGER NOT NULL DEFAULT 0 CHECK (worked >= 0),
+    overloaded_at TEXT
+) WITHOUT ROWID;
+
 CREATE TABLE remote_access (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     address TEXT NOT NULL,
     port INTEGER NOT NULL
+);
+
+CREATE TABLE run_approvals (
+    run_id TEXT PRIMARY KEY REFERENCES orchestrator_runs(id),
+    commit_sha TEXT NOT NULL,
+    approved_by TEXT NOT NULL CHECK (approved_by = 'owner'),
+    approved_at TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('wanted', 'sending', 'refused', 'merged')),
+    message TEXT,
+    merged_commit TEXT
+);
+
+CREATE TABLE run_comments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id TEXT NOT NULL REFERENCES orchestrator_runs(id) ON DELETE CASCADE,
+    comment_id TEXT NOT NULL,
+    thread_id TEXT,
+    url TEXT NOT NULL,
+    place TEXT,
+    text TEXT NOT NULL,
+    settled INTEGER NOT NULL CHECK (settled IN (0, 1)),
+    state TEXT NOT NULL CHECK (state IN ('open', 'told', 'sent', 'answered')),
+    UNIQUE (run_id, comment_id)
 );
 
 CREATE TABLE run_commits (
@@ -126,13 +178,50 @@ CREATE TABLE run_commits (
     handed_over INTEGER NOT NULL DEFAULT 0 CHECK (handed_over IN (0, 1)),
     checks_passed INTEGER CHECK (checks_passed IN (0, 1)),
     reviewed INTEGER NOT NULL DEFAULT 0 CHECK (reviewed IN (0, 1)),
+    unchecked INTEGER NOT NULL DEFAULT 0 CHECK (unchecked IN (0, 1)),
     PRIMARY KEY (run_id, commit_sha)
+);
+
+CREATE TABLE run_copies (
+    run_id TEXT PRIMARY KEY REFERENCES orchestrator_runs(id) ON DELETE CASCADE,
+    fetched_at TEXT NOT NULL
 );
 
 CREATE TABLE run_heads (
     run_id TEXT PRIMARY KEY REFERENCES orchestrator_runs(id),
     commit_sha TEXT NOT NULL,
     FOREIGN KEY (run_id, commit_sha) REFERENCES run_commits (run_id, commit_sha)
+);
+
+CREATE TABLE run_pull_requests (
+    run_id TEXT PRIMARY KEY REFERENCES orchestrator_runs(id),
+    wanted_commit TEXT NOT NULL CHECK (length(wanted_commit) = 40 AND wanted_commit NOT GLOB '*[^0-9a-f]*'),
+    published_commit TEXT,
+    number INTEGER,
+    url TEXT,
+    state TEXT CHECK (state IN ('open', 'closed', 'merged', 'none')),
+    problem TEXT,
+    problem_message TEXT,
+    waiting_since TEXT,
+    judgement_json TEXT,
+    read_at TEXT,
+    recheck TEXT CHECK (recheck IN ('wanted', 'reopening')),
+    rerun_commit TEXT,
+    conflict_fix TEXT CHECK (conflict_fix IN ('wanted', 'ready')),
+    CHECK ((number IS NULL) = (url IS NULL)),
+    CHECK ((problem IS NULL) = (problem_message IS NULL))
+);
+
+CREATE TABLE run_returns (
+    run_id TEXT NOT NULL REFERENCES orchestrator_runs(id),
+    number INTEGER NOT NULL CHECK (number >= 1),
+    source TEXT NOT NULL CHECK (source <> ''),
+    commit_sha TEXT,
+    report TEXT,
+    session_id TEXT NOT NULL REFERENCES sessions(id),
+    created_at TEXT NOT NULL,
+    new_agent INTEGER NOT NULL DEFAULT 1 CHECK (new_agent IN (0, 1)),
+    PRIMARY KEY (run_id, number)
 );
 
 CREATE TABLE run_tags (
@@ -149,18 +238,24 @@ CREATE TABLE schema_migrations (
 CREATE TABLE "session_actions" (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
-    kind TEXT NOT NULL CHECK (kind IN ('cancel', 'end', 'failure', 'pause')),
+    kind TEXT NOT NULL CHECK (kind IN ('cancel', 'archive', 'end', 'failure', 'pause')),
     state TEXT NOT NULL CHECK (state IN ('waiting', 'carried_out', 'replaced')),
     container_id TEXT,
     ending_json TEXT CHECK (ending_json IS NULL OR json_valid(ending_json)),
     created_at TEXT NOT NULL,
     ended_at TEXT,
     CHECK ((state = 'waiting') = (ended_at IS NULL)),
-    CHECK ((kind = 'cancel') = (ending_json IS NULL)),
-    CHECK ((kind = 'cancel') = (container_id IS NULL))
+    CHECK ((kind IN ('cancel', 'archive')) = (ending_json IS NULL)),
+    CHECK ((kind IN ('cancel', 'archive')) = (container_id IS NULL))
 );
 
 CREATE UNIQUE INDEX one_waiting_action_per_session ON session_actions (session_id) WHERE state = 'waiting';
+
+CREATE TABLE session_resource_usage (
+    session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+    cpu_peak REAL,
+    memory_peak_bytes INTEGER NOT NULL
+);
 
 CREATE TABLE sessions (
     id TEXT PRIMARY KEY,
@@ -195,15 +290,19 @@ CREATE TABLE sessions (
     last_activity_at TEXT,
     open_tool_calls INTEGER NOT NULL DEFAULT 0 CHECK (open_tool_calls >= 0),
     recovery_json TEXT NOT NULL DEFAULT '{}',
-    question_id INTEGER
+    question_id INTEGER,
+    archived_at TEXT
 );
 
 CREATE INDEX sessions_by_run ON sessions (orchestrator_run_id);
 
+CREATE INDEX sessions_by_state ON sessions (state);
+
 CREATE TABLE settings (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     auto_backup INTEGER NOT NULL CHECK (auto_backup IN (0, 1)),
-    default_theme TEXT
+    default_theme TEXT,
+    backup_failure TEXT
 );
 
 CREATE TABLE "token_usage" (
@@ -220,3 +319,14 @@ CREATE TABLE "token_usage" (
 );
 
 CREATE INDEX token_usage_by_session ON token_usage (session_id);
+
+CREATE TABLE usage_totals (
+    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    conversation_id TEXT NOT NULL,
+    total_of TEXT NOT NULL,
+    input_tokens INTEGER NOT NULL,
+    output_tokens INTEGER NOT NULL,
+    cache_read_tokens INTEGER NOT NULL,
+    cache_write_tokens INTEGER NOT NULL,
+    PRIMARY KEY (session_id, conversation_id, total_of)
+);

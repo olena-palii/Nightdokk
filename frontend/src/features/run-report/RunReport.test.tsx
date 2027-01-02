@@ -18,7 +18,7 @@ describe('RunReport', () => {
     expect(screen.queryByText(/`src\/csv/)).toBeNull();
   });
 
-  it('ends with what was decided for you in a completed run', () => {
+  it('ends with what was found and not fixed in a completed run', () => {
     const run = INITIAL_RUNS.find((item) => item.id === 'run-111');
     if (!run) throw new Error('Missing run-111');
     render(
@@ -26,7 +26,29 @@ describe('RunReport', () => {
         <RunReport run={run} />
       </PrototypeStoreProvider>,
     );
-    expect(screen.getByRole('region', { name: 'Decided for you' })).toBeInTheDocument();
+    expect(screen.getAllByRole('region').at(-1)).toHaveAccessibleName('Found but not fixed');
+  });
+
+  it('says that no review read the change when no review step fitted', () => {
+    const run = INITIAL_RUNS.find((item) => item.id === 'run-116');
+    if (!run) throw new Error('Missing run-116');
+    render(
+      <PrototypeStoreProvider>
+        <RunReport run={run} />
+      </PrototypeStoreProvider>,
+    );
+    expect(screen.getByRole('region', { name: 'Final report' })).toHaveTextContent('No review: no review step fitted this change.');
+  });
+
+  it('keeps quiet about the missing review in a blind test, where it would name the version', () => {
+    const run = INITIAL_RUNS.find((item) => item.id === 'run-116');
+    if (!run) throw new Error('Missing run-116');
+    render(
+      <PrototypeStoreProvider>
+        <RunReport run={run} hideNoReview />
+      </PrototypeStoreProvider>,
+    );
+    expect(screen.queryByText(/No review/)).not.toBeInTheDocument();
   });
 
   it('shows one whole version when Before or After above the swipe comparison is clicked', () => {
@@ -37,9 +59,8 @@ describe('RunReport', () => {
         <RunReport run={run} />
       </PrototypeStoreProvider>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Swipe' }));
-    const slider = screen.getByLabelText('Screenshot comparison slider');
-    const names = within(screen.getByRole('group', { name: 'Show one version' }));
+    const slider = screen.getByLabelText('The error dialog names the row, computer, before and after');
+    const names = within(within(screen.getByRole('group', { name: 'Computer' })).getByRole('group', { name: 'Show one version' }));
     const before = names.getByRole('button', { name: 'Before' });
     const after = names.getByRole('button', { name: 'After' });
 

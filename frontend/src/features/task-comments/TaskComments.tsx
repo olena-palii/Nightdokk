@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { formatAgo } from '@/domain/format';
 import type { TaskComment, TaskCommentKind, Ticket } from '@/domain/types';
+import { LinkedMarkdown, useDesignReference } from '@/features/linked-text/LinkedMarkdown';
 import { useBoardsStore } from '@/store/boards';
-import { AgentIcon, AutoGrowTextArea, Badge, Button, Chip, EmptyState, HumanIcon, Markdown, cx, focusRing, type StatusTone } from '@/ui';
+import { AgentIcon, AutoGrowTextArea, Badge, Button, Chip, EmptyState, HumanIcon, cx, focusRing, type StatusTone } from '@/ui';
 
 const KINDS: Record<TaskCommentKind, { label: string; hint: string; tone: StatusTone }> = {
   note: { label: 'Comment', hint: 'Anything about it.', tone: 'quiet' },
@@ -90,6 +91,7 @@ interface CommentRowProps {
 }
 
 function CommentRow({ comment, onCheck, onDelete }: CommentRowProps) {
+  const routeOf = useDesignReference();
   const { label, tone } = KINDS[comment.kind];
   const checked = comment.checked ?? false;
   return (
@@ -102,7 +104,9 @@ function CommentRow({ comment, onCheck, onDelete }: CommentRowProps) {
           {comment.kind === 'note' ? null : <Badge tone={checked ? 'done' : tone}>{checked ? 'Checked' : label}</Badge>}
         </div>
         <div className="text-style-body">
-          <Markdown keepLines>{comment.text}</Markdown>
+          <LinkedMarkdown keepLines routeOf={routeOf}>
+            {comment.text}
+          </LinkedMarkdown>
         </div>
         <div className="flex flex-wrap gap-x-4">
           {comment.kind === 'must_check' ? (

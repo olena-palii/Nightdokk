@@ -1,10 +1,12 @@
 import { criterionDone, type Manager } from '@/domain/managers';
+import type { ShownProof } from '@/domain/proofs';
 import type { Plan } from '@/features/manager-plan/usePlan';
 import type { Ticket } from '@/domain/types';
 import { mentions, readPrompt, type ReplyRule } from './replyRules';
 
 export interface DirectionContext {
   manager: Manager;
+  proofs: readonly ShownProof[];
   plan: Plan;
   routingSkill: string | null;
   changeGoal: (goal: string) => void;
@@ -17,8 +19,8 @@ function ticketLines({ open }: Plan, tickets: readonly Ticket[]): string {
     .join('\n');
 }
 
-export function directionSummary({ manager, plan }: DirectionContext): string {
-  const done = manager.criteria.filter((item) => criterionDone(item, manager.proofs)).length;
+export function directionSummary({ manager, proofs, plan }: DirectionContext): string {
+  const done = manager.criteria.filter((item) => criterionDone(item, proofs)).length;
   const lines = [`**Goal:** ${manager.goal}`];
   if (manager.criteria.length > 0) lines.push(`${String(done)} of ${String(manager.criteria.length)} parts of Done when are done.`);
   const { inProgress, canStart } = plan.work;
@@ -39,8 +41,8 @@ function questionsText({ manager }: DirectionContext): string {
 }
 
 function profileText(routingSkill: string | null): string {
-  if (routingSkill === null) return 'Every task gets the default orchestrator profile, because no skill with rules is chosen.';
-  return `I choose the orchestrator profile for each task by the rules in \`${routingSkill}\`. When no rule fits, I take the default profile.`;
+  if (routingSkill === null) return 'Every task gets the default run profile of its project, because no skill with rules is chosen.';
+  return `I choose the run profile for each task by the rules in \`${routingSkill}\`. When no rule fits, I take the default profile of the project.`;
 }
 
 const RULES: readonly ReplyRule<DirectionContext>[] = [

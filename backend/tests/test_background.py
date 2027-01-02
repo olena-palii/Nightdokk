@@ -11,7 +11,6 @@ from nightdokk.core.state_machine import SessionState
 from support import Lifecycle, log_readers, younger
 
 EVERY_JOB = {
-    "quotas",
     "database",
     "branches",
     "workflows",
@@ -39,7 +38,6 @@ def _loop(lifecycle: Lifecycle, ran: list[str], broken: frozenset[str]) -> Backg
             recover=lambda: None,
             scheduler=LimitScheduler(service, clock),
             node=NodeWatch(execution),
-            refresh_quotas=job("quotas"),
             keep_database=job("database"),
             fetch_branches=job("branches"),
             advance_workflows=job("workflows"),
@@ -122,7 +120,7 @@ def test_the_database_is_kept_every_day_while_podman_is_down(lifecycle: Lifecycl
         lifecycle[3].offset += timedelta(days=1)
 
     assert ran.count("database") == 3
-    assert set(ran) == {"database", "quotas"}
+    assert set(ran) == {"database"}
 
     lifecycle[2].available = True
     loop.run_due()

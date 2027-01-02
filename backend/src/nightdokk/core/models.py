@@ -166,6 +166,10 @@ class NodeUnavailableReason(DomainModel):
     kind: Literal["node_unavailable"] = "node_unavailable"
 
 
+class NoConnectionReason(DomainModel):
+    kind: Literal["no_connection"] = "no_connection"
+
+
 class RetryingReason(DomainModel):
     kind: Literal["retrying"] = "retrying"
     resume_at: AwareDatetime
@@ -198,7 +202,7 @@ class ProfileUnreadableReason(DomainModel):
     error: str
 
 
-RoundsCause = Literal["checks", "forbidden_mention"]
+RoundsCause = Literal["checks", "forbidden_mention", "conflict", "comments"]
 
 
 class RoundsExhaustedReason(DomainModel):
@@ -233,8 +237,9 @@ class OrchestratorRun(DomainModel):
     updated_at: AwareDatetime
 
     @model_validator(mode="after")
-    def _failure_only_when_failed(self) -> "OrchestratorRun":
-        if self.failure is not None and self.state != OrchestratorRunState.FAILED:
+    def _failure_only_after_it_failed(self) -> "OrchestratorRun":
+        may_have_failed = (OrchestratorRunState.FAILED, OrchestratorRunState.CANCELLED)
+        if self.failure is not None and self.state not in may_have_failed:
             raise ValueError("failure must only be set when the run failed")
         return self
 
@@ -252,7 +257,7 @@ class StopKind(StrEnum):
 
 
 class ResumeProblem(DomainModel):
-    kind: Literal["node_unavailable", "retrying"]
+    kind: Literal["node_unavailable", "no_connection", "signed_out", "overloaded", "retrying"]
     error: str
 
 
@@ -260,8 +265,12 @@ class Recovery(DomainModel):
     retries: int = Field(default=0, ge=0)
     continued: bool = False
     limit_reset: AwareDatetime | None = None
+    next_limit_try: AwareDatetime | None = None
+    overloads: int = Field(default=0, ge=0)
     failed_resumes: int = Field(default=0, ge=0)
     outside_stops: int = Field(default=0, ge=0)
+    lost_connections: int = Field(default=0, ge=0)
+    conversation_lost: bool = False
     problem: ResumeProblem | None = None
 
 
@@ -269,25 +278,6 @@ class SessionStop(DomainModel):
     number: int = Field(ge=1)
     kind: StopKind
     acknowledged: bool = False
-
-
-class Ending(DomainModel):
-    state: Literal[
-        SessionState.WAITING_INPUT,
-        SessionState.PAUSED_LIMIT,
-        SessionState.COMPLETED,
-        SessionState.FAILED,
-    ]
-    error: str | None = None
-    stop: StopKind | None = None
-    paused: PausedLimitInfo | None = None
-    question_id: int | None = None
-
-    @property
-    def kind(self) -> Literal["end", "failure", "pause"]:
-        if self.state == SessionState.FAILED:
-            return "failure"
-        return "pause" if self.state == SessionState.PAUSED_LIMIT else "end"
 
 
 class Session(DomainModel):
@@ -302,7 +292,9 @@ class Session(DomainModel):
     mode: str = Field(min_length=1)
     state: SessionState
     cancelling: bool = False
+    archiving: bool = False
     ending: bool = False
+    archived_at: AwareDatetime | None = None
     paused_limit: PausedLimitInfo | None = None
     question_id: int | None = Field(default=None, ge=1)
     provider_session_id: str | None = None
@@ -326,13 +318,17 @@ class Session(DomainModel):
     updated_at: AwareDatetime
 
     @property
+    def is_closing(self) -> bool:
+        return self.cancelling or self.archiving
+
+    @property
     def is_finishing(self) -> bool:
-        return self.cancelling or self.ending
+        return self.is_closing or self.ending
 
     def validated_copy(self, **changes: object) -> Self:
         state = changes.get("state", self.state)
         if isinstance(state, SessionState) and state != self.state:
-            transition(self.state, state)
+            transition(self.state, state, of_run=self.orchestrator is not None)
         return super().validated_copy(**changes)
 
     @model_validator(mode="after")
@@ -342,8 +338,9 @@ class Session(DomainModel):
             raise ValueError("paused_limit must be set if and only if state is 'paused_limit'")
         if self.question_id is not None and self.state != SessionState.WAITING_INPUT:
             raise ValueError("question_id must only be set when state is 'waiting_input'")
-        if self.branch_fetch is not None and self.state not in TERMINAL_STATES:
-            raise ValueError("branch_fetch must only be set in a terminal state")
+        over = self.state in TERMINAL_STATES or self.archived_at is not None
+        if self.branch_fetch is not None and not over:
+            raise ValueError("branch_fetch must only be set when the session is over")
         if self.stop is not None and self.state != SessionState.FAILED:
             raise ValueError("stop must only be set when the session failed")
         if self.stop is not None and self.stop.number != self.stop_count:
@@ -493,3 +490,7 @@ class WorktreeInfo(DomainModel):
 
 class WorktreeStatus(WorktreeInfo):
     is_dirty: bool
+
+
+class DiskFullError(OSError):
+    pass

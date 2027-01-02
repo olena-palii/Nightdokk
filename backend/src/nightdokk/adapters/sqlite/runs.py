@@ -10,7 +10,9 @@ from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.orchestrators import FACTS, head_facts, row_to_run
 from nightdokk.adapters.sqlite.sessions import SESSION_COLUMNS, row_to_session
 from nightdokk.core.models import InputRequestedPayload, TruncatedPayload
-from nightdokk.core.ports import RunQuery, RunRecords, TokenCounts
+from nightdokk.core.ports import RunRecords, TokenCounts
+from nightdokk.core.run_query import RunQuery
+from nightdokk.core.run_requests import RunPullRequest
 from nightdokk.core.run_stages import RunFacts
 
 _HEADS = """
@@ -24,6 +26,10 @@ _HEADS = """
     SELECT id FROM heads
     WHERE (:project_id IS NULL OR project_id = :project_id)
       AND (:kind IS NULL OR kind = :kind)
+      AND (NOT :asking OR id IN (
+          SELECT COALESCE(orchestrator_run_id, id) FROM sessions
+          WHERE question_id IS NOT NULL AND archived_at IS NULL
+      ))
       AND (:before IS NULL OR EXISTS (
           SELECT 1 FROM cursor
           WHERE heads.created_at < cursor.created_at
@@ -39,6 +45,16 @@ _STEPS = f"""
        OR orchestrator_run_id IN (SELECT value FROM json_each(:ids))
     ORDER BY rowid
 """  # noqa: S608
+
+_PULL_REQUESTS = """
+    SELECT c.run_id, q.wanted_commit AS "commit", q.number, q.url, NULLIF(q.state, 'none') AS state,
+        q.judgement_json AS judgement, q.read_at, q.problem, q.problem_message AS message,
+        CASE WHEN a.state IS NOT NULL
+            THEN json_object('state', a.state, 'message', a.message) END AS merge
+    FROM run_copies AS c LEFT JOIN run_pull_requests AS q ON q.run_id = c.run_id
+        LEFT JOIN run_approvals AS a ON a.run_id = c.run_id AND a.commit_sha = q.wanted_commit
+    WHERE c.run_id IN (SELECT value FROM json_each(:ids))
+"""
 
 _USAGE = """
     SELECT session_id, SUM(input_tokens), SUM(output_tokens),
@@ -73,6 +89,17 @@ def _facts(conn: sqlite3.Connection, workflows: list[str]) -> dict[UUID, RunFact
         for row in conn.execute(FACTS, {"ids": json.dumps(workflows)})
     }
     return {UUID(run_id): found.get(run_id, RunFacts(head=None)) for run_id in workflows}
+
+
+def _pull_requests(conn: sqlite3.Connection, ids: str) -> dict[UUID, RunPullRequest]:
+    found: dict[UUID, RunPullRequest] = {}
+    for row in conn.execute(_PULL_REQUESTS, {"ids": ids}):
+        values = dict(row)
+        run_id = UUID(str(values.pop("run_id")))
+        for name in ("judgement", "merge"):
+            values[name] = None if values[name] is None else json.loads(str(values[name]))
+        found[run_id] = RunPullRequest.model_validate_json(json.dumps(values))
+    return found
 
 
 @contextmanager
@@ -121,6 +148,7 @@ def _records(conn: sqlite3.Connection, ids: list[str]) -> RunRecords:
         workflows=runs,
         facts=_facts(conn, [str(run.id) for run in runs]),
         questions=_questions(conn, [str(s.id) for s in sessions]),
+        pull_requests=_pull_requests(conn, listed),
         models={session_id: tuple(names) for session_id, names in models.items()},
         tags={run_id: tuple(names) for run_id, names in tags.items()},
         usage={
@@ -138,6 +166,7 @@ class SqliteRunRepository:
         parameters = {
             "project_id": None if query.project_id is None else str(query.project_id),
             "kind": query.kind,
+            "asking": query.asking,
             "before": None if query.before is None else str(query.before),
             "limit": query.limit,
         }

@@ -6,7 +6,7 @@ The code is split into parts: a part is a folder (or a few files) with one job. 
 
 `npm run architecture` opens the diagrams in the browser: the hand-drawn views of [`views.c4`](views.c4), and, made from the rules, one view per part and one per container.
 
-The tables also have columns for a few outside libraries, after a thick line: `react` in the Web UI, `fastapi`, `sqlite3` and `subprocess` in the Control Plane. Only the parts with a rule to one may import it; other libraries are not checked. A library names its packages in `metadata { package }`.
+The tables also have columns for a few outside libraries, after a thick line: `react` in the Web UI, `fastapi`, `sqlite3` and `subprocess` in the Control Plane, `hono`, `node:sqlite` and `node:child_process` in the Server. Only the parts with a rule to one may import it; other libraries are not checked. A library names its packages in `metadata { package }`.
 
 The commit hook also draws three hand-drawn views to PNG for [`SPEC.md`](../../SPEC.md): `index`, `startSession` and `finishSession`, each again only when LikeC4's hash of it changes.
 
@@ -43,22 +43,42 @@ In the tables, ✓: allowed and used; T: only types are allowed, and used; ○: 
 
 | # | Part | Folders or packages | Description |
 | --- | --- | --- | --- |
-| 1 | bootstrap `#closed` | `backend/src/nightdokk/bootstrap.py`<br>`backend/src/nightdokk/api_schema.py`<br>`backend/src/nightdokk/__init__.py`<br>`backend/src/nightdokk/__main__.py` | Creates the adapters and passes them to the services; runs the background scheduler |
+| 1 | bootstrap `#closed` | `backend/src/nightdokk/bootstrap.py`<br>`backend/src/nightdokk/api_schema.py`<br>`backend/src/nightdokk/server.py`<br>`backend/src/nightdokk/__init__.py`<br>`backend/src/nightdokk/__main__.py` | Creates the adapters and passes them to the services; runs the background scheduler |
 | 2 | api/ | `backend/src/nightdokk/api` | HTTP endpoints and the live event stream |
 | 2.1 | ↳ errors.py | `backend/src/nightdokk/api/errors.py` | Turns domain errors into HTTP errors, for the feature endpoints too |
 | 3 | app/ | `backend/src/nightdokk/app` | Use cases |
 | 4 | core/ `#shared` | `backend/src/nightdokk/core` | Models, state machine and ports; imports none of the other layers, and all of them may import it |
 | 5 | adapters/ | `backend/src/nightdokk/adapters` | Connections to the outside world |
 | 5.1 | ↳ SQLite repositories | `backend/src/nightdokk/adapters/sqlite` | The database, its migrations and the engine's repositories; feature storage builds on it |
-| 6 | repo_checks/ | `backend/src/repo_checks` | Checks CI runs on this repository: project configs and pull request labels. The Control Plane never imports it |
-| 7 | features/*/models.py, ports.py | `backend/src/nightdokk/features/*/models.py`<br>`backend/src/nightdokk/features/*/ports.py` | The feature's data types and the interfaces its storage implements |
-| 8 | features/*/service.py | `backend/src/nightdokk/features/*/service.py` | The feature's use cases |
-| 9 | features/*/sqlite.py | `backend/src/nightdokk/features/*/sqlite.py` | The feature's SQLite storage |
-| 10 | features/*/api.py | `backend/src/nightdokk/features/*/api.py` | The feature's HTTP endpoints |
-| 11 | features/*/feature.py | `backend/src/nightdokk/features/*/feature.py`<br>`backend/src/nightdokk/features/*/__init__.py`<br>`backend/src/nightdokk/features/__init__.py` | Creates the feature's parts and connects them; only bootstrap imports it |
-| 12 | *fastapi* | package `fastapi`<br>package `starlette` | The web framework, with Starlette under it: only the HTTP parts and bootstrap use it |
-| 13 | *sqlite3* | package `sqlite3` | The database driver: only the SQLite adapters use it |
-| 14 | *subprocess* | package `subprocess` | Runs other programs (podman, git, gh): only the adapters for them use it |
+| 6 | executor/ | `backend/src/nightdokk/executor` | A process for the TypeScript server: describes their messages and answers them. The Control Plane never starts it |
+| 7 | repo_checks/ | `backend/src/repo_checks` | Checks CI runs on this repository: project configs, labels and the messages to the executor. Only CI and hooks run it |
+| 8 | features/*/models.py, ports.py | `backend/src/nightdokk/features/*/models.py`<br>`backend/src/nightdokk/features/*/ports.py` | The feature's data types and the interfaces its storage implements |
+| 9 | features/*/service.py | `backend/src/nightdokk/features/*/service.py` | The feature's use cases |
+| 10 | features/*/sqlite.py | `backend/src/nightdokk/features/*/sqlite.py` | The feature's SQLite storage |
+| 11 | features/*/api.py | `backend/src/nightdokk/features/*/api.py` | The feature's HTTP endpoints |
+| 12 | features/*/feature.py | `backend/src/nightdokk/features/*/feature.py`<br>`backend/src/nightdokk/features/*/__init__.py`<br>`backend/src/nightdokk/features/__init__.py` | Creates the feature's parts and connects them; only bootstrap imports it |
+| 13 | *fastapi* | package `fastapi`<br>package `starlette` | The web framework, with Starlette under it: only the HTTP parts and bootstrap use it |
+| 14 | *sqlite3* | package `sqlite3` | The database driver: only the SQLite adapters use it |
+| 15 | *subprocess* | package `subprocess` | Runs other programs (podman, git, gh): only the adapters for them use it |
+
+### Server
+
+<img src="images/server-layers.png" alt="Server: who may import whom" width="640">
+
+| # | Part | Folders or packages | Description |
+| --- | --- | --- | --- |
+| 1 | start/ `#closed` | `server/src/start` | Creates the parts, connects them and starts the server |
+| 2 | api/ | `server/src/api` | HTTP endpoints and the live event stream |
+| 3 | features/ | `server/src/features` | One folder per product feature |
+| 4 | app/ | `server/src/app` | Use cases: sessions, runs and the queue |
+| 5 | core/ `#shared` | `server/src/core` | Types, rules and the interfaces between the parts; imports none of them, and all may import it |
+| 6 | database/ | `server/src/database` | The database, its migrations and what is stored in it |
+| 7 | executor/ | `server/src/executor` | Starts and asks the Python executor for Podman, Git and the files of agents, and starts the few other programs |
+| 8 | providers/ | `server/src/providers` | Builds each agent CLI command and reads its output: Claude, Codex, Antigravity |
+| 9 | Tests `#closed` | `server/src/test`<br>`server/src/**/*.test.ts` | Unit tests next to the code, and their setup; they may import any part of the server |
+| 10 | *hono* | package `hono`<br>package `@hono/zod-openapi`<br>package `@hono/node-server`<br>package `@fastify/busboy` | The web framework: only the HTTP parts and start/ use it |
+| 11 | *node:sqlite* | package `node:sqlite` | The database driver: only database/ uses it |
+| 12 | *node:child_process* | package `node:child_process`<br>package `child_process` | Runs other programs: only executor/ uses it |
 
 <!-- end generated -->
 
@@ -67,7 +87,7 @@ In the tables, ✓: allowed and used; T: only types are allowed, and used; ○: 
 `npm run check:architecture` runs in the pre-commit hook when code or the model changes, and before each push on the whole code. CI does not run it, so do not skip the hooks with `--no-verify`. It fails when:
 
 - an import between two layers is allowed by no rule, or goes into a `#closed` part from outside it;
-- a source file of `frontend/src/` or `backend/src/nightdokk/` belongs to no part;
+- a source file of `frontend/src/`, `server/src/` or `backend/src/nightdokk/` belongs to no part;
 - a part has no description, or one longer than 120 characters;
 - the tables, `views.generated.c4` or the generated part of this page do not match the model and the code;
 - ESLint or import-linter has a rule on our own folders or on a library of the model, which belongs in the model;

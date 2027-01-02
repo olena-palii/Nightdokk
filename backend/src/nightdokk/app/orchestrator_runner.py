@@ -1,94 +1,76 @@
 import hashlib
 import logging
-import os
-import shutil
-import stat
 from collections.abc import Callable
-from dataclasses import dataclass
-from functools import partial
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from threading import RLock
 from uuid import UUID, uuid4
 
 from nightdokk.app.node_watch import require_node
+from nightdokk.app.queue_gate import QueueGate, QueueRound
 from nightdokk.app.run_profiles import ProfileUnreadableError, read_profile
+from nightdokk.app.run_remarks import RunRemarks
 from nightdokk.app.sessions import SessionService
 from nightdokk.app.stopping import StoppingError
 from nightdokk.app.workspaces import CloneSource, SharedWorkspace
 from nightdokk.core.approvals import require_moved, require_open_approval
 from nightdokk.core.models import (
     BranchFetch,
-    BranchFetchFailed,
-    BranchFetchFailedReason,
-    BranchFetchRefused,
+    BranchFetchDone,
     ConfigSnapshot,
     LaunchFailedReason,
-    Node,
     OrchestratorLink,
     OrchestratorRun,
     OrchestratorRunState,
-    ProfileUnreadableReason,
-    RetriesExhaustedReason,
-    RoundsCause,
-    RoundsExhaustedReason,
     Session,
     StepFailedReason,
     WorkflowFailure,
 )
-from nightdokk.core.orchestrator import DONE, OrchestratorSpec, OrchestratorStep
+from nightdokk.core.next_move import (
+    AskForApproval,
+    Cancel,
+    Complete,
+    ContinueWork,
+    Fail,
+    Follow,
+    MoveFacts,
+    Publish,
+    SettledMove,
+    StartNewAgent,
+    StartWork,
+    Wait,
+    WorkFacts,
+    next_move,
+)
 from nightdokk.core.ports import (
-    NodeRepositoryPort,
-    OrchestratorRepositoryPort,
+    NodeUnavailableError,
     ProjectRepositoryPort,
     SnapshotRepositoryPort,
 )
+from nightdokk.core.queue_holds import QueueHold
 from nightdokk.core.run_capacity import free_places
-from nightdokk.core.run_stages import (
-    MAX_WORK_ROUNDS,
-    WorkOutcome,
-    refused_prompt,
-    rework_prompt,
-    transition_run,
-    work_outcome,
+from nightdokk.core.run_ports import OrchestratorRepositoryPort
+from nightdokk.core.run_profile import WORK_STEP, RunProfile
+from nightdokk.core.run_pull_requests import NoPullRequests, RunPullRequestsPort
+from nightdokk.core.run_returns import (
+    ReturnReason,
+    TakenOver,
+    in_one_line,
+    lost_remark,
+    returns_in_a_row,
+    run_return,
 )
+from nightdokk.core.run_stages import (
+    MENTION_IS_GONE,
+    new_agent_prompt,
+    transition_run,
+)
+from nightdokk.core.run_start import UNNAMED, NewRun
 from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
 
 _logger = logging.getLogger(__name__)
+_OVER = (OrchestratorRunState.COMPLETED, OrchestratorRunState.CANCELLED)
 _START_ERRORS = (LookupError, ValueError, OSError, RuntimeError)
-_STREAM_FILES = {"stream.jsonl", "stream.jsonl.gz", "stream.jsonl.gz.tmp", "stream.pending"}
-
-
-def _copy_artifacts(source: Path, destination: Path) -> None:
-    fd = os.open(source, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    try:
-        _copy_artifact_entries(fd, destination)
-    finally:
-        os.close(fd)
-
-
-def _copy_artifact_entries(directory: int, destination: Path) -> None:
-    for name in os.listdir(directory):
-        if name in _STREAM_FILES:
-            continue
-        metadata = os.stat(name, dir_fd=directory, follow_symlinks=False)
-        target = destination / name
-        if stat.S_ISDIR(metadata.st_mode):
-            child = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)
-            try:
-                target.mkdir()
-                _copy_artifact_entries(child, target)
-            finally:
-                os.close(child)
-        elif stat.S_ISREG(metadata.st_mode):
-            _copy_artifact_file(directory, name, target)
-
-
-def _copy_artifact_file(directory: int, name: str, target: Path) -> None:
-    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
-    with os.fdopen(fd, "rb") as source:
-        if stat.S_ISREG(os.fstat(source.fileno()).st_mode):
-            with target.open("xb") as output:
-                shutil.copyfileobj(source, output)
 
 
 @dataclass(frozen=True)
@@ -96,7 +78,6 @@ class OrchestratorRepositories:
     runs: OrchestratorRepositoryPort
     snapshots: SnapshotRepositoryPort
     projects: ProjectRepositoryPort
-    nodes: NodeRepositoryPort
 
 
 @dataclass(frozen=True)
@@ -104,27 +85,24 @@ class StepHooks:
     fetch_branch: Callable[[UUID], BranchFetch | None]
     check_log: Callable[[UUID, str], str | None]
     is_checked: Callable[[UUID], bool]
+    pull_requests: RunPullRequestsPort = field(default_factory=NoPullRequests)
+    run_source: Callable[[UUID], Path | QueueHold | None] = lambda _: None
 
 
 @dataclass(frozen=True)
 class Placement:
     node_id: UUID
     capacity: int
+    gate: QueueGate
 
 
 @dataclass(frozen=True)
-class _StepStart:
-    step: OrchestratorStep
+class _WorkStart:
+    prompt: str
     source_ref: str
     source: CloneSource | SharedWorkspace | None
-
-
-def _retries_exhausted(
-    spec: OrchestratorSpec, step: OrchestratorStep, run: OrchestratorRun, attempts: list[Session]
-) -> bool:
-    retries = spec.retry_limit(step)
-    link = OrchestratorLink(run_id=run.id, step_id=step.id)
-    return bool(retries) and sum(attempt.orchestrator == link for attempt in attempts) > retries
+    needs_graphics: bool = False
+    session_id: UUID = field(default_factory=uuid4)
 
 
 class OrchestratorRunner:
@@ -136,30 +114,29 @@ class OrchestratorRunner:
         placement: Placement,
         hooks: StepHooks,
     ) -> None:
+        self._sessions = sessions
         self._runs = repositories.runs
         self._snapshots = repositories.snapshots
         self._projects = repositories.projects
-        self._nodes = repositories.nodes
-        self._sessions = sessions
+        self._node_id = placement.node_id
+        self._capacity = placement.capacity
+        self._gate = placement.gate
+        self._hooks = hooks
         self._execution = sessions.host.execution
         self._clock = sessions.host.clock
-        self._node_id = placement.node_id
-        self._hooks = hooks
-        self._capacity = placement.capacity
         self._lock = RLock()
+        self.queue_holds: tuple[QueueHold, ...] = ()
+        self.held_runs: dict[UUID, QueueHold] = {}
 
     def start(
         self,
-        spec: OrchestratorSpec,
+        profile: RunProfile,
         project_id: UUID,
-        source_ref: str | None,
-        tags: tuple[str, ...] = (),
+        new: NewRun = UNNAMED,
     ) -> OrchestratorRun:
         self._projects.get_project(project_id)
         require_node(self._execution)
-        node = next(node for node in self._nodes.list_nodes() if node.id == self._node_id)
-        self._require_capabilities(spec, node)
-        payload = spec.model_dump_json()
+        payload = profile.model_dump_json()
         now = self._clock.now()
         snapshot = self._snapshots.save_or_get_snapshot(
             ConfigSnapshot(
@@ -171,27 +148,32 @@ class OrchestratorRunner:
             )
         )
         run = OrchestratorRun(
-            id=uuid4(),
+            id=new.id or uuid4(),
             project_id=project_id,
-            node_id=node.id,
+            node_id=self._node_id,
             snapshot_id=snapshot.id,
-            name=spec.name,
-            current_step_id=spec.steps[0].id,
+            name=profile.name,
+            current_step_id=WORK_STEP,
             state=OrchestratorRunState.QUEUED,
-            source_ref=source_ref,
             created_at=now,
             updated_at=now,
         )
         with self._lock, self._sessions.starts.starting():
             line_is_empty = not self._runs.list_queued_runs()
-            self._runs.create_run(run, tags)
-            if not (line_is_empty and self._free_places() > 0):
+            self._runs.create_run(run, new.tags)
+            may_start = line_is_empty and self._free_places() > 0 and not self._has_paused_run()
+            if not may_start or QueueRound(self._gate).is_held(profile.provider):
                 return run
             try:
-                return self._launch(run, spec, self._first_start(run, spec))
+                start = self._first_start(run, profile)
+                return run if isinstance(start, QueueHold) else self._launch(run, profile, start)
             except _START_ERRORS as exc:
                 self._fail_unstarted(run, exc)
                 raise
+
+    def _has_paused_run(self) -> bool:
+        states = (run.state for run in self._runs.list_running_runs())
+        return OrchestratorRunState.PAUSED_LIMIT in states
 
     def _free_places(self) -> int:
         loads = (
@@ -203,13 +185,14 @@ class OrchestratorRunner:
         attempts = self._runs.step_sessions(run.id)
         return attempts[-1].state if attempts else None
 
-    def _first_start(self, run: OrchestratorRun, spec: OrchestratorSpec) -> _StepStart:
-        project = self._projects.get_project(run.project_id)
-        return _StepStart(
-            spec.steps[0],
-            run.source_ref or str(project.repo_path),
-            CloneSource(project.repo_path) if run.source_ref is None else None,
-        )
+    def _first_start(self, run: OrchestratorRun, profile: RunProfile) -> _WorkStart | QueueHold:
+        if run.source_ref is not None:
+            return _WorkStart(profile.prompt, run.source_ref, None)
+        folder = self._hooks.run_source(run.id)
+        if isinstance(folder, QueueHold):
+            return folder
+        folder = folder or self._projects.get_project(run.project_id).repo_path
+        return _WorkStart(profile.prompt, str(folder), CloneSource(folder))
 
     def _fail_unstarted(self, run: OrchestratorRun, exc: Exception) -> None:
         if self._runs.get_run(run.id).state != run.state:
@@ -228,36 +211,39 @@ class OrchestratorRunner:
                 self._state(run, OrchestratorRunState.RUNNING, run.current_step_id)
 
     def _start_queued(self) -> None:
-        queued, free = self._runs.list_queued_runs(), self._free_places()
+        queued = self._runs.list_queued_runs()
+        free = self._free_places() if queued else 0
+        if free <= 0 or not self._execution.is_available():
+            self.queue_holds, self.held_runs = (), {}
+            return
+        round_ = QueueRound(self._gate)
+        try:
+            self._launch_queued(round_, queued, free)
+        finally:
+            self.queue_holds = tuple(dict.fromkeys(round_.holds))
+            self.held_runs = round_.held_runs
+
+    def _launch_queued(self, round_: QueueRound, queued: list[OrchestratorRun], free: int) -> None:
         for run in queued:
-            if free <= 0 or not self._execution.is_available():
-                return
             try:
-                self._launch_first(run)
+                profile = read_profile(self._snapshots, run)
+                start = self._first_start(run, profile)
+                if isinstance(start, QueueHold):
+                    round_.hold(run.id, start)
+                    continue
+                if round_.is_held(profile.provider, start.session_id, run.id):
+                    continue
+                if not self._execution.is_available():
+                    round_.nothing_waits_for_a_hold()
+                    break
+                self._launch(run, profile, start)
             except _START_ERRORS as exc:
                 self._fail_unstarted(run, exc)
                 continue
             free -= 1
-
-    def _launch_first(self, run: OrchestratorRun) -> OrchestratorRun:
-        spec = read_profile(self._snapshots, run.snapshot_id)
-        return self._launch(run, spec, self._first_start(run, spec))
-
-    def _start_lost_step(self, run: OrchestratorRun) -> OrchestratorRun:
-        if not self._execution.is_available():
-            return run
-        try:
-            return self._launch_first(run)
-        except _START_ERRORS as exc:
-            self._fail_unstarted(run, exc)
-            return self._runs.get_run(run.id)
-
-    @staticmethod
-    def _require_capabilities(spec: OrchestratorSpec, node: Node) -> None:
-        if any(step.needs_graphics for step in spec.steps) and not (
-            "xvfb" in node.capabilities or "gpu" in node.capabilities
-        ):
-            raise ValueError(f"Node {node.name!r} requires xvfb or gpu capability")
+            if free <= 0:
+                round_.nothing_waits_for_a_hold()
+                break
 
     def get_run(self, run_id: UUID) -> OrchestratorRun:
         return self._runs.get_run(run_id)
@@ -275,50 +261,55 @@ class OrchestratorRunner:
             failure=failure,
             updated_at=self._clock.now(),
         )
-        self._runs.update_run(updated)
+        if state in _OVER:
+            steps = [step.id for step in self._runs.step_sessions(run.id)]
+
+            def end_run() -> None:
+                if state == OrchestratorRunState.CANCELLED:
+                    self._hooks.pull_requests.stop_merge(run.id)
+                self._runs.update_run(updated)
+
+            self._sessions.archive_steps(steps, end_run)
+        else:
+            self._runs.update_run(updated)
         return updated
 
     def _launch(
-        self, run: OrchestratorRun, spec: OrchestratorSpec, start: _StepStart
+        self, run: OrchestratorRun, profile: RunProfile, start: _WorkStart
     ) -> OrchestratorRun:
-        step = start.step
-        provider = step.provider or spec.defaults.provider
-        mode = step.mode or spec.defaults.mode
-        if provider is None or mode is None:
-            raise ValueError("Validated orchestrator step requires a provider and mode")
-        identifier = uuid4()
+        step_id = run.current_step_id or WORK_STEP
         now = self._clock.now()
         session = Session(
-            id=identifier,
+            id=start.session_id,
             node_id=run.node_id,
             project_id=run.project_id,
             snapshot_id=run.snapshot_id,
-            orchestrator=OrchestratorLink(run_id=run.id, step_id=step.id),
-            title=f"{run.name}: {step.id}",
-            provider=provider,
-            agent=step.agent,
-            mode=mode,
+            orchestrator=OrchestratorLink(run_id=run.id, step_id=step_id),
+            title=run.name,
+            provider=profile.provider,
+            agent=profile.agent,
+            mode=profile.mode,
             source_ref=start.source_ref,
             branch_name=f"nightdokk/{run.id}",
+            needs_graphics=start.needs_graphics,
             state=SessionState.QUEUED,
-            needs_graphics=step.needs_graphics,
             created_at=now,
             updated_at=now,
         )
         with self._sessions.starts.starting():
-            run = self._state(run, OrchestratorRunState.RUNNING, step.id)
+            run = self._state(run, OrchestratorRunState.RUNNING, step_id)
             try:
-                self._sessions.start(session, step.prompt, source=start.source)
+                self._sessions.start(session, start.prompt, source=start.source)
             except (LookupError, ValueError, OSError, RuntimeError) as exc:
-                failure = LaunchFailedReason(step_id=step.id, error=str(exc))
-                self._state(run, OrchestratorRunState.FAILED, step.id, failure)
+                failure = LaunchFailedReason(step_id=step_id, error=str(exc))
+                self._state(run, OrchestratorRunState.FAILED, step_id, failure)
                 raise
         return run
 
     def tick(self) -> None:
         with self._lock:
             self._reconcile_started()
-            for run in self._runs.list_running_runs():
+            for run in (*self._runs.list_running_runs(), *self._waiting_for_github()):
                 try:
                     self._move_on(run)
                 except StoppingError:
@@ -327,38 +318,87 @@ class OrchestratorRunner:
                     _logger.exception("Workflow run %s could not move on", run.id)
             self._start_queued()
 
+    def _waiting_for_github(self) -> list[OrchestratorRun]:
+        return [run for run in self._runs.list_waiting_runs() if self._is_on_github(run.id)]
+
+    def _is_on_github(self, run_id: UUID) -> bool:
+        return self._hooks.pull_requests.facts(run_id, None) is not None
+
     def approve(self, run_id: UUID, session_id: UUID) -> OrchestratorRun:
         with self._lock, self._sessions.starts.starting():
             run = self._runs.get_run(run_id)
+            if self._is_on_github(run_id):
+                raise ValueError("This run is approved with Approve & merge")
             require_open_approval(run, self._runs.step_sessions(run_id), session_id)
             require_node(self._execution)
             moved = self._move_on(run, approved=True)
             require_moved(moved)
             return moved
 
-    def _move_on(self, run: OrchestratorRun, *, approved: bool = False) -> OrchestratorRun:
-        try:
-            return self._advance(run, approved=approved)
-        except ProfileUnreadableError as exc:
-            failure = ProfileUnreadableReason(error=exc.error)
-            return self._state(run, OrchestratorRunState.FAILED, run.current_step_id, failure)
-
-    def _held(
-        self, run: OrchestratorRun, previous: Session, step_id: str
-    ) -> OrchestratorRun | None:
-        if previous.state == SessionState.PAUSED_LIMIT:
-            if run.state == OrchestratorRunState.PAUSED_LIMIT:
+    def cancel(self, run_id: UUID) -> OrchestratorRun:
+        with self._lock:
+            run = self._runs.get_run(run_id)
+            if run.state == OrchestratorRunState.CANCELLED:
                 return run
-            return self._state(run, OrchestratorRunState.PAUSED_LIMIT, step_id)
-        if previous.state not in TERMINAL_STATES:
-            if run.state == OrchestratorRunState.PAUSED_LIMIT:
-                return self._state(run, OrchestratorRunState.RUNNING, step_id)
+            if run.state == OrchestratorRunState.COMPLETED:
+                raise ValueError("The run is completed, so it cannot be cancelled")
+            return self._state(run, OrchestratorRunState.CANCELLED, None, run.failure)
+
+    def _move_on(self, run: OrchestratorRun, *, approved: bool = False) -> OrchestratorRun:
+        attempts = self._runs.step_sessions(run.id)
+        link = attempts[-1].orchestrator if attempts else None
+        if link is not None:
+            run = run.validated_copy(current_step_id=link.step_id)
+        facts = self._facts(run, attempts)
+        pull_request = self._hooks.pull_requests.facts(run.id, facts.commits.head)
+        facts = replace(facts, approved=approved, pull_request=pull_request)
+        move = next_move(facts)
+        if not isinstance(move, StartWork | ContinueWork | StartNewAgent):
+            return self._carry_out(run, facts.step_id, move)
+        if not self._execution.is_available():
             return run
-        if previous.branch_fetch is None and self._may_still_run(previous.id):
-            return run
-        if previous.state == SessionState.CANCELLED:
-            return self._state(run, OrchestratorRunState.CANCELLED, None)
-        return self._after_fetch(run, previous, step_id)
+        match move:
+            case StartWork():
+                return self._start_lost_work(run)
+            case ContinueWork(reason):
+                return self._continue_work(run, reason, attempts[-1])
+            case StartNewAgent():
+                return self._start_new_agent(run, move, attempts[-1])
+
+    def _facts(self, run: OrchestratorRun, attempts: list[Session]) -> MoveFacts:
+        step_id = run.current_step_id or WORK_STEP
+        if not attempts:
+            return MoveFacts(run.state, step_id, None)
+        last = attempts[-1]
+        returns = self._runs.list_returns(run.id)
+        facts = MoveFacts(run.state, step_id, WorkFacts(last.state), len(returns))
+        if last.state not in TERMINAL_STATES:
+            return facts
+        if last.branch_fetch is None and self._may_still_run(last.id):
+            return replace(facts, work=WorkFacts(last.state, may_still_run=True))
+        if last.state == SessionState.CANCELLED:
+            return facts
+        fetch = self._hooks.fetch_branch(last.id)
+        if isinstance(fetch, BranchFetchDone) and fetch.head is not None:
+            handed_over = last.state == SessionState.COMPLETED
+            self._runs.record_head(run.id, fetch.head, handed_over=handed_over)
+        facts = replace(
+            facts,
+            work=WorkFacts(
+                last.state,
+                fetch=fetch,
+                has_conversation=last.provider_session_id is not None,
+                lost_remark=lost_remark(last, returns),
+            ),
+            commits=self._runs.run_facts(run.id),
+            returns=returns_in_a_row(returns, self._runs.checks_passed(run.id)),
+            is_checked=self._hooks.is_checked(run.id),
+        )
+        try:
+            profile = read_profile(self._snapshots, run)
+        except ProfileUnreadableError as exc:
+            return replace(facts, profile_error=exc.error)
+        return replace(facts, needs_approval=profile.needs_approval)
 
     def _may_still_run(self, session_id: UUID) -> bool:
         try:
@@ -369,113 +409,92 @@ class OrchestratorRunner:
                 raise
             return True
 
-    def _after_fetch(
-        self, run: OrchestratorRun, previous: Session, step_id: str
-    ) -> OrchestratorRun | None:
-        fetch = self._hooks.fetch_branch(previous.id)
-        if fetch is None:
-            return run
-        handed_over = previous.state == SessionState.COMPLETED
-        if isinstance(fetch, BranchFetchFailed):
-            failure = BranchFetchFailedReason(step_id=step_id, error=fetch.error)
-            return self._state(run, OrchestratorRunState.FAILED, step_id, failure)
-        if isinstance(fetch, BranchFetchRefused):
-            return self._send_back(run, step_id, fetch.report) if handed_over else None
-        if fetch.head is not None:
-            self._runs.record_head(run.id, fetch.head, handed_over=handed_over)
-        return None
+    def _carry_out(self, run: OrchestratorRun, step_id: str, move: SettledMove) -> OrchestratorRun:
+        match move:
+            case Wait():
+                return run
+            case Follow(state):
+                return self._state(run, state, step_id)
+            case Publish(commit):
+                self._hooks.pull_requests.add(run.id, commit)
+                return run
+            case AskForApproval() if run.state == OrchestratorRunState.WAITING_INPUT:
+                return run
+            case AskForApproval():
+                return self._state(run, OrchestratorRunState.WAITING_INPUT, step_id)
+            case Complete():
+                return self._state(run, OrchestratorRunState.COMPLETED, None)
+            case Cancel():
+                return self._state(run, OrchestratorRunState.CANCELLED, None)
+            case Fail(reason):
+                shown = None if isinstance(reason, StepFailedReason) else step_id
+                return self._state(run, OrchestratorRunState.FAILED, shown, reason)
 
-    def _send_back(self, run: OrchestratorRun, step_id: str, report: str) -> OrchestratorRun:
-        attempts = self._runs.step_sessions(run.id)
-        exhausted = self._exhausted(run, attempts, step_id, "forbidden_mention")
-        if exhausted is not None:
-            return exhausted
-        spec = read_profile(self._snapshots, run.snapshot_id)
-        step = next(step for step in spec.steps if step.id == step_id)
-        prompt = refused_prompt(step.prompt, report)
-        return self._hand_on(run, spec, step.validated_copy(prompt=prompt), attempts[-1])
+    def _start_lost_work(self, run: OrchestratorRun) -> OrchestratorRun:
+        try:
+            profile = read_profile(self._snapshots, run)
+            if not self._sessions.sign_ins.may_start(profile.provider, None):
+                return self._state(run, OrchestratorRunState.QUEUED, run.current_step_id)
+            start = self._first_start(run, profile)
+            if isinstance(start, QueueHold):
+                return self._state(run, OrchestratorRunState.QUEUED, run.current_step_id)
+            return self._launch(run, profile, start)
+        except _START_ERRORS as exc:
+            self._fail_unstarted(run, exc)
+            return self._runs.get_run(run.id)
 
-    def _exhausted(
-        self,
-        run: OrchestratorRun,
-        attempts: list[Session],
-        step_id: str,
-        cause: RoundsCause,
-    ) -> OrchestratorRun | None:
-        link = OrchestratorLink(run_id=run.id, step_id=step_id)
-        rounds = sum(attempt.orchestrator == link for attempt in attempts)
-        if rounds < MAX_WORK_ROUNDS:
-            return None
-        failure = RoundsExhaustedReason(step_id=step_id, rounds=rounds, cause=cause)
-        return self._state(run, OrchestratorRunState.FAILED, step_id, failure)
+    def _remark(self, run: OrchestratorRun, reason: ReturnReason, session: Session) -> str:
+        remarks = RunRemarks(self._hooks.check_log, self._hooks.pull_requests)
+        artifacts = self._sessions.artifact_directory(session.id)
+        return remarks.write(run.id, reason, self._runs.run_facts(run.id), artifacts)
 
-    def _advance(self, run: OrchestratorRun, *, approved: bool = False) -> OrchestratorRun:
-        attempts = self._runs.step_sessions(run.id)
-        if not attempts:
-            return self._start_lost_step(run)
-        previous = attempts[-1]
-        link = previous.orchestrator
-        if link is None:
-            raise ValueError("Orchestrator session is missing its step link")
-        held = self._held(run, previous, link.step_id)
-        if held is not None:
-            return held
-        spec = read_profile(self._snapshots, run.snapshot_id)
-        steps = {step.id: step for step in spec.steps}
-        step = steps[link.step_id]
-        succeeded = previous.state == SessionState.COMPLETED
-        target = step.on_success if succeeded else step.on_failure
-        if target == DONE and succeeded:
-            return self._finish_work(run, spec, step, (attempts, approved))
-        if succeeded and step.human_gate and not approved:
-            return self._state(run, OrchestratorRunState.WAITING_INPUT, step.id)
-        if target == DONE:
-            failure = StepFailedReason(step_id=step.id)
-            return self._state(run, OrchestratorRunState.FAILED, None, failure)
-        next_step = steps[target]
-        if _retries_exhausted(spec, next_step, run, attempts):
-            failure = RetriesExhaustedReason(step_id=target)
-            return self._state(run, OrchestratorRunState.FAILED, target, failure)
-        return self._hand_on(run, spec, next_step, previous)
+    def _save_return(self, run: OrchestratorRun, reason: ReturnReason, taken: TakenOver) -> None:
+        number, now = len(self._runs.list_returns(run.id)) + 1, self._clock.now()
+        self._runs.add_return(run_return(reason, number, taken, now))
+        self._hooks.pull_requests.sent_back(run.id)
 
-    def _finish_work(
-        self,
-        run: OrchestratorRun,
-        spec: OrchestratorSpec,
-        step: OrchestratorStep,
-        attempted: tuple[list[Session], bool],
+    def _continue_work(
+        self, run: OrchestratorRun, reason: ReturnReason, session: Session
     ) -> OrchestratorRun:
-        attempts, approved = attempted
-        facts = self._runs.run_facts(run.id)
-        outcome = work_outcome(facts) if self._hooks.is_checked(run.id) else WorkOutcome.FINISH
-        if outcome == WorkOutcome.WAIT_FOR_CHECKS:
+        if self._may_still_run(session.id):
             return run
-        if outcome == WorkOutcome.FINISH:
-            if step.human_gate and not approved:
-                return self._state(run, OrchestratorRunState.WAITING_INPUT, step.id)
-            return self._state(run, OrchestratorRunState.COMPLETED, None)
-        exhausted = self._exhausted(run, attempts, step.id, "checks")
-        if exhausted is not None:
-            return exhausted
-        if facts.head is None:
-            raise ValueError("A red verdict needs a commit")
-        log = self._hooks.check_log(run.id, facts.head)
-        prompt = rework_prompt(step.prompt, facts.head, log)
-        return self._hand_on(run, spec, step.validated_copy(prompt=prompt), attempts[-1])
+        step_id = run.current_step_id or WORK_STEP
 
-    def _hand_on(
-        self,
-        run: OrchestratorRun,
-        spec: OrchestratorSpec,
-        step: OrchestratorStep,
-        previous: Session,
+        def save() -> None:
+            self._save_return(run, reason, TakenOver(session, new_agent=False))
+            self._state(run, OrchestratorRunState.RUNNING, step_id)
+
+        with self._sessions.starts.starting():
+            try:
+                self._sessions.continue_work(session, self._remark(run, reason, session), save)
+            except _START_ERRORS as exc:
+                if isinstance(exc, NodeUnavailableError) or self._may_still_run(session.id):
+                    return run
+                failure = LaunchFailedReason(step_id=step_id, error=str(exc))
+                return self._state(run, OrchestratorRunState.FAILED, step_id, failure)
+            return self._runs.get_run(run.id)
+
+    def _start_new_agent(
+        self, run: OrchestratorRun, move: StartNewAgent, previous: Session
     ) -> OrchestratorRun:
-        if not self._execution.is_available():
-            return run
+        profile = read_profile(self._snapshots, run)
+        returns = self._runs.list_returns(run.id)
+        past = returns if move.is_return or move.is_settled else returns[:-1]
+        earlier = [in_one_line(each) for each in past]
+        reasons = () if move.is_settled else (move.reason, move.refused_since)
+        remarks = [self._remark(run, reason, previous) for reason in reasons if reason]
+        if move.is_settled:
+            remarks = [MENTION_IS_GONE]
+        known = self._runs.run_facts(run.id).head
+        prompt = new_agent_prompt(profile.prompt, known, earlier, remarks)
         workspace = self._sessions.host.storage.workspace(previous)
-        stage = partial(_copy_artifacts, self._sessions.artifact_directory(previous.id))
-        return self._launch(
-            run,
-            spec,
-            _StepStart(step, str(workspace), SharedWorkspace(stage)),
-        )
+
+        def save_return(session: Session) -> None:
+            if move.is_return:
+                self._save_return(run, move.reason, TakenOver(session, new_agent=True))
+            elif not move.is_settled:
+                self._hooks.pull_requests.sent_back(run.id)
+
+        source = SharedWorkspace(previous.id, save_return)
+        start = _WorkStart(prompt, str(workspace), source, previous.needs_graphics)
+        return self._launch(run, profile, start)

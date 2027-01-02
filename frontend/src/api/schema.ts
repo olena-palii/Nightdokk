@@ -79,54 +79,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/orchestrators': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations['create_run_api_orchestrators_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/orchestrators/{run_id}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations['get_run_api_orchestrators__run_id__get'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/orchestrators/{run_id}/approve': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post: operations['approve_api_orchestrators__run_id__approve_post'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   '/api/projects': {
     parameters: {
       query?: never;
@@ -167,6 +119,22 @@ export interface paths {
       cookie?: never;
     };
     get: operations['list_worktrees_api_projects__project_id__worktrees_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/queue': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['get_queue_api_queue_get'];
     put?: never;
     post?: never;
     delete?: never;
@@ -271,6 +239,86 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/runs/{run_id}/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['approve_run_api_runs__run_id__approve_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/runs/{run_id}/cancel': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['cancel_run_api_runs__run_id__cancel_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/runs/{run_id}/checks/again': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['check_again_api_runs__run_id__checks_again_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/runs/{run_id}/checks/skip': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['continue_without_checks_api_runs__run_id__checks_skip_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/runs/{run_id}/conflict/fix': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['fix_conflict_api_runs__run_id__conflict_fix_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/runs/{run_id}/issues': {
     parameters: {
       query?: never;
@@ -281,6 +329,38 @@ export interface paths {
     get: operations['list_issues_api_runs__run_id__issues_get'];
     put?: never;
     post: operations['add_issue_api_runs__run_id__issues_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/runs/{run_id}/merge': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['approve_and_merge_api_runs__run_id__merge_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/runs/{run_id}/resources': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['run_resources_api_runs__run_id__resources_get'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -313,6 +393,22 @@ export interface paths {
     get: operations['get_session_api_sessions__session_id__get'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sessions/{session_id}/archive': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['preview_archive_api_sessions__session_id__archive_get'];
+    put?: never;
+    post: operations['archive_api_sessions__session_id__archive_post'];
     delete?: never;
     options?: never;
     head?: never;
@@ -375,6 +471,22 @@ export interface paths {
       cookie?: never;
     };
     get: operations['stream_api_sessions__session_id__events_stream_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sessions/{session_id}/files': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['files_api_sessions__session_id__files_get'];
     put?: never;
     post?: never;
     delete?: never;
@@ -463,6 +575,38 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/sign-ins': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['list_sign_ins_api_sign_ins_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/sign-ins/{provider}/try-again': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['try_again_api_sign_ins__provider__try_again_post'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/updates': {
     parameters: {
       query?: never;
@@ -515,11 +659,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    AboutCommit: {
+      commit: string;
+    };
     AcknowledgeStop: {
       number: number;
     };
-    ApproveStep: {
+    ApproveRun: {
       session_id: string;
+    };
+    ArchivePreview: {
+      stops_agent: boolean;
+      uncommitted_changes: boolean | null;
     };
     Artifact: {
       created_at: string;
@@ -532,6 +683,10 @@ export interface components {
     };
     BackupSettings: {
       auto_backup: boolean;
+    };
+    BackupState: {
+      auto_backup: boolean;
+      failure: string | null;
     };
     BlockedHost: {
       count: number;
@@ -572,10 +727,13 @@ export interface components {
       name: string;
       this_device: boolean;
     };
-    CreateOrchestratorRun: {
-      project_id: string;
-      source_ref?: string | null;
-      yaml: string;
+    ContainerCeiling: {
+      cpus: number;
+      memory_bytes: number;
+    };
+    ContainerLoad: {
+      cpu: number | null;
+      memory_bytes: number | null;
     };
     CreateProjectRequest: {
       default_branch?: string;
@@ -636,6 +794,10 @@ export interface components {
       status: string;
       version: string;
     };
+    HeldReason: {
+      hold: components['schemas']['QueueHold'];
+      kind: 'held';
+    };
     InputRequestedPayload: {
       prompt: string;
     };
@@ -664,6 +826,13 @@ export interface components {
       source: 'user' | 'review' | 'check' | 'coordinator';
       tags: string[];
       title: string;
+    };
+    Judgement: {
+      checks: string[];
+      conflict: boolean;
+      passed: number;
+      total: number;
+      verdict: components['schemas']['Verdict'];
     };
     LastUpdate: {
       commits: components['schemas']['MissingCommit'][];
@@ -710,6 +879,9 @@ export interface components {
       tags?: string[];
       title: string;
     };
+    NoConnectionReason: {
+      kind: 'no_connection';
+    };
     Node: {
       capabilities: ('cpu' | 'xvfb' | 'gpu')[];
       created_at: string;
@@ -734,29 +906,11 @@ export interface components {
       run_id: string;
       step_id: string;
     };
-    OrchestratorRun: {
-      created_at: string;
-      current_step_id: string | null;
-      failure:
-        | (
-            | components['schemas']['LaunchFailedReason']
-            | components['schemas']['StepFailedReason']
-            | components['schemas']['BranchFetchFailedReason']
-            | components['schemas']['RetriesExhaustedReason']
-            | components['schemas']['RoundsExhaustedReason']
-            | components['schemas']['ProfileUnreadableReason']
-          )
-        | null;
-      id: string;
-      name: string;
-      node_id: string;
-      project_id: string;
-      snapshot_id: string;
-      source_ref: string | null;
-      state: components['schemas']['OrchestratorRunState'];
-      updated_at: string;
+    OverloadedReason: {
+      kind: 'overloaded';
+      provider: string;
+      resume_at: string;
     };
-    OrchestratorRunState: 'queued' | 'running' | 'waiting_input' | 'paused_limit' | 'completed' | 'failed' | 'cancelled';
     PausedLimitInfo: {
       resume_at: string;
     };
@@ -783,11 +937,27 @@ export interface components {
       background_style: ('solid' | 'tint' | 'gradient') | null;
       badge_icon: string | null;
     };
+    ProviderSignIn: {
+      may_try: boolean;
+      provider: string;
+      works: boolean | null;
+    };
+    PullRequestState: 'open' | 'closed' | 'merged';
+    QueueHold: {
+      kind: 'disk_full' | 'disk_unchecked' | 'image_missing' | 'image_unchecked' | 'usage_limit' | 'signed_out' | 'github' | 'overloaded';
+      message: string;
+      provider: string | null;
+      until: string | null;
+    };
     Recovery: {
       continued: boolean;
+      conversation_lost: boolean;
       failed_resumes: number;
       limit_reset: string | null;
+      lost_connections: number;
+      next_limit_try: string | null;
       outside_stops: number;
+      overloads: number;
       problem: components['schemas']['ResumeProblem'] | null;
       retries: number;
     };
@@ -806,9 +976,16 @@ export interface components {
       endpoint: string;
       kind: 'remote_agent';
     };
+    RemoteProblem: 'unreachable' | 'signed_out' | 'no_right' | 'refused' | 'branch_moved' | 'no_github' | 'local_git' | 'elsewhere';
+    RequestMerge: {
+      message: string | null;
+      state: 'wanted' | 'sending' | 'refused' | 'merged';
+    };
+    RequestQuestion:
+      'broken' | 'no_checks' | 'silent' | 'other_head' | 'signed_out' | 'no_right' | 'refused' | 'branch_moved' | 'no_github' | 'elsewhere';
     ResumeProblem: {
       error: string;
-      kind: 'node_unavailable' | 'retrying';
+      kind: 'node_unavailable' | 'no_connection' | 'signed_out' | 'overloaded' | 'retrying';
     };
     RetriesExhaustedReason: {
       kind: 'retries_exhausted';
@@ -820,14 +997,35 @@ export interface components {
       resume_at: string;
     };
     RoundsExhaustedReason: {
-      cause: 'checks' | 'forbidden_mention';
+      cause: 'checks' | 'forbidden_mention' | 'conflict' | 'comments';
       kind: 'rounds_exhausted';
       rounds: number;
       step_id: string;
     };
+    RunPullRequest: {
+      commit: string | null;
+      judgement: components['schemas']['Judgement'] | null;
+      merge: components['schemas']['RequestMerge'] | null;
+      message: string | null;
+      number: number | null;
+      problem: components['schemas']['RemoteProblem'] | null;
+      question: components['schemas']['RequestQuestion'] | null;
+      read_at: string | null;
+      state: components['schemas']['PullRequestState'] | null;
+      url: string | null;
+    };
+    RunQueue: {
+      holds: components['schemas']['QueueHold'][];
+    };
+    RunResources: {
+      ceiling: components['schemas']['ContainerCeiling'] | null;
+      sessions: components['schemas']['SessionLoad'][];
+    };
     RunStage: 'work' | 'checks' | 'agent_review' | 'review';
     Session: {
       agent: string;
+      archived_at: string | null;
+      archiving: boolean;
       branch_fetch:
         | (
             | components['schemas']['BranchFetchDone']
@@ -871,8 +1069,18 @@ export interface components {
       error: string | null;
       kind: 'session_failed';
     };
+    SessionFiles: {
+      path: string | null;
+    };
+    SessionLoad: {
+      current: components['schemas']['ContainerLoad'] | null;
+      peak: components['schemas']['ContainerLoad'];
+      session_id: string;
+    };
     SessionRun: {
       agent: string;
+      archived_at: string | null;
+      archiving: boolean;
       created_at: string;
       finished_at: string | null;
       id: string;
@@ -887,6 +1095,9 @@ export interface components {
             | components['schemas']['CancellingReason']
             | components['schemas']['UsageLimitReason']
             | components['schemas']['NodeUnavailableReason']
+            | components['schemas']['NoConnectionReason']
+            | components['schemas']['SignedOutReason']
+            | components['schemas']['OverloadedReason']
             | components['schemas']['RetryingReason']
           )
         | null;
@@ -909,7 +1120,12 @@ export interface components {
       by_model: components['schemas']['ModelUsage'][];
       totals: components['schemas']['TokenCounts'];
     };
+    SignedOutReason: {
+      kind: 'signed_out';
+      provider: string;
+    };
     StartRun: {
+      key?: string | null;
       tags?: string[];
       task: string;
     };
@@ -979,6 +1195,7 @@ export interface components {
       msg: string;
       type: string;
     };
+    Verdict: 'closed' | 'merged' | 'other_head' | 'conflict' | 'failed' | 'broken' | 'no_checks' | 'silent' | 'waiting' | 'passed';
     WarningPayload: {
       provider: string;
       shape: string;
@@ -993,6 +1210,7 @@ export interface components {
       kind: 'workflow';
       node_id: string;
       project_id: string;
+      pull_request: components['schemas']['RunPullRequest'] | null;
       question: components['schemas']['OpenQuestion'] | null;
       reason:
         | (
@@ -1003,12 +1221,17 @@ export interface components {
             | components['schemas']['RoundsExhaustedReason']
             | components['schemas']['ProfileUnreadableReason']
             | components['schemas']['CancellingReason']
+            | components['schemas']['HeldReason']
             | components['schemas']['UsageLimitReason']
             | components['schemas']['NodeUnavailableReason']
+            | components['schemas']['NoConnectionReason']
+            | components['schemas']['SignedOutReason']
+            | components['schemas']['OverloadedReason']
             | components['schemas']['RetryingReason']
           )
         | null;
       session_ids: string[];
+      skipped_stages: components['schemas']['RunStage'][];
       stage: components['schemas']['RunStage'];
       started_at: string | null;
       state: components['schemas']['SessionState'];
@@ -1152,99 +1375,6 @@ export interface operations {
       };
     };
   };
-  create_run_api_orchestrators_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['CreateOrchestratorRun'];
-      };
-    };
-    responses: {
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OrchestratorRun'];
-        };
-      };
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  get_run_api_orchestrators__run_id__get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        run_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OrchestratorRun'];
-        };
-      };
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
-  approve_api_orchestrators__run_id__approve_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        run_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['ApproveStep'];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['OrchestratorRun'];
-        };
-      };
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['HTTPValidationError'];
-        };
-      };
-    };
-  };
   list_projects_api_projects_get: {
     parameters: {
       query?: never;
@@ -1380,6 +1510,25 @@ export interface operations {
       };
     };
   };
+  get_queue_api_queue_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RunQueue'];
+        };
+      };
+    };
+  };
   remote_access_api_remote_access_get: {
     parameters: {
       query?: never;
@@ -1494,6 +1643,7 @@ export interface operations {
         before?: string | null;
         kind?: ('session' | 'workflow') | null;
         limit?: number;
+        asking?: boolean;
       };
       header?: never;
       path?: never;
@@ -1579,6 +1729,167 @@ export interface operations {
       };
     };
   };
+  approve_run_api_runs__run_id__approve_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ApproveRun'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SessionRun'] | components['schemas']['WorkflowRun'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  cancel_run_api_runs__run_id__cancel_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SessionRun'] | components['schemas']['WorkflowRun'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  check_again_api_runs__run_id__checks_again_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AboutCommit'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AboutCommit'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  continue_without_checks_api_runs__run_id__checks_skip_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AboutCommit'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AboutCommit'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  fix_conflict_api_runs__run_id__conflict_fix_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AboutCommit'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AboutCommit'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   list_issues_api_runs__run_id__issues_get: {
     parameters: {
       query?: never;
@@ -1629,6 +1940,68 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['Issue'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  approve_and_merge_api_runs__run_id__merge_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AboutCommit'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AboutCommit'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  run_resources_api_runs__run_id__resources_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RunResources'];
         };
       };
       422: {
@@ -1704,6 +2077,64 @@ export interface operations {
     };
   };
   get_session_api_sessions__session_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        session_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Session'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  preview_archive_api_sessions__session_id__archive_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        session_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ArchivePreview'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  archive_api_sessions__session_id__archive_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -1849,6 +2280,35 @@ export interface operations {
       };
     };
   };
+  files_api_sessions__session_id__files_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        session_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SessionFiles'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
   reply_api_sessions__session_id__reply_post: {
     parameters: {
       query?: never;
@@ -1958,7 +2418,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['BackupSettings'];
+          'application/json': components['schemas']['BackupState'];
         };
       };
     };
@@ -1981,7 +2441,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['BackupSettings'];
+          'application/json': components['schemas']['BackupState'];
         };
       };
       422: {
@@ -2032,6 +2492,54 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['ThemeSettings'];
+        };
+      };
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HTTPValidationError'];
+        };
+      };
+    };
+  };
+  list_sign_ins_api_sign_ins_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProviderSignIn'][];
+        };
+      };
+    };
+  };
+  try_again_api_sign_ins__provider__try_again_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        provider: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProviderSignIn'];
         };
       };
       422: {

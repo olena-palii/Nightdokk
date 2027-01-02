@@ -6,15 +6,20 @@ import { createSlice } from './createSlice';
 
 export interface ProfilesStore {
   modelVersions: Readonly<Record<RunModelId, string>>;
-  preselected: OrchestratorProfile;
+  generalDefault: OrchestratorProfile;
   marks: ProfileMarks;
-  offered: OrchestratorProfile[];
+  defaultFor: (projectId: string) => OrchestratorProfile;
+  offeredFor: (projectId: string) => OrchestratorProfile[];
   choices: OrchestratorProfile[];
   savedNames: readonly string[];
   editable: OrchestratorProfile[];
   current: OrchestratorProfile;
   draft: { base: OrchestratorProfile; profile: OrchestratorProfile } | null;
   setDefault: (name: string) => void;
+  setProjectDefault: (projectId: string, name: string) => void;
+  removeProjectDefault: (projectId: string) => void;
+  toggleProject: (name: string, projectId: string) => void;
+  allowAllProjects: (name: string) => void;
   deprecate: (name: string) => void;
   restore: (name: string) => void;
   setEditing: (name: string) => void;

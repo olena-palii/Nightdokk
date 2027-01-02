@@ -1,8 +1,6 @@
 import hashlib
-import os
-import stat
+import logging
 from dataclasses import dataclass
-from pathlib import Path
 from typing import BinaryIO, Literal
 from uuid import UUID, uuid4
 
@@ -13,13 +11,16 @@ from nightdokk.app.node_watch import require_node
 from nightdokk.app.sessions import SessionService
 from nightdokk.app.stream_files import ReplyFile
 from nightdokk.app.workspaces import UnknownSourceRefError
-from nightdokk.core.models import Artifact, ConfigSnapshot, Session
+from nightdokk.core.models import Artifact, ConfigSnapshot, DomainModel, Session
 from nightdokk.core.ports import (
     ProjectRepositoryPort,
     SnapshotRepositoryPort,
     UnknownProviderError,
+    VcsError,
 )
-from nightdokk.core.state_machine import SessionState
+from nightdokk.core.state_machine import WORKING_STATES, SessionState
+
+_logger = logging.getLogger(__name__)
 
 
 class CreateSessionRequest(BaseModel):
@@ -35,6 +36,15 @@ class CreateSessionRequest(BaseModel):
     tags: tuple[str, ...] = ()
     needs_graphics: bool = False
     source_ref: str | None = Field(default=None, min_length=1)
+
+
+class ArchivePreview(DomainModel):
+    stops_agent: bool
+    uncommitted_changes: bool | None
+
+
+class SessionFiles(DomainModel):
+    path: str | None
 
 
 class ArtifactUnavailableError(LookupError):
@@ -59,26 +69,6 @@ class ArtifactFile:
 class RequestRepositories:
     projects: ProjectRepositoryPort
     snapshots: SnapshotRepositoryPort
-
-
-def _open_artifact(directory: Path, relative_path: str) -> BinaryIO:
-    parts = Path(relative_path).parts
-    parent = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    try:
-        for part in parts[:-1]:
-            child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
-            os.close(parent)
-            parent = child
-        fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
-        try:
-            if not stat.S_ISREG(os.fstat(fd).st_mode):
-                raise OSError("Artifact content must be a regular file")
-            return os.fdopen(fd, "rb")
-        except BaseException:
-            os.close(fd)
-            raise
-    finally:
-        os.close(parent)
 
 
 class SessionRequests:
@@ -139,6 +129,32 @@ class SessionRequests:
     def cancel(self, session_id: UUID) -> Session:
         return self._service.cancel(session_id)
 
+    def archive(self, session_id: UUID) -> Session:
+        return self._service.archive(session_id)
+
+    def preview_archive(self, session_id: UUID) -> ArchivePreview:
+        session = self._service.get_session(session_id)
+        return ArchivePreview(
+            stops_agent=session.state in WORKING_STATES,
+            uncommitted_changes=self._has_uncommitted_changes(session),
+        )
+
+    def files(self, session_id: UUID) -> SessionFiles:
+        host = self._service.host
+        workspace = host.storage.workspace(self._service.get_session(session_id))
+        return SessionFiles(path=str(workspace) if host.vcs.is_folder(workspace) else None)
+
+    def _has_uncommitted_changes(self, session: Session) -> bool | None:
+        host = self._service.host
+        workspace = host.storage.workspace(session)
+        if not host.vcs.has_workspace(workspace):
+            return False
+        try:
+            return host.vcs.has_uncommitted_changes(workspace)
+        except (VcsError, OSError):
+            _logger.exception("The changes of session %s cannot be read", session.id)
+            return None
+
     def acknowledge_stop(self, session_id: UUID, number: int) -> Session:
         self._gate.require_recovered()
         return self._service.acknowledge_stop(session_id, number)
@@ -148,9 +164,9 @@ class SessionRequests:
         artifact = next((entry for entry in artifacts if entry.id == artifact_id), None)
         if artifact is None:
             raise ArtifactUnavailableError("Artifact not found")
-        directory = self._service.artifact_directory(session_id)
+        files = self._service.host.files
         try:
-            content = _open_artifact(directory, artifact.relative_path)
+            content = files.open_artifact(session_id, artifact.relative_path)
         except (OSError, IndexError) as exc:
             raise ArtifactUnavailableError("Artifact content unavailable") from exc
         return ArtifactFile(artifact, content)

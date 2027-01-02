@@ -1,6 +1,6 @@
 # Tickets without type limits, status history, and a plan from dependencies
 
-Approved on 2026-12-30. Nothing of it is built yet. The prototype gets it first.
+Approved on 2026-12-30. The prototype has it, the product does not yet.
 
 ## Goal
 
@@ -10,23 +10,25 @@ You can split any ticket, change its type at any time, and see why it has its st
 
 ### One kind of ticket
 
-- Task, bug and story are types of one ticket. Changing the type loses nothing: status, priority, agent, links and history stay.
+- Task, bug and story are types of one ticket. Changing the type loses nothing: status, priority, agent, links and history stay. Only a story that has a design cannot change its type.
 - Any ticket can be part of any other ticket. A bug can be split into bugs or tasks.
 - A ticket has at most one parent. The parent and its parts are on one board, and moving the parent moves its parts.
 - Only a story is a lane on the board. A part of a task is a card in the lane of the nearest story above it, and names its parent.
 - A ticket can depend on tickets of other boards of the same project.
 
+How a ticket gets parts, and what its status is then, is a [design of its own](./ticket-parts.md).
+
 ### Status
 
-The columns stay Backlog, Ready, Doing, Review and Done.
+The columns stay Waiting, Ready, Doing, Review and Done.
 
-- **Backlog and Ready** are computed. A ticket that nobody started is in Backlog while something blocks it, and in Ready when nothing does. A blocked ticket that nobody started cannot be started or moved to Doing, Review or Done, except to close it as "Won't do". To start it earlier, remove the dependency.
+- **Waiting and Ready** are computed. A ticket that nobody started is in Waiting while something blocks it, and in Ready when nothing does. A blocked ticket that nobody started cannot be started or moved to Doing, Review or Done, except to close it as "Won't do". To start it earlier, remove the dependency.
 - **A blocker** is a ticket that this one waits for and that is not Done, or was closed as "Won't do". A Done ticket blocks nobody, also when something it waited for was opened again.
 - **Parts wait for the blockers of their parent**, at every level.
-- **A ticket with an agent** follows its run. It is Doing from the start of the run, also while the coordinator plans, so that nobody starts it twice. It is Done only when the run succeeded and its pull request is merged. A failed or cancelled run puts it back in Ready, or in Backlog if something blocks it.
-- **A ticket with parts** has no status of its own. It is Doing once a part was started or closed, and Review when all parts are closed. Then you or the manager close it, because parts may still be missing. Before that it is Ready if any part is Ready, and Backlog otherwise.
+- **A ticket with an agent** follows its run. It is Doing from the start of the run, also while the run agent plans, so that nobody starts it twice. It is Done only when the run succeeded and its pull request is merged. A failed or cancelled run puts it back in Ready, or in Waiting if something blocks it.
+- **A ticket with parts** has no status of its own. It is Doing once a part was started or closed, and Review when all parts are closed. Then you or the manager close it, because parts may still be missing. Before that it is Ready if any part is Ready, and Waiting otherwise.
 - **Adding a part to a closed ticket** keeps it closed if the part is closed. If not, every closed ticket above the part opens again. The same happens when a closed part is opened again. A part that is no longer needed can be taken out or closed as "Won't do".
-- **Taking the last part out** gives the ticket a status of its own again. A closed ticket stays closed, and any other is in Backlog or Ready.
+- **Taking the last part out** gives the ticket a status of its own again. A closed ticket stays closed, and any other is in Waiting or Ready.
 - **A blocker added to a ticket in Doing or Review** does not stop the work, which can still be finished. The card shows it as blocked.
 
 ### Agents
@@ -45,7 +47,7 @@ The card shows the label only when it changes what you do next:
 
 | Column | Label | What follows |
 |---|---|---|
-| Backlog | Waits for ND-7 | Nothing to do until ND-7 is done |
+| Waiting | Waits for ND-7 | Nothing to do until ND-7 is done |
 | Ready | Run failed | The run stays linked, so it can go on with the same branch. The manager tries again or asks you |
 | Ready | Cancelled by you | The manager does not start it again until you allow it |
 | Review | All parts done | Close it, or add the missing part |
@@ -78,13 +80,7 @@ The plan is computed from statuses, dependencies and the history each time and i
 
 ### Designs, boards and managers
 
-- A design belongs to one place: a whole board or one ticket, usually a story. A board can hold several designs, one for each story.
-- You choose the place before the work on the design starts. A cancelled design gives its place up, so another design can take it.
-- A ticket belongs to the nearest design above it: first its parents, then its board.
-- A manager can lead several designs and works on their boards. A ticket belongs to the manager of its design, or to the manager of its board if it has no design.
-- A board has one manager at most at a time. The board and the manager both show who led it before and when, also after another manager takes the board.
-- The plan of a manager who stopped leading a board, or is archived, keeps only what was closed before that moment, and later changes do not touch it. When the manager gets the board back, the plan also shows the work from then on. Everything closed in between belongs to the manager who led the board then.
-- The same rules hold for a design and its manager. You choose the manager of an open design among the active managers of its project. The designs of an archived manager have no manager until you choose another one or restore this one.
+How designs, boards, tickets and managers belong together, and which tickets a plan lists, is a [design of its own](./design-links.md).
 
 ### Rules for actions
 
@@ -112,7 +108,7 @@ Links:
 Statuses:
 
 7. A ticket without parts that is in Ready has no blocker. Blockers on other boards, on archived boards, and of any ticket above it count too.
-8. A ticket without parts that is in Backlog has a blocker.
+8. A ticket without parts that is in Waiting has a blocker.
 9. An open ticket with parts has the status that follows from its parts.
 10. A Done ticket has no open part at any level.
 
@@ -120,7 +116,7 @@ Status reasons:
 
 11. The status reason of a Done ticket is "Merged", "Closed by you", "Closed by the manager" or "Won't do". So it is never "Run failed" or "Cancelled by you".
 12. A ticket with the status reason "Merged" has a merged pull request.
-13. A ticket with the status reason "Run failed" or "Cancelled by you" is in Backlog or Ready.
+13. A ticket with the status reason "Run failed" or "Cancelled by you" is in Waiting or Ready.
 14. "Waits for" on a ticket names exactly its current blockers.
 
 Agents:
@@ -130,30 +126,24 @@ Agents:
 17. A ticket with an active run is in Doing or Review.
 18. A ticket with parts has no active run.
 
-Designs and managers:
-
-19. A design that is in progress or implemented belongs to exactly one board or one ticket.
-20. A board or a ticket has at most one design of its own.
-21. A ticket has at most one manager.
-
 History:
 
-22. The last entry of a ticket ends in its current status.
-23. Each entry starts from the status where the one before it ended.
-24. Every entry has a time, an author and a reason.
+19. The last entry of a ticket ends in its current status.
+20. Each entry starts from the status where the one before it ended.
+21. Every entry has a time, an author and a reason.
 
 Plan:
 
-25. Every ticket without parts is in exactly one part of the plan.
-26. **Done** lists only tickets in Done.
-27. **In progress** lists only tickets in Doing or Review.
-28. **Can start** lists only tickets in Ready.
-29. **Next** lists only tickets in Backlog.
-30. A ticket in a step of **Next** stands in a later step than every ticket there that it waits for.
+22. Every ticket without parts is in exactly one part of the plan.
+23. **Done** lists only tickets in Done.
+24. **In progress** lists only tickets in Doing or Review.
+25. **Can start** lists only tickets in Ready.
+26. **Next** lists only tickets in Waiting.
+27. A ticket in a step of **Next** stands in a later step than every ticket there that it waits for.
 
 Progress:
 
-31. If a project has an open ticket, at least one of its tickets is in Ready, Doing or Review, or waits for a ticket closed as "Won't do".
+28. If a project has an open ticket, at least one of its tickets is in Ready, Doing or Review, or waits for a ticket closed as "Won't do".
 
 ## Out of scope
 
@@ -167,17 +157,14 @@ Progress:
 
 ## Acceptance criteria
 
-- All guarantees hold after any sequence of actions
 - Changing a story to a task and back loses nothing
 - A bug can be split into two bugs
 - A link that would make a circle is refused, and the message names the tickets in it
 - A ticket moves to Ready when its last blocker is done, also when the blocker is on another board
 - A cancelled run puts a ticket without blockers in Ready with the label "Cancelled by you"
 - A manager does not start a ticket "Cancelled by you" until you allow it
-- A blocked ticket that nobody started cannot be dragged out of Backlog
+- A blocked ticket that nobody started cannot be dragged out of Waiting
 - Opening a part again opens every closed ticket above it
-- A ticket belongs to the design of its story, or to the design of its board if the story has none
-- The plan of a manager with two boards shows the Ready tickets of both
 - The timeline shows a blocker from another board with the name of that board
 - Every entry in the history shows its time, both statuses, author and reason
-- The History and Plan tabs pass the layout tests on every screen size
+- The History and Plan tabs are easy to read and use on a phone, a tablet and a computer

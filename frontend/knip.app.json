@@ -1,18 +1,11 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  // The hooks that read orchestrator runs from the API. Nothing imports them until Agents moves from the prototype into the product.
-  "entry": [
-    "src/main.tsx",
-    "src/prototype/main.tsx",
-    "src/hooks/useApiRuns.ts",
-    "src/hooks/useApiRunDetails.ts",
-    "src/hooks/useApiRunIssues.ts"
-  ],
+  // The hook that reads the issues of a run from the API. Nothing imports it until the Issues tab of a run moves from the prototype into the product.
+  "entry": ["src/main.tsx", "src/prototype/main.tsx", "src/hooks/useApiRunIssues.ts"],
   "project": ["src/**/*.{ts,tsx}", "!src/gallery/**", "!src/test/**", "!src/**/*.test.{ts,tsx}"],
   "include": ["files", "exports", "types"],
-  // The live event stream, which nothing imports until sessions move from the prototype into the product.
   // themeContract.ts lists what every theme must give; its test reads it, the app does not.
-  "ignoreFiles": ["src/api/events.ts", "src/hooks/useEventStream.ts", "src/styles/themeContract.ts"],
+  "ignoreFiles": ["src/styles/themeContract.ts"],
   "ignoreExportsUsedInFile": true,
   "tags": ["-galleryOnly"],
   "vite": false,

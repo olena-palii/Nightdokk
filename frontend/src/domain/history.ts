@@ -17,9 +17,14 @@ export interface HistoryEntry {
   kind: HistoryKind;
   title: string;
   runId: string;
+  profile?: string;
   contributions: readonly HistoryContribution[];
   reviewRejections?: number;
+  rollbackBlocker?: RollbackBlocker;
+  rollbackFailure?: string;
 }
+
+export type RollbackBlocker = { kind: 'database' } | { kind: 'later_changes'; count: number };
 
 export interface HistoryDay {
   date: string;

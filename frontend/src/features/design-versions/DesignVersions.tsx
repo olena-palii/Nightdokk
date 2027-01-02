@@ -1,11 +1,12 @@
 import { changedIn, lineAt } from '@/domain/designLines';
 import type { Design } from '@/domain/designs';
-import { currentVersion, lastApproval, numberedVersions, type NumberedVersion } from '@/domain/designText';
+import { currentVersion, lastApproval, numberedVersions, picturesOf, textOf, type NumberedVersion } from '@/domain/designText';
 import type { PrototypeRoute } from '@/domain/route';
 import { momentLabel } from '@/features/design-parts/labels';
 import { DesignDocument } from '@/features/design-text/DesignDocument';
 import { VersionBrowser } from '@/features/version-compare/VersionBrowser';
 import { Button } from '@/ui';
+import { PartComparison } from './PartComparison';
 
 const versionLine = ({ author, at, small }: NumberedVersion) => `${author} · ${momentLabel(at)}${small ? ' · No approval needed' : ''}`;
 
@@ -33,6 +34,8 @@ function PlaceNote({ design, place, onShow }: { design: Design; place: OpenedPla
   );
 }
 
+const contentOf = (design: Design, version: number) => ({ text: textOf(design, version), pictures: picturesOf(design, version) });
+
 export function DesignVersions({ design, place }: { design: Design; place?: OpenedPlace }) {
   const approved = lastApproval(design)?.version ?? null;
   return (
@@ -50,12 +53,13 @@ export function DesignVersions({ design, place }: { design: Design; place?: Open
         if (shown === latest && approved !== null && approved < latest) return approved;
         return shown === 1 ? latest : shown - 1;
       }}
+      renderChanges={(from, to) => <PartComparison from={contentOf(design, from)} to={contentOf(design, to)} />}
       renderText={({ number, text }, showChange) => {
         const marked = linesOf(design, place, number);
         return (
           <>
             {place && marked.length > 0 ? <PlaceNote design={design} place={place} onShow={showChange} /> : null}
-            <DesignDocument design={design} text={text} marked={marked} whole />
+            <DesignDocument text={text} pictures={picturesOf(design, number)} marked={marked} whole />
           </>
         );
       }}

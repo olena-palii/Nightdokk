@@ -65,12 +65,13 @@ function History() {
 export function VersionPanel({ shortCommit }: { shortCommit: string | null }) {
   const { installation, lastRead } = useInstallationStore();
   const isUpdating = useIsUpdating();
+  const known = installation.status === 'ready' ? installation.value : lastRead;
   const commit = lastRead?.running_commit?.slice(0, 7) ?? shortCommit;
   return (
     <TitledPanel title="Version" aside={<span className="text-style-code">{commit ?? 'Unknown'}</span>}>
       <div className="space-y-2 px-4 py-3">
         <History />
-        {installation.status === 'ready' && !isUpdating ? <AtComputer value={installation.value} /> : null}
+        {known === null || isUpdating ? null : <AtComputer value={known} />}
       </div>
     </TitledPanel>
   );

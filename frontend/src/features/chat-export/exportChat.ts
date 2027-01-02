@@ -1,15 +1,18 @@
 import { modelEffortText } from '@/features/agent-identity/AgentIdentity';
 import { type Run, type StreamEvent, type StreamKind } from '@/domain/types';
+import { roleName } from '@/domain/runMessages';
 
 type EventOf<K extends StreamKind> = StreamEvent & { kind: K };
 type Formatter<K extends StreamKind> = (event: EventOf<K>, author: string, time: string) => string;
+
+const attached = (files: readonly File[] = []) => files.map((file) => `\n\n📎 ${file.name}`).join('');
 
 const said = (who: string, time: string, text: string, note?: string) => `**${who}** · ${time}${note ? ` · ${note}` : ''}\n\n${text}`;
 
 const FORMATS: { [K in StreamKind]: Formatter<K> } = {
   message: (event, _author, time) =>
-    said(event.from ?? 'You', time, event.text + event.files.map((file) => `\n\n📎 ${file.name}`).join('')),
-  reply: (event, _author, time) => said('You', time, event.text, 'Answer'),
+    said(event.from ? `${event.from.name} · ${roleName(event.from)}` : 'You', time, event.text + attached(event.files)),
+  reply: (event, _author, time) => said('You', time, event.text + attached(event.files), 'Answer'),
   ask: (event, author, time) => said(author, time, event.text, 'Question'),
   text: (event, author, time) => said(author, time, event.text),
   done: (event, author, time) => said(author, time, event.text),
@@ -30,9 +33,7 @@ function eventMarkdown(event: StreamEvent, author: string): string {
 export function conversationMarkdown(run: Run, author: string): string {
   const header = `# ${run.title}\n\n${run.id} · ${author} · ${modelEffortText(run)}`;
   const task = run.agentOf?.task;
-  const opening = task
-    ? [`**Coordinator** · Task\n\n${task}`]
-    : [`**You** · Task\n\n${run.title}`, `**${author}**\n\n${run.review.summary}`];
+  const opening = task ? [`**Nightdokk** · Task\n\n${task}`] : [`**You** · Task\n\n${run.title}`, `**${author}**\n\n${run.review.summary}`];
   const events = run.stream.map((event) => eventMarkdown(event, author));
   return [header, ...opening, ...events].join('\n\n---\n\n') + '\n';
 }

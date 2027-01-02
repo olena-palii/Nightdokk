@@ -8,7 +8,7 @@ import { boardColumns, type Run, type RunStatus, type Ticket } from './types';
 
 const [seed] = PAST_RUNS as [Run, ...Run[]];
 const at = (key: string, fields: Partial<Ticket> = {}) => newTicket({ id: key, key, boardId: 'board', title: key, ...fields });
-const ofRun = (fields: Partial<Run>): Run => ({ ...seed, id: 'run', pr: null, stage: 'implement', planning: undefined, ...fields });
+const ofRun = (fields: Partial<Run>): Run => ({ ...seed, id: 'run', pr: null, stage: 'work', planning: undefined, ...fields });
 
 function reasonsOf(ticket: Ticket, others: readonly Ticket[] = [], run: Run | null = null) {
   const book = ticketBook([ticket, ...others], run ? [run] : []);

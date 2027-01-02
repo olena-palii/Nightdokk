@@ -66,7 +66,7 @@ test('an experiment card shows its description, up to three lines, on a laptop',
 
 test('a card in All tasks shows its story name in up to two lines on a portrait tablet', async ({ page }) => {
   await page.setViewportSize(tabletPortrait);
-  await open(page, '#/boards');
+  await open(page, '#/boards/brd-1');
   await page.getByRole('button', { name: 'Status', exact: true }).click();
   const cards = page.getByRole('region', { name: /^All tasks / }).getByRole('group');
   const stories = cards.getByText(
@@ -109,7 +109,7 @@ function managerProblems(element: Element) {
   return out;
 }
 
-for (const hash of ['#/agents/orchestrators', '#/knowledge', '#/boards', '#/inbox', '#/experiments']) {
+for (const hash of ['#/runs/orchestrators', '#/notes', '#/boards/brd-1', '#/experiments']) {
   for (const { name, width, height, stored } of [
     { name: 'its smallest size', ...laptop, stored: { width: 1, height: 1 } },
     { name: 'a phone', ...phone, stored: undefined },
@@ -124,7 +124,7 @@ for (const hash of ['#/agents/orchestrators', '#/knowledge', '#/boards', '#/inbo
 
 test('dragging the manager header selects no text', async ({ page }) => {
   await page.setViewportSize(laptop);
-  const win = await openManager(page, '#/agents/orchestrators');
+  const win = await openManager(page, '#/runs/orchestrators');
   const box = await win.boundingBox();
   if (!box) throw new Error('Missing window');
   await page.mouse.move(box.x + box.width / 2, box.y + 30);
@@ -200,16 +200,15 @@ function overlapProblems() {
 }
 
 const TOUCH: { name: string; hash: string; prepare?: (page: Page) => Promise<unknown>; controls: (page: Page) => Locator[] }[] = [
-  { name: 'inbox', hash: '#/inbox', controls: (page) => [page.getByRole('button', { name: /^Turn "/ })] },
   {
     name: 'prevention chips',
     hash: '#/issues/tags',
     controls: (page) => [page.getByRole('button', { name: /issue tags|^Uncovered/ })],
   },
-  { name: 'run tabs', hash: '#/agents/orchestrators', controls: (page) => [page.getByRole('tab')] },
+  { name: 'run tabs', hash: '#/runs/orchestrators', controls: (page) => [page.getByRole('tab')] },
   {
     name: 'new run dialog',
-    hash: '#/agents/orchestrators',
+    hash: '#/runs/orchestrators',
     prepare: (page) => page.getByRole('button', { name: 'Create new' }).click(),
     controls: (page) => {
       const dialog = page.getByRole('dialog');
@@ -227,7 +226,7 @@ const TOUCH: { name: string; hash: string; prepare?: (page: Page) => Promise<unk
   },
   {
     name: 'manager',
-    hash: '#/agents/orchestrators',
+    hash: '#/runs/orchestrators',
     prepare: (page) => page.getByRole('button', { name: /^Open .*Manager/ }).click(),
     controls: (page) => {
       const win = page.getByRole('dialog', { name: /Manager$/ });
@@ -258,13 +257,12 @@ test.describe('on a touch screen', () => {
   }
 
   for (const hash of [
-    '#/knowledge',
-    '#/inbox',
-    '#/agents/requests',
-    '#/agents/ready',
+    '#/notes',
+    '#/runs/requests',
+    '#/runs/ready',
     '#/sessions/active',
-    '#/agents/done',
-    '#/agents/orchestrators/run-110/overview',
+    '#/runs/done',
+    '#/runs/orchestrators/run-110/overview',
     '#/boards',
     '#/statistics/overview',
     '#/statistics/profiles',

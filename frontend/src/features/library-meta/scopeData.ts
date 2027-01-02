@@ -5,27 +5,7 @@ export type ScopeOption = { value: string; label: string; description: string } 
 );
 
 export const SCOPE_OPTIONS: readonly ScopeOption[] = [
-  {
-    value: 'stage:reproduce',
-    label: 'Stage · Reproduce',
-    kind: 'stage',
-    stageId: 'reproduce',
-    description: 'Active while reproducing a bug',
-  },
-  {
-    value: 'stage:implement',
-    label: 'Stage · Implement',
-    kind: 'stage',
-    stageId: 'implement',
-    description: 'Active during implementation steps',
-  },
-  {
-    value: 'stage:refactor',
-    label: 'Stage · Refactor',
-    kind: 'stage',
-    stageId: 'refactor',
-    description: 'Active during cleanup & refactoring',
-  },
+  { value: 'stage:work', label: 'Stage · Work', kind: 'stage', stageId: 'work', description: 'Active while the run agent works' },
   {
     value: 'stage:verify',
     label: 'Stage · Verify',
@@ -42,9 +22,8 @@ export const SCOPE_OPTIONS: readonly ScopeOption[] = [
     description: 'Active during final review & UI checks',
   },
   { value: 'manager:every', label: 'Manager', kind: 'manager', description: 'Used by managers in all their work' },
-  { value: 'manager:inbox', label: 'Manager · Inbox', kind: 'manager', description: 'Used by managers on the Inbox page' },
   { value: 'manager:boards', label: 'Manager · Boards', kind: 'manager', description: 'Used by managers on the Boards page' },
-  { value: 'session', label: 'Session', kind: 'session', description: 'Standalone session jobs outside orchestrators' },
+  { value: 'session', label: 'Session', kind: 'session', description: 'Standalone session jobs outside runs' },
   { value: 'general', label: 'General · Project-wide', kind: 'general', description: 'Available in any stage, manager, or chat' },
 ];
 

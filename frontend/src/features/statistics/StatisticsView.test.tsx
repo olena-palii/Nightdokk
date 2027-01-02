@@ -8,14 +8,7 @@ import { StatisticsView } from './StatisticsView';
 
 function OpenTab({ first }: { first: StatisticsTab }) {
   const [open, setOpen] = useState<{ tab: StatisticsTab; part: ReviewsPart }>({ tab: first, part: 'findings' });
-  return (
-    <StatisticsView
-      tab={open.tab}
-      reviewsPart={open.part}
-      onTabChange={(tab, part = 'findings') => setOpen({ tab, part })}
-      onOpenRun={() => {}}
-    />
-  );
+  return <StatisticsView tab={open.tab} reviewsPart={open.part} onTabChange={(tab, part = 'findings') => setOpen({ tab, part })} />;
 }
 
 function renderStatistics(first: StatisticsTab) {
@@ -47,11 +40,7 @@ describe('StatisticsView', () => {
       'How fast do pull requests get merged?',
     ]);
     openTab('Profiles');
-    expect(blocks()).toEqual([
-      'Which profile is winning the night shift?',
-      'Which agents does the coordinator start?',
-      'Cost of one accepted change, by profile',
-    ]);
+    expect(blocks()).toEqual(['Which profile is winning the night shift?', 'Cost of one accepted change, by profile']);
     openTab('Reviews');
     expect(blocks()).toContain("Which profile's reviews are worth it?");
     openTab('Cost');
@@ -65,7 +54,7 @@ describe('StatisticsView', () => {
 
   it('opens a pair from the Overview on Compare, and keeps it after a visit to another tab', () => {
     renderStatistics('overview');
-    const finding = screen.getByText('Orchestrators are faster and complete more often').closest('li');
+    const finding = screen.getByText('Runs are faster and complete more often').closest('li');
     if (!finding) throw new Error('No finding');
     fireEvent.click(within(finding).getByRole('button', { name: 'Compare' }));
     expect(screen.getByRole('tab', { name: 'Compare', selected: true })).toBeVisible();

@@ -1,4 +1,3 @@
-import { chooseValue } from '@/test/select';
 import { useState } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -56,7 +55,7 @@ describe('AgentsView', () => {
     expect(tabs[tabs.indexOf(stream) + 1]).toHaveAccessibleName(/^Changes/);
   });
 
-  it('keeps a correction separate from a blocking choice and records both in Chat', () => {
+  it('takes what you write to a run that asks as the answer, and records it in Chat', () => {
     render(
       <PrototypeStoreProvider>
         <AgentsViewHarness initialSelectedRunId="run-105" initialDetailTab="chat" />
@@ -70,18 +69,12 @@ describe('AgentsView', () => {
     expect(screen.queryByRole('group', { name: 'Quick options for run-105' })).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: /Chat/ }));
     const conversation = within(screen.getByRole('log', { name: 'Conversation' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Queue a correction' }));
-    fireEvent.change(screen.getByLabelText('Message Coordinator'), {
+    fireEvent.change(screen.getByLabelText('Reply to run-105'), {
       target: { value: 'Keep the CSV headers' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
-    expect(conversation.getByText(/· Queued/)).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: /Keep full 6-decimal/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Reply' }));
-    expect(screen.queryByLabelText('Reply to run-105')).toBeNull();
     expect(conversation.getByText('Keep the CSV headers')).toBeVisible();
-    expect(conversation.queryByText(/· Queued/)).toBeNull();
-    expect(conversation.getByText(/B\) Keep full 6-decimal/)).toBeVisible();
+    expect(screen.queryByLabelText('Reply to run-105')).toBeNull();
   });
 
   it('shows No task in Overview for a run without a linked board task', () => {
@@ -218,7 +211,7 @@ describe('AgentsView', () => {
     );
     const row = (id: RegExp) => within(screen.getByRole('row', { name: id }));
     const goTo = (name: RegExp) =>
-      fireEvent.click(within(screen.getByRole('tablist', { name: 'Agents view sections' })).getByRole('tab', { name }));
+      fireEvent.click(within(screen.getByRole('tablist', { name: 'Runs view sections' })).getByRole('tab', { name }));
 
     const waiting = row(/run-104/);
     expect(waiting.getByRole('img', { name: 'Needs you' })).toBeVisible();
@@ -248,7 +241,9 @@ describe('AgentsView', () => {
       </PrototypeStoreProvider>,
     );
     const merged = within(screen.getByRole('row', { name: /run-112/ }));
-    expect(merged.getByRole('cell', { name: 'Merged' })).toBeVisible();
+    expect(merged.getByRole('cell', { name: 'Approved by you' })).toBeVisible();
+    const byManager = within(screen.getByRole('row', { name: /run-096/ }));
+    expect(byManager.getByRole('cell', { name: 'Approved by Run reliability' })).toBeVisible();
     expect(merged.getByRole('cell', { name: '18:19' })).toBeVisible();
     const cancelled = within(screen.getByRole('row', { name: /run-120/ }));
     expect(cancelled.getByRole('img', { name: 'Cancelled' })).toBeVisible();
@@ -265,7 +260,7 @@ describe('AgentsView', () => {
       </PrototypeStoreProvider>,
     );
 
-    expect(screen.getByRole('heading', { name: 'Agents' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Runs' })).toBeInTheDocument();
     expect(screen.queryByRole('tablist', { name: 'Run detail sections' })).not.toBeInTheDocument();
     const runButton = screen.getByRole('button', {
       name: 'Refactor prototype into feature-flagged modules',
@@ -288,9 +283,6 @@ describe('AgentsView', () => {
     fireEvent.click(within(detailTabs).getByRole('tab', { name: /Stream/ }));
     expect(screen.getByText('02:31:23')).toBeVisible();
     expect(screen.getByText('updated 3 minutes ago')).toBeVisible();
-    chooseValue(screen.getByRole('combobox', { name: 'Log file' }), 'implement');
-    expect(screen.getByText('updated 6 minutes ago')).toBeVisible();
-    expect(screen.queryByText('02:36:12')).not.toBeInTheDocument();
     expect(screen.getByText('Created shared Button, Badge, Tabs, Meter in frontend/src/ui/')).toBeInTheDocument();
 
     fireEvent.click(within(detailTabs).getByRole('tab', { name: /Changes/ }));
@@ -388,6 +380,18 @@ describe('AgentsView', () => {
     const proof = screen.getByRole('region', { name: 'Stage proof' });
     expect(within(proof).getByText('npm run test -- csv-import')).toBeInTheDocument();
     expect(within(proof).getByText('Files larger than 50 MB')).toBeInTheDocument();
+  });
+
+  it('has no Reproduce row where there was nothing to reproduce', () => {
+    render(
+      <PrototypeStoreProvider>
+        <AgentsViewHarness initialSelectedRunId="run-115" initialDetailTab="overview" />
+      </PrototypeStoreProvider>,
+    );
+
+    const proof = screen.getByRole('region', { name: 'Stage proof' });
+    expect(within(proof).getByText('Change')).toBeInTheDocument();
+    expect(within(proof).queryByText('Reproduce')).not.toBeInTheDocument();
   });
 
   it('explains a missing diff after the worktree was removed', () => {
@@ -497,7 +501,7 @@ describe('AgentsView', () => {
     );
 
     expect(screen.getByText('run-111')).toBeVisible();
-    for (const id of ['mgr-inbox', 'session-61', 'term-91c2']) expect(screen.queryByText(id)).not.toBeInTheDocument();
+    for (const id of ['mgr-boards', 'session-61', 'term-91c2']) expect(screen.queryByText(id)).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /Sessions/ })).not.toBeInTheDocument();
   });
 

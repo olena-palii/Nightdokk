@@ -4,10 +4,9 @@ interface ChatDraft {
   draft: string;
   files: File[];
   answer: string;
-  correction: boolean;
 }
 
-const emptyDraft: ChatDraft = { draft: '', files: [], answer: '', correction: false };
+const emptyDraft: ChatDraft = { draft: '', files: [], answer: '' };
 const ChatDraftContext = createContext<{
   drafts: Record<string, ChatDraft>;
   update: (runId: string, patch: Partial<ChatDraft>) => void;

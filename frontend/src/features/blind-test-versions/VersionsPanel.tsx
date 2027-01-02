@@ -5,12 +5,13 @@ import { newId } from '@/domain/newId';
 import { runModelIds, runModels, type ProviderId } from '@/domain/types';
 import type { AgentVariant, BlindVariantConfig } from '@/features/blind-test-data/blindTestTypes';
 import { ProfileSummary } from '@/features/blind-test-profiles/ProfilePicker';
-import type { agents, skills } from '@/features/definition-link/definitions';
+import type { agents, skills } from '@/features/definition-texts/definitions';
 import type { StageModelId } from '@/features/stage-config/stageData';
 import { withModel } from '@/features/stage-config/stepEffort';
 import { StepEditorRow } from '@/features/stage-steps/StageStepList';
 
 import { Button, Select, Popover, type SelectOption, Panel } from '@/ui';
+import { useIsOff } from '@/store/accounts';
 import { useProfilesStore } from '@/store/profiles';
 
 const PROVIDER_OPTIONS: readonly SelectOption<ProviderId>[] = [
@@ -54,6 +55,7 @@ function VariantEditorCard({
   onRemove: () => void;
 }) {
   const provider = runModels[variant.model].provider;
+  const isOff = useIsOff();
   const name = `Version ${String(index + 1)}`;
   return (
     <StepEditorRow
@@ -68,18 +70,17 @@ function VariantEditorCard({
           </Button>
         ) : null
       }
-      mode="version"
       providerField={
         <label className="inline-flex items-center gap-1.5 text-style-caption">
           <span>Provider</span>
           <Select
             aria-label={`${name} provider`}
-            options={PROVIDER_OPTIONS}
+            options={PROVIDER_OPTIONS.map((option) => (isOff(option.value) ? { ...option, tag: 'Off' } : option))}
             value={provider}
             onChange={(next) => {
               const model = runModelIds.find((id) => runModels[id].provider === next);
               if (!model) throw new Error(`No models for ${next}`);
-              onChange(withModel(variant, model));
+              onChange(withModel(variant, model, model));
             }}
           />
         </label>
@@ -95,9 +96,9 @@ export function useVersions() {
 
 type Comparison = ReturnType<typeof useVersions>;
 
-function AddVersion({ comparison }: { comparison: Comparison }) {
+function AddVersion({ comparison, projectId }: { comparison: Comparison; projectId: string }) {
   const { versions, change } = comparison;
-  const { preselected } = useProfilesStore();
+  const profile = useProfilesStore().defaultFor(projectId);
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const add = (kind: BlindVariantConfig['kind']) => {
@@ -106,9 +107,9 @@ function AddVersion({ comparison }: { comparison: Comparison }) {
         ? defaultVariant(versions.length)
         : {
             kind,
-            profile: preselected,
+            profile,
             id: newId(),
-            label: preselected.name,
+            label: profile.name,
           };
     change([...versions, next]);
     setOpen(false);
@@ -138,7 +139,7 @@ function AddVersion({ comparison }: { comparison: Comparison }) {
           Add agent
         </Button>
         <Button size="sm" variant="ghost" className="justify-start!" onClick={() => add('orchestrator')}>
-          Add orchestrator
+          Add run profile
         </Button>
       </Popover>
     </>
@@ -149,18 +150,21 @@ function OrchestratorRow({
   comparison,
   variant,
   index,
+  projectId,
   onRemove,
 }: {
   comparison: Comparison;
   variant: Extract<BlindVariantConfig, { kind: 'orchestrator' }>;
   index: number;
+  projectId: string;
   onRemove: () => void;
 }) {
-  const { choices, offered } = useProfilesStore();
+  const { choices, offeredFor } = useProfilesStore();
+  const offered = offeredFor(projectId);
   const options = offered.includes(variant.profile) ? offered : [...offered, variant.profile];
   const select = (name: string) => {
     const profile = choices.find((item) => item.name === name);
-    if (!profile) throw new Error('Missing orchestrator profile');
+    if (!profile) throw new Error('Missing run profile');
     comparison.change(comparison.versions.map((item) => (item.id === variant.id ? { ...variant, profile } : item)));
   };
   return (
@@ -168,7 +172,7 @@ function OrchestratorRow({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="w-4 shrink-0 tabular-nums text-style-caption text-text-faint">{index + 1}.</span>
-          <span className="text-style-label text-heading">Version {index + 1} · Orchestrator</span>
+          <span className="text-style-label text-heading">Version {index + 1} · Run</span>
         </div>
         <Button size="sm" variant="ghost" aria-label={`Remove version ${String(index + 1)}`} onClick={onRemove}>
           <Trash2 size={14} aria-hidden />
@@ -176,9 +180,9 @@ function OrchestratorRow({
       </div>
       <div className="space-y-2.5 pl-6">
         <label className="flex flex-wrap items-center gap-1.5 text-style-caption">
-          Orchestrator profile
+          Run profile
           <Select
-            aria-label={`Version ${String(index + 1)} orchestrator profile`}
+            aria-label={`Version ${String(index + 1)} run profile`}
             className="w-56 max-w-full"
             value={variant.profile.name}
             options={options.map(({ name }) => ({ value: name, label: name }))}
@@ -191,7 +195,7 @@ function OrchestratorRow({
   );
 }
 
-export function VersionsPanel({ comparison }: { comparison: Comparison }) {
+export function VersionsPanel({ comparison, projectId }: { comparison: Comparison; projectId: string }) {
   const { versions, change } = comparison;
   return (
     <div className="space-y-3 border-t border-divider pt-4">
@@ -199,7 +203,7 @@ export function VersionsPanel({ comparison }: { comparison: Comparison }) {
         <h2 className="text-style-heading">
           Versions to compare ({versions.length}/{PRESETS.length})
         </h2>
-        <AddVersion comparison={comparison} />
+        <AddVersion comparison={comparison} projectId={projectId} />
       </div>
       <ol className="space-y-2">
         {versions.map((variant, index) => {
@@ -214,7 +218,14 @@ export function VersionsPanel({ comparison }: { comparison: Comparison }) {
               onRemove={remove}
             />
           ) : (
-            <OrchestratorRow key={variant.id} comparison={comparison} variant={variant} index={index} onRemove={remove} />
+            <OrchestratorRow
+              key={variant.id}
+              comparison={comparison}
+              variant={variant}
+              index={index}
+              projectId={projectId}
+              onRemove={remove}
+            />
           );
         })}
       </ol>

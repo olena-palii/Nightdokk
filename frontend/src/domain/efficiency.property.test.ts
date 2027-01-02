@@ -15,7 +15,7 @@ const status: fc.Arbitrary<Run['status']> = fc.oneof(
 const loop = fc.record(
   {
     from: stage,
-    to: fc.constant('implement' as const),
+    to: fc.constant('work' as const),
     reason: fc.constantFrom('lint: unused import', 'tests: total is wrong', 'Please rename the field'),
     atMin: fc.nat(500),
     byOwner: fc.constant(true as const),

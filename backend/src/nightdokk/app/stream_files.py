@@ -6,13 +6,15 @@ import sys
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from uuid import UUID, uuid4
+from uuid import UUID
 
+from nightdokk.core.connection import ConnectionLostEvent
 from nightdokk.core.models import Artifact, Session
 from nightdokk.core.ports import (
     ArtifactRepositoryPort,
     ClockPort,
     CompletedEvent,
+    ConversationLostEvent,
     ErrorEvent,
     EventRepositoryPort,
     ProviderEvent,
@@ -22,6 +24,11 @@ from nightdokk.core.ports import (
     StopEvent,
     WaitingInputEvent,
     WarningEvent,
+)
+from nightdokk.core.session_files import (
+    SavedAttachment,
+    SessionFilesPort,
+    check_attachment_name,
 )
 
 OUTPUT_FULL = "Session output limit exceeded"
@@ -182,20 +189,6 @@ def new_warnings(
     return fresh if len(fresh) <= room else [*fresh[:room], _TRUNCATED_SHAPE]
 
 
-def check_upload_name(name: str) -> None:
-    if Path(name).name != name or name in {"", ".", ".."}:
-        raise ValueError("Upload name must be a filename")
-
-
-def write_upload(directory: Path, name: str, content: bytes) -> tuple[UUID, str]:
-    check_upload_name(name)
-    artifact_id = uuid4()
-    relative = f"{artifact_id}-{name}"
-    with open(directory / relative, "xb", opener=open_without_symlinks) as output:
-        output.write(content)
-    return artifact_id, relative
-
-
 @dataclass(frozen=True)
 class ReplyFile:
     name: str
@@ -206,37 +199,36 @@ class ReplyFile:
 @dataclass(frozen=True)
 class UploadStore:
     artifacts: ArtifactRepositoryPort
+    files: SessionFilesPort
     clock: ClockPort
 
-    def store(self, directory: Path, session_id: UUID, upload: ReplyFile) -> str:
-        artifact_id, relative = write_upload(directory, upload.name, upload.content)
+    def store(self, session_id: UUID, upload: ReplyFile) -> SavedAttachment:
+        saved = self.files.save_attachment(session_id, upload.name, upload.content)
         self.artifacts.add_artifact(
             Artifact(
-                id=artifact_id,
+                id=saved.id,
                 session_id=session_id,
                 direction="user_input",
-                relative_path=relative,
+                relative_path=saved.relative_path,
                 mime_type=upload.mime_type,
                 size_bytes=len(upload.content),
                 created_at=self.clock.now(),
             )
         )
-        return f"/artifacts/{relative}"
+        return saved
 
-    def store_all(
-        self, directory: Path, session_id: UUID, uploads: tuple[ReplyFile, ...]
-    ) -> list[str]:
+    def store_all(self, session_id: UUID, uploads: tuple[ReplyFile, ...]) -> list[str]:
         for upload in uploads:
-            check_upload_name(upload.name)
-        stored: list[str] = []
+            check_attachment_name(upload.name)
+        stored: list[SavedAttachment] = []
         try:
             for upload in uploads:
-                stored.append(self.store(directory, session_id, upload))
+                stored.append(self.store(session_id, upload))
         except BaseException:
-            for path in stored:
-                (directory / path.removeprefix("/artifacts/")).unlink(missing_ok=True)
+            for saved in stored:
+                self.files.remove_attachment(session_id, saved.relative_path)
             raise
-        return stored
+        return [saved.agent_path for saved in stored]
 
 
 @dataclass(frozen=True)
@@ -253,6 +245,8 @@ _ENDING = (
     RetryEvent,
     StopEvent,
     CompletedEvent,
+    ConnectionLostEvent,
+    ConversationLostEvent,
     ErrorEvent,
 )
 

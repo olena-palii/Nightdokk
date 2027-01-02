@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from 'react';
-import { api, ApiError } from '@/api/client';
+import { api, ApiError, NoAnswerError } from '@/api/client';
 import type { RemoteAccessStore } from '@/store/remoteAccess';
 import { useLiveData } from './useLiveData';
 
@@ -27,6 +27,7 @@ const stateOf = (saved: Saved): Omit<State, 'status'> => ({
 const lostAccess = (error: unknown) => error instanceof ApiError && error.status === 403;
 
 function statusOf(saved: Saved | null, problem: unknown): State['status'] {
+  if (saved === null && problem instanceof NoAnswerError) return 'loading';
   if (problem !== null && !lostAccess(problem)) return 'unavailable';
   return saved === null ? 'loading' : 'ready';
 }

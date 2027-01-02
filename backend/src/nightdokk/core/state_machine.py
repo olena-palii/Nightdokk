@@ -22,6 +22,14 @@ TERMINAL_STATES: frozenset[SessionState] = frozenset(
     }
 )
 
+WORKING_STATES: frozenset[SessionState] = frozenset(
+    {
+        SessionState.QUEUED,
+        SessionState.PROVISIONING,
+        SessionState.RUNNING,
+    }
+)
+
 ALLOWED_TRANSITIONS: dict[SessionState, frozenset[SessionState]] = {
     SessionState.QUEUED: frozenset(
         {
@@ -68,7 +76,7 @@ ALLOWED_TRANSITIONS: dict[SessionState, frozenset[SessionState]] = {
             SessionState.CANCELLED,
         }
     ),
-    SessionState.COMPLETED: frozenset(),
+    SessionState.COMPLETED: frozenset({SessionState.RUNNING}),
     SessionState.FAILED: frozenset(),
     SessionState.CANCELLED: frozenset(),
 }
@@ -87,5 +95,7 @@ def checked_transition[S: StrEnum](table: Mapping[S, frozenset[S]], current: S, 
     return target
 
 
-def transition(current: SessionState, target: SessionState) -> SessionState:
+def transition(current: SessionState, target: SessionState, *, of_run: bool = True) -> SessionState:
+    if current == SessionState.COMPLETED and not of_run:
+        raise InvalidTransitionError(current, target)
     return checked_transition(ALLOWED_TRANSITIONS, current, target)

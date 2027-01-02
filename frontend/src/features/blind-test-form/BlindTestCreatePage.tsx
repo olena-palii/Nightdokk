@@ -3,6 +3,7 @@ import type { BlindVariantConfig, CreateBlindTestInput } from '@/features/blind-
 import { VersionsPanel, useVersions } from '@/features/blind-test-versions/VersionsPanel';
 
 import { BackRow, Button, Chip, Input, NumberField, Panel, Select, TextArea, type SelectOption } from '@/ui';
+import { useProfilesStore } from '@/store/profiles';
 import { useProjectsStore } from '@/store/projects';
 import { TestOutlook } from '@/features/blind-test-plan/TestOutlook';
 
@@ -142,6 +143,20 @@ export function BlindTestCreatePage({
   const [roundPrompts, setRoundPrompts] = useState<string[]>(['', '', '']);
   const comparison = useVersions();
   const { versions } = comparison;
+  const profiles = useProfilesStore();
+
+  const pickProject = (next: string) => {
+    setProjectId(next);
+    const offered = profiles.offeredFor(next);
+    const replacement = profiles.defaultFor(next);
+    comparison.change(
+      versions.map((item) =>
+        item.kind === 'orchestrator' && !offered.some(({ name }) => name === item.profile.name)
+          ? { ...item, profile: replacement, label: replacement.name }
+          : item,
+      ),
+    );
+  };
 
   const projectOptions: SelectOption<string>[] = projects.map((p) => ({ value: p.id, label: p.name }));
   const promptsValid =
@@ -179,8 +194,8 @@ export function BlindTestCreatePage({
           <div className="space-y-1">
             <h1 className="text-style-title">New blind test</h1>
             <p className="text-style-caption">
-              Give the same task to 2 to 4 versions: agents, orchestrators, or a mix of both. In each round every version does the task
-              once, and you pick the best result without seeing which version made it.
+              Give the same task to 2 to 4 versions: agents, run profiles, or a mix of both. In each round every version does the task once,
+              and you pick the best result without seeing which version made it.
             </p>
           </div>
           <BasicsRow
@@ -189,7 +204,7 @@ export function BlindTestCreatePage({
             totalRounds={totalRounds}
             projectOptions={projectOptions}
             onTitle={setTitle}
-            onProjectId={setProjectId}
+            onProjectId={pickProject}
             onRounds={updateRounds}
           />
           <RoundPromptsSection
@@ -201,8 +216,8 @@ export function BlindTestCreatePage({
             onTaskPrompt={setTaskPrompt}
             onRoundPrompt={(idx, value) => setRoundPrompts((prev) => prev.map((item, i) => (i === idx ? value : item)))}
           />
-          <VersionsPanel comparison={comparison} />
-          <LaunchActions versions={versions} totalRounds={totalRounds} canSubmit={canSubmit} onCancel={onCancel} />
+          <VersionsPanel comparison={comparison} projectId={projectId} />
+          <LaunchActions projectId={projectId} versions={versions} totalRounds={totalRounds} canSubmit={canSubmit} onCancel={onCancel} />
         </Panel>
       </form>
     </section>
@@ -213,8 +228,10 @@ function LaunchActions({
   versions,
   totalRounds,
   canSubmit,
+  projectId,
   onCancel,
 }: {
+  projectId: string;
   versions: readonly BlindVariantConfig[];
   totalRounds: number;
   canSubmit: boolean;
@@ -225,7 +242,7 @@ function LaunchActions({
       {versions.length < 2 ? (
         <p className="text-style-caption text-text-muted">Select at least two versions to start.</p>
       ) : (
-        <TestOutlook versions={versions} rounds={totalRounds} />
+        <TestOutlook versions={versions} rounds={totalRounds} projectId={projectId} />
       )}
       <div className="flex items-center justify-end gap-2">
         <Button variant="ghost" onClick={onCancel}>

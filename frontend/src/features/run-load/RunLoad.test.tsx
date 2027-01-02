@@ -24,7 +24,7 @@ describe('container load block', () => {
     const block = within(screen.getByRole('region', { name: 'Container load' }));
     expect(block.getByText('1.2 of 2 CPU')).toBeTruthy();
     expect(block.getByText('3.7 of 4 GB')).toBeTruthy();
-    expect(block.getAllByText('Reproduce · tester')).toHaveLength(2);
+    expect(block.getAllByText('Work · coder')).toHaveLength(2);
     expect(block.getAllByText('Near the ceiling')).toHaveLength(1);
     expect(block.queryByRole('meter')).toBeNull();
   });

@@ -1,13 +1,15 @@
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from nightdokk.core.models import LimitWindow, NetworkBlockedPayload, StopKind
+from nightdokk.core.connection import ConnectionLostEvent, ReconnectingEvent, StartRefusedError
+from nightdokk.core.models import DiskFullError, NetworkBlockedPayload, StopKind
 from nightdokk.core.ports import (
     CompletedEvent,
     ContainerInfo,
     ContainerSpec,
-    LockedPath,
+    ConversationLostEvent,
+    ErrorEvent,
     ProviderEvent,
     RateLimitEvent,
     RetryEvent,
@@ -20,6 +22,7 @@ from nightdokk.core.ports import (
     WaitingInputEvent,
     WarningEvent,
 )
+from nightdokk.core.provider_limits import LimitQuestion, LimitReading, LimitRequest
 
 NOW = datetime(2026, 12, 11, tzinfo=UTC)
 
@@ -32,14 +35,66 @@ _SIGNALS: dict[str, ProviderEvent] = {
     "flaky": RetryEvent("transient", "Overloaded"),
     "turns": RetryEvent("turn_limit", "Too many turns"),
     "unknown reset": RateLimitEvent(None),
+    "overloaded": RateLimitEvent(None, overloaded=True),
+    "week used up": RateLimitEvent(NOW + timedelta(days=2), "7d"),
+    "model used up": RateLimitEvent(NOW + timedelta(days=2)),
+    "lost": ConnectionLostEvent("Could not connect"),
+    "reconnecting": ReconnectingEvent("Reconnecting"),
+    "forgotten": ConversationLostEvent("No such conversation"),
+    "broken": ErrorEvent("Something went wrong"),
 }
 
 
 class FakeClock:
     offset = timedelta()
+    asleep = timedelta()
 
     def now(self) -> datetime:
         return NOW + self.offset
+
+    def sleep(self, duration: timedelta) -> None:
+        self.offset += duration
+        self.asleep += duration
+
+    def awake_seconds(self) -> float:
+        return (self.offset - self.asleep).total_seconds()
+
+
+class FakeConnection:
+    def __init__(self) -> None:
+        self.up = True
+        self.asked: list[str] = []
+
+    def reaches(self, host: str) -> bool:
+        self.asked.append(host)
+        return self.up
+
+
+class FakeConnections:
+    def __init__(self) -> None:
+        self.steady, self.down = True, False
+        self.broke_at: datetime | None = None
+        self.checked: set[str] = set()
+        self.looked: list[str] = []
+        self.started: list[str] = []
+        self.checking = False
+
+    def check(self, names: Collection[str]) -> None:
+        self.checked.update(names)
+
+    def holds(self, name: str) -> bool:
+        return self.steady and not self.down
+
+    def note_start(self, name: str) -> None:
+        self.started.append(name)
+
+    def check_now(self, name: str) -> bool:
+        if not self.checking:
+            self.looked.append(name)
+        return not self.checking
+
+    def broke_since(self, name: str, moment: datetime) -> bool:
+        return self.broke_at is not None and self.broke_at >= moment
 
 
 _CHECK = "check-"
@@ -62,6 +117,7 @@ class FakeExecutionNode:
         self.blocked: NetworkBlockedPayload | None = None
         self.disk_full = False
         self.available = True
+        self.image_missing = False
         self.running: bool | None = None
         self.exited: set[str] = set()
         self.interrupt = False
@@ -69,15 +125,23 @@ class FakeExecutionNode:
     def is_available(self) -> bool:
         return self.available
 
+    def has_image(self, image: str) -> bool:
+        return not self.image_missing
+
     def _require_podman(self) -> None:
         if not self.available:
             raise RuntimeError("Cannot connect to Podman")
+
+    def workspace_problem(self, provider: str, workspace: Path) -> str | None:
+        return None
 
     def start_container(self, spec: ContainerSpec) -> str:
         self._require_podman()
         if spec.provider is None:
             self.checks.append(spec)
             return f"{_CHECK}{len(self.checks)}"
+        if not spec.may_start():
+            raise StartRefusedError
         self.launched.append(spec)
         return str(len(self.launched))
 
@@ -156,12 +220,26 @@ class FakeExecutionNode:
 
     def check_disk_space_bytes(self, path: Path) -> int:
         if self.disk_full:
-            raise OSError("disk full")
+            raise DiskFullError("disk full")
         return 10**10
+
+
+LIMIT_QUESTION = LimitQuestion(("limits",), ("?",), lambda _: None)
+
+
+class FakeLimitAsker:
+    def __init__(self, *readings: LimitReading) -> None:
+        self.readings = readings
+        self.asked: list[LimitRequest] = []
+
+    def ask_limits(self, request: LimitRequest) -> tuple[LimitReading, ...]:
+        self.asked.append(request)
+        return self.readings
 
 
 class FakeProvider:
     api_hosts = frozenset({"api.provider.test"})
+    ai_host = "api.provider.test"
 
     def build_command(
         self, prompt: str, resume_session_id: str | None, mode: str
@@ -179,21 +257,15 @@ class FakeProvider:
             case "wait":
                 return (WaitingInputEvent("Which file?"),)
             case "quota":
-                return (RateLimitEvent(NOW + timedelta(minutes=5)),)
+                return (RateLimitEvent(NOW + timedelta(minutes=5), "5h"),)
             case "progress":
-                return (ToolCallEvent("read"), TokenUsageEvent(None, TokenCounts(5, 3)))
+                return (ToolCallEvent("read"), TokenUsageEvent(None, TokenCounts(5, 3), "progress"))
             case "done":
-                return (TokenUsageEvent(None, TokenCounts(2, 1)), CompletedEvent())
+                return (TokenUsageEvent(None, TokenCounts(2, 1), "done"), CompletedEvent())
             case text if text.startswith("new "):
                 return (WarningEvent(text.split()[1]),)
             case _:
                 return ()
 
-    def fetch_quota(self) -> list[LimitWindow]:
-        return []
-
-    def locked_paths(self) -> tuple[LockedPath, ...]:
-        return ()
-
-    def workspace_problem(self, workspace: Path) -> str | None:
+    def limit_question(self) -> LimitQuestion | None:
         return None

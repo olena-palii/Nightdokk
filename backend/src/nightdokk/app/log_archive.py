@@ -17,21 +17,21 @@ class LogArchive:
     def pending_path(self, session_id: UUID) -> Path:
         return self._storage.workspaces / str(session_id) / "stream.pending"
 
-    def archive(self, session_id: UUID, *, keep_existing: bool = False) -> None:
+    def compress(self, session_id: UUID) -> None:
         stream = self._storage.artifacts / str(session_id) / "stream.jsonl"
         limit = self._storage.max_stream_bytes
         try:
             self.pending_path(session_id).unlink(missing_ok=True)
-            archive_stream(stream, limit, keep_existing=keep_existing)
+            archive_stream(stream, limit, keep_existing=True)
         except Exception:
             _logger.exception("The log of session %s stays uncompressed", session_id)
 
-    def archive_left_over(self, session_ids: Iterable[UUID]) -> None:
-        def archive_each() -> None:
+    def compress_left_over(self, session_ids: Iterable[UUID]) -> None:
+        def compress_each() -> None:
             for session_id in session_ids:
-                self.archive(session_id, keep_existing=True)
+                self.compress(session_id)
 
-        self._spawn(archive_each)
+        self._spawn(compress_each)
 
     def folders_with_log(self) -> list[str]:
         return [log.parent.name for log in self._storage.artifacts.glob("*/stream.jsonl")]

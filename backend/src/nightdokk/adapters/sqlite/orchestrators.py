@@ -8,10 +8,11 @@ from nightdokk.core.models import (
     OrchestratorRun,
     Session,
 )
+from nightdokk.core.run_returns import RunReturn
 from nightdokk.core.run_stages import RunFacts
 
 FACTS = """
-    SELECT h.run_id, h.commit_sha, c.handed_over, c.checks_passed, c.reviewed
+    SELECT h.run_id, h.commit_sha, c.handed_over, c.checks_passed, c.unchecked, c.reviewed
     FROM run_heads AS h
     JOIN run_commits AS c ON c.run_id = h.run_id AND c.commit_sha = h.commit_sha
     WHERE h.run_id IN (SELECT value FROM json_each(:ids))
@@ -25,6 +26,7 @@ def head_facts(row: sqlite3.Row) -> RunFacts:
         head=head,
         handed_over=frozenset({head}) if row["handed_over"] else frozenset(),
         checks_passed={} if verdict is None else {head: bool(verdict)},
+        unchecked=frozenset({head}) if row["unchecked"] else frozenset(),
         reviewed=frozenset({head}) if row["reviewed"] else frozenset(),
     )
 
@@ -46,6 +48,11 @@ def row_to_run(row: sqlite3.Row) -> OrchestratorRun:
 _STEP_SESSIONS = f"""
     SELECT {SESSION_COLUMNS} FROM sessions WHERE orchestrator_run_id = ? ORDER BY rowid
 """  # noqa: S608
+
+
+def _row_to_return(row: sqlite3.Row) -> RunReturn:
+    values = {**dict(row), "new_agent": row["new_agent"] == 1}
+    return RunReturn.model_validate_json(json.dumps(values))
 
 
 class SqliteOrchestratorRepository:
@@ -91,6 +98,13 @@ class SqliteOrchestratorRepository:
             ).fetchall()
         return [row_to_run(row) for row in rows]
 
+    def list_waiting_runs(self) -> list[OrchestratorRun]:
+        with self._database.connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM orchestrator_runs WHERE state = 'waiting_input' ORDER BY rowid"
+            ).fetchall()
+        return [row_to_run(row) for row in rows]
+
     def list_queued_runs(self) -> list[OrchestratorRun]:
         with self._database.connect() as conn:
             rows = conn.execute(
@@ -110,6 +124,35 @@ class SqliteOrchestratorRepository:
         with self._database.connect() as conn:
             row = conn.execute(FACTS, {"ids": json.dumps([str(run_id)])}).fetchone()
         return RunFacts(head=None) if row is None else head_facts(row)
+
+    def checks_passed(self, run_id: UUID) -> dict[str, bool]:
+        with self._database.connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT commit_sha, COALESCE(checks_passed, unchecked) AS passed FROM run_commits
+                WHERE run_id = ? AND (checks_passed IS NOT NULL OR unchecked = 1)
+                """,
+                (str(run_id),),
+            ).fetchall()
+        return {row["commit_sha"]: bool(row["passed"]) for row in rows}
+
+    def list_returns(self, run_id: UUID) -> list[RunReturn]:
+        with self._database.connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM run_returns WHERE run_id = ? ORDER BY number", (str(run_id),)
+            ).fetchall()
+        return [_row_to_return(row) for row in rows]
+
+    def add_return(self, returned: RunReturn) -> None:
+        with self._database.write() as conn:
+            conn.execute(
+                """INSERT INTO run_returns
+                   (run_id, number, source, commit_sha, report, session_id, new_agent,
+                    created_at)
+                   VALUES (:run_id, :number, :source, :commit_sha, :report, :session_id,
+                           :new_agent, :created_at)""",
+                returned.model_dump(mode="json"),
+            )
 
     def record_head(self, run_id: UUID, commit: str, *, handed_over: bool) -> None:
         values = {"run_id": str(run_id), "commit": commit, "handed_over": int(handed_over)}

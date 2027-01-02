@@ -22,7 +22,7 @@ async function drag(page: Page, handle: ReturnType<typeof details>, distance: nu
 }
 
 for (const { width, height } of [monitor, laptop, tabletLandscape, tabletPortrait]) {
-  for (const route of ['agents/orchestrators/run-104/overview', 'sessions/active/desk-7f3a/overview']) {
+  for (const route of ['runs/orchestrators/run-104/overview', 'sessions/active/desk-7f3a/overview']) {
     test(`dragged details of ${route} cover the list without moving it at ${String(width)}x${String(height)}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await page.goto(`/prototype.html#/${route}`);
@@ -69,9 +69,9 @@ for (const { width, height } of [monitor, laptop, tabletLandscape, tabletPortrai
   }
 }
 
-test('the Knowledge contents and the note share the width between two limits', async ({ page }) => {
+test('the Notes contents and the note share the width between two limits', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/knowledge');
+  await page.goto('/prototype.html#/notes');
   await expect(contents(page)).toBeVisible();
   const book = await box(page, '.book');
   const before = await box(page, '.book-contents');
@@ -97,12 +97,12 @@ test('the Knowledge contents and the note share the width between two limits', a
 test('a kept width changes nothing where only one side is shown', async ({ page }) => {
   await page.addInitScript(() => {
     window.localStorage.setItem('nightdokk:details-width', '0');
-    window.localStorage.setItem('nightdokk:knowledge-contents', '0.5');
+    window.localStorage.setItem('nightdokk:notes-contents', '0.5');
   });
   for (const { screen, route, card, handle } of [
-    { screen: { width: 699, height: 800 }, route: 'agents/orchestrators/run-104/overview', card: '.run-panel', handle: details },
-    { screen: { width: 800, height: 530 }, route: 'agents/orchestrators/run-104/overview', card: '.run-panel', handle: details },
-    { screen: phone, route: 'knowledge/note-3', card: '.book-page', handle: contents },
+    { screen: { width: 699, height: 800 }, route: 'runs/orchestrators/run-104/overview', card: '.run-panel', handle: details },
+    { screen: { width: 800, height: 530 }, route: 'runs/orchestrators/run-104/overview', card: '.run-panel', handle: details },
+    { screen: phone, route: 'notes/note-3', card: '.book-page', handle: contents },
   ]) {
     await page.setViewportSize(screen);
     await page.goto(`/prototype.html#/${route}`);
@@ -116,7 +116,7 @@ test('a kept width changes nothing where only one side is shown', async ({ page 
 
 test('an upright tablet switches between runs while the details stay open', async ({ page }) => {
   await page.setViewportSize(tabletPortrait);
-  await page.goto('/prototype.html#/agents/requests');
+  await page.goto('/prototype.html#/runs/requests');
   const rows = page.getByRole('tabpanel', { name: 'Run list' }).locator('tr[aria-selected]');
   for (const index of [0, 1, 2]) {
     await rows.nth(index).click({ position: { x: 24, y: 15 } });
@@ -126,7 +126,7 @@ test('an upright tablet switches between runs while the details stay open', asyn
 });
 
 for (const [list, back] of [
-  ['agents/done', 'Back to Agents'],
+  ['runs/done', 'Back to Runs'],
   ['sessions/active', 'Back to Sessions'],
 ] as const) {
   test(`a phone opens a run of ${list} in Full view and goes back to the same place in the list`, async ({ page }) => {
@@ -148,7 +148,7 @@ for (const [list, back] of [
 
 test('a window that a keyboard makes too small for both keeps the field in use', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 900 });
-  await page.goto('/prototype.html#/agents/requests/run-110/chat');
+  await page.goto('/prototype.html#/runs/requests/run-110/chat');
   const reason = page.getByLabel('Reason for denying');
   await reason.fill('Too risky');
   await page.setViewportSize({ width: 800, height: 530 });
@@ -162,7 +162,7 @@ test('a window that a keyboard makes too small for both keeps the field in use',
 
 for (const [list, run] of [
   ['sessions/active', 'desk-7f3a/overview'],
-  ['agents/done', 'run-111/report'],
+  ['runs/done', 'run-111/report'],
 ] as const) {
   test(`a run of ${list} opened by a link on a phone closes to its own list`, async ({ page }) => {
     await page.setViewportSize(phone);
@@ -176,11 +176,11 @@ for (const [list, run] of [
 
 test('Full view in a window made narrow goes back to the list, not to the details', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/agents/requests/run-110/chat');
+  await page.goto('/prototype.html#/runs/requests/run-110/chat');
   await page.getByRole('button', { name: 'Full view' }).click();
   await page.setViewportSize(phone);
-  await page.getByRole('button', { name: 'Back to Agents' }).click();
-  await expect(page).toHaveURL('/prototype.html#/agents/requests');
+  await page.getByRole('button', { name: 'Back to Runs' }).click();
+  await expect(page).toHaveURL('/prototype.html#/runs/requests');
 });
 
 test('Full view of a manager in a window made narrow goes back to the list, not to the details', async ({ page }) => {
@@ -201,7 +201,7 @@ test('Full view of a manager opened by a link on a phone goes back to the list',
 
 test('every tab of the narrowest details fits its width on a monitor', async ({ page }) => {
   await page.setViewportSize(monitor);
-  await page.goto('/prototype.html#/agents/orchestrators/run-104/overview');
+  await page.goto('/prototype.html#/runs/orchestrators/run-104/overview');
   await details(page).press('Home');
   const panel = page.locator('.run-panel:visible');
   const tabs = panel.getByRole('tab');

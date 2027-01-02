@@ -22,7 +22,9 @@ IPAD = "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Safar
 
 
 class Computer:
-    def __init__(self, clients: AsyncExitStack, database: Path) -> None:
+    def __init__(
+        self, clients: AsyncExitStack, database: Path, built_site: Path | None = None
+    ) -> None:
         self.clients = clients
         self.database = Database(database)
         self.database.migrate()
@@ -52,6 +54,7 @@ class Computer:
             0,
             self._pause,
             lambda: self.newer_pages,
+            built_site,
         )
         remote_access.install(self.app, self.database, wiring)
 
@@ -179,6 +182,26 @@ async def test_a_connected_device_gets_a_newer_page_without_a_restart(
     assert (await device.get("/other.js")).status_code == 404
     device.cookies.clear()
     assert (await device.get("/")).status_code == 403
+
+
+async def test_a_site_that_is_already_built_is_served_from_its_own_folder_and_stays_there(
+    tmp_path: Path,
+) -> None:
+    site = tmp_path / "site"
+    site.mkdir()
+    (site / "index.html").write_text("installed", encoding="utf-8")
+    (tmp_path / "private.txt").write_text("private", encoding="utf-8")
+    async with AsyncExitStack() as clients:
+        computer = Computer(clients, tmp_path / "dock.db", site)
+        async with computer.app.router.lifespan_context(computer.app):
+            device = await computer.device(await computer.turn_on())
+            assert (await device.get("/")).text == "installed"
+            for path in ("/../private.txt", "/%2e%2e/private.txt"):
+                assert (await device.get(path)).status_code == 404
+            device.cookies.clear()
+            assert (await device.get("/")).status_code == 403
+    assert computer.builds == []
+    assert (site / "index.html").is_file()
 
 
 async def test_an_unused_link_expires_after_ten_minutes(computer: Computer) -> None:

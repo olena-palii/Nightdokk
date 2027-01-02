@@ -1,9 +1,18 @@
+import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 from uuid import UUID, uuid4
 
 from nightdokk.core.models import Project, ProjectTheme, WorktreeStatus
-from nightdokk.core.ports import ClockPort, ProjectRepositoryPort, VcsError, VcsPort
+from nightdokk.core.ports import (
+    ClockPort,
+    DuplicateProjectNameError,
+    ProjectRepositoryPort,
+    VcsError,
+    VcsPort,
+)
+
+_logger = logging.getLogger(__name__)
 
 
 class InvalidProjectPathError(ValueError):
@@ -32,12 +41,12 @@ class ProjectService:
         self._clock = clock
 
     def create_project(self, cmd: CreateProjectCommand) -> Project:
-        if not cmd.repo_path.is_absolute() or not cmd.repo_path.is_dir():
+        if not cmd.repo_path.is_absolute() or not self._vcs.is_folder(cmd.repo_path):
             raise InvalidProjectPathError(
                 f"repo_path must be an existing absolute directory: {cmd.repo_path}"
             )
         if cmd.worktrees_root is not None and (
-            not cmd.worktrees_root.is_absolute() or not cmd.worktrees_root.is_dir()
+            not cmd.worktrees_root.is_absolute() or not self._vcs.is_folder(cmd.worktrees_root)
         ):
             raise InvalidProjectPathError(
                 f"worktrees_root must be an existing absolute directory: {cmd.worktrees_root}"
@@ -79,3 +88,9 @@ class ProjectService:
     def worktree_statuses(self, project_id: UUID) -> list[WorktreeStatus]:
         project = self._projects.get_project(project_id)
         return self._vcs.worktree_statuses(project.repo_path, project.worktrees_root)
+
+    def register_home(self, home: Path) -> None:
+        try:
+            self.ensure_project("Nightdokk", home)
+        except (InvalidProjectPathError, DuplicateProjectNameError, OSError):
+            _logger.exception("Nightdokk could not register its own repository as a project")

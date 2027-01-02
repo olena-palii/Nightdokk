@@ -20,7 +20,7 @@ function ask(text: string) {
 describe('AgentsManagerBot', () => {
   it('answers about all agents and replies to a named run', () => {
     renderBot(null);
-    expect(screen.getByText('15 need you')).toBeInTheDocument();
+    expect(screen.getByText('16 need you')).toBeInTheDocument();
 
     askSuggested('Costs');
     expect(screen.getByText(/Close to its limit: session-57/)).toBeInTheDocument();
@@ -30,7 +30,7 @@ describe('AgentsManagerBot', () => {
 
     ask('reply run-105: B, the same as run-104');
     expect(screen.getByText('Sent your reply to run-105. It is working again.')).toBeInTheDocument();
-    expect(screen.getByText('14 need you')).toBeInTheDocument();
+    expect(screen.getByText('15 need you')).toBeInTheDocument();
   });
 
   it('leaves a plan to approve in the chat of its run', () => {
@@ -39,7 +39,7 @@ describe('AgentsManagerBot', () => {
     expect(screen.getByText(/is in Planning:/)).toBeInTheDocument();
     ask('reply run-123: skip dark mode');
     expect(screen.getByText(/run-123 has a plan to approve/)).toBeInTheDocument();
-    expect(screen.getByText('15 need you')).toBeInTheDocument();
+    expect(screen.getByText('16 need you')).toBeInTheDocument();
     ask('summarize run-122');
     expect(screen.getByText(/Asked you 1 time/)).toBeInTheDocument();
     ask('reply run-122: B');
@@ -52,10 +52,10 @@ describe('AgentsManagerBot', () => {
     expect(screen.getByText(/Two parser tests failed on empty rows/)).toBeInTheDocument();
 
     askSuggested('Ready to merge?');
-    expect(screen.getByText(/Nothing blocks PR #218.*Merging is your decision/)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing blocks PR #218.*To merge it yourself/)).toBeInTheDocument();
 
     ask('request changes: Name the column in the error');
-    expect(screen.getByText(/Sent run-103 back to Implement/)).toBeInTheDocument();
+    expect(screen.getByText(/Sent run-103 back to Work/)).toBeInTheDocument();
     ask('Is it ready to merge?');
     expect(screen.getByText(/PR #218 is not ready to merge/)).toBeInTheDocument();
   });

@@ -21,9 +21,9 @@ async function topAt(page: Page, selector: string) {
 
 test('only P0 and P1 tasks show their priority in the danger colour on a board', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/boards');
+  await page.goto('/prototype.html#/boards/brd-1');
   const pickers = page.getByRole('combobox', { name: /^Priority of/ });
-  await expect(pickers).toHaveCount(25);
+  await expect(pickers).toHaveCount(28);
   const marked = await pickers.evaluateAll((items) =>
     items
       .filter((item) => {
@@ -43,7 +43,7 @@ test('only P0 and P1 tasks show their priority in the danger colour on a board',
 
 test('closing a dropdown by clicking the dialog backdrop keeps the dialog and what was typed', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/agents/orchestrators');
+  await page.goto('/prototype.html#/runs/orchestrators');
   await page.getByRole('button', { name: 'Create new' }).click();
   const dialog = page.getByRole('dialog', { name: 'Create new' });
   await dialog.getByRole('textbox', { name: 'Task' }).fill('Keep me');
@@ -69,22 +69,20 @@ test('a long dropdown reopens with the chosen option in view', async ({ page }) 
 
 test('the Workspace map is drawn above the open manager window', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/knowledge');
-  await page.getByRole('button', { name: 'Open Statement import · Manager' }).click();
+  await page.goto('/prototype.html#/notes');
+  await page.getByRole('button', { name: 'Open Documentation · Manager' }).click();
   await page.getByRole('button', { name: 'Workspace map' }).click();
   expect(await topAt(page, '.port-map')).toEqual([]);
 });
 
 test('a widened manager window keeps its resize handle on screen, also after the viewport shrinks', async ({ page }) => {
   await page.setViewportSize(laptop);
-  await page.goto('/prototype.html#/knowledge');
-  await page.getByRole('button', { name: 'Open Statement import · Manager' }).click();
-  const handle = page.getByRole('button', { name: 'Resize Statement import · Manager' });
+  await page.goto('/prototype.html#/notes');
+  await page.getByRole('button', { name: 'Open Documentation · Manager' }).click();
+  const handle = page.getByRole('button', { name: 'Resize Documentation · Manager' });
   await handle.focus();
   for (let step = 0; step < 40; step += 1) await page.keyboard.press('ArrowLeft');
-  expect((await page.getByRole('dialog', { name: 'Statement import · Manager' }).boundingBox())?.width).toBeGreaterThan(
-    tabletLandscape.width,
-  );
+  expect((await page.getByRole('dialog', { name: 'Documentation · Manager' }).boundingBox())?.width).toBeGreaterThan(tabletLandscape.width);
   expect((await handle.boundingBox())?.x ?? -1).toBeGreaterThanOrEqual(0);
   await page.setViewportSize(tabletLandscape);
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));

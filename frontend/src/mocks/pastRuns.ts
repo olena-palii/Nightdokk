@@ -1,3 +1,4 @@
+import { PAST_POINTS } from './donePoints';
 import type { HistoryEntry } from "@/domain/history";
 import { TODAY } from "@/domain/today";
 import { runModels, type AgentTelemetry, type ReviewFinding, type Run, type RunModelId, type RunStep, type StageId, type StageLoop } from "@/domain/types";
@@ -6,12 +7,19 @@ import { CURRENT_VERSIONS } from "./modelVersions";
 import { PAST_SEEDS, type Gate, type PastSeed } from "./pastRunSeeds";
 
 const STEP_STAGE_OF: Record<string, StageId> = {
-  tester: "reproduce",
-  architect: "implement",
-  coder: "implement",
   verifier: "verify",
   reviewer: "review",
   "security-audit": "review",
+};
+
+const REVIEWER_OF: Record<string, string> = {
+  reviewer: "rev-diff",
+  "security-audit": "rev-security",
+};
+
+const FALLBACKS: Record<string, Partial<Record<number, RunModelId>>> = {
+  "run-083": { 0: "claude-sonnet" },
+  "run-080": { 1: "gpt-sol" },
 };
 
 const LOOP_FROM: Record<Gate, Pick<StageLoop, "from"> & Partial<StageLoop>> = {
@@ -44,36 +52,23 @@ const LAST_MINUTE_OF_DAY = 1439;
 const finishedMinAgo = ({ date, time }: PastSeed) =>
   daysAgo(date) * 1440 + LAST_MINUTE_OF_DAY - (Number(time.slice(0, 2)) * 60 + Number(time.slice(3)));
 
-const REFACTOR_SHARE = 0.2;
-const cents = (value: number) => Math.round(value * 100) / 100;
-
-function withRefactor(step: RunStep): RunStep[] {
-  const tokens = Math.round(step.tokens * REFACTOR_SHARE);
-  const minutes = Math.round(step.minutes * REFACTOR_SHARE);
-  const costUsd = step.costUsd === null ? null : cents(step.costUsd * REFACTOR_SHARE);
-  const rest = step.costUsd === null || costUsd === null ? null : cents(step.costUsd - costUsd);
-  return [
-    { ...step, tokens: step.tokens - tokens, minutes: step.minutes - minutes, costUsd: rest },
-    { ...step, id: "refactor", stage: "refactor", label: "Refactor step", attempts: 1, tokens, minutes, costUsd },
-  ];
-}
-
 function steps(seed: PastSeed): RunStep[] {
-  const all = seed.steps.map(([agent, model, tokens, costUsd, minutes], index): RunStep => ({
+  return seed.steps.map(([agent, model, tokens, costUsd, minutes], index): RunStep => ({
     id: `s${String(index + 1)}`,
-    stage: STEP_STAGE_OF[agent] ?? "implement",
+    stage: STEP_STAGE_OF[agent] ?? "work",
     label: `${agent[0]?.toUpperCase() ?? ""}${agent.slice(1)} step`,
     model,
     modelVersion: VERSIONS[model],
     effort: seed.effort,
     agent,
+    reviewer: REVIEWER_OF[agent],
+    fallbackFor: FALLBACKS[seed.id]?.[index],
     state: seed.failed && index === seed.steps.length - 1 ? "failed" : "done",
     attempts: 1 + (seed.back?.length ?? 0),
     minutes,
     tokens,
     costUsd,
   }));
-  return seed.refactored ? all.flatMap((step) => (step.agent === "coder" ? withRefactor(step) : [step])) : all;
 }
 
 function events(seed: PastSeed): Run["events"] {
@@ -89,8 +84,8 @@ function events(seed: PastSeed): Run["events"] {
 function pastRun(seed: PastSeed): Run {
   const { id, profile, report, projectId, title, model, effort, failed, pr } = seed;
   const [path, added, removed] = seed.file;
-  const loops = (seed.back ?? []).map(([gate, reason], index) => ({ ...LOOP_FROM[gate], to: "implement" as const, reason, atMin: 12 * (index + 1) }));
-  return createRun({
+  const loops = (seed.back ?? []).map(([gate, reason], index) => ({ ...LOOP_FROM[gate], to: "work" as const, reason, atMin: 12 * (index + 1) }));
+  const run = createRun({
     id,
     profile,
     report,
@@ -118,6 +113,8 @@ function pastRun(seed: PastSeed): Run {
       ? { number: pr, title, state: "merged", checks: { passed: 8, failed: 0, pending: 0 }, review: "approved", conflict: false, unresolvedComments: 0, unavailableReason: null }
       : null,
   });
+  const points = PAST_POINTS[id];
+  return points ? { ...run, review: { ...run.review, criteria: points, blocks: [{ kind: 'criteria' }] } } : run;
 }
 
 export const PAST_RUNS: Run[] = SEEDS.map(pastRun);
@@ -132,6 +129,7 @@ export const PAST_HISTORY: readonly HistoryEntry[] = fresh.map((seed) => ({
   kind: seed.failed ? "failed" : "merged",
   title: seed.title,
   runId: seed.id,
+  profile: seed.profile,
   contributions: seed.steps.map(([agent, model, tokens]) => ({ agent, provider: runModels[model].provider, tokens })),
   ...(seed.back?.some(([gate]) => gate === "agent_review") ? { reviewRejections: seed.back.filter(([gate]) => gate === "agent_review").length } : {}),
 }));

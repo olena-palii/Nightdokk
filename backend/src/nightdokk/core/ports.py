@@ -1,21 +1,21 @@
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Literal, Protocol
 from uuid import UUID
 
 from pydantic import ConfigDict
 
+from nightdokk.core.connection import ConnectionLostEvent, ReconnectingEvent
 from nightdokk.core.egress import EgressPolicy
 from nightdokk.core.models import (
     Artifact,
     ConfigSnapshot,
     DomainEvent,
     DomainEventKind,
-    Ending,
-    LimitWindow,
+    LimitWindowKind,
     NetworkBlockedPayload,
     Node,
     OrchestratorRun,
@@ -26,6 +26,9 @@ from nightdokk.core.models import (
     WorktreeInfo,
     WorktreeStatus,
 )
+from nightdokk.core.provider_limits import LimitQuestion
+from nightdokk.core.run_query import RunQuery
+from nightdokk.core.run_requests import RunPullRequest
 from nightdokk.core.run_stages import RunFacts
 from nightdokk.core.state_machine import SessionState
 
@@ -78,6 +81,8 @@ class UpdateCommandError(RuntimeError):
 class NodeRepositoryPort(Protocol):
     def list_nodes(self) -> list[Node]: ...
 
+    def save_heartbeat(self, node_id: UUID, online: bool, at: datetime) -> None: ...
+
 
 class ProjectRepositoryPort(Protocol):
     def create_project(self, project: Project) -> None: ...
@@ -95,30 +100,12 @@ class SnapshotRepositoryPort(Protocol):
     def get_snapshot(self, snapshot_id: UUID) -> ConfigSnapshot: ...
 
 
-class OrchestratorRepositoryPort(Protocol):
-    def create_run(self, run: OrchestratorRun, tags: tuple[str, ...] = ()) -> None: ...
-
-    def get_run(self, run_id: UUID) -> OrchestratorRun: ...
-
-    def update_run(self, run: OrchestratorRun) -> None: ...
-
-    def list_running_runs(self) -> list[OrchestratorRun]: ...
-
-    def list_queued_runs(self) -> list[OrchestratorRun]: ...
-
-    def step_sessions(self, run_id: UUID) -> list[Session]: ...
-
-    def record_head(self, run_id: UUID, commit: str, *, handed_over: bool) -> None: ...
-
-    def run_facts(self, run_id: UUID) -> RunFacts: ...
-
-
 class RetentionRepositoryPort(Protocol):
     def prune_events_before(self, cutoff: datetime) -> None: ...
 
     def expired_sessions(self, cutoff: datetime) -> list[Session]: ...
 
-    def is_last_in_workspace(self, session_id: UUID) -> bool: ...
+    def is_last_in_expired_workspace(self, session_id: UUID, cutoff: datetime) -> bool: ...
 
     def compact(self) -> None: ...
 
@@ -127,6 +114,10 @@ class RetentionRepositoryPort(Protocol):
     def auto_backup(self) -> bool: ...
 
     def set_auto_backup(self, enabled: bool) -> None: ...
+
+    def backup_state(self) -> tuple[bool, str | None]: ...
+
+    def set_backup_failure(self, failure: str | None) -> None: ...
 
 
 @dataclass(frozen=True)
@@ -139,6 +130,7 @@ class FetchedBranch:
 class AddedText:
     where: str
     text: str
+    path: str | None = None
 
 
 @dataclass(frozen=True)
@@ -197,11 +189,21 @@ class VcsPort(Protocol):
         self, target_repo: Path, source_clone: Path, branch_name: str
     ) -> BranchAdditions: ...
 
+    def has_uncommitted_changes(self, clone: Path) -> bool: ...
+
     def clone_commit(self, source_path: Path, commit: str, target_dir: Path) -> None: ...
 
     def remove_workspace(self, workspace_dir: Path) -> None: ...
 
     def remote_url(self, repo_path: Path) -> str | None: ...
+
+    def manifest_names(self, repo_path: Path) -> frozenset[str]: ...
+
+    def is_folder(self, path: Path) -> bool: ...
+
+    def can_read_folder(self, path: Path) -> bool: ...
+
+    def has_workspace(self, workspace: Path) -> bool: ...
 
 
 class ClockPort(Protocol):
@@ -225,21 +227,13 @@ class SessionRepositoryPort(Protocol):
         tag: str | None = None,
     ) -> list[Session]: ...
 
+    def list_resumable_sessions(self) -> list[Session]: ...
+
+    def list_running_sessions(self) -> list[Session]: ...
+
     def list_unfetched_sessions(self) -> list[Session]: ...
 
-
-class ActionRepositoryPort(Protocol):
-    def save_cancel(self, session_id: UUID, at: datetime) -> None: ...
-
-    def save_ending(
-        self, session_id: UUID, container_id: str, ending: Ending, at: datetime
-    ) -> None: ...
-
-    def waiting_ending(self, session_id: UUID) -> Ending: ...
-
-    def carried_out(self, session_id: UUID, at: datetime) -> None: ...
-
-    def waiting_sessions(self) -> list[UUID]: ...
+    def has_working_session(self) -> bool: ...
 
 
 class EventRepositoryPort(Protocol):
@@ -274,10 +268,11 @@ class UsageRecord:
     model: str | None
     counts: TokenCounts
     recorded_at: datetime
+    total_key: tuple[str, str] = ("", "")
 
 
 class TokenUsageRepositoryPort(Protocol):
-    def record_usage(self, record: UsageRecord) -> TokenUsage: ...
+    def record_usage(self, record: UsageRecord) -> TokenUsage | None: ...
 
     def usage_by_model(self, session_id: UUID) -> dict[str | None, TokenCounts]: ...
 
@@ -291,14 +286,7 @@ class RunRecords:
     tags: Mapping[UUID, tuple[str, ...]]
     facts: Mapping[UUID, RunFacts]
     questions: Mapping[UUID, str]
-
-
-@dataclass(frozen=True)
-class RunQuery:
-    limit: int
-    project_id: UUID | None = None
-    before: UUID | None = None
-    kind: Literal["session", "workflow"] | None = None
+    pull_requests: Mapping[UUID, RunPullRequest]
 
 
 class RunRepositoryPort(Protocol):
@@ -307,30 +295,10 @@ class RunRepositoryPort(Protocol):
     def get_run_records(self, run_id: UUID) -> RunRecords: ...
 
 
-class LimitRepositoryPort(Protocol):
-    def upsert_limit(self, window: LimitWindow) -> None: ...
-
-    def list_limits(self) -> list[LimitWindow]: ...
-
-
 class ArtifactRepositoryPort(Protocol):
     def add_artifact(self, artifact: Artifact) -> None: ...
 
     def list_artifacts(self, session_id: UUID) -> list[Artifact]: ...
-
-
-@dataclass(frozen=True)
-class ReadOnlyFile:
-    path: PurePosixPath
-    content: str
-
-
-@dataclass(frozen=True)
-class EmptyFolder:
-    path: PurePosixPath
-
-
-type LockedPath = ReadOnlyFile | EmptyFolder
 
 
 @dataclass(frozen=True)
@@ -344,7 +312,7 @@ class ContainerSpec:
     provider: str | None
     egress: EgressPolicy
     needs_graphics: bool = False
-    locked: tuple[LockedPath, ...] = ()
+    may_start: Callable[[], bool] = field(default=lambda: True, compare=False)
 
 
 @dataclass(frozen=True)
@@ -356,6 +324,7 @@ class ContainerInfo:
     exit_code: int | None
     network_open: bool = False
     started: bool = True
+    attempt: UUID | None = None
 
 
 class NodeTimeoutError(RuntimeError):
@@ -374,6 +343,8 @@ class ContainerNotStoppedError(RuntimeError):
 
 
 class ExecutionNodePort(Protocol):
+    def workspace_problem(self, provider: str, workspace: Path) -> str | None: ...
+
     def start_container(self, spec: ContainerSpec) -> str: ...
 
     def stop_container(self, container_id: str) -> None: ...
@@ -391,6 +362,8 @@ class ExecutionNodePort(Protocol):
     def list_managed_containers(self) -> list[ContainerInfo]: ...
 
     def is_available(self) -> bool: ...
+
+    def has_image(self, image: str) -> bool | None: ...
 
     def stream_logs(self, container_id: str) -> Iterator[str]: ...
 
@@ -429,6 +402,7 @@ class StopEvent:
 class TokenUsageEvent:
     model: str | None
     counts: TokenCounts
+    total_of: str = ""
     kind: Literal["token_usage"] = "token_usage"
 
 
@@ -441,6 +415,8 @@ class WaitingInputEvent:
 @dataclass(frozen=True)
 class RateLimitEvent:
     resets_at: datetime | None
+    window: LimitWindowKind | None = None
+    overloaded: bool = False
     kind: Literal["rate_limit"] = "rate_limit"
 
 
@@ -463,6 +439,12 @@ class ErrorEvent:
 
 
 @dataclass(frozen=True)
+class ConversationLostEvent:
+    message: str
+    kind: Literal["conversation_lost"] = "conversation_lost"
+
+
+@dataclass(frozen=True)
 class WarningEvent:
     shape: str
     kind: Literal["warning"] = "warning"
@@ -477,14 +459,18 @@ type ProviderEvent = (
     | WaitingInputEvent
     | RateLimitEvent
     | RetryEvent
+    | ConnectionLostEvent
+    | ReconnectingEvent
     | CompletedEvent
     | ErrorEvent
+    | ConversationLostEvent
     | WarningEvent
 )
 
 
 class ProviderPort(Protocol):
     api_hosts: frozenset[str]
+    ai_host: str
 
     def build_command(
         self, prompt: str, resume_session_id: str | None, mode: str
@@ -492,8 +478,4 @@ class ProviderPort(Protocol):
 
     def parse_stream_line(self, line: str) -> tuple[ProviderEvent, ...]: ...
 
-    def fetch_quota(self) -> list[LimitWindow]: ...
-
-    def locked_paths(self) -> tuple[LockedPath, ...]: ...
-
-    def workspace_problem(self, workspace: Path) -> str | None: ...
+    def limit_question(self) -> LimitQuestion | None: ...

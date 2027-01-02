@@ -4,7 +4,7 @@ import { usePlanOf } from '@/features/manager-plan/usePlan';
 import { useShownManagers } from '@/features/manager-plan/useShownManagers';
 import { waitsForYou } from '@/domain/designs';
 import { isWorkingRun } from '@/domain/format';
-import { agentsRoute, INBOX_ROUTE, sessionsRoute, type PrototypeRoute } from '@/domain/route';
+import { agentsRoute, sessionsRoute, type PrototypeRoute } from '@/domain/route';
 import type { WorkspacePage, StatusTone } from '@/ui';
 
 import { useProjectsStore } from '@/store/projects';
@@ -33,7 +33,6 @@ interface NavCounts {
   requests: number;
   ready: number;
   waiting: number;
-  inbox: number;
   managers: number;
   designs: number;
   running: number;
@@ -67,9 +66,9 @@ function setupFamily(route: PrototypeRoute): NavGroup {
 function families(route: PrototypeRoute, counts: NavCounts): NavGroup[] {
   return [
     {
-      title: 'Knowledge',
+      title: 'Notes',
       items: [
-        { page: 'inbox', label: 'Inbox', route: INBOX_ROUTE, active: route.page === 'attention', count: counts.inbox },
+        { page: 'home', label: 'Home', route: { page: 'home' }, active: route.page === 'home' || route.page === 'lead-setup' },
         {
           page: 'designs',
           label: 'Designs',
@@ -78,7 +77,7 @@ function families(route: PrototypeRoute, counts: NavCounts): NavGroup[] {
           count: counts.designs,
           tone: 'attention',
         },
-        { page: 'knowledge', label: 'Knowledge', route: { page: 'knowledge', noteId: null }, active: route.page === 'knowledge' },
+        { page: 'notes', label: 'Notes', route: { page: 'notes', noteId: null }, active: route.page === 'notes' },
       ],
     },
     {
@@ -86,7 +85,7 @@ function families(route: PrototypeRoute, counts: NavCounts): NavGroup[] {
       items: [
         {
           page: 'agents',
-          label: 'Agents',
+          label: 'Runs',
           route: agentsRoute('requests'),
           active: route.page === 'agents' || route.page === 'run',
           count: counts.waiting,
@@ -121,6 +120,7 @@ function families(route: PrototypeRoute, counts: NavCounts): NavGroup[] {
           route: { page: 'docs', projectId: null, branch: null, path: null },
           active: route.page === 'docs',
         },
+        { page: 'history', label: 'Project history', route: { page: 'history' }, active: route.page === 'history' },
       ],
     },
     {
@@ -166,7 +166,6 @@ export function useNavGroups(route: PrototypeRoute): { groups: NavGroup[]; count
     requests: attention.requests.length,
     ready: attention.ready.length,
     waiting: attention.waiting,
-    inbox: attention.inbox.length,
     managers: managers.filter((item) => !item.archivedOn && ['needs_you', 'failed'].includes(planOf(item).state)).length,
     designs: designs.filter((design) => waitsForYou(design) && isProjectVisible(design.projectId)).length,
     running: runs.filter((run) => isWorkingRun(run) && isProjectVisible(run.projectId) && run.status.state === 'running').length,

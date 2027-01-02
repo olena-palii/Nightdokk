@@ -33,11 +33,9 @@ export const SHARED_SECTIONS: readonly ThemeSection[] = [
       'tracking-title': 'tracking',
       'tracking-heading': 'tracking',
       'tracking-overline': 'tracking',
-      'tracking-address': 'tracking',
       'case-brand': 'case',
       'case-nav': 'case',
       'case-overline': 'case',
-      'case-address': 'case',
     },
   },
   {

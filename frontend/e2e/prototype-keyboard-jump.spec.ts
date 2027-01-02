@@ -8,7 +8,7 @@ for (const { screen, keyboard } of keyboardScreens) {
 
   test(`the page makes room before a known keyboard opens at ${size}`, async ({ page }) => {
     await page.setViewportSize(screen);
-    await page.goto('/prototype.html#/agents/orchestrators');
+    await page.goto('/prototype.html#/runs/orchestrators');
     const search = page.getByPlaceholder(/^Search runs/);
     await expect(search).toBeVisible();
     const closed = await frameBoxes(page);
@@ -27,17 +27,5 @@ for (const { screen, keyboard } of keyboardScreens) {
     await closeKeyboard(page, 'covers the page', keyboard);
     await search.blur();
     expect(await frameBoxes(page)).toEqual(closed);
-  });
-
-  test(`the footer stays under the keyboard while typing to the inbox at ${size}`, async ({ page }) => {
-    await page.setViewportSize(screen);
-    await page.goto('/prototype.html#/agents/orchestrators');
-    const inbox = page.locator('.mast-inbox input:not([type="file"])');
-    test.skip(!(await inbox.isVisible()), 'The inbox field is in the menu here');
-    await inbox.focus();
-    await openKeyboard(page, 'covers the page', keyboard);
-    await expect(page.locator('.workspace-tools')).toBeHidden();
-    await closeKeyboard(page, 'covers the page', keyboard);
-    await expect(page.locator('.workspace-tools')).toBeVisible();
   });
 }

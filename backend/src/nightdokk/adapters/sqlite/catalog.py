@@ -2,7 +2,7 @@ import json
 import sqlite3
 from datetime import datetime
 from pathlib import Path
-from uuid import UUID
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.core.models import ConfigSnapshot, Node, Project, ProjectTheme, SnapshotKind
@@ -45,9 +45,30 @@ def _row_to_snapshot(row: sqlite3.Row) -> ConfigSnapshot:
     )
 
 
+def register_local_node(database: Database, now: datetime) -> UUID:
+    node_id = uuid5(NAMESPACE_URL, "nightdokk:local-execution-node")
+    with database.write() as conn:
+        conn.execute(
+            """
+            INSERT INTO nodes (id, name, transport, capabilities_json, status, created_at)
+            VALUES (?, 'local', 'local', '["cpu","xvfb"]', 'online', ?)
+            ON CONFLICT(id) DO NOTHING
+            """,
+            (str(node_id), now.isoformat()),
+        )
+    return node_id
+
+
 class SqliteNodeRepository:
     def __init__(self, database: Database) -> None:
         self._database = database
+
+    def save_heartbeat(self, node_id: UUID, online: bool, at: datetime) -> None:
+        with self._database.write() as conn:
+            conn.execute(
+                "UPDATE nodes SET status = ?, last_heartbeat_at = ? WHERE id = ?",
+                ("online" if online else "offline", at.isoformat(), str(node_id)),
+            )
 
     def list_nodes(self) -> list[Node]:
         with self._database.connect() as conn:

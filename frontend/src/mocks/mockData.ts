@@ -1,9 +1,10 @@
+import { SMALL_BOARDS, SMALL_TASKS } from './smallTasks';
+import { withSeededVerdict } from "./managerViews";
 import type {
   Board,
   BoardTask,
   ExperimentRecord,
-  InboxItem,
-  KnowledgeNote,
+  Note,
   PrototypeProject,
   ProviderLimit,
   Run,
@@ -15,6 +16,7 @@ import { CREATED_RUNS } from "./createdRuns";
 import { PLANNING_RUNS } from "./planningRuns";
 import { CONFLICT_RUNS } from "./conflictRuns";
 import { LIMIT_RUNS } from "./limitRuns";
+import { FALLBACK_RUNS } from "./fallbackRuns";
 import { EXTERNAL_SESSIONS } from "./externalSessions";
 import { JOB_RUNS } from "./jobRuns";
 import { ORCHESTRATOR_RUNS } from "./orchestratorRuns";
@@ -22,6 +24,7 @@ import { MANAGER_TASKS } from "./managerTasks";
 import { RELEASE_STORY, RELEASE_TASKS } from "./releaseTasks";
 import { PAST_RUNS } from "./pastRuns";
 import { withAgentSessions } from "./agentSessions";
+import { FINISHED_TASKS, QUEUED_RUNS, WAITING_TASKS } from "./homeRuns";
 
 export const VAULT_NAME = "Nightdokk-Vault";
 
@@ -32,7 +35,6 @@ export const INITIAL_PROJECTS: PrototypeProject[] = [
     key: "ND",
     repoPath: NIGHTDOKK_FOLDER,
     worktreesRoot: "~/Projects/worktrees/nightdokk",
-    vaultFolder: "Projects/Nightdokk",
     icon: "Layers",
     paletteId: null,
   },
@@ -42,7 +44,6 @@ export const INITIAL_PROJECTS: PrototypeProject[] = [
     key: "GC",
     repoPath: projectPath("grand-capital"),
     worktreesRoot: "~/Projects/worktrees/grand-capital",
-    vaultFolder: "Projects/GrandCapital",
     icon: "ChartLine",
     paletteId: "mist",
   },
@@ -52,7 +53,6 @@ export const INITIAL_PROJECTS: PrototypeProject[] = [
     key: "OA",
     repoPath: projectPath("orbit-audio"),
     worktreesRoot: "~/Projects/worktrees/orbit-audio",
-    vaultFolder: "Projects/OrbitAudio",
     icon: "Headphones",
     paletteId: "heather",
   },
@@ -69,9 +69,11 @@ export const INITIAL_LIMITS: ProviderLimit[] = [
   {
     provider: "codex",
     windows: [
-      { kind: "5h", remainingPct: 14, resetsIn: "38m" },
+      { kind: "5h", remainingPct: 0, resetsIn: "24m" },
       { kind: "7d", remainingPct: 52, resetsIn: "4d 02h" },
     ],
+    reachedResetsIn: "24m",
+    reachedUntil: "19:40",
   },
   {
     provider: "antigravity",
@@ -79,12 +81,7 @@ export const INITIAL_LIMITS: ProviderLimit[] = [
   },
 ];
 
-export const INITIAL_RUNS: Run[] = withAgentSessions([...ORCHESTRATOR_RUNS, ...JOB_RUNS, ...CREATED_RUNS, ...PLANNING_RUNS, ...CONFLICT_RUNS, ...LIMIT_RUNS, ...EXTERNAL_SESSIONS, ...PAST_RUNS]);
-
-export const INITIAL_INBOX: InboxItem[] = [
-  { id: "inb-1", text: "Add keyboard shortcut (Cmd+K) for quick feature-flag toggle in dev mode", projectId: "nightdokk", createdMinAgo: 25 },
-  { id: "inb-2", text: "Check if GrandCapital gallery needs a 375px mobile width preset", projectId: "grand-capital", createdMinAgo: 90 },
-];
+export const INITIAL_RUNS: Run[] = withAgentSessions([...ORCHESTRATOR_RUNS, ...JOB_RUNS, ...CREATED_RUNS, ...PLANNING_RUNS, ...CONFLICT_RUNS, ...LIMIT_RUNS, ...FALLBACK_RUNS, ...EXTERNAL_SESSIONS, ...PAST_RUNS, ...QUEUED_RUNS]).map(withSeededVerdict);
 
 export const INITIAL_BOARDS: Board[] = [
   { id: "brd-1", key: "ND-3", projectId: "nightdokk", name: "Prototype Refactor" },
@@ -94,6 +91,7 @@ export const INITIAL_BOARDS: Board[] = [
   { id: "brd-5", key: "OA-1", projectId: "orbit-audio", name: "Audio Engine" },
   { id: "brd-arch-1", key: "ND-1", projectId: "nightdokk", name: "Prototype v0.1 Spike", archived: true },
   { id: "brd-arch-2", key: "GC-1", projectId: "grand-capital", name: "CSV Parser PoC", archived: true },
+  ...SMALL_BOARDS,
 ];
 
 const STORIES: readonly Parameters<typeof newTicket>[0][] = [
@@ -115,6 +113,7 @@ const STORIES: readonly Parameters<typeof newTicket>[0][] = [
   { id: "st-2", key: "GC-4", boardId: "brd-2", title: "Multi-currency Validation" },
   { id: "st-8", key: "OA-2", boardId: "brd-5", title: "Notification Chimes" },
   { id: "st-9", key: "ND-32", boardId: "brd-4", title: "Secondary Buttons" },
+  { id: "st-11", key: "GC-2", boardId: "brd-arch-2", title: "Import the Same File Twice", work: { kind: "human", column: "done" } },
   RELEASE_STORY,
 ];
 
@@ -127,12 +126,12 @@ const STORY_TASKS: readonly Omit<BoardTask, "boardId">[] = [
   { id: "tsk-4", key: "ND-8", parentId: "st-1", title: "Add Playwright visual smoke test", priority: "P3", waitsFor: ["tsk-3"], relatedTo: ["tsk-7"], work: { kind: "human", column: "backlog" },
     versions: [
       { text: "Open the Boards page in a browser and compare it with a saved screenshot.", author: "You", at: "2026-12-08 09:40" },
-      { text: "Open every page of the prototype in a browser and compare it with a saved screenshot.\n\n## Done when\n\n- Every page has a screenshot", author: "Coordinator", at: "2026-12-10 16:05" },
+      { text: "Open every page of the prototype in a browser and compare it with a saved screenshot.\n\n## Done when\n\n- Every page has a screenshot", author: "Run agent", at: "2026-12-10 16:05" },
       { text: "Open every page of the prototype in a browser and compare it with a saved screenshot.\n\n## Done when\n\n- Every page has a screenshot in light and dark\n- A change of one pixel does not fail the test", author: "You", at: "2026-12-12 11:20" },
     ],
     comments: [
-      { id: "cmt-1", kind: "must_check", author: "Coordinator", createdMinAgo: 60, text: "Fonts load after the first paint. Check that the screenshot waits for them." },
-      { id: "cmt-2", kind: "learned", author: "Coordinator", createdMinAgo: 75, text: "Animations made two screenshots of the same page differ. Turning them off in the test fixed it." },
+      { id: "cmt-1", kind: "must_check", author: "Run agent", createdMinAgo: 60, text: "Fonts load after the first paint. Check that the screenshot waits for them." },
+      { id: "cmt-2", kind: "learned", author: "Run agent", createdMinAgo: 75, text: "Animations made two screenshots of the same page differ. Turning them off in the test fixed it." },
       { id: "cmt-3", kind: "note", author: "You", createdMinAgo: 180, text: "Start with the Boards page, it changes most often." },
     ] },
   { id: "tsk-6", key: "ND-10", parentId: "st-3", title: "Add Switch contrast in dark mode", priority: null, waitsFor: [], work: { kind: "human", column: "done" } },
@@ -141,8 +140,10 @@ const STORY_TASKS: readonly Omit<BoardTask, "boardId">[] = [
   { id: "tsk-9", key: "ND-14", parentId: "st-4", title: "Add swipe comparison slider for MockShot", priority: "P3", waitsFor: [], work: { kind: "human", column: "done", wontDo: true } },
   { id: "tsk-10", key: "ND-15", parentId: "st-4", title: "Highlight P0/P1 findings in decision rail", priority: "P0", waitsFor: [], work: { kind: "agent", runId: "run-107" } },
   { id: "tsk-11", key: "ND-16", parentId: "st-4", title: "Persist reviewer PR decision state", priority: "P2", waitsFor: ["tsk-8", "tsk-10"], work: { kind: "human", column: "ready" } },
-  { id: "tsk-12", key: "ND-18", parentId: "st-5", title: "Inline reply box for waiting_input runs", priority: "P0", waitsFor: [], work: { kind: "agent", runId: "run-113" } },
-  { id: "tsk-13", key: "ND-19", parentId: "st-5", title: "Quick capture form in top bar", priority: "P2", waitsFor: [], work: { kind: "human", column: "doing" } },
+  { id: "tsk-12", key: "ND-18", parentId: "st-5", title: "Inline reply box for waiting_input runs", priority: "P0", waitsFor: [], work: { kind: "agent", runId: "run-113" },
+    versions: [{ text: "Answer a run without leaving the inbox. The reply box looks and works as in design-12.", author: "You", at: "2026-12-09 10:15" }] },
+  { id: "tsk-13", key: "ND-19", parentId: "st-5", title: "Quick capture form in top bar", priority: "P2", waitsFor: [], work: { kind: "human", column: "doing" },
+    comments: [{ id: "cmt-4", kind: "note", author: "You", createdMinAgo: 90, text: "Give it the same keys as the reply box in design-12." }] },
   { id: "tsk-14", key: "ND-20", parentId: "st-5", title: "Keyboard shortcut for inbox triage", priority: "P3", waitsFor: ["tsk-13"], work: { kind: "to_start" } },
   { id: "tsk-15", key: "ND-22", parentId: "st-6", title: "Status filter chips for Obsidian notes", priority: null, waitsFor: [], work: { kind: "human", column: "done" } },
   { id: "tsk-16", key: "ND-23", parentId: "st-6", title: "Track tag recurrence after prevention measure", priority: "P2", waitsFor: [], work: { kind: "human", column: "doing" } },
@@ -174,8 +175,8 @@ const STORY_TASKS: readonly Omit<BoardTask, "boardId">[] = [
 ];
 
 const CSV_PARSER_TASKS: readonly BoardTask[] = [
-  { id: "tsk-121", key: "GC-17", boardId: "brd-arch-2", parentId: null, title: "Make the transfer import idempotent", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-061" } },
-  { id: "tsk-122", key: "GC-18", boardId: "brd-arch-2", parentId: null, title: "Store amounts in minor units", priority: "P1", waitsFor: ["tsk-121"], work: { kind: "agent", runId: "run-064" } },
+  { id: "tsk-121", key: "GC-17", boardId: "brd-arch-2", parentId: "st-11", title: "Make the transfer import idempotent", priority: "P1", waitsFor: [], work: { kind: "agent", runId: "run-061" } },
+  { id: "tsk-122", key: "GC-18", boardId: "brd-arch-2", parentId: "st-11", title: "Store amounts in minor units", priority: "P1", waitsFor: ["tsk-121"], work: { kind: "agent", runId: "run-064" } },
 ];
 
 const BOARD_OF_STORY = new Map(INITIAL_STORIES.map(({ id, boardId }) => [id, boardId]));
@@ -188,16 +189,18 @@ export const INITIAL_TASKS: BoardTask[] = [
   }),
   ...RELEASE_TASKS,
   ...CSV_PARSER_TASKS,
+  ...FINISHED_TASKS,
+  ...WAITING_TASKS,
+  ...SMALL_TASKS,
 ];
 
 export const INITIAL_TICKETS: Ticket[] = [...INITIAL_STORIES, ...INITIAL_TASKS];
 
-export const INITIAL_NOTES: KnowledgeNote[] = [
+export const INITIAL_NOTES: Note[] = [
   {
     id: "note-3",
     path: "Discovery/give-your-agent-a-goal.md",
     title: "Give your agent a goal, and let it be creative",
-    projectId: null,
     properties: {
       source_type: "video",
       status: "extracted",
@@ -217,7 +220,6 @@ export const INITIAL_NOTES: KnowledgeNote[] = [
     id: "note-4",
     path: "Discovery/context-engineering-for-agents.md",
     title: "Context engineering for coding agents",
-    projectId: null,
     properties: {
       source_type: "article",
       status: "to-read",
@@ -234,7 +236,6 @@ export const INITIAL_NOTES: KnowledgeNote[] = [
     id: "note-5",
     path: "Dictionary/hill-climbing.md",
     title: "Hill climbing",
-    projectId: null,
     properties: {
       aliases: ["hill-climb"],
       tags: ["ai-terms", "evaluation"],
@@ -248,7 +249,6 @@ export const INITIAL_NOTES: KnowledgeNote[] = [
     id: "note-6",
     path: "Dictionary/agent-harness.md",
     title: "Agent harness",
-    projectId: null,
     properties: {
       aliases: ["harness"],
       tags: ["ai-terms"],
@@ -258,37 +258,17 @@ export const INITIAL_NOTES: KnowledgeNote[] = [
     runIds: [],
   },
   {
-    id: "note-1",
-    path: "Projects/Nightdokk/feature-flag-boundaries.md",
-    title: "Feature-Flag Boundaries for Prototype UI",
-    projectId: "nightdokk",
-    properties: { tags: ["architecture", "ui"], created: "2026-12-02", updated: "2026-12-12" },
-    body: "# Feature-Flag Boundaries\n\nEach UI feature lives in its own folder under `src/features/`.\n\n- Keep shared primitives in `src/ui/`\n- Keep palette & typography in `src/styles/`\n- Expose every component in `src/gallery/` without needing app state.",
-    runIds: ["run-104"],
-  },
-  {
-    id: "note-2",
-    path: "Projects/GrandCapital/gallery-workflow.md",
-    title: "Component Gallery Review Checklist",
-    projectId: "grand-capital",
-    properties: { tags: ["gallery", "testing"], created: "2026-12-11" },
-    body: "## Why a Gallery?\n\nReviewing components in isolation across `Full`, `720px`, and `480px` widths plus Light/Dark themes catches contrast and wrapping bugs before wiring backend APIs.",
-    runIds: [],
-  },
-  {
     id: "note-7",
     path: "Notes/reviewing-agent-prs.md",
     title: "How I review an agent's pull request",
-    projectId: null,
     properties: { tags: ["review", "habits"], created: "2026-12-11T19:20:00Z", updated: "2026-12-12T22:02:00Z" },
     body: "1. Read the report and the proof first, then the diff.\n2. Check what was **not** checked.\n3. Ask for one change at a time, so the next round is easy to compare.\n\n```mermaid\nflowchart LR\n  Report --> Proof --> Diff\n  Diff -->|looks right| Approve\n  Diff -->|one thing is off| Request[Request one change]\n  Request --> Report\n```",
-    runIds: [],
+    runIds: ["run-104"],
   },
   {
     id: "note-8",
     path: "_templates/discovery.md",
     title: "Discovery template",
-    projectId: null,
     properties: { source_type: "", status: "new", link: "", tags: [] },
     body: "## Key points\n\n## Try in Nightdokk",
     runIds: [],

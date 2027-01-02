@@ -1,3 +1,4 @@
+import { tabled, tested } from './donePoints';
 import type { Run } from "@/domain/types";
 import { planArtifact } from "@/domain/planning";
 import { createRun } from "./createRun";
@@ -11,7 +12,7 @@ export const CONFLICT_RUNS: Run[] = [
     model: "claude-sonnet", modelVersion: "5.6", effort: "medium",
     status: { state: "completed" },
     stage: "review",
-    skippedStages: ["reproduce"],
+    skippedStages: [],
     now: "main changed the same lines after the checks passed",
     branch: "feat/transfer-account-names",
     events: [{ atMin: 22, kind: "pr", label: "PR #221 opened" }],
@@ -35,7 +36,7 @@ export const CONFLICT_RUNS: Run[] = [
       ...REPORT_ARTIFACTS,
     ],
     steps: [
-      { id: "s1", stage: "implement", label: "Add account names", model: "claude-sonnet", modelVersion: "5.6", effort: "medium", agent: "coder", state: "done", attempts: 1, minutes: 24, tokens: 67_000, costUsd: 0.28 },
+      { id: "s1", stage: "work", label: "Add account names", model: "claude-sonnet", modelVersion: "5.6", effort: "medium", agent: "coder", state: "done", attempts: 1, minutes: 24, tokens: 67_000, costUsd: 0.28 },
     ],
     updatedMinAgo: 6,
     elapsedSec: 1440,
@@ -52,7 +53,9 @@ export const CONFLICT_RUNS: Run[] = [
     },
     review: {
       summary: "Every transfer now shows the names of both accounts instead of their numbers.",
-      criteria: [{ text: "Both account names are visible", met: true, evidence: "TransferList.test.tsx" }],
+      criteria: [
+        tabled('Transfers show the names of both accounts, or the IBAN when there is no name', 'The list shows names instead of IBANs. 14 of 14 test transfers.', { columns: ['Title', 'Before', 'After'], rows: [['Rent', 'DE44 … 49 31', 'Main account'], ['Savings', 'DE44 … 49 32', 'Savings'], ['Refund', 'FR76 … 78 90', 'Card account']] }, { design: 'design-28' }),
+      ],
       blocks: [
         {
           kind: "text",
@@ -81,11 +84,11 @@ export const CONFLICT_RUNS: Run[] = [
     model: "claude-sonnet", modelVersion: "5.6", effort: "medium",
     status: { state: "completed" },
     stage: "review",
-    skippedStages: ["reproduce"],
+    skippedStages: ["review"],
     now: "The conflict is resolved and every check passed again",
     branch: "feat/account-order",
     events: [{ atMin: 18, kind: "pr", label: "PR #223 opened" }],
-    loops: [{ from: "review", to: "implement", reason: "Merge main and resolve the conflict", atMin: 21, byOwner: true }],
+    loops: [{ from: "review", to: "work", reason: "Merge main and resolve the conflict", atMin: 21, byOwner: true }],
     budget: { unit: "usd", max: 2 },
     commits: [
       { sha: "a90c4e1", message: "feat: sort accounts by last activity" },
@@ -101,7 +104,7 @@ export const CONFLICT_RUNS: Run[] = [
       ...REPORT_ARTIFACTS,
     ],
     steps: [
-      { id: "s1", stage: "implement", label: "Sort the account list", model: "claude-sonnet", modelVersion: "5.6", effort: "medium", agent: "coder", state: "done", attempts: 2, minutes: 27, tokens: 58_000, costUsd: 0.24 },
+      { id: "s1", stage: "work", label: "Sort the account list", model: "claude-sonnet", modelVersion: "5.6", effort: "medium", agent: "coder", state: "done", attempts: 2, minutes: 27, tokens: 58_000, costUsd: 0.24 },
     ],
     updatedMinAgo: 9,
     elapsedSec: 1620,
@@ -118,12 +121,14 @@ export const CONFLICT_RUNS: Run[] = [
     },
     review: {
       summary: "The account list shows the most recently used account first. Accounts without transactions come last.",
-      criteria: [{ text: "The account with the newest transaction is first", met: true, evidence: "AccountList.test.tsx" }],
+      criteria: [
+        tested('The account with the newest transaction is first', 'Accounts are sorted by their last transaction.', 'puts the account with the newest transaction first'),
+      ],
       blocks: [
         {
           kind: "text",
           title: "Changed since your review",
-          body: "`main` added an account filter to the same lines of `AccountList.tsx`.\n\n- The list is filtered first and then sorted.\n- One new test covers a filtered list.\n\nNothing else changed. Checks and Agent review passed again.",
+          body: "`main` added an account filter to the same lines of `AccountList.tsx`.\n\n- The list is filtered first and then sorted.\n- One new test covers a filtered list.\n\nNothing else changed. Every check passed again.",
         },
         { kind: "criteria" },
       ],

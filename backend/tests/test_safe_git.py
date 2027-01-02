@@ -7,9 +7,10 @@ from uuid import uuid4
 
 import pytest
 
+from executor_process import workspace_in
 from nightdokk.adapters.git import Git
 from nightdokk.adapters.vcs import GitVcsAdapter
-from nightdokk.core.ports import VcsError
+from nightdokk.core.ports import VcsError, VcsPort
 
 _GIT_BIN = shutil.which("git")
 assert _GIT_BIN is not None
@@ -55,7 +56,7 @@ class AgentClone:
 
 
 def _agent_clone(tmp_path: Path) -> AgentClone:
-    repo, clone, markers = tmp_path / "host-repo", tmp_path / "workspace", tmp_path / "markers"
+    repo, clone, markers = tmp_path / "host-repo", workspace_in(tmp_path), tmp_path / "markers"
     branch = f"nightdokk/{uuid4()}"
     markers.mkdir()
     repo.mkdir()
@@ -181,16 +182,17 @@ def test_reading_an_agent_clone_runs_nothing_it_wrote(
     assert agent.sprung() == []
 
 
-def test_fetching_and_removing_an_agent_clone_runs_nothing_it_wrote(agent: AgentClone) -> None:
-    adapter = GitVcsAdapter(Path(GIT))
+def test_fetching_and_removing_an_agent_clone_runs_nothing_it_wrote(
+    agent: AgentClone, vcs: VcsPort
+) -> None:
     head = _git(agent.path, "rev-parse", "HEAD")
     agent.disarm()
 
-    assert adapter.fetch_branch(agent.repo, agent.path, agent.branch).changed is True
+    assert vcs.fetch_branch(agent.repo, agent.path, agent.branch).changed is True
     assert agent.sprung() == []
     assert _git(agent.repo, "rev-parse", agent.branch) == head
 
-    adapter.remove_workspace(agent.path)
+    vcs.remove_workspace(agent.path)
     assert agent.sprung() == []
     assert not agent.path.exists()
 
@@ -204,6 +206,33 @@ def test_status_diff_and_log_still_show_the_agent_work(agent: AgentClone) -> Non
     assert " M filtered.txt" in status.splitlines()
     assert "+changed but not committed" in diff
     assert log.splitlines() == ["nested repository", "agent work", "initial"]
+
+
+def test_files_that_the_clone_ignores_are_not_uncommitted_changes(
+    tmp_path: Path, vcs: VcsPort
+) -> None:
+    agent = _agent_clone(tmp_path)
+    assert vcs.has_uncommitted_changes(agent.path) is False
+    (agent.path / ".git" / "info" / "exclude").write_text("*.scratch\n")
+    (agent.path / "notes.scratch").write_text("ignored")
+    assert vcs.has_uncommitted_changes(agent.path) is False
+
+    (agent.path / "draft.txt").write_text("not ignored")
+    assert vcs.has_uncommitted_changes(agent.path) is True
+
+
+@pytest.mark.parametrize("name", ["info", "info/exclude"])
+def test_ignore_rules_behind_a_symlink_are_refused_but_the_branch_is_fetched(
+    tmp_path: Path, name: str, vcs: VcsPort
+) -> None:
+    agent = _agent_clone(tmp_path)
+    linked, elsewhere = agent.path / ".git" / name, tmp_path / "elsewhere"
+    linked.rename(elsewhere)
+    linked.symlink_to(elsewhere)
+
+    with pytest.raises(VcsError, match="Unexpected kind of file"):
+        vcs.has_uncommitted_changes(agent.path)
+    assert vcs.fetch_branch(agent.repo, agent.path, agent.branch).head
 
 
 def test_a_missing_object_is_never_fetched_through_the_agent_remote(tmp_path: Path) -> None:
@@ -242,14 +271,16 @@ def test_an_agent_cannot_point_the_work_tree_elsewhere(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("name", [".git", ".git/objects", ".git/refs", ".git/HEAD", ".git/config"])
-def test_an_agent_cannot_redirect_git_with_a_symlink(tmp_path: Path, name: str) -> None:
+def test_an_agent_cannot_redirect_git_with_a_symlink(
+    tmp_path: Path, name: str, vcs: VcsPort
+) -> None:
     agent = _agent_clone(tmp_path)
     target = tmp_path / "moved"
     (agent.path / name).rename(target)
     (agent.path / name).symlink_to(target)
 
     with pytest.raises(VcsError, match="Unexpected kind of file"):
-        GitVcsAdapter(Path(GIT)).remove_workspace(agent.path)
+        vcs.remove_workspace(agent.path)
     assert agent.path.exists()
 
 
@@ -271,12 +302,16 @@ def test_git_on_the_host_repository_never_prompts(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("object_format", "ref_format"),
+    "formats",
     [("sha1", "files"), ("sha1", "reftable"), ("sha256", "files"), ("sha256", "reftable")],
 )
 def test_every_repository_format_is_read_and_fetched(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, object_format: str, ref_format: str
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    formats: tuple[str, str],
+    vcs: VcsPort,
 ) -> None:
+    object_format, ref_format = formats
     monkeypatch.setenv("GIT_DEFAULT_HASH", object_format)
     monkeypatch.setenv("GIT_DEFAULT_REF_FORMAT", ref_format)
     agent = _agent_clone(tmp_path)
@@ -285,15 +320,15 @@ def test_every_repository_format_is_read_and_fetched(
     (agent.path / "plain.md").write_text("agent work\n", encoding="utf-8")
     _git(agent.path, "commit", "-q", "-am", "agent work")
     (agent.path / "driven.ext").write_text("not committed\n", encoding="utf-8")
-    adapter = GitVcsAdapter(Path(GIT))
 
     with Git(Path(GIT)).agent_clone(agent.path) as clone:
         assert clone.run("status", ["--porcelain"]) == " M driven.ext\n"
         assert "+not committed" in clone.run("diff")
         assert clone.run("log", ["--format=%s"]).splitlines() == ["agent work", "initial"]
-    assert adapter.fetch_branch(agent.repo, agent.path, agent.branch).changed is True
+    reader = vcs if object_format == "sha1" else GitVcsAdapter(Path(GIT))
+    assert reader.fetch_branch(agent.repo, agent.path, agent.branch).changed is True
     assert _git(agent.repo, "rev-parse", agent.branch) == _git(agent.path, "rev-parse", "HEAD")
-    adapter.remove_workspace(agent.path)
+    reader.remove_workspace(agent.path)
     assert not agent.path.exists()
 
 
@@ -325,37 +360,40 @@ def test_a_split_index_is_read(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("name", ["alternates", "http-alternates"])
-def test_a_clone_that_borrows_objects_is_refused(tmp_path: Path, name: str) -> None:
+def test_a_clone_that_borrows_objects_is_refused(tmp_path: Path, name: str, vcs: VcsPort) -> None:
     agent = _agent_clone(tmp_path)
     info = agent.path / ".git" / "objects" / "info"
     info.mkdir(exist_ok=True)
     (info / name).write_text(f"{agent.repo / '.git' / 'objects'}\n", encoding="utf-8")
 
     with pytest.raises(VcsError, match="borrow objects"):
-        GitVcsAdapter(Path(GIT)).fetch_branch(agent.repo, agent.path, agent.branch)
+        vcs.fetch_branch(agent.repo, agent.path, agent.branch)
 
 
 @pytest.mark.parametrize("name", ["objects/zz", "refs/heads/linked", "refs/linked"])
-def test_a_symlink_inside_shared_folders_is_refused(tmp_path: Path, name: str) -> None:
+def test_a_symlink_inside_shared_folders_is_refused(
+    tmp_path: Path, name: str, vcs: VcsPort
+) -> None:
     agent = _agent_clone(tmp_path)
     (agent.path / ".git" / name).symlink_to(tmp_path)
 
     with pytest.raises(VcsError, match="Unexpected kind of file"):
-        GitVcsAdapter(Path(GIT)).fetch_branch(agent.repo, agent.path, agent.branch)
+        vcs.fetch_branch(agent.repo, agent.path, agent.branch)
 
 
-def test_cloning_a_repository_that_borrows_objects_makes_a_full_copy(tmp_path: Path) -> None:
-    base, source, clone = tmp_path / "base", tmp_path / "source", tmp_path / "workspace"
+def test_cloning_a_repository_that_borrows_objects_makes_a_full_copy(
+    tmp_path: Path, vcs: VcsPort
+) -> None:
+    base, source, clone = tmp_path / "base", tmp_path / "source", workspace_in(tmp_path)
     base.mkdir()
     _git(base, "init", "-q", "-b", "main")
     _git(base, "commit", "-q", "--allow-empty", "-m", "initial")
     _git(tmp_path, "clone", "-q", "--shared", str(base), str(source))
-    adapter = GitVcsAdapter(Path(GIT))
 
-    adapter.create_isolated_clone(source, "nightdokk/work", clone)
+    vcs.create_isolated_clone(source, "nightdokk/work", clone)
 
     assert not (clone / ".git" / "objects" / "info" / "alternates").exists()
-    assert adapter.fetch_branch(source, clone, "nightdokk/work").changed is False
+    assert vcs.fetch_branch(source, clone, "nightdokk/work").changed is False
 
 
 def test_output_that_is_not_utf8_is_still_read(tmp_path: Path) -> None:

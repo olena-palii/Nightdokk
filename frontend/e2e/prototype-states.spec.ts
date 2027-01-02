@@ -68,7 +68,7 @@ for (const { fault, route, screen, css, found } of [
   },
   {
     fault: 'a button pushed below the screen',
-    route: 'agents/orchestrators/run-118/decisions',
+    route: 'runs/orchestrators/run-118/overview',
     screen: phone,
     css: '[aria-label="Run details"] { min-height: 900px; flex-shrink: 0 }',
     found: /at the bottom/,
@@ -89,7 +89,7 @@ for (const { fault, route, screen, css, found } of [
   },
   {
     fault: 'table lines inside a card',
-    route: 'agents/requests',
+    route: 'runs/requests',
     screen: phone,
     css: '.table-rows td { border-bottom: 1px solid }',
     found: /has a table line inside a card/,
@@ -97,7 +97,7 @@ for (const { fault, route, screen, css, found } of [
   { fault: 'text over other text', route: 'settings', screen: laptop, css: 'main p { margin-top: -14px }', found: /overlaps/ },
   {
     fault: 'a dialog off the screen',
-    route: 'agents/orchestrators',
+    route: 'runs/orchestrators',
     screen: phone,
     css: '[role="dialog"] { translate: 200px }',
     found: /leaves the screen$/m,

@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from pathlib import Path
-from threading import Event
+from threading import Event, Thread
 from uuid import UUID, uuid4
 
 import pytest
@@ -14,18 +14,19 @@ from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.orchestrators import SqliteOrchestratorRepository
 from nightdokk.adapters.sqlite.runs import SqliteRunRepository
+from nightdokk.app.check_logs import check_log
 from nightdokk.app.session_host import SessionHost
 from nightdokk.app.stopping import StartGate
 from nightdokk.core.models import OrchestratorRun, OrchestratorRunState, Session
-from nightdokk.core.ports import ContainerSpec, NodeTimeoutError
+from nightdokk.core.ports import ContainerSpec, NodeTimeoutError, VcsPort
 from nightdokk.core.runs import WorkflowRun, build_runs
 from nightdokk.features.local_checks.models import NIGHTDOKK_CHECKS, CheckSet
 from nightdokk.features.local_checks.service import (
     RETRY_AFTER,
+    STOP_AGAIN_AFTER,
     CheckRuntime,
     CheckSettings,
     LocalChecks,
-    check_log,
 )
 from nightdokk.features.local_checks.sqlite import SqliteCheckRepository
 from support import GIT, Lifecycle
@@ -120,7 +121,7 @@ def checked(lifecycle: Lifecycle, stored_session: tuple[Database, Session]) -> C
     return Checked(lifecycle, host, database, run.id, repo, RecordingNode(), StartGate(), home)
 
 
-def test_green_checks_on_the_handed_over_commit_open_agent_review(checked: Checked) -> None:
+def test_green_checks_on_the_handed_over_commit_are_saved_as_its_verdict(checked: Checked) -> None:
     commit = checked.commit("implemented")
     checked.hand_over(commit)
     checked.node.check_lines = ["$ npm run check:frontend", "all green"]
@@ -129,12 +130,14 @@ def test_green_checks_on_the_handed_over_commit_open_agent_review(checked: Check
 
     checked.checks().tick()
 
-    assert checked.stage() == "agent_review"
+    assert checked.verdicts() == [(commit, 1)]
     assert checked.node.checked_out == [commit]
     (spec,) = checked.node.checks
     assert spec.command == ("/bin/sh", "-c", NIGHTDOKK_CHECKS.script())
     assert " && npm ci --prefix frontend || exit" in spec.command[-1]
     assert " && npm run check:frontend || exit" in spec.command[-1]
+    assert " && npm ci --prefix server || exit" in spec.command[-1]
+    assert " && npm run check:server || exit" in spec.command[-1]
     assert spec.egress.hosts == frozenset()
     assert checked.node.launched == []
     assert checked.node.checks_removed == ["check-1"]
@@ -187,12 +190,13 @@ def test_checks_left_without_a_verdict_run_again_later_and_after_a_restart(
 
     checked.node.check_exit_code = 0
     checked.checks().tick()
-    assert checked.stage() == "agent_review"
+    assert checked.verdicts() == [(commit, 1)]
     assert checked.node.checked_out == [commit, commit]
 
 
 def test_checks_run_again_after_the_retry_delay(checked: Checked) -> None:
-    checked.hand_over(checked.commit("implemented"))
+    commit = checked.commit("implemented")
+    checked.hand_over(commit)
     checks = checked.checks()
     checks.tick()
     assert checked.stage() == "checks"
@@ -201,7 +205,7 @@ def test_checks_run_again_after_the_retry_delay(checked: Checked) -> None:
     checked.lifecycle[3].offset = RETRY_AFTER
     checks.tick()
 
-    assert checked.stage() == "agent_review"
+    assert checked.verdicts() == [(commit, 1)]
 
 
 def test_a_new_commit_needs_its_own_verdict(checked: Checked) -> None:
@@ -210,7 +214,7 @@ def test_a_new_commit_needs_its_own_verdict(checked: Checked) -> None:
     checked.node.check_exit_code = 0
     checks = checked.checks()
     checks.tick()
-    assert checked.stage() == "agent_review"
+    assert checked.verdicts() == [(first, 1)]
 
     second = checked.commit("changed")
     checked.hand_over(second)
@@ -395,6 +399,93 @@ def test_only_one_check_set_runs_at_a_time(checked: Checked) -> None:
     assert len(queued) == 2
 
 
+class WaitingNode(HangingNode):
+    def __init__(self, *, stop_fails: bool) -> None:
+        super().__init__()
+        self.reading = Event()
+        self.stops = 0
+        self.stop_fails = stop_fails
+
+    def stream_logs(self, container_id: str) -> Iterator[str]:
+        self.reading.set()
+        yield from super().stream_logs(container_id)
+
+    def stop_container(self, container_id: str) -> None:
+        self.stops += 1
+        if self.stop_fails and self.stops == 1:
+            raise RuntimeError("podman stop failed")
+        super().stop_container(container_id)
+
+
+@pytest.mark.parametrize("stop_fails", [False, True])
+def test_the_checks_of_a_cancelled_run_stop_and_make_room_for_the_next(
+    checked: Checked, *, stop_fails: bool
+) -> None:
+    node = WaitingNode(stop_fails=stop_fails)
+    checked.node = node
+    node.check_exit_code = 137
+    commit = checked.commit("implemented")
+    checked.hand_over(commit)
+    checks = checked.checks()
+    checking = Thread(target=checks.tick, daemon=True)
+    checking.start()
+    assert node.reading.wait(5)
+
+    checks.tick()
+    assert node.stops == 0
+
+    runs = SqliteOrchestratorRepository(checked.database)
+    run = runs.get_run(checked.run_id)
+    runs.update_run(run.validated_copy(state=OrchestratorRunState.CANCELLED))
+    checks.tick()
+    if stop_fails:
+        checks.tick()
+        assert node.stops == 1
+        checked.lifecycle[3].offset = STOP_AGAIN_AFTER
+        checks.tick()
+    checking.join(5)
+
+    assert not checking.is_alive()
+    assert node.checks_removed == ["check-1"]
+    assert checked.verdicts() == [(commit, None)]
+
+    second = run.validated_copy(id=uuid4())
+    runs.create_run(second)
+    replace(checked, run_id=second.id).hand_over(commit)
+    checks.tick()
+    assert len(node.checks) == 2
+
+
+def test_checks_do_not_start_for_a_run_that_you_cancel_during_the_clone(
+    checked: Checked, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    commit = checked.commit("implemented")
+    checked.hand_over(commit)
+    checked.node.check_exit_code = 0
+    runs = SqliteOrchestratorRepository(checked.database)
+    run = runs.get_run(checked.run_id)
+    clone = type(checked.host.vcs).clone_commit
+
+    def clone_while_you_cancel(vcs: VcsPort, source: Path, sha: str, target: Path) -> None:
+        clone(vcs, source, sha, target)
+        runs.update_run(run.validated_copy(state=OrchestratorRunState.CANCELLED))
+
+    checks = checked.checks()
+    with monkeypatch.context() as patch:
+        patch.setattr(type(checked.host.vcs), "clone_commit", clone_while_you_cancel)
+        checks.tick()
+
+    assert checked.node.checks == []
+    assert checked.verdicts() == [(commit, None)]
+    assert list((checked.host.storage.workspaces / "checks").iterdir()) == []
+
+    second = run.validated_copy(id=uuid4())
+    runs.create_run(second)
+    replace(checked, run_id=second.id).hand_over(commit)
+    checks.tick()
+    assert len(checked.node.checks) == 1
+
+
 def test_a_check_set_needs_a_command() -> None:
     with pytest.raises(ValueError, match="at least one command"):
         CheckSet(commands=())
@@ -412,8 +503,8 @@ def test_a_red_command_stops_the_script_with_the_red_exit_code(tmp_path: Path) -
     assert not (tmp_path / "never").exists()
 
 
-def test_only_local_checks_write_a_verdict() -> None:
-    writer = re.compile(r"\bchecks_passed\s*=\s*[?:\d]|record_verdict", re.IGNORECASE)
+def test_only_the_two_kinds_of_checks_write_a_verdict() -> None:
+    writer = re.compile(r"\bSET checks_passed\s*=\s*[?:\d]|record_verdict", re.IGNORECASE)
     writers = sorted(
         path.relative_to(SOURCE).as_posix()
         for path in SOURCE.rglob("*.py")
@@ -424,6 +515,7 @@ def test_only_local_checks_write_a_verdict() -> None:
         "features/local_checks/ports.py",
         "features/local_checks/service.py",
         "features/local_checks/sqlite.py",
+        "features/request_checks/sqlite.py",
     ]
 
 

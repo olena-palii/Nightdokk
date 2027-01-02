@@ -1,5 +1,25 @@
-export const designSections = ['Goal', 'Design', 'Guarantees', 'Out of scope', 'Accepted limits', 'Acceptance criteria'] as const;
+export const designSections = [
+  'Goal',
+  'Why',
+  'Words',
+  'Design',
+  'Risks',
+  'Limitations',
+  'Guarantees',
+  'Out of scope',
+  'Accepted limits',
+  'Done when',
+] as const;
 export type DesignSection = (typeof designSections)[number];
+
+export interface DesignPicture {
+  title: string;
+  columns: readonly string[];
+  before: readonly (readonly string[])[];
+  after: readonly (readonly string[])[];
+}
+
+export type DesignPictures = Readonly<Record<string, DesignPicture>>;
 
 export interface DesignVersion {
   text: string;
@@ -7,6 +27,7 @@ export interface DesignVersion {
   reason: string;
   at: string;
   small?: true;
+  pictures?: DesignPictures;
 }
 
 export interface NumberedVersion extends DesignVersion {
@@ -16,6 +37,7 @@ export interface NumberedVersion extends DesignVersion {
 export interface DesignApproval {
   version: number;
   at: string;
+  by?: string;
 }
 
 export interface DesignText {
@@ -77,7 +99,7 @@ export function writeSection(text: string, section: DesignSection, body: string)
 }
 
 export function criteriaOf(text: string): string[] {
-  return sectionBody(text, 'Acceptance criteria')
+  return sectionBody(text, 'Done when')
     .split('\n')
     .flatMap((line) => (line.startsWith('- ') ? [line.slice(2).trim()] : []));
 }
@@ -90,9 +112,17 @@ export function numberedVersions({ versions }: Pick<DesignText, 'versions'>): Nu
   return versions.map((version, index) => ({ ...version, number: index + 1 }));
 }
 
+const NO_PICTURES: DesignPictures = {};
+
+function sameContent(design: DesignText, version: number): boolean {
+  return textOf(design, version) === textOf(design) && sameAs(picturesOf(design, version), picturesOf(design));
+}
+
+const sameAs = (one: DesignPictures, other: DesignPictures) => JSON.stringify(one) === JSON.stringify(other);
+
 export function changesSinceApproval(design: DesignText): NumberedVersion[] {
   const approval = lastApproval(design);
-  if (!approval || textOf(design, approval.version) === textOf(design)) return [];
+  if (!approval || sameContent(design, approval.version)) return [];
   return numberedVersions(design).slice(approval.version);
 }
 
@@ -106,6 +136,13 @@ export function approveText<T extends DesignText>(design: T, version: number, at
   return { ...design, approvals: [...design.approvals, { version, at }] };
 }
 
+export function picturesOf(design: Pick<DesignText, 'versions'>, version = currentVersion(design)): DesignPictures {
+  return design.versions[version - 1]?.pictures ?? NO_PICTURES;
+}
+
 export function saveVersion<T extends DesignText>(design: T, version: DesignVersion): T {
-  return version.text === textOf(design) ? design : { ...design, versions: [...design.versions, version] };
+  const kept = design.versions.at(-1)?.pictures;
+  const pictures = version.pictures ?? kept;
+  if (version.text === textOf(design) && sameAs(pictures ?? NO_PICTURES, kept ?? NO_PICTURES)) return design;
+  return { ...design, versions: [...design.versions, { ...version, ...(pictures ? { pictures } : {}) }] };
 }

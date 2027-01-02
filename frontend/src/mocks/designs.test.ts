@@ -1,16 +1,19 @@
 import { expect, it } from 'vitest';
-import { designStatuses, isClosed, managerOf } from '@/domain/designs';
-import { designOfTicket } from '@/domain/designPlaces';
+import { designStatuses, isClosed } from '@/domain/designs';
+import { designOfTicket } from '@/domain/designStories';
 import { runIdsOf } from '@/domain/tasks';
-import { changesSinceApproval, criteriaOf, designSections, sectionsOf, textOf } from '@/domain/designText';
+import { isParted, partsRefusal, picturesIn } from '@/domain/designParts';
+import { changesSinceApproval, criteriaOf, designSections, numberedVersions, picturesOf, sectionsOf, textOf } from '@/domain/designText';
 import { INITIAL_DESIGNS, LAST_DESIGN_NUMBER } from './designs';
-import { INITIAL_NOTES, INITIAL_TASKS, INITIAL_TICKETS } from './mockData';
+import { withHomeRuns } from './homeRuns';
+import { INITIAL_NOTES, INITIAL_RUNS, INITIAL_TASKS, INITIAL_TICKETS } from './mockData';
+import { MAX_TABLE_ROWS } from '@/domain/proofs';
 
 const repeated = (ids: readonly string[]) => ids.filter((id, index) => ids.indexOf(id) !== index);
 
-it('shows every status, a design without a manager, and one that changed after its approval', () => {
+it('shows every status, an open design without a story, and one that changed after its approval', () => {
   expect(new Set(INITIAL_DESIGNS.map(({ status }) => status))).toEqual(new Set(designStatuses));
-  expect(INITIAL_DESIGNS.some((design) => managerOf(design) === null && !isClosed(design))).toBe(true);
+  expect(INITIAL_DESIGNS.some((design) => design.status === 'design' && design.storyId === null && !isClosed(design))).toBe(true);
   expect(INITIAL_DESIGNS.some((design) => changesSinceApproval(design).length > 0)).toBe(true);
 });
 
@@ -32,7 +35,7 @@ it('links every run that wrote a version of a design to a ticket of that design'
   expect(written.filter((pair) => !linked.includes(pair))).toEqual([]);
 });
 
-it('shares its numbers with the notes in Knowledge without repeating one', () => {
+it('shares its numbers with the vault notes without repeating one', () => {
   expect(repeated([...INITIAL_DESIGNS, ...INITIAL_NOTES].map(({ id }) => id))).toEqual([]);
   expect(Math.max(...INITIAL_DESIGNS.map(({ id }) => Number(id.replace('design-', ''))))).toBe(LAST_DESIGN_NUMBER);
 });
@@ -45,10 +48,31 @@ it('changes the text in every version, and uses only the known sections', () => 
   }
 });
 
-it('gives every proof a criterion of its design, and every picture a place in the text', () => {
+it('gives every proof of a run a point of its design, and no table more than 10 rows', () => {
+  const points = withHomeRuns(INITIAL_RUNS).flatMap((run) => run.review.criteria);
+  const ofDesigns = points.filter(({ design }) => design !== undefined);
+  expect(ofDesigns.length).toBeGreaterThan(0);
+  const stray = ofDesigns.filter(({ text, design }) => {
+    const found = INITIAL_DESIGNS.find(({ id }) => id === design);
+    return !found || !criteriaOf(textOf(found)).includes(text);
+  });
+  expect(stray).toEqual([]);
+  const tables = points.flatMap(({ proof }) => (proof?.evidence.kind === 'table' ? [proof.evidence.rows.length] : []));
+  expect(tables.length).toBeGreaterThan(0);
+  expect(Math.max(...tables)).toBeLessThanOrEqual(MAX_TABLE_ROWS);
+});
+
+it('gives every picture a place in the text', () => {
   for (const design of INITIAL_DESIGNS) {
-    const text = textOf(design);
-    expect(design.proofs.filter(({ criterion }) => !criteriaOf(text).includes(criterion)), design.id).toEqual([]);
-    expect(Object.keys(design.pictures).filter((name) => !text.includes(`](${name})`)), design.id).toEqual([]);
+    for (const { number, text } of numberedVersions(design)) {
+      const names = Object.keys(picturesOf(design, number));
+      expect(names.sort(), `${design.id} v${String(number)}`).toEqual(picturesIn(text).sort());
+    }
   }
+});
+
+it('keeps every design with parts within the limits', () => {
+  const texts = INITIAL_DESIGNS.flatMap(({ versions }) => versions.map(({ text }) => text));
+  expect(texts.filter(isParted).length).toBeGreaterThan(0);
+  expect(texts.map((text) => partsRefusal(text)).filter(Boolean)).toEqual([]);
 });

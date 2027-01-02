@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { boardIdsOf } from '@/domain/managerBoards';
+import { openQuestions } from '@/domain/designs';
 import type { Manager } from '@/domain/managers';
+import { useDesignsAsking } from '@/features/design-questions/useDesignsAsking';
 import { dayHeading } from '@/domain/runDays';
 import { dayOf } from '@/domain/today';
 import type { ManagerTab } from '@/domain/route';
@@ -9,7 +10,7 @@ import { FullViewContext } from '@/features/record-text/fullView';
 import { QuestionsTab } from '@/features/manager-questions/QuestionsTab';
 import { ManagerSettingsTab } from '@/features/manager-settings/ManagerSettingsTab';
 import { ProofTab } from '@/features/manager-proof/ProofTab';
-import { RecordLink } from '@/features/linked-text/LinkedText';
+import { RecordLink } from '@/features/linked-text/RecordLink';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
 import { useManagersStore } from '@/store/managers';
 import { useBoardsStore } from '@/store/boards';
@@ -27,8 +28,9 @@ const TABS: readonly TabItem<ManagerTab>[] = [
   { id: 'settings', label: 'Settings', icon: <Glyph name="settings" size={16} />, atEnd: true },
 ];
 
-function tabsOf({ questions, archivedOn }: Manager): readonly TabItem<ManagerTab>[] {
-  return TABS.map((tab) => (tab.id === 'questions' && questions.length > 0 && !archivedOn ? { ...tab, count: questions.length } : tab));
+function tabsOf({ archivedOn, lead }: Manager, open: number): readonly TabItem<ManagerTab>[] {
+  const tabs = lead ? TABS.filter(({ id }) => id !== 'plan') : TABS;
+  return tabs.map((tab) => (tab.id === 'questions' && open > 0 && !archivedOn ? { ...tab, count: open } : tab));
 }
 
 interface OpenTab {
@@ -48,7 +50,7 @@ function TabContent({ manager, tab, proofId }: OpenTab) {
     case 'proof':
       return <ProofTab manager={manager} proofId={proofId} />;
     case 'questions':
-      return <QuestionsTab manager={manager} />;
+      return <QuestionsTab manager={manager} withDesigns />;
     case 'settings':
       return <ManagerSettingsTab manager={manager} />;
   }
@@ -75,7 +77,8 @@ interface ManagerCardProps extends OpenManager {
 function ManagerCard({ manager, tab, proofId, onTabChange, titleTag: Title, actions }: ManagerCardProps) {
   const { changeEmoji } = useManagersStore();
   const { boards } = useBoardsStore();
-  const led = boards.filter(({ id }) => boardIdsOf(manager).includes(id));
+  const board = boards.find(({ id }) => id === manager.boardId);
+  const open = useDesignsAsking(manager).reduce((sum, design) => sum + openQuestions(design).length, manager.questions.length);
   return (
     <Panel as="section" aria-label={manager.name} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <header className="space-y-0.5 px-5 pt-4 pb-2">
@@ -96,15 +99,15 @@ function ManagerCard({ manager, tab, proofId, onTabChange, titleTag: Title, acti
         </div>
         <p className="run-meta">
           {manager.projectId ? <ProjectLabel projectId={manager.projectId} /> : <span>All projects</span>}
-          {led.map(({ id, key, name }) => (
-            <RecordLink key={id} to={{ page: 'boards', boardId: id }}>
-              Board {key} {name}
+          {board ? (
+            <RecordLink to={{ page: 'boards', boardId: board.id }}>
+              Board {board.key} {board.name}
             </RecordLink>
-          ))}
+          ) : null}
           {manager.archivedOn ? <span>archived {dayHeading(dayOf(manager.archivedOn)).date}</span> : null}
         </p>
       </header>
-      <Tabs label="Manager details" tabs={tabsOf(manager)} value={tab} onChange={onTabChange} className="shrink-0 px-3" />
+      <Tabs label="Manager details" tabs={tabsOf(manager, open)} value={tab} onChange={onTabChange} className="shrink-0 px-3" />
       <TabPanel key={`${manager.id}-${tab}`} manager={manager} tab={tab} proofId={proofId} />
     </Panel>
   );

@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '@/api/client';
 import { parseSessionEvent } from '@/api/events';
-import type { SessionEvent, SessionState } from '@/api/types';
-
-const FINAL_STATES: readonly SessionState[] = ['completed', 'failed', 'cancelled'];
+import type { SessionEvent } from '@/api/types';
 
 export interface RejectedEvent {
   problem: string;
@@ -11,44 +9,80 @@ export interface RejectedEvent {
 }
 
 interface Stream {
-  sessionId: string;
-  events: SessionEvent[];
-  rejected: RejectedEvent[];
+  sessionId: string | null;
+  events: readonly SessionEvent[];
+  rejected: readonly RejectedEvent[];
 }
 
-const emptyStream = (sessionId: string): Stream => ({ sessionId, events: [], rejected: [] });
+const SHOW_EVERY_MS = 100;
+const SILENT_MS = 45_000;
 
-function withEvent(stream: Stream, event: SessionEvent): Stream {
-  return stream.events.some(({ id }) => id === event.id) ? stream : { ...stream, events: [...stream.events, event] };
+const emptyStream = (sessionId: string | null): Stream => ({ sessionId, events: [], rejected: [] });
+
+function withEvents(stream: Stream, arrived: readonly SessionEvent[]): Stream {
+  const events = [...stream.events];
+  for (const event of arrived) if (event.id > (events.at(-1)?.id ?? 0)) events.push(event);
+  return events.length === stream.events.length ? stream : { ...stream, events };
 }
 
 function withRejected(stream: Stream, rejected: RejectedEvent): Stream {
   return stream.rejected.some(({ data }) => data === rejected.data) ? stream : { ...stream, rejected: [...stream.rejected, rejected] };
 }
 
-function endsStream(event: SessionEvent): boolean {
-  return event.kind === 'state_changed' && 'state' in event.payload && FINAL_STATES.includes(event.payload.state);
-}
-
-export function useEventStream(sessionId: string) {
+export function useEventStream(sessionId: string | null, shown = true) {
   const [stream, setStream] = useState(() => emptyStream(sessionId));
 
   useEffect(() => {
-    const source = api.eventStream(sessionId);
+    if (sessionId === null || !shown) return undefined;
+    let source: EventSource;
+    let silence: ReturnType<typeof setTimeout> | undefined;
+    let arrived: SessionEvent[] = [];
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const update = (change: (stream: Stream) => Stream) =>
       setStream((previous) => change(previous.sessionId === sessionId ? previous : emptyStream(sessionId)));
-    source.addEventListener('message', ({ data }: MessageEvent<string>) => {
+    const showArrived = () => {
+      const events = arrived;
+      arrived = [];
+      timer = undefined;
+      update((previous) => withEvents(previous, events));
+    };
+    const expectSign = () => {
+      clearTimeout(silence);
+      silence = setTimeout(() => {
+        source.close();
+        connect();
+      }, SILENT_MS);
+    };
+    const receive = ({ data }: MessageEvent<string>) => {
+      expectSign();
       const event = parseSessionEvent(data, sessionId);
       if ('problem' in event) {
         console.error(`Live event rejected: ${event.problem}`, data);
         update((previous) => withRejected(previous, { problem: event.problem, data }));
         return;
       }
-      update((previous) => withEvent(previous, event));
-      if (endsStream(event)) source.close();
-    });
-    return () => source.close();
-  }, [sessionId]);
+      arrived.push(event);
+      timer ??= setTimeout(showArrived, SHOW_EVERY_MS);
+    };
+    const end = () => {
+      clearTimeout(silence);
+      source.close();
+    };
+    const connect = () => {
+      source = api.eventStream(sessionId);
+      source.addEventListener('open', expectSign);
+      source.addEventListener('alive', expectSign);
+      source.addEventListener('message', receive);
+      source.addEventListener('over', end);
+      expectSign();
+    };
+    connect();
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(silence);
+      source.close();
+    };
+  }, [sessionId, shown]);
 
   return stream.sessionId === sessionId ? stream : emptyStream(sessionId);
 }

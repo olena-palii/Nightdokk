@@ -1,14 +1,14 @@
 import os
 import shutil
-import signal
 import subprocess
 from collections.abc import Callable, Generator, Mapping, Sequence
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory, TemporaryFile
 from time import monotonic
 from typing import NamedTuple
 
+from nightdokk.adapters.host import kill_group
 from nightdokk.core.ports import VcsError
 
 _NEVER_PROMPT = {"GIT_TERMINAL_PROMPT": "0"}
@@ -18,6 +18,25 @@ _NEVER_ASK = _NEVER_PROMPT | {
     "GIT_ASKPASS": "",
     "SSH_ASKPASS_REQUIRE": "never",
 }
+
+_ON_GITHUB = {
+    "GIT_CONFIG_GLOBAL": os.devnull,
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "GIT_GRAFT_FILE": os.devnull,
+    "GIT_NO_REPLACE_OBJECTS": "1",
+    "LC_ALL": "C",
+}
+
+_ON_GITHUB_SETTINGS = (
+    "advice.graftFileDeprecated=false",
+    "core.hooksPath=/dev/null",
+    "credential.helper=",
+    "credential.https://github.com.helper=!gh auth git-credential",
+    "protocol.ext.allow=never",
+    "push.followTags=false",
+    "push.gpgSign=false",
+    "push.recurseSubmodules=no",
+)
 
 _CHOOSES_REPOSITORY = {
     "GIT_ALTERNATE_OBJECT_DIRECTORIES",
@@ -32,6 +51,8 @@ _CHOOSES_REPOSITORY = {
 }
 
 _NETWORK_SECONDS = 60.0
+_LONG_SECONDS = 900.0
+_LONG = {"fetch", "push", "checkout"}
 _STOP_CHECK_SECONDS = 0.2
 
 _CLONE_ENVIRONMENT = _NEVER_PROMPT | {
@@ -91,14 +112,10 @@ def _run(command: list[str], cwd: Path, environment: Mapping[str, str], args: Se
     return result.stdout.decode(errors="replace")
 
 
-def _kill_group(process: subprocess.Popen[bytes]) -> None:
-    with suppress(ProcessLookupError, PermissionError):
-        os.killpg(process.pid, signal.SIGKILL)
-    process.wait()
-
-
-def _wait_for(process: subprocess.Popen[bytes], shown: str, is_stopped: Callable[[], bool]) -> int:
-    deadline = monotonic() + _NETWORK_SECONDS
+def _wait_for(
+    process: subprocess.Popen[bytes], shown: str, is_stopped: Callable[[], bool], seconds: float
+) -> int:
+    deadline = monotonic() + seconds
     while True:
         try:
             return process.wait(timeout=_STOP_CHECK_SECONDS)
@@ -106,7 +123,46 @@ def _wait_for(process: subprocess.Popen[bytes], shown: str, is_stopped: Callable
             if is_stopped():
                 raise VcsError(f"{shown} was stopped") from None
             if monotonic() >= deadline:
-                raise VcsError(f"{shown} did not finish in {_NETWORK_SECONDS:g} seconds") from None
+                raise VcsError(f"{shown} did not finish in {seconds:g} seconds") from None
+
+
+class _Program(NamedTuple):
+    command: list[str]
+    cwd: Path
+    environment: Mapping[str, str]
+    seconds: float | None = None
+
+
+def _run_over_network(
+    program: _Program, args: Sequence[str], is_stopped: Callable[[], bool]
+) -> str:
+    shown = f"git {' '.join(args)}"
+    if is_stopped():
+        raise VcsError(f"{shown} was stopped")
+    with TemporaryFile() as said, TemporaryFile() as errors:
+        try:
+            process = subprocess.Popen(
+                program.command,
+                cwd=program.cwd,
+                env=dict(program.environment),
+                stdin=subprocess.DEVNULL,
+                stdout=said,
+                stderr=errors,
+                start_new_session=True,
+            )
+        except OSError as exc:
+            raise VcsError(f"{shown} failed to execute: {exc}") from exc
+        try:
+            seconds = _NETWORK_SECONDS if program.seconds is None else program.seconds
+            exit_code = _wait_for(process, shown, is_stopped, seconds)
+        except BaseException:
+            kill_group(process)
+            raise
+        if exit_code != 0:
+            errors.seek(0)
+            raise VcsError(f"{shown} failed: {errors.read().decode(errors='replace').strip()}")
+        said.seek(0)
+        return said.read().decode(errors="replace")
 
 
 def _clone_environment(home: Path) -> dict[str, str]:
@@ -220,6 +276,15 @@ class CloneGit:
         place = _Place(self.repository, self.repository / ".git", self._clone)
         return _isolated(self._git, place, arguments, [command, *args])
 
+    def uncommitted_changes(self) -> str:
+        info = _agent_entry(self._clone / ".git", "info", Path.is_dir)
+        excludes = _agent_entry(info, "exclude", Path.is_file) if info else None
+        if excludes is not None:
+            copied = self.repository / ".git" / "info"
+            copied.mkdir(exist_ok=True)
+            shutil.copyfile(excludes, copied / "exclude")
+        return self.run("status", ["--porcelain"])
+
     def setting(self, name: str) -> str | None:
         return _read_clone_config(self._git, self._clone / ".git", self.repository).get(name)
 
@@ -234,6 +299,15 @@ class Git:
     def run_in_scratch(self, git_dir: Path, args: Sequence[str]) -> str:
         home = git_dir.parent
         return _isolated(self._git, _Place(home, git_dir, home), args, args)
+
+    def run_on_github(
+        self, args: Sequence[str], folder: Path, is_stopped: Callable[[], bool]
+    ) -> str:
+        environment = os.environ | _NEVER_ASK | _ON_GITHUB
+        settings = [argument for setting in _ON_GITHUB_SETTINGS for argument in ("-c", setting)]
+        command = [str(self._git), *settings, *args]
+        seconds = _LONG_SECONDS if args[0] in _LONG else _NETWORK_SECONDS
+        return _run_over_network(_Program(command, folder, environment, seconds), args, is_stopped)
 
     def check_out_agent_commit(self, clone: Path, commit: str) -> None:
         with TemporaryDirectory(prefix="nightdokk-git-") as home:
@@ -270,28 +344,5 @@ class OwnCheckoutGit:
         return _run([*self._command, *args], self._folder, environment, args)
 
     def run_over_network(self, args: Sequence[str], is_stopped: Callable[[], bool]) -> None:
-        shown = f"git {' '.join(args)}"
-        if is_stopped():
-            raise VcsError(f"{shown} was stopped")
-        with TemporaryFile() as errors:
-            try:
-                process = subprocess.Popen(
-                    [*self._command, *args],
-                    cwd=self._folder,
-                    env=self._environment | _NEVER_ASK,
-                    stdin=subprocess.DEVNULL,
-                    stdout=subprocess.DEVNULL,
-                    stderr=errors,
-                    start_new_session=True,
-                )
-            except OSError as exc:
-                raise VcsError(f"{shown} failed to execute: {exc}") from exc
-            try:
-                exit_code = _wait_for(process, shown, is_stopped)
-            except BaseException:
-                _kill_group(process)
-                raise
-            if exit_code != 0:
-                errors.seek(0)
-                problem = errors.read().decode(errors="replace").strip()
-                raise VcsError(f"{shown} failed: {problem}")
+        program = _Program([*self._command, *args], self._folder, self._environment | _NEVER_ASK)
+        _run_over_network(program, args, is_stopped)

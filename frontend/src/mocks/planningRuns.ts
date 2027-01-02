@@ -23,7 +23,7 @@ export const PLANNING_RUNS: Run[] = PLANNED.map(({ id, title, branch, minutesAgo
       projectId: "orbit-audio",
       model: "claude-sonnet", modelVersion: "5.6", effort: "medium",
       status: { state: "running" },
-      stage: "reproduce",
+      stage: "work",
       now: "Preparing the plan",
       review: { summary: "I ask until the task is clear, then write the plan for you to approve.", criteria: [], blocks: [] },
         elapsedSec: 120,

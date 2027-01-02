@@ -10,6 +10,7 @@ import { RunSplit } from '@/features/agents/RunSplit';
 import { NewRunDialog } from '@/features/new-run/NewRunDialog';
 import { ChoiceChips } from '@/features/review-cost-parts/ChoiceChips';
 import { useVisibleRuns } from '@/store/visibleRuns';
+import { useKindFilter } from './useKindFilter';
 import { Button, Input, PageHeader, Tabs, type TabItem } from '@/ui';
 
 export interface SessionsViewProps {
@@ -30,7 +31,7 @@ const FILTERS: readonly { value: SessionFilter; label: string }[] = [
   { value: 'working', label: 'Internal' },
   { value: 'external', label: 'External' },
   { value: 'blind_test', label: 'Blind tests' },
-  { value: 'orchestrator', label: 'Orchestrator' },
+  { value: 'orchestrator', label: 'Run' },
 ];
 
 function emptyMessage(term: string, filter: SessionFilter, tab: SessionTab): string {
@@ -44,16 +45,11 @@ function matches(run: Run, term: string): boolean {
   );
 }
 
+const follows = (filter: SessionFilter, opened: SessionFilter) => filter !== 'all' || opened === 'orchestrator';
+
 function useSessionFilter(openRun: Run | null) {
-  const openKind = openRun && sessionKind(openRun);
-  const openId = openRun?.id;
-  const [filter, setFilter] = useState<SessionFilter>(openKind ?? 'working');
-  const [seenId, setSeenId] = useState(openId);
-  if (seenId !== openId) {
-    setSeenId(openId);
-    if (openKind && (filter !== 'all' || openKind === 'orchestrator')) setFilter(openKind);
-  }
-  return [filter, setFilter] as const;
+  const kind = openRun && sessionKind(openRun);
+  return useKindFilter<SessionFilter>(openRun && kind && { id: openRun.id, kind }, 'working', follows);
 }
 
 export function SessionsView({

@@ -15,16 +15,25 @@ it('counts only the merged pull requests of the project chosen in the header', (
   expect(mergedInChart()).toBe(47);
 });
 
-it('opens history inside Lab Statistics and respects the header project filter', () => {
+it('opens Project history from the menu and respects the header project filter', () => {
+  window.location.hash = '#/statistics/overview';
   render(<PrototypeApp />);
-  fireEvent.click(screen.getByRole('button', { name: 'Statistics' }));
-  fireEvent.click(screen.getByRole('tab', { name: 'History' }));
-  expect(window.location.hash).toBe('#/statistics/history');
-
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Pages' })).getByRole('button', { name: 'Project history' }));
+  expect(window.location.hash).toBe('#/history');
   expect(screen.getByRole('heading', { name: 'Unify hover colors on secondary buttons' })).toBeVisible();
 
   const headerFilter = screen.getByRole('group', { name: 'Project filter' });
   fireEvent.click(within(headerFilter).getByRole('button', { name: 'OrbitAudio' }));
   expect(screen.getByRole('heading', { name: 'Debounce rapid notification bursts' })).toBeVisible();
   expect(screen.queryByRole('heading', { name: 'Unify hover colors on secondary buttons' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^Rollback/ })).not.toBeInTheDocument();
+});
+
+it('leads the old address of the Statistics tab to the page, with the chat of the project lead', () => {
+  window.location.hash = '#/statistics/history';
+  render(<PrototypeApp />);
+  expect(screen.getByRole('heading', { level: 1, name: 'Project history' })).toBeVisible();
+  expect(screen.getByRole('tab', { name: 'History' })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.queryByRole('tablist', { name: 'Statistics sections' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Nightdokk lead/ })).toBeVisible();
 });

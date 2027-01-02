@@ -10,6 +10,12 @@ describe('PrototypeApp', () => {
     window.location.hash = '';
   });
 
+  it('leads an old link to the Inbox to the start page', () => {
+    window.location.hash = '#/inbox';
+    render(<PrototypeApp />);
+    expect(window.location.hash).toBe('#/home');
+  });
+
   it('opens a board plan at once on the Plan tab and returns to the board', async () => {
     window.location.hash = '#/boards/brd-1';
     render(<PrototypeApp />);
@@ -74,7 +80,7 @@ describe('PrototypeApp', () => {
   });
 
   it('shows on the overview of a waiting run the finding that blocks it', () => {
-    window.location.hash = '#/agents/requests/run-105/overview';
+    window.location.hash = '#/runs/requests/run-105/overview';
     render(<PrototypeApp />);
     expect(screen.getByRole('group', { name: 'Run status' })).toHaveTextContent('Needs you');
     expect(screen.queryByText('1 blocking finding open')).not.toBeInTheDocument();
@@ -84,7 +90,7 @@ describe('PrototypeApp', () => {
   });
 
   it('opens the session of a step from the Effort of a run, and the run from the session', () => {
-    window.location.hash = '#/agents/ready/run-103/effort';
+    window.location.hash = '#/runs/ready/run-103/effort';
     render(<PrototypeApp />);
     const steps = within(screen.getByRole('region', { name: 'Step times' })).getAllByRole('link', { name: /^session-\d+$/ });
     expect(steps).toHaveLength(3);
@@ -93,8 +99,8 @@ describe('PrototypeApp', () => {
     const session = link.textContent;
     fireEvent.click(link);
     expect(window.location.hash).toBe(`#/run/${session}`);
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Implement · Add CSV import validation');
-    expect(screen.getByRole('log', { name: 'Conversation' })).toHaveTextContent('The verify step failed');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Run agent · Add CSV import validation');
+    expect(screen.getByRole('log', { name: 'Conversation' })).toHaveTextContent('opened PR #218');
     const head = screen.getByRole('group', { name: 'Run status' }).closest<HTMLElement>('.run-head-bar');
     if (!head) throw new Error('The session has no head');
     fireEvent.click(within(head).getByRole('link', { name: 'run-103' }));
@@ -103,7 +109,7 @@ describe('PrototypeApp', () => {
   });
 
   it('links the pull request from the overview and the report of a run', () => {
-    window.location.hash = '#/agents/ready/run-103/overview';
+    window.location.hash = '#/runs/ready/run-103/overview';
     render(<PrototypeApp />);
     const href = 'https://github.com/nightdokk-demo/grand-capital/pull/218';
     expect(screen.getByRole('link', { name: 'PR #218' })).toHaveAttribute('href', href);
@@ -115,7 +121,7 @@ describe('PrototypeApp', () => {
     ['orchestrators', 'run-114', /run-114/, /run-107/],
     ['done', 'run-111', /run-111/, /run-112/],
   ])('keeps the active detail tab when switching %s rows', (tab, first, firstRow, secondRow) => {
-    window.location.hash = `#/agents/${tab}/${first}/chat`;
+    window.location.hash = `#/runs/${tab}/${first}/chat`;
     render(<PrototypeApp />);
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
     fireEvent.click(screen.getByRole('row', { name: secondRow }));
@@ -123,18 +129,18 @@ describe('PrototypeApp', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close run details' }));
     fireEvent.click(screen.getByRole('row', { name: firstRow }));
     expect(screen.getByRole('tab', { name: 'Overview', selected: true })).toBeVisible();
-    expect(window.location.hash).toBe(`#/agents/${tab}/${first}/overview`);
+    expect(window.location.hash).toBe(`#/runs/${tab}/${first}/overview`);
   });
 
   it('opens uncommitted Changes from the Dirty label in agents/requests', () => {
-    window.location.hash = '#/agents/requests';
+    window.location.hash = '#/runs/requests';
     render(<PrototypeApp />);
 
     const run = within(screen.getByRole('row', { name: /run-104/ }));
     const dirty = run.getByRole('button', { name: 'Dirty' });
     fireEvent.click(dirty);
     expect(screen.getByRole('tab', { name: /^Changes/, selected: true })).toBeVisible();
-    expect(window.location.hash).toBe('#/agents/requests/run-104/changes');
+    expect(window.location.hash).toBe('#/runs/requests/run-104/changes');
 
     const files = within(screen.getByRole('region', { name: 'Changed files' }));
     const filter = files.getByRole('checkbox', { name: 'Uncommitted changes' });
@@ -235,24 +241,24 @@ describe('PrototypeApp', () => {
   });
 
   it('resolves the same question from full view and returns to a running agent', async () => {
-    window.location.hash = '#/agents/orchestrators/run-105/chat';
+    window.location.hash = '#/runs/orchestrators/run-105/chat';
     render(<PrototypeApp />);
     fireEvent.click(screen.getByRole('button', { name: /Keep full 6-decimal/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Full view' }));
     expect(screen.getByRole('button', { name: /Keep full 6-decimal/ })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Reply' }));
-    await pressBack('← Back to Agents');
+    await pressBack('← Back to Runs');
     expect(screen.queryByLabelText('Reply to run-105')).toBeNull();
     expect(screen.getByRole('log', { name: 'Conversation' })).toHaveTextContent('B) Keep full 6-decimal');
-    expect(screen.getByLabelText('Message Coordinator')).toBeVisible();
+    expect(screen.getByLabelText('Message Run agent')).toBeVisible();
   });
 
   it.each(['run-111', 'run-112', 'run-113'])('keeps the merged report for %s in both views', (id) => {
-    window.location.hash = `#/agents/orchestrators/${id}/chat`;
+    window.location.hash = `#/runs/orchestrators/${id}/chat`;
     render(<PrototypeApp />);
     fireEvent.click(screen.getByRole('tab', { name: 'Report' }));
     const report = screen.getByRole('article', { name: 'Agent report' });
-    expect(report).toHaveTextContent('Acceptance criteria');
+    expect(report).toHaveTextContent('Done when');
     fireEvent.click(screen.getByRole('button', { name: 'Full view' }));
     expect(window.location.hash).toBe(`#/run/${id}/report`);
     expect(screen.getByRole('article', { name: 'Agent report' }).textContent).toBe(report.textContent);
@@ -261,7 +267,7 @@ describe('PrototypeApp', () => {
   });
 
   it('opens a ready run on Report and preserves its selection across both views', () => {
-    window.location.hash = '#/agents/orchestrators/run-115/chat';
+    window.location.hash = '#/runs/orchestrators/run-115/chat';
     render(<PrototypeApp />);
     fireEvent.click(screen.getByRole('tab', { name: 'Report' }));
     fireEvent.click(screen.getByRole('button', { name: 'B · Transfer details' }));
@@ -282,14 +288,14 @@ describe('PrototypeApp', () => {
   });
 
   it('opens the final report from Ready', () => {
-    window.location.hash = '#/agents/ready';
+    window.location.hash = '#/runs/ready';
     render(<PrototypeApp />);
     fireEvent.click(screen.getByRole('row', { name: /run-103/ }));
     expect(screen.getByRole('tab', { name: 'Report', selected: true })).toBeVisible();
   });
 
   it("opens the linked board and focuses the run's task from Overview", async () => {
-    window.location.hash = '#/agents/orchestrators/run-103/overview';
+    window.location.hash = '#/runs/orchestrators/run-103/overview';
     render(<PrototypeApp />);
     const title = 'Reject mixed-currency CSV rows';
     const link = screen.getByRole('link', { name: title });
@@ -333,8 +339,8 @@ describe('PrototypeApp', () => {
     const trigger = screen.getByRole('button', { name: 'Workspace map' });
     fireEvent.click(trigger);
     const nav = screen.getByRole('navigation', { name: 'Main' });
-    fireEvent.click(within(nav).getByRole('button', { name: 'Agents' }));
-    expect(screen.getByRole('heading', { name: 'Agents' })).toBeVisible();
+    fireEvent.click(within(nav).getByRole('button', { name: 'Runs' }));
+    expect(screen.getByRole('heading', { name: 'Runs' })).toBeVisible();
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(trigger);
     fireEvent.keyDown(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Projects' }), {
@@ -375,18 +381,18 @@ describe('PrototypeApp', () => {
     render(<PrototypeApp />);
 
     const boardsNav = screen.getByRole('button', { name: 'Boards' });
-    expect(boardsNav).toHaveTextContent('10');
+    expect(boardsNav).toHaveTextContent('12');
     fireEvent.click(boardsNav);
 
-    expect(screen.getByRole('tab', { name: 'Prototype Refactor' })).toHaveTextContent('1');
+    expect(screen.getByRole('tab', { name: 'Prototype Refactor' })).toHaveTextContent('2');
     const releaseTab = screen.getByRole('tab', { name: 'Release v0.2' });
     expect(releaseTab).toHaveTextContent('1');
     expect(screen.getByRole('tab', { name: 'Statement Importer' })).toHaveTextContent('4');
     fireEvent.click(releaseTab);
 
-    fireEvent.click(screen.getByRole('button', { name: /Open Run reliability · Manager/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open Nightdokk lead' }));
     expect(screen.getByRole('tab', { name: 'Release v0.2' })).not.toHaveTextContent('1');
-    expect(screen.getByRole('button', { name: 'Boards' })).toHaveTextContent('9');
+    expect(screen.getByRole('button', { name: 'Boards' })).toHaveTextContent('11');
 
     fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
     fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Prevention' }));
@@ -435,16 +441,16 @@ describe('PrototypeApp', () => {
     fireEvent.click(within(headerFilter).getByRole('button', { name: 'GrandCapital' }));
     expect(screen.getByText('Affected Issues (0)')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: /Runs/ }));
-    expect(screen.getByText('Related Runs (17)')).toBeInTheDocument();
+    expect(screen.getByText('Related Runs (18)')).toBeInTheDocument();
 
     fireEvent.click(within(headerFilter).getByRole('button', { name: 'All projects' }));
-    expect(screen.getByText('Related Runs (42)')).toBeInTheDocument();
+    expect(screen.getByText('Related Runs (47)')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: /Issues/ }));
     expect(screen.getByText('Affected Issues (6)')).toBeInTheDocument();
   });
 
   it('lists ready runs in the Ready tab and opens review details on click', () => {
-    window.location.hash = '#/agents/ready';
+    window.location.hash = '#/runs/ready';
     render(<PrototypeApp />);
     fireEvent.click(screen.getByRole('row', { name: /Show account names/ }));
     expect(screen.getByRole('group', { name: 'Run status' })).toHaveTextContent(/Round \d+ \/ \d+/);
@@ -452,11 +458,11 @@ describe('PrototypeApp', () => {
   });
 
   it('lets a run past its round limit, or stops one at its budget, from the Requests tab', () => {
-    window.location.hash = '#/agents/requests';
+    window.location.hash = '#/runs/requests';
     render(<PrototypeApp />);
     const statusOf = (runId: string) => {
       act(() => {
-        window.location.hash = `#/agents/orchestrators/${runId}/overview`;
+        window.location.hash = `#/runs/orchestrators/${runId}/overview`;
         window.dispatchEvent(new HashChangeEvent('hashchange'));
       });
       return screen.getByRole('group', { name: 'Run status' });
@@ -471,21 +477,21 @@ describe('PrototypeApp', () => {
     expect(statusOf('run-118')).toHaveTextContent('Cancelled');
   });
 
-  it('starts on Requests when something waits for you', () => {
+  it('starts on Home', () => {
     window.location.hash = '';
     render(<PrototypeApp />);
-    expect(screen.getByRole('tab', { name: /^Requests/, selected: true })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible();
   });
 
-  it('shows the same numbers in the mast, on Agents in the sidebar and on the tabs', () => {
-    window.location.hash = '#/agents/requests';
+  it('shows the same numbers in the mast, on Runs in the sidebar and on the tabs', () => {
+    window.location.hash = '#/runs/requests';
     render(<PrototypeApp />);
     const count = (name: RegExp) => Number(/\d+$/.exec(screen.getByRole('tab', { name }).textContent)?.[0]);
     const requests = count(/^Requests/);
     const ready = count(/^Ready for review/);
     expect(screen.getByRole('button', { name: `${String(requests)} requests` })).toBeVisible();
     expect(screen.getByRole('button', { name: `${String(ready)} ready` })).toBeVisible();
-    const agents = within(screen.getByRole('navigation', { name: 'Pages' })).getByRole('button', { name: 'Agents' });
+    const agents = within(screen.getByRole('navigation', { name: 'Pages' })).getByRole('button', { name: 'Runs' });
     expect(agents).toHaveTextContent(String(requests + ready));
   });
 });

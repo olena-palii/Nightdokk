@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -48,7 +49,7 @@ function isRunning(pid) {
 
 async function world(
   context,
-  { orders = {}, limits = {}, command = null, buildPages, versions, folder = '/code', commitOf, onRestart = () => {} } = {},
+  { orders = {}, limits = {}, command = null, buildPages, open, versions, folder = '/code', commitOf, onRestart = () => {} } = {},
 ) {
   const root = mkdtempSync(path.join(tmpdir(), 'nightdokk-supervisor-'));
   const script = path.join(root, 'backend.mjs');
@@ -99,6 +100,7 @@ async function world(
   const run = () =>
     supervisor.run(folder, {
       versions,
+      open,
       onHealthy: (pages) => happens(`healthy ${++seen.healthy}`).resolve(pages),
       onRestart: () => {
         seen.restartedAfter.push(seen.pids.length);
@@ -468,6 +470,19 @@ test('a backend that never answers is ended', async (context) => {
   assert.deepEqual(seen.pids.filter(isRunning), []);
 });
 
+test('a socket that refuses its type of service, which fetch on macOS throws past every catch, does not end the supervisor', async (context) => {
+  const { setTypeOfService } = Socket.prototype;
+  Socket.prototype.setTypeOfService = () => {
+    throw new Error('setTypeOfService EINVAL');
+  };
+  context.after(() => (Socket.prototype.setTypeOfService = setTypeOfService));
+  const { supervisor, run, happens } = await world(context);
+  const ended = run();
+  await happens('healthy 1');
+  supervisor.stop();
+  assert.equal(await ended, 0);
+});
+
 test('a backend that ignores SIGTERM is killed', async (context) => {
   const { supervisor, seen, run, happens } = await world(context, {
     orders: { 'stopping 1': 'ignore' },
@@ -548,6 +563,23 @@ test('a new version that crashes gives way to the one before it, and is never sh
   assert.deepEqual(versions.said.accepted, ['/code', '/code']);
   assert.deepEqual(seen.aliveAtBoot, [0, 0, 0]);
   assert.equal(versions.said.problems.length, 1);
+  supervisor.stop();
+  assert.equal(await ended, 0);
+});
+
+test('a start whose site cannot be opened gives way to the version before, and is never shown or accepted', async (context) => {
+  const accepted = [];
+  const folders = ['/new', '/old'];
+  const versions = {
+    next: () => folders.shift() ?? null,
+    accept: (folder) => accepted.push(folder),
+    failed: (problem) => problem === 'The site cannot be opened: no port',
+  };
+  const opens = [() => Promise.reject(new Error('no port')), () => Promise.resolve()];
+  const { supervisor, seen, run, happens } = await world(context, { versions, open: () => opens.shift()() });
+  const ended = run();
+  await happens('healthy 1');
+  assert.deepEqual([accepted, seen.folders, seen.healthy], [['/old'], ['/new', '/old'], 1]);
   supervisor.stop();
   assert.equal(await ended, 0);
 });

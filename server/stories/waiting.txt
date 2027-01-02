@@ -1,0 +1,3 @@
+# Stories that the new server cannot play yet: name | pieces of the plan that it waits for.
+# A story leaves this list when it passes and must never come back. It has to leave when each of its
+# pieces has a file in server/moved/. How: docs/development.md, "Stories for both servers".

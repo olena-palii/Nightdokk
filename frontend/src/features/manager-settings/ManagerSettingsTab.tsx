@@ -1,37 +1,19 @@
 import { useState } from 'react';
-import { boardIdsOf } from '@/domain/managerBoards';
+import { isLastActive } from '@/domain/managerBoards';
 import { nameProblem, type Manager } from '@/domain/managers';
+import { useOpenTicketsNote } from '@/features/archive-board/useOpenTicketsNote';
 import { ManagerNameField } from '@/features/manager-name/ManagerNameField';
 import { Part } from '@/features/page-part/Part';
-import { useBoardsStore } from '@/store/boards';
 import { useManagersStore } from '@/store/managers';
 import { Button } from '@/ui';
-import { ManagerBoards } from './ManagerBoards';
 import { WorkSettings } from './WorkSettings';
 
-function useArchive(manager: Manager) {
-  const { id } = manager;
-  const boardIds = boardIdsOf(manager);
-  const { archiveManager, restoreManager } = useManagersStore();
-  const { archiveBoard, unarchiveBoard } = useBoardsStore();
-  return {
-    archive: () => {
-      archiveManager(id);
-      boardIds.forEach(archiveBoard);
-    },
-    restore: () => {
-      restoreManager(id);
-      boardIds.forEach(unarchiveBoard);
-    },
-  };
-}
-
 function ArchivedManager({ manager }: { manager: Manager }) {
-  const { restore } = useArchive(manager);
+  const { restoreManager } = useManagersStore();
   return (
     <div className="space-y-3">
       <p className="text-style-body">This manager is archived. Its records stay as they are.</p>
-      <Button onClick={restore}>Restore the manager</Button>
+      <Button onClick={() => restoreManager(manager.id)}>Restore the manager</Button>
     </div>
   );
 }
@@ -48,18 +30,17 @@ function ManagerName({ manager }: { manager: Manager }) {
 }
 
 function ArchivePart({ manager }: { manager: Manager }) {
-  const { archive } = useArchive(manager);
-  const { managers } = useManagersStore();
-  const last = managers.filter(({ archivedOn }) => !archivedOn).length === 1;
+  const { managers, archiveManager } = useManagersStore();
+  const openTickets = useOpenTicketsNote(manager.boardId);
   return (
     <Part
       title="Archive"
       note={
-        manager.boards.some(({ to }) => to === null)
-          ? 'The manager stops working, and its boards go to the archive too. You can restore them together.'
+        manager.boardId
+          ? `The manager stops working, and its board goes to the archive too. ${openTickets} You can restore them together.`
           : 'The manager stops working. You can restore it.'
       }>
-      <Button disabled={last} onClick={archive}>
+      <Button disabled={isLastActive(managers, manager)} onClick={() => archiveManager(manager.id)}>
         Archive the manager
       </Button>
     </Part>
@@ -70,10 +51,9 @@ export function ManagerSettingsTab({ manager }: { manager: Manager }) {
   if (manager.archivedOn) return <ArchivedManager manager={manager} />;
   return (
     <div className="space-y-8">
-      <ManagerName manager={manager} />
-      <ManagerBoards manager={manager} />
+      {manager.lead ? null : <ManagerName manager={manager} />}
       <WorkSettings manager={manager} />
-      <ArchivePart manager={manager} />
+      {manager.lead ? null : <ArchivePart manager={manager} />}
     </div>
   );
 }

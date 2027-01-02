@@ -4,6 +4,41 @@
 .issue-box {
   container: issue-table / inline-size;
 }
+.plan-box {
+  container: plan-table / inline-size;
+}
+@container plan-table (width < 480px) {
+  .plan-grid,
+  .plan-grid tbody {
+    display: block;
+    min-width: 0;
+  }
+  .plan-grid thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .plan-grid tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+  }
+  .plan-grid tbody td {
+    display: block;
+    padding: 0;
+  }
+  .plan-grid tbody td.plan-cell-work {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .plan-grid tbody td.plan-cell-run {
+    margin-left: auto;
+  }
+}
 .design-box {
   container: design-table / inline-size;
 }

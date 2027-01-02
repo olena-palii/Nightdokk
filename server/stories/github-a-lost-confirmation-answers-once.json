@@ -1,0 +1,24 @@
+{
+  "about": "An answer whose confirmation was lost is not written twice.",
+  "steps": [
+    {"origin": "GitHub"},
+    {"call": "POST /api/runs", "body": {"task": "Add a button"}, "save_as": "run"},
+    {"pass_seconds": 20},
+    {"container": 1, "commits": "feat: one", "says": ["id", "done"], "exits": 0},
+    {"pass_seconds": 20},
+    {"pull_request": 7, "checks": {"tests": "passed"}},
+    {"pass_seconds": 30},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"},
+    {"pull_request": 7, "comment": {"says": "Why?", "thread": "T1"}},
+    {"pass_seconds": 370},
+    {"next": "answer", "gets": "no answer"},
+    {"container": 2, "answers": ["Because"], "says": ["id", "done"], "exits": 0},
+    {"pass_seconds": 180},
+    {"pull_request": 7, "comment": {"says": "And this?", "thread": "T2"}},
+    {"pass_seconds": 370},
+    {"next": "resolve", "gets": "no answer"},
+    {"container": 3, "answers": ["Because too"], "says": ["id", "done"], "exits": 0},
+    {"pass_seconds": 180},
+    {"call": "GET /api/runs/{run.id}", "save_as": "shown"}
+  ]
+}

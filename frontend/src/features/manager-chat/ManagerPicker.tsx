@@ -9,15 +9,25 @@ import { Portrait, Select } from '@/ui';
 
 const NEW = 'new-manager';
 
-export function ManagerPicker() {
-  const { managers, chosen, chooseManager, changeEmoji } = useManagersStore();
+export interface LeadChoice {
+  lead: Manager;
+  chooseLead: (id: string) => void;
+}
+
+export function ManagerPicker({ leadChoice }: { leadChoice?: LeadChoice }) {
+  const { managers, leads, chosen: kept, chooseManager, changeEmoji } = useManagersStore();
+  const chosen = leadChoice?.lead ?? kept;
+  const choose = leadChoice?.chooseLead ?? chooseManager;
   const { projects } = useProjectsStore();
   const [creating, setCreating] = useState(false);
-  const noteOf = ({ profile, projectId }: Manager) => {
+  const noteOf = ({ lead, profile, projectId }: Manager) => {
+    if (lead) return 'Project lead';
     const project = projects.find(({ id }) => id === projectId);
     return `${profile} · ${project?.name ?? 'All projects'}`;
   };
-  const listed = managers.filter((item) => !item.archivedOn);
+  const others = leadChoice ? [] : managers.filter((item) => !item.archivedOn);
+  const listed = [...leads, ...others];
+  const create = { value: NEW, label: 'New manager', icon: <Plus size={16} aria-hidden className="mx-2.5 shrink-0" /> };
   return (
     <>
       <EmojiPicker
@@ -39,9 +49,9 @@ export function ManagerPicker() {
             note: noteOf(item),
             icon: <Portrait emoji={item.emoji} />,
           })),
-          { value: NEW, label: 'New manager', icon: <Plus size={16} aria-hidden className="mx-2.5 shrink-0" /> },
+          ...(leadChoice ? [] : [create]),
         ]}
-        onChange={(id) => (id === NEW ? setCreating(true) : chooseManager(id))}
+        onChange={(id) => (id === NEW ? setCreating(true) : choose(id))}
       />
       {creating ? <NewManagerDialog onClose={() => setCreating(false)} onCreated={() => setCreating(false)} /> : null}
     </>

@@ -1,11 +1,11 @@
 import { runDay } from '@/domain/runDays';
+import { TODAY } from '@/domain/today';
 import type { Run } from '@/domain/types';
-import { cx } from '@/ui';
-import { RowList, type RowColumn } from '@/features/row-list/RowList';
 import { RowTitle } from '@/features/row-list/RowTitle';
 import { ProjectLabel } from '@/features/projects/ProjectLabel';
 import { useShowsSeveralProjects } from '@/features/projects/useShowsSeveralProjects';
 import type { RowActions } from './rowActions';
+import { RunTable } from './RunTable';
 import {
   DirtyLabel,
   EndReason,
@@ -46,53 +46,34 @@ function RunName({ run, actions }: { run: Run; actions: RowActions }) {
   );
 }
 
-function listColumns({ sessions, days, actions }: Pick<RunListProps, 'sessions' | 'days' | 'actions'>, project: boolean): RowColumn<Run>[] {
-  const columns: (RowColumn<Run> | false)[] = [
-    { id: 'state', label: 'State', width: 'w-12', cell: (run) => <RunMark run={run} /> },
-    {
-      id: 'id',
-      label: 'ID',
-      width: 'w-20',
-      cell: (run) => <span className="text-style-code whitespace-nowrap text-text-muted">{run.id}</span>,
-    },
-    {
-      id: 'name',
-      label: sessions ? 'Session' : 'Run',
-      width: cx('w-[33%]', !project && '@min-[960px]/run-list:w-[42%]'),
-      cell: (run) => <RunName run={run} actions={actions} />,
-    },
-    {
-      id: 'status',
-      label: 'Status',
-      cell: (run) => (days ? <EndReason run={run} /> : <RunReason run={run} />),
-    },
-    { id: 'stage', label: 'Stage', width: 'w-34', cell: (run) => <RunStages run={run} /> },
-    project && {
-      id: 'project',
-      label: 'Project',
-      width: 'w-32',
-      cell: (run) => (
-        <span className="flex">
-          <ProjectLabel projectId={run.projectId} />
-        </span>
-      ),
-    },
-    { id: 'ai', label: 'AI', width: 'w-12', cell: (run) => <RunModelIcon run={run} /> },
-    { id: 'time', label: 'Time · Cost', width: 'w-36', align: 'right', cell: (run) => <RunTimeCost run={run} /> },
-    days && { id: 'merged', label: 'Merged', width: 'w-22', align: 'right', cell: (run) => <MergedTime run={run} /> },
-  ];
-  return columns.filter((column) => column !== false);
-}
-
-export function RunList({ runs, selectedRunId, ...shape }: RunListProps) {
-  const columns = listColumns(shape, useShowsSeveralProjects());
+export function RunList({ runs, sessions, days, selectedRunId, actions }: RunListProps) {
+  const project = useShowsSeveralProjects();
   return (
-    <RowList
+    <RunTable
       rows={runs}
-      columns={columns}
-      dayOf={shape.days ? runDay : undefined}
+      nameLabel={sessions ? 'Session' : 'Run'}
+      timeLabel="Time · Cost"
+      wideStatus={days}
+      cells={{
+        state: (run) => <RunMark run={run} />,
+        id: (run) => run.id,
+        name: (run) => <RunName run={run} actions={actions} />,
+        status: (run) => (days ? <EndReason run={run} /> : <RunReason run={run} />),
+        stage: (run) => <RunStages run={run} />,
+        project: project
+          ? (run) => (
+              <span className="flex">
+                <ProjectLabel projectId={run.projectId} />
+              </span>
+            )
+          : undefined,
+        ai: (run) => <RunModelIcon run={run} />,
+        time: (run) => <RunTimeCost run={run} />,
+        merged: days ? (run) => <MergedTime run={run} /> : undefined,
+      }}
+      days={days ? { dayOf: runDay, today: TODAY } : undefined}
       selectedId={selectedRunId}
-      onSelect={shape.actions.onSelect}
+      onSelect={actions.onSelect}
     />
   );
 }

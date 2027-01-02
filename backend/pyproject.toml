@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "nightdokk"
 version = "0.1.0"
 description = "Personal web Control Plane and orchestrator for isolated CLI AI agents"
-license = "Apache-2.0"
+license = "MIT"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115.0",
@@ -92,6 +92,8 @@ ban-relative-imports = "all"
 
 [tool.vulture]
 paths = ["src"]
+# Every message to the executor is described before the code that answers it exists.
+exclude = ["*/nightdokk/executor/*messages.py", "*/nightdokk/executor/fields.py"]
 min_confidence = 60
 ignore_decorators = ["@router.*", "@field_validator", "@model_validator"]
 ignore_names = [
@@ -101,6 +103,8 @@ ignore_names = [
     "build_app",
     "build_app_from_env",
     "last_heartbeat_at",
+    "capabilities",
+    "commit_sha",
     "accent_color",
     "background_style",
     "badge_icon",
@@ -115,6 +119,8 @@ ignore_names = [
     "totals",
     "brings",
     "keeps_running",
+    "stops_agent",
+    "uncommitted_changes",
     "session_count",
     "completion_rate",
     "median_duration_seconds",

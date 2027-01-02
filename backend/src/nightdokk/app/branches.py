@@ -1,6 +1,5 @@
 import logging
 from collections.abc import Mapping
-from pathlib import Path
 from threading import RLock
 from uuid import UUID
 
@@ -8,6 +7,7 @@ from nightdokk.app.node_watch import require_node
 from nightdokk.app.session_executor import SessionExecutor
 from nightdokk.app.session_host import SessionHost
 from nightdokk.app.session_repositories import SessionRepositories
+from nightdokk.app.stopping import SessionIsClosingError
 from nightdokk.core.forbidden import (
     Finding,
     ForbiddenPhrases,
@@ -23,10 +23,13 @@ from nightdokk.core.models import (
     Session,
 )
 from nightdokk.core.ports import (
+    BranchAdditions,
     BranchMovedError,
     ContainerNotStoppedError,
     NodeUnavailableError,
 )
+from nightdokk.core.secret_search import SecretSearchPort, secrets_report
+from nightdokk.core.state_machine import TERMINAL_STATES
 
 _logger = logging.getLogger(__name__)
 
@@ -37,6 +40,10 @@ class _StopAgainError(RuntimeError):
     pass
 
 
+class _NoSearchError(RuntimeError):
+    pass
+
+
 class BranchFetcher:
     def __init__(
         self,
@@ -44,17 +51,20 @@ class BranchFetcher:
         repositories: SessionRepositories,
         host: SessionHost,
         environment: Mapping[str, str],
+        secrets: SecretSearchPort | None = None,
     ) -> None:
         self._executor = SessionExecutor(repositories, host)
         self._environment = environment
+        self._secrets = secrets
         self._sessions = repositories.sessions
-        self._projects = repositories.projects
+        self._folder_of = repositories.folder_of
         self._execution = host.execution
         self._vcs = host.vcs
         self._clock = host.clock
         self._storage = host.storage
         self._lock = RLock()
         self._waits_for_node = False
+        self._waits_for_search = False
         self._stop_failed: set[UUID] = set()
 
     def tick(self) -> None:
@@ -64,6 +74,9 @@ class BranchFetcher:
     def fetch_once(self, session_id: UUID) -> BranchFetch | None:
         with self._lock:
             session = self._sessions.get_session(session_id)
+            is_over = session.state in TERMINAL_STATES or session.archived_at is not None
+            if not is_over:
+                return None
             return session.branch_fetch or self.fetch(session)
 
     def fetch(self, session: Session) -> BranchFetch | None:
@@ -76,6 +89,13 @@ class BranchFetcher:
         except (NodeUnavailableError, _StopAgainError) as exc:
             self._report_wait(session, exc)
             return None
+        except SessionIsClosingError:
+            return None
+        except _NoSearchError:
+            if not self._waits_for_search:
+                _logger.warning("The search for secrets is not installed, so runs wait for it")
+            self._waits_for_search = True
+            return None
         except BranchMovedError as exc:
             _logger.warning("The branch fetch of session %s starts again: %s", session.id, exc)
             return None
@@ -86,6 +106,7 @@ class BranchFetcher:
             _logger.warning("Branch fetch failed for session %s: %s", session.id, exc)
             result = BranchFetchFailed(at=self._clock.now(), error=str(exc))
         self._waits_for_node = False
+        self._waits_for_search = False
         self._stop_failed.discard(session.id)
         with self._sessions.stream_transaction():
             current = self._sessions.get_session(session.id)
@@ -101,6 +122,8 @@ class BranchFetcher:
         require_node(self._execution)
         try:
             self._executor.stop_containers(session.id)
+        except SessionIsClosingError:
+            raise
         except (OSError, RuntimeError) as exc:
             require_node(self._execution)
             if session.id in self._stop_failed:
@@ -110,27 +133,36 @@ class BranchFetcher:
 
     def _attempt(self, session: Session) -> BranchFetch:
         workspace = self._storage.workspace(session)
-        if not workspace.exists():
+        if not self._vcs.has_workspace(workspace):
             return BranchFetchDone(kind="no_workspace", at=self._clock.now())
+        secrets = None if session.orchestrator is None else self._secrets
+        if secrets is not None and not secrets.is_ready():
+            raise _NoSearchError
         self._stop_so_no_commit_follows_the_fetch(session)
-        project = self._projects.get_project(session.project_id)
-        checked = self._check(project.repo_path, workspace, session.branch_name)
+        folder = self._folder_of(session)
+        phrases = ForbiddenPhrases.load(self._environment)
+        checked: BranchFetchRefused | str | None = None
+        if phrases.rules or secrets is not None:
+            added = self._vcs.added_by_branch(folder, workspace, session.branch_name)
+            checked = self._check(added, phrases, secrets)
         if isinstance(checked, BranchFetchRefused):
             return checked
-        fetched = self._vcs.fetch_branch(project.repo_path, workspace, session.branch_name, checked)
+        fetched = self._vcs.fetch_branch(folder, workspace, session.branch_name, checked)
         kind = "fetched" if fetched.changed else "up_to_date"
         return BranchFetchDone(kind=kind, at=self._clock.now(), head=fetched.head)
 
-    def _check(self, repo: Path, workspace: Path, branch: str) -> BranchFetchRefused | str | None:
-        phrases = ForbiddenPhrases.load(self._environment)
-        if not phrases.rules:
-            return None
+    def _check(
+        self, added: BranchAdditions, phrases: ForbiddenPhrases, secrets: SecretSearchPort | None
+    ) -> BranchFetchRefused | str:
+        reports: list[str] = []
         found: list[Finding] = []
-        additions = self._vcs.added_by_branch(repo, workspace, branch)
-        for added in additions.texts:
-            found.extend(findings_in_text(phrases, added.where, added.text))
-        shown = list(dict.fromkeys(found))[:SHOWN_FINDINGS]
-        if not shown:
-            return additions.head
-        report = render(shown, load_message(self._environment))
-        return BranchFetchRefused(at=self._clock.now(), report=report)
+        for text in added.texts:
+            found.extend(findings_in_text(phrases, text.where, text.text))
+        if found:
+            shown = list(dict.fromkeys(found))[:SHOWN_FINDINGS]
+            reports.append(render(shown, load_message(self._environment)))
+        if secrets is not None and (leaks := secrets.find(added.texts)):
+            reports.append(secrets_report(leaks, SHOWN_FINDINGS))
+        if not reports:
+            return added.head
+        return BranchFetchRefused(at=self._clock.now(), report="\n\n".join(reports))

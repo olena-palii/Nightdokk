@@ -69,32 +69,6 @@
   gap: var(--space-2);
   padding-inline-start: var(--space-6);
 }
-.mast-inbox {
-  position: relative;
-  width: clamp(12rem, 20vw, 18rem);
-}
-.mast-inbox input:not([type='file']) {
-  width: 100%;
-  height: var(--control-height);
-  text-overflow: ellipsis;
-}
-.mast-inbox [role='alert'] {
-  background: var(--color-surface);
-  padding: var(--space-1);
-}
-.post-button {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 2.25rem;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  color: var(--token-accent-text);
-}
-.post-button:disabled {
-  cursor: default;
-  color: var(--color-text-secondary);
-}
 .mast-button,
 .focus-toggle {
   display: inline-flex;
@@ -321,6 +295,7 @@
   flex: none;
 }
 .workspace-page {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -373,7 +348,7 @@
 .night-workspace:has(.workspace-page:last-child :is(.page-head, .back-row) .focus-toggle) > .workspace-tools > .focus-toggle {
   display: none;
 }
-.night-workspace[data-room='Knowledge'] .page-head > .focus-toggle {
+.night-workspace[data-room='Notes'] .page-head > .focus-toggle {
   display: none;
 }
 :is(.page-head, .back-row) > .focus-toggle {
@@ -381,6 +356,12 @@
 }
 .back-row > .focus-toggle {
   margin-block: calc(-1 * var(--space-1));
+}
+.shell-notice {
+  flex: none;
+}
+.shell-notice:not(:empty) {
+  padding: var(--space-2) var(--gutter);
 }
 .workspace-tools {
   display: flex;
@@ -511,6 +492,22 @@
   .chat-attach-label,
   .manager-badge {
     display: none;
+  }
+}
+@container manager (width < 360px) {
+  .manager-head {
+    padding-inline: 0.5rem;
+  }
+  .manager-actions > * {
+    padding-inline: 0.25rem;
+  }
+}
+@container manager (width < 340px) {
+  .manager-actions {
+    gap: 0;
+  }
+  .manager-actions > * {
+    padding-inline: 0.125rem;
   }
 }
 @container manager (width < 480px) or (height < 420px) {
@@ -657,11 +654,6 @@
     justify-content: flex-end;
     min-width: 0;
     padding: 0;
-  }
-  .mast-inbox {
-    flex: 1;
-    min-width: 0;
-    width: auto;
   }
   .port-map {
     top: 100%;

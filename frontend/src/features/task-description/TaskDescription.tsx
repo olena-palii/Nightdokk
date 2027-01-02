@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { descriptionOf } from '@/domain/tickets';
 import type { Ticket } from '@/domain/types';
+import { LinkedMarkdown, useDesignReference } from '@/features/linked-text/LinkedMarkdown';
 import { useBoardsStore } from '@/store/boards';
-import { AutoGrowTextArea, Button, Markdown, cx, focusRing } from '@/ui';
+import { AutoGrowTextArea, Button, cx, focusRing } from '@/ui';
 
 function EditOnClick({ label, onEdit, children }: { label: string; onEdit: () => void; children: ReactNode }) {
   return (
@@ -25,6 +26,7 @@ function EditOnClick({ label, onEdit, children }: { label: string; onEdit: () =>
 
 export function TaskDescription({ ticket }: { ticket: Ticket }) {
   const { describeTicket } = useBoardsStore();
+  const routeOf = useDesignReference();
   const [draft, setDraft] = useState<string | null>(null);
   const description = descriptionOf(ticket);
 
@@ -34,7 +36,9 @@ export function TaskDescription({ ticket }: { ticket: Ticket }) {
       {draft === null ? (
         <EditOnClick label={description ? 'Edit description' : 'Add description'} onEdit={() => setDraft(description)}>
           {description ? (
-            <Markdown keepLines>{description}</Markdown>
+            <LinkedMarkdown keepLines routeOf={routeOf}>
+              {description}
+            </LinkedMarkdown>
           ) : (
             <p className="text-style-body text-text-muted">Add a description…</p>
           )}

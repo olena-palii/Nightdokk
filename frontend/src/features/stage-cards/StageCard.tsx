@@ -6,55 +6,15 @@ import {
   type StageConfigId,
   type StageDefinition,
   type StageLimits,
-  type StageVersionEntry,
 } from '@/features/stage-config/stageData';
-import { AgentSummary, OverviewStepList } from '@/features/stage-steps/StageStepList';
-import { Badge, Button, cx, focusRing, Panel, Switch } from '@/ui';
+import { AgentSummary } from '@/features/stage-steps/StageStepList';
+import { Button, cx, focusRing, Panel } from '@/ui';
 
-function CardBody({
-  item,
-  entry,
-  onToggle,
-}: {
-  item: StageDefinition;
-  entry: StageVersionEntry;
-  onToggle: (id: string, on: boolean) => void;
-}) {
-  const [agent] = entry.steps;
-  if (hasOneAgent(item.kind)) return agent ? <AgentSummary step={agent} /> : null;
-  return <OverviewStepList steps={entry.steps} onToggleStep={onToggle} />;
-}
-
-function RoleSwitch({
-  item,
-  entry,
-  onToggle,
-}: {
-  item: StageDefinition;
-  entry: StageVersionEntry;
-  onToggle: (id: string, on: boolean) => void;
-}) {
-  const [agent] = entry.steps;
-  if (!agent) return null;
-  return <Switch aria-label={`Enable ${item.name}`} checked={agent.enabled} onCheckedChange={(on) => onToggle(agent.id, on)} />;
-}
-
-export function StageCard({
-  item,
-  onSelect,
-  update,
-}: {
-  item: StageDefinition;
-  onSelect: (id: StageConfigId) => void;
-  update: (next: StageDefinition) => void;
-}) {
+export function StageCard({ item, onSelect }: { item: StageDefinition; onSelect: (id: StageConfigId) => void }) {
   const entry = item.versions[item.main - 1];
   if (!entry) return null;
-  const limitsText = item.kind === 'orchestrator' ? null : formatStageLimits(entry.limits);
-  const toggle = (id: string, enabled: boolean) => {
-    const steps = entry.steps.map((step) => (step.id === id ? { ...step, enabled } : step));
-    update({ ...item, versions: item.versions.map((version) => (version === entry ? { ...version, steps } : version)) });
-  };
+  const limitsText = item.kind === 'work' ? null : formatStageLimits(entry.limits);
+  const [agent] = entry.steps;
 
   return (
     <Panel padding="md" className="space-y-1">
@@ -70,35 +30,28 @@ export function StageCard({
             {item.name}
           </button>
           <span className="text-style-caption">v{item.main}</span>
-          {item.kind === 'stage' ? (
-            <Badge tone="quiet">
-              {entry.steps.filter((step) => step.enabled).length}/{entry.steps.length} steps
-            </Badge>
-          ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-3">
           <Button size="sm" variant="secondary" aria-label={`Edit ${item.name}`} onClick={() => onSelect(item.id)}>
             <Pencil size={14} aria-hidden />
             Edit
           </Button>
-          {item.kind === 'work' ? <RoleSwitch item={item} entry={entry} onToggle={toggle} /> : null}
         </div>
       </div>
       <p className="text-style-caption text-text-secondary">{item.summary}</p>
       {limitsText ? <p className="text-style-caption tabular-nums text-text-muted">Limits: {limitsText}</p> : null}
-      <CardBody item={item} entry={entry} onToggle={toggle} />
+      {hasOneAgent(item.kind) && agent ? <AgentSummary step={agent} /> : null}
     </Panel>
   );
 }
 
-export function RunLimits({ coordinator, update }: { coordinator: StageDefinition; update: (next: StageDefinition) => void }) {
-  const setLimits = (limits: StageLimits) =>
-    update({ ...coordinator, versions: coordinator.versions.map((version) => ({ ...version, limits })) });
+export function RunLimits({ work, update }: { work: StageDefinition; update: (next: StageDefinition) => void }) {
+  const setLimits = (limits: StageLimits) => update({ ...work, versions: work.versions.map((version) => ({ ...version, limits })) });
   return (
     <LimitsEditor
       labelPrefix="Run"
       fields={['maxRounds', 'maxMinutes', 'maxTokens']}
-      limits={coordinator.versions[coordinator.main - 1]?.limits}
+      limits={work.versions[work.main - 1]?.limits}
       onChange={setLimits}
     />
   );

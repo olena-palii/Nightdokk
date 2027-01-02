@@ -5,8 +5,10 @@ from threading import Thread
 
 from nightdokk.app.containers_in_use import ContainersInUse
 from nightdokk.app.session_turns import SessionTurns
+from nightdokk.core.connection import ConnectionsPort
 from nightdokk.core.models import Session
 from nightdokk.core.ports import ClockPort, ExecutionNodePort, VcsPort
+from nightdokk.core.session_files import SessionFilesPort
 
 type Spawn = Callable[[Callable[[], None]], None]
 
@@ -22,6 +24,10 @@ class SessionStorage:
     max_events: int
     max_stream_bytes: int
 
+    @property
+    def sign_in_marks(self) -> Path:
+        return self.workspaces.parent / "sign-ins"
+
     def workspace(self, session: Session) -> Path:
         return self.workspaces / str(session.workspace_id) / "workspace"
 
@@ -30,8 +36,10 @@ class SessionStorage:
 class SessionHost:
     execution: ExecutionNodePort
     vcs: VcsPort
+    files: SessionFilesPort
     clock: ClockPort
     storage: SessionStorage
     spawn: Spawn
+    connections: ConnectionsPort
     in_use: ContainersInUse = field(default_factory=ContainersInUse)
     turns: SessionTurns = field(default_factory=SessionTurns)

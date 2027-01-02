@@ -1,9 +1,9 @@
 import re
-import shutil
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Lock
 
 from nightdokk.app.branches import BranchFetcher
 from nightdokk.app.session_host import SessionHost
@@ -59,9 +59,10 @@ class RetentionService:
         self._branches = branches
         self._clock = host.clock
         self._storage = host.storage
-        self._artifacts = host.storage.artifacts
+        self._files = host.files
         self._backups = policy.backups
         self._artifact_ttl = policy.artifact_ttl
+        self._switch = Lock()
 
     def run(self) -> None:
         now = self._clock.now().astimezone(UTC)
@@ -72,13 +73,18 @@ class RetentionService:
         for session in self._repository.expired_sessions(max(workspace_cutoff, artifact_cutoff)):
             self._prune(session, workspace_cutoff, artifact_cutoff)
 
-        if self._repository.auto_backup():
-            self._back_up(now)
+        with self._switch:
+            if self._repository.auto_backup():
+                self._back_up(now)
 
-    def auto_backup(self) -> bool:
-        return self._repository.auto_backup()
+    def backup_state(self) -> tuple[bool, str | None]:
+        return self._repository.backup_state()
 
     def set_auto_backup(self, enabled: bool) -> None:
+        with self._switch:
+            self._change(enabled)
+
+    def _change(self, enabled: bool) -> None:
         if enabled:
             turning_on = not self._repository.auto_backup()
             self._back_up(self._clock.now().astimezone(UTC), refresh_daily=turning_on)
@@ -92,22 +98,29 @@ class RetentionService:
             self._rotate(daily, _DAILY, 7, refresh=refresh_daily)
             self._rotate(weekly, _WEEKLY, 4)
         except OSError as exc:
-            raise BackupFailedError(f"The backup folder could not be written: {exc}") from exc
+            failure = f"The backup folder could not be written: {exc}"
+            self._repository.set_backup_failure(failure)
+            raise BackupFailedError(failure) from exc
+        except BackupFailedError as exc:
+            self._repository.set_backup_failure(str(exc))
+            raise
+        self._repository.set_backup_failure(None)
 
     def _prune(
         self, session: Session, workspace_cutoff: datetime, artifact_cutoff: datetime
     ) -> None:
-        finished_at = session.finished_at
-        if finished_at is None:
-            raise ValueError(f"Expired session {session.id} has no finish time")
-        if finished_at < workspace_cutoff and self._repository.is_last_in_workspace(session.id):
-            workspace = self._storage.workspace(session)
-            if workspace.exists() and self._commits_are_safe(session):
-                self._vcs.remove_workspace(workspace)
-        if finished_at < artifact_cutoff and not session.pinned:
-            artifacts = self._artifacts / str(session.id)
-            if artifacts.is_dir() and not artifacts.is_symlink():
-                shutil.rmtree(artifacts)
+        archived_at = session.archived_at
+        if archived_at is None:
+            raise ValueError(f"Expired session {session.id} is not archived")
+        workspace = self._storage.workspace(session)
+        if (
+            self._vcs.has_workspace(workspace)
+            and self._repository.is_last_in_expired_workspace(session.id, workspace_cutoff)
+            and self._commits_are_safe(session)
+        ):
+            self._vcs.remove_workspace(workspace)
+        if archived_at < artifact_cutoff and not session.pinned:
+            self._files.delete_artifacts(session.id)
 
     def _commits_are_safe(self, session: Session) -> bool:
         fetch = session.branch_fetch

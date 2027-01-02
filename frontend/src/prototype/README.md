@@ -4,6 +4,8 @@ The prototype is the planned UI on mock data. Every new feature starts here, and
 
 [`docs/development.md`](../../../docs/development.md#prototype-and-gallery) says how to open it.
 
+A state that the sample data cannot show by itself has an address: `prototype.html?memory=taken#/home` opens it with no run at work and another program using the memory.
+
 ## From the prototype to the product
 
 1. **Build it in the prototype.** Its components go in `features/<name>/`, shared pieces in `ui/`, its rules in `domain/`, and its data in `mocks/`. It reads them through a slice of the store: a contract in `store/<slice>.ts` and its mock in `prototype/slices/<slice>.ts`.
@@ -14,7 +16,7 @@ The prototype is the planned UI on mock data. Every new feature starts here, and
 
 - **One copy of each component.** The product and the prototype render the same code from `features/` and `ui/`. Never copy a component into a product version; the two copies drift within weeks.
 - **Features do not know where their data comes from.** They read and change state through one store interface. The interface is `store/`, one file per slice. The prototype implements each slice with mocks in `prototype/slices/`, and `prototype/store.tsx` provides them; the product provides the slices it shows, implemented with the API. Controls that stand in for agents are in the `demo` slice, which only the prototype provides, so a feature hides them without it.
-- **The product shows only the features moved to it, with real data;** the prototype shows them all. A feature that is not moved has no page, button or placeholder in the product. The one exception is **Agents**, the start page, which says that it is not implemented yet. The only ways between the two are **Open prototype** and **Open production** under the pages in the Map.
+- **The product shows only the features moved to it, with real data;** the prototype shows them all. A feature that is not moved has no page, button or placeholder in the product. The only ways between the two are **Open prototype** and **Open production** under the pages in the Map.
 - **Mocks never reach the product.** Product code never imports `prototype/` or `mocks/`, and [`docs/architecture/model.c4`](../../../docs/architecture/model.c4) enforces it. The prototype has a page of its own, `prototype.html`, as the gallery has, and `npm run build` fails when the product page loads a module of `prototype/`, `mocks/` or `gallery/`.
 - **Mocks use the API's types.** Once the backend serves a feature's data, its mocks are typed with the generated API types ([`api-types`](../../../docs/roadmap.md)), so the prototype cannot show data the product cannot get.
 

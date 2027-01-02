@@ -1,59 +1,51 @@
-import inspect
-import json
-import shutil
 import subprocess
 from collections.abc import Generator, Iterator, Mapping
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from tempfile import TemporaryFile
-from uuid import UUID, uuid4
+from threading import Event
+from uuid import UUID
 
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
-from nightdokk.adapters import egress_proxy
+from nightdokk.adapters.agent_files import AgentFilesPort, EmptyFolder
+from nightdokk.adapters.agent_files.by_provider import AGENT_FILES
+from nightdokk.adapters.disk_space import check_free_space
 from nightdokk.adapters.podman_commands import (
     ANSWER_SECONDS,
-    COMMAND_SECONDS,
+    OnStop,
+    PodmanCli,
     PodmanCommands,
+    container_exists,
+    image_exists,
+    never_stopped,
     run_within,
 )
+from nightdokk.adapters.podman_egress import (
+    EGRESS_LABEL,
+    ISOLATION_OPTIONS,
+    EgressNetworks,
+    proxy_variables,
+)
+from nightdokk.adapters.podman_logs import PodmanLogs
 from nightdokk.core.models import BlockedHost, NetworkBlockedPayload
-from nightdokk.core.ports import ContainerInfo, ContainerSpec, EmptyFolder, NodeTimeoutError
+from nightdokk.core.ports import ContainerInfo, ContainerSpec
+from nightdokk.core.provider_limits import LimitReading, LimitRequest
 
 SESSION_LABEL = "nightdokk.session_id"
 NODE_LABEL = "nightdokk.node_id"
+ATTEMPT_LABEL = "nightdokk.attempt_id"
 INSTANCE_LABEL = "nightdokk.instance_id"
-EGRESS_LABEL = "nightdokk.egress"
-EGRESS_NETWORK = "podman"
-PROXY_PORT = 3128
-PROXY_START_SECONDS = 30
 PROXY_STOP_SECONDS = 5
 MIN_SESSION_MEMORY_MB = 512
-_PROVIDER_STATE_MOUNTS: dict[str, tuple[str, str]] = {
-    "claude": ("nightdokk-claude-state", "/home/agent/.claude"),
-    "codex": ("nightdokk-codex-state", "/home/agent/.codex"),
-    "antigravity": ("nightdokk-antigravity-state", "/home/agent/.gemini"),
-}
+_ANSWER_TO_LIMITS_SECONDS = 30
+_AS_AGENT = "--userns=keep-id:uid=1000,gid=1000"
 
-_ISOLATION_OPTIONS = (
-    "--cap-drop=ALL",
-    "--security-opt",
-    "no-new-privileges",
-    "--read-only",
-    "--read-only-tmpfs=false",
-    "--http-proxy=false",
-)
 CONTAINER_ENVIRONMENT = frozenset(
     {"HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "http_proxy", "no_proxy", "DISPLAY"}
 )
-_PROXY_LIMITS = ("--pids-limit", "64", "--cpus", "1", "--memory", "128m", "--memory-swap", "128m")
-_PROXY_SOURCE = inspect.getsource(egress_proxy)
-_PROXY_READY = json.dumps({"listening": PROXY_PORT})
-_NO_PROXY = "localhost,127.0.0.1,::1"
-_CGROUP_CONTROLLERS = frozenset({"cpu", "memory", "pids"})
 _LIVE_STATES = frozenset({"running", "paused", "stopping"})
 _UNSTARTED_STATES = frozenset({"configured", "created", "initialized"})
-_Controllers = TypeAdapter(list[str])
 _COMMANDS = PodmanCommands()
 
 
@@ -81,27 +73,19 @@ _START_WITH_XVFB = (
 )
 
 
+_ONLY_BUILT_HERE = "localhost/"
+
+
 def image_is_old(podman: Path, image: str, label: str) -> bool:
     labels = '{{range $name, $value := .Labels}}{{$name}}={{$value}}{{"\\n"}}{{end}}'
+    found = image_exists(str(podman), image)
+    if not found:
+        return found is False
     try:
-        found = subprocess.run(
-            (podman, "image", "exists", image),
-            check=False,
-            capture_output=True,
-            timeout=ANSWER_SECONDS,
-        ).returncode
-        if found != 0:
-            return found == 1
         inspect = (str(podman), "image", "inspect", "--format", labels, image)
         return label not in run_within(ANSWER_SECONDS, inspect).splitlines()
     except (OSError, RuntimeError, subprocess.TimeoutExpired):
         return False
-
-
-def _proxy_variables(address: str) -> dict[str, str]:
-    url = f"http://{address}:{PROXY_PORT}"
-    names = {"HTTPS_PROXY": url, "HTTP_PROXY": url, "NO_PROXY": _NO_PROXY}
-    return {**names, **{name.lower(): value for name, value in names.items()}}
 
 
 def container_environment(variables: Mapping[str, str]) -> tuple[str, ...]:
@@ -148,16 +132,18 @@ def _summary(network: str, last_line: str) -> NetworkBlockedPayload | None:
     return NetworkBlockedPayload(hosts=tuple(summary.refused), more_hosts=summary.more_hosts)
 
 
-def _locked_paths(spec: ContainerSpec, directory: Path) -> tuple[str, ...]:
+def _locked_paths(spec: ContainerSpec, directory: Path, *, relabel: bool) -> tuple[str, ...]:
     options: list[str] = []
-    for index, locked in enumerate(spec.locked):
+    files = _agent_files(spec.provider)
+    for index, locked in enumerate(files.locked_paths() if files is not None else ()):
         source = directory / f"{index}-{locked.path.name}"
         if isinstance(locked, EmptyFolder):
             source.mkdir(parents=True)
         else:
             directory.mkdir(parents=True, exist_ok=True)
             source.write_text(locked.content, encoding="utf-8")
-        options.extend(("--mount", f"type=bind,src={source},dst={locked.path},ro"))
+        mount = f"type=bind,src={source},dst={locked.path},ro"
+        options.extend(("--mount", f"{mount},relabel=private" if relabel else mount))
     return tuple(options)
 
 
@@ -202,6 +188,33 @@ class PodmanLimits:
         )
 
 
+_ASKING_LIMITS = PodmanLimits(pids_limit=256, cpus=1, memory_mb=1024)
+
+
+def _agent_files(provider: str | None) -> AgentFilesPort | None:
+    return None if provider is None else AGENT_FILES.get(provider)
+
+
+def _state_mount(provider: str | None) -> tuple[str, ...]:
+    files = _agent_files(provider)
+    if files is None:
+        return ()
+    return ("--mount", f"type=volume,src={files.state.name},dst={files.state.folder}")
+
+
+@dataclass(frozen=True)
+class LimitConversation:
+    provider: str
+    image: str
+    hosts: frozenset[str]
+    command: tuple[str, ...]
+    input_lines: tuple[str, ...]
+
+
+def _attempt(labels: Mapping[str, str]) -> UUID | None:
+    return UUID(labels[ATTEMPT_LABEL]) if ATTEMPT_LABEL in labels else None
+
+
 class LocalPodmanNode:
     def __init__(
         self,
@@ -212,15 +225,33 @@ class LocalPodmanNode:
         commands: PodmanCommands = _COMMANDS,
     ) -> None:
         self._binary = str(binary)
+        self._cli = PodmanCli(self._binary, commands)
         self._instance_label = f"{INSTANCE_LABEL}={instance_id}"
         self._limits = limits
         self._commands = commands
-        self._launching: set[str] = set()
+        self._logs = PodmanLogs(self._binary, commands)
+        self._egress = EgressNetworks(self._cli, self._instance_label)
 
-    def _invoke(self, *arguments: str) -> str:
-        return self._commands.run((self._binary, *arguments))
+    def workspace_problem(self, provider: str, workspace: Path) -> str | None:
+        files = _agent_files(provider)
+        return None if files is None else files.workspace_problem(workspace)
 
     def start_container(self, spec: ContainerSpec) -> str:
+        with self._launch(spec) as arguments:
+            return self._cli.start(*arguments, may_start=spec.may_start)
+
+    def create_container(self, spec: ContainerSpec, attempt: UUID) -> str:
+        with self._launch(spec, "--label", f"{ATTEMPT_LABEL}={attempt}") as arguments:
+            return self._cli.create(*arguments)
+
+    def start_created_container(self, container_id: str) -> None:
+        self._cli.start_created(container_id)
+
+    def has_container(self, container_id: str) -> bool | None:
+        return container_exists(self._binary, container_id)
+
+    @contextmanager
+    def _launch(self, spec: ContainerSpec, *more_labels: str) -> Generator[tuple[str, ...]]:
         self.check_disk_space_bytes(spec.workspace)
         self.check_disk_space_bytes(spec.artifacts)
         workspace = spec.workspace.resolve(strict=True)
@@ -234,19 +265,16 @@ class LocalPodmanNode:
                 "--",
                 *command,
             )
-        network = f"nightdokk-egress-{uuid4()}"
-        self._launching.add(network)
-        try:
-            proxy = self._start_proxy(network, spec)
+        with self._egress.launch(spec.image, spec.egress.hosts) as (network, proxy):
             graphics = {"DISPLAY": ":99"} if spec.needs_graphics else {}
-            return self._start(
-                "--userns=keep-id:uid=1000,gid=1000",
-                *_ISOLATION_OPTIONS,
+            yield (
+                _AS_AGENT,
+                *ISOLATION_OPTIONS,
                 *self._limits.tmpfs_options(),
                 *self._limits.run_options(),
                 "--network",
                 network,
-                *container_environment({**_proxy_variables(proxy), **graphics}),
+                *container_environment({**proxy_variables(proxy), **graphics}),
                 "--workdir",
                 "/workspace",
                 "--label",
@@ -257,105 +285,92 @@ class LocalPodmanNode:
                 self._instance_label,
                 "--label",
                 f"{EGRESS_LABEL}={network}",
+                *more_labels,
                 *self._mounts(spec, workspace, artifacts),
-                *_locked_paths(spec, workspace.parent / "launch-files" / network),
+                *_locked_paths(
+                    spec,
+                    workspace.parent / "launch-files" / network,
+                    relabel=self._commands.selinux,
+                ),
                 "--",
                 spec.image,
                 *command,
             )
-        except BaseException as exc:
-            try:
-                self._remove_egress(network)
-            except (RuntimeError, OSError) as cleanup:
-                exc.add_note(f"Removing {network} failed too: {cleanup}")
-            raise
-        finally:
-            self._launching.discard(network)
+
+    @contextmanager
+    def ask_about_limits(
+        self, request: LimitConversation, on_stop: OnStop = never_stopped
+    ) -> Generator[Generator[str]]:
+        typed = request.input_lines
+        stopped = Event()
+        on_stop(stopped.set)
+        with self._egress.launch(request.image, request.hosts, lambda: not stopped.is_set()) as (
+            network,
+            proxy,
+        ):
+            lines = self._cli.converse(
+                _ANSWER_TO_LIMITS_SECONDS,
+                typed,
+                on_stop,
+                "run",
+                "--rm",
+                *(("--interactive",) if typed else ()),
+                "--pull=never",
+                _AS_AGENT,
+                *ISOLATION_OPTIONS,
+                *_ASKING_LIMITS.tmpfs_options(),
+                *_ASKING_LIMITS.run_options(),
+                "--network",
+                network,
+                *container_environment(proxy_variables(proxy)),
+                "--workdir",
+                "/home/agent",
+                "--label",
+                self._instance_label,
+                "--label",
+                f"{EGRESS_LABEL}={network}",
+                *_state_mount(request.provider),
+                "--",
+                request.image,
+                *request.command,
+            )
+            with closing(lines):
+                yield lines
+        self._egress.remove(network)
+
+    def ask_limits(self, request: LimitRequest) -> tuple[LimitReading, ...]:
+        question = request.question
+        conversation = LimitConversation(
+            request.provider, request.image, request.hosts, question.command, question.input_lines
+        )
+        with self.ask_about_limits(conversation) as lines:
+            answers = map(question.read_answer, lines)
+            found = next((answer for answer in answers if answer is not None), None)
+            if found is None:
+                raise RuntimeError(f"{request.provider} ended without naming its usage limits")
+        return found
 
     def _mounts(self, spec: ContainerSpec, workspace: Path, artifacts: Path) -> tuple[str, ...]:
-        provider_mount = (
-            None if spec.provider is None else _PROVIDER_STATE_MOUNTS.get(spec.provider)
-        )
-        state_options = (
-            ("--mount", f"type=volume,src={provider_mount[0]},dst={provider_mount[1]}")
-            if provider_mount is not None
-            else ()
-        )
+        suffix = ":Z" if self._commands.selinux else ""
         return (
             "--volume",
-            f"{workspace}:/workspace",
+            f"{workspace}:/workspace{suffix}",
             "--volume",
-            f"{artifacts}:/artifacts",
-            *state_options,
+            f"{artifacts}:/artifacts{suffix}",
+            *_state_mount(spec.provider),
         )
-
-    def _start_proxy(self, network: str, spec: ContainerSpec) -> str:
-        labels = ("--label", self._instance_label, "--label", f"{EGRESS_LABEL}={network}")
-        self._invoke("network", "create", "--internal", "--disable-dns", *labels, "--", network)
-        self._start(
-            "--name",
-            network,
-            *labels,
-            "--network",
-            EGRESS_NETWORK,
-            "--network",
-            network,
-            *_ISOLATION_OPTIONS,
-            *_PROXY_LIMITS,
-            "--",
-            spec.image,
-            "python3",
-            "-I",
-            "-c",
-            _PROXY_SOURCE,
-            str(PROXY_PORT),
-            *sorted(spec.egress.hosts),
-        )
-        self._await_proxy(network)
-        address = f'{{{{(index .NetworkSettings.Networks "{network}").IPAddress}}}}'
-        ip = self._invoke("container", "inspect", "--format", address, "--", network).strip()
-        if not ip:
-            raise RuntimeError(f"The network proxy {network} has no address on its network")
-        return ip
-
-    def _await_proxy(self, network: str) -> None:
-        follow = (self._binary, "logs", "--follow", "--", network)
-        lines = self._commands.follow(follow, PROXY_START_SECONDS)
-        try:
-            first = next(iter(lines), "").strip()
-        except NodeTimeoutError:
-            first = ""
-        finally:
-            if isinstance(lines, Generator):
-                lines.close()
-        if first != _PROXY_READY:
-            detail = first or f"no answer within {PROXY_START_SECONDS} seconds"
-            raise RuntimeError(f"The network proxy {network} did not start: {detail}")
 
     def _egress_network(self, container_id: str) -> str | None:
-        found = self._invoke("ps", "--all", "--filter", f"id={container_id}", "--format", "json")
+        found = self._cli.invoke(
+            "ps", "--all", "--filter", f"id={container_id}", "--format", "json"
+        )
         return next((c.Labels.get(EGRESS_LABEL) for c in _Listings.validate_json(found)), None)
-
-    def _remove_egress(self, network: str) -> None:
-        remove = ("rm", "--force", "--time", "0")
-        self._invoke(*remove, "--ignore", "--", network)
-        self._invoke(*remove, "--filter", f"label={EGRESS_LABEL}={network}")
-        if self._network_exists(network):
-            try:
-                self._invoke("network", "rm", "--", network)
-            except RuntimeError:
-                if self._network_exists(network):
-                    raise
-
-    def _network_exists(self, network: str) -> bool:
-        found = self._invoke("network", "ls", "--quiet", "--filter", f"name=^{network}$")
-        return bool(found.strip())
 
     def remove_abandoned_networks(self) -> None:
         label = f"label={self._instance_label}"
-        networks = set(self._invoke("network", "ls", "--quiet", "--filter", label).split())
+        networks = set(self._cli.invoke("network", "ls", "--quiet", "--filter", label).split())
         networks |= {found.Labels[EGRESS_LABEL] for found in self._listed() if found.is_proxy}
-        networks -= self._launching
+        networks -= self._egress.launching
         if networks:
             networks -= {
                 found.Labels.get(EGRESS_LABEL) for found in self._listed() if not found.is_proxy
@@ -363,7 +378,7 @@ class LocalPodmanNode:
         failures: list[Exception] = []
         for network in networks:
             try:
-                self._remove_egress(network)
+                self._egress.remove(network)
             except (RuntimeError, OSError) as exc:
                 failures.append(exc)
         if failures:
@@ -373,48 +388,26 @@ class LocalPodmanNode:
         network = self._egress_network(container_id)
         if network is None:
             return None
-        self._invoke("stop", "--ignore", "--time", str(PROXY_STOP_SECONDS), "--", network)
-        return _summary(network, self._invoke("logs", "--tail", "1", "--", network).strip())
-
-    def _start(self, *arguments: str) -> str:
-        try:
-            container_id = self._invoke("create", *arguments).strip()
-            self._invoke("start", "--", container_id)
-            return container_id
-        except NodeTimeoutError:
-            raise
-        except RuntimeError as exc:
-            self._require_cgroup_controllers(exc)
-            raise
-
-    def _require_cgroup_controllers(self, cause: RuntimeError) -> None:
-        raw = self._invoke("info", "--format", "{{json .Host.CgroupControllers}}")
-        missing = sorted(_CGROUP_CONTROLLERS.difference(_Controllers.validate_json(raw)))
-        if missing:
-            raise RuntimeError(
-                f"Rootless Podman cannot limit sessions: the cgroup controllers "
-                f"{', '.join(missing)} are not delegated to your user. Run "
-                "'sudo systemctl edit user@.service', add 'Delegate=cpu cpuset io memory pids' "
-                "under [Service], then sign out and in again."
-            ) from cause
+        self._cli.invoke("stop", "--ignore", "--time", str(PROXY_STOP_SECONDS), "--", network)
+        return _summary(network, self._cli.invoke("logs", "--tail", "1", "--", network).strip())
 
     def stop_container(self, container_id: str) -> None:
-        self._invoke("stop", "--ignore", "--", container_id)
+        self._cli.invoke("stop", "--ignore", "--", container_id)
 
     def remove_container(self, container_id: str) -> None:
         network = self._egress_network(container_id)
-        self._invoke("rm", "--ignore", "--", container_id)
+        self._cli.invoke("rm", "--ignore", "--", container_id)
         if network is not None:
-            self._remove_egress(network)
+            self._egress.remove(network)
 
     def discard_container(self, container_id: str) -> None:
         network = self._egress_network(container_id)
         if network is not None:
-            self._remove_egress(network)
-        self._invoke("rm", "--force", "--time", "0", "--ignore", "--", container_id)
+            self._egress.remove(network)
+        self._cli.invoke("rm", "--force", "--time", "0", "--ignore", "--", container_id)
 
     def inspect_container(self, container_id: str) -> ContainerInfo:
-        raw = self._invoke("container", "inspect", "--format", "{{json .}}", "--", container_id)
+        raw = self._cli.invoke("container", "inspect", "--format", "{{json .}}", "--", container_id)
         inspected = _Inspection.model_validate_json(raw, strict=True)
         return ContainerInfo(
             id=inspected.Id,
@@ -423,15 +416,21 @@ class LocalPodmanNode:
             running=inspected.State.Running,
             exit_code=None if inspected.State.Running else inspected.State.ExitCode,
             started=inspected.State.Status not in _UNSTARTED_STATES,
+            attempt=_attempt(inspected.Config.Labels),
         )
 
     def is_available(self) -> bool:
         return self._commands.answers((self._binary, "ps", "--quiet", "--last", "1"))
 
+    def has_image(self, image: str) -> bool | None:
+        if not image.startswith(_ONLY_BUILT_HERE):
+            return True
+        return image_exists(self._binary, image)
+
     def _listed(self) -> list[_Listed]:
         label = f"label={self._instance_label}"
         return _Listings.validate_json(
-            self._invoke("ps", "--all", "--filter", label, "--format", "json")
+            self._cli.invoke("ps", "--all", "--filter", label, "--format", "json")
         )
 
     def list_managed_containers(self) -> list[ContainerInfo]:
@@ -450,32 +449,17 @@ class LocalPodmanNode:
                 exit_code=None if container.running else container.ExitCode,
                 network_open=container.Labels.get(EGRESS_LABEL, "") in proxies,
                 started=container.started,
+                attempt=_attempt(container.Labels),
             )
             for container in listed
             if SESSION_LABEL in container.Labels
         ]
 
     def stream_logs(self, container_id: str) -> Iterator[str]:
-        return self._commands.follow((self._binary, "logs", "--follow", "--", container_id), None)
+        return self._logs.stream(container_id)
 
     def read_ended_log(self, container_id: str, max_bytes: int) -> Iterator[str]:
-        command = (self._binary, "logs", "--", container_id)
-        with TemporaryFile() as whole_log:
-            size = 0
-            for piece in self._commands.read(command, COMMAND_SECONDS):
-                encoded = piece.encode()
-                if size <= max_bytes:
-                    whole_log.write(encoded[: max_bytes + 1 - size])
-                size += len(encoded)
-            whole_log.seek(0)
-            for copied in whole_log:
-                yield copied.decode(errors="replace")
+        return self._logs.read_ended(container_id, max_bytes)
 
     def check_disk_space_bytes(self, path: Path) -> int:
-        free_bytes = shutil.disk_usage(path).free
-        if free_bytes < self._limits.min_free_bytes:
-            raise OSError(
-                f"Insufficient disk space at {path}: {free_bytes} bytes available, "
-                f"{self._limits.min_free_bytes} required"
-            )
-        return free_bytes
+        return check_free_space(path, self._limits.min_free_bytes)

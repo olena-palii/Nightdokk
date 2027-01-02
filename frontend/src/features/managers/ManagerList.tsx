@@ -1,5 +1,6 @@
+import { useShownProofs } from '@/features/proof-card/useShownProofs';
 import { criterionDone, type Manager, type ManagerState } from '@/domain/managers';
-import { dayBefore, dayOf } from '@/domain/today';
+import { dayBefore, dayOf, TODAY } from '@/domain/today';
 import { dayHeading } from '@/domain/runDays';
 import type { StageBoxState } from '@/domain/stages';
 import { usePlanOf, type Plan } from '@/features/manager-plan/usePlan';
@@ -55,7 +56,8 @@ function ManagerName({ manager, onSelect }: { manager: Manager; onSelect: (id: s
   );
 }
 
-function DoneCount({ manager: { criteria, proofs } }: { manager: Manager }) {
+function DoneCount({ manager: { criteria, proofs: kept } }: { manager: Manager }) {
+  const proofs = useShownProofs(kept);
   if (criteria.length === 0) return null;
   const done = criteria.filter((criterion) => criterionDone(criterion, proofs)).length;
   return (
@@ -124,7 +126,7 @@ export function ManagerList({ managers, archived, selectedId, onSelect }: Manage
     <RowList
       rows={archived ? managers : [...managers].sort((a, b) => attention(a) - attention(b))}
       columns={columns.filter((column) => column !== false)}
-      dayOf={archived ? (manager) => dayOf(manager.archivedOn ?? '') : undefined}
+      days={archived ? { dayOf: (manager) => dayOf(manager.archivedOn ?? ''), today: TODAY } : undefined}
       selectedId={selectedId}
       onSelect={onSelect}
     />

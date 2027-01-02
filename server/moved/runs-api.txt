@@ -1,0 +1,21 @@
+backend/tests/test_start_run_api.py | 6305795095ad | parts moved to server/src/start/runsApi.test.ts
+  test_a_run_starts_on_its_own_branch_with_the_task_as_data
+  test_a_run_over_the_limit_is_accepted_and_waits_queued_without_a_container
+  test_a_run_waits_for_approval_after_its_work_and_checks | replaced by 'a run waits for approval after its work and its checks' in server/src/start/runsApi.test.ts
+  test_a_failed_run_that_you_cancel_still_says_why_it_failed
+  test_a_working_run_can_be_cancelled
+  test_an_empty_task_is_refused | replaced by 'an empty or too long task and too many or too long tags are refused' in server/src/start/runsApi.test.ts
+  test_too_many_tags_are_refused | replaced by 'an empty or too long task and too many or too long tags are refused' in server/src/start/runsApi.test.ts
+  test_an_oversized_task_or_tag_is_refused | replaced by 'an empty or too long task and too many or too long tags are refused' in server/src/start/runsApi.test.ts
+  test_the_repository_is_registered_once_across_restarts
+  test_a_run_is_refused_without_the_home_project
+  test_a_taken_project_name_does_not_stop_startup | replaced by 'a taken project name does not stop the start of the server' in server/src/start/runsApi.test.ts
+  test_a_run_is_refused_while_stopping | replaced by 'sessions, runs, approvals and replies are refused after the stop, and nothing of them is saved' in server/src/start/server.test.ts
+  test_a_run_is_refused_and_not_stored_while_podman_does_not_answer
+  test_a_start_sent_again_with_its_key_is_answered_with_the_same_run | replaced by 'a start sent again with its key is answered with the same run, and another key starts another run' in server/src/start/runsApi.test.ts
+  test_two_keys_start_two_runs_of_one_task | replaced by 'a start sent again with its key is answered with the same run, and another key starts another run' in server/src/start/runsApi.test.ts
+  test_the_same_key_sent_while_the_run_is_starting_makes_one_run
+backend/tests/test_runs_api.py | 5e1529dc3eee | parts moved to server/src/start/runsApi.test.ts
+  test_a_run_whose_last_step_failed_stays_in_work
+  test_a_run_keeps_its_stage_across_a_restart_and_a_new_commit_resets_it | replaced by 'a run keeps its stage across a restart, and a new commit resets it' in server/src/start/runsApi.test.ts
+  test_a_run_whose_step_asks_is_waiting_for_you_with_the_question_to_answer | replaced by 'a run whose step asks waits for you with the question to answer' in server/src/start/runsApi.test.ts

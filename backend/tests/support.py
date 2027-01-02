@@ -20,6 +20,7 @@ from nightdokk.adapters.sqlite.sessions import (
     SqliteEventRepository,
     SqliteSessionRepository,
 )
+from nightdokk.adapters.sqlite.sign_ins import SqliteSignInRepository
 from nightdokk.adapters.sqlite.usage import SqliteLimitRepository, SqliteTokenUsageRepository
 from nightdokk.app.session_repositories import SessionRepositories
 from nightdokk.app.session_turns import Outlasts, SessionTurns
@@ -94,6 +95,7 @@ def session_repositories(db: Database) -> SessionRepositories:
         limits=SqliteLimitRepository(db),
         artifacts=SqliteArtifactRepository(db),
         projects=SqliteProjectRepository(db),
+        sign_ins=SqliteSignInRepository(db),
     )
 
 
@@ -172,6 +174,11 @@ def cancel_now(service: SessionService, session_id: UUID) -> Session:
     return service.executor.carry_out(session_id)
 
 
+def archive_now(service: SessionService, session_id: UUID) -> Session:
+    service.executor.accept_archive(session_id)
+    return service.executor.carry_out(session_id)
+
+
 def before_waiting(monkeypatch: pytest.MonkeyPatch, act: Callable[[], None]) -> None:
     wait = SessionTurns.wait_for_turn
 
@@ -182,6 +189,15 @@ def before_waiting(monkeypatch: pytest.MonkeyPatch, act: Callable[[], None]) -> 
         wait(turns, session_id, ready, outlasts)
 
     monkeypatch.setattr(SessionTurns, "wait_for_turn", act_and_wait)
+
+
+def after_the_last_look(spec: ContainerSpec, happens: Callable[[], None]) -> ContainerSpec:
+    def may_start() -> bool:
+        allowed = spec.may_start()
+        happens()
+        return allowed
+
+    return replace(spec, may_start=may_start)
 
 
 class CancelDuringLaunch:
@@ -207,8 +223,10 @@ class CancelDuringLaunch:
             self.refused.append(exc)
 
     def _cancel_and_start(self, spec: ContainerSpec) -> str:
-        self.thread = Thread(target=self._cancel, args=(spec.session_id,))
+        return self._start(after_the_last_look(spec, lambda: self._cancel_beside(spec.session_id)))
+
+    def _cancel_beside(self, session_id: UUID) -> None:
+        self.thread = Thread(target=self._cancel, args=(session_id,))
         self.thread.start()
         assert self._waiting.wait(5)
-        assert self._service.get_session(spec.session_id).state is not SessionState.CANCELLED
-        return self._start(spec)
+        assert self._service.get_session(session_id).state is not SessionState.CANCELLED

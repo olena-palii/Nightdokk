@@ -3,36 +3,34 @@ import { INITIAL_NOTES, VAULT_NAME } from '@/mocks/mockData';
 import type { NotesStore } from '@/store/notes';
 import { updateById, addToListOf, removeFromListOf } from '@/domain/lists';
 import { TODAY } from '@/domain/today';
-import type { KnowledgeNote, PrototypeProject, InboxImage } from '@/domain/types';
+import type { Note } from '@/domain/types';
 import { uniqueNotePath } from '@/prototype/runHelpers';
 import type { Setter } from './setter';
 
-function useNoteActions(projects: readonly PrototypeProject[], setNotes: Setter<KnowledgeNote[]>) {
+const OWN_NOTES_FOLDER = 'Notes';
+
+function useNoteActions(setNotes: Setter<Note[]>) {
   const addNote = useCallback(
-    ({ title, projectId, images = [] }: { title: string; projectId: string | null; images?: readonly InboxImage[] }): string => {
+    ({ title }: { title: string }): string => {
       const id = `note-${String(Date.now())}`;
-      const project = projects.find((item) => item.id === projectId);
       const slug = title
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '');
-      const folder = project ? project.vaultFolder : 'Inbox';
       setNotes((previous) => [
         {
           id,
-          path: uniqueNotePath(previous, folder, slug || id),
+          path: uniqueNotePath(previous, OWN_NOTES_FOLDER, slug || id),
           title,
-          projectId,
           properties: { tags: [], created: TODAY },
-          body: [`# ${title}`, ...images.map((image) => `![[attachments/${image.name}]]`)].join('\n\n'),
-          ...(images.length > 0 ? { images } : {}),
+          body: `# ${title}`,
           runIds: [],
         },
         ...previous,
       ]);
       return id;
     },
-    [projects, setNotes],
+    [setNotes],
   );
 
   const setNoteTags = useCallback(
@@ -57,9 +55,9 @@ function useNoteActions(projects: readonly PrototypeProject[], setNotes: Setter<
   );
 }
 
-export function useMockNotes(projects: readonly PrototypeProject[]) {
-  const [notes, setNotes] = useState<KnowledgeNote[]>(INITIAL_NOTES);
-  const actions = useNoteActions(projects, setNotes);
+export function useMockNotes() {
+  const [notes, setNotes] = useState<Note[]>(INITIAL_NOTES);
+  const actions = useNoteActions(setNotes);
   const store = useMemo<NotesStore>(() => ({ notes, vaultName: VAULT_NAME, ...actions }), [notes, actions]);
   return { store };
 }

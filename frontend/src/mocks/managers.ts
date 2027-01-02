@@ -8,9 +8,9 @@ const log = (lines: readonly Line[]): LogEntry[] =>
   lines.map(([day, time, by, kind, what, result], index) => ({ id: `log-${String(index)}`, day, time, by, kind, what, result }));
 
 const STATEMENT_IMPORT: Manager = {
-  id: "statement-import", name: "Statement import", emoji: "🏦", projectId: "grand-capital", boards: [{ boardId: "brd-2", from: "2026-12-04 09:00", to: null }],
+  id: "statement-import", name: "Statement import", emoji: "🏦", projectId: "grand-capital", boardId: "brd-2",
   goal: "A bank statement in any of three currencies imports without manual fixes.",
-  profile: "Feature lead", overrides: { maxRuns: 3 },
+  profile: "Feature lead", overrides: { maxRuns: 3 }, approver: "auto",
   criteria: [
     { text: "A large statement imports without freezing the page", proofId: "proof-3" },
     { text: "A refund is matched with its purchase", proofId: "proof-2" },
@@ -43,9 +43,9 @@ const STATEMENT_IMPORT: Manager = {
       recommended: { option: "B", reason: "It finds old mistakes in the reports you still use, and takes one run." },
     },
     {
-      question: "Which bank should the next statement come from?", reason: "Needed for the last check of the totals. No work waits for it yet.",
-      options: ["The bank with crowns", "The bank with pounds and francs"],
-      recommended: { option: "B", reason: "No statement with these currencies was tested yet." },
+      question: "How should the export round converted amounts?", reason: "GC-19 waits for it.",
+      options: ["Round each line", "Keep every decimal, and round the total", "Export both amounts"],
+      recommended: { option: "B", reason: "The total then matches the bank's to the cent." },
     },
     {
       question: "What do we show when a transfer has no account name?", reason: "Found in GC-8. The IBAN shows for now, so nothing is broken.",
@@ -56,9 +56,9 @@ const STATEMENT_IMPORT: Manager = {
 };
 
 const RUN_RELIABILITY: Manager = {
-  id: "run-reliability", name: "Run reliability", emoji: "🛟", projectId: "nightdokk", boards: [{ boardId: "brd-1", from: "2026-12-10 09:00", to: null }, { boardId: "brd-4", from: "2026-12-05 09:00", to: null }],
+  id: "run-reliability", name: "Run reliability", emoji: "🛟", projectId: "nightdokk", boardId: "brd-1",
   goal: "A run survives a crash, a slow provider or a full disk without losing work.",
-  profile: "Feature lead", overrides: {},
+  profile: "Feature lead", overrides: {}, approver: "you",
   criteria: [
     { text: "A provider that does not answer does not stop a run", done: true },
     { text: "Every event is in the log before the API replies", done: true },
@@ -78,13 +78,29 @@ const RUN_RELIABILITY: Manager = {
     question: "How long do we keep a worktree after a crash?", reason: "Needed for ND-27. No work waits for it yet.",
     options: ["One day", "One week", "Until you delete it"],
     recommended: { option: "B", reason: "You see a crash from Friday on Monday, and the disk does not fill up." },
+  }, {
+    question: "May old logs be deleted?", reason: "The logs of all runs take 3 GB.",
+    options: ["After 30 days", "After a year", "Never"],
+    recommended: { option: "A", reason: "The report of a run stays, and it says what happened." },
+  }, {
+    question: "How often may a run try a provider again?", reason: "Each try can cost tokens.",
+    options: ["Three times", "Until it answers"],
+    recommended: { option: "A", reason: "A provider that is down for long does not answer the tenth time either." },
+  }, {
+    question: "Should a run that failed at night start again by itself?", reason: "Needed for ND-27.",
+    options: ["Yes, once", "No, wait for me"],
+    recommended: { option: "A", reason: "Most night failures are a provider that did not answer." },
+  }, {
+    question: "Where should the component gallery open?", reason: "ND-6 waits for it.",
+    options: ["At its own address", "In the sidebar of the app"],
+    recommended: { option: "A", reason: "The gallery is for development, not for daily use." },
   }],
 };
 
 const NOTIFICATION_CHIMES: Manager = {
-  id: "notification-chimes", name: "Notification chimes", emoji: "🔔", projectId: "orbit-audio", boards: [{ boardId: "brd-5", from: "2026-12-07 09:00", to: null }],
+  id: "notification-chimes", name: "Notification chimes", emoji: "🔔", projectId: "orbit-audio", boardId: "brd-5",
   goal: "A burst of notifications plays one chime that never clips.",
-  profile: "Feature lead", overrides: {},
+  profile: "Feature lead", overrides: {}, approver: "auto",
   criteria: [{ text: "A chime never clips" }, { text: "A burst plays one chime" }, { text: "The volume follows the settings" }],
   outOfScope: ["New sounds"],
   regularWork: [],
@@ -94,7 +110,18 @@ const NOTIFICATION_CHIMES: Manager = {
     ["2026-12-13", "08:00", "Manager", "event", "Started OA-3, OA-4 and OA-5.", "Nothing blocked them."],
   ]),
   proofs: [],
-  questions: [],
+  questions: [
+    {
+      question: "Is the chime that plays twice on wake a bug or a feature?", reason: "OA-7 waits for it.",
+      options: ["A bug: reproduce it with a failing test first", "A feature: there is nothing to reproduce"],
+      recommended: { option: "A", reason: "A chime that plays twice was never wanted." },
+    },
+    {
+      question: "May the agent start from its plan to mute chimes during screen sharing?", reason: "OA-8 waits for it.",
+      options: ["Yes, start", "No, change the plan first"],
+      recommended: { option: "A", reason: "The plan checks the result with tests and screenshots." },
+    },
+  ],
 };
 
 interface Permanent {
@@ -112,7 +139,7 @@ interface Permanent {
 
 const permanent = ({ log: lines, ...rest }: Permanent): Manager => ({
   ...rest,
-  projectId: null, boards: [], profile: rest.name, overrides: {},
+  projectId: null, boardId: null, profile: rest.name, overrides: {}, approver: "auto",
   log: log(lines),
 });
 
@@ -125,11 +152,7 @@ const PERMANENT_MANAGERS: readonly Manager[] = [
       { text: "No link in the docs is broken", proofId: "proof-1" },
     ],
     outOfScope: ["Explaining how a feature works inside", "Comments in the code"],
-    proofs: [{
-      id: "proof-1", title: "Links in the docs", refs: "run-096", state: "proven",
-      claim: "All 412 links in the docs of three projects open.",
-      evidence: { kind: "command", output: "$ npm run check:links\n\n nightdokk     268 links, 0 broken\n grand-capital 97 links, 0 broken\n orbit-audio   47 links, 0 broken" },
-    }],
+    proofs: [{ id: "proof-1", title: "Links in the docs", refs: "run-096", point: "No link in the docs is broken" }],
     questions: [{
       question: "Should the docs of archived projects stay up to date too?", reason: "No work waits for it yet.",
       options: ["No, only active projects", "Yes, once a month"],

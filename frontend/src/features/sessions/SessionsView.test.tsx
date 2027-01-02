@@ -8,6 +8,9 @@ import { INITIAL_RUNS } from '@/mocks/mockData';
 import { PrototypeStoreProvider } from '@/prototype/store';
 import { SessionsView } from './SessionsView';
 
+const AGENT_IS_STOPPED = 'The agent is working and will be stopped.';
+const CHANGES_ARE_DELETED = 'Changes that are not committed will be deleted.';
+
 function SessionsViewHarness({
   initialSelectedRunId = null,
   initialDetailTab = 'chat',
@@ -75,7 +78,7 @@ describe('SessionsView', () => {
     fireEvent.click(chip('All'));
     for (const id of ['session-57', 'term-91c2', 'session-61']) expect(listed(id)).toBeVisible();
     expect(listed('run-104')).not.toBeInTheDocument();
-    expect(listed('mgr-inbox')).not.toBeInTheDocument();
+    expect(listed('mgr-boards')).not.toBeInTheDocument();
     expect(activeCount()).toBe(internal + external + blind);
   });
 
@@ -100,20 +103,20 @@ describe('SessionsView', () => {
     expect(listed('term-91c2')).not.toBeInTheDocument();
     expect(days()).toEqual([expect.stringMatching(/^Yesterday/)]);
 
-    fireEvent.click(chip('Orchestrator'));
+    fireEvent.click(chip('Run'));
     expect(days().slice(0, 2)).toEqual([expect.stringMatching(/^Today/), expect.stringMatching(/^Yesterday/)]);
   });
 
   it('lists the sessions of the agents of runs apart, each with its role and a link to its run', () => {
     show();
-    fireEvent.click(chip('Orchestrator'));
+    fireEvent.click(chip('Run'));
     expect(listed('session-57')).not.toBeInTheDocument();
     fireEvent.change(screen.getByRole('searchbox', { name: 'Filter sessions' }), { target: { value: 'run-103' } });
     const rows = screen.getAllByRole('row').slice(1);
-    expect(rows).toHaveLength(4);
-    for (const role of ['Coordinator', 'Reproduce', 'Implement', 'Verify'])
+    expect(rows).toHaveLength(2);
+    for (const role of ['Run agent', 'Verify'])
       expect(screen.getByRole('button', { name: `${role} · Add CSV import validation for multi-currency statements` })).toBeVisible();
-    expect(screen.getAllByRole('button', { name: 'run-103' })).toHaveLength(4);
+    expect(screen.getAllByRole('button', { name: 'run-103' })).toHaveLength(2);
 
     fireEvent.click(chip('All'));
     expect(screen.queryAllByRole('button', { name: 'run-103' })).toEqual([]);
@@ -121,11 +124,11 @@ describe('SessionsView', () => {
 
   it('shows the session of a run’s agent read-only', () => {
     show();
-    fireEvent.click(chip('Orchestrator'));
-    fireEvent.click(screen.getByRole('button', { name: /^Implement · Add CSV import validation/ }));
+    fireEvent.click(chip('Run'));
+    fireEvent.click(screen.getByRole('button', { name: /^Verify · Add CSV import validation/ }));
     const panel = within(screen.getByRole('tabpanel', { name: 'Run details' }));
-    expect(panel.getByText(/The verify step failed/)).toBeVisible();
-    expect(panel.getByText(/Write to the run’s coordinator instead/)).toBeVisible();
+    expect(panel.getByText(/The message is clear now/)).toBeVisible();
+    expect(panel.getByText(/Write in the run’s chat instead/)).toBeVisible();
     expect(panel.getByRole('link', { name: 'run-103' })).toHaveAttribute('href', '#/run/run-103/chat');
     expect(screen.queryByRole('textbox', { name: /^Message/ })).not.toBeInTheDocument();
     for (const name of ['Archive', 'Pause', 'Cancel']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
@@ -135,7 +138,7 @@ describe('SessionsView', () => {
 
   it('sends a permission request of an agent session to its run', () => {
     const asking = agentSessionRuns(INITIAL_RUNS).find(
-      (session) => session.agentOf?.runId === 'run-110' && session.agentOf.role === 'Coordinator',
+      (session) => session.agentOf?.runId === 'run-110' && session.agentOf.role === 'Run agent',
     );
     render(
       <PrototypeStoreProvider>
@@ -166,6 +169,21 @@ describe('SessionsView', () => {
     expect(screen.getByRole('row', { name: /session-41/ })).toBeVisible();
   });
 
+  it.each([
+    { id: 'session-58', session: 'a finished one without changes', warnings: [] },
+    { id: 'session-41', session: 'a paused one with changes', warnings: [CHANGES_ARE_DELETED] },
+    { id: 'session-57', session: 'a working one with changes', warnings: [AGENT_IS_STOPPED, CHANGES_ARE_DELETED] },
+  ])('warns before it archives only of what is true for $session', ({ id, warnings }) => {
+    render(
+      <PrototypeStoreProvider>
+        <SessionsViewHarness initialSelectedRunId={id} />
+      </PrototypeStoreProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    const sentences = within(screen.getByRole('dialog')).getAllByRole('paragraph');
+    expect(sentences.map((sentence) => sentence.textContent)).toEqual(['You can’t undo this.', ...warnings]);
+  });
+
   it('goes on with a finished session at your next message, and can archive it while it works', () => {
     render(
       <PrototypeStoreProvider>
@@ -182,7 +200,7 @@ describe('SessionsView', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
     const dialog = within(screen.getByRole('dialog'));
-    expect(dialog.getByText(/Archiving stops it/)).toBeVisible();
+    expect(dialog.getByText(AGENT_IS_STOPPED)).toBeVisible();
     fireEvent.click(dialog.getByRole('button', { name: 'Archive session' }));
     expect(status()).toHaveTextContent('Cancelled');
     expect(screen.queryByRole('textbox', { name: 'Message Session agent' })).not.toBeInTheDocument();
@@ -209,7 +227,7 @@ describe('SessionsView', () => {
     show();
     fireEvent.click(screen.getByRole('button', { name: 'Create new' }));
     const dialog = within(screen.getByRole('dialog', { name: 'Create new' }));
-    expect(dialog.queryByRole('button', { name: 'Orchestrator' })).not.toBeInTheDocument();
+    expect(dialog.queryByLabelText('Profile')).not.toBeInTheDocument();
     fireEvent.change(dialog.getByRole('textbox', { name: 'Task' }), { target: { value: 'Check the backup script' } });
     fireEvent.click(dialog.getByRole('button', { name: 'Start agent' }));
     expect(screen.getByRole('row', { name: /Check the backup script/ })).toHaveAttribute('aria-selected', 'true');
@@ -243,7 +261,7 @@ describe('SessionsView', () => {
     );
     const input = screen.getByLabelText('Message Session agent');
     fireEvent.change(input, { target: { value: 'Test a locked database' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Interrupt and send' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Interrupt' }));
     fireEvent.change(input, { target: { value: 'Save the logs' } });
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
     fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));

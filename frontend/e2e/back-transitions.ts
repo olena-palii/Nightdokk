@@ -8,10 +8,21 @@ const exactButton = (name: string) => (page: Page) => page.getByRole('button', {
 const SETUP = /^← Back to (Agent|Manager) setup$/;
 
 export const backTransitions: Transition[] = [
-  { from: 'agents/orchestrators', leave: button(/^#\d+$/), to: 'run', back: 'Agents' },
-  { from: 'agents/orchestrators/run-104/overview', leave: button('Full view'), to: 'run', back: 'Agents' },
   {
-    from: 'agents/orchestrators/run-104/effort',
+    from: 'home',
+    open: (page) => page.getByRole('button', { name: 'Nightdokk lead, 2 queued, 1 failed' }).click(),
+    leave: exactButton('Warn when the disk is almost full'),
+    to: 'task',
+    back: 'Home',
+  },
+  { from: 'home', leave: exactButton('Setup'), to: 'lead-setup', back: 'Home' },
+  { from: 'home/design/design-34', leave: link('Open page'), to: 'designs', back: 'Home' },
+  { from: 'home/report/run-075', leave: link('Open run'), to: 'run', back: 'Home' },
+  { from: 'home/questions/run-reliability', leave: link('Open manager'), to: 'manager', back: 'Home' },
+  { from: 'runs/orchestrators', leave: button(/^#\d+$/), to: 'run', back: 'Runs' },
+  { from: 'runs/orchestrators/run-104/overview', leave: button('Full view'), to: 'run', back: 'Runs' },
+  {
+    from: 'runs/orchestrators/run-104/effort',
     open: (page) =>
       page
         .getByText(/^Skills · /)
@@ -19,12 +30,12 @@ export const backTransitions: Transition[] = [
         .click(),
     leave: link('design-review v1'),
     to: 'library',
-    back: 'Agents',
+    back: 'Runs',
   },
-  { from: 'sessions/active/session-111/chat', leave: button('run-103'), to: 'run', back: 'Sessions' },
-  { from: 'run/run-103/effort', leave: link('session-111'), to: 'run', back: 'Run' },
+  { from: 'sessions/active/session-104/chat', leave: button('run-103'), to: 'run', back: 'Sessions' },
+  { from: 'run/run-103/effort', leave: link('session-104'), to: 'run', back: 'Run' },
   {
-    from: 'run/session-111',
+    from: 'run/session-104',
     leave: (page: Page) => page.locator('.run-head-bar').getByRole('link', { name: 'run-103' }),
     to: 'run',
     back: 'Run',
@@ -38,7 +49,8 @@ export const backTransitions: Transition[] = [
     back: 'Sessions',
   },
   { from: 'boards/brd-1', leave: button('REPORT.md'), to: 'run', back: 'Boards' },
-  { from: 'statistics/history', leave: button(/^Open run-/), to: 'run', back: 'Statistics' },
+  { from: 'history', leave: button(/^Open run-/), to: 'run', back: 'Project history' },
+  { from: 'history/rollbacks', leave: link('Low cost'), to: 'stages', back: 'Project history' },
   { from: 'statistics/profiles', leave: link('Low cost'), to: 'stages', back: 'Statistics' },
   {
     from: 'statistics/profiles',
@@ -67,16 +79,17 @@ export const backTransitions: Transition[] = [
     to: 'run',
     back: 'Agents & Skills',
   },
-  { from: 'stages', leave: button(/^Coordinator/), to: 'stages', back: SETUP },
-  { from: 'stages', leave: link('autonomous'), to: 'library', back: SETUP },
-  { from: 'stages/profile/Low%20cost', leave: button(/^Coordinator/), to: 'stages', back: SETUP },
+  { from: 'stages', leave: button(/^Run agent/), to: 'stages', back: SETUP },
+  { from: 'stages', leave: link('coder'), to: 'library', back: SETUP },
+  { from: 'stages', leave: button('Edit Diff & risk summary'), to: 'stages', back: SETUP },
+  { from: 'stages/profile/Low%20cost', leave: button(/^Run agent/), to: 'stages', back: SETUP },
   {
-    from: 'knowledge/note-1',
+    from: 'notes/note-7',
     leave: (page) => page.getByRole('list', { name: 'Attached runs' }).getByRole('button').first(),
     to: 'run',
-    back: 'Knowledge',
+    back: 'Notes',
   },
-  { from: 'stages/implement', leave: link(/^View agent: coder/), to: 'library', back: 'Agent setup' },
+  { from: 'stages/work', leave: link(/^View agent: coder/), to: 'library', back: 'Agent setup' },
   {
     from: 'run/run-104/effort',
     open: (page) =>
@@ -93,9 +106,11 @@ export const backTransitions: Transition[] = [
   { from: 'experiments/exp-1', leave: link('coder'), to: 'library', back: 'Experiments' },
   { from: 'blind-tests', leave: button('New blind test'), to: 'blind-tests', back: 'Blind test' },
   { from: 'blind-tests', leave: button('Review results'), to: 'blind-tests', back: 'Blind test' },
-  { from: 'agents/orchestrators', leave: exactButton('Setup'), to: 'stages', back: 'Agents' },
+  { from: 'runs/orchestrators', leave: exactButton('Setup'), to: 'stages', back: 'Runs' },
   { from: 'managers/run-reliability/overview', leave: link(/^A container sees only/), to: 'designs', back: 'Managers' },
   { from: 'designs/design-34', leave: link('Run reliability'), to: 'managers', back: 'Designs' },
+  { from: 'designs/design-34', leave: link(/^ND-25/), to: 'task', back: 'Designs' },
+  { from: 'task/st-4', leave: link(/^design-31/), to: 'designs', back: 'Task' },
   { from: 'managers', leave: exactButton('Setup'), to: 'manager-setup', back: 'Managers' },
   { from: 'managers/run-reliability/settings', leave: link('Feature lead'), to: 'manager-setup', back: 'Managers' },
   { from: 'managers/run-reliability/plan', leave: link('ND-26'), to: 'boards', back: 'Managers' },
@@ -103,7 +118,6 @@ export const backTransitions: Transition[] = [
   { from: 'manager/statement-import/plan', leave: link('GC-6'), to: 'boards', back: 'Manager' },
   {
     from: 'managers/statement-import/proof',
-    open: (page) => page.locator('pre[data-highlighted="true"]').first().waitFor(),
     leave: link(/^run-\d+$/),
     to: 'run',
     back: 'Managers',
@@ -125,5 +139,11 @@ export const backTransitions: Transition[] = [
     back: 'Boards',
   },
   { from: 'run/run-103/overview', leave: link('design-28'), to: 'designs', back: 'Run' },
-  { from: 'designs/design-28', leave: link(/^run-\d+$/), to: 'run', back: 'Designs' },
+  {
+    from: 'designs/design-28',
+    open: (page) => page.getByRole('tab', { name: 'Overview' }).click(),
+    leave: link(/^run-\d+$/),
+    to: 'run',
+    back: 'Designs',
+  },
 ];

@@ -9,7 +9,6 @@ import {
   BackRow,
   Badge,
   Button,
-  Carousel,
   Chip,
   CountBadge,
   ColorDot,
@@ -75,7 +74,7 @@ export function ButtonsPage() {
 
       <Section title="Back">
         <Example title="Back to the previous page">
-          <BackRow destination="Agents" onBack={() => {}} />
+          <BackRow destination="Runs" onBack={() => {}} />
         </Example>
       </Section>
 
@@ -148,6 +147,7 @@ export function BadgesChipsPage() {
         </Example>
         <Example title="With an icon">
           <div className="flex flex-wrap items-center gap-1.5">
+            <Badge outlined>Accepted</Badge>
             <Badge tone="done" icon={Check}>
               Expected
             </Badge>
@@ -340,7 +340,7 @@ export function FieldsPage() {
 }
 
 export function TabsMetersPage() {
-  const [tab, setTab] = useState<'requests' | 'ready' | 'inbox'>('requests');
+  const [tab, setTab] = useState<'requests' | 'ready' | 'done'>('requests');
   return (
     <div className="flex flex-col gap-6">
       <Section title="Tabs" className="flex-col items-stretch">
@@ -353,7 +353,7 @@ export function TabsMetersPage() {
               tabs={[
                 { id: 'requests', label: 'Requests', count: 2 },
                 { id: 'ready', label: 'Ready', count: 1 },
-                { id: 'inbox', label: 'Inbox', count: 4 },
+                { id: 'done', label: 'Done', count: 4 },
               ]}
             />
           </div>
@@ -362,18 +362,6 @@ export function TabsMetersPage() {
       </Section>
 
       <FilterChipsSection />
-
-      <Section title="Carousel" className="flex-col items-stretch">
-        <Carousel
-          itemsName="profiles"
-          minItemWidth={224}
-          heading={<h3 className="text-style-heading">Profiles</h3>}
-          items={['Standard', 'Low cost', 'Double review', 'Docs only', 'Night', 'Security', 'Prototype', 'Release'].map((name) => ({
-            key: name,
-            content: <Panel padding="sm">{name}</Panel>,
-          }))}
-        />
-      </Section>
 
       <Section title="Comparison bars" className="flex-col items-stretch">
         <Panel padding="md" className="max-w-xl">

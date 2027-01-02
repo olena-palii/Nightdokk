@@ -1,10 +1,9 @@
-from pathlib import Path
+from datetime import timedelta
 from uuid import UUID
 
 import pytest
-from yaml import safe_load
 
-from demo.fakes import FakeExecutionNode
+from demo.fakes import FakeClock, FakeExecutionNode
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.runs import SqliteRunRepository
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
@@ -17,13 +16,14 @@ from nightdokk.core.models import (
     OrchestratorRunState,
     Session,
 )
-from nightdokk.core.orchestrator import OrchestratorSpec, parse_orchestrator_data
+from nightdokk.core.ports import ContainerSpec
 from nightdokk.core.run_capacity import MAX_WORKING_RUNS
+from nightdokk.core.run_profile import RunProfile
+from nightdokk.core.run_query import RunQuery
 from nightdokk.core.runs import build_runs
 from nightdokk.core.state_machine import TERMINAL_STATES, SessionState
 from support import Lifecycle
-from test_orchestrator_runner import DirectRun, LoggingNode, git, start_direct_run
-from test_stage_loops import GATED, ONE_STEP
+from test_orchestrator_runner import GATED, WORK, DirectRun, LoggingNode, git, start_direct_run
 
 State = OrchestratorRunState
 
@@ -31,15 +31,11 @@ State = OrchestratorRunState
 class FailingOnceNode(LoggingNode):
     fail_next_start = False
 
-    def check_disk_space_bytes(self, path: Path) -> int:
+    def start_container(self, spec: ContainerSpec) -> str:
         if self.fail_next_start:
             self.fail_next_start = False
-            raise OSError("disk full")
-        return super().check_disk_space_bytes(path)
-
-
-def _spec(pipeline: str) -> OrchestratorSpec:
-    return parse_orchestrator_data(safe_load(pipeline))
+            raise RuntimeError("no such mount")
+        return super().start_container(spec)
 
 
 def _state(direct: DirectRun, run_id: UUID) -> State:
@@ -55,18 +51,15 @@ def _finish(direct: DirectRun, execution: FakeExecutionNode, run_id: UUID) -> No
     direct.service.consume_logs(_sessions(direct, run_id)[-1].id)
 
 
-def _fill(direct: DirectRun, pipeline: str = ONE_STEP, first: UUID | None = None) -> list[UUID]:
+def _fill(direct: DirectRun, profile: RunProfile = WORK, first: UUID | None = None) -> list[UUID]:
     others = [
-        direct.runner.start(_spec(pipeline), direct.run.project_id, None).id
-        for _ in range(MAX_WORKING_RUNS - 1)
+        direct.runner.start(profile, direct.run.project_id).id for _ in range(MAX_WORKING_RUNS - 1)
     ]
     return [direct.run.id if first is None else first, *others]
 
 
-def _queue(direct: DirectRun, count: int = 1, pipeline: str = ONE_STEP) -> list[UUID]:
-    return [
-        direct.runner.start(_spec(pipeline), direct.run.project_id, None).id for _ in range(count)
-    ]
+def _queue(direct: DirectRun, count: int = 1, profile: RunProfile = WORK) -> list[UUID]:
+    return [direct.runner.start(profile, direct.run.project_id).id for _ in range(count)]
 
 
 def _set_run(database: Database, run_id: UUID, state: str) -> None:
@@ -80,7 +73,7 @@ def started(
 ) -> tuple[DirectRun, LoggingNode, Database]:
     execution = LoggingNode()
     execution.checked = False
-    direct = start_direct_run(lifecycle[0], stored_session, execution, ONE_STEP)
+    direct = start_direct_run(lifecycle[0], stored_session, execution)
     return direct, execution, stored_session[0]
 
 
@@ -128,7 +121,7 @@ def test_a_run_that_waits_for_the_user_gives_its_place_to_the_queue(
     assert _state(direct, waiting) == State.RUNNING
 
 
-def test_a_run_that_waits_for_its_checks_keeps_its_place(
+def test_a_run_that_waits_for_its_checks_gives_its_place_to_the_queue(
     started: tuple[DirectRun, LoggingNode, Database],
 ) -> None:
     direct, execution, _ = started
@@ -143,16 +136,16 @@ def test_a_run_that_waits_for_its_checks_keeps_its_place(
 
     assert _state(direct, direct.run.id) == State.RUNNING
     assert _sessions(direct, direct.run.id)[-1].state in TERMINAL_STATES
-    assert _state(direct, waiting) == State.QUEUED
+    assert _state(direct, waiting) == State.RUNNING
 
 
-def test_a_step_sent_back_to_work_keeps_its_place_and_the_queue_neither_jumps_nor_stalls(
+def test_a_step_sent_back_to_work_goes_over_the_limit_and_the_queue_neither_jumps_nor_stalls(
     started: tuple[DirectRun, LoggingNode, Database],
 ) -> None:
     direct, execution, database = started
     execution.checked = True
-    _fill(direct)
-    (waiting,) = _queue(direct)
+    working = _fill(direct)
+    started_early, waiting = _queue(direct, 2)
     workspace = execution.launched[0].workspace
     git(workspace, "commit", "--allow-empty", "-m", "broken")
     broken = git(workspace, "rev-parse", "HEAD")
@@ -165,6 +158,7 @@ def test_a_step_sent_back_to_work_keeps_its_place_and_the_queue_neither_jumps_no
 
     assert len(_sessions(direct, direct.run.id)) == 2
     assert _state(direct, direct.run.id) == State.RUNNING
+    assert _state(direct, started_early) == State.RUNNING
     assert _state(direct, waiting) == State.QUEUED
 
     git(execution.launched[-1].workspace, "commit", "--allow-empty", "-m", "fixed")
@@ -176,6 +170,11 @@ def test_a_step_sent_back_to_work_keeps_its_place_and_the_queue_neither_jumps_no
     direct.runner.tick()
 
     assert _state(direct, direct.run.id) == State.COMPLETED
+    assert _state(direct, waiting) == State.QUEUED
+
+    _finish(direct, execution, working[1])
+    direct.runner.tick()
+
     assert _state(direct, waiting) == State.RUNNING
 
 
@@ -184,7 +183,7 @@ def test_a_queued_run_that_fails_to_launch_does_not_block_the_next_one(
 ) -> None:
     execution = FailingOnceNode()
     execution.checked = False
-    direct = start_direct_run(lifecycle[0], stored_session, execution, ONE_STEP)
+    direct = start_direct_run(lifecycle[0], stored_session, execution)
     _fill(direct)
     unlucky, healthy = _queue(direct, 2)
     _finish(direct, execution, direct.run.id)
@@ -236,7 +235,7 @@ def test_a_queued_run_that_cannot_be_started_fails_with_its_reason_and_the_line_
 ) -> None:
     direct, execution, database = started
     working = _fill(direct)
-    (broken,) = _queue(direct, pipeline=GATED)
+    (broken,) = _queue(direct, profile=GATED)
     (healthy,) = _queue(direct)
     snapshot = direct.runs.get_run(broken).snapshot_id
     with database.write() as conn:
@@ -259,7 +258,7 @@ def test_runs_whose_profile_cannot_be_read_give_their_places_to_the_queue(
 ) -> None:
     direct, execution, database = started
     working = _fill(direct)
-    (healthy,) = _queue(direct, pipeline=GATED)
+    (healthy,) = _queue(direct, profile=GATED)
     for run_id in working:
         _finish(direct, execution, run_id)
     with database.write() as conn:
@@ -313,7 +312,17 @@ def test_a_run_resumed_from_a_usage_limit_above_the_limit_holds_the_queue_until_
     direct.service.consume_logs(_sessions(direct, working[0])[-1].id)
     direct.runner.tick()
     assert _state(direct, working[0]) == State.PAUSED_LIMIT
+    clock = direct.service.host.clock
+    assert isinstance(clock, FakeClock)
+    clock.offset = timedelta(minutes=20)
+    later = (clock.now() + timedelta(minutes=5)).isoformat()
+    with database.write() as conn:
+        conn.execute(
+            "UPDATE sessions SET resume_at = ? WHERE id = ?",
+            (later, str(_sessions(direct, working[0])[-1].id)),
+        )
     (replacement,) = _queue(direct)
+    direct.runner.tick()
     assert _state(direct, replacement) == State.RUNNING
 
     with database.write() as conn:
@@ -349,17 +358,17 @@ def test_every_unfinished_run_says_that_podman_is_down_until_it_answers(
         SqliteTokenUsageRepository(database),
         watch,
     )
-    before = service.list_runs(50, kind="workflow")
+    before = service.list_runs(RunQuery(50, kind="workflow"))
 
     execution.available = False
     watch.check()
 
-    for run in service.list_runs(50, kind="workflow"):
+    for run in service.list_runs(RunQuery(50, kind="workflow")):
         finished = run.state in TERMINAL_STATES
         assert (run.reason == NodeUnavailableReason()) is not finished
     execution.available = True
     watch.check()
-    assert service.list_runs(50, kind="workflow") == before
+    assert service.list_runs(RunQuery(50, kind="workflow")) == before
 
 
 def test_a_run_says_that_its_step_is_being_cancelled_until_it_is(

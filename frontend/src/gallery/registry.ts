@@ -7,12 +7,11 @@ import { NavigationTablesPage } from './pages/NavigationTables';
 import {
   AgentStatesGalleryPage,
   AgentsGalleryPage,
-  AttentionGalleryPage,
   BoardsGalleryPage,
   FullPageReviewGalleryPage,
   HeaderWidgetsPage,
   IssuesGalleryPage,
-  KnowledgeGalleryPage,
+  NotesGalleryPage,
   RunDetailGalleryPage,
   TimelineGalleryPage,
   SettingsGalleryPage,
@@ -21,9 +20,9 @@ import {
 } from './pages/Features';
 import { NotificationSoundsGalleryPage } from './pages/NotificationSounds';
 import { ProjectHistoryGalleryPage } from './pages/ProjectHistory';
+import { RollbackGalleryPage } from './pages/Rollback';
 import { NewProjectGalleryPage } from './pages/NewProject';
 import { ObsidianNotesGalleryPage } from './pages/ObsidianNotes';
-import { InboxConvertGalleryPage } from './pages/InboxConvert';
 import { StressGalleryPage } from './pages/Stress';
 import { TaskKeysGalleryPage } from './pages/TaskKeys';
 import { ColorsPage, TypographyPage } from './pages/Foundations';
@@ -68,8 +67,7 @@ export const galleryGroups: GalleryGroup[] = [
       { id: 'features/timeline', label: 'Run Timeline', component: TimelineGalleryPage },
       { id: 'features/run-detail', label: 'Run Detail', component: RunDetailGalleryPage },
       { id: 'features/full-page-review', label: 'Full-Page Review', component: FullPageReviewGalleryPage },
-      { id: 'features/attention', label: 'Attention Center', component: AttentionGalleryPage, hasOwnHeader: true },
-      { id: 'features/agents', label: 'Agents', component: AgentsGalleryPage, hasOwnHeader: true },
+      { id: 'features/agents', label: 'Runs', component: AgentsGalleryPage, hasOwnHeader: true },
       { id: 'features/agent-states', label: 'Agent States', component: AgentStatesGalleryPage, hasOwnHeader: true },
       { id: 'features/agents-skills', label: 'Agents & Skills', component: AgentsSkillsGalleryPage, hasOwnHeader: true },
       { id: 'features/agent-detail', label: 'Agent Detail', component: AgentDetailGalleryPage, hasOwnHeader: true },
@@ -77,14 +75,14 @@ export const galleryGroups: GalleryGroup[] = [
       { id: 'features/task-cards', label: 'Task Cards', component: TaskCardsGalleryPage },
       { id: 'features/task-planning', label: 'Task Planning', component: TaskPlanningGalleryPage },
       { id: 'features/task-keys', label: 'Keys, Priority & Dependencies', component: TaskKeysGalleryPage },
-      { id: 'features/knowledge', label: 'Knowledge', component: KnowledgeGalleryPage, hasOwnHeader: true },
+      { id: 'features/notes', label: 'Notes', component: NotesGalleryPage, hasOwnHeader: true },
       { id: 'features/issues', label: 'Issues', component: IssuesGalleryPage, hasOwnHeader: true },
       { id: 'features/notification-sounds', label: 'Notification Sounds', component: NotificationSoundsGalleryPage },
       { id: 'features/new-project', label: 'New Project', component: NewProjectGalleryPage },
       { id: 'features/project-history', label: 'Project History', component: ProjectHistoryGalleryPage },
       { id: 'features/obsidian-notes', label: 'Obsidian Notes', component: ObsidianNotesGalleryPage },
-      { id: 'features/inbox-convert', label: 'Inbox Conversion', component: InboxConvertGalleryPage },
       { id: 'features/stress', label: 'Stress & High-Cardinality', component: StressGalleryPage },
+      { id: 'features/rollback', label: 'Rollback of an update', component: RollbackGalleryPage },
       { id: 'features/settings', label: 'Settings', component: SettingsGalleryPage, hasOwnHeader: true },
     ],
   },

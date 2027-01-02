@@ -1,16 +1,17 @@
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ValidationError
 
 from nightdokk.adapters.providers import TokenCount
+from nightdokk.adapters.providers.claude_limits import claude_limit_question
 from nightdokk.adapters.providers.lines import parse_line, tag, warning_for
-from nightdokk.core.models import LimitWindow, StopKind
+from nightdokk.core.connection import ConnectionLostEvent
+from nightdokk.core.models import LimitWindowKind, StopKind
 from nightdokk.core.ports import (
     CompletedEvent,
+    ConversationLostEvent,
     ErrorEvent,
-    LockedPath,
     ProviderEvent,
     RateLimitEvent,
     RetryEvent,
@@ -22,6 +23,7 @@ from nightdokk.core.ports import (
     ToolResultEvent,
     WaitingInputEvent,
 )
+from nightdokk.core.provider_limits import LimitQuestion
 
 _SYSTEM_NOTICES = frozenset(
     {
@@ -58,8 +60,19 @@ _NOTICES = frozenset(
         "tool_use_summary",
     }
 )
-_SIGNED_OUT = "Failed to authenticate"
-_TOO_MANY_REQUESTS = 429
+_SIGNED_OUT = ("Failed to authenticate", "Not logged in")
+_OVERLOADED = (429, 529)
+_OVERLOADED_MESSAGE = "529 Overloaded"
+_NO_CONNECTION = "connection_failed"
+_CONVERSATION_GONE = "resume_target_not_found"
+_GONE_MESSAGE = (
+    "Claude could not find the conversation of this session, so the session cannot continue. "
+    "The agent's files and commits are still in the session's folder. "
+    "Start a new session and tell it what is left to do."
+)
+_FINISHED = (None, "completed", "stop_hook_prevented")
+_WEB_TOOLS = ("WebFetch", "WebSearch")
+_TOOLS_THAT_OUTLIVE_THE_ANSWER = ("Monitor", "ScheduleWakeup", "CronCreate", "Workflow")
 _SILENT_BLOCKS = frozenset(
     {"text", "thinking", "redacted_thinking", "server_tool_use", "web_search_tool_result"}
 )
@@ -91,9 +104,13 @@ class _Message(BaseModel):
     content: list[_Block] | str
 
 
+_WINDOWS: dict[str | None, LimitWindowKind] = {"five_hour": "5h", "seven_day": "7d"}
+
+
 class _RateLimitInfo(BaseModel):
     status: Literal["allowed", "allowed_warning", "rejected"]
     resetsAt: int | None = None
+    rateLimitType: str | None = None
 
 
 class _Line(BaseModel):
@@ -106,7 +123,11 @@ class _Line(BaseModel):
     errors: list[str] | None = None
     result: str | None = None
     api_error_status: int | None = None
+    api_error: str | None = None
     stop_reason: str | None = None
+    terminal_reason: str | None = None
+    num_turns: int | None = None
+    startup_failure_reason: str | None = None
     rate_limit_info: _RateLimitInfo | None = None
 
 
@@ -143,9 +164,10 @@ def _limit_events(line: str, info: _RateLimitInfo) -> tuple[ProviderEvent, ...]:
     if info.resetsAt is None:
         return (warning_for(line, "without resetsAt"),)
     try:
-        return (RateLimitEvent(datetime.fromtimestamp(info.resetsAt, UTC)),)
+        resets_at = datetime.fromtimestamp(info.resetsAt, UTC)
     except (OverflowError, OSError, ValueError):
         return (warning_for(line, "with an impossible resetsAt"),)
+    return (RateLimitEvent(resets_at, _WINDOWS.get(info.rateLimitType)),)
 
 
 def _results_closed(message: _Message | str | None) -> tuple[ProviderEvent, ...]:
@@ -155,7 +177,13 @@ def _results_closed(message: _Message | str | None) -> tuple[ProviderEvent, ...]
     return (ToolResultEvent(closed),) if closed else ()
 
 
+def _is_overload(status: int | None, text: str) -> bool:
+    return status in _OVERLOADED or (status is None and _OVERLOADED_MESSAGE in text)
+
+
 def _error_event(result: _Line) -> ProviderEvent:
+    if result.startup_failure_reason == _CONVERSATION_GONE:
+        return ConversationLostEvent(_GONE_MESSAGE)
     message = "\n".join(result.errors or ()) or result.result or result.subtype
     if result.subtype == "error_max_budget_usd":
         return StopEvent(StopKind.COST_LIMIT, message or "Claude reached its cost limit")
@@ -165,14 +193,25 @@ def _error_event(result: _Line) -> ProviderEvent:
     status = result.api_error_status
     if result.subtype == "error_max_turns":
         return RetryEvent("turn_limit", text)
-    if status == _TOO_MANY_REQUESTS:
-        return RateLimitEvent(None)
+    if status is None and result.api_error == _NO_CONNECTION:
+        return ConnectionLostEvent(text)
+    if _is_overload(status, text):
+        return RateLimitEvent(None, overloaded=True)
     if status is not None and 500 <= status < 600:
         return RetryEvent("transient", text)
     return ErrorEvent(text)
 
 
+def _success_event(result: _Line) -> ProviderEvent:
+    if result.terminal_reason in _FINISHED:
+        return CompletedEvent()
+    reason = result.terminal_reason
+    return ErrorEvent(f"Claude stopped before it finished its answer: {reason}")
+
+
 def _result_events(line: str, result: _Line, is_error: bool) -> tuple[ProviderEvent, ...]:
+    if not is_error and result.num_turns == 0 and not result.result:
+        return ()
     usage = tuple(
         TokenUsageEvent(
             counts.canonicalModel or model,
@@ -182,6 +221,7 @@ def _result_events(line: str, result: _Line, is_error: bool) -> tuple[ProviderEv
                 counts.cacheReadInputTokens,
                 counts.cacheCreationInputTokens,
             ),
+            total_of=model,
         )
         for model, counts in (result.modelUsage or {}).items()
     )
@@ -191,7 +231,7 @@ def _result_events(line: str, result: _Line, is_error: bool) -> tuple[ProviderEv
         message = result.result or "no reason given"
         return (*usage, WaitingInputEvent(f"Claude declined this request: {message}"))
     if result.subtype == "success":
-        return (*usage, CompletedEvent())
+        return (*usage, _success_event(result))
     return (warning_for(line), *usage)
 
 
@@ -219,6 +259,7 @@ def _events(line: str, event: _Line) -> tuple[ProviderEvent, ...]:
 
 class ClaudeProvider:
     api_hosts = frozenset({"api.anthropic.com", "platform.claude.com"})
+    ai_host = "api.anthropic.com"
 
     def __init__(self, binary: str, *, model: str | None = None) -> None:
         self._binary = binary
@@ -236,7 +277,7 @@ class ClaudeProvider:
             "--print",
             "--dangerously-skip-permissions",
             "--disallowedTools",
-            "WebFetch,WebSearch",
+            ",".join((*_WEB_TOOLS, *_TOOLS_THAT_OUTLIVE_THE_ANSWER)),
             "--output-format",
             "stream-json",
             "--verbose",
@@ -249,11 +290,5 @@ class ClaudeProvider:
     def parse_stream_line(self, line: str) -> tuple[ProviderEvent, ...]:
         return parse_line(line, _Line, _events)
 
-    def locked_paths(self) -> tuple[LockedPath, ...]:
-        return ()
-
-    def workspace_problem(self, workspace: Path) -> str | None:
-        return None
-
-    def fetch_quota(self) -> list[LimitWindow]:
-        return []
+    def limit_question(self) -> LimitQuestion:
+        return claude_limit_question(self._binary)

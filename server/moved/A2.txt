@@ -1,0 +1,43 @@
+backend/src/nightdokk/core/approvals.py | 2fcd97d125a1 | moved to server/src/core/approvals.ts
+backend/src/nightdokk/core/run_capacity.py | 17f7b7d51102 | parts moved to server/src/core/runCapacity.ts
+  RunLoad
+  holds_place
+  free_places
+backend/src/nightdokk/core/run_returns.py | 7515a03a08b5 | moved to server/src/core/runReturns.ts, server/src/core/run.ts
+backend/src/nightdokk/core/run_start.py | 94c8906d6cf8 | moved to server/src/core/runStart.ts
+  NewRun | left out, because RunActions.start in server/src/app/runs.ts takes the tags and the key
+  UNNAMED | left out, because RunActions.start in server/src/app/runs.ts takes the tags and the key
+backend/src/nightdokk/core/run_stages.py | 145492dc395f | moved to server/src/core/runStages.ts, server/src/core/run.ts
+  _held_by_agent_review | replaced by isHeldByAgentReview in server/src/core/runStages.ts
+  _tail | replaced by endOf in server/src/core/runStages.ts
+backend/src/nightdokk/core/next_move.py | 7d875ac2d59e | moved to server/src/core/nextMove.ts
+  NO_COMMITS | left out, because every fact of MoveFacts has to be given
+  Wait | replaced by SettledMove in server/src/core/nextMove.ts
+  Follow | replaced by SettledMove in server/src/core/nextMove.ts
+  Publish | replaced by SettledMove in server/src/core/nextMove.ts
+  AskForApproval | replaced by SettledMove in server/src/core/nextMove.ts
+  Complete | replaced by SettledMove in server/src/core/nextMove.ts
+  Cancel | replaced by SettledMove in server/src/core/nextMove.ts
+  Fail | replaced by SettledMove in server/src/core/nextMove.ts
+  StartWork | replaced by Move in server/src/core/nextMove.ts
+  ContinueWork | replaced by Move in server/src/core/nextMove.ts
+  _ended_on_github | replaced by the first lines of nextMove in server/src/core/nextMove.ts
+backend/src/nightdokk/core/runs.py | 576ea6b1f46e | moved to server/src/core/runs.ts
+  RunBase | replaced by runShape in server/src/core/runs.ts
+  _is_being_stopped | replaced by isBeingStopped in server/src/core/runs.ts
+  _question | replaced by questionOf in server/src/core/runs.ts
+  _request | replaced by requestOf in server/src/core/runs.ts
+backend/src/nightdokk/core/run_requests.py | ee456e252a77 | parts moved to server/src/core/requestQuestions.ts
+  _GOES_ON | replaced by the first line of requestQuestion in server/src/core/requestQuestions.ts
+  _WAITS_BY_ITSELF | replaced by waitsByItself in server/src/core/requestQuestions.ts
+  request_question
+backend/src/nightdokk/core/pull_request_checks.py | 326458383ffc | parts moved to server/src/core/requestQuestions.ts
+  WITHOUT_ANSWER | replaced by isWithoutAnswer in server/src/core/requestQuestions.ts
+backend/tests/properties/test_core_approvals.py | 7b2401e6a13a | moved to server/src/core/approvals.property.test.ts
+backend/tests/properties/test_core_run_capacity.py | c9f288d3ba54 | moved to server/src/core/runCapacity.property.test.ts
+backend/tests/properties/test_core_run_returns.py | 27a96b9166f0 | moved to server/src/core/runReturns.property.test.ts
+backend/tests/properties/test_core_run_start.py | d8bd2458b02b | moved to server/src/core/runStart.property.test.ts
+backend/tests/properties/test_core_run_stages.py | 54da9420fb2e | moved to server/src/core/runStages.property.test.ts
+backend/tests/properties/test_core_next_move.py | 8d7bdd118bc6 | moved to server/src/core/nextMove.property.test.ts
+backend/tests/properties/test_core_runs.py | e64841abbd98 | moved to server/src/core/runs.property.test.ts
+backend/tests/properties/test_core_run_requests.py | 07fcb81b435c | moved to server/src/core/requestQuestions.property.test.ts

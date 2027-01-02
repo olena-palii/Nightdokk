@@ -24,7 +24,7 @@ function show() {
   );
 }
 
-const list = () => screen.getByRole('combobox', { name: 'Orchestrator profile' });
+const list = () => screen.getByRole('combobox', { name: 'Run profile' });
 const choose = (name: string) => chooseValue(list(), name);
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const button = (name: string) => screen.queryByRole('button', { name });
@@ -41,28 +41,59 @@ beforeEach(() => window.localStorage.clear());
 
 it('lists every profile that the seed runs were launched with and opens the default one', () => {
   show();
-  expect(list()).toHaveTextContent('StandardDefault');
-  expect(options()).toEqual(['StandardDefault', 'Low cost', 'Double review']);
+  expect(list()).toHaveTextContent('StandardGeneral default');
+  expect(options()).toEqual(['StandardGeneral default', 'Low cost', 'Double review']);
 });
 
 it('keeps your own profiles, adds the seed ones and makes the profile that was active the default', () => {
   const saved = ['Default', 'Mine'].map((name) => ({ name, stages: INITIAL_STAGE_DEFINITIONS }));
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ saved, active: 'Mine', draft: null }));
   show();
-  expect(options()).toEqual(['MineDefault', 'Standard', 'Low cost', 'Double review']);
+  expect(options()).toEqual(['MineGeneral default', 'Standard', 'Low cost', 'Double review']);
 });
 
-it('moves the default to the profile you choose, and only then lets you deprecate the old one', () => {
+const chip = (row: string, name: string) => within(screen.getByRole('group', { name: row })).getByRole('button', { name });
+const pressChip = (row: string, name: string) => fireEvent.click(chip(row, name));
+
+it('moves the general default to the profile you choose, and only then lets you deprecate the old one', () => {
   show();
-  expect(button('Set as default')).not.toBeInTheDocument();
   expect(button('Deprecate')).not.toBeInTheDocument();
   choose('Low cost');
-  press('Set as default');
-  expect(list()).toHaveTextContent('Low costDefault');
+  pressChip('Default for', 'General default');
+  expect(list()).toHaveTextContent('Low costGeneral default');
   expect(button('Deprecate')).not.toBeInTheDocument();
   choose('Standard');
   press('Deprecate');
-  expect(options()).toEqual(['Low costDefault', 'Double review', 'StandardDeprecated']);
+  expect(options()).toEqual(['Low costGeneral default', 'Double review', 'StandardDeprecated']);
+});
+
+it('keeps a profile to the chosen projects, and names the projects that start with it', () => {
+  show();
+  choose('Low cost');
+  expect(chip('Projects that can use it', 'All projects')).toHaveAttribute('aria-pressed', 'true');
+  pressChip('Projects that can use it', 'Nightdokk');
+  pressChip('Projects that can use it', 'GrandCapital');
+  pressChip('Default for', 'Nightdokk');
+  expect(chip('Default for', 'Nightdokk')).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByText('GrandCapital starts with Standard, the general default.')).toBeVisible();
+  expect(button('General default')).not.toBeInTheDocument();
+  expect(list()).toHaveTextContent('Low costDefault for 1 project');
+  expect(button('Deprecate')).not.toBeInTheDocument();
+  expect(screen.getByText('Low cost is the default for Nightdokk. To deprecate it, first choose another default there.')).toBeVisible();
+  pressChip('Default for', 'Nightdokk');
+  expect(button('Deprecate')).toBeEnabled();
+});
+
+it('says for which projects a profile stops being the default when a press limits it', () => {
+  show();
+  choose('Low cost');
+  pressChip('Default for', 'Nightdokk');
+  pressChip('Default for', 'GrandCapital');
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  pressChip('Projects that can use it', 'Nightdokk');
+  expect(screen.getByRole('status')).toHaveTextContent('GrandCapital no longer starts with Low cost by default.');
+  pressChip('Projects that can use it', 'GrandCapital');
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
 });
 
 it('offers only to restore a deprecated profile', () => {
@@ -70,17 +101,23 @@ it('offers only to restore a deprecated profile', () => {
   choose('Low cost');
   press('Deprecate');
   expect(list()).toHaveTextContent('Low costDeprecated');
-  expect(button('Set as default')).not.toBeInTheDocument();
+  expect(screen.queryByRole('group', { name: 'Default for' })).not.toBeInTheDocument();
   press('Restore');
-  expect(button('Set as default')).toBeEnabled();
-  expect(options()).toEqual(['StandardDefault', 'Low cost', 'Double review']);
+  expect(button('Deprecate')).toBeEnabled();
+  expect(options()).toEqual(['StandardGeneral default', 'Low cost', 'Double review']);
 });
 
 it('keeps the marks after a reload', () => {
   show();
   choose('Low cost');
-  press('Deprecate');
-  expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '')).toMatchObject({ default: 'Standard', deprecated: ['Low cost'] });
+  pressChip('Projects that can use it', 'Nightdokk');
+  pressChip('Default for', 'Nightdokk');
+  expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '')).toMatchObject({
+    default: 'Standard',
+    projects: { 'Low cost': ['nightdokk'] },
+    projectDefaults: { nightdokk: 'Low cost' },
+    deprecated: [],
+  });
 });
 
 it('lists an unsaved edit against the profile it started from, and drops it when the edit is undone', () => {
@@ -103,7 +140,7 @@ it('drops saved edits that no longer differ from their profile', () => {
   const draft = { base: 'Mine', stages: INITIAL_STAGE_DEFINITIONS };
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ saved, default: 'Mine', deprecated: [], draft }));
   show();
-  expect(options()).toEqual(['MineDefault', 'Standard', 'Low cost', 'Double review']);
+  expect(options()).toEqual(['MineGeneral default', 'Standard', 'Low cost', 'Double review']);
 });
 
 it('warns on another profile that a change there replaces the unsaved edits', () => {
@@ -119,6 +156,6 @@ it('saves the unsaved edits as a new profile, opens it and clears them', () => {
   fireEvent.change(screen.getByLabelText('Profile name'), { target: { value: 'Mine' } });
   press('Save as profile');
   expect(list()).toHaveTextContent(/^Mine$/);
-  expect(options()).toEqual(['StandardDefault', 'Low cost', 'Double review', 'Mine']);
+  expect(options()).toEqual(['StandardGeneral default', 'Low cost', 'Double review', 'Mine']);
   expect(screen.queryByRole('region', { name: 'Unsaved edits' })).not.toBeInTheDocument();
 });

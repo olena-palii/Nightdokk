@@ -1,0 +1,44 @@
+backend/src/nightdokk/app/repeated_looks.py | 4a429c93b736 | moved to server/src/app/repeatedLooks.ts
+  _LOOK_SECONDS | replaced by LOOK_MS in server/src/app/repeatedLooks.ts
+  RepeatedLooks._listed | replaced by listed of Looked in server/src/app/repeatedLooks.ts
+  RepeatedLooks._key | replaced by keyOf of Looked in server/src/app/repeatedLooks.ts
+  RepeatedLooks._look | replaced by look of Looked in server/src/app/repeatedLooks.ts
+  RepeatedLooks._is_due | replaced by isDue of Looked in server/src/app/repeatedLooks.ts
+backend/src/nightdokk/features/pull_requests/feature.py | 45c7bd072074 | moved to server/src/features/pull-requests/pullRequests.ts
+  RunsOnGitHub | replaced by PullRequests, which has its own looks, in server/src/features/pull-requests/pullRequests.ts
+  build | left out, because N1 puts the parts together
+backend/src/nightdokk/features/pull_requests/models.py | 7f642cc27095 | moved to server/src/features/pull-requests/models.ts
+backend/src/nightdokk/features/pull_requests/ports.py | 83259d7cfeb6 | moved to server/src/features/pull-requests/repository.ts
+  PullRequestRepositoryPort | left out, because there is one repository, and the tests use it with a real database
+backend/src/nightdokk/features/pull_requests/service.py | ad3a33303ea9 | moved to server/src/features/pull-requests/pullRequests.ts
+  _TRY_AGAIN | replaced by TRY_AGAIN_MS in server/src/app/repeatedLooks.ts
+  _ENDED | replaced by hasEnded in server/src/features/pull-requests/pullRequests.ts
+  PullRequests.at_what | replaced by what of looks in server/src/features/pull-requests/pullRequests.ts
+  PullRequests._listed | replaced by listed of looks in server/src/features/pull-requests/pullRequests.ts
+  PullRequests._key | replaced by keyOf of looks in server/src/features/pull-requests/pullRequests.ts
+backend/src/nightdokk/features/pull_requests/sqlite.py | 6e75e10f5d47 | moved to server/src/features/pull-requests/repository.ts
+backend/src/nightdokk/features/request_checks/feature.py | 1ceb45176f9e | moved to server/src/features/request-checks/requestChecks.ts
+  build | left out, because N1 puts the parts together
+backend/src/nightdokk/features/request_checks/models.py | 7497f51f4838 | moved to server/src/features/request-checks/models.ts
+backend/src/nightdokk/features/request_checks/ports.py | 76294c7dc132 | moved to server/src/features/request-checks/repository.ts
+  RequestChecksRepositoryPort | left out, because there is one repository, and the tests use it with a real database
+backend/src/nightdokk/features/request_checks/service.py | 004b45788e88 | moved to server/src/features/request-checks/requestChecks.ts
+  _TRY_AGAIN | replaced by TRY_AGAIN_MS in server/src/app/repeatedLooks.ts
+  _READ_WAITING | replaced by READ_WAITING_MS in server/src/features/request-checks/requestChecks.ts
+  _READ_AGAIN | replaced by READ_AGAIN_MS in server/src/features/request-checks/requestChecks.ts
+  RequestChecks.at_what | replaced by what of looks in server/src/features/request-checks/requestChecks.ts
+  RequestChecks._listed | replaced by listed of looks in server/src/features/request-checks/requestChecks.ts
+  RequestChecks._key | replaced by keyOf of looks in server/src/features/request-checks/requestChecks.ts
+  RequestChecks._is_due | replaced by isDue of looks in server/src/features/request-checks/requestChecks.ts
+backend/src/nightdokk/features/request_checks/sqlite.py | 62f2003c330a | moved to server/src/features/request-checks/repository.ts
+  _published | replaced by PublishedRow in server/src/features/request-checks/repository.ts
+backend/src/nightdokk/core/run_pull_requests.py | 615d2ce29ad4 | parts moved to server/src/features/pull-requests/pullRequests.ts
+  NoPullRequests | left out, because the new server always joins GitHub, and only its tests run without it, with server/src/test/withoutGitHub.ts
+backend/tests/test_pull_requests.py | cd5c4a139efc | moved to server/src/features/pull-requests/pullRequests.test.ts, server/src/features/request-checks/requestChecks.test.ts
+backend/src/nightdokk/core/request_comments.py | 2d8cd6741d39 | parts moved to server/src/features/pull-requests/pullRequests.ts
+  RunCommentsPort | replaced by RunComments in server/src/features/pull-requests/pullRequests.ts
+  RunCommentsPort.has_open | replaced by hasOpen of RunComments in server/src/features/pull-requests/pullRequests.ts
+  RunCommentsPort.tell | replaced by tell of RunComments in server/src/features/pull-requests/pullRequests.ts
+  RunCommentsPort.sent | replaced by sent of RunComments in server/src/features/pull-requests/pullRequests.ts
+backend/tests/properties/test_core_run_pull_requests.py | 82a272e135bd | moved to server/src/features/pull-requests/pullRequests.test.ts
+  test_without_github_no_run_has_a_pull_request_and_none_is_asked_for | left out, because the new server always joins GitHub

@@ -1,0 +1,84 @@
+backend/src/nightdokk/core/forbidden.py | e9dc99088767 | moved to server/src/core/forbidden.ts
+  ENV_VAR | replaced by LIST_VARIABLE in server/src/core/forbidden.ts
+  DEFAULT_PATH | replaced by DEFAULT_LIST in server/src/core/forbidden.ts
+  MESSAGE_ENV | replaced by MESSAGE_VARIABLE in server/src/core/forbidden.ts
+  DEFAULT_MESSAGE_PATH | replaced by DEFAULT_MESSAGE in server/src/core/forbidden.ts
+  load_message | replaced by messageFrom in server/src/core/forbidden.ts, the file is read by the caller, in server/src/app/ or server/src/features/
+  _WORD | replaced by the constructor of ForbiddenPhrases in server/src/core/forbidden.ts
+  _pattern | replaced by startsOf in server/src/core/forbidden.ts
+  ForbiddenPhrases.of | replaced by the constructor of ForbiddenPhrases in server/src/core/forbidden.ts
+  ForbiddenPhrases.load | replaced by ForbiddenPhrases.from in server/src/core/forbidden.ts, the file is read by the caller, in server/src/app/ or server/src/features/
+backend/src/nightdokk/core/pull_request_checks.py | 326458383ffc | parts moved to server/src/core/pullRequestChecks.ts
+  NO_CHECKS_AFTER
+  SILENT_AFTER
+  OTHER_HEAD_AFTER
+  LOG_CHARS
+  _NOISE | replaced by withoutTimes and withoutColors in server/src/core/pullRequestChecks.ts
+  _ENDED | replaced by the first line of verdictOn in server/src/core/pullRequestChecks.ts
+  _named | replaced by checksWith in server/src/core/pullRequestChecks.ts
+  _unfinished | replaced by unfinishedChecks in server/src/core/pullRequestChecks.ts
+  _while_unfinished | replaced by whileUnfinished in server/src/core/pullRequestChecks.ts
+  judge
+  _judge | replaced by verdictOn, judgeOpen and judgeFinished in server/src/core/pullRequestChecks.ts
+  _failed_part | replaced by failedPart in server/src/core/pullRequestChecks.ts
+  failed_log
+  _LATE | replaced by isLate in server/src/core/pullRequestChecks.ts
+  Wait | replaced by CheckWait in server/src/core/pullRequestChecks.ts
+  judge_wait
+backend/src/nightdokk/core/pull_requests.py | 44c1b6a6f8c7 | parts moved to server/src/core/gitHubRepositories.ts, server/src/core/requestTexts.ts, server/src/core/pullRequests.ts
+  _GITHUB_REMOTE | replaced by GITHUB_REMOTE in server/src/core/gitHubRepositories.ts
+  GitHubRepository
+  GitHubRepository.url | replaced by repositoryUrl in server/src/core/gitHubRepositories.ts
+  Remotes | replaced by Executor in server/src/core/executor.ts
+  Remotes.repository | replaced by repositoryOfRemote in server/src/core/gitHubRepositories.ts
+  repository_of
+  github_repository | replaced by gitHubRepository in server/src/core/gitHubRepositories.ts
+  _CONVENTIONAL | replaced by CONVENTIONAL in server/src/core/requestTexts.ts
+  _TITLE_CHARS | replaced by TITLE_CHARS in server/src/core/requestTexts.ts
+  _SHOWN_SUBJECTS | replaced by SHOWN_SUBJECTS in server/src/core/requestTexts.ts
+  _SUBJECT_CHARS | replaced by SUBJECT_CHARS in server/src/core/requestTexts.ts
+  _cut | replaced by cut in server/src/core/requestTexts.ts
+  title_from
+  body_from
+backend/src/nightdokk/core/request_comments.py | 2d8cd6741d39 | parts moved to server/src/core/requestComments.ts
+  SETTLED_AFTER
+  ANSWER_CHARS | left out, because only the executor writes an answer, and it stays in Python
+  ANSWERS_FILE
+  NO_ANSWER | left out, because only the executor writes an answer, and it stays in Python
+  _MARK | replaced by MARK in server/src/core/requestComments.ts
+  OpenComment
+  ToldComment
+  _answered_by | replaced by answeredBy in server/src/core/requestComments.ts
+  answered
+  _unanswered | replaced by unanswered in server/src/core/requestComments.ts
+  open_comments
+  are_settled
+  can_be_answered
+  AnswerStep
+  answer_step
+  answer_text | left out, because only the executor writes an answer, and it stays in Python
+  comments_remark
+backend/src/nightdokk/core/request_merges.py | 61c39bacfdae | moved to server/src/core/requestMerges.ts
+backend/src/nightdokk/core/run_pull_requests.py | 615d2ce29ad4 | parts moved to server/src/core/requestTexts.ts
+  conflict_remark
+backend/src/nightdokk/core/secret_search.py | 5648211c51c0 | parts moved to server/src/core/secretsReport.ts
+  _ADVICE | replaced by ADVICE in server/src/core/secretsReport.ts
+  secrets_report
+backend/tests/properties/test_core_forbidden.py | 472300b518ee | moved to server/src/core/forbidden.property.test.ts
+backend/tests/properties/test_core_pull_request_checks.py | bbc0db53340e | moved to server/src/core/pullRequestChecks.property.test.ts
+backend/tests/properties/test_core_pull_requests.py | fc7180e2c906 | moved to server/src/core/requestTexts.property.test.ts
+backend/tests/properties/test_core_request_comments.py | 002a9482ebc6 | moved to server/src/core/requestComments.property.test.ts
+  test_an_answer_marks_only_its_own_comment_and_calls_nobody | replaced by "an answer marks only its own comment and only for this account" in server/src/core/requestComments.property.test.ts, and what it says about the written text stays with answer_text in Python
+backend/tests/properties/test_core_request_merges.py | 69c84fa8c6e0 | moved to server/src/core/requestMerges.property.test.ts
+backend/tests/properties/test_core_secret_search.py | 5a921208e10a | moved to server/src/core/secretsReport.property.test.ts
+backend/tests/test_forbidden_phrases.py | 7b34c4a2ac77 | parts moved to server/src/core/forbidden.property.test.ts
+  test_the_default_list_is_in_the_config_folder_of_the_home | replaced by "the list and the message are in the config folder of the home" and "a missing list forbids nothing and a damaged one is an error" in server/src/core/forbidden.property.test.ts
+  test_the_default_message_file_is_next_to_the_list | replaced by "the list and the message are in the config folder of the home" in server/src/core/forbidden.property.test.ts
+  test_a_missing_list_passes_every_check | left out, because the check before a commit stays in Python (repo_checks/forbidden.py)
+  test_an_added_line_is_reported_with_its_file_and_line | left out, because the check before a commit stays in Python (repo_checks/forbidden.py)
+  test_a_line_that_was_already_committed_is_not_reported_again | left out, because the check before a commit stays in Python (repo_checks/forbidden.py)
+  test_the_name_of_an_added_file_is_checked | left out, because the check before a commit stays in Python (repo_checks/forbidden.py)
+  test_a_clean_commit_passes | left out, because the check before a commit stays in Python (repo_checks/forbidden.py)
+  test_the_commit_message_is_checked_without_its_comment_lines | left out, because the check before a commit stays in Python (repo_checks/forbidden.py)
+  test_a_single_line_text_is_named_by_its_label_alone | left out, because the check before a commit stays in Python (repo_checks/forbidden.py)
+  test_without_a_message_file_the_neutral_fallback_is_printed | left out, because the check before a commit stays in Python (repo_checks/forbidden.py)

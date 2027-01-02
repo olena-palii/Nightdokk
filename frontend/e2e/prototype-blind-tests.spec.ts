@@ -4,7 +4,7 @@ import { laptop, phone, tabletLandscape, tabletPortrait } from './screens';
 import { pick } from './select';
 
 function profile(page: Page) {
-  return page.getByRole('combobox', { name: 'Orchestrator profile', exact: true });
+  return page.getByRole('combobox', { name: 'Run profile', exact: true });
 }
 
 async function expectAboveBottomBar(page: Page, control: Locator) {
@@ -95,24 +95,24 @@ for (const { width, height } of [tabletPortrait, laptop]) {
 
 test('saved profiles restore the manager and stages and remain blind through judging', async ({ page }) => {
   await page.goto('/prototype.html#/stages');
-  await page.getByRole('button', { name: 'Coordinator', exact: true }).click();
-  await pick(page.getByLabel('Coordinator model'), 'gpt-sol');
+  await page.getByRole('button', { name: 'Run agent', exact: true }).click();
+  await pick(page.getByLabel('Run agent model'), 'gpt-sol');
   await page.getByRole('button', { name: /Back to Agent setup/ }).click();
-  const step = page.getByRole('switch', { name: 'Enable Implement' });
+  const step = page.getByRole('switch', { name: 'Enable Diff & risk summary' });
   await step.click();
   await page.getByLabel('Profile name').fill('Compact');
   await page.getByRole('button', { name: 'Save as profile' }).click();
   await expect(profile(page)).toHaveText('Compact');
-  await page.getByRole('button', { name: 'Set as default' }).click();
-  await expect(profile(page)).toHaveText('CompactDefault');
+  await page.getByRole('group', { name: 'Default for' }).getByRole('button', { name: 'General default' }).click();
+  await expect(profile(page)).toHaveText('CompactGeneral default');
   await page.reload();
-  await expect(profile(page)).toHaveText('CompactDefault');
+  await expect(profile(page)).toHaveText('CompactGeneral default');
   await expect(step).toHaveAttribute('aria-checked', 'false');
   await pick(profile(page), 'Standard');
   await expect(step).toHaveAttribute('aria-checked', 'true');
   await pick(profile(page), 'Compact');
-  await page.getByRole('button', { name: 'Coordinator', exact: true }).click();
-  await expect(page.getByLabel('Coordinator model')).toHaveAttribute('data-value', 'gpt-sol');
+  await page.getByRole('button', { name: 'Run agent', exact: true }).click();
+  await expect(page.getByLabel('Run agent model')).toHaveAttribute('data-value', 'gpt-sol');
 
   await page.goto('/prototype.html#/blind-tests/new');
   const main = page.getByRole('main');
@@ -122,17 +122,17 @@ test('saved profiles restore the manager and stages and remain blind through jud
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await expect(main.getByRole('group', { name: 'Comparison type' })).toHaveCount(0);
   await button('Add version').click();
-  await button('Add orchestrator').click();
-  const third = main.getByLabel('Version 3 orchestrator profile');
+  await button('Add run profile').click();
+  const third = main.getByLabel('Version 3 run profile');
   await expect(third).toHaveAttribute('data-value', 'Compact');
   await expect(third).toHaveText('Compact');
   await button('Add version').click();
-  await button('Add orchestrator').click();
-  await expect(main.getByLabel('Version 4 orchestrator profile')).toHaveAttribute('data-value', 'Compact');
+  await button('Add run profile').click();
+  await expect(main.getByLabel('Version 4 run profile')).toHaveAttribute('data-value', 'Compact');
   await expect(button('Add version')).toBeDisabled();
   await pick(third, 'Standard');
-  await expect(main.getByLabel('Version 4 orchestrator profile')).toHaveAttribute('data-value', 'Compact');
-  const manager = main.getByText(/Coordinator · GPT Sol · autonomous/);
+  await expect(main.getByLabel('Version 4 run profile')).toHaveAttribute('data-value', 'Compact');
+  const manager = main.getByText(/Run agent · GPT Sol · coder/);
   await expect(manager).toBeHidden();
   await main.getByText('Profile details').last().click();
   await expect(manager).toBeVisible();
@@ -169,7 +169,7 @@ test('the blind option and its session show the same final report', async ({ pag
   await expect(reports).toHaveText(optionB, { useInnerText: true });
 });
 
-test('Add version mixes an agent and orchestrator without revealing either before saving', async ({ page }) => {
+test('Add version mixes an agent and a run profile without revealing either before saving', async ({ page }) => {
   await page.goto('/prototype.html#/blind-tests/new');
   const main = page.getByRole('main');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
@@ -188,9 +188,9 @@ test('Add version mixes an agent and orchestrator without revealing either befor
   await page.keyboard.press('Escape');
   await expect(button('Add agent')).not.toBeVisible();
   await button('Add version').click();
-  await button('Add orchestrator').click();
-  await expect(main.getByLabel('Version 2 orchestrator profile')).toHaveAttribute('data-value', 'Standard');
-  await expect(button('Add orchestrator')).not.toBeVisible();
+  await button('Add run profile').click();
+  await expect(main.getByLabel('Version 2 run profile')).toHaveAttribute('data-value', 'Standard');
+  await expect(button('Add run profile')).not.toBeVisible();
   await expect(main.getByLabel('Version 1 provider')).toHaveAttribute('data-value', 'codex');
   await button('Add version').click();
   await button('Add agent').click();
@@ -206,14 +206,14 @@ test('Add version mixes an agent and orchestrator without revealing either befor
   await button('Reveal the versions').click();
   const standings = main.getByRole('list', { name: 'Standings' });
   await expect(standings).toContainText('GPT-6.2 Sol · Medium effort');
-  await expect(standings).toContainText('Orchestrator');
+  await expect(standings.getByText('Run', { exact: true })).toBeVisible();
   await main.getByRole('tab', { name: /Round 1/ }).click();
-  await expect(main).toContainText('Orchestrator · Version 2');
+  await expect(main).toContainText('Run · Version 2');
   await expect(main).toContainText('Standard · Opus 5.6');
   await expect(main).toContainText('Version 1');
 });
 
-test('two copies of the same orchestrator are judged as separate versions', async ({ page }) => {
+test('two copies of the same run profile are judged as separate versions', async ({ page }) => {
   await page.goto('/prototype.html#/blind-tests/new');
   const main = page.getByRole('main');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
@@ -222,7 +222,7 @@ test('two copies of the same orchestrator are judged as separate versions', asyn
   await button('Decrease Rounds').click({ clickCount: 2 });
   for (let i = 0; i < 2; i++) {
     await button('Add version').click();
-    await button('Add orchestrator').click();
+    await button('Add run profile').click();
     await button('Remove version 1').click();
   }
   await button('Start blind test').click();

@@ -19,12 +19,14 @@ const routes: fc.Arbitrary<PrototypeRoute> = fc.oneof(
   id.map((profile): PrototypeRoute => ({ page: 'stages', stageKey: null, profile })),
   id.map((profile): PrototypeRoute => ({ page: 'manager-setup', profile })),
   id.map((taskId): PrototypeRoute => ({ page: 'task', taskId })),
-  id.map((noteId): PrototypeRoute => ({ page: 'knowledge', noteId })),
+  id.map((noteId): PrototypeRoute => ({ page: 'notes', noteId })),
   id.map((designId): PrototypeRoute => ({ page: 'designs', designId })),
   fc
     .record({ version: fc.integer({ min: 1, max: 999 }), lines: fc.array(fc.integer({ min: 1, max: 999 }), { minLength: 1 }) })
     .map((place): PrototypeRoute => ({ page: 'designs', designId: 'design-1', place })),
   id.map((experimentId): PrototypeRoute => ({ page: 'experiments', experimentId })),
+  fc.constant<PrototypeRoute>({ page: 'history', tab: 'rollbacks' }),
+  id.map((at): PrototypeRoute => ({ page: 'history', at })),
 );
 
 describe('routes', () => {

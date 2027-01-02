@@ -84,6 +84,10 @@ export function hasWorktree(run: Run): boolean {
   return !run.worktreeRemoved && !isBeforeWork(run);
 }
 
+export function hasUncommittedChanges(run: Run): boolean {
+  return hasWorktree(run) && run.files.some((file) => file.uncommitted);
+}
+
 export function byAttention(a: Run, b: Run): number {
   return TONE_RANK[runStatus(a).tone] - TONE_RANK[runStatus(b).tone] || a.updatedMinAgo - b.updatedMinAgo;
 }
@@ -106,6 +110,10 @@ export function formatMinutes(minutes: number): string {
   return `${String(Math.floor(minutes / 1440))}d`;
 }
 
+export function formatSpan(seconds: number): string {
+  return seconds < 60 ? formatElapsed(seconds) : formatMinutes(Math.floor(seconds / 60));
+}
+
 const AGO_LIMIT_MINUTES = 6.5 * 24 * 60;
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 const DAY_AND_YEAR = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -118,6 +126,10 @@ export function formatAgo(minutes: number, now = Date.now()): string {
 }
 
 const MOMENT = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+const CLOCK = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+export const localTime = (at: string) => CLOCK.format(new Date(at));
 
 export function formatMoment(date: Date): string {
   return MOMENT.format(date);

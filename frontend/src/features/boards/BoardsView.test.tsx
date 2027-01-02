@@ -28,9 +28,9 @@ describe('BoardsView', () => {
     expect(screen.getByRole('region', { name: 'Story: Visual Gallery & Theme Tokens' })).toBeInTheDocument();
 
     const meter = screen.getByRole('meter', { name: 'Prototype Refactor progress' });
-    expect(meter).toHaveAttribute('aria-valuenow', '52');
-    expect(meter).toHaveAttribute('aria-valuetext', '52% · Done: 13 · Review: 2 · Doing: 4 · Ready: 3 · Waiting: 3');
-    expect(screen.getByText('13 / 25 done')).toBeInTheDocument();
+    expect(meter).toHaveAttribute('aria-valuenow', '54');
+    expect(meter).toHaveAttribute('aria-valuetext', '54% · Done: 15 · Review: 3 · Doing: 4 · Ready: 3 · Waiting: 3');
+    expect(screen.getByText('15 / 28 done')).toBeInTheDocument();
     expect(screen.getByRole('meter', { name: 'Modular Feature Architecture progress' })).toHaveAttribute('aria-valuenow', '25');
     expect(screen.getByRole('meter', { name: 'Visual Gallery & Theme Tokens progress' })).toHaveAttribute('aria-valuenow', '50');
 
@@ -47,7 +47,7 @@ describe('BoardsView', () => {
 
   it('navigates board tabs with arrow keys, Home and End', () => {
     function BoardNavigation() {
-      const [boardId, setBoardId] = useState('brd-1');
+      const [boardId, setBoardId] = useState('brd-small-nd');
       return <BoardsView boardId={boardId} onSelectBoard={setBoardId} onOpenRun={vi.fn()} />;
     }
 
@@ -147,15 +147,15 @@ describe('BoardsView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'List' }));
     const table = within(screen.getByRole('table', { name: 'Tasks of the board' }));
     expect(table.getAllByRole('rowheader').map((group) => group.textContent)).toEqual([
-      'Review2',
+      'Review3',
       'Doing4',
       'Ready3',
       'Waiting3',
-      'Done13',
+      'Done15',
     ]);
     const priorities = table.getAllByRole('combobox', { name: /^Priority of / }).map((picker) => picker.getAttribute('data-value'));
-    expect(priorities).toHaveLength(25);
-    expect(priorities.slice(0, 12)).toEqual(['P0', 'P1', 'P1', 'P2', 'P2', 'P2', 'P1', 'P2', 'none', 'P2', 'P3', 'P3']);
+    expect(priorities).toHaveLength(28);
+    expect(priorities.slice(0, 12)).toEqual(['P0', 'P1', 'none', 'P1', 'P2', 'P2', 'P2', 'P1', 'P2', 'none', 'P2', 'P3']);
   });
 
   it('puts tasks without a story in their own row, and shows the story on a card only when the row does not', () => {
@@ -237,13 +237,13 @@ describe('BoardsView', () => {
       within(timeline.getByRole('region', { name: step }))
         .getAllByRole('listitem')
         .map((card) => /ND-\d+/.exec(card.textContent)?.[0]);
-    expect(keys('Now')).toEqual(['ND-15', 'ND-7', 'ND-26', 'ND-19', 'ND-6', 'ND-23']);
+    expect(keys('Now')).toEqual(['ND-15', 'ND-7', 'ND-26', 'ND-19', 'ND-6', 'ND-23', 'ND-75']);
     expect(keys('Can start')).toEqual(['ND-27', 'ND-11', 'ND-24']);
     expect(keys('Step 2')).toEqual(['ND-16', 'ND-8', 'ND-20']);
 
     expect(timeline.queryByRole('list', { name: 'Done tasks' })).not.toBeInTheDocument();
-    fireEvent.click(timeline.getByRole('button', { name: 'Show 13 done' }));
-    expect(within(timeline.getByRole('list', { name: 'Done tasks' })).getAllByRole('listitem')).toHaveLength(13);
+    fireEvent.click(timeline.getByRole('button', { name: 'Show 15 done' }));
+    expect(within(timeline.getByRole('list', { name: 'Done tasks' })).getAllByRole('listitem')).toHaveLength(15);
     fireEvent.click(timeline.getByRole('button', { name: 'Agent · Needs you' }));
     expect(onOpenRun).toHaveBeenCalledWith('run-104');
   });
@@ -267,8 +267,8 @@ describe('BoardsView', () => {
     expect(within(doneColumn).getByText('Audit container mount exclusions')).toBeInTheDocument();
 
     const meter = screen.getByRole('meter', { name: 'Prototype Refactor progress' });
-    expect(meter).toHaveAttribute('aria-valuenow', '56');
-    expect(screen.getByText('14 / 25 done')).toBeInTheDocument();
+    expect(meter).toHaveAttribute('aria-valuenow', '57');
+    expect(screen.getByText('16 / 28 done')).toBeInTheDocument();
   });
 
   it('keeps a blocked task where it is, and says what it waits for', () => {
@@ -442,8 +442,8 @@ describe('BoardsView', () => {
     const pane = () => screen.queryByRole('region', { name: 'Details of Add Playwright visual smoke test' });
     fireEvent.click(screen.getByRole('button', { name: 'Add Playwright visual smoke test' }));
     expect(pane()).toBeInTheDocument();
-    const [first, second] = screen.getAllByRole('tab', { name: /./ });
-    if (!first || !second) throw new Error('The mocks need two boards');
+    const first = screen.getByRole('tab', { name: /^Prototype Refactor/ });
+    const second = screen.getByRole('tab', { name: /^Release v0.2/ });
     fireEvent.click(second);
     expect(pane()).not.toBeInTheDocument();
     fireEvent.click(first);
@@ -493,6 +493,7 @@ describe('BoardsView', () => {
     );
 
     chooseAction('Archive board');
+    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
 
     expect(screen.queryByRole('tab', { name: 'Prototype Refactor' })).not.toBeInTheDocument();
     chooseAction(/^Archived boards\s*3$/);

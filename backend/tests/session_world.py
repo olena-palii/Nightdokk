@@ -1,3 +1,4 @@
+import os
 import sqlite3
 from collections import Counter
 from collections.abc import Callable, Generator, Iterator
@@ -6,11 +7,14 @@ from dataclasses import dataclass, replace
 from datetime import timedelta
 from functools import partial
 from pathlib import Path
+from typing import Literal
 from uuid import UUID, uuid4
 
 import pytest
 
-from demo.fakes import FakeClock, FakeProvider
+from demo.fakes import FakeClock, FakeConnections, FakeProvider
+from nightdokk.adapters.manifests import manifest_names
+from nightdokk.adapters.session_files import LocalSessionFiles
 from nightdokk.adapters.sqlite.catalog import SqliteSnapshotRepository
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.adapters.sqlite.sessions import SqliteSessionRepository
@@ -26,6 +30,7 @@ from nightdokk.app.session_host import SessionHost, SessionStorage
 from nightdokk.app.session_requests import RequestRepositories, SessionRequests
 from nightdokk.app.sessions import SessionService
 from nightdokk.app.waiting_actions import WaitingActions
+from nightdokk.core.connection import StartRefusedError
 from nightdokk.core.models import (
     NetworkBlockedPayload,
     Session,
@@ -78,6 +83,12 @@ class TurnPodman:
             return False
         return not self._turns.fails("ask podman")
 
+    def has_image(self, image: str) -> bool | None:
+        return None if self._is_gone() else True
+
+    def workspace_problem(self, provider: str, workspace: Path) -> str | None:
+        return None
+
     def start_container(self, spec: ContainerSpec) -> str:
         self._call("create")
         self._created += 1
@@ -86,6 +97,9 @@ class TurnPodman:
             identifier, spec.session_id, spec.node_id, False, 0, network_open=True, started=False
         )
         self._containers[identifier] = created
+        if not spec.may_start():
+            self.discard_container(identifier)
+            raise StartRefusedError
         try:
             self._call("start")
             self._outputs[identifier] = self.next_outputs.pop(0) if self.next_outputs else FINISHED
@@ -219,6 +233,9 @@ class TurnVcs:
     ) -> BranchAdditions:
         raise NotImplementedError
 
+    def has_uncommitted_changes(self, clone: Path) -> bool:
+        raise NotImplementedError
+
     def clone_commit(self, source_path: Path, commit: str, target_dir: Path) -> None:
         raise NotImplementedError
 
@@ -227,6 +244,18 @@ class TurnVcs:
 
     def remote_url(self, repo_path: Path) -> str | None:
         return None
+
+    def manifest_names(self, repo_path: Path) -> frozenset[str]:
+        return manifest_names(repo_path)
+
+    def is_folder(self, path: Path) -> bool:
+        return path.is_dir()
+
+    def can_read_folder(self, path: Path) -> bool:
+        return os.access(path, os.R_OK | os.X_OK)
+
+    def has_workspace(self, workspace: Path) -> bool:
+        return workspace.exists()
 
 
 class TurnSessions(SqliteSessionRepository):
@@ -271,6 +300,7 @@ class World:
         for name in ("workspaces", "artifacts"):
             (folder / name).mkdir()
         self.clock, self.podman = FakeClock(), TurnPodman(turns)
+        self.connections = FakeConnections()
         self.racing = False
         self.start_nightdokk()
         self.gate.recover(lambda: None)
@@ -285,7 +315,15 @@ class World:
         repositories = replace(session_repositories(self._database), sessions=self.sessions)
         storage = SessionStorage(self._folder / "workspaces", self._folder / "artifacts", 30, 64)
         self.gate = NodeGate(self.podman)
-        host = SessionHost(self.gate, TurnVcs(self._turns), self.clock, storage, self._start_reader)
+        host = SessionHost(
+            self.gate,
+            TurnVcs(self._turns),
+            LocalSessionFiles(storage.workspaces, storage.artifacts),
+            self.clock,
+            storage,
+            self._start_reader,
+            self.connections,
+        )
         self.service = SessionService(
             repositories=repositories,
             host=host,
@@ -311,7 +349,6 @@ class World:
                 recover=self.recover,
                 scheduler=self.scheduler,
                 node=NodeWatch(self.gate),
-                refresh_quotas=lambda: None,
                 keep_database=lambda: None,
                 fetch_branches=branches.tick,
                 advance_workflows=lambda: None,
@@ -358,15 +395,20 @@ class World:
         row = self._watching.execute(query, (str(self.session.id),)).fetchone()
         return None if row is None else str(row[0])
 
-    def saved_cancels(self) -> tuple[str, ...]:
-        query = "SELECT state FROM session_actions WHERE session_id = ? AND kind = 'cancel'"
-        rows = self._watching.execute(query, (str(self.session.id),)).fetchall()
+    def saved(self, kind: Literal["cancel", "archive"]) -> tuple[str, ...]:
+        query = "SELECT state FROM session_actions WHERE session_id = ? AND kind = ?"
+        rows = self._watching.execute(query, (str(self.session.id), kind)).fetchall()
         return tuple(str(row[0]) for row in rows)
+
+    def is_archived(self) -> bool:
+        query = "SELECT archived_at FROM sessions WHERE id = ?"
+        row = self._watching.execute(query, (str(self.session.id),)).fetchone()
+        return row is not None and row[0] is not None
 
     def endings_that_wait(self) -> int:
         query = (
             "SELECT COUNT(*) FROM session_actions"
-            " WHERE session_id = ? AND kind != 'cancel' AND state = 'waiting'"
+            " WHERE session_id = ? AND ending_json IS NOT NULL AND state = 'waiting'"
         )
         return int(self._watching.execute(query, (str(self.session.id),)).fetchone()[0])
 

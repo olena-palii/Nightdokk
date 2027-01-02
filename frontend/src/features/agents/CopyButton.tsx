@@ -1,6 +1,6 @@
 import { Check, Copy, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Button } from '@/ui';
+import { Button, copyText } from '@/ui';
 
 const RESULT_ICONS = { Copied: Check, 'Copy failed': X } as const;
 
@@ -29,12 +29,7 @@ export function CopyButton({
   }, [result]);
 
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(getText());
-      setResult('Copied');
-    } catch {
-      setResult('Copy failed');
-    }
+    setResult((await copyText(getText())) ? 'Copied' : 'Copy failed');
   }
 
   const { variant, iconSize, className } = iconOnly ? ICON_LOOKS[iconOnly] : TEXT_LOOK;

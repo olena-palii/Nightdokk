@@ -1,23 +1,12 @@
-import type { ReactNode } from 'react';
 import { splitReferences } from '@/domain/references';
-import { formatRoute, type PrototypeRoute } from '@/domain/route';
-import { agents, skills } from '@/features/definition-link/definitions';
+import type { PrototypeRoute } from '@/domain/route';
+import { agents, skills } from '@/features/definition-texts/definitions';
 import { useBoardsStore } from '@/store/boards';
 import { useDesignsStore } from '@/store/designs';
 import { useRunsStore } from '@/store/runs';
-import { cx, focusRing } from '@/ui';
+import { RecordLink } from './RecordLink';
 
 export type RouteOf = (reference: string) => PrototypeRoute | null;
-
-export function RecordLink({ to, children }: { to: PrototypeRoute; children: ReactNode }) {
-  return (
-    <a
-      href={formatRoute(to)}
-      className={cx('text-accent-text underline decoration-border-strong underline-offset-3 hover:decoration-current', focusRing)}>
-      {children}
-    </a>
-  );
-}
 
 export function useReference(): RouteOf {
   const { tasks, stories } = useBoardsStore();

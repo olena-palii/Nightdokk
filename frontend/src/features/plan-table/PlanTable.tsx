@@ -15,9 +15,9 @@ export interface PlanTableRow extends TicketSignal {
 
 export function PlanTable({ label, rows }: { label: string; rows: readonly PlanTableRow[] }) {
   return (
-    <Panel className="overflow-hidden">
+    <Panel className="plan-box overflow-hidden">
       <TableScroll label={label}>
-        <Table className="min-w-[20rem] table-fixed">
+        <Table className="plan-grid min-w-[20rem] table-fixed">
           <TableHead>
             <TableHeaderCell className="w-12">
               <span className="sr-only">Status</span>
@@ -35,7 +35,7 @@ export function PlanTable({ label, rows }: { label: string; rows: readonly PlanT
                 <TableCell>
                   <LinkedText>{ticket}</LinkedText>
                 </TableCell>
-                <TableCell>
+                <TableCell className="plan-cell-work">
                   {title}
                   <ParentName parent={parent} />
                   {about ? (
@@ -44,7 +44,7 @@ export function PlanTable({ label, rows }: { label: string; rows: readonly PlanT
                     </p>
                   ) : null}
                 </TableCell>
-                <TableCell>{runId ? <LinkedText>{runId}</LinkedText> : null}</TableCell>
+                <TableCell className="plan-cell-run">{runId ? <LinkedText>{runId}</LinkedText> : null}</TableCell>
               </TableRow>
             ))}
           </TableBody>

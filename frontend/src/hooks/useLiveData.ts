@@ -11,6 +11,7 @@ interface Shown<T> {
 interface Options<T> {
   of?: string | null;
   everyMs?: number | null;
+  paused?: boolean;
   isFinal?: (data: T) => boolean;
 }
 
@@ -18,13 +19,13 @@ const empty = (of: string | null) => ({ of, data: null, answered: false, problem
 
 export function useLiveData<T>(
   read: (signal: AbortSignal, of: string) => Promise<T>,
-  { of = '', everyMs = 5_000, isFinal }: Options<T> = {},
+  { of = '', everyMs = 5_000, paused = false, isFinal }: Options<T> = {},
 ) {
   const [shown, setShown] = useState<Shown<T>>(empty(of));
   const source = useRef<FreshData | null>(null);
 
   useEffect(() => {
-    if (of === null) return undefined;
+    if (of === null || paused) return undefined;
     const fresh = keepFresh({
       read: (signal) => read(signal, of),
       everyMs,
@@ -34,7 +35,7 @@ export function useLiveData<T>(
     });
     source.current = fresh;
     return () => fresh.stop();
-  }, [read, of, everyMs, isFinal]);
+  }, [read, of, everyMs, paused, isFinal]);
 
   const readAgain = useCallback(() => source.current?.readAgain(), []);
 

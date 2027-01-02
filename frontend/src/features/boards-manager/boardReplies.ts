@@ -1,3 +1,4 @@
+import { findByKey } from '@/domain/keys';
 import { taskRun } from '@/domain/tasks';
 import { ticketBook } from '@/domain/ticketBook';
 import type { Board, BoardColumn, BoardTask, PrototypeProject, Run, Story } from '@/domain/types';
@@ -100,18 +101,36 @@ function describeBlockers(ctx: BoardContext): string[] {
   });
 }
 
-interface BoardReplyContext extends BoardContext {
-  addTask: (storyId: string, title: string) => void;
+interface BoardActions {
+  addTask: (parentId: string, title: string) => string | null;
+  addStory: (boardId: string, title: string, firstTask?: string) => string;
+}
+
+type BoardReplyContext = BoardContext & BoardActions;
+
+function splitReply(prompt: Prompt, ctx: BoardReplyContext): string | null {
+  const [, key, title] = /^split (\S+):\s*(.+)$/i.exec(prompt.text) ?? [];
+  if (!key || !title) return null;
+  const ticket = findByKey([...ctx.stories, ...ctx.tasks], key);
+  if (!ticket) return `No ticket on ${scopeLabel(ctx)} has the key ${key.toUpperCase()}.`;
+  const refusal = ctx.addTask(ticket.id, title);
+  if (refusal) return `${refusal} Add the part in the ticket, and choose there what happens to the run.`;
+  return `Added "${title.trim()}" as a part of ${ticket.key} "${ticket.title}".`;
+}
+
+function addInNewStory(title: string, ctx: BoardReplyContext): string {
+  const { board } = ctx;
+  if (!board || !offersNewTask(ctx)) return `There are no stories on ${scopeLabel(ctx)} yet to attach a task to.`;
+  ctx.addStory(board.id, board.name, title);
+  return `Added "${title}" to a new story "${board.name}" on ${scopeLabel(ctx)}.`;
 }
 
 function addTaskReply(prompt: Prompt, ctx: BoardReplyContext): string | null {
   const addMatch = /^add task:\s*(.+)$/i.exec(prompt.text);
   if (!addMatch?.[1]) return null;
   const targetStory = ctx.stories.find(({ work }) => work.kind !== 'agent');
-  if (!targetStory) {
-    return `There are no stories on ${scopeLabel(ctx)} yet to attach a task to.`;
-  }
   const title = addMatch[1].trim();
+  if (!targetStory) return addInNewStory(title, ctx);
   ctx.addTask(targetStory.id, title);
   return `Added "${title}" to story "${targetStory.title}" on ${scopeLabel(ctx)}.`;
 }
@@ -144,9 +163,16 @@ function summaryReply(prompt: Prompt, ctx: BoardReplyContext): string | null {
   return `${scopeLabel(ctx)}: ${String(ctx.stories.length)} stories, ${String(ctx.todo.length)} todo, ${String(ctx.doing.length)} doing, ${String(ctx.done.length)} done.`;
 }
 
-const fallbackReply = (ctx: BoardReplyContext) =>
-  `I'm watching ${scopeLabel(ctx)} (${String(ctx.todo.length)} todo · ${String(ctx.doing.length)} doing · ${String(ctx.done.length)} done). Ask me to "summarize board", suggest "next priority", or type "add task: <title>" to create a task.`;
+export const offersNewTask = ({ board, stories }: BoardContext) => !board?.small || stories.length > 0;
 
-export function boardReply(prompt: string, ctx: BoardContext, addTask: (storyId: string, title: string) => void): string {
-  return firstReply(readPrompt(prompt), { ...ctx, addTask }, [addTaskReply, nextTaskReply, blockersReply, summaryReply], fallbackReply);
+const fallbackReply = (ctx: BoardReplyContext) =>
+  `I'm watching ${scopeLabel(ctx)} (${String(ctx.todo.length)} todo · ${String(ctx.doing.length)} doing · ${String(ctx.done.length)} done). Ask me to "summarize board", suggest "next priority", ${offersNewTask(ctx) ? 'type "add task: <title>" to create a task, ' : ''}or "split <key>: <title>" to add a part to a ticket.`;
+
+export function boardReply(prompt: string, ctx: BoardContext, actions: BoardActions): string {
+  return firstReply(
+    readPrompt(prompt),
+    { ...ctx, ...actions },
+    [splitReply, addTaskReply, nextTaskReply, blockersReply, summaryReply],
+    fallbackReply,
+  );
 }

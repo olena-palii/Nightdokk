@@ -84,10 +84,11 @@ async function openSettings() {
 describe('the product Settings page', () => {
   beforeEach(() => {
     settings = {
-      '/api/settings/backup': { auto_backup: false },
+      '/api/settings/backup': { auto_backup: false, failure: null },
       '/api/settings/theme': { default_theme: null },
       '/api/updates': currentVersion,
       '/api/updates/installation': notStarted,
+      '/api/runs?kind=workflow&limit=500': [],
     };
     remoteAccess = { enabled: false, available: false, problem: null, unused_link: null, on_this_computer: true, devices: [] };
     window.localStorage.clear();
@@ -124,6 +125,24 @@ describe('the product Settings page', () => {
     render(<App />);
 
     expect(await screen.findByRole('switch', { name: 'Daily backups', checked: true })).toBeInTheDocument();
+  });
+
+  it('shows on the Settings page that the last backup failed', async () => {
+    settings['/api/settings/backup'] = { auto_backup: true, failure: 'The copy did not pass the check' };
+    await openSettings();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The last backup failed: The copy did not pass the check');
+  });
+
+  it('shows a backup that fails while the Settings page is open', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await openSettings();
+    await screen.findByRole('switch', { name: 'Daily backups' });
+    settings['/api/settings/backup'] = { auto_backup: true, failure: 'No space left' };
+
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The last backup failed: No space left');
   });
 
   it('shows the running version in the map and opens the missing commits from there', async () => {
@@ -235,7 +254,7 @@ describe('the product Settings page', () => {
     expect(screen.queryByText('Up to date')).not.toBeInTheDocument();
   });
 
-  it('stops saying the version is up to date when a request gets no answer', async () => {
+  it('keeps the page as it is and says so when a request gets no answer', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     window.location.hash = '#/settings/update';
     render(<App />);
@@ -250,8 +269,57 @@ describe('the product Settings page', () => {
     );
     await act(() => vi.advanceTimersByTimeAsync(18_000));
 
-    expect(screen.getByText('The version is unavailable: Nightdokk does not answer')).toHaveAttribute('role', 'alert');
+    expect(screen.getByRole('note', { name: 'Connection' })).toHaveTextContent('Nightdokk is restarting or stopped.');
+    expect(screen.getByText('Up to date')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('says so when only the version is not answered, while Nightdokk itself answers', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    window.location.hash = '#/settings/update';
+    render(<App />);
+    expect(await screen.findByText('Up to date')).toBeInTheDocument();
+    const answering = globalThis.fetch;
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+      url === '/api/updates' ? Promise.reject(new TypeError('Load failed')) : answering(url, init),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(screen.getByText('The version is unavailable: The answer took too long or was cut off')).toBeInTheDocument();
     expect(screen.queryByText('Up to date')).not.toBeInTheDocument();
+    expect(screen.queryByRole('note', { name: 'Connection' })).not.toBeInTheDocument();
+  });
+
+  it('shows what to do at the computer also when the version was never answered', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    window.location.hash = '#/settings/update';
+    settings['/api/updates/installation'] = { ...notStarted, phase: 'done', start_again: true };
+    const answering = globalThis.fetch;
+    let isDown = false;
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+      isDown || url === '/api/updates' ? Promise.reject(new TypeError('Load failed')) : answering(url, init),
+    );
+    render(<App />);
+    expect(await screen.findByText(/Stop Nightdokk and run npm start/)).toBeInTheDocument();
+    isDown = true;
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(screen.getByRole('note', { name: 'Connection' })).toBeInTheDocument();
+    expect(screen.getByText(/Stop Nightdokk and run npm start/)).toBeInTheDocument();
+  });
+
+  it('reads the default theme again once Nightdokk answers', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    window.location.hash = '#/settings/general';
+    const answering = globalThis.fetch;
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Load failed')));
+    render(<App />);
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(screen.queryByText(/The default theme is unavailable/)).not.toBeInTheDocument();
+    vi.stubGlobal('fetch', answering);
+    const read = vi.fn(answering);
+    vi.stubGlobal('fetch', read);
+    await act(() => vi.advanceTimersByTimeAsync(4_000));
+    expect(read.mock.calls.map(([url]) => url)).toContain('/api/settings/theme');
+    expect(screen.queryByText(/The default theme is unavailable/)).not.toBeInTheDocument();
   });
 
   describe('the button that updates Nightdokk', () => {
@@ -293,8 +361,10 @@ describe('the product Settings page', () => {
       expect(screen.getByText('Nightdokk is restarting')).toHaveAttribute('role', 'status');
       expect(screen.getByRole('region', { name: 'What this update brings' })).toHaveTextContent('Repair the list');
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-      await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
-      expect(screen.getByRole('alert')).toHaveTextContent('has not answered for more than 5 minutes');
+      const note = screen.getByRole('note', { name: 'Connection' });
+      expect(note).toHaveTextContent('Nightdokk is restarting. You do not have to refresh.');
+      await act(() => vi.advanceTimersByTimeAsync(2 * 60_000));
+      expect(note).toHaveTextContent('has not answered for more than 2 minutes');
 
       vi.stubGlobal('fetch', answering);
       await answers({ phase: 'switching', running_commit: 'c41e7a95d20b' });
@@ -406,11 +476,10 @@ describe('the product Settings page', () => {
     });
 
     it('keeps the history after you leave the section right after a press and come back', async () => {
-      const answering = globalThis.fetch;
       let accept = () => {};
-      vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      vi.stubGlobal('fetch', (_: string, init?: RequestInit) => {
         if (init?.method === 'POST') return new Promise((resolve) => (accept = () => void reply(notStarted, 202).then(resolve)));
-        return url.endsWith('/installation') ? Promise.reject(new TypeError('Failed to fetch')) : answering(url, init);
+        return Promise.reject(new TypeError('Failed to fetch'));
       });
       await press();
       await act(async () => {
@@ -611,7 +680,7 @@ describe('the product Settings page', () => {
         init?.method === 'POST' ? Promise.reject(new TypeError('Failed to fetch')) : answering(url, init),
       );
       await press();
-      expect(await screen.findByRole('alert')).toHaveTextContent('It is not known whether the update started: Failed to fetch');
+      expect(await screen.findByRole('alert')).toHaveTextContent('It is not known whether the update started: Nightdokk does not answer');
 
       await answers({ phase: 'preparing', step: 'downloading' });
       expect(screen.getByText('Downloading')).toBeInTheDocument();
@@ -723,11 +792,90 @@ describe('the product Settings page', () => {
       expect(screen.queryByText(/no network/)).not.toBeInTheDocument();
     });
 
+    it('keeps asking for a new npm start while Nightdokk is stopped, until it was done', async () => {
+      await answers({ phase: 'done', short_commit: 'b52a1f8', start_again: true });
+      const hint = /Stop Nightdokk and run npm start/;
+      expect(screen.getByText(hint)).toBeInTheDocument();
+      const answering = globalThis.fetch;
+      vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Load failed')));
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(screen.getByText(hint)).toBeInTheDocument();
+      expect(screen.queryByText(/unavailable|Load failed/)).not.toBeInTheDocument();
+
+      vi.stubGlobal('fetch', answering);
+      await answers({ phase: 'done', short_commit: 'b52a1f8' });
+      await act(() => vi.advanceTimersByTimeAsync(2_000));
+      expect(screen.queryByText(hint)).not.toBeInTheDocument();
+      expect(screen.queryByRole('note', { name: 'Connection' })).not.toBeInTheDocument();
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('does not call a later silence a restart when the update failed while another page was open', async () => {
+      await answers({ phase: 'preparing', step: 'downloading' });
+      act(() => {
+        window.location.hash = '#/sessions';
+      });
+      await answers({ phase: 'failed', problem: 'The disk is full' });
+      vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Load failed')));
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(screen.getByRole('note', { name: 'Connection' })).toHaveTextContent('Nightdokk is restarting or stopped.');
+    });
+
+    it('waits on another page until the switch has ended before it reloads', async () => {
+      act(() => {
+        window.location.hash = '#/sessions';
+      });
+      settings['/api/updates'] = { ...currentVersion, commit: 'c41e7a95d20b' };
+      await answers({ phase: 'switching', running_commit: 'c41e7a95d20b' });
+      await act(() => vi.advanceTimersByTimeAsync(12_000));
+      expect(reload).not.toHaveBeenCalled();
+      await answers({ phase: 'done', running_commit: 'c41e7a95d20b' });
+      expect(reload).toHaveBeenCalled();
+    });
+
+    it('asks every 2 seconds on another page also while the state of the update is refused', async () => {
+      await answers({ phase: 'preparing', step: 'downloading' });
+      act(() => {
+        window.location.hash = '#/sessions';
+      });
+      const answering = globalThis.fetch;
+      const read = vi.fn(() => reply({ detail: 'It is busy' }, 503));
+      vi.stubGlobal('fetch', (url: string, init?: RequestInit) => (url.endsWith('/installation') ? read() : answering(url, init)));
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(read.mock.calls.length).toBeGreaterThanOrEqual(4);
+      expect(read.mock.calls.length).toBeLessThanOrEqual(6);
+    });
+
+    it('keeps the reason of a failed update on the page while Nightdokk does not answer', async () => {
+      await answers({ phase: 'failed', problem: 'The disk is full', blocked: 'Free some space first' });
+      vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Load failed')));
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      expect(screen.getByText(/The last update failed: The disk is full/)).toBeInTheDocument();
+      expect(screen.getByText('Free some space first')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Update and reload' })).toBeDisabled();
+    });
+
+    it('reloads on any page once another version answers after a restart', async () => {
+      act(() => {
+        window.location.hash = '#/sessions';
+      });
+      const answering = globalThis.fetch;
+      vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Load failed')));
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      expect(screen.getByRole('note', { name: 'Connection' })).toHaveTextContent('Nightdokk is restarting or stopped.');
+      expect(reload).not.toHaveBeenCalled();
+      settings['/api/updates'] = { ...currentVersion, commit: 'c41e7a95d20b' };
+      settings['/api/updates/installation'] = { ...notStarted, phase: 'done', running_commit: 'c41e7a95d20b' };
+      vi.stubGlobal('fetch', answering);
+      await act(() => vi.advanceTimersByTimeAsync(4_000));
+      expect(reload).toHaveBeenCalled();
+    });
+
     it('reloads also when only the state of the update told the first version', async () => {
       cleanup();
       const answering = globalThis.fetch;
       vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
-        url === '/api/updates' ? Promise.reject(new TypeError('Failed to fetch')) : answering(url, init),
+        url === '/api/updates' ? reply({ detail: 'no git' }, 503) : answering(url, init),
       );
       render(<App />);
       await screen.findByText(/^The version is unavailable/);
@@ -740,6 +888,40 @@ describe('the product Settings page', () => {
       await answers({ phase: 'done', short_commit: 'c41e7a9', running_commit: 'c41e7a95d20b' });
       expect(reload).toHaveBeenCalled();
     });
+  });
+
+  it.each([
+    ['#/sessions', 'Loading…'],
+    ['#/sessions/active/one/chat', 'Loading…'],
+    ['#/runs/requests', 'Loading…'],
+    ['#/run/one/chat', 'Loading…'],
+  ])('says on %s only that Nightdokk does not answer, and fills the page by itself', async (address, loading) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.stubGlobal(
+      'EventSource',
+      class extends EventTarget {
+        close() {}
+      },
+    );
+    const answering = globalThis.fetch;
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Load failed')));
+    window.location.hash = address;
+    render(<App />);
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(screen.getAllByText(loading)).not.toHaveLength(0);
+    expect(screen.getAllByRole('note', { name: 'Connection' })).toHaveLength(1);
+    expect(screen.queryByText(/could not be loaded|Load failed|unavailable/)).not.toBeInTheDocument();
+
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+      url.startsWith('/api/runs/') || url.startsWith('/api/sessions/')
+        ? reply({ detail: 'not found' }, 404)
+        : url.startsWith('/api/runs') || url === '/api/sessions'
+          ? reply([])
+          : answering(url, init),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(4_000));
+    expect(screen.queryByRole('note', { name: 'Connection' })).not.toBeInTheDocument();
+    expect(screen.queryByText(loading)).not.toBeInTheDocument();
   });
 
   it('switches to the dark theme in Settings and remembers it', async () => {
@@ -784,10 +966,42 @@ describe('the product Settings page', () => {
   it('says the change was not saved, and why, when the backend cannot make the copy', async () => {
     await openSettings();
     const toggle = await screen.findByRole('switch', { name: 'Daily backups', checked: false });
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      if (init?.method !== 'PUT') return reply(settings[url]);
+      settings[url] = { auto_backup: false, failure: 'The backup folder could not be written: disk full' };
+      return reply({ detail: 'The backup folder could not be written: disk full' }, 503);
+    });
+    fireEvent.click(toggle);
+    expect(await screen.findByText(/The last backup failed/)).toHaveTextContent('disk full');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(toggle).not.toBeChecked();
+  });
+
+  it('does not bring back an old refusal after the backups were switched on elsewhere', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await openSettings();
+    const toggle = await screen.findByRole('switch', { name: 'Daily backups', checked: false });
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      if (init?.method !== 'PUT') return reply(settings[url]);
+      settings[url] = { auto_backup: false, failure: 'disk full' };
+      return reply({ detail: 'disk full' }, 503);
+    });
+    fireEvent.click(toggle);
+    await screen.findByText(/The last backup failed/);
+
+    settings['/api/settings/backup'] = { auto_backup: true, failure: null };
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+
+    expect(toggle).toBeChecked();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('keeps saying that the change was not saved when the backup state cannot be read again', async () => {
+    await openSettings();
+    const toggle = await screen.findByRole('switch', { name: 'Daily backups', checked: false });
     vi.stubGlobal('fetch', () => reply({ detail: 'The backup folder could not be written: disk full' }, 503));
     fireEvent.click(toggle);
-    expect(await screen.findByRole('alert')).toHaveTextContent('disk full');
-    expect(toggle).not.toBeChecked();
+    expect(await screen.findByText(/The change was not saved/)).toHaveTextContent('disk full');
   });
 
   it('turns remote access on, makes a link, and hides the link once a device used it', async () => {
@@ -973,36 +1187,24 @@ describe('the product Settings page', () => {
     vi.useRealTimers();
   });
 
-  it('starts on Agents, says that it is not implemented yet, and leads back there from Settings', async () => {
-    const notImplemented = () => screen.getByText('This page is not implemented yet.');
+  it('leads back to Runs from Settings', async () => {
     render(<App />);
-    expect(screen.getByRole('heading', { name: 'Agents' })).toBeInTheDocument();
-    expect(notImplemented()).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Start a run' })).not.toBeInTheDocument();
+    expect(await screen.findByText('No runs are working right now.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     await screen.findByRole('heading', { name: 'Settings' });
-    expect(notImplemented()).not.toBeVisible();
+    expect(screen.getByText('No runs are working right now.')).not.toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Agents' }));
-    expect(window.location.hash).toBe('#/agents');
-    expect(await screen.findByRole('heading', { name: 'Agents' })).toBeVisible();
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Runs' }));
+    expect(window.location.hash).toBe('#/runs/requests');
+    expect(await screen.findByRole('heading', { name: 'Runs' })).toBeVisible();
   });
 
-  it.each(['#/agents', '#/agents/orchestrators?filter=finished', '#/agents/orchestrators/an-old-run/chat'])(
-    'opens the same page from the older address %s',
-    (address) => {
-      window.location.hash = address;
-      render(<App />);
-      expect(screen.getByText('This page is not implemented yet.')).toBeInTheDocument();
-    },
-  );
-
-  it('lists Agents once in the menu', () => {
+  it('lists each page once in the menu', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
     for (const name of ['Pages', 'Main']) {
       const items = within(screen.getByRole('navigation', { name })).getAllByRole('button');
-      expect(items.map((item) => item.textContent)).toEqual(['Agents']);
+      expect(items.map((item) => item.textContent)).toEqual(['Runs', 'Sessions']);
     }
   });
 
@@ -1016,7 +1218,34 @@ describe('the product Settings page', () => {
     expect(screen.getByRole('link', { name: 'Open prototype' })).toHaveAttribute('href', '/prototype.html');
   });
 
-  it('says an unknown address has no page instead of showing Agents', () => {
+  it.each([
+    ['#/agents', '#/runs'],
+    ['#/agents/done', '#/runs/done'],
+    ['#/agents/ready/run-1/overview', '#/runs/ready/run-1/overview'],
+  ])('leads the old address %s to %s, on load and later', (old, now) => {
+    window.location.hash = old;
+    render(<App />);
+    expect(window.location.hash).toBe(now);
+    expect(screen.queryByRole('heading', { name: 'Page not found' })).not.toBeInTheDocument();
+    act(() => {
+      window.location.hash = '#/settings';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    act(() => {
+      window.location.hash = old;
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(window.location.hash).toBe(now);
+  });
+
+  it('leads an old link to the Inbox to the start page', () => {
+    window.location.hash = '#/inbox';
+    render(<App />);
+    expect(screen.getByRole('heading', { name: 'Runs' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Page not found' })).not.toBeInTheDocument();
+  });
+
+  it('says an unknown address has no page instead of showing Runs', () => {
     window.location.hash = '#/nowhere';
     render(<App />);
     expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();

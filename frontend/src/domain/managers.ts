@@ -1,7 +1,7 @@
+import type { Follow } from './follows';
 import type { TicketSignal } from './ticketSignal';
 import type { EffortLevel } from './effort';
-import type { Proof } from './proofs';
-import type { RunModelId } from './types';
+import type { ManagerProof, ShownProof } from './proofs';
 
 export type LogKind = 'decision' | 'yours' | 'blocker' | 'proof' | 'event';
 
@@ -43,11 +43,12 @@ export interface Answer {
 export type RunQuestionRule = 'answer' | 'leave';
 
 export interface ManagerSettings {
-  model: RunModelId;
   effort: EffortLevel;
   maxRuns: number;
   whenRunAsks: RunQuestionRule;
 }
+
+export type Approver = 'you' | 'auto' | 'manager';
 
 export type ActionRule = 'itself' | 'asks';
 
@@ -56,7 +57,7 @@ export interface ManagerAction {
   rule: ActionRule;
 }
 
-export type OwnPage = 'Prevention' | 'Experiments';
+export type OwnPage = 'Prevention' | 'Experiments' | 'Notes';
 
 export interface PageSkill {
   page: string;
@@ -83,27 +84,24 @@ export interface ManagerProfile extends ManagerSettings {
   actions: readonly ManagerAction[];
 }
 
-export interface BoardLead {
-  boardId: string;
-  from: string;
-  to: string | null;
-}
-
 export interface Manager {
   id: string;
   name: string;
   emoji: string;
   projectId: string | null;
-  boards: readonly BoardLead[];
+  boardId: string | null;
   goal: string;
   profile: string;
   overrides: Partial<ManagerSettings>;
+  approver: Approver;
   criteria: readonly DoneCriterion[];
   outOfScope: readonly string[];
   regularWork: readonly RegularWork[];
   log: readonly LogEntry[];
-  proofs: readonly Proof[];
+  proofs: readonly ManagerProof[];
   archivedOn?: string;
+  lead?: true;
+  follows?: readonly Follow[];
   questions: readonly OpenQuestion[];
 }
 
@@ -122,25 +120,25 @@ export function managerState(tickets: readonly Pick<TicketSignal, 'state'>[]): M
   return states.has('working') ? 'working' : 'waiting';
 }
 
-export function criterionDone(criterion: DoneCriterion, proofs: readonly Proof[]): boolean {
+export function criterionDone(criterion: DoneCriterion, proofs: readonly ShownProof[]): boolean {
   return criterion.done === true || proofs.some((proof) => proof.id === criterion.proofId && proof.state === 'proven');
 }
 
 export function settingsOf(manager: Pick<Manager, 'overrides'>, profile: ManagerSettings): ManagerSettings {
-  const { model, effort, maxRuns, whenRunAsks } = profile;
-  return { model, effort, maxRuns, whenRunAsks, ...manager.overrides };
+  const { effort, maxRuns, whenRunAsks } = profile;
+  return { effort, maxRuns, whenRunAsks, ...manager.overrides };
 }
 
-export function withOwnModel(manager: Manager, profiles: readonly ManagerProfile[]): Manager {
+export function withOwnEffort(manager: Manager, profiles: readonly ManagerProfile[]): Manager {
   const profile = profiles.find(({ name }) => name === manager.profile);
   if (!profile) throw new Error(`Manager ${manager.name} has an unknown profile`);
-  const { model, effort } = profile;
-  return { ...manager, overrides: { model, effort, ...manager.overrides } };
+  const { effort } = profile;
+  return { ...manager, overrides: { effort, ...manager.overrides } };
 }
 
-const PROOF_ORDER: Record<Proof['state'], number> = { review: 0, missing: 1, proven: 2 };
+const PROOF_ORDER: Record<ShownProof['state'], number> = { review: 0, missing: 1, proven: 2 };
 
-export function reviewFirst(proofs: readonly Proof[]): Proof[] {
+export function reviewFirst(proofs: readonly ShownProof[]): ShownProof[] {
   return [...proofs].sort((a, b) => PROOF_ORDER[a.state] - PROOF_ORDER[b.state]);
 }
 
@@ -160,11 +158,11 @@ export function questionText({ question, options }: OpenQuestion): string {
   return [question, ...options.map((option, index) => `${String.fromCharCode(65 + index)}) ${option}`)].join('\n');
 }
 
-export function withDraft(questions: readonly OpenQuestion[], question: string, draft: string): OpenQuestion[] {
+export function withDraft<Item extends OpenQuestion>(questions: readonly Item[], question: string, draft: string): Item[] {
   return questions.map((item) => (item.question === question ? { ...item, draft } : item));
 }
 
-export function splitAnswers(questions: readonly OpenQuestion[]): { answers: Answer[]; open: OpenQuestion[] } {
+export function splitAnswers<Item extends OpenQuestion>(questions: readonly Item[]): { answers: Answer[]; open: Item[] } {
   const answerTo = ({ draft = '' }: OpenQuestion) => draft.trim();
   return {
     answers: questions.flatMap((item) => (answerTo(item) ? [{ question: item.question, answer: answerTo(item) }] : [])),

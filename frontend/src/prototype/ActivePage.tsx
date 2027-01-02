@@ -1,4 +1,8 @@
-import type { ReactNode } from 'react';
+import { HomeView } from '@/features/home/HomeView';
+import { useHomeLead } from '@/features/home/useHomeLead';
+import { LeadSetupView } from '@/features/lead-setup/LeadSetupView';
+import type { HomeTarget } from '@/features/home-lists/homeLists';
+import { useEffect, type ReactNode } from 'react';
 import { Library } from '@/features/library/Library';
 import { StagesView } from '@/features/stages/StagesView';
 import { BlindTestsView } from '@/features/blind-tests/BlindTestsView';
@@ -6,7 +10,6 @@ import { initialFullTab } from '@/features/agents/RunSections';
 import type { DetailTab } from '@/domain/detailTabs';
 import { AgentsView } from '@/features/agents/AgentsView';
 import { SessionsView } from '@/features/sessions/SessionsView';
-import { InboxView } from '@/features/attention/InboxView';
 import { BoardsView } from '@/features/boards/BoardsView';
 import { DesignsView } from '@/features/designs/DesignsView';
 import { ExperimentsView } from '@/features/experiments/ExperimentsView';
@@ -14,9 +17,10 @@ import { FullPageReviewView } from '@/features/full-page-review/FullPageReviewVi
 import { IssuesView } from '@/features/issues/IssuesView';
 import { LoopLinksProvider, type LoopLinks } from '@/features/loop-links/loopLinks';
 import { experimentStartingToday } from '@/domain/experiment';
-import { agents } from '@/features/definition-link/definitions';
-import { KnowledgeView } from '@/features/knowledge/KnowledgeView';
+import { agents } from '@/features/definition-texts/definitions';
+import { NotesView } from '@/features/notes/NotesView';
 import { StatisticsView } from '@/features/statistics/StatisticsView';
+import { HistoryPage } from '@/features/project-history/ProjectHistory';
 import { ManagerFullView } from '@/features/manager-details/ManagerDetails';
 import { ManagerProfilesView } from '@/features/manager-profiles/ManagerProfilesView';
 import type { SetupTab } from '@/features/agent-setup/SetupHead';
@@ -25,7 +29,6 @@ import { ProjectDocsView } from '@/features/project-docs/ProjectDocsView';
 import { ProjectsView } from '@/features/projects/ProjectsView';
 import { SettingsView } from '@/features/settings/SettingsView';
 import { routeLabel, sessionsRoute, statisticsRoute, type PrototypeRoute } from '@/domain/route';
-import type { InboxConversion } from '@/domain/types';
 import { TaskPage } from '@/features/task-page/TaskPage';
 import type { RunFileTarget } from '@/features/task-card/TaskCard';
 import { BackRow, EmptyState, PageHeader, SPLIT_ROOM, useMediaQuery } from '@/ui';
@@ -51,26 +54,6 @@ interface PageNavigation extends Navigation {
 type RouteOfPage = { [R in PrototypeRoute as R['page']]: R };
 type Page = keyof RouteOfPage;
 type PageProps<P extends Page> = { route: RouteOfPage[P]; nav: PageNavigation };
-
-function openConversion(conversion: InboxConversion, navigate: Navigation['navigate']) {
-  switch (conversion.target) {
-    case 'task':
-      navigate({ page: 'boards', boardId: conversion.boardId });
-      return;
-    case 'note':
-      navigate({ page: 'knowledge', noteId: conversion.noteId });
-      return;
-    case 'issue':
-      navigate({ page: 'issues', tab: 'issues' });
-      return;
-    case 'idea':
-      navigate({ page: 'designs', designId: conversion.designId });
-  }
-}
-
-function AttentionPage({ nav: { navigate } }: PageProps<'attention'>) {
-  return <InboxView onOpenConversion={(conversion) => openConversion(conversion, navigate)} />;
-}
 
 function useRunListProps<R extends RouteOfPage['agents' | 'sessions']>(route: R, { navigate, backRoute, defaultTab }: PageNavigation) {
   const besideList = useMediaQuery(SPLIT_ROOM);
@@ -125,7 +108,7 @@ function RunPage({ route, nav: { replace, backRoute, goBack, defaultTab } }: Pag
 }
 
 const MANAGER_PAGES: readonly Page[] = ['managers', 'manager'];
-const SETUP_OPENERS: readonly Page[] = [...MANAGER_PAGES, 'agents'];
+const SETUP_OPENERS: readonly Page[] = [...MANAGER_PAGES, 'agents', 'history'];
 
 function backTo(pages: readonly Page[], origin: PageNavigation['origin']): ReactNode {
   return origin && pages.includes(origin.route.page) ? <BackRow destination={routeLabel(origin.route)} onBack={origin.goBack} /> : null;
@@ -146,7 +129,12 @@ function ManagersPage({ route, nav: { navigate, origin } }: PageProps<'managers'
 }
 
 function ManagerPage({ route, nav: { replace, backRoute, goBack } }: PageProps<'manager'>) {
-  const manager = useManagersStore().managers.find(({ id }) => id === route.managerId);
+  const { managers, leads, chooseManager } = useManagersStore();
+  const manager = [...managers, ...leads].find(({ id }) => id === route.managerId);
+  const leadId = manager?.lead ? manager.id : null;
+  useEffect(() => {
+    if (leadId) chooseManager(leadId);
+  }, [leadId, chooseManager]);
   const besideList = useMediaQuery(SPLIT_ROOM);
   const backToList = () => {
     if (!besideList && backRoute.page === 'managers' && backRoute.managerId)
@@ -200,7 +188,7 @@ function StagesPage({ route, nav: { navigate, replace, backRoute, goBack, origin
       profile={route.stageKey === null ? route.profile : undefined}
       backLabel={routeLabel(backRoute)}
       onBack={goBack}
-      onSelectStage={(stageKey) => navigate({ page: 'stages', stageKey })}
+      onSelectStage={(stageKey, version) => navigate({ page: 'stages', stageKey, version })}
       onSetupTab={(tab) => navigate(setupRoute(tab))}
       onPreview={(stageKey, version) => replace({ page: 'stages', stageKey, version })}
       onTrackExperiment={(id, name, version) => {
@@ -252,13 +240,12 @@ function LibraryPage({ route, nav: { navigate, replace, backRoute, goBack } }: P
   );
 }
 
-function StatisticsRoutePage({ route, nav: { navigate, openRunById } }: PageProps<'statistics'>) {
+function StatisticsRoutePage({ route, nav: { navigate } }: PageProps<'statistics'>) {
   return (
     <StatisticsView
       tab={route.tab}
       reviewsPart={route.tab === 'reviews' ? route.part : 'findings'}
       onTabChange={(tab, part) => navigate(statisticsRoute(tab, part))}
-      onOpenRun={openRunById}
     />
   );
 }
@@ -285,8 +272,8 @@ function BoardTaskPage({ route, nav }: PageProps<'task'>) {
   return <TaskPage taskId={route.taskId} backLabel={routeLabel(nav.backRoute)} onBack={nav.goBack} onOpenRun={openTaskRun(nav)} />;
 }
 
-function KnowledgePage({ route, nav: { navigate, openRunById } }: PageProps<'knowledge'>) {
-  return <KnowledgeView noteId={route.noteId} onSelectNote={(noteId) => navigate({ page: 'knowledge', noteId })} onOpenRun={openRunById} />;
+function NotesPage({ route, nav: { navigate, openRunById } }: PageProps<'notes'>) {
+  return <NotesView noteId={route.noteId} onSelectNote={(noteId) => navigate({ page: 'notes', noteId })} onOpenRun={openRunById} />;
 }
 
 function DesignsPage({ route, nav: { navigate, backRoute, goBack } }: PageProps<'designs'>) {
@@ -345,22 +332,31 @@ function ExperimentsPage({ route, nav: { navigate, backRoute, goBack } }: PagePr
 }
 
 const PAGES: { [P in Page]: (props: PageProps<P>) => ReactNode } = {
-  attention: AttentionPage,
   agents: AgentsPage,
   sessions: SessionsPage,
   run: RunPage,
   stages: StagesPage,
   managers: ManagersPage,
   'manager-setup': ManagerSetupPage,
+  'lead-setup': LeadSetupPage,
   manager: ManagerPage,
   library: LibraryPage,
   projects: () => <ProjectsView />,
   docs: ({ route, nav }) => <ProjectDocsView address={route} onOpen={(address) => nav.navigate({ page: 'docs', ...address })} />,
   statistics: StatisticsRoutePage,
+  history: ({ route, nav }) => (
+    <HistoryPage
+      tab={route.tab ?? 'history'}
+      at={route.at}
+      onTabChange={(tab) => nav.navigate({ page: 'history', tab: tab === 'rollbacks' ? tab : undefined })}
+      onOpenRun={nav.openRunById}
+    />
+  ),
   boards: BoardsPage,
   task: BoardTaskPage,
-  knowledge: KnowledgePage,
+  notes: NotesPage,
   designs: DesignsPage,
+  home: HomePage,
   experiments: ExperimentsPage,
   issues: IssuesPage,
   'blind-tests': BlindTestsPage,
@@ -368,6 +364,36 @@ const PAGES: { [P in Page]: (props: PageProps<P>) => ReactNode } = {
     <SettingsView section={route.section} onSection={(section) => nav.replace({ page: 'settings', section })} />
   ),
 };
+
+function homeRoute(target: HomeTarget): PrototypeRoute {
+  switch (target.kind) {
+    case 'task':
+      return { page: 'task', taskId: target.taskId };
+    case 'design':
+    case 'report':
+    case 'questions':
+      return { page: 'home', detail: target };
+  }
+}
+
+function LeadSetupPage({ route, nav: { origin } }: PageProps<'lead-setup'>) {
+  const { lead } = useHomeLead();
+  return <LeadSetupView back={backTo(['home', 'manager'], origin)} projectId={route.projectId ?? lead.projectId ?? ''} />;
+}
+
+function HomePage({ route: { detail }, nav: { navigate, replace, backRoute, goBack } }: PageProps<'home'>) {
+  return (
+    <HomeView
+      detail={detail}
+      onOpenSetup={(projectId) => navigate({ page: 'lead-setup', projectId })}
+      onOpen={(target) => {
+        const next = homeRoute(target);
+        (detail && next.page === 'home' ? replace : navigate)(next);
+      }}
+      onClose={() => (backRoute.page === 'home' ? goBack() : replace({ page: 'home' }))}
+    />
+  );
+}
 
 function PageOf<P extends Page>({ page, route, nav }: PageProps<P> & { page: P }) {
   const Component: (props: PageProps<P>) => ReactNode = PAGES[page];

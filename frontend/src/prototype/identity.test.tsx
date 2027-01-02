@@ -5,17 +5,18 @@ import { WORKSPACE_PAGES } from '@/ui/pageRegistry';
 import { PrototypeApp } from './PrototypeShell';
 
 const MAP_ENTRIES: Record<string, WorkspacePage> = {
-  Inbox: 'inbox',
+  Home: 'home',
   Projects: 'projects',
   'Project docs': 'docs',
-  Agents: 'agents',
+  'Project history': 'history',
+  Runs: 'agents',
   Sessions: 'sessions',
   Managers: 'managers',
   'Agents & Skills': 'library',
   Boards: 'boards',
   Issues: 'issues',
   Statistics: 'statistics',
-  Knowledge: 'knowledge',
+  Notes: 'notes',
   Designs: 'designs',
   Experiments: 'experiments',
   Prevention: 'prevention',
@@ -24,7 +25,7 @@ const MAP_ENTRIES: Record<string, WorkspacePage> = {
 
 const ONLY_ON_MAP: Record<string, WorkspacePage> = { 'Agent setup': 'stages', 'Manager setup': 'manager-setup', Settings: 'settings' };
 
-const PAGES_WITH_CHAT = ['#/knowledge', '#/inbox', '#/agents/orchestrators', '#/issues/issues', '#/statistics/efficiency', '#/managers'];
+const PAGES_WITH_CHAT = ['#/designs', '#/runs/orchestrators', '#/issues/issues', '#/statistics/efficiency', '#/managers'];
 
 const emojisOf = (element: HTMLElement) => [...element.querySelectorAll('[data-emoji]')].map((face) => face.getAttribute('data-emoji'));
 
@@ -36,7 +37,7 @@ describe('page icons and the agent icon', () => {
   beforeEach(() => {
     window.localStorage.clear();
     window.sessionStorage.clear();
-    window.location.hash = '#/knowledge';
+    window.location.hash = '#/notes';
   });
 
   it('shows a distinct destination icon for every Map entry', () => {
@@ -60,7 +61,7 @@ describe('page icons and the agent icon', () => {
       expect(pageOf(button), label).toBe(page);
       expect(agentIcons(button)).toBe(0);
     }
-    expect(pages.getByRole('button', { name: 'Knowledge' })).toHaveAttribute('aria-current', 'page');
+    expect(pages.getByRole('button', { name: 'Notes' })).toHaveAttribute('aria-current', 'page');
     fireEvent.click(pages.getByRole('button', { name: 'Statistics' }));
     expect(pages.getByRole('button', { name: 'Statistics' })).toHaveAttribute('aria-current', 'page');
   });
@@ -80,13 +81,13 @@ describe('page icons and the agent icon', () => {
       within(screen.getByRole('navigation', { name: 'Pages' }))
         .getAllByRole('button')
         .slice(0, 3);
-    expect(start().map((button) => button.getAttribute('aria-label'))).toEqual(['Inbox', 'Designs', 'Knowledge']);
+    expect(start().map((button) => button.getAttribute('aria-label'))).toEqual(['Home', 'Designs', 'Notes']);
     const labels = setup()
       .getAllByRole('button')
       .map((button) => button.textContent);
     expect(labels).toEqual(['Agent setup', 'Manager setup', 'Agents & Skills', 'Settings']);
     fireEvent.click(screen.getByRole('button', { name: 'Workspace map' }));
-    for (const [label, places] of Object.entries({ 'Agent setup': ['Agents'], 'Manager setup': ['Managers'], Settings: [] })) {
+    for (const [label, places] of Object.entries({ 'Agent setup': ['Runs'], 'Manager setup': ['Managers'], Settings: [] })) {
       fireEvent.click(setup().getByRole('button', { name: label }));
       expect(screen.getByRole('heading', { name: label, level: 1 })).toBeVisible();
       expect(current(), label).toEqual(places);
@@ -97,7 +98,7 @@ describe('page icons and the agent icon', () => {
     render(<PrototypeApp />);
     const banner = screen.getByRole('banner', { name: 'Nightdokk' });
     expect(banner).toHaveTextContent('Nightdokk');
-    expect(banner).not.toHaveTextContent('Knowledge');
+    expect(banner).not.toHaveTextContent('Notes');
     expect(agentIcons(banner)).toBe(0);
   });
 
@@ -112,7 +113,7 @@ describe('page icons and the agent icon', () => {
       expect(emojisOf(screen.getByRole('button', { name: 'Open Run reliability · Manager' }))).toEqual(['🛟']);
       const chat = screen.getByRole('dialog', { name: 'Run reliability · Manager' });
       expect(emojisOf(chat)).toEqual(['🛟']);
-      expect(agentIcons(chat)).toBe(1);
+      expect(agentIcons(chat)).toBe(3);
     },
   );
 
@@ -121,7 +122,7 @@ describe('page icons and the agent icon', () => {
   });
 
   it('shows the agent icon in the chat of a run and none in the table', () => {
-    window.location.hash = '#/agents/requests/run-105/chat';
+    window.location.hash = '#/runs/requests/run-105/chat';
     render(<PrototypeApp />);
     expect(agentIcons(screen.getByRole('region', { name: 'Session chat' }))).toBeGreaterThan(0);
     expect(agentIcons(screen.getByRole('table'))).toBe(0);

@@ -25,14 +25,18 @@ function Rows({ rows }: { rows: readonly { label: string; value: ReactNode }[] }
 }
 
 function AgentBlock({ profile, update }: BlockProps) {
-  const { agent, model, effort, skills } = profile;
+  const { agent, effort, skills } = profile;
   return (
-    <Block title="Agent" note="New managers start with this model and effort. The ones you have keep their own.">
+    <Block
+      title="Agent"
+      note="New managers start with this effort. The ones you have keep their own. Their model is set in Settings, Models.">
       <Panel padding="md">
         <AgentEditor
           name="Manager"
-          step={{ id: 'manager', name: 'Manager', description: '', enabled: true, agent, model, effort, skills }}
-          onChange={(next) => update({ agent: next.agent, model: next.model, effort: next.effort, skills: next.skills })}
+          step={{ id: 'manager', name: 'Manager', description: '', enabled: true, agent, model: 'default', effort, skills }}
+          block="managers"
+          fixedModel
+          onChange={(next) => update({ agent: next.agent, effort: next.effort, skills: next.skills })}
         />
       </Panel>
     </Block>
@@ -40,11 +44,11 @@ function AgentBlock({ profile, update }: BlockProps) {
 }
 
 function RoutingBlock({ profile: { routingSkill }, update }: BlockProps) {
-  const orchestratorDefault = useProfilesStore().marks.default;
+  const generalDefault = useProfilesStore().marks.default;
   return (
     <Block
-      title="Orchestrator for a task"
-      note="The manager chooses an orchestrator profile for each task. You write the rules in the skill.">
+      title="Run profile for a task"
+      note="The manager chooses a run profile for each task, among those its project can use. You write the rules in the skill.">
       <Rows
         rows={[
           {
@@ -60,7 +64,7 @@ function RoutingBlock({ profile: { routingSkill }, update }: BlockProps) {
             label: routingSkill ? 'When no rule fits' : 'Every task gets',
             value: (
               <>
-                The default profile, now <ProfileLink profile={orchestratorDefault} />
+                The default profile of the project. Without one of its own, <ProfileLink profile={generalDefault} />
               </>
             ),
           },
@@ -76,7 +80,7 @@ function PermissionsBlock({ profile, update }: BlockProps) {
   return (
     <Block
       title="What it may do"
-      note="It reads everything. It never deletes anything or edits code, and it merges only what you accept. That is a rule in code, not a setting.">
+      note="It reads everything. It never deletes anything or edits code. Who approves finished work is set on the Settings tab of each manager.">
       <Rows
         rows={[
           { label: 'Wakes when', value: profile.wakes },

@@ -1,21 +1,34 @@
 import subprocess
+from collections.abc import Iterable
 from pathlib import Path
 
 from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository
 from nightdokk.adapters.sqlite.database import Database
 from nightdokk.core.forbidden import ENV_VAR, MESSAGE_ENV
 from nightdokk.core.models import OrchestratorRunState, RoundsExhaustedReason, Session
+from nightdokk.core.ports import AddedText
+from nightdokk.core.secret_search import FoundSecret
 from support import GIT, Lifecycle
 from test_orchestrator_runner import (
-    RETRY_PIPELINE,
+    WORK,
     DirectRun,
     LoggingNode,
     git,
     start_direct_run_in,
 )
-from test_stage_loops import ONE_STEP
 
 NOTE = "Invented note: say it without Rocketry."
+
+
+class FakeSearch:
+    def __init__(self, *, ready: bool = True) -> None:
+        self.ready = ready
+
+    def is_ready(self) -> bool:
+        return self.ready
+
+    def find(self, texts: Iterable[AddedText]) -> list[FoundSecret]:
+        return [FoundSecret("a-rule", text.where) for text in texts if "hunter2" in text.text]
 
 
 class Setup:
@@ -25,7 +38,10 @@ class Setup:
         self.repo = repo
 
     def finish_last(self) -> None:
-        self.execution.lines = ["done"]
+        self.say("done")
+
+    def say(self, *lines: str) -> None:
+        self.execution.lines = list(lines)
         self.direct.service.consume_logs(self.direct.runs.step_sessions(self.direct.run.id)[-1].id)
 
     def tick(self) -> None:
@@ -62,10 +78,11 @@ def _setup(
     lifecycle: Lifecycle,
     stored: tuple[Database, Session],
     environment: dict[str, str],
-    pipeline: str = ONE_STEP,
+    secrets: FakeSearch | None = None,
 ) -> Setup:
     execution = LoggingNode()
-    direct = start_direct_run_in(lifecycle[0], stored, execution, (pipeline, environment))
+    execution.secrets = secrets
+    direct = start_direct_run_in(lifecycle[0], stored, execution, (WORK, environment))
     repo = SqliteProjectRepository(stored[0]).get_project(stored[1].project_id).repo_path
     return Setup(direct, execution, repo)
 
@@ -96,6 +113,57 @@ def test_a_mention_in_a_commit_message_fetches_nothing_and_sends_the_step_back(
     assert f"{NOTE}\n</forbidden-mentions>" in prompt
     assert "rewrite your own commits" in prompt.lower()
     assert setup.execution.launched[1].workspace == setup.execution.launched[0].workspace
+
+
+def test_a_new_agent_hears_of_a_mention_that_came_after_the_failed_checks(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_path: Path
+) -> None:
+    setup = _setup(lifecycle, stored_session, _environment(tmp_path))
+    setup.execution.log = "FAILED test_a"
+    _commit(setup, "a.txt", "broken\n", "feat: add it")
+    handed_over = git(setup.execution.launched[0].workspace, "rev-parse", "HEAD")
+    setup.say("id", "done")
+    setup.tick()
+    with stored_session[0].write() as conn:
+        conn.execute("UPDATE run_commits SET checks_passed = 0")
+    setup.tick()
+    _commit(setup, "a.txt", "fine\n", "fix: do it like acme-rocket")
+
+    setup.say("forgotten")
+    setup.tick()
+
+    assert len(setup.direct.runs.step_sessions(setup.direct.run.id)) == 2
+    prompt = setup.last_prompt()
+    assert "FAILED test_a" in prompt
+    assert 'Forbidden mention of "Acme Rocket" in the message of commit' in prompt
+    assert f"already has the commits up to {handed_over}" in prompt
+    assert "do not amend, rebase or reset that commit or an earlier one" in prompt
+    assert "the commits that are already there" not in prompt
+    assert len(setup.direct.runs.list_returns(setup.direct.run.id)) == 1
+
+
+def test_a_new_agent_is_not_told_to_rewrite_commits_that_were_accepted_since(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_path: Path
+) -> None:
+    setup = _setup(lifecycle, stored_session, _environment(tmp_path))
+    _commit(setup, "a.txt", "fine\n", "feat: add it, like acme-rocket")
+    setup.say("id", "done")
+    setup.tick()
+    workspace = setup.execution.launched[1].workspace
+    git(workspace, "commit", "--amend", "-m", "feat: add it")
+    accepted = git(workspace, "rev-parse", "HEAD")
+
+    setup.say("forgotten")
+    setup.tick()
+
+    assert len(setup.direct.runs.step_sessions(setup.direct.run.id)) == 2
+    prompt = setup.last_prompt()
+    assert f"already has the commits up to {accepted}" in prompt
+    assert "- the commits had a secret or something this repository must not mention" in prompt
+    assert "were accepted since then" in prompt
+    assert "Rewrite your own commits" not in prompt
+    assert "Acme Rocket" not in prompt
+    assert len(setup.direct.runs.list_returns(setup.direct.run.id)) == 1
 
 
 def test_the_rewritten_history_is_fetched_and_the_run_goes_on(
@@ -161,16 +229,16 @@ def test_an_agent_that_keeps_the_mention_fails_the_run_after_the_round_cap(
 ) -> None:
     setup = _setup(lifecycle, stored_session, _environment(tmp_path))
     _commit(setup, "a.txt", "fine\n", "feat: Acme Rocket")
-    for _ in range(5):
+    for _ in range(7):
         setup.finish_last()
         setup.tick()
 
     run = setup.direct.runs.get_run(setup.direct.run.id)
     assert run.state == OrchestratorRunState.FAILED
     assert isinstance(run.failure, RoundsExhaustedReason)
-    assert run.failure.rounds == 5
+    assert run.failure.rounds == 7
     assert run.failure.cause == "forbidden_mention"
-    assert len(setup.execution.launched) == 5
+    assert len(setup.execution.launched) == 7
     assert not setup.branch_exists()
 
 
@@ -188,17 +256,70 @@ def test_the_prompt_never_holds_more_than_the_matched_phrase(
     assert "Other Secret" not in setup.last_prompt()
 
 
-def test_a_failed_step_follows_its_own_retry_rule_before_a_refused_fetch_sends_it_back(
+def test_a_failed_agent_whose_commits_are_refused_fails_the_run(
     lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_path: Path
 ) -> None:
-    setup = _setup(lifecycle, stored_session, _environment(tmp_path), RETRY_PIPELINE)
+    setup = _setup(lifecycle, stored_session, _environment(tmp_path))
     _commit(setup, "a.txt", "fine\n", "feat: Acme Rocket")
     setup.execution.lines = ["failure"]
-    setup.direct.service.consume_logs(setup.direct.runs.step_sessions(setup.direct.run.id)[-1].id)
+    setup.direct.service.consume_logs(setup.direct.first().id)
 
     setup.tick()
 
-    assert len(setup.execution.launched) == 2
-    assert setup.last_prompt() == "Fix the failure."
-    assert "<forbidden-mentions>" not in setup.last_prompt()
+    assert setup.direct.runs.get_run(setup.direct.run.id).state == OrchestratorRunState.FAILED
+    assert len(setup.execution.launched) == 1
     assert not setup.branch_exists()
+
+
+def test_a_secret_goes_back_to_the_agent_and_never_reaches_the_project(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_path: Path
+) -> None:
+    environment = _environment(tmp_path, listed=False)
+    setup = _setup(lifecycle, stored_session, environment, FakeSearch())
+    _commit(setup, "a.txt", "one\nhunter2\n", "feat: add it")
+    _commit(setup, "a.txt", "one\n", "fix: take it out")
+    setup.finish_last()
+
+    setup.tick()
+
+    assert not setup.branch_exists()
+    assert "A secret (a-rule) in a.txt:2 (commit" in setup.last_prompt()
+    assert "hunter2" not in setup.last_prompt()
+
+    git(setup.execution.launched[1].workspace, "reset", "--hard", "HEAD~2")
+    _commit(setup, "a.txt", "one\n", "feat: add it")
+    setup.finish_last()
+    setup.tick()
+    assert setup.branch_exists()
+
+
+def test_a_mention_and_a_secret_are_told_together(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_path: Path
+) -> None:
+    setup = _setup(lifecycle, stored_session, _environment(tmp_path), FakeSearch())
+    _commit(setup, "a.txt", "hunter2\n", "feat: Acme Rocket")
+    setup.finish_last()
+
+    setup.tick()
+
+    assert 'Forbidden mention of "Acme Rocket"' in setup.last_prompt()
+    assert "A secret (a-rule) in a.txt:1" in setup.last_prompt()
+
+
+def test_commits_wait_while_the_search_is_not_installed(
+    lifecycle: Lifecycle, stored_session: tuple[Database, Session], tmp_path: Path
+) -> None:
+    search = FakeSearch(ready=False)
+    environment = _environment(tmp_path, listed=False)
+    setup = _setup(lifecycle, stored_session, environment, search)
+    _commit(setup, "a.txt", "fine\n", "feat: add it")
+    setup.finish_last()
+
+    setup.tick()
+    assert not setup.branch_exists()
+    assert setup.direct.first().branch_fetch is None
+    assert setup.direct.runs.get_run(setup.direct.run.id).state == OrchestratorRunState.RUNNING
+
+    search.ready = True
+    setup.tick()
+    assert setup.branch_exists()

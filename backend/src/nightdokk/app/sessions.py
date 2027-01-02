@@ -1,16 +1,18 @@
-from collections.abc import Callable, Generator, Mapping
+from collections.abc import Callable, Generator, Iterable, Mapping
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from threading import Lock
 from uuid import UUID
 
 from nightdokk.app import recovery
-from nightdokk.app.launching import LaunchPlace, container_spec
+from nightdokk.app.launching import LaunchPlace, check_workspace, container_spec
 from nightdokk.app.log_readers import LogReaders
 from nightdokk.app.reply_question import require_open_question
 from nightdokk.app.session_executor import SessionExecutor
 from nightdokk.app.session_host import SessionHost
 from nightdokk.app.session_repositories import SessionRepositories
+from nightdokk.app.sign_ins import SignIns
 from nightdokk.app.stopping import StartGate
 from nightdokk.app.stops import (
     Stopped,
@@ -35,12 +37,14 @@ from nightdokk.app.workspaces import (
     prepare_workspace,
     worktree_path,
 )
+from nightdokk.core.connection import ConnectionLostEvent, ReconnectingEvent
+from nightdokk.core.endings import Ending
 from nightdokk.core.models import (
     Artifact,
     DomainEvent,
-    Ending,
     InputRequestedPayload,
     Recovery,
+    ResumeProblem,
     Session,
     StopKind,
     ToolCallPayload,
@@ -50,6 +54,7 @@ from nightdokk.core.models import (
 from nightdokk.core.ports import (
     CompletedEvent,
     ContainerInfo,
+    ConversationLostEvent,
     ErrorEvent,
     ProviderEvent,
     ProviderPort,
@@ -67,6 +72,14 @@ from nightdokk.core.ports import (
 )
 from nightdokk.core.state_machine import SessionState
 
+CONTINUE = "Continue the previous task."
+CONTINUE_A_CUT_OFF_ANSWER = (
+    "The connection was lost and your last answer was cut off. Some of what you did may already "
+    "have taken effect. Before you repeat a step, check whether your last commit, push, `gh` call "
+    f"or other command already happened. Then go on. {CONTINUE}"
+)
+SILENT = "No output after the connection was lost"
+
 
 class SessionService:
     def __init__(
@@ -80,11 +93,12 @@ class SessionService:
         self._sessions = repositories.sessions
         self._events = repositories.events
         self._artifacts = repositories.artifacts
-        self._uploads = UploadStore(repositories.artifacts, host.clock)
+        self._uploads = UploadStore(repositories.artifacts, host.files, host.clock)
         self.host = host
         self._usage = repositories.usage
         self._limits = repositories.limits
         self._projects = repositories.projects
+        self._folder_of = repositories.folder_of
         self._execution = host.execution
         self._providers = providers
         self._vcs = host.vcs
@@ -94,6 +108,7 @@ class SessionService:
         self.starts = StartGate()
         limits = host.storage.max_events, host.storage.max_stream_bytes
         self._output = OutputLimits(repositories.events, *limits)
+        self.sign_ins = SignIns(host, repositories.sign_ins, providers)
         self.executor = SessionExecutor(repositories, host)
         self.containers = self.executor.containers
         self._states = self.executor.states
@@ -102,9 +117,6 @@ class SessionService:
         self.readers = LogReaders(self, host.spawn)
         self.failed_starts = self.executor.failed_starts
         self.waiting_actions = WaitingActions(self.executor, self.starts, host.spawn)
-
-    def _session_directory(self, session_id: UUID) -> Path:
-        return self._storage.workspaces / str(session_id)
 
     def artifact_directory(self, session_id: UUID) -> Path:
         return self._storage.artifacts / str(session_id)
@@ -120,6 +132,9 @@ class SessionService:
         tag: str | None = None,
     ) -> list[Session]:
         return self._sessions.list_sessions(project_id=project_id, state=state, tag=tag)
+
+    def list_resumable_sessions(self) -> list[Session]:
+        return self._sessions.list_resumable_sessions()
 
     def events_after(self, session_id: UUID, after_id: int) -> list[DomainEvent]:
         return self._events.list_events(session_id, after_id=after_id)
@@ -150,12 +165,12 @@ class SessionService:
                 self._execution.check_disk_space_bytes(root)
             with self._sessions.stream_transaction():
                 self._sessions.create_session(session, tags)
+                if isinstance(source, SharedWorkspace):
+                    source.save_taking_over(session)
                 session = self._states.move(session, SessionState.PROVISIONING)
             try:
-                self._session_directory(session.id).mkdir()
-                self.artifact_directory(session.id).mkdir()
-                folders = (self._storage.workspace(session), self.artifact_directory(session.id))
-                prepare_workspace(self._vcs, source, session, folders)
+                self.host.files.create_folders(session.id)
+                prepare_workspace(self.host, source, session)
                 return self._launch(session, command)
             except Exception as exc:
                 current = self.executor.fail_start(session.id, str(exc))
@@ -163,17 +178,34 @@ class SessionService:
                     return current
                 raise
 
-    def _launch(self, session: Session, command: tuple[str, ...]) -> Session:
-        repository = self._projects.get_project(session.project_id).repo_path
+    def _launch(
+        self,
+        session: Session,
+        command: tuple[str, ...],
+        *,
+        is_held: bool = False,
+        save_with: Callable[[], None] = lambda: None,
+    ) -> Session:
+        repository = self._folder_of(session)
+        remote_url = self._vcs.remote_url(repository)
+        workspace = self._storage.workspace(session)
+        check_workspace(self._execution, session.provider, workspace)
         place = LaunchPlace(
-            repository,
-            self._vcs.remote_url(repository),
-            self._storage.workspace(session),
+            remote_url,
+            self._vcs.manifest_names(repository),
+            workspace,
             self.artifact_directory(session.id),
             self._image,
         )
+
+        def starts() -> bool:
+            if is_held and not self._still_holds(session.provider):
+                return False
+            self.sign_ins.note_start(session, is_held=is_held)
+            return True
+
         spec = container_spec(session, self._providers[session.provider], command, place)
-        session = self.executor.launch(session, spec)
+        session = self.executor.launch(session, replace(spec, may_start=starts), save_with)
         if session.state == SessionState.RUNNING and session.container_id is not None:
             self.readers.start(session.id, session.container_id)
         return session
@@ -187,6 +219,18 @@ class SessionService:
         if is_new:
             self.waiting_actions.carry_out_soon(session_id)
         return session
+
+    def archive(self, session_id: UUID) -> Session:
+        if self._sessions.get_session(session_id).orchestrator is not None:
+            raise ValueError("The workflow run archives its own sessions")
+        session, is_new = self.executor.accept_archive(session_id)
+        if is_new:
+            self.waiting_actions.carry_out_soon(session_id)
+        return session
+
+    def archive_steps(self, steps: Iterable[UUID], end_run: Callable[[], None]) -> None:
+        for session_id in self.executor.accept_archives(steps, end_run):
+            self.waiting_actions.carry_out_soon(session_id)
 
     def stop(
         self, session_id: UUID, kind: StopKind, still: Callable[[Session], bool] = lambda _: True
@@ -206,8 +250,7 @@ class SessionService:
             with self._sessions.stream_transaction():
                 session = self._sessions.get_session(session_id)
                 require_open_question(session, question)
-                directory = self.artifact_directory(session_id)
-                attachments = self._uploads.store_all(directory, session_id, files)
+                attachments = self._uploads.store_all(session_id, files)
                 self._states.event(session, UserReplyPayload(text=text, files=tuple(attachments)))
             session = session.validated_copy(recovery=Recovery())
             return self._resume(session, "\n".join((text, *attachments)))
@@ -217,7 +260,22 @@ class SessionService:
         if session.paused_limit is None or session.paused_limit.resume_at > self._clock.now():
             raise ValueError("The session has no expired quota pause")
         with self.starts.starting():
-            return self._resume(session, "Continue the previous task.")
+            cut_off = session.recovery.lost_connections > 0
+            prompt = CONTINUE_A_CUT_OFF_ANSWER if cut_off else CONTINUE
+            return self._resume(session, prompt, is_held=True)
+
+    def continue_work(
+        self, session: Session, prompt: str, save_with: Callable[[], None]
+    ) -> Session:
+        with self.starts.starting():
+            for root in (self._storage.workspaces, self._storage.artifacts):
+                self._execution.check_disk_space_bytes(root)
+            fresh = session.validated_copy(branch_fetch=None, recovery=Recovery())
+            return self._launch(fresh, self._resume_command(fresh, prompt), save_with=save_with)
+
+    def _still_holds(self, provider: str) -> bool:
+        connections = self.host.connections
+        return connections.check_now(provider) and connections.holds(provider)
 
     def fail_reading(self, read: Session, error: str) -> None:
         same = while_running(lambda current: current.container_id == read.container_id)
@@ -226,41 +284,67 @@ class SessionService:
     def hold_for_problem(self, expected: Session, error: Exception) -> None:
         self.executor.hold_for_problem(expected, error)
 
-    def _resume(self, session: Session, prompt: str) -> Session:
+    def wait_for_connection(self, session_id: UUID, still: Callable[[Session], bool]) -> Session:
+        return self.executor.wait_for_connection(session_id, SILENT, while_running(still))
+
+    def wait_for_learned_reset(self, expected: Session) -> bool:
+        hold = recovery.hold_for_learned_reset(self._limits, expected, self._clock.now())
+        if hold is not None:
+            self.executor.change_pause(expected, hold)
+        return hold is not None
+
+    def note_problem(self, expected: Session, found: ResumeProblem) -> None:
+        self.executor.note_problem(expected, found)
+
+    def _resume(self, session: Session, prompt: str, *, is_held: bool = False) -> Session:
+        return self._launch(session, self._resume_command(session, prompt), is_held=is_held)
+
+    def _resume_command(self, session: Session, prompt: str) -> tuple[str, ...]:
         if session.provider_session_id is None:
             raise ValueError("The provider has not reported a resumable session ID")
-        command = self._providers[session.provider].build_command(
+        return self._providers[session.provider].build_command(
             prompt, session.provider_session_id, session.mode
         )
-        return self._launch(session, command)
+
+    def _stop_or_wait(self, session: Session, event: StopEvent) -> Session:
+        if event.stop == StopKind.SIGN_IN and session.provider_session_id is not None:
+            outcome = recovery.hold_for_sign_in(session, event.message, self._clock.now())
+            return self._states.hold(session, outcome)
+        return self._states.save_failure(session, Stopped(event.stop, event.message))
 
     def _handle(self, session: Session, event: ProviderEvent) -> Session:
         match event:
             case SessionIdEvent(session_id=identifier):
                 session = session.validated_copy(provider_session_id=identifier)
                 self._sessions.update_session(session)
-            case TokenUsageEvent(model=model, counts=counts):
+            case TokenUsageEvent(model=model, counts=counts, total_of=total_of):
                 self._usage.record_usage(
                     UsageRecord(
-                        session.id, session.provider, "default", model, counts, self._clock.now()
+                        session.id,
+                        session.provider,
+                        "default",
+                        model,
+                        counts,
+                        self._clock.now(),
+                        (session.provider_session_id or "", total_of),
                     )
                 )
             case ToolCallEvent(name=name):
                 self._states.event(session, ToolCallPayload(name=name))
-            case StopEvent(stop=kind, message=message):
-                return self._states.save_failure(session, Stopped(kind, message))
+            case StopEvent():
+                return self._stop_or_wait(session, event)
             case WaitingInputEvent(prompt=prompt):
                 asked = self._states.event(session, InputRequestedPayload(prompt=prompt))
                 ending = Ending(state=SessionState.WAITING_INPUT, question_id=asked.id)
                 return self._states.save_ending(session, ending)
-            case RateLimitEvent() | RetryEvent():
+            case RateLimitEvent() | RetryEvent() | ConnectionLostEvent():
                 outcome = recovery.hold_for_event(self._limits, session, event, self._clock.now())
                 return self._states.hold(session, outcome)
             case CompletedEvent():
                 return self._states.save_ending(session, Ending(state=SessionState.COMPLETED))
-            case ErrorEvent(message=message):
+            case ErrorEvent(message=message) | ConversationLostEvent(message=message):
                 return self._states.save_failure(session, message)
-            case WarningEvent() | ToolResultEvent():
+            case WarningEvent() | ToolResultEvent() | ReconnectingEvent():
                 pass
         return session
 
@@ -338,7 +422,10 @@ class SessionService:
 
     def _record_line(self, reader: LogReader, session: Session, line: OutputLine) -> Session:
         warnings = new_warnings(line.events, self._events, reader.session_id)
-        events = [event for event in line.events if not isinstance(event, WarningEvent)]
+        found = [event for event in line.events if not isinstance(event, WarningEvent)]
+        events = recovery.with_known_limits(
+            self._limits, session.provider, found, self._clock.now()
+        )
         position = reader.saved.save(line.raw, session)
         proven = line.is_surely_from_the_agent()
         offset = line.index + 1 if proven else session.stream_line_offset
@@ -347,6 +434,8 @@ class SessionService:
         )
         self._sessions.update_session(session)
         written = session
+        session = recovery.follow_reconnects(session, line.events)
+        self.sign_ins.note_output(session, events)
         for shape in warnings:
             self._states.event(
                 session,
@@ -372,7 +461,7 @@ class SessionService:
 
         def save(session: Session) -> Session:
             if code == 0:
-                return self._states.save_ending(session, Ending(state=SessionState.COMPLETED))
+                return self._states.save_failure(session, recovery.UNFINISHED)
             now = self._clock.now()
             return self._states.hold(session, recovery.hold_for_exit(session, code, now, available))
 

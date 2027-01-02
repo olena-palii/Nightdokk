@@ -49,6 +49,12 @@ class NodeGate:
     def is_available(self) -> bool:
         return self._is_open and self._node.is_available()
 
+    def has_image(self, image: str) -> bool | None:
+        return self._reached.has_image(image)
+
+    def workspace_problem(self, provider: str, workspace: Path) -> str | None:
+        return self._node.workspace_problem(provider, workspace)
+
     def start_container(self, spec: ContainerSpec) -> str:
         return self._reached.start_container(spec)
 
