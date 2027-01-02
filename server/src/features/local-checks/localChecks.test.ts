@@ -535,5 +535,5 @@ it('a whole check goes through the real executor', async () => {
   expect(await world.logs.read(RUN, commit)).toBe(`Checks of commit ${commit}\n{"listening": 3128}\nThe checks passed.\n`);
   const calls = podman.calls();
   expect(calls.some((call) => call.endsWith(`-- test-image /bin/sh -c exec 2>&1`))).toBe(true);
-  for (const call of ['start -- agent', 'logs --follow -- agent', 'rm --ignore -- agent']) expect(calls).toContain(call);
+  for (const call of ['start -- agent', 'logs -- agent', 'rm --ignore -- agent']) expect(calls).toContain(call);
 });
