@@ -59,6 +59,7 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **The lines of a log come after an offset.** The executor keeps no position, so a new connection can go on.
 - **The saved log is written before the transaction**, not inside it, because a flush blocks Node for too long.
 - **The saved log is in `data/server/logs/<session>/`**, and the logs of checks are `data/server/check-logs/<run>/<commit>.log`. Both belong to the server. An agent can no longer change its own log.
+- **The log of a failed check** is read and written only for a commit in the right form, and not if the file is a symbolic link. It is flushed, and only its owner can read it. Python puts any text for the commit into the path, follows a link, does not flush, and leaves the rights to the system. Real commits always have the right form.
 - **The retention deletes that log together with the artifacts** of the session. If the node does not answer, only the artifacts wait.
 - **The disk of the server has its own check for free space.** The check of the node no longer covers it. It asks for 1 GB that is free right now. Python asks for 5 GB, and on macOS counts space that the system can clear, which Node cannot read. The node still asks for those 5 GB on its own disk, in the queue and when it creates a container.
 - **Half a line at the end of a saved log is removed** when the log is opened or archived, also one that another container wrote. Order: cut the line, flush the file, then remove the marker.
@@ -128,5 +129,6 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **Turns of a session are first come, first served.** In Python any waiting thread may get the turn next. Two exceptions stay as in Python: after a cancel is asked, all others that wait give up, and a stop lets a waiting report go first. For that the stop gives the turn back, waits until the reports have ended, and then joins the end of the line.
 - **Spawned work that fails is logged.** In Python the thread ends, and the error is only printed.
 - **Right before a queued run starts, the queue looks again** whether the run still waits, has no session and a place is free. Python counts the free places once for each pass. A session can go on in between, such as after a reply, and Python then starts one run more than the limit.
+- **An approval of an unknown run while the server stops** says that the run is not found. Python says that Nightdokk is stopping. The run is read first, because its computer decides which lock to take.
 - **An unexpected error while the server works on a pull request or reads its checks is not logged during a stop**, because every call that the stop cuts off fails then. Python logs it. Before a stop, both log it.
 - **The facts of a run about its pull request are read again after Git has answered**, so what was saved meanwhile counts, such as a new commit or an approval. Python uses the older ones.
