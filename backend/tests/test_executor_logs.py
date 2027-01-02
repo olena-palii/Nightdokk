@@ -325,10 +325,15 @@ def test_the_rest_of_a_log_is_read_only_after_the_container_has_ended(tmp_path: 
 def test_a_log_that_is_not_the_one_read_before_is_an_error(
     tmp_path: Path, log: str, after: int, line: int
 ) -> None:
-    podman = _container(tmp_path, _Says(live="echo one; echo two", log=log, runs="echo one"))
+    ending = tmp_path / "ending"
+    os.mkfifo(ending)
+    podman = _container(tmp_path, _Says("echo one; echo two", log, end=f"cat '{ending}'"))
     with _talking(podman) as talk:
         talk.ask(**{**_FOLLOW, "after": after})
+        live = [talk.read()["line"]["text"] for _ in range(2) if after == 0]
+        ending.write_text("0\n", encoding="utf-8")
         _, answer = _lines_and_answer(talk)
+    assert live == ["one\n", "two\n"][after:]
     problem = answer["error"]["message"]
     assert problem.endswith(
         f"container one is not the same as what was read from it before, first in line {line}"
