@@ -311,6 +311,33 @@ describe('a stop', () => {
     expect(place.memoryPeaks()).toEqual([4096]);
   }, 60_000);
 
+  it.each([
+    ['SIGTERM', 'SIGTERM'],
+    ['SIGUSR1', 75],
+  ] as const)(
+    'by %s ends the fetch that a request waits for',
+    async (signal, ended) => {
+      const place = new ServerPlace();
+      place.makeCodeACheckout();
+      const server = await place.start({}, 60);
+      const failed = await server.post('/api/updates/check', {});
+      expect(await failed.json()).toMatchObject({ state: 'check_failed', checked_at: null });
+      place.mark('fetch-hangs');
+      const answer = server.post('/api/updates/check', {});
+      await place.untilMarked('fetching');
+
+      const asked = performance.now();
+      server.child.kill(signal);
+
+      const response = await answer;
+      expect([response.status, await response.json()]).toEqual([503, { detail: 'Nightdokk is stopping' }]);
+      expect(await server.ended()).toBe(ended);
+      expect(performance.now() - asked).toBeLessThan(9000);
+      expect(server.said('deadline')).toBe(false);
+    },
+    30_000,
+  );
+
   it('waits for a request whose page is already closed', async () => {
     const place = new ServerPlace();
     const server = await place.start();
@@ -500,3 +527,19 @@ describe('a start', () => {
     30_000,
   );
 });
+
+it.each([
+  ['on', { image_command: 'npm run image:build' }],
+  ['off', { image_command: null }],
+])(
+  'installs updates only when npm start says so: %s',
+  async (updates, shown) => {
+    const place = new ServerPlace();
+    place.makeCodeACheckout();
+    const server = await place.start({ NIGHTDOKK_UPDATES: updates });
+    const page = (await (await server.fetch('/api/updates/installation')).json()) as { blocked: string | null };
+    expect(page).toMatchObject(shown);
+    expect(page.blocked?.includes('run npm start') ?? false).toBe(updates === 'off');
+  },
+  30_000,
+);

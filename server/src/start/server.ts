@@ -6,12 +6,15 @@ import { ProjectService } from '../app/projectService.ts';
 import type { FeatureFlags } from '../core/flags.ts';
 import { DailyBackups } from '../database/backups.ts';
 import { registerLocalNode } from '../database/catalog.ts';
+import { pageVersionReader } from '../database/updateState.ts';
+import type { CodeRepository } from '../core/updates.ts';
 import type { OpenDatabase } from '../database/openDatabase.ts';
 import { SqliteRetentionRepository } from '../database/retention.ts';
 import type { ConsoleLog } from './consoleLog.ts';
 import { endInOrder } from './endInOrder.ts';
 import { joinGitHub } from './github.ts';
 import { joinJobs } from './jobs.ts';
+import { joinUpdates } from './updates.ts';
 import { recordsOf } from './records.ts';
 import { joinRemoteAccess, type Network } from './remote.ts';
 import { RequestsUnderWay } from './requestsUnderWay.ts';
@@ -27,6 +30,7 @@ type GivenToSessions = 'clock' | 'connection' | 'providers' | 'image' | 'data' |
 export interface KeptExecutor {
   readonly executors: SessionNeeds['executors'];
   readonly keep: (stopped: AbortSignal) => Promise<void>;
+  readonly codeIn: (folder: string) => CodeRepository;
   readonly ready: Promise<unknown>;
 }
 
@@ -35,6 +39,7 @@ export interface ServerParts extends Pick<SessionNeeds, GivenToSessions> {
   readonly backups: string;
   readonly home: string;
   readonly code: string;
+  readonly commit: string | null;
   readonly network: Network;
   readonly flags: FeatureFlags;
   readonly startId: string;
@@ -50,7 +55,7 @@ export function joinServer(parts: ServerParts & { readonly stopping: AbortSignal
   const { database } = open;
   const nodeId = registerLocalNode(database, clock.now());
   const records = recordsOf(database);
-  const { executors, keep, ready } = parts.keepExecutor((node) => sessions.nodes.isRecovered(node), nodeId);
+  const { executors, codeIn, keep, ready } = parts.keepExecutor((node) => sessions.nodes.isRecovered(node), nodeId);
   const github = joinGitHub({ ...parts, database, executors });
   const needs: SessionNeeds = {
     ...parts,
@@ -67,17 +72,20 @@ export function joinServer(parts: ServerParts & { readonly stopping: AbortSignal
   const backups = new DailyBackups(repository, parts.backups, () => clock.now());
   const { loop, beside } = joinJobs({ ...needs, database, repository, backups, joined: sessions, runs, holdAwake: parts.holdAwake });
   const homeProject = new HomeProject({ projects, home, log });
-  const remote = joinRemoteAccess({ ...parts, database, api: () => answering.withoutLog });
+  const pageVersion = pageVersionReader(parts.environment, { code: parts.code, project: home }, log);
+  const updates = joinUpdates({ ...parts, executors, codeIn, nodeId, pageVersion });
+  const remote = joinRemoteAccess({ ...parts, database, pageVersion, api: () => answering.withoutLog });
   const api = createApi({
     startId: parts.startId,
     log,
     routes: [
       ...routesOf({ ...parts, database, records, sessions, runs, projects, backups, resourceUsage: beside.resourceUsage }),
+      ...updates.routes,
       ...remote.routes,
     ],
   });
   const answering = new RequestsUnderWay(api, parts.logsRequests ? log : null);
-  return { api: answering, keep, ready, loop, homeProject, beside, github: github.jobs, remote };
+  return { routes: api, api: answering, keep, ready, loop, homeProject, beside, github: github.jobs, updates, remote };
 }
 
 export interface StartedServer {
@@ -87,7 +95,7 @@ export interface StartedServer {
 
 export async function startServer(parts: ServerParts, stop: StopRequest, address: { host: string; port: number }): Promise<StartedServer> {
   const { open, starts, log } = parts;
-  const { api, keep, ready, loop, homeProject, beside, github, remote } = joinServer({ ...parts, stopping: stop.signal });
+  const { api, keep, ready, loop, homeProject, beside, github, updates, remote } = joinServer({ ...parts, stopping: stop.signal });
   const executorStopped = new AbortController();
   const kept = keep(executorStopped.signal);
   const executorAnswers = endsWithin(Promise.race([ready, stop.asked]), FIRST_LOOK_MS);
@@ -96,7 +104,7 @@ export async function startServer(parts: ServerParts, stop: StopRequest, address
     await guarded(log, () => job.run(stop.signal), 'A background job ended unexpectedly');
   };
   const registered = run(homeProject);
-  const ended = Promise.all([registered, ...[loop, ...Object.values(beside), ...github, ...remote.jobs].map(run)]);
+  const ended = Promise.all([registered, ...[loop, ...Object.values(beside), ...github, ...updates.jobs, ...remote.jobs].map(run)]);
   let closeApi: Listening['close'] = () => Promise.resolve();
   const end = (): Promise<boolean> =>
     endInOrder({

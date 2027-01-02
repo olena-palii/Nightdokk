@@ -38,7 +38,6 @@ export class LimitWorld {
 
   constructor(inner = aNewSession({ maxBytes: 10_000, maxEvents: 1000 })) {
     this.inner = inner;
-    inner.world.database.runScript('PRAGMA synchronous = OFF');
     this.answers = () => inner.world.podman.isAvailable;
     this.watchWith(this.connections);
     this.build();

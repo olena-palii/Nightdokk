@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FloatingChat, HumanLabel, RobotBubble, SpeechBubble } from '@/ui';
+import { Badge, Face, FloatingChat, HumanLabel, Message, Portrait, RobotBubble, SpeechBubble } from '@/ui';
 import { EmojiPicker } from '@/features/emoji-picker/EmojiPicker';
 import { Example, Section } from '@/gallery/chrome';
 
@@ -37,6 +37,23 @@ function BubbleSections() {
   );
 }
 
+function ChatMessageSection() {
+  return (
+    <Section title="Chat messages with a picture" className="flex-col items-stretch">
+      <Message
+        author="Statement import · Manager"
+        picture={<Portrait emoji="🏦" />}
+        meta="09:12"
+        footer={<Badge tone="attention">Waiting</Badge>}>
+        Add a test with two equal payments on one day.
+      </Message>
+      <Message author="You" mine picture={<Face of="human" size={28} />} meta="09:06">
+        Also show how many rows were skipped.
+      </Message>
+    </Section>
+  );
+}
+
 export function BotManagersPage() {
   const [messages, setMessages] = useState([
     {
@@ -44,6 +61,12 @@ export function BotManagersPage() {
       sender: 'assistant' as const,
       text: 'Boards Manager ready. Ask me to summarize blockers, reprioritize stories, or draft follow-up tasks.',
       at: 'now',
+    },
+    {
+      id: 'm-woken',
+      sender: 'system' as const,
+      text: 'Woken at 09:14 · 2 things happened',
+      events: [{ text: 'run-126 waits for approval', href: '#/run/run-126' }, { text: 'Every morning at 9:00: read what is done' }],
     },
     {
       id: 'm2',
@@ -83,6 +106,8 @@ export function BotManagersPage() {
       <Section title="Human Task Label">
         <HumanLabel />
       </Section>
+
+      <ChatMessageSection />
 
       <Section title="Closed Launcher Pills">
         <Example title="With unread badge">

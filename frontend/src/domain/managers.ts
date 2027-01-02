@@ -1,3 +1,4 @@
+import type { Follow } from './follows';
 import type { TicketSignal } from './ticketSignal';
 import type { EffortLevel } from './effort';
 import type { Proof } from './proofs';
@@ -102,6 +103,7 @@ export interface Manager {
   proofs: readonly Proof[];
   archivedOn?: string;
   lead?: true;
+  follows?: readonly Follow[];
   questions: readonly OpenQuestion[];
 }
 

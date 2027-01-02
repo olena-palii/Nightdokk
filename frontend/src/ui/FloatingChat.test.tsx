@@ -41,6 +41,22 @@ describe('FloatingChat', () => {
     expect(onSend).toHaveBeenCalledWith('In euros\nWhere are we?', []);
   });
 
+  it('shows what woke the manager, with a link, and keeps it in the export', () => {
+    renderChat([
+      {
+        id: 'w',
+        sender: 'system',
+        text: 'Woken at 09:14 · 2 things happened',
+        events: [{ text: 'run-7 asks a question', href: '#/run/run-7' }, { text: 'Every morning: read' }],
+      },
+    ]);
+    expect(screen.getByText('Woken at 09:14 · 2 things happened')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'run-7 asks a question' })).toHaveAttribute('href', '#/run/run-7');
+    expect(screen.getByText('Every morning: read')).toBeVisible();
+    const exported = screen.getByRole('link', { name: 'Export the conversation as Markdown' }).getAttribute('href') ?? '';
+    expect(decodeURIComponent(exported)).toContain('Woken at 09:14 · 2 things happened\n\n- run-7 asks a question\n- Every morning: read');
+  });
+
   it('closes on Escape and gives the focus back to its launcher', () => {
     renderChat();
     expect(screen.getByRole('dialog', { name: 'Agents Manager' })).toBeInTheDocument();

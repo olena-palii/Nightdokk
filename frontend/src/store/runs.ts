@@ -1,4 +1,4 @@
-import type { ChoiceKey, Run } from '@/domain/types';
+import type { ChoiceKey, Run, StreamEvent } from '@/domain/types';
 import type { NewRunInput } from '@/features/new-run/newRunTypes';
 import { createSlice } from './createSlice';
 
@@ -9,7 +9,8 @@ export interface RunsStore {
   agentSessions: readonly Run[];
   selectReportOption: (runId: string, index: number, option: ChoiceKey) => void;
   messageRun: (runId: string, text: string, files: readonly File[], interrupt: boolean) => void;
-  replyToRun: (runId: string, reply: string) => void;
+  changeMessage: (runId: string, message: StreamEvent, text: string | null) => void;
+  replyToRun: (runId: string, reply: string, files?: readonly File[]) => void;
   approvePlan: (runId: string) => void;
   requestPlanChange: (runId: string) => void;
   decideToolCall: (runId: string, callId: string, approved: boolean, reason?: string) => void;
