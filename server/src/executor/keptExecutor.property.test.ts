@@ -87,7 +87,7 @@ it('an executor is connected only when it knows every folder, and misses no late
           }
         }
         await Promise.all(saves);
-        while (!(await isReady())) await executors.connected(executors.count + 1);
+        for (let count = executors.count; !(await isReady()); count = executors.count) await executors.connected(count + 1);
       };
       await scheduler.waitFor(run());
       expect(started.at(-1)?.folders).toEqual(stored);
