@@ -8,6 +8,7 @@ import {
   currentVersion,
   designSections,
   lastApproval,
+  picturesOf,
   saveVersion,
   sectionBody,
   sectionsOf,
@@ -60,7 +61,12 @@ it('always has the sections in the same order, each once', () => {
 });
 
 const step = fc.oneof(
-  fc.record({ do: fc.constant('save' as const), text: fc.constantFrom('one', 'two', 'three'), small: fc.boolean() }),
+  fc.record({
+    do: fc.constant('save' as const),
+    text: fc.constantFrom('one', 'two', 'three'),
+    small: fc.boolean(),
+    picture: fc.constantFrom(undefined, 'first', 'second'),
+  }),
   fc.constant({ do: 'approve' as const }),
 );
 type Step = typeof step extends fc.Arbitrary<infer T> ? T : never;
@@ -68,7 +74,14 @@ const START: DesignText = { versions: [{ text: 'one', author: 'You', reason: '',
 const take = (design: DesignText, next: Step): DesignText =>
   next.do === 'approve'
     ? approveText(design, currentVersion(design), AT)
-    : saveVersion(design, { text: next.text, author: 'Manager', reason: '', at: AT, ...(next.small ? { small: true } : {}) });
+    : saveVersion(design, {
+        text: next.text,
+        author: 'Manager',
+        reason: '',
+        at: AT,
+        ...(next.small ? { small: true } : {}),
+        ...(next.picture ? { pictures: { shot: { title: next.picture, columns: [], before: [], after: [] } } } : {}),
+      });
 const history = fc.array(step, { maxLength: 12 }).map((steps) => steps.reduce(take, START));
 
 it('never changes the text of an earlier version', () => {
@@ -80,11 +93,12 @@ it('never changes the text of an earlier version', () => {
   );
 });
 
-it('has changes exactly when the text differs from the approved one', () => {
+it('has changes exactly when the text or a picture differs from the approved one', () => {
   fc.assert(
     fc.property(history, (design) => {
       const approval = lastApproval(design);
-      const differs = approval !== null && textOf(design, approval.version) !== textOf(design);
+      const content = (version?: number) => JSON.stringify([textOf(design, version), picturesOf(design, version)]);
+      const differs = approval !== null && content(approval.version) !== content();
       expect(changesSinceApproval(design).length > 0).toBe(differs);
       expect(changesToApprove(design)).toEqual(changesSinceApproval(design).filter(({ small }) => !small));
       expect(changesSinceApproval(approveText(design, currentVersion(design), AT))).toEqual([]);

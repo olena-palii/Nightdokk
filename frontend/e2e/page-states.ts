@@ -90,7 +90,18 @@ export const pageStates: PageState[] = [
   { name: 'Story with a design', route: 'boards/brd-1', open: press('Full-Page Review & Screenshot Diff') },
   { name: 'Story in full view, with a design', route: 'task/st-4' },
   { name: 'Story without a design', route: 'boards/brd-1', open: press('Modular Feature Architecture') },
-  { name: 'Design, accepted proofs', route: 'designs/design-31' },
+  { name: 'Design, accepted proofs', route: 'designs/design-31', open: tab('Overview') },
+  { name: 'Design, proofs that wait', route: 'designs/design-28', open: tab('Overview') },
+  { name: 'Design, unchanged parts of two versions', route: 'designs/design-31', open: press('6 parts without changes') },
+  {
+    name: 'Design, one part at a time',
+    route: 'designs/design-31',
+    open: async (page) => {
+      await tab('Overview')(page);
+      await press('One part at a time')(page);
+    },
+  },
+  { name: 'Design, large picture', route: 'designs/design-34', open: press('Make the picture Folders large'), modal: true },
   { name: 'Design, not implemented yet', route: 'designs/design-28', open: press('Mark as implemented') },
   { name: 'Design, cancelling', route: 'designs/design-31', open: press('Cancel design'), modal: true },
   { name: 'Design, implemented', route: 'designs/design-12' },
