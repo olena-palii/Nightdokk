@@ -108,7 +108,11 @@ export class NoSuchArtifactError extends ExpectedError {
 }
 
 export class ExecutorFailedError extends ExpectedError {
-  override readonly name = 'ExecutorFailedError';
+  override readonly name: string = 'ExecutorFailedError';
+}
+
+export class SearchNotReadyError extends ExecutorFailedError {
+  override readonly name = 'SearchNotReadyError';
 }
 
 export class UnknownSourceRefError extends InvalidValueError {

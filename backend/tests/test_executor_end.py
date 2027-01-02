@@ -261,3 +261,31 @@ def test_a_cancel_ends_a_program_that_hangs_and_is_never_a_success(
     assert (error["kind"], error["problem"]) == failure
     hanging.executor.close_its_input()
     hanging.executor.wait_for_everything_it_started()
+
+
+def test_a_log_whose_reading_was_cancelled_is_never_taken_for_the_whole_log(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    log = tmp_path / "log"
+    log.write_text("a line of the log\n" * 200_000, encoding="utf-8")
+    gh = tmp_path / "gh"
+    gh.write_text(f"#!/bin/sh\nexec cat '{log}'\n", encoding="utf-8")
+    gh.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
+    executor = Started(tmp_path)
+    executor.read()
+    repository = {"owner": "someone", "name": "project"}
+    executor.ask("github.read_check_log", repository=repository, url="https://example.test/job/1")
+    assert "line" in executor.read()
+
+    executor.cancel()
+    while "line" in (said := executor.read()):
+        pass
+
+    assert said["error"] == {
+        "kind": "remote",
+        "message": "Nightdokk is stopping",
+        "problem": "unreachable",
+    }
+    executor.close_its_input()
+    executor.wait_for_everything_it_started()
