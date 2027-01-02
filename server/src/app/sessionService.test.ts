@@ -245,6 +245,20 @@ it('a file that cannot be removed again hides no reason and no other file', asyn
   expect(world.world.log.error).toHaveBeenCalledOnce();
 });
 
+it('a reply that cannot be saved leaves no file and no entry of one, and can be sent again', async () => {
+  const world = aNewSession();
+  await world.startAndRead('wait');
+  const save = vi.spyOn(world.records.events, 'appendEvent').mockImplementationOnce(() => {
+    throw new Error('database is locked');
+  });
+  await expect(world.reply('go on', [aFile('one'), aFile('two')])).rejects.toThrow('database is locked');
+  expect(save).toHaveBeenCalledOnce();
+  expect(world.computer.files.size).toBe(0);
+  expect(world.records.artifacts.listArtifacts(world.session.id)).toEqual([]);
+  expect((await world.reply('go on', [aFile('one')])).state).toBe('running');
+  expect(world.records.artifacts.listArtifacts(world.session.id)).toHaveLength(1);
+});
+
 it.each(['cancel', 'archive'] as const)('a session that is closed while a file is written takes no reply: %s', async (close) => {
   const world = aNewSession();
   await world.startAndRead('wait');

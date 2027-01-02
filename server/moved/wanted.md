@@ -85,10 +85,11 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A clone from a worktree** is made only if the executor finds the path in the list of the project's worktrees at that moment. Python looks it up before the start only.
 - **A file is read in pieces.** When the file changes or a new one takes its name during a download, the download has to start again. If it changes during each of five tries to read one piece, the piece fails. Python keeps the old file open and sends the rest of it.
 - **Attachments travel in pieces of 1 MiB** through the folder `uploads/`. A file that was not written to the end never appears under its name. In Python a part of it can stay. So `uploads/` and `artifacts/` have to be on one disk that knows hard links. Python needs neither.
+- **The files of a reply are written before the reply is saved**, because a transaction cannot wait for the executor. The server looks at the question before and after. If the executor writes a file although its answer was lost, a file that no reply names can stay in the artifacts of the session, until the retention deletes them. Python leaves one only after a crash.
 - **Without its executor, Git and files do not answer either.** They count as "Podman is not responding", although they do not use Podman. In Python they are part of the server.
 - **The path of an artifact** may not be absolute or contain `..`. Python has no such check, but it saves no such path.
 - **An error of Git over 16,384 characters is shortened** to its start and its end, because a message has a limit.
-- **The error "Run workspace is missing"** cannot name the path, because the executor gives no path for a folder that is not there.
+- **The error "Run workspace is missing"** names the id of the workspace, where Python writes its path. The executor gives no path for a folder that is not there.
 - **A folder that cannot be looked at**, because a folder above it is closed or its name is too long, counts as not there and not readable. Python ends such a request with an internal error when a project is added.
 - **A worktree whose path is not valid UTF-8** is left out of the list, because JSON cannot carry it.
 - **A `SavedLog` refuses a line until it is opened, and again after a failed write.** Python allows both, but no code does it. The model needs the log to be opened again.
