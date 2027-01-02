@@ -68,7 +68,8 @@ function modelVersions(runs: readonly Run[]): Map<string, ModelRecord> {
 function effortClusterFindings(runs: readonly Run[]): DiscoveryFinding[] {
   const findings: DiscoveryFinding[] = [];
   for (const [key, { model, modelVersion }] of modelVersions(runs)) {
-    const choice = { ...EMPTY_COHORT_FILTER, model, modelVersion: modelVersion ?? 'all' };
+    if (modelVersion === null) continue;
+    const choice = { ...EMPTY_COHORT_FILTER, model, modelVersion };
     const atEffort = (effort: EffortLevel) => filterCohort(runs, { ...choice, effort });
     const levels = effortLevels.filter((effort) => atEffort(effort).length >= MIN_EFFORT_RUNS);
     const low = levels[0];
