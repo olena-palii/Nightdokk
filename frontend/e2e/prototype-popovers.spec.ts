@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { laptop, phone, tabletLandscape, tabletPortrait } from './screens';
 
 const DETAILS = [
-  '#/agents/orchestrators/run-104/chat',
-  '#/agents/orchestrators/run-110/overview',
+  '#/runs/orchestrators/run-104/chat',
+  '#/runs/orchestrators/run-110/overview',
   '#/run/run-104/effort',
   '#/stages/review',
   '#/library/design-review',

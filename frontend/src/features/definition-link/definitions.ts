@@ -148,7 +148,7 @@ Give the file, the steps of the attack and the smallest fix.`,
 
 1. Read the goal, the plan and the log before you answer.
 2. Split the work into tickets. When two of them touch the same files, make one wait for the other.
-3. Choose an orchestrator profile for each task with the \`run-routing\` skill.
+3. Choose a run profile for each task with the \`run-routing\` skill.
 4. Check every finished run against Done when.
 
 ## Rules
@@ -262,7 +262,7 @@ Give the command, the first error and the likely cause.`,
 
 - Search for strings and routes too, not only imports.
 - Say when the list may be incomplete.`,
-  'run-routing': `Choose the orchestrator profile for each task before its run starts.
+  'run-routing': `Choose the run profile for each task before its run starts.
 
 ## Rules
 

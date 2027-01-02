@@ -144,7 +144,7 @@ function loadLibrary(): Library {
   const raw = localStorage.getItem(STORAGE_KEY);
   if (raw === null) return { saved: INITIAL_PROFILES, ...INITIAL_MARKS, draft: null };
   const data = migrateLibrary(JSON.parse(raw));
-  if (!validLibrary(data) || !validMarks(names(data.saved), data)) throw new Error('Invalid saved orchestrator profiles');
+  if (!validLibrary(data) || !validMarks(names(data.saved), data)) throw new Error('Invalid saved run profiles');
   return { saved: withInitialProfiles(data.saved), draft: changedDraft(data), default: data.default, deprecated: data.deprecated };
 }
 
@@ -162,7 +162,7 @@ export function useMockProfiles(): ProfilesStore {
   const marks: ProfileMarks = { default: library.default, deprecated: library.deprecated };
   const offered = offeredProfiles(savedNames, marks).flatMap((name) => choices.filter((item) => item.name === name));
   const [preselected] = offered;
-  if (!preselected) throw new Error('No orchestrator profile is offered for new runs');
+  if (!preselected) throw new Error('No run profile is offered for new runs');
   const [editing, setEditing] = useState(library.draft ? DRAFT : preselected.name);
   const draft = openDraft(library);
   const editable = draft ? [...choices, draft.profile] : choices;

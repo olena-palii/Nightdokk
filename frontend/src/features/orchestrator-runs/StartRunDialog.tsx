@@ -68,7 +68,7 @@ function StartRunForm({ task, write, problem, ready, submit, onClose }: ReturnTy
           Cancel
         </Button>
         <Button type="submit" variant="primary" disabled={!ready}>
-          Start orchestrator
+          Start run
         </Button>
       </DialogActions>
     </form>

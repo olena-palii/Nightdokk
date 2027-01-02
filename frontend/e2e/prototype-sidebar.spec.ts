@@ -6,7 +6,7 @@ const PAGES = [
   'Home',
   'Designs',
   'Notes',
-  'Agents',
+  'Runs',
   'Sessions',
   'Managers',
   'Boards',
@@ -46,7 +46,7 @@ test('on a phone the Map alone opens every page and shows the counts', async ({ 
   const map = page.getByRole('navigation', { name: 'Main' });
   for (const name of [...PAGES, ...ONLY_ON_MAP]) {
     await page.getByRole('button', { name: 'Workspace map' }).click();
-    await expect(map.getByRole('button', { name: 'Agents', exact: true })).toHaveText(/\d+$/);
+    await expect(map.getByRole('button', { name: 'Runs', exact: true })).toHaveText(/\d+$/);
     await map.getByRole('button', { name, exact: true }).click();
     await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
     await expect(map).toHaveCount(0);
