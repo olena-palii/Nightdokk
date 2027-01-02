@@ -5,7 +5,7 @@ import type { Run, StageLoop } from './types';
 
 const loop = (from: StageLoop['from'], byOwner?: true): StageLoop => ({
   from,
-  to: 'implement',
+  to: 'work',
   reason: 'Again',
   atMin: 1,
   ...(byOwner ? { byOwner } : {}),

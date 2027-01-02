@@ -6,7 +6,7 @@ import { isReadyForYou } from '@/domain/attention';
 import { continuePastLimit } from '@/domain/limits';
 import { reported } from '@/domain/runReports';
 import { withApprovedPlan, withPlan } from '@/domain/planning';
-import { PLAN_CHANGE_QUESTION, nextPlan, planSkippedStages } from '@/mocks/planner';
+import { PLAN_CHANGE_QUESTION, nextPlan } from '@/mocks/planner';
 import { addToListOf, removeFromListOf } from '@/domain/lists';
 import type { ChoiceKey, Run } from '@/domain/types';
 import type { NewRunInput } from '@/features/new-run/newRunTypes';
@@ -34,11 +34,7 @@ function usePlanDecisions(setRuns: Setter<Run[]>) {
   const approvePlan = useCallback(
     (runId: string) =>
       setRuns((previous) =>
-        previous.map((run) =>
-          run.id === runId && run.planning?.state === 'awaiting_approval'
-            ? withApprovedPlan(run, planSkippedStages(run.planning.answers))
-            : run,
-        ),
+        previous.map((run) => (run.id === runId && run.planning?.state === 'awaiting_approval' ? withApprovedPlan(run) : run)),
       ),
     [setRuns],
   );

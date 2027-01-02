@@ -48,7 +48,7 @@ function runCommand(command: string, run: Run, text: string, actions: AgentActio
     default:
       if (run.pr?.review !== 'awaiting_you') return `${run.id} is not waiting for your review.`;
       actions.decidePr(run.id, changesRequested(run.pr, run.base, text));
-      return `Sent ${run.id} back to Implement: ${text}`;
+      return `Sent ${run.id} back to Work: ${text}`;
   }
 }
 

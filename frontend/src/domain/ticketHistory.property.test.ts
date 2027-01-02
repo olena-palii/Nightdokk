@@ -16,7 +16,7 @@ const plan = fc.record({
   waitsFor: fc.option(fc.nat()),
   hasRun: fc.boolean(),
   runStatus,
-  runStage: fc.constantFrom('implement' as const, 'review' as const),
+  runStage: fc.constantFrom('work' as const, 'review' as const),
 });
 
 const state = fc.array(plan, { minLength: 1, maxLength: IDS.length }).map((plans): TicketsAndRuns => {

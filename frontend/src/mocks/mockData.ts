@@ -123,12 +123,12 @@ const STORY_TASKS: readonly Omit<BoardTask, "boardId">[] = [
   { id: "tsk-4", key: "ND-8", parentId: "st-1", title: "Add Playwright visual smoke test", priority: "P3", waitsFor: ["tsk-3"], relatedTo: ["tsk-7"], work: { kind: "human", column: "backlog" },
     versions: [
       { text: "Open the Boards page in a browser and compare it with a saved screenshot.", author: "You", at: "2026-12-08 09:40" },
-      { text: "Open every page of the prototype in a browser and compare it with a saved screenshot.\n\n## Done when\n\n- Every page has a screenshot", author: "Coordinator", at: "2026-12-10 16:05" },
+      { text: "Open every page of the prototype in a browser and compare it with a saved screenshot.\n\n## Done when\n\n- Every page has a screenshot", author: "Run agent", at: "2026-12-10 16:05" },
       { text: "Open every page of the prototype in a browser and compare it with a saved screenshot.\n\n## Done when\n\n- Every page has a screenshot in light and dark\n- A change of one pixel does not fail the test", author: "You", at: "2026-12-12 11:20" },
     ],
     comments: [
-      { id: "cmt-1", kind: "must_check", author: "Coordinator", createdMinAgo: 60, text: "Fonts load after the first paint. Check that the screenshot waits for them." },
-      { id: "cmt-2", kind: "learned", author: "Coordinator", createdMinAgo: 75, text: "Animations made two screenshots of the same page differ. Turning them off in the test fixed it." },
+      { id: "cmt-1", kind: "must_check", author: "Run agent", createdMinAgo: 60, text: "Fonts load after the first paint. Check that the screenshot waits for them." },
+      { id: "cmt-2", kind: "learned", author: "Run agent", createdMinAgo: 75, text: "Animations made two screenshots of the same page differ. Turning them off in the test fixed it." },
       { id: "cmt-3", kind: "note", author: "You", createdMinAgo: 180, text: "Start with the Boards page, it changes most often." },
     ] },
   { id: "tsk-6", key: "ND-10", parentId: "st-3", title: "Add Switch contrast in dark mode", priority: null, waitsFor: [], work: { kind: "human", column: "done" } },

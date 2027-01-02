@@ -3,6 +3,7 @@ import type { DetailTab } from '@/domain/detailTabs';
 import { prProblems } from '@/domain/format';
 import { limitPrompt } from '@/domain/limits';
 import { ownerMove } from '@/domain/ownerMove';
+import { hasNoReview } from '@/domain/stages';
 import type { Run } from '@/domain/types';
 import { Button } from '@/ui';
 
@@ -33,7 +34,8 @@ function summarise(run: Run): DecisionSummary | null {
   if (limit) return { text: limit.summary, actionable: true, pinned };
   const problems = pr && run.status.state !== 'running' ? prProblems(pr) : [];
   if (pr?.review === 'awaiting_you') {
-    const text = [...problems, `Pull request #${String(pr.number)} waits for your review`].join(' · ');
+    const unread = hasNoReview(run) ? ['No review'] : [];
+    const text = [...problems, ...unread, `Pull request #${String(pr.number)} waits for your review`].join(' · ');
     return { text, actionable: true, pinned };
   }
   if (run.status.state === 'paused_user')

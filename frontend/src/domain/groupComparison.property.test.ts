@@ -17,10 +17,9 @@ const run: fc.Arbitrary<Run> = fc
     status: fc.constantFrom<Run['status']>({ state: 'completed' }, { state: 'failed' }, { state: 'running' }, { state: 'cancelled' }),
     stage,
     skippedStages: fc.subarray([...stageIds]),
-    loops: fc.array(
-      fc.record({ from: stage, to: fc.constant('implement' as const), reason: fc.constant('try again'), atMin: fc.nat(500) }),
-      { maxLength: 3 },
-    ),
+    loops: fc.array(fc.record({ from: stage, to: fc.constant('work' as const), reason: fc.constant('try again'), atMin: fc.nat(500) }), {
+      maxLength: 3,
+    }),
     events: fc.array(fc.record({ atMin: fc.nat(500), kind: fc.constantFrom('ask' as const, 'reply' as const), label: fc.constant('a') }), {
       maxLength: 3,
     }),

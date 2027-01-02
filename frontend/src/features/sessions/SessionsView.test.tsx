@@ -113,10 +113,10 @@ describe('SessionsView', () => {
     expect(listed('session-57')).not.toBeInTheDocument();
     fireEvent.change(screen.getByRole('searchbox', { name: 'Filter sessions' }), { target: { value: 'run-103' } });
     const rows = screen.getAllByRole('row').slice(1);
-    expect(rows).toHaveLength(4);
-    for (const role of ['Coordinator', 'Reproduce', 'Implement', 'Verify'])
+    expect(rows).toHaveLength(2);
+    for (const role of ['Run agent', 'Verify'])
       expect(screen.getByRole('button', { name: `${role} · Add CSV import validation for multi-currency statements` })).toBeVisible();
-    expect(screen.getAllByRole('button', { name: 'run-103' })).toHaveLength(4);
+    expect(screen.getAllByRole('button', { name: 'run-103' })).toHaveLength(2);
 
     fireEvent.click(chip('All'));
     expect(screen.queryAllByRole('button', { name: 'run-103' })).toEqual([]);
@@ -125,10 +125,10 @@ describe('SessionsView', () => {
   it('shows the session of a run’s agent read-only', () => {
     show();
     fireEvent.click(chip('Orchestrator'));
-    fireEvent.click(screen.getByRole('button', { name: /^Implement · Add CSV import validation/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Verify · Add CSV import validation/ }));
     const panel = within(screen.getByRole('tabpanel', { name: 'Run details' }));
-    expect(panel.getByText(/The verify step failed/)).toBeVisible();
-    expect(panel.getByText(/Write to the run’s coordinator instead/)).toBeVisible();
+    expect(panel.getByText(/The message is clear now/)).toBeVisible();
+    expect(panel.getByText(/Write in the run’s chat instead/)).toBeVisible();
     expect(panel.getByRole('link', { name: 'run-103' })).toHaveAttribute('href', '#/run/run-103/chat');
     expect(screen.queryByRole('textbox', { name: /^Message/ })).not.toBeInTheDocument();
     for (const name of ['Archive', 'Pause', 'Cancel']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
@@ -138,7 +138,7 @@ describe('SessionsView', () => {
 
   it('sends a permission request of an agent session to its run', () => {
     const asking = agentSessionRuns(INITIAL_RUNS).find(
-      (session) => session.agentOf?.runId === 'run-110' && session.agentOf.role === 'Coordinator',
+      (session) => session.agentOf?.runId === 'run-110' && session.agentOf.role === 'Run agent',
     );
     render(
       <PrototypeStoreProvider>

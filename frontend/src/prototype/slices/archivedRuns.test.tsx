@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { isReadyForYou, isRequest } from '@/domain/attention';
 import { needsAttention } from '@/domain/format';
 import { ownerMove } from '@/domain/ownerMove';
-import { derivedJournal } from '@/domain/runDecisions';
 import { canCancelRun } from '@/domain/runState';
 import { agentsReply } from '@/features/agents-manager/agentCommands';
 import { describeMerge, describeStuck, needsYou } from '@/features/agents-manager/agentReplies';
@@ -41,7 +40,7 @@ const archivedSession = (status: Run['status']) =>
     model: 'claude-sonnet',
     effort: 'medium',
     status,
-    stage: 'implement',
+    stage: 'work',
     now: 'Now',
     branch: 'nightdokk/session-9',
     question: status.state === 'waiting_input' ? 'Go on?' : null,
@@ -71,7 +70,6 @@ describe('an archived session', () => {
       if (!run) throw new Error('No run');
       expect(run.status, status.state).toEqual(status);
       expect(canCancelRun(run), status.state).toBe(false);
-      expect(derivedJournal(run).map((entry) => entry.result)).not.toContain('Waiting for you.');
       if (status.state !== 'paused_user') expect(run.now).toContain('when you archived it');
     }
   });
