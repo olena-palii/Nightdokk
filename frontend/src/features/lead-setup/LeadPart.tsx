@@ -1,4 +1,4 @@
-import type { DesignApprover, LeadProfile } from '@/domain/leadSetup';
+import type { DesignApprover, LeadProfile, RollbackStarter } from '@/domain/leadSetup';
 import { useCompanyChange } from '@/features/company-change/useCompanyChange';
 import { Block } from '@/features/manager-profiles/ProfileBlock';
 import { Part } from '@/features/page-part/Part';
@@ -16,6 +16,14 @@ const APPROVERS: Record<DesignApprover, { label: string; means: string }> = {
 };
 const OPTIONS = (Object.keys(APPROVERS) as DesignApprover[]).map((value) => ({ value, label: APPROVERS[value].label }));
 
+const STARTS = 'Who starts rollbacks';
+const STARTERS: Record<RollbackStarter, { label: string; means: string }> = {
+  you: { label: 'Always you', means: 'The lead only suggests a rollback.' },
+  auto: { label: 'Auto', means: 'After you report a problem, the lead rolls back the change that is proven to cause it.' },
+  lead: { label: 'Always the lead', means: 'The lead decides about every rollback.' },
+};
+const STARTER_OPTIONS = (Object.keys(STARTERS) as RollbackStarter[]).map((value) => ({ value, label: STARTERS[value].label }));
+
 export function LeadPart({ profile, update }: { profile: LeadProfile; update: (patch: LeadProfileChange) => void }) {
   const { model, effort, agent, skills } = profile;
   const { change, question } = useCompanyChange<StageStepConfig>(model, 'lead', (next) =>
@@ -32,6 +40,10 @@ export function LeadPart({ profile, update }: { profile: LeadProfile; update: (p
         <Part title={APPROVES}>
           <ChoiceChips label={APPROVES} options={OPTIONS} value={profile.approver} onChange={(approver) => update({ approver })} />
           <p className="text-style-caption">{APPROVERS[profile.approver].means}</p>
+        </Part>
+        <Part title={STARTS}>
+          <ChoiceChips label={STARTS} options={STARTER_OPTIONS} value={profile.rollbacks} onChange={(rollbacks) => update({ rollbacks })} />
+          <p className="text-style-caption">{STARTERS[profile.rollbacks].means}</p>
         </Part>
       </Panel>
       {question}

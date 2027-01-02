@@ -9,6 +9,7 @@ const profile: fc.Arbitrary<LeadProfile> = fc.record({
   name,
   model,
   approver: fc.constant('auto' as const),
+  rollbacks: fc.constant('auto' as const),
   effort: fc.constant('medium' as const),
   agent: fc.constant('project-lead'),
   skills: fc.constant([]),

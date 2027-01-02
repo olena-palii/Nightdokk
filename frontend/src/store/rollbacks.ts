@@ -1,3 +1,4 @@
+import type { ReportedProblem } from '@/domain/leadRollback';
 import type { Rollback } from '@/domain/rollback';
 import { createSlice } from './createSlice';
 
@@ -6,7 +7,8 @@ export interface RollbacksStore {
   since: string;
   installedAt: string;
   failures: Readonly<Record<string, string>>;
-  rollBack: (target: { id: string; projectId: string; failure?: string }, reason: string) => void;
+  problems: readonly ReportedProblem[];
+  rollBack: (target: { id: string; projectId: string; failure?: string; by?: string }, reason: string) => void;
 }
 
 export const [useRollbacksStore, provideRollbacks] = createSlice<RollbacksStore>('rollbacks');
