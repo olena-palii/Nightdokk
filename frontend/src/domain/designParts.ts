@@ -53,11 +53,14 @@ export function withoutPictures(body: string): string {
 
 const wordsOf = (body: string) => withoutPictures(body).match(/[\p{L}\p{N}]+(?:['’.,-][\p{L}\p{N}]+)*/gu) ?? [];
 
-export function partsRefusal(text: string): string | null {
+export function partsRefusal(text: string, before = ''): string | null {
   if (!isParted(text)) return null;
   const parts = partsOf(text);
-  if (parts.length > MAX_PARTS) return `A design has at most ${String(MAX_PARTS)} parts. More means that it is two designs.`;
-  const long = parts.find(({ body }) => wordsOf(body).length > MAX_PART_WORDS);
+  const old = isParted(before) ? partsOf(before) : [];
+  if (parts.length > Math.max(MAX_PARTS, old.length))
+    return `A design has at most ${String(MAX_PARTS)} parts. More means that it is two designs.`;
+  const kept = new Set(old.map(({ title, body }) => `${title}\n${body}`));
+  const long = parts.find(({ title, body }) => wordsOf(body).length > MAX_PART_WORDS && !kept.has(`${title}\n${body}`));
   return long ? `The part “${long.title}” is longer than ${String(MAX_PART_WORDS)} words.` : null;
 }
 
@@ -96,11 +99,15 @@ function blocksOf({ text, pictures }: VersionContent): Block[] {
       return picture ? [{ name, picture }] : [];
     }),
   });
+  const parts = partsOf(text);
+  const intro = introOf(text);
+  const alone = parts.length === 0 ? intro.filter(({ title }) => title === null) : [];
   const sections = (list: readonly TextSection[]) => list.map(({ title, body }) => block(title ?? 'Introduction', body));
   const done = sectionBody(text, 'Done when');
   return [
-    ...sections(introOf(text)),
-    ...partsOf(text).map(({ title, body }) => block(title, body, true)),
+    ...sections(intro.filter((section) => !alone.includes(section))),
+    ...alone.map(({ body }) => block('Design', body, true)),
+    ...parts.map(({ title, body }) => block(title, body, true)),
     ...sections(closingOf(text)),
     ...(done === '' ? [] : [block('Done when', done)]),
   ];

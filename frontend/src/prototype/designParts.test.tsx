@@ -92,3 +92,14 @@ it('does not write a part that grows over 100 words', () => {
   expect(screen.getByRole('dialog')).toHaveTextContent('The part “One more folder” is longer than 100 words.');
   expect(screen.getByRole('tab', { name: /^Versions/ })).toHaveTextContent('1');
 });
+
+it('still writes a change after answers that are longer than 100 words', () => {
+  open('#/designs/design-34');
+  fireEvent.click(screen.getByRole('tab', { name: /^Questions/ }));
+  const long = 'really '.repeat(100);
+  for (const box of screen.getAllByRole('textbox', { name: /^Answer to/ })) fireEvent.change(box, { target: { value: long } });
+  click('Send 2 answers');
+  click('Continue discussion');
+  tell('It also lists the folders of a clone.');
+  expect(screen.getByRole('dialog')).toHaveTextContent('I wrote that into Design');
+});

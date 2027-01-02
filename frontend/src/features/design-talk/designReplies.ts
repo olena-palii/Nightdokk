@@ -88,6 +88,8 @@ export function greeting(design: Design): string {
     : `We talk about “${design.title}” here. Tell me what to change, and I will write it into the design.`;
 }
 
+const GIVEN_ANSWERS = /^(?=### (?:Your answers|Choices of the lead)$)/m;
+
 const asList = (text: string) =>
   text
     .split('\n')
@@ -100,8 +102,9 @@ function withAnswer(text: string, section: DesignSection, answer: string): strin
   if (section === 'Goal') return writeSection(text, section, answer);
   const prepared = writeSection(text, 'Goal', sectionBody(text, 'Goal'));
   const before = sectionBody(prepared, section);
-  const [added, gap] = section === 'Design' ? [answer, '\n\n'] : [asList(answer), '\n'];
-  return writeSection(prepared, section, `${before}${gap}${added}`);
+  if (section !== 'Design') return writeSection(prepared, section, `${before}\n${asList(answer)}`);
+  const [own = '', ...given] = before.split(GIVEN_ANSWERS);
+  return writeSection(prepared, section, [`${own.trim()}\n\n${answer}`, ...given].join('\n\n').trim());
 }
 
 export const reopenedReply = ({ id }: Design) => `I reopened ${id}. What should I change?`;
@@ -163,7 +166,7 @@ function finishReply(prompt: Prompt, { design, moveTo, runs }: TalkContext): str
 function changeReply(prompt: Prompt, { design, manager, write }: TalkContext): string {
   const [section] = HINTS.find(([, words]) => mentions(prompt, ...words)) ?? ['Design' as const];
   const text = withAnswer(textOf(design), section, prompt.text);
-  const refusal = partsRefusal(text);
+  const refusal = partsRefusal(text, textOf(design));
   if (refusal) return `I did not write that. ${refusal} Tell me in fewer words.`;
   write({ text, author: manager, reason: prompt.text });
   return `I wrote that into ${section}. Look at the change, and tell me if I understood you wrong.`;

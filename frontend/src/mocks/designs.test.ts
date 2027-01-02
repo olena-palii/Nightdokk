@@ -74,5 +74,5 @@ it('gives every picture a place in the text', () => {
 it('keeps every design with parts within the limits', () => {
   const texts = INITIAL_DESIGNS.flatMap(({ versions }) => versions.map(({ text }) => text));
   expect(texts.filter(isParted).length).toBeGreaterThan(0);
-  expect(texts.map(partsRefusal).filter(Boolean)).toEqual([]);
+  expect(texts.map((text) => partsRefusal(text)).filter(Boolean)).toEqual([]);
 });

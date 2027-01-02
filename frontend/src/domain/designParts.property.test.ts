@@ -37,7 +37,7 @@ const version: fc.Arbitrary<VersionContent> = fc.record({
 });
 
 const titlesOf = ({ text }: VersionContent) => [
-  ...introOf(text).map(({ title: name }) => name),
+  ...introOf(text).map(({ title: name }) => name ?? (partsOf(text).length === 0 ? 'Design' : 'Introduction')),
   ...partsOf(text).map(({ title: name }) => name),
   ...closingOf(text).map(({ title: name }) => name),
 ];
@@ -98,6 +98,28 @@ it('finds pictures that stand on their own line', () => {
     fc.property(body, (text) => {
       expect(picturesIn(text).length).toBe(text.split('\n').filter((item) => item === '![Shot](shot)').length);
       expect(picturesIn(withoutPictures(text))).toEqual([]);
+    }),
+  );
+});
+
+it('refuses a change only for what it makes longer or adds', () => {
+  fc.assert(
+    fc.property(fc.integer({ min: 101, max: 130 }), (words) => {
+      const long = { title: 'Long', body: 'word '.repeat(words).trim() };
+      const text = textWith('', [long], '');
+      expect(partsRefusal(textWith('A goal', [long], ''), text)).toBeNull();
+      expect(partsRefusal(textWith('', [{ ...long, body: `${long.body} more` }], ''), text)).not.toBeNull();
+      expect(partsRefusal(textWith('', [long, { title: 'New', body: 'word '.repeat(words) }], ''), text)).not.toBeNull();
+    }),
+  );
+});
+
+it('keeps the text of an idea the same when it moves under Design', () => {
+  fc.assert(
+    fc.property(fc.constantFrom('An idea.', 'Two lines\n\nof it.'), (idea) => {
+      const from = { text: idea, pictures: {} };
+      const to = { text: `## Goal\n\nFast\n\n## Design\n\n${idea}`, pictures: {} };
+      expect(comparedParts(from, to).map(({ title, change }) => `${title} ${change}`)).toEqual(['Goal new', 'Design same']);
     }),
   );
 });
