@@ -14,7 +14,8 @@ function asking(): Design {
   return design;
 }
 
-const answered = (design: Design, question: string, answer: string) => answerDesign(draftDesignAnswer(design, question, answer), AT);
+const answered = (design: Design, question: string, answer: string) =>
+  answerDesign(draftDesignAnswer(design, question, answer), 'auto', AT);
 
 describe('answers to the questions of a design', () => {
   it('keeps the design waiting until every question has an answer', () => {
@@ -41,7 +42,7 @@ describe('answers to the questions of a design', () => {
   it('changes nothing when no answer is written', () => {
     const design = draftDesignAnswer(asking(), FOLDER, '   ');
 
-    expect(answerDesign(design, AT)).toBe(design);
+    expect(answerDesign(design, 'auto', AT)).toBe(design);
   });
 
   it('asks nothing about a design that is cancelled or still an idea', () => {

@@ -16,6 +16,7 @@ export interface NumberedVersion extends DesignVersion {
 export interface DesignApproval {
   version: number;
   at: string;
+  by?: string;
 }
 
 export interface DesignText {
