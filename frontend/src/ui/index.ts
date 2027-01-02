@@ -23,6 +23,7 @@ export { SplitHandle, useStoredShare, type SplitHandleProps, type SplitRange } f
 export { cx, focusRing } from './cx';
 export { addAttachments } from './attachments';
 export { Attachment, Message } from './ChatMessage';
+export { Face } from './Face';
 export { ChatInput, type ChatInputFiles, type ChatInputProps } from './ChatInput';
 export { ChatScroll, scrollerOf, useFollowLatest, type FollowLatest } from './ChatScroll';
 export { ActionMenu, type ActionMenuItem } from './ActionMenu';

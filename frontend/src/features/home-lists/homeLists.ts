@@ -18,6 +18,7 @@ export interface NeedsYouItem {
   manager: Manager;
   target: HomeTarget;
   asked?: { count: number; by: readonly Manager[] };
+  checking?: boolean | undefined;
 }
 
 export interface HomeTask {
@@ -26,6 +27,7 @@ export interface HomeTask {
   target: HomeTarget;
   signal: TicketSignal;
   standing?: Standing;
+  checking?: boolean | undefined;
 }
 
 export interface ManagerTasks {
@@ -74,7 +76,7 @@ interface Place {
 function item({ id, title }: BoardTask, run: Run, { list, column, target }: Place): Item {
   const working = list === 'working';
   const signal = working && isChecked(run) ? CHECKED : ticketSignal(column, run);
-  return { list, task: { id, title, target, signal, ...(working ? { standing: standingOf(run) } : {}) } };
+  return { list, task: { id, title, target, signal, checking: run.managerChecking, ...(working ? { standing: standingOf(run) } : {}) } };
 }
 
 const reportOf = (run: Run): HomeTarget => ({ kind: 'report', runId: run.id });
@@ -145,7 +147,8 @@ export function homeLists(sources: HomeSources): HomeLists {
   const boards = sources.boards.filter((board) => board.projectId === sources.lead.projectId && !board.archived);
   const placed = boards.flatMap((board) => placedTasks(board, sources));
   const inList = (list: Placed['list']) => placed.filter((item) => item.list === list);
-  const results: NeedsYouItem[] = inList('needsYou').map(({ task: { id, title, target }, board }) => ({
+  const results: NeedsYouItem[] = inList('needsYou').map(({ task: { id, title, target, checking }, board }) => ({
+    checking,
     id,
     title,
     target,

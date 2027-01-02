@@ -15,9 +15,9 @@ const KINDS = {
   result: { Icon: ClipboardCheck, button: 'See result' },
 } as const;
 
-function wordOf({ kind, manager, asked }: NeedsYouItem): string {
+function wordOf({ kind, manager, asked, checking }: NeedsYouItem): string {
   if (kind === 'design') return asked ? `Design, ${countedQuestions(asked.count)}` : 'Design';
-  if (kind === 'result') return 'Finished, waits for your approval';
+  if (kind === 'result') return checking ? 'Manager is checking' : 'Finished, waits for your approval';
   return manager.questions.length === 1 ? 'Question' : 'Questions';
 }
 

@@ -8,7 +8,7 @@ import { useDesignsStore } from '@/store/designs';
 import { useHomeStore } from '@/store/home';
 import { useManagersStore } from '@/store/managers';
 import { useRunsStore } from '@/store/runs';
-import { homeLists, type HomeLists, type NeedsYouItem } from './homeLists';
+import { homeLists, type HomeLists, type NeedsYouItem } from '@/features/home-lists/homeLists';
 
 export function useHomeLists(lead: Manager): HomeLists {
   const { designs } = useDesignsStore();

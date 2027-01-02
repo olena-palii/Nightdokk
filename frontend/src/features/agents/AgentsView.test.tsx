@@ -55,7 +55,7 @@ describe('AgentsView', () => {
     expect(tabs[tabs.indexOf(stream) + 1]).toHaveAccessibleName(/^Changes/);
   });
 
-  it('keeps a correction separate from a blocking choice and records both in Chat', () => {
+  it('takes what you write to a run that asks as the answer, and records it in Chat', () => {
     render(
       <PrototypeStoreProvider>
         <AgentsViewHarness initialSelectedRunId="run-105" initialDetailTab="chat" />
@@ -69,18 +69,12 @@ describe('AgentsView', () => {
     expect(screen.queryByRole('group', { name: 'Quick options for run-105' })).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: /Chat/ }));
     const conversation = within(screen.getByRole('log', { name: 'Conversation' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Queue a correction' }));
-    fireEvent.change(screen.getByLabelText('Message Run agent'), {
+    fireEvent.change(screen.getByLabelText('Reply to run-105'), {
       target: { value: 'Keep the CSV headers' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
-    expect(conversation.getByText(/· Queued/)).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: /Keep full 6-decimal/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Reply' }));
-    expect(screen.queryByLabelText('Reply to run-105')).toBeNull();
     expect(conversation.getByText('Keep the CSV headers')).toBeVisible();
-    expect(conversation.queryByText(/· Queued/)).toBeNull();
-    expect(conversation.getByText(/B\) Keep full 6-decimal/)).toBeVisible();
+    expect(screen.queryByLabelText('Reply to run-105')).toBeNull();
   });
 
   it('shows No task in Overview for a run without a linked board task', () => {

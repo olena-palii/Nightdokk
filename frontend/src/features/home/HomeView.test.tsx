@@ -62,6 +62,13 @@ describe('Home', () => {
     ]);
   });
 
+  it('says a manager still checks a finished run that only you may approve, and lets you approve it at once', () => {
+    render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
+    expect(list(/^Needs you/).getByText('Manager is checking ·')).toBeVisible();
+    press('See result: Move the run filters into one menu');
+    expect(screen.getByRole('button', { name: /^Approve & merge/ })).toBeEnabled();
+  });
+
   it('opens one row for each manager to show its tasks', () => {
     render(<PrototypeApp leadProfiles={ALWAYS_YOU} />);
     expect(screen.queryByText('Split the run store into slices')).not.toBeInTheDocument();
