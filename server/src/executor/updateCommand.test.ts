@@ -27,8 +27,6 @@ function savedPid(file: string): number {
   return pid;
 }
 
-const leftOutputs = (): string[] => readdirSync(tmpdir()).filter((name) => name.startsWith('nightdokk-update-'));
-
 it('a long state is read to its end', async () => {
   const code = temporaryFolder();
   mkdirSync(path.join(code, 'scripts'));
@@ -132,14 +130,16 @@ it('a state that does not come is given up, and its command is ended', async () 
 
 it('without Node the reason is given, and nothing is left behind', async () => {
   const folder = temporaryFolder();
-  const before = leftOutputs();
+  vi.stubEnv('TMPDIR', folder);
+  onTestFinished(() => void vi.unstubAllEnvs());
+  expect(tmpdir()).toBe(folder);
   const command = new NodeUpdateCommand({ node: path.join(folder, 'node'), code: folder });
 
   await expect(command.start(OLD)).rejects.toThrow(/^npm run update did not start: .*ENOENT/);
   await expect(command.status()).rejects.toThrow(/^The state of the update cannot be read: .*ENOENT/);
   await expect(command.start(OLD)).rejects.toBeInstanceOf(UpdateCommandError);
 
-  expect(leftOutputs().filter((name) => !before.includes(name))).toEqual([]);
+  expect(readdirSync(folder)).toEqual([]);
 });
 
 it('the real command goes on after nobody reads it', { timeout: 60_000 }, async () => {

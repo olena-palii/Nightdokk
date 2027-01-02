@@ -1,11 +1,14 @@
-import { once } from 'node:events';
+import { spawn } from 'node:child_process';
+import { EventEmitter, once } from 'node:events';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer, type Socket } from 'node:net';
 import path from 'node:path';
 import process from 'node:process';
-import { expect, it, onTestFinished } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import { temporaryFolder } from '../test/storedSession.ts';
 import { pagesBuilder } from './pageBuild.ts';
+
+vi.mock(import('node:child_process'), { spy: true });
 
 function frontendWith(script: string) {
   const folder = temporaryFolder();
@@ -59,6 +62,14 @@ it('without the packages of the frontend or without npm the reason is given', as
   expect(await pagesBuilder({ ...program, frontend: path.join(program.frontend, 'other') })('/new')).toBe(
     'The site cannot be built because the frontend is not installed. Run npm run setup',
   );
+});
+
+it('a build that cannot start for another reason fails with that reason', async () => {
+  const withoutStreams = new EventEmitter();
+  vi.mocked(spawn).mockReturnValueOnce(withoutStreams as never);
+  const building = pagesBuilder(frontendWith('exit 0').program)('/new');
+  withoutStreams.emit('error', new Error('spawn EMFILE'));
+  await expect(building).rejects.toThrow('spawn EMFILE');
 });
 
 it.each(['a stop', 'its time'])('%s ends the build with its child processes', async (way) => {

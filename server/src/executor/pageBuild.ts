@@ -48,6 +48,7 @@ async function problemOf({ npm, stopping, waitMs = WAIT_MS }: PageProgram, args:
     const ended = await Promise.race([closed, cut]);
     if (typeof ended === 'string') {
       await killWithChildren(child);
+      child.stderr.destroy();
       return ended;
     }
     return ended[0] === 0 ? null : (linesOf(strip(await errors)).at(-1) ?? 'no output');
@@ -57,7 +58,6 @@ async function problemOf({ npm, stopping, waitMs = WAIT_MS }: PageProgram, args:
   } finally {
     clearTimeout(timer);
     stopping.removeEventListener('abort', stop);
-    child.stderr.destroy();
   }
 }
 
