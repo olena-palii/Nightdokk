@@ -42,7 +42,7 @@ const EVENTS: Readonly<Record<string, readonly ProviderEvent[]>> = {
 export const pretendProvider: ProviderPort = {
   apiHosts: new Set(['api.provider.test']),
   aiHost: 'api.provider.test',
-  buildCommand: (prompt) => ['provider', prompt],
+  buildCommand: (prompt, resumed) => (resumed === null ? ['provider', prompt] : ['provider', '--resume', resumed, prompt]),
   limitQuestion: () => null,
   parseStreamLine: (line) => {
     const text = line.trim();

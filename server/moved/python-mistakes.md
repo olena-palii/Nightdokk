@@ -34,6 +34,9 @@ The move carries these over as they are, so that a difference always means a mis
 | An answer that GitHub refuses for good is tried again every minute as long as the run is open | `RequestComments._try_to_answer` | kept |
 | If the search for secrets fails for one answer, or the list of forbidden phrases cannot be read, the later answers of that run wait too | `RequestComments._try_to_answer` | kept |
 | If one answer works and another one in the same look fails, the next try comes after 2 seconds instead of a minute. This happens up to twice, or three times if the thread is opened again | `RequestComments._answer` | kept |
+| If a reply with files cannot be saved after the files were written, they stay without an entry. If removing one fails, the others stay too, and its error hides the first one | `UploadStore.store_all`, `SessionService.reply` | done right in E4 |
+| A reply to a session that cannot be resumed, because its conversation has no id or its provider is no longer configured, is refused, but its text and files are already saved | `SessionService.reply` | done right in E4 |
+| A reply that is refused because of an unsafe workspace is refused after its text and files are saved, and each new try saves them again | `SessionService.reply` | kept |
 | One project whose folder cannot be read stops the fetches of the runs after it in the queue | `RunCopies._fetch` | kept |
 | If the owner changes `origin` or the default branch of a project, a run that waits can still start from the copy fetched before, for up to 10 minutes. Once the copy is fetched anew, its work goes to the new address | `RunCopies.source` | kept |
 | An approval that is looked at late, because another merge took long, can end or refuse a newer approval of the same run. The owner has to approve again | `SqliteRequestMergesRepository.end`, `.save_refused` | kept |
