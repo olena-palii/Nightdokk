@@ -60,9 +60,14 @@ export class AgentStarts {
         if (found !== undefined) return found;
         if (number === MOST_CONTAINERS) throw error;
       }
-      await this.#waiting.pause(BETWEEN_TRIES_MS);
-      if (!wanted.isWanted()) throw new StartRefusedError();
+      await this.#pauseWhileWanted(wanted);
     }
+  }
+
+  async #pauseWhileWanted({ isWanted }: Wanted): Promise<void> {
+    if (!isWanted()) throw new StartRefusedError();
+    await this.#waiting.pause(BETWEEN_TRIES_MS);
+    if (!isWanted()) throw new StartRefusedError();
   }
 
   async #usable(wanted: Wanted, attempt: string): Promise<Created | undefined> {
