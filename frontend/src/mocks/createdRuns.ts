@@ -114,9 +114,10 @@ export const CREATED_RUNS: Run[] = [
     status: { state: "queued" },
     stage: "work",
     skippedStages: [],
-    now: "Plan approved, waiting for a free agent",
+    now: "Plan approved. Waits in the queue",
     branch: "feat/chime-volume",
     updatedMinAgo: 2,
+    queuedMinAgo: 2,
   }),
   createRun({
     id: "run-110",

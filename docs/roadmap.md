@@ -121,8 +121,8 @@ A wave is the earliest moment a feature can start, not a deadline. Each mileston
 | mvp | 2 | `issue-triage`, `orchestrator-profiles`, `limit-settings`, `review-comments` | **runner:** `issue-triage`, `orchestrator-profiles`, `limit-settings`, `review-comments`<br>**shell:** `orchestrator-profiles`, `limit-settings` |
 | mvp | 3 | `run-report`, `pr-problems` | – |
 | mvp | 4 | `merge-run`, `request-changes` | **report-ui:** `merge-run`, `request-changes` |
-| next | 1 | `boards`, `run-activity`, `agent-artifacts`, `saved-endings`, `projects-page`, `run-diff`, `stage-proof`, `library`, `speech-to-text`, `requests-list`, `load-test`, `version-rollback`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `codex-signals`, `antigravity-signals`, `usage-page`, `model-fallback`, `provider-sign-in`, `project-limits`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue` | **runs-ui:** `run-activity`, `stage-proof`, `stage-columns`<br>**sessions:** `run-activity`, `agent-artifacts`, `saved-endings`, `load-test`, `run-retry`, `session-caches`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `model-fallback`, `provider-sign-in`, `context-size`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types`<br>**shell:** `version-rollback`, `project-filter`, `usage-page`, `model-fallback`, `provider-sign-in`, `project-limits`<br>**runner:** `model-fallback`, `project-limits` |
-| next | 2 | `task-run-link`, `small-tasks`, `saved-starts`, `run-files`, `library-versions`, `project-history`, `task-dependencies`, `item-keys`, `task-priority`, `task-details`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `many-boards`, `issue-task-link`, `migration-rollback` | **boards-ui:** `task-run-link`, `small-tasks`, `task-dependencies`, `item-keys`, `task-priority`, `task-details`, `many-boards`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
+| next | 1 | `boards`, `run-activity`, `agent-artifacts`, `saved-endings`, `projects-page`, `run-diff`, `stage-proof`, `library`, `speech-to-text`, `requests-list`, `load-test`, `runs-at-once`, `version-rollback`, `correlated-types`, `login-broker`, `project-filter`, `run-retry`, `session-caches`, `run-timeline`, `worktree-cleanup`, `stage-columns`, `step-stats`, `review-status`, `codex-signals`, `antigravity-signals`, `usage-page`, `model-fallback`, `provider-sign-in`, `project-limits`, `processor-shares`, `run-retro`, `local-agent-setup`, `mutation-tests`, `context-size`, `golden-scenarios`, `observability`, `auto-continue` | **runs-ui:** `run-activity`, `stage-proof`, `stage-columns`<br>**sessions:** `run-activity`, `agent-artifacts`, `saved-endings`, `load-test`, `run-retry`, `session-caches`, `observability`, `auto-continue`<br>**providers:** `run-activity`, `login-broker`, `codex-signals`, `antigravity-signals`, `model-fallback`, `provider-sign-in`, `context-size`<br>**git:** `run-diff`, `worktree-cleanup`, `review-status`<br>**api:** `speech-to-text`, `correlated-types`<br>**runner:** `runs-at-once`, `model-fallback`, `project-limits`<br>**shell:** `runs-at-once`, `version-rollback`, `project-filter`, `usage-page`, `model-fallback`, `provider-sign-in`, `project-limits`<br>**sandbox:** `login-broker`, `processor-shares` |
+| next | 2 | `task-run-link`, `small-tasks`, `saved-starts`, `run-files`, `library-versions`, `project-history`, `task-dependencies`, `item-keys`, `task-priority`, `task-details`, `database-access`, `projects-folder`, `chat-export`, `tool-approvals`, `session-mirror`, `memory-wait`, `many-boards`, `issue-task-link`, `migration-rollback` | **boards-ui:** `task-run-link`, `small-tasks`, `task-dependencies`, `item-keys`, `task-priority`, `task-details`, `many-boards`, `issue-task-link`<br>**sessions:** `saved-starts`, `database-access`, `tool-approvals`<br>**runs-ui:** `chat-export`, `tool-approvals`, `session-mirror`<br>**providers:** `tool-approvals`, `session-mirror` |
 | next | 3 | `delegate-task`, `report-page`, `run-message`, `change-rollback`, `run-pause`, `ticket-parts`, `board-timeline`, `roadmap-import`, `board-badges`, `issue-keys`, `agent-evals` | **boards-ui:** `delegate-task`, `ticket-parts`, `board-timeline`, `board-badges`<br>**sessions:** `run-message`, `run-pause` |
 | next | 4 | `task-planning`, `chat-inputs`, `ready-list`, `run-takeover`, `multi-answer`, `rollback-statistics` | – |
 | next | 5 | `manager-boards`, `dictation`, `plan-in-run` | – |
@@ -427,6 +427,9 @@ Each stop reason can be triggered in a test and continued from the app.
 | `run-budget` | A dollar limit for providers that report a price, a token limit for the others, and a time limit per run | mvp | – | `sessions` |
 | `limit-settings` | Settings set what a new run starts with, as the prototype's Settings page does: rounds per run, budget per run in dollars for providers that report a price, tokens per run for those that report only tokens, and a time limit. A run that reaches one stops and asks you: one more round, a budget one step higher, more time, or stop | mvp | `round-limit`, `run-budget` | `runner`, `shell` |
 | `project-limits` | Stricter limits for one project, which its runs start with instead of the global ones. Whether a project may set its own is still open ([decision 8](#5-decisions)) | next | `limit-settings` | `runner`, `shell` |
+| `runs-at-once` | Settings set how many runs work at once on a computer, which is 3 in the code today ([design](./designs/more-runs.md), [decision 23](#5-decisions)) | next | – | `runner`, `shell` |
+| `memory-wait` | A run starts only when about 2 GB of memory is free. Until then it waits in the queue and says why, and Home says so when no run works and another program uses the memory ([design](./designs/more-runs.md)) | next | `runs-at-once` | `runner`, `shell` |
+| `processor-shares` | Agents that work at once get equal parts of the processor, and Nightdokk, the project lead and the managers come first ([design](./designs/more-runs.md)) | next | – | `sandbox` |
 
 <!-- generated:diagram -->
 ```mermaid
@@ -444,6 +447,9 @@ flowchart LR
   run-budget["run-budget"]
   limit-settings["limit-settings"]
   project-limits["project-limits"]
+  runs-at-once["runs-at-once"]
+  memory-wait["memory-wait"]
+  processor-shares["processor-shares"]
   orchestrator-profiles --> model-fallback
   turn-recovery --> model-fallback
   limit-settings --> model-fallback
@@ -451,6 +457,7 @@ flowchart LR
   round-limit --> limit-settings
   run-budget --> limit-settings
   limit-settings --> project-limits
+  runs-at-once --> memory-wait
   class turn-recovery,run-budget,limit-settings mvp
   classDef outside stroke-dasharray: 4 4
   classDef mvp stroke-width:3px
@@ -1075,7 +1082,7 @@ Open-source projects that solve a part of the same problem, compared with this p
 **Open**
 
 - **2. Estimated prices** for token-only providers: show tokens only, or add an estimate from a versioned price table marked as an estimate? Recommended: tokens only until a comparison needs it.
-- **3. Who captures screenshots:** the agent in each round, or a fixed script per project run after each round. Recommended: the script, so rounds compare cleanly. Also decide what runs without UI changes attach instead.
+- **3. Who captures screenshots:** the agent in each round, or a fixed script per project run after each round. Recommended: the script, so rounds compare cleanly. Also decide what runs without UI changes attach instead. The design [More runs](./designs/more-runs.md) has the system take the pictures, for one run at a time.
 - **4. Context usage:** no provider integration reports it today. Show an approximate value, or leave it out? Recommended: leave it out until it can be measured.
 - **6. Managers** (`manager-boards`): which model each role sets, and whose limits they use.
 - **7. Agents and skills** (`library`): do their files in the provider's folders stay the source of truth, or does Nightdokk keep the versions? Recommended: the files stay the source, and Nightdokk stores a copy of each version a run used.

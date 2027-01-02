@@ -1,5 +1,5 @@
 import { provideHome } from '@/store/home';
-import { useCallback, useMemo, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import type { LeadProfile } from '@/domain/leadSetup';
 import type { Manager } from '@/domain/managers';
 import { reviewRuns } from './managerReview';
@@ -61,6 +61,8 @@ import { useMockRemoteAccess } from './slices/remoteAccess';
 import { MOCK_RUN_LOAD } from './slices/runLoad';
 import { useMockRollbacks } from './slices/rollbacks';
 import { useMockRuns } from './slices/runs';
+import { useQueuedRuns } from './useQueuedRuns';
+import { runsAtAddress } from './runsAtAddress';
 import { useMockInstallation } from './slices/installation';
 import { useMockUpdates } from './slices/updates';
 import { useMockVersionRollback } from './slices/versionRollback';
@@ -114,6 +116,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[],
   });
   const boardsStore = useMemo(() => ({ ...boards.store, ...managers.boardArchive }), [boards.store, managers.boardArchive]);
   const issues = useMockIssues({ ...boards.store, runs: runs.store.runs, nextKey });
+  const runsStore = useQueuedRuns(runs.store, tickets, limits.store);
   const experiments = useMockExperiments();
   const chats = useMockChats();
   const sounds = useMockSounds();
@@ -132,7 +135,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[],
     provideProjects(projects.store),
     provideHome(home.store),
     provideProjectDocs(MOCK_PROJECT_DOCS),
-    provideRuns(runs.store),
+    provideRuns(runsStore),
     provideLimits(limits.store),
     provideProfiles(profiles),
     provideNotes(notes.store),
@@ -166,12 +169,13 @@ const MOCK_RUN_PLANS = { planOf: mockPlanOf };
 const DEFAULT_RUNS: Run[] = withHomeRuns([...INITIAL_RUNS, ...MANAGER_BOT_RUNS, ...INITIAL_BLIND_RUNS]);
 
 export function PrototypeStoreProvider({
-  initialRuns = DEFAULT_RUNS,
+  initialRuns,
   initialProjectClones = [],
   initialLeadProfiles,
   children,
 }: PrototypeStoreProviderProps) {
-  const slices = useMockSlices(initialRuns, initialProjectClones, initialLeadProfiles);
+  const [defaultRuns] = useState(() => runsAtAddress(window.location.search, DEFAULT_RUNS));
+  const slices = useMockSlices(initialRuns ?? defaultRuns, initialProjectClones, initialLeadProfiles);
   return (
     <StoreProviders slices={slices}>
       <ChatDraftProvider>{children}</ChatDraftProvider>

@@ -1,5 +1,6 @@
 import { SoundSettingsPanel } from '@/features/notification-sounds/SoundSettingsPanel';
 import { RunLimitsPanel } from '@/features/run-limits/RunLimitsPanel';
+import { RunsAtOncePanel } from '@/features/runs-at-once/RunsAtOncePanel';
 import { GeneralSettings } from './GeneralSettings';
 import { RemoteAccessPanel } from '@/features/remote-access/RemoteAccessPanel';
 import { UpdatePanel } from '@/features/updates/UpdatePanel';
@@ -12,7 +13,16 @@ export function SettingsView(address: SettingsAddress) {
       {...address}
       sections={[
         { id: 'general', label: 'General', content: <GeneralSettings /> },
-        { id: 'limits', label: 'Run Limits', content: <RunLimitsPanel /> },
+        {
+          id: 'limits',
+          label: 'Run Limits',
+          content: (
+            <div className="space-y-4">
+              <RunsAtOncePanel />
+              <RunLimitsPanel />
+            </div>
+          ),
+        },
         { id: 'sounds', label: 'Sounds', content: <SoundSettingsPanel /> },
         { id: 'remote-access', label: 'Remote access', content: <RemoteAccessPanel /> },
         {

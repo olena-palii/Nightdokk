@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { PrototypeApp } from '@/prototype/PrototypeShell';
 
 const HEADS = [
-  { id: 'run-109', state: 'queued', agent: 'Low cost', line: /waiting for a free worker/, status: /Queued/ },
+  { id: 'run-109', state: 'queued', agent: 'Low cost', line: /waiting for my turn/, status: /Queued/ },
   { id: 'run-108', state: 'failed', agent: 'Standard', line: /ran out of memory/, status: /Round \d+ \/ \d+ · Failed/ },
   {
     id: 'session-41',
