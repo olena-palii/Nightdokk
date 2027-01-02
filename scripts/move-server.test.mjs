@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
@@ -248,6 +248,21 @@ test('with places of its own nothing is moved or started', async (context) => {
   isUntouched(found);
   assert.equal(await found.run(), 0);
   assert.equal(copiesOf(found.project).length, 1);
+});
+
+test('old data in another place is not moved, and no advice leads around it', async (context) => {
+  const found = world(context);
+  const other = path.join(found.project, 'other/mine.db');
+  mkdirSync(path.dirname(other));
+  renameSync(found.databasePath, other);
+  found.env.NIGHTDOKK_DB_PATH = other;
+  for (const args of [[], ['--old']]) {
+    found.said.length = 0;
+    assert.equal(await found.run(...args), 1);
+    assert.match(found.text(), /other\/mine\.db holds data of the old server\. .* npm run move-server cannot move it/);
+    assert.doesNotMatch(found.text(), /[Rr]emove/);
+  }
+  isUntouched(found);
 });
 
 test('a second move keeps the copy of the first one', async (context) => {

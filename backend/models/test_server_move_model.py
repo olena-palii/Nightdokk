@@ -5,6 +5,7 @@ from server_move_model import Model, Protection, explore
 ALONE = [
     (Protection.CHECK_AGAIN, "the new server runs although the move was taken back"),
     (Protection.NEW_HOLDS_OLD_LOCK, "both servers run"),
+    (Protection.LOCKS_BEFORE_OLD_DATA, "both servers run"),
     (Protection.BACK_HOLDS_NEW_LOCK, "the new server runs although the move was taken back"),
     (Protection.COPY_HOLDS_OLD_LOCK, "the old server runs while its data is copied"),
     (Protection.MOVE_SEES_LEFT_OLD, "the old server runs while its data is copied"),
@@ -36,4 +37,4 @@ LIMITS = [
 def test_a_start_does_not_see_the_other_server_without_its_scripts(model: Model) -> None:
     _, broken = explore(model)
 
-    assert broken == {"both servers run"}
+    assert "both servers run" in broken

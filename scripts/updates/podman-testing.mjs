@@ -76,7 +76,7 @@ function replaced(text, before, after) {
 }
 
 function ownEnv(more) {
-  const kept = Object.entries(process.env).filter(([name]) => !/^(GIT_|NODE_TEST)|NIGHTDOKK/.test(name));
+  const kept = Object.entries(process.env).filter(([name]) => !/^(GIT_|NODE_TEST|UV_PROJECT|VIRTUAL_ENV)|NIGHTDOKK/.test(name));
   return { ...Object.fromEntries(kept), ...more };
 }
 

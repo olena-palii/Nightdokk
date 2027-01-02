@@ -474,6 +474,7 @@ From then on, use `npm start` and `npm run update` as before.
 | Podman does not answer, or the packages cannot be installed | Nothing has moved. Repair what the message names and run `npm run move-server` again |
 | `npm start` says that your data is still that of the old server | The change is not finished, or you went back. Run `npm run move-server`, or `npm run move-server -- --old` to go on with the old version |
 | The command says that it works only with the normal folders | Nothing has moved. Remove `NIGHTDOKK_DB_PATH` and `NIGHTDOKK_BACKUP_DIR` from your settings and run it again |
+| A command says that it cannot move the data that `NIGHTDOKK_DB_PATH` names | Nothing has moved. The move knows only `data/nightdokk.db`. Keep the setting and go on with the old version: take the last one from Git as shown below |
 | `npm start` says that the old version still runs | Stop the old version with Ctrl+C in its terminal |
 | A command says that a Nightdokk still runs without its start scripts | End that process as the message says, then run the command again |
 | The new server does not start | Your old data is untouched. Run `npm run doctor`. To work with the old version meanwhile, run `npm run move-server -- --old` |

@@ -15,6 +15,18 @@ const PRINTS = `
 `;
 
 const RUNS_ONCE = `${PRINTS}process.kill(process.ppid, 'SIGTERM');`;
+const LOOKS_AT_OLD_LOCK = `
+  import { DatabaseSync } from 'node:sqlite';
+  import { appendFileSync } from 'node:fs';
+  const lock = new DatabaseSync('../data/nightdokk.db.versions/supervisor.lock');
+  try {
+    lock.exec('BEGIN EXCLUSIVE');
+    appendFileSync(process.env.CALLS, 'free\\n');
+  } catch {
+    appendFileSync(process.env.CALLS, 'held\\n');
+  }
+  process.kill(process.ppid, 'SIGTERM');
+`;
 const MARKER = 'data/nightdokk.db.versions/moved.json';
 
 function world(context, { node = '>=24.12.0', installed = true, podman = 'exit 1', uv = 'exit 1', server = PRINTS } = {}) {
@@ -123,21 +135,23 @@ test('the new server does not start while the old one runs', (context) => {
   assert.match(run('backend').calls, /main\.ts/);
 });
 
+test('the new server keeps the old one from starting also before there is any old data', (context) => {
+  const { run } = world(context, { podman: 'exit 0', uv: 'echo /own/python', server: LOOKS_AT_OLD_LOCK });
+  assert.match(run('backend').calls, /\nheld\n/);
+});
+
+test('old data that appears while the new server starts stops it', (context) => {
+  const found = world(context, { podman: 'cp old.db data/nightdokk.db', uv: 'echo /own/python', server: RUNS_ONCE });
+  saveMigrations(path.join(found.folder, 'old.db'), ['001_first.sql']);
+  const { status, stderr, calls } = found.run('backend');
+  assert.equal(status, 1);
+  assert.match(stderr, /still that of the old server/);
+  assert.doesNotMatch(calls, /main\.ts/);
+});
+
 test('the new server keeps the old one from starting as long as it runs', (context) => {
-  const server = `
-    import { DatabaseSync } from 'node:sqlite';
-    import { appendFileSync } from 'node:fs';
-    const lock = new DatabaseSync('../data/nightdokk.db.versions/supervisor.lock');
-    try {
-      lock.exec('BEGIN EXCLUSIVE');
-      appendFileSync(process.env.CALLS, 'free\\n');
-    } catch {
-      appendFileSync(process.env.CALLS, 'held\\n');
-    }
-    process.kill(process.ppid, 'SIGTERM');
-  `;
   const { folder, run } = movedWorld(context);
-  write(folder, { 'server/src/start/main.ts': server });
+  write(folder, { 'server/src/start/main.ts': LOOKS_AT_OLD_LOCK });
   assert.match(run('backend').calls, /\nheld\n/);
 });
 
@@ -161,6 +175,7 @@ test('a database of the old server is refused under any path', (context) => {
   for (const command of ['start', 'backend', 'update']) {
     const { status, stderr, calls } = runWith({ NIGHTDOKK_DB_PATH: databasePath }, command);
     assert.deepEqual([command, status, calls], [command, 1, '']);
-    assert.match(stderr, /other\/mine\.db holds data of the old server.*Leave NIGHTDOKK_DB_PATH empty and run: npm run move-server\n$/);
+    assert.match(stderr, /other\/mine\.db holds data of the old server\. .* npm run move-server cannot move it.*: docs\/development\.md/);
+    assert.doesNotMatch(stderr, /empty|[Rr]emove/);
   }
 });

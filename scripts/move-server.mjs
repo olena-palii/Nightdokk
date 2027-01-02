@@ -108,9 +108,21 @@ export function placesOf(env, code) {
   };
 }
 
-export function startProblem(env, code) {
-  const { settings, oldPath, isNormal, isMoved } = placesOf(env, code);
+function otherOldData({ settings, oldPath }) {
   const databasePath = settings.NIGHTDOKK_DB_PATH;
+  if (realPath(databasePath) === realPath(oldPath) || !hasPythonData(databasePath)) return null;
+  return (
+    `${databasePath} holds data of the old server. This version cannot open it, and ${COMMAND} cannot move it, ` +
+    `because it knows only ${oldPath}. How to go on with the old version: ${DOCS}`
+  );
+}
+
+export function startProblem(env, code) {
+  const places = placesOf(env, code);
+  const { settings, oldPath, isNormal, isMoved } = places;
+  const databasePath = settings.NIGHTDOKK_DB_PATH;
+  const other = otherOldData(places);
+  if (other) return other;
   if (hasPythonData(databasePath)) {
     return `${databasePath} holds data of the old server, which this version cannot open. Leave NIGHTDOKK_DB_PATH empty and run: ${COMMAND}`;
   }
@@ -120,7 +132,7 @@ export function startProblem(env, code) {
 
 export function holdOldServerBack(env, code) {
   const { oldPath, isNormal } = placesOf(env, code);
-  if (isNormal && hasPythonData(oldPath)) {
+  if (isNormal) {
     const lock = holdLock(versionsFolder(oldPath), 'supervisor', LOCK_WAIT_MS);
     if (!lock) throw new Error(`The old version still runs with ${oldPath}. Stop it first: press Ctrl+C in its terminal`);
     heldWhileRunning.push(lock);
@@ -382,8 +394,10 @@ class ServerMove {
   }
 }
 
-function readOptions(env, args) {
+function readOptions(env, code, args) {
   const own = OWN_PLACES.filter((name) => env[name]);
+  const other = own.length > 0 && otherOldData(placesOf(env, code));
+  if (other) throw new Error(other);
   if (own.length > 0)
     throw new Error(`${COMMAND} works only with the normal folders. Remove ${own.join(' and ')} from your settings first`);
   return parseArgs({ args, options: { old: { type: 'boolean' }, 'leave-commits': { type: 'boolean' } } }).values;
@@ -392,7 +406,7 @@ function readOptions(env, args) {
 export async function runMove(env, code, args, tools) {
   let options;
   try {
-    options = readOptions(env, args);
+    options = readOptions(env, code, args);
   } catch (error) {
     console.error(error.message);
     return 1;
