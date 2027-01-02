@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { ExecutorFailedError, NodeTimeoutError, NodeUnavailableError } from '../core/errors.ts';
-import type { Session } from '../core/session.ts';
+import { changeSession, type Session } from '../core/session.ts';
 import { later } from '../core/time.ts';
 import { ReadingWorld } from '../test/readingWorld.ts';
 import { StoppingDisk } from '../test/stoppingDisk.ts';
@@ -55,12 +55,9 @@ it('an error of Podman takes the place of no line', async () => {
 
 it.each([[[]], [['id']], [['id', 'a warning']]])('saved output is kept when the log cannot be read again: %j', async (again) => {
   const world = aBrokenReading('id', 'a warning', 'the last words');
-  world.exitCode = 1;
-  world.onWait = () => {
-    print(world, ...again, 'Error: gone');
-    world.isCutOff = false;
-  };
+  world.onWait = () => print(world, ...again, 'Error: gone');
   await world.follow();
+  expect(world.waits).toHaveLength(5);
   expect(world.session.state).toBe('failed');
   const logs = path.join(world.folder, 'logs');
   const archive = new LogArchive({ logTurns: world.logTurns, spawn: neverWaits }, { folder: logs, maxStreamBytes: 1000 }, world.world.log);
@@ -236,6 +233,10 @@ it('nobody reads the log of a session that is being cancelled', async () => {
   await world.follow();
   expect(world.requests).toEqual([]);
   expect(world.session.state).toBe('running');
+  await world.world.stops.carryOut(world.session.id);
+  await world.follow();
+  expect(world.requests).toEqual([]);
+  expect(world.session.state).toBe('cancelled');
 });
 
 it.each(['late', 'refused'] as const)('a question is kept when stopping its container fails once: %s', async (outcome) => {
@@ -259,6 +260,19 @@ it('a reader that would give up leaves the session to its cancel', async () => {
   expect(world.waits).toEqual([1, 5, 15, 30, 60]);
   expect(world.session).toMatchObject({ state: 'running', cancelling: true });
   expect((await stops.carryOut(world.session.id)).state).toBe('cancelled');
+});
+
+it('a reader that would give up leaves the next container alone', async () => {
+  const world = aBrokenReading();
+  const { stops } = world.world;
+  const end = stops.end.bind(stops);
+  vi.spyOn(stops, 'end').mockImplementation((...reason) => {
+    world.records.sessions.updateSession(changeSession(world.session, { container_id: 'c2' }));
+    return end(...reason);
+  });
+  await world.follow('c1');
+  expect(world.waits).toEqual([1, 5, 15, 30, 60]);
+  expect(world.session).toMatchObject({ state: 'running', container_id: 'c2', ending: false });
 });
 
 it('the reader of an old container leaves the next one alone', async () => {
@@ -342,10 +356,13 @@ it('a container gets one reader', async () => {
 
 it('a restart starts one reader for a container that still runs', async () => {
   const world = new ReadingWorld();
+  print(world, 'id', 'done');
   world.restart();
   await world.readers.startMissing();
   await world.readers.startMissing();
   expect(world.jobs).toHaveLength(1);
+  await world.runJobs();
+  expect(world.session.state).toBe('completed');
 });
 
 it('each reader starts only if Podman still answers', async () => {
@@ -374,6 +391,10 @@ it('a reader that ends unexpectedly is replaced', async () => {
   expect(world.session.state).toBe('running');
   await world.readers.startMissing();
   expect(world.jobs).toHaveLength(1);
+  print(world, 'id', 'done');
+  world.isCutOff = false;
+  await world.runJobs();
+  expect(world.session.state).toBe('completed');
 });
 
 it('no reader is started for a session that has ended or is being ended', async () => {

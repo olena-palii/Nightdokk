@@ -107,6 +107,12 @@ it.each([
   expect(await world.read('id', 'tool')).toMatchObject(expected);
 });
 
+it.each([0, 137, 143])('an answer that had ended is done however the container ends: %s', async (code) => {
+  const world = new ReadingWorld();
+  world.exitCode = code;
+  expect((await world.read('id', 'done')).state).toBe('completed');
+});
+
 it('an agent stopped from outside goes on three times, and only with a conversation', async () => {
   const world = new ReadingWorld();
   world.exitCode = 143;

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { ExpectedError } from '../core/errors.ts';
+import { ExpectedError, NodeUnavailableError } from '../core/errors.ts';
 import { everyOrder, type Play } from '../test/orders.ts';
 import { ReadingWorld } from '../test/readingWorld.ts';
 import { type SessionWorld, worldsOf } from '../test/sessionWorld.ts';
@@ -62,7 +62,9 @@ const ACTS = {
       whileRunning(({ open_tool_calls }) => open_tool_calls === 0),
     ),
   'next container': ({ session, world }) => (session.state === 'waiting_input' ? world.launch({}, session) : Promise.resolve()),
-  outage: (reading) => reading.holds.holdForProblem(reading.session, new Error('gone')),
+  outage: async ({ session, holds }) => {
+    if (session.state === 'running') await holds.holdForProblem(session, new NodeUnavailableError());
+  },
 } as const satisfies Record<string, (reading: ReadingWorld, log: PretendLog) => Promise<unknown>>;
 type ActName = keyof typeof ACTS;
 
@@ -74,7 +76,7 @@ const calm = (work: () => Promise<unknown>) => async (): Promise<void> => {
   }
 };
 
-async function tell(play: Play, world: SessionWorld, names: readonly ActName[], output: readonly string[]): Promise<void> {
+async function tell(play: Play, world: SessionWorld, names: readonly ActName[], output: readonly string[]): Promise<string> {
   const log = new PretendLog((label) => play.pause(label, () => undefined));
   const reading = new ReadingWorld({ world, savedLog: () => log, maxBytes: 1000, folder: '/nowhere' });
   reading.lines = output.map((line) => `${line}\n`);
@@ -98,28 +100,34 @@ async function tell(play: Play, world: SessionWorld, names: readonly ActName[], 
   const calls = world.eventKinds().filter((kind) => kind === 'tool_call').length;
   expect(calls).toBeLessThanOrEqual(log.lines.filter((line) => line === 'tool\n').length);
   if (session.state === 'waiting_input') expect(log.lines).toEqual(reading.lines);
+  if (names.includes('cancel')) expect(session.state, 'a cancel is lost').toBe('cancelled');
+  if (session.stop?.kind === 'stalled')
+    expect(session, 'a working agent is stopped').toMatchObject({ state: 'failed', open_tool_calls: 0 });
   expect(reading.waits, 'the reader failed').toEqual([]);
   if (session.container_id === 'c2') expect(session.stream_line_offset).toBe(0);
   expect(reading.logTurns.isHeld(session.id)).toBe(false);
+  if (session.archived_at !== null) return 'archived';
+  return session.ending ? 'outage' : session.state;
 }
 
-const SETS: [ActName[], string[]][] = [
-  [['cancel'], ['id', 'tool', 'wait']],
-  [['archive'], ['id', 'tool', 'wait']],
-  [['stall'], ['id', 'tool', 'tool done', 'wait']],
-  [['next container'], ['id', 'wait']],
-  [['outage'], ['id', 'tool', 'wait']],
-  [
-    ['archive', 'stall'],
-    ['id', 'wait'],
-  ],
-  [
-    ['cancel', 'next container'],
-    ['id', 'wait'],
-  ],
+const SETS: [ActName[], string[], string[]][] = [
+  [['cancel'], ['id', 'tool', 'wait'], ['cancelled']],
+  [['archive'], ['id', 'tool', 'wait'], ['archived']],
+  [['stall'], ['id', 'tool', 'tool done', 'wait'], ['failed', 'waiting_input']],
+  [['next container'], ['id', 'wait'], ['running', 'waiting_input']],
+  [['outage'], ['id', 'tool', 'wait'], ['outage', 'waiting_input']],
+  [['outage', 'cancel'], ['id', 'tool', 'wait'], ['cancelled']],
+  [['archive', 'stall'], ['id', 'wait'], ['archived']],
+  [['cancel', 'next container'], ['id', 'wait'], ['cancelled']],
 ];
 
-it.each(SETS)('the reader and %j keep the log and the database together in every order', { timeout: 120_000 }, async (names, output) => {
-  const newWorld = worldsOf();
-  expect(await everyOrder({}, (play) => tell(play, newWorld('running'), names, output))).toBeGreaterThan(5);
-});
+it.each(SETS)(
+  'the reader and %j keep the log and the database together in every order',
+  { timeout: 120_000 },
+  async (names, output, ends) => {
+    const newWorld = worldsOf();
+    const reached = new Set<string>();
+    await everyOrder({}, async (play) => void reached.add(await tell(play, newWorld('running'), names, output)));
+    expect([...reached].sort()).toEqual(ends);
+  },
+);

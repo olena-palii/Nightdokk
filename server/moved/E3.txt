@@ -85,9 +85,12 @@ backend/tests/test_log_reader_starts.py | 7320250be1f9 | parts moved to server/s
   test_a_reader_that_ends_unexpectedly_is_replaced
   test_no_reader_is_started_again_for_a_session_that_has_ended | replaced by 'no reader is started for a session that has ended or is being ended' in server/src/app/logReaders.test.ts
   test_a_check_that_saw_the_question_leaves_the_reply_with_one_reader | left out, because the check lists the sessions and notes the readers in one synchronous step
-backend/tests/test_turn_recovery.py | ef84db9bf29c | moved to server/src/app/recovery.test.ts
+backend/tests/test_turn_recovery.py | ef84db9bf29c | parts moved to server/src/app/recovery.test.ts
+  test_a_transient_error_is_retried_three_times_with_a_growing_delay
+  test_hourly_tries_end_when_the_reset_becomes_known
+  test_progress_forgets_that_the_reset_was_unknown
+  test_progress_gives_the_retries_back
   test_a_turn_limit_continues_once | replaced by 'a turn limit continues once, also after progress' in server/src/app/recovery.test.ts
-  test_a_reply_gives_a_new_turn_its_retries_back | replaced by 'a new turn has its retries back: %s' in server/src/app/recovery.test.ts
   test_an_unknown_reset_is_tried_every_hour_and_never_fails | replaced by 'an unknown reset is tried every hour and never fails: %s' in server/src/app/recovery.test.ts
   test_a_refusal_is_saved_for_the_window_that_is_used_up | replaced by 'a refusal is saved for the window that is used up: %s' in server/src/app/recovery.test.ts
   test_a_known_reset_that_did_not_help_is_followed_by_hourly_tries | replaced by 'a known reset that did not help is followed by hourly tries, and is not forgotten' in server/src/app/recovery.test.ts
@@ -97,7 +100,6 @@ backend/tests/test_turn_recovery.py | ef84db9bf29c | moved to server/src/app/rec
   test_a_reported_reset_is_resumed_one_minute_after_it | replaced by 'a refusal is saved for the window that is used up: %s' in server/src/app/recovery.test.ts
   test_a_limit_after_progress_may_return_at_the_same_reset | replaced by 'the same reset is never resumed twice, unless there was progress' in server/src/app/recovery.test.ts
   test_only_a_reply_gives_the_turn_limit_continue_back | replaced by 'a turn limit continues once, also after progress' in server/src/app/recovery.test.ts
-  test_a_reply_gives_the_turn_limit_continue_back | replaced by 'a new turn has its retries back: %s' in server/src/app/recovery.test.ts
   test_a_retryable_error_before_a_session_id_fails_the_session | replaced by 'a retryable error before a session id fails the session: %s' in server/src/app/recovery.test.ts
 backend/tests/test_session_service.py | 19cb163ec84b | parts moved to server/src/app/outputReader.test.ts
   test_an_unknown_line_is_visible_in_the_session_once
@@ -123,9 +125,12 @@ backend/tests/test_lost_connection.py | 5b088eebe4fb | parts moved to server/src
 backend/tests/test_sign_ins.py | f0cd68bc0600 | parts moved to server/src/app/outputReader.test.ts
   test_an_agent_shows_whether_its_provider_is_signed_in | replaced by 'an agent shows whether its provider is signed in: %s' in server/src/app/outputReader.test.ts
   test_a_sign_out_is_saved_together_with_the_end_it_causes
-backend/tests/test_saved_endings.py | dac000acfb87 | parts moved to server/src/app/logReaders.test.ts
-  test_a_late_report_about_an_old_container_changes_nothing
 backend/tests/test_overloads.py | 167a813d0ab4 | parts moved to server/src/app/recovery.test.ts
   test_an_overloaded_session_tries_after_two_five_and_then_every_fifteen_minutes | replaced by 'an overloaded session tries after two, five and then every fifteen minutes' in server/src/app/recovery.test.ts
   test_an_old_number_does_not_turn_an_overload_into_a_used_up_limit | replaced by 'an old number does not turn an overload into a used up limit' in server/src/app/recovery.test.ts
   test_an_overload_while_the_limit_is_known_to_be_used_up_takes_no_place | replaced by 'an overload while the limit is known to be used up waits for its reset' in server/src/app/recovery.test.ts
+backend/tests/test_limit_scheduler.py | ae1b12a877bd | parts moved to server/src/app/outputReader.test.ts
+  test_a_reader_error_while_podman_answers_leaves_the_session_running | replaced by 'a problem of a running session is not noted while Podman answers, and one of a waiting session is' in server/src/app/logReaders.test.ts
+  test_work_that_ends_without_the_end_of_the_answer_is_not_done | replaced by 'an output without an ending ends by the exit code: %s' in server/src/app/outputReader.test.ts
+  test_an_agent_that_exits_with_its_own_error_fails_at_once | replaced by 'an output without an ending ends by the exit code: %s' in server/src/app/outputReader.test.ts
+  test_an_answer_that_had_ended_is_done_however_the_container_ends | replaced by 'an answer that had ended is done however the container ends: %s' in server/src/app/outputReader.test.ts

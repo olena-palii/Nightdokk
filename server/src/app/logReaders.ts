@@ -109,7 +109,7 @@ export class LogReaders {
       if (output.hasEnded(container) && !(await executors.of(session.node_id).node.isAvailable())) return new NodeUnavailableError();
       await output.read(id, container);
     } catch (error) {
-      log.error(`The log of session ${id} could not be read`, error);
+      log.error(`Session log reader failed for ${id}`, error);
       return asError(error);
     }
     return null;
@@ -128,7 +128,7 @@ export class LogReaders {
       const current = this.#stored(id);
       return isRead(current, container) ? current.stream_line_offset : null;
     } catch (failure) {
-      log.error(`The failed log reader of session ${id} could not be recorded`, failure);
+      log.error(`The failed log reader of ${id} could not be recorded`, failure);
       return reached;
     }
   }
