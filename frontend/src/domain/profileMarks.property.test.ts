@@ -60,8 +60,8 @@ it('always starts a project with a profile it can use, after any sequence of all
           for (const project of PROJECTS) {
             const offered = offeredProfiles(names, marks, project);
             expect(offered[0]).toBe(defaultFor(marks, project));
-            expect(offered.every((name) => canUse(marks, name, project) && !marks.deprecated.includes(name))).toBe(true);
-            expect(new Set(offered).size).toBe(offered.length);
+            const usable = names.filter((name) => canUse(marks, name, project) && isLive(marks, name));
+            expect([...offered].sort()).toEqual(usable.sort());
           }
         }
       },
