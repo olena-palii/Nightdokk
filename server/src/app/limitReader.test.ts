@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import { catalogRoutes } from '../api/catalog.ts';
 import type { Executor, LimitRequest } from '../core/executor.ts';
 import { create } from '../core/model.ts';
@@ -341,5 +341,26 @@ it('a stop waits for the question that is under way', async () => {
   await new Promise((resolve) => setImmediate(resolve));
   expect(ended).not.toHaveBeenCalled();
   answered.resolve(undefined);
+  await running;
+});
+
+it('a stop waits 10 seconds for a question that does not end', async () => {
+  const world = new Asking();
+  const stop = new AbortController();
+  const asking = Promise.withResolvers<undefined>();
+  world.duringQuestion = () => {
+    asking.resolve(undefined);
+    return new Promise(() => undefined);
+  };
+  repeating.by = (_milliseconds, _stopped, look) => look().then(() => undefined);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => void vi.useRealTimers());
+  const ended = vi.fn();
+  const running = world.readerOf('claude').run(stop.signal).then(ended);
+  await asking.promise;
+  stop.abort();
+  await vi.advanceTimersByTimeAsync(10 * SECOND - 1);
+  expect(ended).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
   await running;
 });

@@ -8,8 +8,18 @@ import { useInsightsStore } from '@/store/insights';
 import { useIssuesStore } from '@/store/issues';
 import { useProjectsStore } from '@/store/projects';
 
-function runWorkedInStage(run: Run, stageId: StageId): boolean {
-  return !run.skippedStages.includes(stageId) && run.steps.some((step) => step.stage === stageId);
+export interface UsageTarget {
+  stage: StageId;
+  name: string;
+  reviewer?: string;
+}
+
+function stepsOf(run: Run, { stage, reviewer }: UsageTarget) {
+  return run.steps.filter((step) => step.stage === stage && (reviewer === undefined || step.reviewer === reviewer));
+}
+
+function runWorkedIn(run: Run, target: UsageTarget): boolean {
+  return !run.skippedStages.includes(target.stage) && stepsOf(run, target).length > 0;
 }
 
 function versionForRun(day: string, index: number, total: number): number {
@@ -18,9 +28,9 @@ function versionForRun(day: string, index: number, total: number): number {
   return 2;
 }
 
-function stepSkillStats(run: Run, stageId: StageId, skillInvocations: SkillInvocations) {
+function stepSkillStats(run: Run, target: UsageTarget, skillInvocations: SkillInvocations) {
   const byStep = skillInvocations[run.id] ?? {};
-  const matchingSteps = run.steps.filter((step) => step.stage === stageId);
+  const matchingSteps = stepsOf(run, target);
   const invs = matchingSteps.flatMap((step) => byStep[step.id] ?? []);
   return {
     events: invs.reduce((sum, inv) => sum + inv.events, 0),
@@ -28,9 +38,9 @@ function stepSkillStats(run: Run, stageId: StageId, skillInvocations: SkillInvoc
   };
 }
 
-function stageMetricsForRun(run: Run, stageId: StageId, skillInvocations: SkillInvocations) {
-  const matchingSteps = run.steps.filter((step) => step.stage === stageId);
-  const skillStats = stepSkillStats(run, stageId, skillInvocations);
+function stageMetricsForRun(run: Run, target: UsageTarget, skillInvocations: SkillInvocations) {
+  const matchingSteps = stepsOf(run, target);
+  const skillStats = stepSkillStats(run, target, skillInvocations);
   return {
     tokens: matchingSteps.reduce((sum, step) => sum + step.tokens, 0),
     events: matchingSteps.reduce((sum, step) => sum + step.attempts, 0) + skillStats.events,
@@ -39,24 +49,24 @@ function stageMetricsForRun(run: Run, stageId: StageId, skillInvocations: SkillI
 }
 
 function buildStageUsage(input: {
-  stageId: StageId;
+  target: UsageTarget;
   runs: readonly Run[];
   history: readonly HistoryEntry[];
   issues: readonly IssueRecord[];
   skillInvocations: SkillInvocations;
 }): Usage[] {
-  const { stageId, runs, history, issues, skillInvocations } = input;
+  const { target, runs, history, issues, skillInvocations } = input;
   const startDay = runStartDays(history);
 
-  const matching = runs.filter((run) => runWorkedInStage(run, stageId)).sort((a, b) => b.updatedMinAgo - a.updatedMinAgo);
+  const matching = runs.filter((run) => runWorkedIn(run, target)).sort((a, b) => b.updatedMinAgo - a.updatedMinAgo);
 
   return matching.map((run, index) => {
     const day = startDay(run.id);
-    const metrics = stageMetricsForRun(run, stageId, skillInvocations);
+    const metrics = stageMetricsForRun(run, target, skillInvocations);
     return {
       runId: run.id,
       day,
-      name: stageId,
+      name: target.name,
       version: versionForRun(day, index, matching.length),
       ...metrics,
       reviewRejections: reviewRejections(run),
@@ -65,14 +75,15 @@ function buildStageUsage(input: {
   });
 }
 
-export function useStageUsage(stageId: StageId | null): Usage[] {
+export function useStageUsage(target: UsageTarget | null): Usage[] {
+  const { stage, name, reviewer } = target ?? {};
   const { runs } = useRunsStore();
   const { history, skillInvocations } = useInsightsStore();
   const { issues } = useIssuesStore();
   const { isProjectVisible } = useProjectsStore();
   return useMemo(() => {
-    if (!stageId) return [];
+    if (!stage || !name) return [];
     const visibleRuns = runs.filter((run) => isProjectVisible(run.projectId));
-    return buildStageUsage({ stageId, runs: visibleRuns, history, issues, skillInvocations });
-  }, [stageId, runs, history, issues, skillInvocations, isProjectVisible]);
+    return buildStageUsage({ target: { stage, name, reviewer }, runs: visibleRuns, history, issues, skillInvocations });
+  }, [stage, name, reviewer, runs, history, issues, skillInvocations, isProjectVisible]);
 }

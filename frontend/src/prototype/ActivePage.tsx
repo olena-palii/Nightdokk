@@ -188,7 +188,7 @@ function StagesPage({ route, nav: { navigate, replace, backRoute, goBack, origin
       profile={route.stageKey === null ? route.profile : undefined}
       backLabel={routeLabel(backRoute)}
       onBack={goBack}
-      onSelectStage={(stageKey) => navigate({ page: 'stages', stageKey })}
+      onSelectStage={(stageKey, version) => navigate({ page: 'stages', stageKey, version })}
       onSetupTab={(tab) => navigate(setupRoute(tab))}
       onPreview={(stageKey, version) => replace({ page: 'stages', stageKey, version })}
       onTrackExperiment={(id, name, version) => {

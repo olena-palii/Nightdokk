@@ -120,9 +120,9 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[],
   const backups = useMockBackups();
   const defaultTheme = useMockDefaultTheme();
   const remoteAccess = useMockRemoteAccess();
-  const versionRollback = useMockVersionRollback();
-  const updates = useMockUpdates(versionRollback.rolledBack);
   const rollbacks = useMockRollbacks();
+  const versionRollback = useMockVersionRollback(rollbacks.rollbacks);
+  const updates = useMockUpdates(versionRollback.rolledBack);
   const installation = useMockInstallation(versionRollback.rolledBack);
   const blindTests = useMockBlindTests(setRuns, runs.nextSessionId);
   const library = useMockLibrary();

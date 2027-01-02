@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ExecutorFailedError, NodeUnavailableError, VcsError } from '../../core/errors.ts';
 import { RemoteError } from '../../core/pullRequests.ts';
 import { RequestWorld } from '../../test/requestWorld.ts';
@@ -246,5 +246,24 @@ describe('fetching', () => {
     world.git.whileAsked = () => world.stopped.abort();
     await world.copies.run(world.stopped.signal);
     expect(world.git.refreshed).toHaveLength(1);
+  });
+
+  it('a stop waits 10 seconds for a question that does not end', async () => {
+    const world = new CopyWorld();
+    const asking = Promise.withResolvers<undefined>();
+    world.remoteUrl = () => {
+      asking.resolve(undefined);
+      return new Promise(() => undefined);
+    };
+    const ended = vi.fn();
+    const running = world.copies.run(world.stopped.signal).then(ended);
+    await asking.promise;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    onTestFinished(() => void vi.useRealTimers());
+    world.stopped.abort();
+    await vi.advanceTimersByTimeAsync(9999);
+    expect(ended).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await running;
   });
 });

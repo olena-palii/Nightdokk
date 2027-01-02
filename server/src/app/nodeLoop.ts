@@ -1,7 +1,7 @@
 import type { ClockPort } from '../core/providers.ts';
 import { later, type Time } from '../core/time.ts';
 import type { Log } from '../core/log.ts';
-import { type BackgroundJob, endsWithin, guarded, repeat } from './background.ts';
+import { type BackgroundJob, endsSoonAfter, guarded, repeat } from './background.ts';
 import type { BranchFetches } from './branchFetches.ts';
 import type { ContainerCleanup } from './containerCleanup.ts';
 import type { LimitScheduler } from './limitScheduler.ts';
@@ -11,7 +11,6 @@ import type { WaitingActions } from './waitingActions.ts';
 
 const ROUND_MS = 1000;
 const LOOK_MS = 10_000;
-const LAST_LOOK_MS = 10_000;
 const CONTAINERS_MS = 10_000;
 const CLEANUP_MS = 60 * 60 * 1000;
 const RETENTION_MS = 24 * 60 * 60 * 1000;
@@ -77,12 +76,7 @@ export class NodeLoop implements BackgroundJob {
 
   async #look(stopped: AbortSignal): Promise<void> {
     const { nodeId, nodes } = this.#parts;
-    const looking = nodes.look(nodeId);
-    const stop = new AbortController();
-    const asked = new Promise<void>((resolve) => stopped.addEventListener('abort', () => resolve(), { once: true, signal: stop.signal }));
-    await Promise.race([looking, asked]);
-    stop.abort();
-    if (stopped.aborted) await endsWithin(looking, LAST_LOOK_MS);
+    await endsSoonAfter(stopped, nodes.look(nodeId));
     this.#nextLook = this.#in(LOOK_MS);
   }
 

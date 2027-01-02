@@ -21,6 +21,7 @@ test('the four stages follow the run limits in the order of a run', async ({ pag
     'Checks',
     'Agent review',
     'Agent review',
+    'Review steps',
     'You',
   ]);
 });

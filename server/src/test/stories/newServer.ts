@@ -144,6 +144,7 @@ function partsOf({ folder, home, clock, connection, providers }: PretendParts, e
     startId: '',
     logsRequests: false,
     holdAwake: () => undefined,
+    environment: {},
     clock,
     connection,
     providers,
@@ -154,6 +155,9 @@ function partsOf({ folder, home, clock, connection, providers }: PretendParts, e
     log,
   };
 }
+
+export const serverPartsOf = (given: PretendParts) =>
+  partsOf(given, new MortalExecutor(given.executor.of()), new PretendPauses(given.clock));
 
 export async function startNewServer(given: PretendParts, environment: Readonly<Record<string, string>> = {}) {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
