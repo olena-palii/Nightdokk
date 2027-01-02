@@ -198,31 +198,31 @@ describe('managers', () => {
   it('lets one manager differ from its profile, and keeps the others as they were', () => {
     open('#/managers/run-reliability/settings');
     const list = (name: string) => screen.getByRole('combobox', { name });
-    expect(list('Model')).toHaveTextContent(/Opus.*5\.6/);
-    chooseValue(list('Model'), 'claude-sonnet');
+    expect(list('Effort')).toHaveAttribute('data-value', 'medium');
+    chooseValue(list('Effort'), 'high');
     chooseValue(list('When a run asks'), 'leave');
     const mostRuns = () => screen.getByRole('spinbutton', { name: 'Most runs at once' });
     fireEvent.change(mostRuns(), { target: { value: '2' } });
     fireEvent.blur(mostRuns());
     press('Notification chimes');
     expect(mostRuns()).toHaveValue('5');
-    expect(list('Model')).toHaveAttribute('data-value', 'claude-opus');
+    expect(list('Effort')).toHaveAttribute('data-value', 'medium');
     expect(list('When a run asks')).toHaveAttribute('data-value', 'answer');
     press('Run reliability');
-    expect(list('Model')).toHaveAttribute('data-value', 'claude-sonnet');
+    expect(list('Effort')).toHaveAttribute('data-value', 'high');
     expect(list('When a run asks')).toHaveAttribute('data-value', 'leave');
     expect(mostRuns()).toHaveValue('2');
   });
 
-  it('gives the model of a profile only to new managers, and its other settings to every manager', () => {
+  it('gives the effort of a profile only to new managers, and its other settings to every manager', () => {
     open('#/managers');
     press('Setup');
-    chooseValue(screen.getByRole('combobox', { name: 'Manager model' }), 'claude-sonnet');
+    chooseValue(screen.getByRole('combobox', { name: 'Manager effort' }), 'low');
     chooseValue(screen.getByRole('combobox', { name: 'When a run asks' }), 'leave');
     fireEvent.click(pages().getByRole('button', { name: /^Managers/ }));
     press('Run reliability');
     fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
-    expect(screen.getByRole('combobox', { name: 'Model' })).toHaveAttribute('data-value', 'claude-opus');
+    expect(screen.getByRole('combobox', { name: 'Effort' })).toHaveAttribute('data-value', 'medium');
     expect(screen.getByRole('combobox', { name: 'When a run asks' })).toHaveAttribute('data-value', 'leave');
     press('Create new');
     const dialog = within(screen.getByRole('dialog', { name: 'New manager' }));
@@ -231,14 +231,14 @@ describe('managers', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Create manager' }));
     fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
     expect(screen.getByRole('region', { name: 'Phone layout' })).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Model' })).toHaveAttribute('data-value', 'claude-sonnet');
+    expect(screen.getByRole('combobox', { name: 'Effort' })).toHaveAttribute('data-value', 'low');
     expect(screen.getByRole('combobox', { name: 'When a run asks' })).toHaveAttribute('data-value', 'leave');
     fireEvent.click(screen.getByRole('link', { name: 'Feature lead' }));
-    chooseValue(screen.getByRole('combobox', { name: 'Manager model' }), 'claude-opus');
+    chooseValue(screen.getByRole('combobox', { name: 'Manager effort' }), 'high');
     fireEvent.click(pages().getByRole('button', { name: /^Managers/ }));
     press('Phone layout');
     fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
-    expect(screen.getByRole('combobox', { name: 'Model' })).toHaveAttribute('data-value', 'claude-sonnet');
+    expect(screen.getByRole('combobox', { name: 'Effort' })).toHaveAttribute('data-value', 'low');
   });
 
   it('opens the default profile of orchestrators, whichever one was open there, and leads back', async () => {

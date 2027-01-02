@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { useState } from 'react';
 import { expect, it } from 'vitest';
-import { INITIAL_PROFILES, DOUBLE_REVIEW } from '@/mocks/profiles';
+import { INITIAL_MODELS } from '@/mocks/models';
 import { INITIAL_RUNS } from '@/mocks/mockData';
 import type { Run } from '@/domain/types';
 import type { RunsStore } from '@/store/runs';
@@ -10,7 +10,7 @@ import { useQueuedRuns } from './useQueuedRuns';
 it('pauses work that another company took over from one that is switched off', () => {
   const seed = INITIAL_RUNS.find(({ id }) => id === 'run-127');
   if (!seed) throw new Error('Missing run run-127');
-  const waiting: Run = { ...seed, model: 'claude-opus', steps: [], profile: DOUBLE_REVIEW, stage: 'work' };
+  const waiting: Run = { ...seed, model: 'claude-opus', steps: [] };
   const { result } = renderHook(() => {
     const [runs, setRuns] = useState<Run[]>([waiting]);
     const store = {
@@ -27,11 +27,12 @@ it('pauses work that another company took over from one that is switched off', (
         { provider: 'antigravity', plan: 'Pro', on: true, signedIn: true },
       ],
       limits: [],
-      profiles: INITIAL_PROFILES,
+      models: INITIAL_MODELS,
+      waitMin: 30,
       setRuns,
     });
   });
-  expect(result.current.runs[0]?.status.state).toBe('running');
+  expect(result.current.runs[0]).toMatchObject({ model: 'gpt-astra', status: { state: 'running' } });
   act(() => result.current.pauseRun('run-127'));
   expect(result.current.runs[0]?.status.state).toBe('paused_user');
 });

@@ -7,6 +7,7 @@ import { workSettings, type OrchestratorProfile } from '@/features/orchestrator-
 import { Button, DialogActions, Input, NumberField, Select, type SelectOption } from '@/ui';
 import { COMPANY_NAMES } from '@/domain/companies';
 import { useIsOff } from '@/store/accounts';
+import { useModelChoices } from '@/features/model-options/useModelOptions';
 import { TaskField } from './TaskField';
 import type { NewRunInput } from './newRunTypes';
 import { offeredOptions } from '@/features/orchestrator-profiles/profileOptions';
@@ -146,7 +147,7 @@ function ProfileField({
           options={offeredOptions(profiles, projectId, project?.name ?? projectId)}
         />
       </Field>
-      <ProfileSummary profile={profile} showManager />
+      <ProfileSummary profile={profile} projectId={projectId} showManager />
     </div>
   );
 }
@@ -180,7 +181,8 @@ export function NewRunForm({ only, onCreate, onCancel }: { only?: 'job'; onCreat
   const [effort, setEffort] = useState<EffortLevel>(runModels['claude-sonnet'].defaultEffort);
   const { profile, defaultProfile, setPicked, pickProject } = useProfileChoice(profiles, projectId, setProjectId);
 
-  const provider = mode === 'job' ? runModels[model].provider : runModels[workSettings(profile).model].provider;
+  const { resolve } = useModelChoices('runs', projectId);
+  const provider = runModels[mode === 'job' ? model : resolve(workSettings(profile).model)].provider;
   const canSubmit = (prompt.trim() !== '' || files.length > 0) && base.trim() !== '';
   const submit = () => {
     if (!canSubmit) return;

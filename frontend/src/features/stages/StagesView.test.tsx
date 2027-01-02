@@ -196,29 +196,25 @@ describe('StagesView', () => {
   it.each([
     ['work', 'Run agent'],
     ['rev-diff', 'Diff & risk summary'],
-  ])('starts the fallback of %s at none and offers only models of another company', (key, name) => {
+  ])('starts the model of %s on Default, and offers a model of its own', (key, name) => {
     renderStages(key);
-    const fallback = screen.getByRole('combobox', { name: `${name} fallback` });
-    expect(fallback).toHaveTextContent('None, wait');
-    expect(screen.queryByRole('combobox', { name: `${name} fallback effort` })).not.toBeInTheDocument();
-    const offered = openList(fallback);
-    expect(offered.getByRole('option', { name: /GPT Sol/ })).toBeInTheDocument();
-    expect(offered.queryByRole('option', { name: /Opus|Sonnet|Haiku/ })).not.toBeInTheDocument();
+    const model = screen.getByRole('combobox', { name: `${name} model` });
+    expect(model).toHaveTextContent('Default (Opus)');
+    const offered = openList(model).getAllByRole('option');
+    expect(offered[0]).toHaveTextContent('Default (Opus)');
+    expect(offered.map((option) => option.textContent).join()).toMatch(/GPT Sol/);
   });
 
-  it('keeps the fallback with its own effort after a reload, lists it, and drops it when the model moves to its company', () => {
+  it('keeps an own model after a reload, and lists it as a change from Default', () => {
     renderStages('work');
-    chooseValue(screen.getByRole('combobox', { name: 'Run agent fallback' }), 'gpt-sol');
-    chooseValue(screen.getByRole('combobox', { name: 'Run agent fallback effort' }), 'high');
+    chooseValue(screen.getByRole('combobox', { name: 'Run agent model' }), 'gpt-sol');
     cleanup();
     renderStages(null);
-    expect(screen.getByRole('region', { name: 'Unsaved edits' })).toHaveTextContent('Run agent: no fallback → fallback GPT Sol high');
+    expect(screen.getByRole('region', { name: 'Unsaved edits' })).toHaveTextContent('Run agent: Default → GPT Sol');
     cleanup();
     renderStages('work');
-    expect(screen.getByRole('combobox', { name: 'Run agent effort' })).toHaveAttribute('data-value', 'medium');
-    expect(screen.getByRole('combobox', { name: 'Run agent fallback effort' })).toHaveAttribute('data-value', 'high');
-    chooseValue(screen.getByRole('combobox', { name: 'Run agent model' }), 'gpt-sol');
-    expect(screen.getByRole('combobox', { name: 'Run agent fallback' })).toHaveTextContent('None, wait');
+    expect(screen.getByRole('combobox', { name: 'Run agent model' })).toHaveTextContent(/^GPT Sol/);
+    expect(screen.queryByRole('combobox', { name: /fallback/i })).not.toBeInTheDocument();
   });
 
   it('offers no areas or PR sizes for the run agent', () => {
@@ -249,8 +245,8 @@ describe('StagesView', () => {
   });
 
   it('shows the version in use beside the name of a model', () => {
-    renderStages('work');
-    expect(screen.getByRole('combobox', { name: 'Run agent model' })).toHaveTextContent(/5\.6/);
+    renderStages('rev-design');
+    expect(screen.getByRole('combobox', { name: 'Visual & UX review pass model' })).toHaveTextContent(/5\.6/);
   });
 
   it('sets the effort of the run agent from the levels its model supports and resets it when the model drops it', () => {

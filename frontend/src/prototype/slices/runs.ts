@@ -11,6 +11,7 @@ import { addToListOf, removeFromListOf } from '@/domain/lists';
 import type { ChoiceKey, Run, StreamEvent } from '@/domain/types';
 import type { NewRunInput } from '@/features/new-run/newRunTypes';
 import { decideToolCall as decide } from '@/prototype/decideToolCall';
+import { defaultModel, type ModelSettings } from '@/domain/models';
 import { runFromInput } from '@/prototype/runFromInput';
 import {
   fileNames,
@@ -182,7 +183,7 @@ function useOpenRuns(setRuns: Setter<Run[]>): Setter<Run[]> {
   );
 }
 
-function useRunControls(setRuns: Setter<Run[]>, setOpenRuns: Setter<Run[]>, nextSessionId: () => string) {
+function useRunControls(setRuns: Setter<Run[]>, setOpenRuns: Setter<Run[]>, nextSessionId: () => string, models: ModelSettings) {
   const cancelRun = useCallback(
     (runId: string) => setOpenRuns((previous) => previous.map((run) => (run.id === runId && canCancelRun(run) ? cancelled(run) : run))),
     [setOpenRuns],
@@ -191,10 +192,10 @@ function useRunControls(setRuns: Setter<Run[]>, setOpenRuns: Setter<Run[]>, next
   const startRun = useCallback(
     (input: NewRunInput) => {
       const runId = input.kind === 'job' ? nextSessionId() : `run-${String(Date.now())}`;
-      setRuns((previous) => [...previous, runFromInput(input, runId)]);
+      setRuns((previous) => [...previous, runFromInput(input, runId, defaultModel(models, 'runs', input.projectId))]);
       return runId;
     },
-    [setRuns, nextSessionId],
+    [setRuns, nextSessionId, models],
   );
 
   const pauseRun = useCallback(
@@ -259,7 +260,7 @@ function useRunControls(setRuns: Setter<Run[]>, setOpenRuns: Setter<Run[]>, next
   );
 }
 
-export function useMockRuns(initialRuns: Run[]) {
+export function useMockRuns(initialRuns: Run[], models: ModelSettings) {
   const [runs, setRuns] = useState<Run[]>(initialRuns);
   const agentSessions = useMemo(() => agentSessionRuns(runs), [runs]);
   const lastNumber = useRef<number | null>(null);
@@ -270,7 +271,7 @@ export function useMockRuns(initialRuns: Run[]) {
   }, [initialRuns]);
   const setOpenRuns = useOpenRuns(setRuns);
   const conversation = useRunConversation(setOpenRuns);
-  const controls = useRunControls(setRuns, setOpenRuns, nextSessionId);
+  const controls = useRunControls(setRuns, setOpenRuns, nextSessionId, models);
   const plans = usePlanDecisions(setOpenRuns);
   const archiveRun = useArchiving(setRuns);
   const store = useMemo<RunsStore>(

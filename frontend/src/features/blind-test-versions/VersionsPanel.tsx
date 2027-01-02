@@ -80,7 +80,7 @@ function VariantEditorCard({
             onChange={(next) => {
               const model = runModelIds.find((id) => runModels[id].provider === next);
               if (!model) throw new Error(`No models for ${next}`);
-              onChange(withModel(variant, model));
+              onChange(withModel(variant, model, model));
             }}
           />
         </label>
