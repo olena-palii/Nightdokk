@@ -6,7 +6,7 @@ import { PretendGit } from './pretendGit.ts';
 import { PretendGitHub } from './pretendGitHub.ts';
 import { PretendRequests } from './pretendRequests.ts';
 
-const secretsIn = (workspaces: WorkspacePort): SecretSearchPort => ({
+export const secretsIn = (workspaces: WorkspacePort): SecretSearchPort => ({
   isReady: () => Promise.resolve(true),
   findInBranch: async (order) => ({ head: (await workspaces.addedByBranch(order)).head, secrets: [] }),
   findInTexts: () => Promise.resolve([]),
