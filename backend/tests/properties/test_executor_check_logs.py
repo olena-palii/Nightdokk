@@ -25,18 +25,21 @@ def _shown(log: str) -> str:
         return failed_log([(CHECK, log)])
 
 
-@given(st.lists(BLOCKS, max_size=4))
-@example([("##[error]broke\n", 1), ("2027-01-01T10:00:00.1Z clean up\n", 800)])
-@example([("say ##[error] \n", 2_000)])
-@example([("long ", 4_000), ("\n", 1)])
-@example([("2027-01-01T10:00:00.1Z \x1b[31m##[error]" + "long " * 4_000 + "\n", 2)])
+@given(st.lists(BLOCKS, max_size=4), st.integers(0, 60))
+@example([("##[error]broke\n", 1), ("2027-01-01T10:00:00.1Z clean up\n", 800)], 0)
+@example([("say ##[error] \n", 2_000)], 0)
+@example([("long ", 4_000), ("\n", 1)], 0)
+@example([("2027-01-01T10:00:00.1Z \x1b[31m##[error]" + "long " * 4_000 + "\n", 2)], 0)
+@example([("\r", 1), ("2027-01-01T10:00:00.1234567Z \x1b[36;1m##[error]0000\r", 240)], 0)
+@example([("say ", 1), ("##[error]00 ", 999), ("\nclean up 12", 1)], 0)
 def test_the_part_that_is_sent_shows_the_same_as_the_whole_log(
-    blocks: list[tuple[str, int]],
+    blocks: list[tuple[str, int]], more: int
 ) -> None:
+    limit = LIMIT + more
     log = "".join(block * times for block, times in blocks)
 
-    sent = needed_part(log, LIMIT)
+    sent = needed_part(log, limit)
 
-    assert len(sent) <= LIMIT
+    assert len(sent) <= limit
     assert sent in log
     assert _shown(sent) == _shown(log)
