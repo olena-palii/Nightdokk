@@ -187,7 +187,20 @@ def test_a_stop_before_a_branch_is_looked_up_runs_no_further_git_command(
 ) -> None:
     host = tmp_path / "host"
     _init_repo_with_commit(host)
-    looks = iter([False] * looks_before)
+    program, calls = tmp_path / "git", tmp_path / "calls"
+    program.write_text(
+        f"#!/bin/sh\necho \"$*\" >> '{calls}'\nexec '{GIT}' \"$@\"\n", encoding="utf-8"
+    )
+    program.chmod(0o755)
+    seen: list[str] = []
+
+    def is_stopped() -> bool:
+        seen.append(calls.read_text(encoding="utf-8"))
+        return len(seen) > looks_before
 
     with pytest.raises(VcsError, match=f"Reading what {branch} adds was stopped"):
-        GitVcsAdapter(Path(GIT)).added_by_branch(host, host, branch, lambda: next(looks, True))
+        GitVcsAdapter(program).added_by_branch(host, host, branch, is_stopped)
+
+    assert len(seen) == looks_before + 1
+    assert calls.read_text(encoding="utf-8") == seen[-1]
+    assert ("show-ref" in seen[-1]) == (looks_before == 1)
