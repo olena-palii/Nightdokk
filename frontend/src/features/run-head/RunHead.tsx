@@ -16,19 +16,15 @@ import { RunBottleneckBadge } from '@/features/task-bottlenecks/BottleneckBadge'
 import { PullRequestLink } from '@/features/pull-request-link/PullRequestLink';
 import { VerdictNote } from './VerdictNote';
 
-function headNote(run: Run) {
-  const fallback = fallbackText(run);
-  const verdict = standingVerdict(run);
-  if (!verdict && !fallback) return null;
+const verdictNote = (run: Run) => (standingVerdict(run) ? <VerdictNote run={run} /> : null);
+
+function FallbackNote({ run }: { run: Run }) {
+  const text = fallbackText(run);
+  if (!text) return null;
   return (
-    <>
-      {verdict ? <VerdictNote run={run} /> : null}
-      {fallback ? (
-        <TroubleNote tone="quiet" label="Fallback">
-          {fallback}
-        </TroubleNote>
-      ) : null}
-    </>
+    <TroubleNote tone="quiet" label="Fallback">
+      {text}
+    </TroubleNote>
   );
 }
 
@@ -59,7 +55,8 @@ export function RunHeadBar({ run, actions, level = 2 }: { run: Run; actions: Rea
       }}
       trouble={runTrouble(run)}
       now={run.now}
-      note={headNote(run)}
+      note={verdictNote(run)}
+      aside={<FallbackNote run={run} />}
     />
   );
 }

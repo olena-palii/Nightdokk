@@ -2,7 +2,8 @@ import { runAverages, type RunAverages } from '@/domain/usage';
 import { count } from '@/domain/usageMetrics';
 import { effortLabel, effortLevels, type EffortLevel } from '@/domain/effort';
 import { modelName, type ExperimentRecord, type ModelRecord, type Run } from '@/domain/types';
-import { filterCohort, modelWork } from '@/features/cohort-filter/filterCohort';
+import { filterCohort } from '@/features/cohort-filter/filterCohort';
+import { fittingPart, modelWork } from '@/domain/modelWork';
 import { EMPTY_COHORT_FILTER, type CohortFilter } from '@/features/cohort-filter/cohortTypes';
 
 export interface DiscoveryFinding {
@@ -24,9 +25,17 @@ function sampleConfidence(a: number, b: number): 'high' | 'medium' | 'low' {
   return smaller >= MEDIUM_CONFIDENCE_RUNS ? 'medium' : 'low';
 }
 
+function chosenAverages(runs: readonly Run[], filter: CohortFilter): RunAverages {
+  const chosen = filterCohort(runs, filter);
+  return runAverages(
+    chosen,
+    chosen.map((run) => fittingPart(run, filter)),
+  );
+}
+
 function providerClusterFindings(runs: readonly Run[]): DiscoveryFinding[] {
-  const claude = runAverages(filterCohort(runs, { ...EMPTY_COHORT_FILTER, provider: 'claude' }));
-  const codex = runAverages(filterCohort(runs, { ...EMPTY_COHORT_FILTER, provider: 'codex' }));
+  const claude = chosenAverages(runs, { ...EMPTY_COHORT_FILTER, provider: 'claude' });
+  const codex = chosenAverages(runs, { ...EMPTY_COHORT_FILTER, provider: 'codex' });
   if (claude.count === 0 || codex.count === 0) return [];
   const tokenDiff = claude.avgTokens - codex.avgTokens;
   if (tokenDiff === 0) return [];
@@ -65,8 +74,8 @@ function effortClusterFindings(runs: readonly Run[]): DiscoveryFinding[] {
     const low = levels[0];
     const high = levels[levels.length - 1];
     if (low === undefined || high === undefined || low === high) continue;
-    const lowStats = runAverages(atEffort(low));
-    const highStats = runAverages(atEffort(high));
+    const lowStats = chosenAverages(runs, { ...choice, effort: low });
+    const highStats = chosenAverages(runs, { ...choice, effort: high });
     if (lowStats.avgTokens === highStats.avgTokens) continue;
     const name = modelName(model, modelVersion);
     const pct = Math.round((Math.abs(highStats.avgTokens - lowStats.avgTokens) / Math.max(1, lowStats.avgTokens)) * 100);

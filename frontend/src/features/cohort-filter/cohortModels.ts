@@ -1,6 +1,6 @@
 import { modelName, runModelIds, runModels, type ProviderId, type Run, type RunModelId } from '@/domain/types';
 import type { CohortFilter } from './cohortTypes';
-import { modelWork } from './filterCohort';
+import { modelWork } from '@/domain/modelWork';
 
 type ModelChoice = Pick<CohortFilter, 'model' | 'modelVersion'>;
 

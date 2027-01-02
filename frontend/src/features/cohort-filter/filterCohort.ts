@@ -1,5 +1,6 @@
 import { passedGate } from '@/domain/groupComparison';
-import { runModels, type ModelRecord, type Run, type SkillInvocations } from '@/domain/types';
+import { type Run, type SkillInvocations } from '@/domain/types';
+import { choosesModel, didWork, modelWork } from '@/domain/modelWork';
 import type { CohortFilter } from './cohortTypes';
 
 function runUsedDefinition(run: Run, definition: string, skillInvocations: SkillInvocations): boolean {
@@ -9,27 +10,7 @@ function runUsedDefinition(run: Run, definition: string, skillInvocations: Skill
   return Object.values(byStep).some((list) => list.some((inv) => inv.name === definition));
 }
 
-type Work = ModelRecord & Pick<Run, 'effort'>;
-
-export function modelWork(run: Run): readonly Work[] {
-  const reached = run.steps.filter((step) => step.state !== 'pending');
-  return reached.length > 0 ? reached : [run];
-}
-
-function didWork(work: Work, { provider, model, modelVersion, effort }: CohortFilter): boolean {
-  return (
-    (provider === 'all' || runModels[work.model].provider === provider) &&
-    (model === 'all' || work.model === model) &&
-    (modelVersion === 'all' || work.modelVersion === modelVersion) &&
-    (effort === 'all' || work.effort === effort)
-  );
-}
-
-function countedFor(run: Run, filter: CohortFilter): Run[] {
-  if ([filter.provider, filter.model, filter.modelVersion, filter.effort].every((choice) => choice === 'all')) return [run];
-  if (!modelWork(run).some((work) => didWork(work, filter))) return [];
-  return [{ ...run, steps: run.steps.filter((step) => step.state !== 'pending' && didWork(step, filter)) }];
-}
+const usedChoice = (run: Run, filter: CohortFilter) => !choosesModel(filter) || modelWork(run).some((work) => didWork(work, filter));
 
 function matchesExtras(run: Run, filter: CohortFilter, skillInvocations: SkillInvocations): boolean {
   if (filter.workflow !== 'all' && run.workflow !== filter.workflow) return false;
@@ -40,7 +21,7 @@ function matchesExtras(run: Run, filter: CohortFilter, skillInvocations: SkillIn
 }
 
 export function filterCohort(runs: readonly Run[], filter: CohortFilter, skillInvocations: SkillInvocations = {}): Run[] {
-  return runs
-    .filter((run) => (filter.kind === 'all' || run.kind === filter.kind) && matchesExtras(run, filter, skillInvocations))
-    .flatMap((run) => countedFor(run, filter));
+  return runs.filter(
+    (run) => (filter.kind === 'all' || run.kind === filter.kind) && matchesExtras(run, filter, skillInvocations) && usedChoice(run, filter),
+  );
 }

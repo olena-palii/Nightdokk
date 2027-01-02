@@ -6,6 +6,7 @@ const DETAILS = [
   '#/runs/orchestrators/run-110/overview',
   '#/run/run-104/effort',
   '#/stages/review',
+  '#/stages/rev-diff',
   '#/library/design-review',
   '#/blind-tests/new',
   '#/blind-tests/bt-1',
