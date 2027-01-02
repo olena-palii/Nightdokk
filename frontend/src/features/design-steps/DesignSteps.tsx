@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { reopenStatus, type Design, type DesignStatus } from '@/domain/designs';
+import { openQuestions, reopenStatus, type Design, type DesignStatus } from '@/domain/designs';
 import { useDesignManager } from '@/features/design-parts/useDesignManager';
 import { reopenedReply } from '@/features/design-talk/designReplies';
 import { timeNow } from '@/features/manager-chat/useChatLog';
@@ -28,7 +28,7 @@ export function DesignSteps({ design, onTalk }: { design: Design; onTalk: () => 
       <Button size="sm" variant={design.status === 'idea' ? 'primary' : undefined} aria-haspopup="dialog" onClick={onTalk}>
         {talked ? 'Continue discussion' : 'Start discussion'}
       </Button>
-      {design.status === 'design' ? (
+      {design.status === 'design' && openQuestions(design).length === 0 ? (
         <Button size="sm" onClick={() => moveTo(design.id, 'in_progress')}>
           Start work
         </Button>
