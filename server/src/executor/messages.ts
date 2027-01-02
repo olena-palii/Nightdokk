@@ -511,6 +511,9 @@ export interface components {
       blocked: components['schemas']['RefusedHosts'] | null;
     };
     Nothing: Record<string, never>;
+    PauseMessage: {
+      pause: number;
+    };
     Place: {
       kind: 'session' | 'check';
       id: string;
@@ -609,6 +612,9 @@ export interface components {
         [key: string]: unknown;
       };
     };
+    ResumeMessage: {
+      resume: number;
+    };
     Said: {
       id: string;
       author: string;
@@ -644,7 +650,11 @@ export interface components {
       thread: string;
       resolved: boolean;
     };
-    ToExecutor: components['schemas']['RequestMessage'] | components['schemas']['CancelMessage'];
+    ToExecutor:
+      | components['schemas']['RequestMessage']
+      | components['schemas']['CancelMessage']
+      | components['schemas']['PauseMessage']
+      | components['schemas']['ResumeMessage'];
     WorkAnswer: {
       has_work: boolean;
     };

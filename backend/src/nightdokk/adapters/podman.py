@@ -3,7 +3,6 @@ from collections.abc import Generator, Iterator, Mapping
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from tempfile import TemporaryFile
 from threading import Event
 from uuid import UUID
 
@@ -14,7 +13,6 @@ from nightdokk.adapters.agent_files.by_provider import AGENT_FILES
 from nightdokk.adapters.disk_space import check_free_space
 from nightdokk.adapters.podman_commands import (
     ANSWER_SECONDS,
-    COMMAND_SECONDS,
     OnStop,
     PodmanCli,
     PodmanCommands,
@@ -29,6 +27,7 @@ from nightdokk.adapters.podman_egress import (
     EgressNetworks,
     proxy_variables,
 )
+from nightdokk.adapters.podman_logs import PodmanLogs
 from nightdokk.core.models import BlockedHost, NetworkBlockedPayload
 from nightdokk.core.ports import ContainerInfo, ContainerSpec
 from nightdokk.core.provider_limits import LimitReading, LimitRequest
@@ -230,6 +229,7 @@ class LocalPodmanNode:
         self._instance_label = f"{INSTANCE_LABEL}={instance_id}"
         self._limits = limits
         self._commands = commands
+        self._logs = PodmanLogs(self._binary, commands)
         self._egress = EgressNetworks(self._cli, self._instance_label)
 
     def workspace_problem(self, provider: str, workspace: Path) -> str | None:
@@ -456,20 +456,10 @@ class LocalPodmanNode:
         ]
 
     def stream_logs(self, container_id: str) -> Iterator[str]:
-        return self._commands.follow((self._binary, "logs", "--follow", "--", container_id), None)
+        return self._logs.stream(container_id)
 
     def read_ended_log(self, container_id: str, max_bytes: int) -> Iterator[str]:
-        command = (self._binary, "logs", "--", container_id)
-        with TemporaryFile() as whole_log:
-            size = 0
-            for piece in self._commands.read(command, COMMAND_SECONDS):
-                encoded = piece.encode()
-                if size <= max_bytes:
-                    whole_log.write(encoded[: max_bytes + 1 - size])
-                size += len(encoded)
-            whole_log.seek(0)
-            for copied in whole_log:
-                yield copied.decode(errors="replace")
+        return self._logs.read_ended(container_id, max_bytes)
 
     def check_disk_space_bytes(self, path: Path) -> int:
         return check_free_space(path, self._limits.min_free_bytes)
