@@ -204,3 +204,4 @@ def test_a_stop_before_a_branch_is_looked_up_runs_no_further_git_command(
     assert len(seen) == looks_before + 1
     assert calls.read_text(encoding="utf-8") == seen[-1]
     assert ("show-ref" in seen[-1]) == (looks_before == 1)
+    assert "for-each-ref" not in seen[-1]
