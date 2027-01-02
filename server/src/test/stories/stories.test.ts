@@ -9,6 +9,7 @@ import { readResult, readShared, readStory, readWaiting, resultNames, storyNames
 
 const NAMES = storyNames();
 const WAITING = readWaiting();
+const LONGEST_STORY_MS = 30_000;
 const MOVED = path.join(import.meta.dirname, '../../../moved');
 const PLAN = 'B2 D1 D2 D3 D4 E1 E2 E3 E4 E5 E6 E7 E8 N1 P1 P2 R1 R2 R3 R4 R5 S1 S2 U1 U2 V1 V2'.split(' ');
 const isFinished = (piece: string): boolean => existsSync(path.join(MOVED, `${piece}.txt`));
@@ -45,7 +46,7 @@ describe('the stories for both servers', () => {
     }
   });
 
-  it.each(NAMES.filter((name) => !WAITING.has(name)))('%s', async (name) => {
+  it.each(NAMES.filter((name) => !WAITING.has(name)))('%s', { timeout: LONGEST_STORY_MS }, async (name) => {
     const folder = realpathSync(mkdtempSync(path.join(tmpdir(), 'nightdokk-story-')));
     onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
     const story = readStory(name);

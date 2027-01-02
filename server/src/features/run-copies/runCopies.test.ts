@@ -6,7 +6,7 @@ import { inserted, sql } from '../../database/sql.ts';
 import { idOf, NOW } from '../../test/samples.ts';
 import { aRun, aStep } from '../../test/storedRuns.ts';
 import { SqliteRunCopyRepository } from './repository.ts';
-import { noCopies, RunCopies } from './runCopies.ts';
+import { RunCopies } from './runCopies.ts';
 
 const MINUTE = 60;
 const GITHUB = 'https://github.com/someone/project.git';
@@ -69,10 +69,6 @@ describe('the folder a run starts from', () => {
     world.remoteUrl = () => Promise.resolve(GITHUB);
     await world.look(MINUTE);
     expect(await world.folder()).toBe('copy');
-  });
-
-  it('a server without GitHub uses the folder of the owner', async () => {
-    expect(await noCopies.folderOf(aRun(2))).toBe('owner');
   });
 
   it('a run with an agent keeps its folder, whatever happens to the project', async () => {

@@ -49,7 +49,7 @@ export function joinServer(parts: ServerParts) {
   const nodeId = registerLocalNode(database, clock.now());
   const records = recordsOf(database);
   const { executors, keep, ready } = parts.keepExecutor((node) => sessions.nodes.isRecovered(node), nodeId);
-  const github = joinGitHub();
+  const github = joinGitHub({ ...parts, database, executors });
   const needs: SessionNeeds = {
     ...parts,
     records,

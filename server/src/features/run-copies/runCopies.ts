@@ -35,8 +35,6 @@ interface Problem {
 
 const held = (message: string): QueueHold => create(QueueHold, { kind: 'github', message });
 
-export const noCopies: RunSources = { folderOf: () => Promise.resolve('owner') };
-
 type ErrorKind = abstract new (...args: never) => Error;
 
 const isFresh = (fetchedAt: Time | null, milliseconds: number, now: Time): boolean =>

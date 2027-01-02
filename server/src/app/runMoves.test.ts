@@ -490,6 +490,25 @@ it('a run on GitHub publishes its commit, asks for approval once and follows the
   expect(world.statesOf([id])).toEqual(['completed']);
 });
 
+it('a run that waited for you is running as soon as its return is saved', async () => {
+  const { world, id } = await startedWorld();
+  world.request = REQUEST;
+  await world.endRound(id, true, { commit: FIXED });
+  world.request = { ...REQUEST, wanted: FIXED };
+  await world.tick();
+  expect(world.statesOf([id])).toEqual(['waiting_input']);
+  const transaction = world.sessions.transaction.bind(world.sessions);
+  const saved: unknown[] = [];
+  world.sessions.transaction = (work) => {
+    const result = transaction(work);
+    if (world.returnsOf(id).length > 0) saved.push(world.statesOf([id]));
+    return result;
+  };
+  world.judge(false);
+  await world.tick();
+  expect(saved[0]).toEqual(['running']);
+});
+
 it('a run that waits for you without a pull request is not looked at again', async () => {
   const { world, id } = await startedWorld(GATED);
   world.isChecked = false;

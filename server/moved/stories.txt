@@ -1,4 +1,4 @@
-backend/tests/test_runs_on_github.py | 4451d040ffcc | parts moved to server/src/test/stories/stories.test.ts
+backend/tests/test_runs_on_github.py | 4451d040ffcc | moved to server/src/test/stories/stories.test.ts
   test_a_run_waits_for_github_goes_back_and_ends_with_its_merge | replaced by server/stories/github-failed-check-then-merged-by-hand.json
   test_a_run_without_a_change_is_done_and_opens_nothing | replaced by server/stories/github-no-change-opens-nothing.json
   test_a_pull_request_closed_by_hand_stops_the_agent_that_works_on_it | replaced by server/stories/github-closed-by-hand-while-the-agent-works.json
@@ -40,4 +40,5 @@ backend/tests/test_runs_on_github.py | 4451d040ffcc | parts moved to server/src/
   test_a_comment_that_a_new_agent_was_told_is_answered | replaced by server/stories/github-a-new-agent-answers-the-comments.json
   test_a_comment_that_was_deleted_or_refused_does_not_hold_the_others_up | replaced by server/stories/github-a-deleted-or-refused-comment.json
   test_a_thread_whose_newest_comment_got_no_answer_stays_open | replaced by server/stories/github-the-newest-comment-without-an-answer.json
+  test_a_run_that_goes_back_is_running_as_soon_as_its_return_is_saved | replaced by 'a run that waited for you is running as soon as its return is saved' in server/src/app/runMoves.test.ts
 backend/tests/fake_github.py | e92561e54b31 | left out, because server/src/test/pretendGitHub.ts and server/src/test/stories/pretendGitHub.ts take its place
