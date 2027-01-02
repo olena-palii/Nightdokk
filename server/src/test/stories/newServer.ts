@@ -130,6 +130,9 @@ function partsOf({ folder, home, clock, connection, providers }: PretendParts, e
   };
 }
 
+export const serverPartsOf = (given: PretendParts) =>
+  partsOf(given, new MortalExecutor(given.executor.of()), new PretendPauses(given.clock));
+
 export async function startNewServer(given: PretendParts) {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   onTestFinished(() => void vi.useRealTimers());

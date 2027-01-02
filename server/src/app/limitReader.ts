@@ -5,7 +5,7 @@ import type { ClockPort, LimitQuestion, LimitReading, ProviderPort, Providers } 
 import type { LimitRepositoryPort, SessionRepositoryPort } from '../core/repositories.ts';
 import { later, millisecondsBetween, type Time } from '../core/time.ts';
 import { LimitWindow } from '../core/usage.ts';
-import { type BackgroundJob, guarded, repeat } from './background.ts';
+import { type BackgroundJob, endsSoonAfter, guarded, repeat } from './background.ts';
 import { refusedWithoutResetAt } from './recovery.ts';
 
 const MINUTE = 60_000;
@@ -46,7 +46,9 @@ export class LimitReader implements BackgroundJob {
   }
 
   async run(stopped: AbortSignal): Promise<void> {
-    await repeat(LOOK_MS, stopped, () => guarded(this.#parts.log, () => this.tick(stopped), 'The usage limits could not be read'));
+    await repeat(LOOK_MS, stopped, () =>
+      guarded(this.#parts.log, () => endsSoonAfter(stopped, this.tick(stopped)), 'The usage limits could not be read'),
+    );
   }
 
   async tick(stopped: AbortSignal): Promise<void> {
