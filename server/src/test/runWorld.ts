@@ -186,7 +186,6 @@ export class RunWorld {
       createRun(run, tags);
       this.order.push(run.id);
     };
-    this.stored.database.run(sql`PRAGMA synchronous = OFF`);
   }
 
   async start(profile = WORK, node_id = ID): Promise<string> {
