@@ -1,0 +1,85 @@
+backend/src/nightdokk/features/device_gate/api.py | c8297fd6ef3d | parts moved to server/src/features/device-gate/door.ts
+  _CLOSE_SECONDS | replaced by CLOSE_MS in server/src/features/device-gate/door.ts
+  _UnloggedProtocol | left out, because the TypeScript server writes no log of requests
+  network_server | replaced by openDoor in server/src/features/device-gate/door.ts
+  network_config | replaced by openDoor in server/src/features/device-gate/door.ts
+backend/src/nightdokk/features/network_site/api.py | fbae2a054828 | moved to server/src/features/network-site/site.ts, server/src/features/network-site/pages.ts, server/src/features/device-gate/door.ts
+  _listen_anew | replaced by listenOn in server/src/features/network-site/site.ts
+  _listen_again | replaced by listenOn in server/src/features/network-site/site.ts
+  _Pages | replaced by pagesIn in server/src/features/network-site/pages.ts
+  _Pages.lookup_path | replaced by firstWith in server/src/features/network-site/pages.ts
+  _product | replaced by HomeNetworkSite.#letIn in server/src/features/network-site/site.ts
+  _EmbeddedServer | replaced by openDoor in server/src/features/device-gate/door.ts
+  _EmbeddedServer.capture_signals | left out, because a server in Node takes no signals
+  _EmbeddedServer.finish | replaced by HomeNetworkSite.close with a wait in server/src/features/network-site/site.ts
+  _EmbeddedServer._wait_tasks_to_complete | replaced by close of listen in server/src/api/listen.ts
+  _Listening | replaced by the Door in server/src/features/device-gate/door.ts
+  HomeNetworkSite._site | replaced by HomeNetworkSite.#buildMissing and HomeNetworkSite.#folders in server/src/features/network-site/site.ts
+  HomeNetworkSite._listen | replaced by listenOn in server/src/features/network-site/site.ts
+  HomeNetworkSite._serve | replaced by HomeNetworkSite.#letIn in server/src/features/network-site/site.ts
+  HomeNetworkSite._stop | replaced by close of the Door in server/src/features/device-gate/door.ts
+  HomeNetworkSite.finish | replaced by HomeNetworkSite.close with a wait in server/src/features/network-site/site.ts
+backend/src/nightdokk/features/network_site/ports.py | 27ce8bef68b8 | moved to server/src/features/network-site/site.ts
+  NetworkSite | replaced by the class HomeNetworkSite in server/src/features/network-site/site.ts
+  NetworkSite.is_open | replaced by HomeNetworkSite.isOpen in server/src/features/network-site/site.ts
+  NetworkSite.open | replaced by HomeNetworkSite.open in server/src/features/network-site/site.ts
+  NetworkSite.close | replaced by HomeNetworkSite.close in server/src/features/network-site/site.ts
+  NetworkSite.finish | replaced by HomeNetworkSite.close with a wait in server/src/features/network-site/site.ts
+backend/src/nightdokk/features/prototype_link/feature.py | f6988ef7d384 | moved to server/src/features/prototype-link/feature.ts
+  _SHARING | replaced by sharing in server/src/features/prototype-link/feature.ts
+  ask | replaced by askForLink in server/src/features/prototype-link/feature.ts
+  run | replaced by sharePrototype in server/src/features/prototype-link/feature.ts
+  _serve | replaced by serveUntil in server/src/features/prototype-link/feature.ts
+backend/src/nightdokk/features/prototype_link/service.py | ef0732b947ec | moved to server/src/features/prototype-link/feature.ts
+  RunningServer | replaced by the answer of LinkRequests.open in server/src/features/prototype-link/feature.ts
+  RunningServer.close | replaced by the answer of LinkRequests.open in server/src/features/prototype-link/feature.ts
+backend/src/nightdokk/features/remote_access/api.py | 4c3f5ba6ab9e | parts moved to server/src/features/remote-access/feature.ts
+  build_remote_access_router | replaced by remoteAccessRoutes in server/src/features/remote-access/feature.ts
+  GET /api/remote-access
+  PUT /api/remote-access
+  POST /api/remote-access/links
+  DELETE /api/remote-access/devices
+  DELETE /api/remote-access/devices/current
+backend/src/nightdokk/features/remote_access/feature.py | 4fce82f4dd0a | moved to server/src/features/remote-access/feature.ts
+  RemoteAccessWiring | replaced by RemoteAccessNeeds in server/src/features/remote-access/feature.ts
+  install | replaced by installRemoteAccess in server/src/features/remote-access/feature.ts
+backend/src/nightdokk/features/remote_access/models.py | dc12a1374986 | moved to server/src/features/remote-access/feature.ts, server/src/features/remote-access/service.ts
+backend/src/nightdokk/features/remote_access/ports.py | d853ad89a8f3 | moved to server/src/features/connected-devices/store.ts
+  RemoteAccessStore | replaced by the class SqliteRemoteAccessStore in server/src/features/connected-devices/store.ts
+  RemoteAccessStore.address | replaced by SqliteRemoteAccessStore.address in server/src/features/connected-devices/store.ts
+  RemoteAccessStore.turn_on | replaced by SqliteRemoteAccessStore.turnOn in server/src/features/connected-devices/store.ts
+  RemoteAccessStore.turn_off | replaced by SqliteRemoteAccessStore.turnOff in server/src/features/connected-devices/store.ts
+backend/src/nightdokk/features/remote_access/service.py | b3e9936d5d7f | moved to server/src/features/remote-access/service.ts
+  LINK_LIFETIME | replaced by LINK_LIFETIME_MS in server/src/features/remote-access/service.ts
+  REOPENING | left out, because only tests used the name of the task
+  _RETRY_SECONDS | replaced by RETRY_MS in server/src/features/remote-access/service.ts
+  _BUILD_RETRY_SECONDS | replaced by BUILD_RETRY_MS in server/src/features/remote-access/service.ts
+  _CLEANUP_SECONDS | replaced by CLEANUP_MS in server/src/features/remote-access/service.ts
+  _retry_seconds | replaced by retryAfter in server/src/features/remote-access/service.ts
+  RemoteAccessService._url | replaced by RemoteAccessService.newLink in server/src/features/remote-access/service.ts
+backend/tests/test_prototype_link.py | cb638312baf4 | parts moved to server/src/features/prototype-link/feature.test.ts
+  test_each_link_opens_the_prototype_on_one_device
+  test_a_connected_device_reaches_only_the_files_of_the_prototype
+  test_stopping_ends_the_access
+  test_a_second_share_of_the_same_worktree_leaves_the_first_running
+  test_the_command_ends_without_an_error
+backend/tests/test_remote_access.py | 4f085234fbf2 | moved to server/src/features/remote-access/feature.test.ts
+  test_the_access_log_keeps_no_code_and_still_works_for_the_main_server | replaced by the test "the log keeps no code of a link" in server/src/features/remote-access/feature.test.ts
+backend/tests/test_remote_access_restart.py | bd4980aaf807 | parts moved to server/src/features/remote-access/restart.test.ts, server/src/features/remote-access/feature.test.ts
+  test_a_device_stays_connected_after_a_restart
+  test_the_thirty_days_do_not_start_over
+  test_what_was_removed_stays_removed
+  test_a_removal_that_cannot_be_saved_is_not_reported_as_done
+  test_access_waits_for_the_home_network_and_keeps_the_devices
+  test_a_new_address_at_startup_forgets_the_devices_for_good
+  test_access_waits_for_its_old_port
+  test_turning_off_and_on_leaves_a_taken_port
+  test_a_site_that_cannot_be_built_is_built_later
+  test_nightdokk_starts_and_stops_while_the_site_is_not_open
+  test_access_turned_off_while_it_waits_is_not_opened_later
+  test_a_network_lost_while_running_is_shown_and_tried_again
+  test_a_stop_ends_an_open_stream_and_keeps_its_device
+  test_an_expired_device_is_deleted_when_nobody_looks
+  test_a_lost_network_does_not_wait_for_an_earlier_build_problem
+  test_the_state_names_the_link_that_still_works
+  test_an_address_that_changes_during_the_build_is_noticed

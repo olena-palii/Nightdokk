@@ -12,8 +12,8 @@ export interface Listening {
   close(waitMs: number): Promise<void>;
 }
 
-export async function listen(app: Pick<OpenAPIHono, 'fetch'>, port: number): Promise<Listening> {
-  const server = serve({ fetch: app.fetch, hostname: LOOPBACK, port, overrideGlobalObjects: false }) as Server;
+export async function listen(app: Pick<OpenAPIHono, 'fetch'>, port: number, host = LOOPBACK): Promise<Listening> {
+  const server = serve({ fetch: app.fetch, hostname: host, port, overrideGlobalObjects: false }) as Server;
   server.maxHeadersCount = 0;
   await once(server, 'listening');
   return {
