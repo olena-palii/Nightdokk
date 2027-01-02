@@ -4,6 +4,7 @@ import path from 'node:path';
 import { execPath, kill } from 'node:process';
 import { expect, it, onTestFinished } from 'vitest';
 import { EXECUTOR_PROGRAM } from '../test/executorProgram.ts';
+import { temporaryFolder } from '../test/storedSession.ts';
 import { startExecutor } from './startExecutor.ts';
 
 const SLOW = 60_000;
@@ -11,7 +12,7 @@ const NOT_RESPONDING = { kind: 'node_unavailable', message: 'Podman is not respo
 const WITHOUT_END = { lines: ['still here'], repeat: 1_000_000_000 };
 
 async function started() {
-  const executor = await startExecutor(EXECUTOR_PROGRAM);
+  const executor = await startExecutor({ ...EXECUTOR_PROGRAM, data: temporaryFolder() });
   onTestFinished(executor.stop);
   return executor;
 }
@@ -74,7 +75,7 @@ it('ends the waiting requests when the executor is killed', { timeout: SLOW }, a
 });
 
 it('ends the executor and its waiting work when the server is killed', { timeout: SLOW }, async () => {
-  const owner = spawn(execPath, [path.join(import.meta.dirname, '../test/executorOwner.ts')]);
+  const owner = spawn(execPath, [path.join(import.meta.dirname, '../test/executorOwner.ts'), temporaryFolder()]);
   owner.stderr.resume();
   const everyHolderOfStderrEnded = once(owner.stderr, 'close');
   const [line] = (await once(owner.stdout, 'data')) as [Buffer];
@@ -87,5 +88,5 @@ it.each([
   ['its program is missing', path.join(import.meta.dirname, 'no-python')],
   ['Node refuses its name', 'python\0'],
 ])('reports an executor that cannot start, because %s', async (_, python) => {
-  await expect(startExecutor({ ...EXECUTOR_PROGRAM, python })).rejects.toMatchObject(NOT_RESPONDING);
+  await expect(startExecutor({ ...EXECUTOR_PROGRAM, data: temporaryFolder(), python })).rejects.toMatchObject(NOT_RESPONDING);
 });

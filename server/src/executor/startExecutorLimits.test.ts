@@ -14,7 +14,7 @@ vi.mock(import('node:child_process'), async (original) => ({
 }));
 
 it('reports a computer without free files, where the process has no streams', async () => {
-  await expect(startExecutor(EXECUTOR_PROGRAM)).rejects.toMatchObject({
+  await expect(startExecutor({ ...EXECUTOR_PROGRAM, data: 'unused' })).rejects.toMatchObject({
     kind: 'node_unavailable',
     cause: { message: 'spawn EMFILE' },
   });

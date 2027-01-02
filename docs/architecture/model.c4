@@ -897,6 +897,7 @@ model {
   control.features.http -[imports]-> control.libraries.fastapi
   control.features.wiring -[imports]-> control.libraries.fastapi
   control.adapters.sqlite -[imports]-> control.libraries.sqlite3
+  control.executor -[imports]-> control.adapters
   control.checks -[imports]-> control.adapters
   control.checks -[imports]-> control.executor
   control.checks -[imports]-> control.libraries.subprocess

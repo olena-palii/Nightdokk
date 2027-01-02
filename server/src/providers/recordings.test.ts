@@ -1,26 +1,41 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import type { ProviderPort } from '../core/providers.ts';
+import { AntigravityProvider } from './antigravity.ts';
 import { ClaudeProvider } from './claude.ts';
+import { CodexProvider } from './codex.ts';
 
 const CLAUDE = new ClaudeProvider('claude');
+const CODEX = new CodexProvider('codex');
+const ANTIGRAVITY = new AntigravityProvider('agy');
 const FOLDER = path.join(import.meta.dirname, '../../../scripts/parser-recordings');
 const RECORDINGS = {
   claude: readFileSync(path.join(FOLDER, 'claude.jsonl'), 'utf8'),
   'claude-limits': readFileSync(path.join(FOLDER, 'claude-limits.jsonl'), 'utf8'),
+  codex: readFileSync(path.join(FOLDER, 'codex.jsonl'), 'utf8'),
+  'codex-limits': readFileSync(path.join(FOLDER, 'codex-limits.jsonl'), 'utf8'),
+  antigravity: readFileSync(path.join(FOLDER, 'antigravity.jsonl'), 'utf8'),
+  'antigravity-limits': readFileSync(path.join(FOLDER, 'antigravity-limits.jsonl'), 'utf8'),
 };
 
-function limitsOf(line: string): unknown {
-  try {
-    return CLAUDE.limitQuestion().readAnswer(line);
-  } catch (error) {
-    return { error: error instanceof Error ? error.message : error };
-  }
-}
+const limitsOf =
+  (provider: ProviderPort) =>
+  (line: string): unknown => {
+    try {
+      return provider.limitQuestion()?.readAnswer(line);
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : error };
+    }
+  };
 
 const PARSERS: Readonly<Record<keyof typeof RECORDINGS, (line: string) => unknown>> = {
   claude: (line) => CLAUDE.parseStreamLine(line),
-  'claude-limits': limitsOf,
+  'claude-limits': limitsOf(CLAUDE),
+  codex: (line) => CODEX.parseStreamLine(line),
+  'codex-limits': limitsOf(CODEX),
+  antigravity: (line) => ANTIGRAVITY.parseStreamLine(line),
+  'antigravity-limits': limitsOf(ANTIGRAVITY),
 };
 
 const result = '"type":"result","subtype":"success","is_error":false';
@@ -72,7 +87,17 @@ const ON_PURPOSE: readonly { readonly line: string; readonly reason: string; rea
   },
   {
     line: readAt('"1784000000"'),
-    reason: 'a reset time of the limits is not read as seconds since 1970 in a string',
+    reason: "a reset time of Claude's limits is not read as seconds since 1970 in a string",
+    result: null,
+  },
+  {
+    line: '{"id": 1, "result": {"rateLimits": {"primary": {"usedPercent": 10, "windowDurationMins": 300, "resetsAt": "1784000000"}}}}',
+    reason: "a reset time of Codex's limits is not read as seconds since 1970 in a string",
+    result: null,
+  },
+  {
+    line: '{"status": "SUCCESS", "command": {"name": "usage", "data": {"groups": [{"buckets": [{"id": "gemini-5h", "window": "5h", "remaining_fraction": 0.5, "reset_time": "1784000000"}]}]}}}',
+    reason: "a reset time of Antigravity's limits is not read as seconds since 1970 in a string",
     result: null,
   },
 ];

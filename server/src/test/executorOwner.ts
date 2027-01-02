@@ -1,7 +1,8 @@
+import { argv } from 'node:process';
 import { startExecutor } from '../executor/startExecutor.ts';
 import { EXECUTOR_PROGRAM } from './executorProgram.ts';
 
-const { connection } = await startExecutor(EXECUTOR_PROGRAM);
+const { connection } = await startExecutor({ ...EXECUTOR_PROGRAM, data: argv[2] ?? '' });
 let isReported = false;
 await connection.call(
   'executor.echo',

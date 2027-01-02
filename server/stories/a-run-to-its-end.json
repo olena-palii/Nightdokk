@@ -1,0 +1,19 @@
+{
+  "about": "An agent commits its work, the checks pass, you approve, and the run is completed.",
+  "steps": [
+    { "call": "POST /api/runs", "body": {"task": "Add a button", "tags": ["ui"]}, "save_as": "run" },
+    { "container": 1, "says": ["id", "progress", "tool"] },
+    { "call": "GET /api/runs/{run.id}" },
+    { "container": 1, "commits": "Add a button", "says": ["tool done", "done"], "exits": 0 },
+    { "pass_seconds": 10 },
+    { "call": "GET /api/runs/{run.id}" },
+    { "container": 2, "says": ["All good"], "exits": 0 },
+    { "pass_seconds": 10 },
+    { "call": "GET /api/runs/{run.id}", "save_as": "ready" },
+    { "call": "POST /api/runs/{ready.id}/approve", "body": {"session_id": "{ready.approval.session_id}"} },
+    { "pass_seconds": 10 },
+    { "call": "GET /api/runs/{run.id}" },
+    { "call": "GET /api/sessions/{run.session_ids.0}" },
+    { "call": "GET /api/sessions/{run.session_ids.0}/events/stream" }
+  ]
+}

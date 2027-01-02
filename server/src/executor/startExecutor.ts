@@ -12,14 +12,15 @@ interface Executor {
 interface ExecutorProgram {
   python: string;
   folder: string;
+  data: string;
   node: string;
 }
 
 type Child = ChildProcessByStdio<Writable, Readable, null>;
 
-function launch({ python, folder, node }: ExecutorProgram): Child {
+function launch({ python, folder, data, node }: ExecutorProgram): Child {
   try {
-    return spawn(python, ['-m', 'nightdokk.executor', '--node', node], {
+    return spawn(python, ['-m', 'nightdokk.executor', '--node', node, '--data', data], {
       cwd: folder,
       stdio: ['pipe', 'pipe', 'inherit'],
     });
@@ -32,8 +33,9 @@ function hasStreams(child: { stdin: Writable | undefined; stdout: Readable | und
   return child.stdin !== undefined && child.stdout !== undefined;
 }
 
-export async function startExecutor({ python, folder, node }: ExecutorProgram): Promise<Executor> {
-  const child = launch({ python, folder, node });
+export async function startExecutor(program: ExecutorProgram): Promise<Executor> {
+  const { node } = program;
+  const child = launch(program);
   const failed = new Promise<Error>((resolve) => child.once('error', resolve));
   if (!hasStreams(child)) throw notResponding(await failed);
   const closed = new Promise<void>((resolve) => child.once('close', () => resolve()));
