@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import { Badge, CountBadge, type StatusTone } from './Badge';
 import { Button } from './Button';
 import { ChatInput } from './ChatInput';
-import { Attachment, Message } from './ChatMessage';
+import { Attachment, Message, SystemMessage } from './ChatMessage';
 import { ChatScroll, useFollowLatest } from './ChatScroll';
 import { Chip } from './Chip';
 import { Markdown } from './Markdown';
@@ -15,12 +15,18 @@ import { useManagerDock } from './ManagerDock';
 import { ManagerWindow } from './ManagerWindow';
 import { useOverlay } from './overlayStack';
 
+export interface FloatingChatEvent {
+  text: string;
+  href?: string;
+}
+
 export interface FloatingChatMessage {
   id: string;
-  sender: 'user' | 'assistant';
+  sender: 'user' | 'assistant' | 'system';
   text: string;
   at?: string;
   files?: readonly File[];
+  events?: readonly FloatingChatEvent[];
 }
 
 export interface FloatingChatQuickAction {
@@ -61,6 +67,10 @@ export interface FloatingChatProps {
 
 function chatMarkdown(title: string, author: string, messages: readonly FloatingChatMessage[]): string {
   const lines = messages.map((message) => {
+    if (message.sender === 'system') {
+      const events = (message.events ?? []).map((event) => `\n- ${event.text}`).join('');
+      return `${message.text}\n${events}`;
+    }
     const who = message.sender === 'user' ? 'You' : author;
     const files = (message.files ?? []).map((file) => `\n- Attached: ${file.name}`).join('');
     return `**${who}**${message.at ? ` · ${message.at}` : ''}\n\n${message.text}${files}`;
@@ -347,14 +357,20 @@ function MessageLog({ author, welcome, messages }: Pick<FloatingChatProps, 'welc
   return (
     <ChatScroll follow={follow} frameClassName="min-h-0 flex-1" className="h-full px-3 py-2.5">
       <Message author={author}>{welcome}</Message>
-      {messages.map((message) => (
-        <Message key={message.id} author={message.sender === 'user' ? 'You' : author} mine={message.sender === 'user'} meta={message.at}>
-          {message.sender === 'assistant' ? <Markdown>{message.text}</Markdown> : message.text}
-          {(message.files ?? []).map((file, index) => (
-            <Attachment key={index} file={file} />
-          ))}
-        </Message>
-      ))}
+      {messages.map((message) =>
+        message.sender === 'system' ? (
+          <SystemMessage key={message.id} events={message.events ?? []}>
+            {message.text}
+          </SystemMessage>
+        ) : (
+          <Message key={message.id} author={message.sender === 'user' ? 'You' : author} mine={message.sender === 'user'} meta={message.at}>
+            {message.sender === 'assistant' ? <Markdown>{message.text}</Markdown> : message.text}
+            {(message.files ?? []).map((file, index) => (
+              <Attachment key={index} file={file} />
+            ))}
+          </Message>
+        ),
+      )}
     </ChatScroll>
   );
 }

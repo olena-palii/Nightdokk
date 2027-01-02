@@ -12,11 +12,11 @@ export interface ReviewSources {
   tickets: readonly Ticket[];
 }
 
-function reviewed(run: Run, manager: Manager): Run {
-  const answer = managerAnswer(run, manager.approver, MANAGER_VIEWS[run.id]);
+function reviewed(waiting: Run, manager: Manager): Run {
+  const answer = managerAnswer(waiting, manager.approver, MANAGER_VIEWS[waiting.id]);
+  if (answer.kind === 'none') return { ...waiting, verdict: undefined };
+  const run = { ...waiting, managerChecking: undefined };
   switch (answer.kind) {
-    case 'none':
-      return { ...run, verdict: undefined };
     case 'leave':
       return { ...run, verdict: { managerId: manager.id, decision: 'left', reason: answer.reason } };
     case 'approve': {

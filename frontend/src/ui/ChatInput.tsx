@@ -10,7 +10,6 @@ import { DictationButton, appendDictation } from './Dictation';
 export interface ChatInputFiles {
   files: readonly File[];
   onChange: (files: File[]) => void;
-  onAdded?: () => void;
 }
 
 export interface ChatInputProps {
@@ -44,7 +43,6 @@ function useAttach(attachments: ChatInputFiles | undefined) {
   const attach = (incoming: readonly File[]) => {
     if (!attachments || incoming.length === 0) return;
     const result = addAttachments(attachments.files, incoming);
-    attachments.onAdded?.();
     attachments.onChange(result.files);
     setProblem(result.problem);
   };
