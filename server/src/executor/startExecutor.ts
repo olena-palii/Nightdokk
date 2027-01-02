@@ -1,12 +1,17 @@
-import { type ChildProcessByStdio, spawn } from 'node:child_process';
+import { type ChildProcessByStdio, execFile, spawn } from 'node:child_process';
+import { kill } from 'node:process';
 import type { Readable, Writable } from 'node:stream';
+import { promisify } from 'node:util';
 import { Connection } from './connection.ts';
 import { notResponding } from './executorError.ts';
+
+const LONGEST_LIST_MS = 5000;
 
 export interface StartedExecutor {
   connection: Connection;
   pid: number | undefined;
   stop: () => Promise<void>;
+  kill: () => Promise<void>;
 }
 
 interface ExecutorProgram {
@@ -31,6 +36,35 @@ function launch({ python, folder, data, node, gitleaksInstaller, env }: Executor
   } catch (error) {
     throw notResponding(error);
   }
+}
+
+function signalGroup(group: number, signal: NodeJS.Signals): void {
+  try {
+    kill(-group, signal);
+  } catch {
+    return;
+  }
+}
+
+async function groupsStartedBy(parent: number): Promise<number[]> {
+  const columns = ['pid=', 'ppid=', 'pgid='].flatMap((column) => ['-o', column]);
+  try {
+    const { stdout } = await promisify(execFile)('ps', ['-A', ...columns], { timeout: LONGEST_LIST_MS });
+    const rows = stdout.split('\n').map((line) => line.trim().split(/\s+/).map(Number));
+    return rows.flatMap(([pid, ppid, group]) => (pid !== undefined && ppid === parent && group === pid ? [pid] : []));
+  } catch {
+    return [];
+  }
+}
+
+async function killWithPrograms(child: Child): Promise<void> {
+  const { pid } = child;
+  if (pid === undefined || !child.kill('SIGSTOP')) return;
+  const groups = await groupsStartedBy(pid);
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  for (const group of groups) signalGroup(group, 'SIGKILL');
+  signalGroup(pid, 'SIGTERM');
+  child.kill('SIGKILL');
 }
 
 function hasStreams(child: { stdin: Writable | undefined; stdout: Readable | undefined }): boolean {
@@ -71,5 +105,6 @@ export async function startExecutor(program: ExecutorProgram, signal?: AbortSign
       connection.end(new Error('The server stopped the executor'));
       return closed;
     },
+    kill: () => killWithPrograms(child),
   };
 }
