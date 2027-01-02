@@ -13,6 +13,7 @@ import { updateRoutes } from '../features/updates/feature.ts';
 import { analyticsRoutes } from '../features/analytics/feature.ts';
 import { issueRoutes } from '../features/issues/feature.ts';
 import { requestAnswerRoutes } from '../features/request-answers/feature.ts';
+import { resourceUsageRoutes } from '../features/resource-usage/feature.ts';
 import { settingsRoutes } from '../features/settings/feature.ts';
 
 const nothing = {} as never;
@@ -34,6 +35,7 @@ const app = createApi({
     issueRoutes(nothing),
     analyticsRoutes(nothing),
     settingsRoutes(nothing),
+    resourceUsageRoutes(nothing),
   ],
 });
 
