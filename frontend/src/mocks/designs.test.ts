@@ -1,19 +1,30 @@
 import { expect, it } from 'vitest';
-import { designStatuses, isClosed } from '@/domain/designs';
-import { designOfTicket } from '@/domain/designStories';
+import { designState, designStates } from '@/domain/designs';
+import { designFinished, designOfTicket, storyOfDesign } from '@/domain/designStories';
 import { runIdsOf } from '@/domain/tasks';
 import { isParted, partsRefusal, picturesIn } from '@/domain/designParts';
 import { changesSinceApproval, criteriaOf, designSections, numberedVersions, picturesOf, sectionsOf, textOf } from '@/domain/designText';
 import { INITIAL_DESIGNS, LAST_DESIGN_NUMBER } from './designs';
 import { withHomeRuns } from './homeRuns';
-import { INITIAL_NOTES, INITIAL_RUNS, INITIAL_TASKS, INITIAL_TICKETS } from './mockData';
+import { INITIAL_BOARDS, INITIAL_NOTES, INITIAL_RUNS, INITIAL_TASKS, INITIAL_TICKETS } from './mockData';
 import { MAX_TABLE_ROWS } from '@/domain/proofs';
 
 const repeated = (ids: readonly string[]) => ids.filter((id, index) => ids.indexOf(id) !== index);
 
-it('shows every status, an open design without a story, and one that changed after its approval', () => {
-  expect(new Set(INITIAL_DESIGNS.map(({ status }) => status))).toEqual(new Set(designStatuses));
-  expect(INITIAL_DESIGNS.some((design) => design.status === 'design' && design.storyId === null && !isClosed(design))).toBe(true);
+it('gives every design a story of its own, on a board of its project', () => {
+  const stories = INITIAL_DESIGNS.map((design) => {
+    const story = storyOfDesign(design, INITIAL_TICKETS);
+    return { design: design.id, story: story?.id, project: INITIAL_BOARDS.find(({ id }) => id === story?.boardId)?.projectId };
+  });
+  expect(stories.map(({ project }) => project)).toEqual(INITIAL_DESIGNS.map(({ projectId }) => projectId));
+  expect(repeated(stories.map(({ story }) => story ?? ''))).toEqual([]);
+});
+
+it('shows every state, and a design that changed after its approval', () => {
+  const states = INITIAL_DESIGNS.map((design) =>
+    designState(design, designFinished(design, { tickets: INITIAL_TICKETS, runs: INITIAL_RUNS })),
+  );
+  expect(new Set(states)).toEqual(new Set(designStates));
   expect(INITIAL_DESIGNS.some((design) => changesSinceApproval(design).length > 0)).toBe(true);
 });
 

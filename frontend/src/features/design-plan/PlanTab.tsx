@@ -15,7 +15,7 @@ export function PlanTab({ design }: { design: Design }) {
   const work = ticketsOfDesign(design, { designs, tickets });
   return (
     <div className="space-y-8">
-      {work.length === 0 ? <EmptyState>No plan yet.</EmptyState> : <WorkPlanView plan={workPlan(work, book)} />}
+      {work.every(({ id }) => id === design.storyId) ? <EmptyState>No plan yet.</EmptyState> : <WorkPlanView plan={workPlan(work, book)} />}
       <CoveragePanel design={design} />
     </div>
   );

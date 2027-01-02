@@ -4,6 +4,7 @@ import { textOf } from '@/domain/designText';
 import { splitAnswers } from '@/domain/managers';
 import { QuestionForm } from '@/features/agent-question/QuestionForm';
 import { RecordText } from '@/features/record-text/RecordText';
+import { useDesignFinished } from '@/features/design-parts/useDesignState';
 import { useDesignsStore } from '@/store/designs';
 import { useLeadSetupStore } from '@/store/leadSetup';
 import { useManagersStore } from '@/store/managers';
@@ -39,7 +40,7 @@ export function DesignQuestions({ design, onSent, onPart }: DesignQuestionsProps
   const { managers, leads } = useManagersStore();
   const { profileOf } = useLeadSetupStore();
   const done = profileOf(design.projectId).approver === 'you' ? ASKS_APPROVAL : APPROVES;
-  const questions = openQuestions(design);
+  const questions = openQuestions(design, useDesignFinished()(design));
   const { answers, open } = splitAnswers(questions);
   const send = () => {
     answerQuestions(design.id);

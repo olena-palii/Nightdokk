@@ -276,11 +276,21 @@ function NotesPage({ route, nav: { navigate, openRunById } }: PageProps<'notes'>
   return <NotesView noteId={route.noteId} onSelectNote={(noteId) => navigate({ page: 'notes', noteId })} onOpenRun={openRunById} />;
 }
 
-function DesignsPage({ route, nav: { navigate, backRoute, goBack } }: PageProps<'designs'>) {
+function DesignsPage({ route, nav }: PageProps<'designs'>) {
+  const { navigate, backRoute, goBack } = nav;
   return (
     <DesignsView
       designId={route.designId}
-      place={route.place}
+      renderStory={(design) => (
+        <TaskPage
+          key={`${design.id} ${JSON.stringify(route.place)}`}
+          taskId={design.storyId}
+          design={{ place: route.place }}
+          backLabel={routeLabel(backRoute)}
+          onBack={goBack}
+          onOpenRun={openTaskRun(nav)}
+        />
+      )}
       backLabel={routeLabel(backRoute)}
       onBack={goBack}
       onOpen={(designId) => navigate({ page: 'designs', designId })}

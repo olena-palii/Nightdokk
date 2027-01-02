@@ -3,6 +3,7 @@ import { splitAnswers, type Answer, type Manager } from '@/domain/managers';
 import { QuestionForm } from '@/features/agent-question/QuestionForm';
 import { askersOf, countedQuestions } from '@/features/design-questions/askers';
 import { DesignQuestions } from '@/features/design-questions/DesignQuestions';
+import { useDesignFinished } from '@/features/design-parts/useDesignState';
 import { SendAnswers, countedAnswers } from '@/features/design-questions/SendAnswers';
 import { useDesignsAsking } from '@/features/design-questions/useDesignsAsking';
 import { RecordLink } from '@/features/linked-text/RecordLink';
@@ -40,7 +41,8 @@ function OwnQuestions({ manager }: { manager: Manager }) {
 
 function QuestionsOfDesign({ design }: { design: Design }) {
   const { managers, leads } = useManagersStore();
-  const askers = askersOf(design, [...managers, ...leads]).map(({ name }) => name);
+  const finished = useDesignFinished()(design);
+  const askers = askersOf(design, finished, [...managers, ...leads]).map(({ name }) => name);
   return (
     <section aria-label={design.title} className="space-y-3 border-t border-divider pt-4 first:border-t-0 first:pt-0">
       <div className="[overflow-wrap:anywhere]">
@@ -48,7 +50,7 @@ function QuestionsOfDesign({ design }: { design: Design }) {
           <RecordLink to={{ page: 'designs', designId: design.id }}>{design.title}</RecordLink>
         </h2>
         <p className="text-style-caption">
-          {countedQuestions(openQuestions(design).length)} of {askers.join(' and ')}
+          {countedQuestions(openQuestions(design, finished).length)} of {askers.join(' and ')}
         </p>
       </div>
       <DesignQuestions design={design} />

@@ -64,6 +64,19 @@ function useBoardActions({ runs, boards, nextKey, setBoards, setTickets }: Board
     [nextKey, projectOfBoard, setTickets],
   );
 
+  const addIdeaStory = useCallback(
+    (projectId: string, title: string): string => {
+      const known = boards.find((board) => board.projectId === projectId && !board.archived && !board.small);
+      const boardId = known?.id ?? `brd-${newId()}`;
+      if (!known) setBoards((previous) => [...previous, { id: boardId, key: nextKey(projectId), projectId, name: 'Ideas' }]);
+      const id = `st-${newId()}`;
+      const story = newTicket({ id, key: nextKey(projectId), boardId, title: title.trim(), type: 'story' });
+      setTickets((previous) => [...previous, story]);
+      return id;
+    },
+    [boards, nextKey, setBoards, setTickets],
+  );
+
   const moveTask = useCallback(
     (taskId: string, column: BoardColumn) =>
       setTickets((previous) => {
@@ -85,7 +98,10 @@ function useBoardActions({ runs, boards, nextKey, setBoards, setTickets }: Board
     [runs, setTickets],
   );
 
-  return useMemo(() => ({ addBoard, addStory, moveTask, closeAsWontDo }), [addBoard, addStory, moveTask, closeAsWontDo]);
+  return useMemo(
+    () => ({ addBoard, addStory, addIdeaStory, moveTask, closeAsWontDo }),
+    [addBoard, addStory, addIdeaStory, moveTask, closeAsWontDo],
+  );
 }
 
 interface DependencySources {

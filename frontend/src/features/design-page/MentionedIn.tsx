@@ -3,7 +3,8 @@ import type { Design } from '@/domain/designs';
 import { mentionsOf } from '@/domain/mentions';
 import type { PrototypeRoute } from '@/domain/route';
 import { ticketType } from '@/domain/tickets';
-import { DesignStatusIcon } from '@/features/design-parts/DesignStatusIcon';
+import { DesignStateIcon } from '@/features/design-parts/DesignStateIcon';
+import { useDesignState } from '@/features/design-parts/useDesignState';
 import { RecordLink } from '@/features/linked-text/RecordLink';
 import { Part } from '@/features/page-part/Part';
 import { TypeIcon } from '@/features/task-type/TypeIcon';
@@ -25,6 +26,7 @@ function Mention({ icon, to, children }: { icon: ReactNode; to: PrototypeRoute; 
 export function MentionedIn({ design }: { design: Design }) {
   const { tickets: everyTicket } = useBoardsStore();
   const { designs: everyDesign } = useDesignsStore();
+  const stateOf = useDesignState();
   const { tickets, designs } = mentionsOf(design.id, { designs: everyDesign, tickets: everyTicket });
   if (tickets.length + designs.length === 0) return null;
   return (
@@ -36,9 +38,9 @@ export function MentionedIn({ design }: { design: Design }) {
               {ticket.key} {ticket.title}
             </Mention>
           ))}
-          {designs.map(({ id, title, status }) => (
-            <Mention key={id} icon={<DesignStatusIcon status={status} />} to={{ page: 'designs', designId: id }}>
-              {id} {title}
+          {designs.map((other) => (
+            <Mention key={other.id} icon={<DesignStateIcon state={stateOf(other)} />} to={{ page: 'designs', designId: other.id }}>
+              {other.id} {other.title}
             </Mention>
           ))}
         </ul>

@@ -101,7 +101,7 @@ function useMockSlices(initialRuns: Run[], initialProjectClones: ProjectClone[],
     }),
     [profileOf, projectList],
   );
-  const designs = useMockDesigns(boards.store, approvalOf, runs.store.runs);
+  const designs = useMockDesigns(boards.store.tickets, approvalOf, runs.store.runs);
   const { tickets } = boards.store;
   const reviewWaitingRuns = useCallback(
     (list: readonly Manager[], managerId: string) => setRuns((previous) => reviewRuns(previous, managerId, { managers: list, tickets })),
