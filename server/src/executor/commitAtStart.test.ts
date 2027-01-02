@@ -1,24 +1,27 @@
+import path from 'node:path';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { newLog } from '../test/devices.ts';
 import { git, repository } from '../test/realExecutor.ts';
-import { temporaryFolder } from '../test/storedSession.ts';
+import { commitFile } from '../test/updates.ts';
 import { commitAtStart } from './commitAtStart.ts';
 
-it('the commit of the folder is read, whatever repository the environment names', () => {
+it('the commit of the folder is read, whatever the environment says about repositories', () => {
   const [code, other] = [repository(), repository()];
-  git(other, 'commit', '--allow-empty', '-q', '-m', 'another');
-  vi.stubEnv('GIT_DIR', `${other}/.git`);
+  git(code, 'commit', '--allow-empty', '-q', '-m', 'only here');
+  vi.stubEnv('GIT_OBJECT_DIRECTORY', path.join(other, '.git/objects'));
   onTestFinished(() => void vi.unstubAllEnvs());
   const log = newLog();
   const commit = commitAtStart(code, log);
   vi.unstubAllEnvs();
   expect(commit).toBe(git(code, 'rev-parse', 'HEAD'));
-  expect(commit).not.toBe(git(other, 'rev-parse', 'HEAD'));
   expect(log.warning).not.toHaveBeenCalled();
 });
 
-it('a folder without a repository has no version, and the log says so', () => {
+it('a folder without a repository of its own has no version, and the log says so', () => {
   const log = newLog();
-  expect(commitAtStart(temporaryFolder(), log)).toBeNull();
+  const around = repository();
+  commitFile(around, 'inside/code.py', 'first\n');
+  const inside = path.join(around, 'inside');
+  expect(commitAtStart(inside, log)).toBeNull();
   expect(log.warning).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('The running version of Nightdokk is unknown'));
 });
