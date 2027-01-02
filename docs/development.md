@@ -438,13 +438,13 @@ This is refused while an update is not finished.
 - If the running code has commits that `main` does not have, the command stops and prints the `--to` it needs to leave them.
 - For an older commit of `main`, name it: `npm run update -- --to <commit>`. A version that does not know a migration your database already has is refused, and so is one that is too old to check the database before it starts.
 
-The next test still knows only the Python server and cannot run until it is changed. It tests a good update, one of only the page and three failed ones while a real container works, with a throwaway project, database and image (about 5 minutes and 2 GB of disk space, and it downloads packages that are not in the cache):
+The next test tries a good update, one of only the page and two failed ones while a real container works. It has a throwaway project, database, volumes and image, and ports of its own, so it can run beside your Nightdokk. It takes about 5 minutes and 2 GB of disk space, and it downloads packages that are not in the cache:
 
 ```sh
-NIGHTDOKK_SMOKE_IMAGE=localhost/nightdokk-session:dev uv --directory backend run pytest tests/test_update_podman.py
+NIGHTDOKK_SMOKE_IMAGE=localhost/nightdokk-session:dev node --test scripts/updates/with-podman.test.mjs
 ```
 
-CI builds no session image, so it skips this test. `tests/test_update_continuity.py` runs there instead: with a simulated container, it starts Nightdokk again with one more migration and checks that a working agent is followed to its end and that a connected device keeps its access.
+CI builds no session image, so it skips this test. `server/src/start/updateContinuity.test.ts` runs there instead: with a simulated container, it starts Nightdokk again with one more migration and checks that a working agent is followed to its end and that a connected device keeps its access.
 
 ### Changing to the new server
 
