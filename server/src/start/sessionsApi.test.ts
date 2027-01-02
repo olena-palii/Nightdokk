@@ -54,13 +54,17 @@ it('lists the computer and counts the tokens of a session', async () => {
 
 it('finds an ended session by its project, state and tag, and streams its events once', async () => {
   const nightdokk = await WholeServer.start();
+  const other = await nightdokk.startSession({ tags: ['after'] });
   const { id, url, wanted } = await nightdokk.startSession({ tags: ['before'] });
   await nightdokk.says('id', 'progress', 'done');
   const { project_id } = wanted as { project_id: string };
   const found = await nightdokk.ask(`GET /api/sessions?project_id=${project_id}&state=completed&tag=before`);
   expect(found).toMatchObject({ status: 200, body: [{ id }] });
-  for (const other of ['tag=after', 'state=running', `project_id=${idOf(99)}`])
-    expect((await nightdokk.ask(`GET /api/sessions?${other}`)).body, other).toEqual([]);
+  for (const only of ['tag=before', 'state=completed'])
+    expect((await nightdokk.ask(`GET /api/sessions?${only}`)).body, only).toMatchObject([{ id }]);
+  expect((await nightdokk.ask('GET /api/sessions?tag=after')).body).toMatchObject([{ id: other.id }]);
+  for (const none of ['tag=after&state=completed', `project_id=${idOf(99)}`])
+    expect((await nightdokk.ask(`GET /api/sessions?${none}`)).body, none).toEqual([]);
 
   const { body: events } = await nightdokk.ask<string>(`GET ${url}/events/stream`);
   expect(events).toContain('"kind":"tool_call"');
