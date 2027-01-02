@@ -16,7 +16,7 @@ const accounts = (changed: ProviderId, change: Partial<CompanyAccount>): Company
 function run(status: RunStatus, change: Partial<Run> = {}): Run {
   const seed = INITIAL_RUNS.find(({ id }) => id === 'run-127');
   if (!seed) throw new Error('Missing run run-127');
-  return { ...seed, status, steps: [], now: 'Before', ...change };
+  return { ...seed, status, model: 'claude-sonnet', steps: [], now: 'Before', ...change };
 }
 
 const waiting: RunStatus = { state: 'paused_limit', resumeAt: '14:45' };

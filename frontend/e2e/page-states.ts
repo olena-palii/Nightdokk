@@ -205,7 +205,7 @@ export const pageStates: PageState[] = [
   { name: 'Run with a working fallback', route: 'run/run-126/overview' },
   { name: 'Run with a working fallback, effort', route: 'run/run-126/effort' },
   { name: 'Run waiting for the first model', route: 'run/run-127/overview' },
-  { name: 'Run waiting for the limit that is full first', route: 'run/run-128/chat' },
+  { name: 'Run waiting where no other AI can take over', route: 'run/run-128/chat' },
   { name: 'Finished run with a fallback review', route: 'run/run-080/report' },
   { name: 'Agents & Skills', route: 'library' },
   { name: 'Skill', route: 'library/design-review' },

@@ -83,7 +83,7 @@ it('asks before it signs out an account that agents work with, and says how many
   open('#/settings/accounts');
   press('Claude', 'Sign out');
   const question = within(screen.getByRole('dialog', { name: 'Sign out of Claude?' }));
-  expect(question.getByText(/^7 agents work with this account\. They stop and wait\./)).toBeVisible();
+  expect(question.getByText(/^9 agents work with this account\. They stop and wait\./)).toBeVisible();
   fireEvent.click(question.getByRole('button', { name: 'Cancel' }));
   expect(company('Claude').getByText('Works · Max')).toBeVisible();
 

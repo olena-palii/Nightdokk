@@ -360,13 +360,13 @@ export const CREATED_RUNS: Run[] = [
     id: "run-114",
     projectId: "grand-capital",
     title: "Fix duplicate rows after re-importing a statement",
-    model: "gpt-sol", modelVersion: "6.2", effort: "medium",
+    model: "claude-sonnet", modelVersion: "5.6", effort: "medium",
     status: { state: "running" },
     stage: "work",
     now: "Merging main and answering 2 review comments",
     events: [{ atMin: 38, kind: "pr", label: "PR #222 opened" }],
     maxRounds: 7,
-    budget: { unit: "tokens", max: 200_000 },
+    budget: { unit: "usd", max: 5 },
     proof: {
       reproduce: {
         command: "npm run test -- reimport",
@@ -396,8 +396,8 @@ export const CREATED_RUNS: Run[] = [
       { from: "ci", to: "work", reason: "Merge conflict with main, 2 unresolved comments", atMin: 43, unmet: "conflict" },
     ],
     steps: [
-      { id: "s1", stage: "work", label: "Reproduce duplicate rows", model: "gpt-sol", modelVersion: "6.2", effort: "medium", agent: "coder", state: "done", attempts: 1, minutes: 11, tokens: 22_000, costUsd: null },
-      { id: "s2", stage: "work", label: "Match rows by statement reference", model: "gpt-sol", modelVersion: "6.2", effort: "medium", agent: "coder", state: "running", attempts: 3, minutes: 47, tokens: 96_000, costUsd: null },
+      { id: "s1", stage: "work", label: "Reproduce duplicate rows", model: "claude-sonnet", modelVersion: "5.6", effort: "medium", agent: "coder", state: "done", attempts: 1, minutes: 11, tokens: 22_000, costUsd: 0.2 },
+      { id: "s2", stage: "work", label: "Match rows by statement reference", model: "claude-sonnet", modelVersion: "5.6", effort: "medium", agent: "coder", state: "running", attempts: 3, minutes: 47, tokens: 96_000, costUsd: 0.9 },
     ],
     updatedMinAgo: 0,
     elapsedSec: 3480,

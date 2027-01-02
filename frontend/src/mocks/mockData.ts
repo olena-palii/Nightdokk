@@ -69,10 +69,10 @@ export const INITIAL_LIMITS: ProviderLimit[] = [
   {
     provider: "codex",
     windows: [
-      { kind: "5h", remainingPct: 0, resetsIn: "38m" },
+      { kind: "5h", remainingPct: 0, resetsIn: "24m" },
       { kind: "7d", remainingPct: 52, resetsIn: "4d 02h" },
     ],
-    reachedResetsIn: "38m",
+    reachedResetsIn: "24m",
     reachedUntil: "19:40",
   },
   {
