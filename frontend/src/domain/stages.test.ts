@@ -22,7 +22,7 @@ const states = (value: Run) => stageTrack(value).map((item) => item.state);
 
 describe('stageTrack', () => {
   it('shows every stage empty while queued, even when one will be skipped', () =>
-    expect(new Set(states(run({ status: { state: 'queued' }, stage: 'work', skippedStages: ['review'] })))).toEqual(
+    expect(new Set(states(run({ status: { state: 'queued' }, stage: 'review', skippedStages: ['review'] })))).toEqual(
       new Set(['not_started']),
     ));
 
