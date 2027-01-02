@@ -13,6 +13,11 @@ export interface StageLimits {
   maxTokens?: number;
 }
 
+export interface ModelPick {
+  model: StageModelId;
+  effort: EffortLevel;
+}
+
 export interface StageStepConfig {
   id: string;
   name: string;
@@ -20,6 +25,7 @@ export interface StageStepConfig {
   enabled: boolean;
   model: StageModelId;
   effort: EffortLevel;
+  fallback?: ModelPick;
   agent: string;
   skills: string[];
   limits?: StageLimits;
@@ -41,6 +47,11 @@ export interface StageDefinition {
   enabled: boolean;
   main: number;
   versions: StageVersionEntry[];
+}
+
+export function shownVersion(version: string | undefined, main: number, total: number): number {
+  const parsed = Number(/^v(\d+)$/.exec(version ?? '')?.[1] ?? main);
+  return parsed >= 1 && parsed <= total ? parsed : main;
 }
 
 export function hasOneAgent(kind: StageDefinition['kind']): boolean {

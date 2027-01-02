@@ -11,6 +11,9 @@ const by = (agent: string, provider: ProviderId, tokens: number): HistoryContrib
 });
 
 export const PROJECT_HISTORY: readonly HistoryEntry[] = [
+  { id: "h-401", projectId: "nightdokk", date: TODAY, time: "10:20", kind: "started", title: "Keep the run filter after a reload", runId: "run-126", contributions: [by("coder", "claude", 210_000), by("coder", "codex", 64_000)] },
+  { id: "h-402", projectId: "grand-capital", date: TODAY, time: "10:15", kind: "started", title: "Round statement totals the way the bank does", runId: "run-127", contributions: [by("coder", "claude", 180_000)] },
+  { id: "h-403", projectId: "nightdokk", date: TODAY, time: "09:58", kind: "started", title: "Keep the preview of a note while you scroll", runId: "run-128", contributions: [by("coder", "claude", 320_000)] },
   { id: "h-1", projectId: "nightdokk", date: TODAY, time: "09:08", kind: "waiting", title: "Choose container workspace cleanup policy for idle worktrees", runId: "run-106", contributions: [by("researcher", "codex", 24_900), by("coder", "codex", 12_300)] },
   { id: "h-2", projectId: "nightdokk", date: TODAY, time: "08:58", kind: "waiting", title: "Unify hover colors on secondary buttons", runId: "run-110", contributions: [by("coder", "claude", 41_000)] },
   { id: "h-3", projectId: "nightdokk", date: TODAY, time: "08:43", kind: "started", title: "Highlight P0/P1 findings in decision rail", runId: "run-107", contributions: [by("coder", "claude", 72_000)] },
@@ -53,8 +56,8 @@ export const PROJECT_HISTORY: readonly HistoryEntry[] = [
   { id: "h-137", projectId: "nightdokk", date: "2026-12-07", time: "11:30", kind: "merged", title: "Group the alerts of one run", runId: "run-211", profile: DEFAULT_PROFILE, contributions: [by("coder", "claude", 52_000)] },
   { id: "h-138", projectId: "nightdokk", date: "2026-12-06", time: "15:05", kind: "merged", title: "Keep the scroll place of a long diff", runId: "run-212", profile: DEFAULT_PROFILE, contributions: [by("coder", "claude", 61_000)] },
   { id: "h-139", projectId: "nightdokk", date: "2026-12-05", time: "10:20", kind: "merged", title: "Name the branch after the task", runId: "run-213", profile: DOUBLE_REVIEW, contributions: [by("coder", "codex", 48_000)] },
-  { id: "h-140", projectId: "nightdokk", date: "2026-12-03", time: "17:40", kind: "merged", title: "Show the model beside each step", runId: "run-214", profile: DEFAULT_PROFILE, contributions: [by("coder", "claude", 43_000)] },
-  { id: "h-141", projectId: "nightdokk", date: "2026-12-01", time: "09:55", kind: "merged", title: "Keep a draft reply after a reload", runId: "run-215", profile: DEFAULT_PROFILE, contributions: [by("coder", "claude", 57_000)] },
+  { id: "h-301", projectId: "nightdokk", date: "2026-12-03", time: "17:40", kind: "merged", title: "Show the model beside each step", runId: "run-214", profile: DEFAULT_PROFILE, contributions: [by("coder", "claude", 43_000)] },
+  { id: "h-302", projectId: "nightdokk", date: "2026-12-01", time: "09:55", kind: "merged", title: "Keep a draft reply after a reload", runId: "run-215", profile: DEFAULT_PROFILE, contributions: [by("coder", "claude", 57_000)] },
   { id: "h-58", projectId: "nightdokk", date: "2026-11-23", time: "09:40", kind: "started", title: "Find why the nightly backup grew", runId: "session-58", contributions: [] },
   { id: "h-23", projectId: "orbit-audio", date: "2026-12-09", time: "16:50", kind: "merged", title: "Keep the chosen output device after a restart", runId: "run-091", contributions: [by("coder", "claude", 62_000)] },
   ...PAST_HISTORY,

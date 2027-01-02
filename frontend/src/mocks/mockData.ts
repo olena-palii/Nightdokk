@@ -16,6 +16,7 @@ import { CREATED_RUNS } from "./createdRuns";
 import { PLANNING_RUNS } from "./planningRuns";
 import { CONFLICT_RUNS } from "./conflictRuns";
 import { LIMIT_RUNS } from "./limitRuns";
+import { FALLBACK_RUNS } from "./fallbackRuns";
 import { EXTERNAL_SESSIONS } from "./externalSessions";
 import { JOB_RUNS } from "./jobRuns";
 import { ORCHESTRATOR_RUNS } from "./orchestratorRuns";
@@ -78,7 +79,7 @@ export const INITIAL_LIMITS: ProviderLimit[] = [
   },
 ];
 
-export const INITIAL_RUNS: Run[] = withAgentSessions([...ORCHESTRATOR_RUNS, ...JOB_RUNS, ...CREATED_RUNS, ...PLANNING_RUNS, ...CONFLICT_RUNS, ...LIMIT_RUNS, ...EXTERNAL_SESSIONS, ...PAST_RUNS, ...QUEUED_RUNS]).map(withSeededVerdict);
+export const INITIAL_RUNS: Run[] = withAgentSessions([...ORCHESTRATOR_RUNS, ...JOB_RUNS, ...CREATED_RUNS, ...PLANNING_RUNS, ...CONFLICT_RUNS, ...LIMIT_RUNS, ...FALLBACK_RUNS, ...EXTERNAL_SESSIONS, ...PAST_RUNS, ...QUEUED_RUNS]).map(withSeededVerdict);
 
 export const INITIAL_BOARDS: Board[] = [
   { id: "brd-1", key: "ND-3", projectId: "nightdokk", name: "Prototype Refactor" },

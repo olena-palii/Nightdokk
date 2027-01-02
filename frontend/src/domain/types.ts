@@ -122,6 +122,8 @@ export interface RunStep {
   minutes: number;
   tokens: number;
   costUsd: number | null;
+  reviewer?: string;
+  fallbackFor?: RunModelId;
 }
 
 type ActivityKind = 'text' | 'ask' | 'reply' | 'warn' | 'error' | 'done';
@@ -215,6 +217,7 @@ export interface RunLimits {
   maxRounds: number;
   maxBudgetUsd: number;
   maxTokens: number;
+  fallbackWaitMin: number;
 }
 
 export interface RunProof {
