@@ -44,6 +44,7 @@ it.each([
   const world = new ReadingWorld();
   expect(await world.read('id', line, 'never read')).toMatchObject(expected);
   expect(world.savedText()).toBe(`id\n${line}\n`);
+  expect(world.linesRead).toBe(2);
   expect(world.world.podman.calls).toContain('stop c1');
   expect(world.session.recovery.conversation_lost).toBe(line === 'forgotten');
   if (line === 'signed out') expect(world.session.recovery.problem).toEqual({ kind: 'signed_out', error: 'Failed to authenticate' });
@@ -152,7 +153,7 @@ it('open tool calls are counted over several readings', async () => {
   ]);
 });
 
-it('two readers of one container save each line once', async () => {
+it('a second reader saves no line again that had a meaning', async () => {
   const world = new ReadingWorld();
   await Promise.all([world.read('id', 'progress', 'tool', 'done'), world.read('id', 'progress', 'tool', 'done')]);
   expect(world.savedText()).toBe('id\nprogress\ntool\ndone\n');
@@ -264,6 +265,22 @@ it('no tool call is saved while a stalled session is being stopped', async () =>
   await reading;
   expect(ended.stop?.kind).toBe('stalled');
   expect(world.world.eventKinds()).toEqual(['state_changed']);
+});
+
+it('a tool call that is being written when the stall check comes keeps the session', async () => {
+  const world = new ReadingWorld();
+  await readAndBreakOff(world, 'id');
+  const count = world.records.events.countEvents.bind(world.records.events);
+  let ended: Promise<unknown> = Promise.resolve();
+  const isSilent = whileRunning(({ open_tool_calls }) => open_tool_calls === 0);
+  vi.spyOn(world.records.events, 'countEvents').mockImplementationOnce((id) => {
+    ended = inNewContext(() => world.world.stops.end(id, stoppedBy('stalled'), isSilent));
+    return count(id);
+  });
+  await readAndBreakOff(world, 'id', 'tool');
+  await ended;
+  expect(world.session).toMatchObject({ state: 'running', ending: false, open_tool_calls: 1 });
+  expect(world.world.eventKinds()).toEqual(['tool_call']);
 });
 
 it('a tool call before the stall check keeps the session', async () => {

@@ -5,6 +5,7 @@ import { type Launch, SessionLaunches } from '../app/sessionLaunches.ts';
 import { AgentStarts } from '../app/agentStarts.ts';
 import { SessionStates } from '../app/sessionStates.ts';
 import { SessionStops } from '../app/sessionStops.ts';
+import { Locks } from '../core/lock.ts';
 import { SessionTurns } from '../app/sessionTurns.ts';
 import { create } from '../core/model.ts';
 import { Ending } from '../core/endings.ts';
@@ -29,6 +30,7 @@ export class SessionWorld {
   readonly clock = { now: (): Time => this.now };
   now: Time = later(NOW, 60_000);
   turns!: SessionTurns;
+  logTurns!: Locks;
   states!: SessionStates;
   containers!: SessionContainers;
   stops!: SessionStops;
@@ -50,6 +52,7 @@ export class SessionWorld {
     const { records, clock, log, connections } = this;
     const executors = this.podman.executors();
     this.turns = new SessionTurns();
+    this.logTurns = new Locks('log');
     this.states = new SessionStates(records, clock);
     this.containers = new SessionContainers({ ...records, clock, log, executors });
     const logs = {
@@ -58,7 +61,16 @@ export class SessionWorld {
         return Promise.resolve();
       },
     };
-    this.stops = new SessionStops({ records, clock, log, logs, turns: this.turns, states: this.states, containers: this.containers });
+    this.stops = new SessionStops({
+      records,
+      clock,
+      log,
+      logs,
+      turns: this.turns,
+      logTurns: this.logTurns,
+      states: this.states,
+      containers: this.containers,
+    });
     const { turns, states, containers, stops } = this;
     const starts = new AgentStarts(log, pretendWaiting());
     this.launches = new SessionLaunches({ records, executors, connections, turns, states, containers, stops, starts, log });

@@ -98,7 +98,9 @@ async function tell(play: Play, world: SessionWorld, names: readonly ActName[], 
   const session = world.stored();
   expect(log.lines, 'a line is lost, moved or written twice').toEqual(reading.lines.slice(0, log.lines.length));
   const calls = world.eventKinds().filter((kind) => kind === 'tool_call').length;
-  expect(calls).toBeLessThanOrEqual(log.lines.filter((line) => line === 'tool\n').length);
+  const written = log.lines.filter((line) => line === 'tool\n').length;
+  expect(calls).toBeLessThanOrEqual(written);
+  if (session.stop?.kind === 'stalled') expect(calls, 'a stall check overlooks a line').toBe(written);
   if (session.state === 'waiting_input') expect(log.lines).toEqual(reading.lines);
   if (names.includes('cancel')) expect(session.state, 'a cancel is lost').toBe('cancelled');
   if (session.stop?.kind === 'stalled')

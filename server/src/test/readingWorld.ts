@@ -8,7 +8,7 @@ import { SavedLog } from '../app/savedLog.ts';
 import { SessionHolds } from '../app/sessionHolds.ts';
 import type { Executors, LogRequest } from '../core/executor.ts';
 import { ExecutorFailedError, NodeUnavailableError } from '../core/errors.ts';
-import { Locks } from '../core/lock.ts';
+import type { Locks } from '../core/lock.ts';
 import type { ProviderPort } from '../core/providers.ts';
 import { changeSession, type Session } from '../core/session.ts';
 import { later } from '../core/time.ts';
@@ -37,11 +37,12 @@ export class ReadingWorld {
   readonly folder: string;
   lines: string[] = [];
   isCutOff = false;
+  linesRead = 0;
+  unknownNode: string | null = null;
   exitCode: number | null = 0;
   provider: ProviderPort = pretendProvider;
   onWait: (milliseconds: number) => void | Promise<void> = () => undefined;
   duringInspect: () => unknown = () => undefined;
-  logTurns!: Locks;
   output!: OutputReader;
   holds!: SessionHolds;
   readers!: LogReaders;
@@ -72,12 +73,11 @@ export class ReadingWorld {
     const { maxEvents = 30, maxBytes = 64 } = this.#options;
     const executors = this.#executors();
     const parts = { sessions: records.sessions, executors, clock, states, stops, log };
-    this.logTurns = new Locks('log');
     this.holds = new SessionHolds(parts);
     this.output = new OutputReader({
       ...parts,
       providers: { get: () => this.provider } as unknown as ReadonlyMap<string, ProviderPort>,
-      logTurns: this.logTurns,
+      logTurns: world.logTurns,
       savedLog: this.#options.savedLog ?? ((id) => new SavedLog(path.join(folder, 'logs', id))),
       events: new OutputEvents(records, states, clock),
       limits: new OutputLimits(records.events, { maxEvents, maxBytes }),
@@ -88,6 +88,10 @@ export class ReadingWorld {
     };
     const spawn = (work: () => Promise<void>): void => void this.jobs.push(work);
     this.readers = new LogReaders({ ...parts, output: this.output, holds: this.holds, spawn, wait });
+  }
+
+  get logTurns(): Locks {
+    return this.world.logTurns;
   }
 
   get session(): Session {
@@ -133,6 +137,7 @@ export class ReadingWorld {
     const executors = podman.executors();
     return {
       of: (node) => {
+        if (node === this.unknownNode) throw new NodeUnavailableError();
         const { containers, ...others } = executors.of(node);
         const inspect = async (id: string) => {
           const found = podman.all.get(id);
@@ -151,6 +156,7 @@ export class ReadingWorld {
     if (!podman.isAvailable) throw new NodeUnavailableError();
     for (const line of this.lines.slice(request.after)) {
       if ((await podman.pause('read a line', () => undefined)) !== 'works') throw new ExecutorFailedError('the reading broke off');
+      this.linesRead += 1;
       yield line;
     }
     if (this.isCutOff) throw new ExecutorFailedError('log connection interrupted');

@@ -6,7 +6,7 @@ import type { ClockPort } from '../core/providers.ts';
 import type { SessionRepositoryPort } from '../core/repositories.ts';
 import { isFinishing, type Session } from '../core/session.ts';
 import { millisecondsBetween, type Time } from '../core/time.ts';
-import type { Spawn } from './background.ts';
+import { guarded, type Spawn } from './background.ts';
 import { isRead, type OutputReader } from './outputReader.ts';
 import type { SessionHolds } from './sessionHolds.ts';
 import type { SessionStops } from './sessionStops.ts';
@@ -54,7 +54,7 @@ export class LogReaders {
   }
 
   async startMissing(): Promise<void> {
-    const { sessions, executors, output } = this.#parts;
+    const { sessions, output, log } = this.#parts;
     const running = new Map<string, Session>();
     for (const session of sessions.listSessions({ state: 'running' })) {
       if (session.container_id !== null && !isFinishing(session)) running.set(session.container_id, session);
@@ -62,11 +62,18 @@ export class LogReaders {
     const containers = new Set(running.keys());
     for (const container of this.#started.keys()) if (!containers.has(container)) this.#started.delete(container);
     output.forgetAllBut(containers);
-    const down = new Set<string>();
-    for (const [container, { id, node_id }] of running) {
-      if (this.#started.has(container) || down.has(node_id)) continue;
-      if (await executors.of(node_id).node.isAvailable()) this.start(id, container);
-      else down.add(node_id);
+    const missing = Map.groupBy(running.values(), ({ node_id }) => node_id);
+    const startOn = ([node, found]: [string, Session[]]): Promise<boolean> =>
+      guarded(log, () => this.#startOn(node, found), `The log readers of node ${node} could not start`);
+    await Promise.all([...missing].map(startOn));
+  }
+
+  async #startOn(nodeId: string, sessions: readonly Session[]): Promise<void> {
+    const { node } = this.#parts.executors.of(nodeId);
+    for (const { id, container_id } of sessions) {
+      if (container_id === null || this.#started.has(container_id)) continue;
+      if (!(await node.isAvailable())) return;
+      this.start(id, container_id);
     }
   }
 

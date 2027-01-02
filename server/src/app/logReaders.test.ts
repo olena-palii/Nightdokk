@@ -383,6 +383,16 @@ it('each reader starts only if Podman still answers', async () => {
   expect(world.jobs).toHaveLength(2);
 });
 
+it('a node that cannot be asked does not hold up the readers of another', async () => {
+  const world = new ReadingWorld();
+  const { sessions } = world.records;
+  const unknown: Session = { ...world.session, node_id: 'gone', container_id: 'c9' };
+  vi.spyOn(sessions, 'listSessions').mockReturnValue([unknown, world.session]);
+  world.unknownNode = 'gone';
+  await world.readers.startMissing();
+  expect(world.jobs).toHaveLength(1);
+});
+
 it('a reader that ends unexpectedly is replaced', async () => {
   const world = aBrokenReading();
   world.onWait = neverWaits;

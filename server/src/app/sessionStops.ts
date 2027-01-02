@@ -1,5 +1,6 @@
 import type { Closing } from '../core/endings.ts';
 import { SessionIsClosingError } from '../core/errors.ts';
+import type { Locks } from '../core/lock.ts';
 import type { Log } from '../core/log.ts';
 import type { ClockPort } from '../core/providers.ts';
 import { changeSession, isClosing, isFinishing, type Session } from '../core/session.ts';
@@ -12,6 +13,7 @@ interface StopParts {
   readonly records: SessionRecords;
   readonly clock: ClockPort;
   readonly turns: SessionTurns;
+  readonly logTurns: Locks;
   readonly states: SessionStates;
   readonly containers: SessionContainers;
   readonly logs: { compress(sessionId: string): Promise<void> };
@@ -77,8 +79,9 @@ export class SessionStops {
   }
 
   async stop(sessionId: string, still: Still, save: Save): Promise<Session> {
-    const ended = await this.#parts.turns.turnOfAStop(sessionId, (isFree) =>
-      this.#endAndCarryOut(sessionId, () => isFree && this.saveIfStill(sessionId, still, save)),
+    const { turns, logTurns } = this.#parts;
+    const ended = await turns.turnOfAStop(sessionId, (isFree) =>
+      this.#endAndCarryOut(sessionId, () => isFree && logTurns.hold(sessionId, () => this.saveIfStill(sessionId, still, save))),
     );
     return ended ?? this.#session(sessionId);
   }
