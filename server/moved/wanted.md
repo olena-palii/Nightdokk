@@ -183,9 +183,9 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **The port for devices writes nothing into the log** when it opens, closes or cuts a request at the limit. In Python uvicorn writes a few lines.
 - **`prototype:share` that is ended with `SIGTERM`** stops in the same way as with Ctrl-C and ends with 0. Python stops too, but ends with the signal.
 - **A change of remote access that is still under way at the limit of the stop** goes on to its end, and so does one that waits behind it, if both take at most 2 more seconds. Only the answers are lost. Python breaks both off and answers 500, so a change that was still waiting is not saved.
-- **If remote access is not closed 2 seconds after the limit of the stop**, the server leaves as in a crash, without closing the database. Python waits without a limit. No ordinary way leads there.
+- **If remote access is not closed 2 seconds after the limit of the stop**, the server leaves as in a crash, without closing the database. Python waits without a limit. Only a change, or a try to open the access again, that hangs leads there, because a build of the pages is ended as soon as the stop is asked.
 - **If the port of Nightdokk itself is taken**, the start is refused before remote access opens. In Python, if remote access is on, it first builds the pages if they are missing, opens the port for devices and closes it again.
-- **The answers to devices have the header `X-Nightdokk-Start`** too, which names the start of the server. In Python only the answers to this computer have it. Only `npm start` reads it.
+- **The answers of the API to devices have the header `X-Nightdokk-Start`** too, which names the start of the server. In Python only the answers to this computer have it. Only `npm start` reads it.
 
 ## Several computers
 
