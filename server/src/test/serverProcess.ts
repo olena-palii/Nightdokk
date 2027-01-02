@@ -21,7 +21,7 @@ import { expect, onTestFinished } from 'vitest';
 import { readOnce } from '../database/database.ts';
 import { sql } from '../database/sql.ts';
 import { EXECUTOR_PROGRAM } from './executorProgram.ts';
-import { onPath, repository } from './realExecutor.ts';
+import { git, onPath, repository } from './realExecutor.ts';
 import { temporaryFolder } from './storedSession.ts';
 
 const PODMAN = `#!/bin/sh
@@ -54,10 +54,13 @@ esac
 `;
 const GIT = `#!/bin/sh
 here=$(dirname "$0")
-if [ -e "$here/git-waits" ]; then
+if [ -e "$here/git-waits" ] && [ "$6" != 'HEAD^{commit}' ]; then
   touch "$here/git-asked"
   while [ -e "$here/podman" ] && [ ! -e "$here/git-goes-on" ]; do sleep 0.02; done
 fi
+case " $* " in
+  *' fetch '*) [ -e "$here/fetch-hangs" ] && { touch "$here/fetching"; exec sleep 60; } ;;
+esac
 exec '${onPath('git')}' "$@"
 `;
 const NPM = `#!/bin/sh
@@ -179,6 +182,13 @@ export class ServerPlace {
     this.#program(path.join(this.#programs, 'git'), GIT);
   }
 
+  makeCodeACheckout(): void {
+    const status = { update: null, commandRuns: false, supervised: true, startAgain: false, current: null, previous: null };
+    writeFileSync(path.join(this.#code, 'scripts/run.mjs'), `console.log('${JSON.stringify(status)}');\n`);
+    repository(this.#code);
+    git(this.#code, 'remote', 'add', 'origin', path.join(this.folder, 'no-such-repository'));
+  }
+
   moveCode(): void {
     const old = this.#code;
     this.#code = path.join(this.folder, 'other-code');
@@ -227,7 +237,7 @@ export class ServerPlace {
     return existsSync(path.dirname(this.database));
   }
 
-  mark(name: 'down' | 'hangs' | 'release' | 'git-waits' | 'git-goes-on' | 'measured'): void {
+  mark(name: 'down' | 'hangs' | 'release' | 'git-waits' | 'git-goes-on' | 'measured' | 'fetch-hangs'): void {
     writeFileSync(path.join(this.#programs, name), '');
   }
 
@@ -252,7 +262,7 @@ export class ServerPlace {
     rmSync(path.join(this.#programs, name));
   }
 
-  async untilMarked(name: 'asked' | 'preparing' | 'git-asked' | 'executor-asked' | 'measuring'): Promise<void> {
+  async untilMarked(name: 'asked' | 'preparing' | 'git-asked' | 'executor-asked' | 'measuring' | 'fetching'): Promise<void> {
     while (!existsSync(path.join(this.#programs, name))) await once(this.#changes, 'change');
   }
 

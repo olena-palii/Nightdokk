@@ -1,3 +1,4 @@
+import { PRETEND_COMMIT, pretendCodeIn } from '../pretendCode.ts';
 import { Buffer } from 'node:buffer';
 import { statSync } from 'node:fs';
 import path from 'node:path';
@@ -144,6 +145,7 @@ export async function startDemo(folder: string, { port, startId = '' }: { port: 
     data: folder,
     home,
     code: CODE,
+    commit: PRETEND_COMMIT,
     network: { homeAddress },
     flags: { audio_notifications: false },
     image: 'demo',
@@ -157,7 +159,7 @@ export async function startDemo(folder: string, { port, startId = '' }: { port: 
       ['claude', pretendProvider],
       ['codex', pretendProvider],
     ]),
-    keepExecutor: () => ({ executors, ready: Promise.resolve(), keep: () => Promise.resolve() }),
+    keepExecutor: () => ({ executors, codeIn: pretendCodeIn, ready: Promise.resolve(), keep: () => Promise.resolve() }),
     log: new ConsoleLog(),
     starts,
   };

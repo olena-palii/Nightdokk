@@ -4,6 +4,7 @@ import { expect, it, onTestFinished } from 'vitest';
 import { createApi } from '../api/app.ts';
 import { askAt, newLog, pretendClock } from '../test/devices.ts';
 import { type Link, visitorAt, writePages } from '../test/remoteAccess.ts';
+import { pageVersionReader } from '../database/updateState.ts';
 import { emptyDatabase, temporaryFolder } from '../test/storedSession.ts';
 import { joinRemoteAccess } from './remote.ts';
 import { listen } from '../api/listen.ts';
@@ -33,7 +34,7 @@ it('a device gets the pages of the installed version, and the newer ones after a
     log,
     environment,
     code,
-    home: folder,
+    pageVersion: pageVersionReader(environment, { code, project: folder }, log),
     stopping: new AbortController().signal,
     network: { homeAddress: () => Promise.resolve('127.0.0.1'), usualPort: 0 },
   });

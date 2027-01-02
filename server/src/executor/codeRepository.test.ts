@@ -224,9 +224,10 @@ it('reading the version never fetches missing files', async () => {
   expect(missing()).toContain(`?${tree}`);
 
   const { updates, log } = await updatesOf(codeIn(folder));
+  await updates.checkIfDue();
 
-  expect(updates.status().state).toBe('unknown_version');
-  expect(log.warning).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^The running version of Nightdokk is unknown: git /));
+  expect(updates.status()).toMatchObject({ state: 'check_failed', commit: second });
+  expect(log.warning).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^Nightdokk could not check for updates: git /));
   expect(missing()).toContain(`?${tree}`);
 });
 
@@ -382,13 +383,13 @@ it('a stop ends a fetch that hangs, with its child processes', async () => {
   git(installed, 'remote', 'set-url', 'origin', 'ssh://example.invalid/repo');
   git(installed, 'config', 'core.sshCommand', script);
   git(installed, 'config', 'ssh.variant', 'ssh');
-  const { updates, log } = await updatesOf(codeIn(installed));
-  const running = updates.run(new AbortController().signal);
+  const { updates, log, stopping } = await updatesOf(codeIn(installed));
+  const running = updates.run(stopping.signal);
   const [child] = (await once(alive, 'connection')) as [Socket];
   const ended = new Promise<void>((resolve) => child.on('error', () => undefined).once('close', () => resolve()));
   child.resume();
 
-  await updates.stop();
+  stopping.abort();
 
   await ended;
   await running;
