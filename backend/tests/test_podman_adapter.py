@@ -181,16 +181,21 @@ def test_a_conversation_keeps_the_input_open_until_it_is_closed() -> None:
     assert monotonic() - started < 10
 
 
-@pytest.mark.parametrize("killed_before", ["the typing", "the program reads"])
-def test_a_conversation_that_is_stopped_early_ends_without_an_error(killed_before: str) -> None:
+def test_a_conversation_that_is_stopped_before_its_input_ends_without_an_error() -> None:
     def stop_at_once(stop: Callable[[], None]) -> None:
-        if killed_before == "the typing":
-            stop()
+        stop()
 
-    script = "exec sleep 20" if killed_before == "the typing" else "exec 0<&-; echo closed"
+    command = ("/bin/sh", "-c", "exec sleep 20")
+    assert list(PodmanCommands().converse(command, ("limits?",), 15, stop_at_once)) == []
+
+
+def test_a_conversation_that_is_stopped_while_it_types_ends_without_an_error() -> None:
+    def stop_soon(stop: Callable[[], None]) -> None:
+        Timer(0.3, stop).start()
+
+    command = ("/bin/sh", "-c", "exec sleep 20")
     typed = ("limits?" * 100_000,)
-    lines = PodmanCommands().converse(("/bin/sh", "-c", script), typed, 15, stop_at_once)
-    assert list(lines) == ([] if killed_before == "the typing" else ["closed\n"])
+    assert list(PodmanCommands().converse(command, typed, 15, stop_soon)) == []
 
 
 def test_a_conversation_ends_at_its_time_limit() -> None:

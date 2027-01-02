@@ -60,6 +60,8 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **A failed `start` removes nothing in the executor.** The server discards the container, or looks at it first when Podman did not answer, because the agent may run by then. Python removes the container at once. A failed `create` removes everything in both, if Podman lets it.
 - **A call to Podman that fails while Podman does not respond** fails with "Podman is not responding". Python tells the error of the command. A command that hangs fails with "Podman did not finish in time" in both. The kind of the error has to say whether the container can still be looked at.
 - **A container that is gone** is named in the error of `start` and `inspect`, as `No such container: <id>`. Python tells the error of the command.
+- **The ceiling of a container** (`ContainerPort.ceiling`) fails while the executor is gone. Python only reads its settings. The page of a run has to show the saved peaks without the ceiling then.
+- **An answer about the limits is dropped** when its program ends with an error, or runs out of time, before the server has stopped it. Python no longer looks at the program after the answer. The server asks again at the next turn.
 - **The containers belong to the data folder**, because their instance id is made from its path. Python makes it from the path of the database, so neither server sees the containers of the other.
 - **Without Podman on `PATH`** the executor starts, and the node counts as not responding. Python refuses to start.
 - **The lines of a log come after an offset.** The executor keeps no position, so a new connection can go on.

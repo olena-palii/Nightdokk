@@ -179,4 +179,6 @@ it('removes the network of an open question when the server stops the executor',
   await expect(question.next()).resolves.toMatchObject({ value: 'one\n' });
   await stop();
   expect(removals(podman.calls())).toHaveLength(1);
+  await expect(node.isAvailable()).resolves.toBe(false);
+  await expect(node.isImageOld('localhost/built:dev', 'source=two')).resolves.toBe(false);
 });

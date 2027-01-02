@@ -94,8 +94,6 @@ def _type(lines: tuple[str, ...], into: IO[str]) -> None:
         into.write("".join(f"{line}\n" for line in lines))
         into.flush()
     except BrokenPipeError:
-        with suppress(BrokenPipeError):
-            into.close()
         _logger.debug("The program ended before it read its input")
 
 
@@ -107,7 +105,10 @@ class Talk(NamedTuple):
 _SILENT = Talk()
 
 
-def _end(process: subprocess.Popen[str]) -> None:
+def _end(process: subprocess.Popen[str], is_killed: bool) -> None:
+    if is_killed and process.stdin is not None:
+        with suppress(BrokenPipeError):
+            process.stdin.close()
     if process.poll() is not None:
         return
     process.terminate()
@@ -159,7 +160,7 @@ def follow_within(
         finally:
             if timer is not None:
                 timer.cancel()
-            _end(process)
+            _end(process, stopped.is_set())
 
 
 _read = partial(follow_within, longest=_LONGEST_PIECE)
