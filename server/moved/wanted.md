@@ -124,11 +124,12 @@ The length of a text is not a difference: an emoji counts as one character in bo
 
 - **A database of a newer version** is fine for the doctor when this version can read it, as it is for the start of the server. Python's doctor fails on every migration that it does not know.
 - **A database that is not one of this server**, such as the one of the Python server, is named as that. Python's doctor says of a foreign database that migrations are not applied, or that it does not know them.
-- **The reason why the folder of the backups cannot be read** is written in small letters, such as `permission denied`.
-- **A number in the answers of Podman** has only digits and a sign, and the memory of its machine is no text. Python also takes `1_000` and `"8192"`. Podman prints neither.
-- **A wrong option of the doctor** prints one line on how to use it and ends with 2, as in Python, but in other words. Options cannot be shortened, `--help` is not known, and a port is at most 65535.
+- **The reason why the folder of the backups cannot be read** has the words of Node, such as `permission denied`. If the folder is a link that leads to itself, the doctor says so. Python says that there is no daily backup.
+- **A lock file beside the database that cannot be read** makes the doctor say that the database cannot be read and written. Python ends without a report.
+- **A number in the answers of Podman** has only digits and a sign, and the memory of its machine is no text. Python also takes `1_000` and `"8192"`. A byte order mark before an answer is dropped. Podman prints none of them.
+- **A wrong option of the doctor** prints one line on how to use it and ends with 2, as in Python, but in other words. Options cannot be shortened, `--help` is not known, and a port has only digits and is at most 65535.
 - **Git in `update-kinds`** runs in the executor, which starts for this one question with an empty temporary folder. The commit before has to have 40 small hex digits. `npm run update` gives it so.
-- **Links in the paths of the settings** stay in `NIGHTDOKK_BACKUP_DIR`, and in the folders of `NIGHTDOKK_DB_PATH` as long as the file does not exist. Python follows them at once. Both reach the same files, but the doctor shows the path with the link.
+- **Links in the paths of the settings** stay in `NIGHTDOKK_BACKUP_DIR`, and in the folders of `NIGHTDOKK_DB_PATH` as long as the file does not exist. Python follows them at once. Both reach the same files, but the doctor shows the path with the link. Only after a link directly followed by `..` they reach different ones. The paths that `npm start` and `npm run doctor` pass on have no `..`.
 
 ## HTTP
 

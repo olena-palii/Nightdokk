@@ -58,5 +58,5 @@ export async function doctorCommand(args: readonly string[], { env, code, host =
     platform: process.platform,
     sessionMemoryMb: sessionLimits(env).memoryMb,
   };
-  return runDoctor(host, { setup, now: timeOf(new Date()), asJson });
+  return runDoctor(host, { setup, now: () => timeOf(new Date()), asJson });
 }

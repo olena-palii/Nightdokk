@@ -22,6 +22,8 @@ it('the update command reads the kinds between two commits, and leaves nothing b
   const [temporary, code] = [temporaryFolder(), temporaryFolder()];
   vi.stubEnv('TMPDIR', temporary);
   vi.stubEnv('PYTHONPATH', path.join(EXECUTOR_PROGRAM.folder, 'src'));
+  vi.stubEnv('NIGHTDOKK_SESSION_CPUS', '0');
+  vi.stubEnv('NIGHTDOKK_SESSION_MEMORY_MB', 'none');
   git(code, 'init', '--quiet', '-b', 'main');
   const before = commitFile(code, 'backend/code.py', 'first');
   const kinds = async () => {

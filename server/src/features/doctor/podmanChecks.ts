@@ -10,12 +10,11 @@ import { IMAGE_LABEL, imageSourceHash } from './imageLabel.ts';
 const MIN_FREE_BYTES = 5_000_000_000;
 const STORE_FORMAT = '{{.Store.GraphRootAllocated}} {{.Store.GraphRootUsed}}';
 const WHOLE_NUMBER = /^[+-]?\d+$/;
-const gigabytes = new Intl.NumberFormat('en', {
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 1,
-  useGrouping: false,
-  roundingMode: 'halfEven',
-});
+
+function gigabytes(bytes: number): string {
+  const size = bytes / 1_000_000_000;
+  return (size % 1 === 0.25 ? size - 0.05 : size).toFixed(1);
+}
 
 const Machines = z.array(z.object({ Resources: z.object({ Memory: z.int() }) })).min(1);
 const Labels = z.record(z.string(), z.string()).nullable();
@@ -92,7 +91,7 @@ export async function checkContainerDisk(host: HostProbe, { platform }: PodmanSe
   if (free === null) {
     return warning(name, { message: 'the free space for containers cannot be read', fix: 'see `podman info`' });
   }
-  const message = `${gigabytes.format(free / 1_000_000_000)} GB free where Podman keeps containers`;
+  const message = `${gigabytes(free)} GB free where Podman keeps containers`;
   if (free >= MIN_FREE_BYTES) return passed(name, message);
   const resize = '; for a larger disk, stop the machine and run `podman machine set --disk-size <GiB>`';
   const clean = 'run `npm run image:build`, which removes old images, and see `podman system df`';

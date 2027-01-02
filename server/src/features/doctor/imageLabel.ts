@@ -1,18 +1,38 @@
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { type Dirent, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 export const IMAGE_LABEL = 'nightdokk.image_source';
 
 /* eslint-disable security/detect-non-literal-fs-filename -- only files in containers/ of our own code are read */
-const isFile = (file: string): boolean => statSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
+function isFile(file: string): boolean {
+  try {
+    return statSync(file).isFile();
+  } catch {
+    return false;
+  }
+}
+
+function entriesOf(folder: string): Dirent[] {
+  try {
+    return readdirSync(folder, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+}
+
+const filesIn = (folder: string): string[] =>
+  entriesOf(folder)
+    .filter(({ name }) => !name.startsWith('.'))
+    .flatMap((entry) => {
+      const file = path.join(folder, entry.name);
+      if (entry.isDirectory()) return filesIn(file);
+      return isFile(file) ? [file] : [];
+    });
 
 export function imageSourceHash(folder: string): string {
   const hash = createHash('sha256');
-  const names = readdirSync(folder, { recursive: true, withFileTypes: true })
-    .map((entry) => path.relative(folder, path.join(entry.parentPath, entry.name)).split(path.sep))
-    .filter((parts) => !parts.some((part) => part.startsWith('.')) && isFile(path.join(folder, ...parts)))
-    .map((parts) => parts.join('/'));
+  const names = filesIn(folder).map((file) => path.relative(folder, file).split(path.sep).join('/'));
   for (const name of names.sort()) {
     hash.update(`${name}\0`);
     hash.update(readFileSync(path.join(folder, name)));

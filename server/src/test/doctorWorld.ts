@@ -111,7 +111,7 @@ export async function printedBy({ files, repository, platform, computer }: Docto
   const shown = vi.spyOn(console, 'log').mockImplementation(() => undefined);
   const ports = { backendPort: 8000, frontendPort: 5173 };
   const setup = { ...files, ...ports, image: 'localhost/nightdokk-session:dev', repository, platform, sessionMemoryMb: 4096 };
-  const code = await runDoctor(computer, { setup, now: DOCTOR_NOW, asJson });
+  const code = await runDoctor(computer, { setup, now: () => DOCTOR_NOW, asJson });
   const text = shown.mock.calls.map(([line]) => String(line)).join('\n');
   shown.mockRestore();
   return { code, text };

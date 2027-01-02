@@ -79,7 +79,9 @@ it('an empty file has no migrations yet, and the doctor leaves no trace in a dat
 
   world.files.database = path.join(world.root, 'data/empty.db');
   writeFileSync(world.files.database, '');
-  expect((await examined(world)).check('database')).toMatchObject({
+  const { code, check } = await examined(world);
+  expect(code).toBe(1);
+  expect(check('database')).toMatchObject({
     status: 'fail',
     message: 'migrations not applied: 001_start.sql',
   });

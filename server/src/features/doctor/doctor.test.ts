@@ -1,6 +1,6 @@
-import { mkdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished } from 'vitest';
 import { run } from '../../test/realExecutor.ts';
 import { completed, doctorWorld, examined, printedBy } from '../../test/doctorWorld.ts';
 import { IMAGE_LABEL, imageLabel, imageSourceHash } from './imageLabel.ts';
@@ -89,6 +89,9 @@ it.each([
 it.each([
   ['95000000000', 'ok', '5.0 GB free'],
   ['95750000000', 'warn', '4.2 GB free'],
+  ['95250000000', 'warn', '4.8 GB free'],
+  ['95650000000', 'warn', '4.3 GB free'],
+  ['95550000000', 'warn', '4.5 GB free'],
 ])('five gigabytes for containers are enough: %s used', async (used, status, message) => {
   const world = doctorWorld();
   world.computer.store = completed(0, `100000000000 ${used}\n`);
@@ -131,6 +134,10 @@ it('only files that are not hidden change the image hash, also through a link', 
   writeFileSync(path.join(containers, 'cache/.hidden/file'), 'x');
   symlinkSync('missing', path.join(containers, 'broken'));
   symlinkSync('cache', path.join(containers, 'folder'));
+  symlinkSync('loop', path.join(containers, 'loop'));
+  const closed = path.join(containers, 'closed');
+  mkdirSync(closed, 0o000);
+  onTestFinished(() => chmodSync(closed, 0o700));
   expect(imageSourceHash(containers)).toBe(before);
 
   writeFileSync(path.join(containers, 'cache/hooks.json'), '{}');
@@ -157,6 +164,13 @@ it.each(['null', '{}', JSON.stringify({ [IMAGE_LABEL]: 'old' })])(
     expect(world.computer.commands.filter(([program]) => program === 'node')).toEqual([]);
   },
 );
+
+it('a checkout without containers/ makes the image stale', async () => {
+  const world = doctorWorld();
+  rmSync(path.join(world.repository, 'containers'), { recursive: true });
+  const { message } = (await examined(world)).check('session image');
+  expect(message).toBe('localhost/nightdokk-session:dev was not built from the current containers/');
+});
 
 it('a changed Containerfile makes the image stale', async () => {
   const world = doctorWorld();
@@ -324,6 +338,8 @@ it('Nightdokk from another checkout is named', async () => {
 
 it('a folder that only looks like a checkout is not Nightdokk', async () => {
   const world = doctorWorld();
+  mkdirSync(path.join(world.root, 'empty/backend/src'), { recursive: true });
+  symlinkSync('nightdokk', path.join(world.root, 'empty/backend/src/nightdokk'));
   const held = { program: 'python', command: 'python -m nightdokk --port 8000', folder: path.join(world.root, 'empty/backend') };
   world.computer.listeners.set(8000, new Map([['5', held]]));
   expect((await examined(world)).check('backend port').message).toBe('8000 is held by python (pid 5)');

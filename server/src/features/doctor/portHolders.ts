@@ -16,8 +16,14 @@ interface Holder {
   readonly checkout: string | null;
 }
 
-// eslint-disable-next-line security/detect-non-literal-fs-filename -- the working folder of a running process
-const isFolder = (folder: string): boolean => statSync(folder, { throwIfNoEntry: false })?.isDirectory() ?? false;
+function isFolder(folder: string): boolean {
+  try {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- the working folder of a running process
+    return statSync(folder).isDirectory();
+  } catch {
+    return false;
+  }
+}
 
 async function checkoutOf(host: HostProbe, name: PortName, pid: string): Promise<string | null> {
   const command = strip((await host.run(['ps', '-p', pid, '-o', 'command='])).stdout);
