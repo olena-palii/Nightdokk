@@ -12,6 +12,7 @@ import { instanceOf } from '../move-server.mjs';
 import { commit, git, write } from './testing.mjs';
 
 const REPOSITORY = path.resolve(import.meta.dirname, '../..');
+const SAYS_MS = 2 * 60_000;
 const TEST_LABEL = 'nightdokk.update_test';
 const PROVIDERS = ['claude', 'codex', 'antigravity'];
 const START = 'server/src/start/server.ts';
@@ -177,9 +178,10 @@ export class Dock {
 
   async says(words) {
     const said = [];
+    const late = once(AbortSignal.timeout(SAYS_MS), 'abort');
     while (true) {
-      const { value, done } = await this.#lines.next();
-      if (done) throw new Error(`Nightdokk ended without "${words}":\n${said.join('\n')}`);
+      const { value, done } = await Promise.race([this.#lines.next(), late.then(() => ({ done: true }))]);
+      if (done) throw new Error(`Nightdokk ended or waited too long without "${words}":\n${said.join('\n')}`);
       if (value.includes(words)) return value;
       said.push(value);
     }
