@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { hasNoMark } from '@/domain/profileMarks';
+import { canDeprecate } from '@/domain/profileMarks';
 import { Button, Input, Panel, Select } from '@/ui';
 import { useProfilesStore, type ProfilesStore } from '@/store/profiles';
 import { profileChanges } from './profileChanges';
 import { allProfileOptions } from './profileOptions';
+import { DefaultOfNote, ProfileProjects } from '@/features/profile-projects/ProfileProjects';
 
 const SHOWN_CHANGES = 6;
 
@@ -11,13 +12,8 @@ function MarkButtons({ profiles }: { profiles: ProfilesStore }) {
   const { current, marks, savedNames } = profiles;
   const { name } = current;
   if (marks.deprecated.includes(name)) return <Button onClick={() => profiles.restore(name)}>Restore</Button>;
-  if (!hasNoMark(savedNames, marks, name)) return null;
-  return (
-    <>
-      <Button onClick={() => profiles.setDefault(name)}>Set as default</Button>
-      <Button onClick={() => profiles.deprecate(name)}>Deprecate</Button>
-    </>
-  );
+  if (!savedNames.includes(name) || !canDeprecate(savedNames, marks, name)) return null;
+  return <Button onClick={() => profiles.deprecate(name)}>Deprecate</Button>;
 }
 
 function SaveForm({ profiles, label }: { profiles: ProfilesStore; label: string }) {
@@ -101,8 +97,7 @@ export function ProfileChooser() {
       <div className="space-y-1">
         <h2 className="text-style-heading">Run profile</h2>
         <p className="text-style-caption">
-          Everything below belongs to the profile you choose here. New runs start with the default one. A deprecated one is not offered for
-          them.
+          Everything below belongs to the profile you choose here. New runs start with the default one of their project.
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -115,6 +110,8 @@ export function ProfileChooser() {
         />
         <MarkButtons profiles={profiles} />
       </div>
+      <DefaultOfNote />
+      <ProfileProjects />
       <Edits profiles={profiles} />
     </div>
   );

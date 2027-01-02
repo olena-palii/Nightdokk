@@ -12,7 +12,17 @@ test('the four stages follow the run limits in the order of a run', async ({ pag
   const main = page.getByRole('main');
   const headings = main.getByRole('region', { name: 'Profile: Standard' }).getByRole('heading', { level: 3 });
   const cards = main.locator('.text-style-heading > button');
-  await expect(headings.or(cards)).toHaveText(['Run limits', 'Work', 'Run agent', 'Checks', 'Agent review', 'Agent review', 'You']);
+  await expect(headings.or(cards)).toHaveText([
+    'Projects that can use it',
+    'Default for',
+    'Run limits',
+    'Work',
+    'Run agent',
+    'Checks',
+    'Agent review',
+    'Agent review',
+    'You',
+  ]);
 });
 
 test('a stage opens at its top, also from far down the list', async ({ page }) => {
