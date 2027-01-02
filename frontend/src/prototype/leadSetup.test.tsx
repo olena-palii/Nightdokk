@@ -1,0 +1,111 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { pressBack } from '@/test/pressBack';
+import { PrototypeApp } from './PrototypeShell';
+
+function open(hash: string) {
+  window.history.replaceState(null, '', hash);
+  render(<PrototypeApp />);
+}
+
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const pick = (label: string, option: string | RegExp) => {
+  fireEvent.click(screen.getByRole('combobox', { name: label }));
+  fireEvent.click(screen.getByRole('option', { name: option }));
+};
+const value = (label: string) => screen.getByRole('combobox', { name: label }).textContent;
+
+describe('Lead setup', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  });
+
+  it('opens from Home for the lead shown there, and leads back', async () => {
+    open('#/home');
+    press('Setup');
+    expect(screen.getByRole('heading', { name: 'Lead setup', level: 1 })).toBeInTheDocument();
+    expect(screen.getByText('How the lead of Nightdokk works.')).toBeInTheDocument();
+    await pressBack('← Back to Home');
+    expect(screen.getByRole('heading', { name: 'Home', level: 1 })).toBeInTheDocument();
+  });
+
+  it('asks before the lead moves to another company, and only then changes it', () => {
+    open('#/lead-setup/nightdokk');
+    pick('Project lead model', /^Sonnet/);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    pick('Project lead model', /^GPT Sol/);
+    const question = () => within(screen.getByRole('dialog', { name: 'Change from Claude to Codex?' }));
+    fireEvent.click(question().getByRole('button', { name: 'Cancel' }));
+    expect(value('Project lead model')).toMatch(/^Sonnet/);
+    pick('Project lead model', /^GPT Sol/);
+    fireEvent.click(question().getByRole('button', { name: 'Change company' }));
+    expect(value('Project lead model')).toMatch(/^GPT Sol/);
+  });
+
+  it('counts a change for every project with the profile, and a copy changes only one', () => {
+    open('#/lead-setup/nightdokk');
+    pick('Project lead model', /^Haiku/);
+    window.history.pushState(null, '', '#/lead-setup/grand-capital');
+    fireEvent(window, new PopStateEvent('popstate'));
+    expect(value('Project lead model')).toMatch(/^Haiku/);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name of the new lead profile' }), { target: { value: 'Money' } });
+    press('Save as profile');
+    pick('Project lead model', /^Opus/);
+    expect(value('Lead profile')).toBe('Money');
+    pick('Lead profile', 'Coding');
+    expect(value('Project lead model')).toMatch(/^Haiku/);
+  });
+
+  it('asks before another profile moves the lead to another company', () => {
+    open('#/lead-setup/nightdokk');
+    const question = () => within(screen.getByRole('dialog', { name: 'Change from Claude to Codex?' }));
+    pick('Lead profile', 'Game development');
+    fireEvent.click(question().getByRole('button', { name: 'Cancel' }));
+    expect(value('Lead profile')).toBe('Coding');
+    pick('Lead profile', 'Game development');
+    fireEvent.click(question().getByRole('button', { name: 'Change company' }));
+    expect(value('Lead profile')).toBe('Game development');
+  });
+
+  it('keeps one effort for the lead, set in its chat or on its page', () => {
+    open('#/statistics');
+    press('Open Statement import · Manager');
+    pick('Manager to talk to', /^Nightdokk lead/);
+    pick('Effort of Nightdokk lead', 'High');
+    window.history.pushState(null, '', '#/lead-setup/nightdokk');
+    fireEvent(window, new PopStateEvent('popstate'));
+    expect(value('Project lead effort')).toBe('High');
+  });
+
+  it('switches off every helper but the design reviewer, and adds one from Agents & Skills', () => {
+    open('#/lead-setup/nightdokk');
+    expect(screen.queryByRole('switch', { name: 'Enable Design reviewer' })).not.toBeInTheDocument();
+    const researcher = screen.getByRole('switch', { name: 'Enable Researcher' });
+    fireEvent.click(researcher);
+    expect(researcher).toHaveAttribute('aria-checked', 'false');
+    press('Add helper agent');
+    pick('New helper agent', 'architect');
+    press('Add');
+    expect(screen.getByRole('heading', { name: 'architect', level: 3 })).toBeInTheDocument();
+    pick('Agent for architect', 'planner');
+    expect(screen.getByRole('heading', { name: 'planner', level: 3 })).toBeInTheDocument();
+    press('Add helper agent');
+    pick('New helper agent', 'architect');
+    press('Add');
+    expect(screen.getByRole('heading', { name: 'architect', level: 3 })).toBeInTheDocument();
+  });
+
+  it('shows the lead profile on the settings of the lead, not a model of its own', () => {
+    open('#/manager/lead-nightdokk/settings');
+    expect(screen.queryByRole('combobox', { name: 'Model' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Coding' }));
+    expect(screen.getByRole('heading', { name: 'Lead setup', level: 1 })).toBeInTheDocument();
+  });
+
+  it('asks a manager too before its model moves to another company', () => {
+    open('#/managers/run-reliability/settings');
+    pick('Model', /^Gemini/);
+    expect(screen.getByRole('dialog', { name: 'Change from Claude to Antigravity?' })).toBeInTheDocument();
+  });
+});

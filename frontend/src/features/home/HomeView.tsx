@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { HomeDetail as Opened } from '@/domain/route';
+import { SetupButton } from '@/features/agent-setup/SetupButton';
 import { useReviewDraft } from '@/features/pr-problems/useReviewDraft';
 import { PageHeader, cx, useMediaQuery, usePanelWidth } from '@/ui';
 import { HomeDetail } from '@/features/home-detail/HomeDetail';
@@ -15,6 +16,7 @@ export interface HomeViewProps {
   detail?: Opened;
   onOpen: (target: HomeTarget) => void;
   onClose: () => void;
+  onOpenSetup: (projectId: string) => void;
 }
 
 const PANE_GAP_PX = 12;
@@ -74,7 +76,7 @@ function useDetailPane({ detail, beside, onClose }: Pick<HomeViewProps, 'detail'
   };
 }
 
-export function HomeView({ detail, onOpen, onClose }: HomeViewProps) {
+export function HomeView({ detail, onOpen, onClose, onOpenSetup }: HomeViewProps) {
   const { lead } = useHomeLead();
   const { needsYou, done, working } = useHomeLists(lead);
   const beside = useMediaQuery(ROOM_FOR_BOTH);
@@ -90,7 +92,7 @@ export function HomeView({ detail, onOpen, onClose }: HomeViewProps) {
   const { split, style, pane } = useDetailPane({ detail, beside, onClose });
   return (
     <section ref={keep} aria-label="Home">
-      <PageHeader title="Home" />
+      <PageHeader title="Home" actions={<SetupButton onClick={() => onOpenSetup(lead.projectId ?? '')} />} />
       <div className={cx(split && 'grid grid-cols-[minmax(0,1fr)] items-start *:[grid-area:1/1]')}>
         <div inert={covered} style={style} className="w-[max(min(100%,20rem),calc(100%-var(--docked-chat,0px)))] space-y-3">
           <NeedsYou items={needsYou} onOpen={open} />
