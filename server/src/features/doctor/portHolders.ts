@@ -6,8 +6,7 @@ import { type Check, passed, warning } from '../doctor-database/checks.ts';
 
 const BACKEND_COMMAND = / -m (nightdokk|demo\.server)( |$)/;
 const SERVER_COMMAND = /^(.*?[ /]main\.ts)(?! (?:doctor|prototype-link|update-kinds)(?: |$))(?: |$)/;
-const SERVER_FOLDER = 'server/src/start';
-const SERVER_FILE = `/${SERVER_FOLDER}/main.ts`;
+const SERVER_FILE = '/server/src/start/main.ts';
 const FRONTEND_COMMAND = /node_modules\/\.bin\/vite( |$)/;
 const SITE_COMMAND = /scripts\/run\.mjs start$/;
 
@@ -28,16 +27,16 @@ function isFolder(folder: string): boolean {
   }
 }
 
-function existingCheckout(folder: string, code: string): string | null {
+function existingCheckout(folder: string): string | null {
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- the folder of a running process
-  return isFolder(path.join(folder, code)) ? realpathSync(folder) : null;
+  return isFolder(path.join(folder, 'backend/src/nightdokk')) ? realpathSync(folder) : null;
 }
 
 function serverCheckout(folder: string, command: string): string | null {
   const words = SERVER_COMMAND.exec(command)?.[1]?.split(' ') ?? [];
   for (let first = 1; first < words.length; first++) {
     const file = path.resolve(folder, words.slice(first).join(' '));
-    const checkout = file.endsWith(SERVER_FILE) ? existingCheckout(file.slice(0, -SERVER_FILE.length), SERVER_FOLDER) : null;
+    const checkout = file.endsWith(SERVER_FILE) ? existingCheckout(file.slice(0, -SERVER_FILE.length)) : null;
     if (checkout !== null) return checkout;
   }
   return null;
@@ -46,7 +45,7 @@ function serverCheckout(folder: string, command: string): string | null {
 function checkoutAround(folder: string, name: PortName, command: string): string | null {
   const servesSite = name === 'frontend port' && SITE_COMMAND.test(command);
   const isKnown = servesSite || (name === 'backend port' ? BACKEND_COMMAND : FRONTEND_COMMAND).test(command);
-  return isKnown ? existingCheckout(servesSite ? folder : path.dirname(folder), 'backend/src/nightdokk') : null;
+  return isKnown ? existingCheckout(servesSite ? folder : path.dirname(folder)) : null;
 }
 
 async function checkoutOf(host: HostProbe, name: PortName, pid: string): Promise<string | null> {

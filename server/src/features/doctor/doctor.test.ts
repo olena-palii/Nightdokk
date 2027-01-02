@@ -352,7 +352,7 @@ const serverIn = (checkout: string, rest = ' --host 127.0.0.1 --port 8000 --stop
 it.each(['repository', 'a folder with spaces'])('the new server is found by its command, wherever it runs: %s', async (name) => {
   const world = doctorWorld();
   const checkout = path.join(world.root, name);
-  mkdirSync(path.join(checkout, 'server/src/start'), { recursive: true });
+  mkdirSync(path.join(checkout, 'backend/src/nightdokk'), { recursive: true });
   world.computer.listeners.set(8000, new Map([['5', { program: 'node', command: serverIn(checkout), folder: '/' }]]));
   const own = '8000 is held by Nightdokk';
   const other = `${own} from another checkout: ${realpathSync(checkout)} (pid 5)`;
@@ -367,7 +367,6 @@ it.each([
   ['node main.ts --port 8000', 'server/src/start'],
 ])('the new server is found by a command typed in its checkout: %s', async (command, folder) => {
   const world = doctorWorld();
-  mkdirSync(path.join(world.repository, 'server/src/start'), { recursive: true });
   const held = { program: 'node', command, folder: path.join(world.repository, folder) };
   world.computer.listeners.set(8000, new Map([['5', held]]));
   expect((await examined(world)).check('backend port').message).toBe('8000 is held by Nightdokk');
@@ -377,7 +376,6 @@ it.each([
 
 it('the new server is found behind an option of Node that names another file', async () => {
   const world = doctorWorld();
-  mkdirSync(path.join(world.repository, 'server/src/start'), { recursive: true });
   const command = `node --env-file /else/.env ${world.repository}/server/src/start/main.ts --port 8000`;
   world.computer.listeners.set(8000, new Map([['5', { program: 'node', command, folder: '/' }]]));
   expect((await examined(world)).check('backend port').message).toBe('8000 is held by Nightdokk');
@@ -387,15 +385,16 @@ it.each([' doctor --json', ' prototype-link', ' update-kinds abc', '.old'])(
   'another command of Nightdokk is not its server: %s',
   async (rest) => {
     const world = doctorWorld();
-    mkdirSync(path.join(world.repository, 'server/src/start'), { recursive: true });
     world.computer.listeners.set(8000, new Map([['5', { program: 'node', command: serverIn(world.repository, rest), folder: '/' }]]));
     expect((await examined(world)).check('backend port').message).toBe('8000 is held by node (pid 5)');
   },
 );
 
-it('a new server whose checkout is gone is not Nightdokk', async () => {
+it.each(['gone', 'shop'])('a server in a folder without Nightdokk is not Nightdokk: %s', async (name) => {
   const world = doctorWorld();
-  world.computer.listeners.set(8000, new Map([['5', { program: 'node', command: serverIn('/gone'), folder: '/' }]]));
+  mkdirSync(path.join(world.root, 'shop/server/src/start'), { recursive: true });
+  const held = { program: 'node', command: serverIn(path.join(world.root, name)), folder: '/' };
+  world.computer.listeners.set(8000, new Map([['5', held]]));
   expect((await examined(world)).check('backend port').message).toBe('8000 is held by node (pid 5)');
 });
 
