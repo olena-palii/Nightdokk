@@ -42,7 +42,7 @@ export class RepeatedLooks<T> implements BackgroundJob {
     }
   }
 
-  tryAgainLater(each: T, now: Time): void {
-    this.#notBefore.set(this.#looked.keyOf(each), later(now, TRY_AGAIN_MS));
+  tryAgainLater(each: T, now: Time, milliseconds = TRY_AGAIN_MS): void {
+    this.#notBefore.set(this.#looked.keyOf(each), later(now, milliseconds));
   }
 }

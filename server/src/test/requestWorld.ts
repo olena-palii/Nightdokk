@@ -1,17 +1,19 @@
-import type { RunComments } from '../features/pull-requests/pullRequests.ts';
 import { PullRequests } from '../features/pull-requests/pullRequests.ts';
 import { SqlitePullRequestRepository } from '../features/pull-requests/repository.ts';
 import { SqliteRequestChecksRepository } from '../features/request-checks/repository.ts';
 import { RequestChecks } from '../features/request-checks/requestChecks.ts';
+import { SqliteRequestCommentsRepository } from '../features/request-comments/repository.ts';
+import { RequestComments } from '../features/request-comments/requestComments.ts';
 import type { Executor, Executors } from '../core/executor.ts';
-import type { ToldComment } from '../core/requestComments.ts';
+import { ForbiddenPhrases } from '../core/forbidden.ts';
 import type { OrchestratorRun } from '../core/run.ts';
 import { later } from '../core/time.ts';
 import type { Row } from '../database/database.ts';
 import { sql } from '../database/sql.ts';
+import { PretendAnswerFiles, PretendSearch } from './pretendAnswers.ts';
 import { PretendGitHub, PretendRemoteGit } from './pretendGitHub.ts';
 import { idOf, NOW } from './samples.ts';
-import { aRun, storedRuns } from './storedRuns.ts';
+import { aRun, aStep, storedRuns } from './storedRuns.ts';
 
 export const ONE = 'a'.repeat(40);
 export const TWO = 'b'.repeat(40);
@@ -27,12 +29,18 @@ export class RequestWorld {
   readonly git = new PretendRemoteGit();
   readonly logs = new Map<string, string>();
   readonly errors: unknown[] = [];
-  readonly told: ToldComment[] = [];
+  readonly warnings: string[] = [];
+  readonly files = new PretendAnswerFiles();
+  readonly secrets = new PretendSearch();
+  readonly comments = new SqliteRequestCommentsRepository(this.database);
+  phrases = new ForbiddenPhrases([]);
   remoteUrl: () => Promise<string | null> = () => Promise.resolve('https://github.com/someone/project.git');
   stopped = new AbortController();
   requests!: PullRequests;
   checks!: RequestChecks;
+  reviews!: RequestComments;
   #passed = 0;
+  #steps = 10;
 
   constructor() {
     this.stored.runs.createRun(this.run);
@@ -40,15 +48,17 @@ export class RequestWorld {
   }
 
   restart(): void {
-    const executor = { github: this.github, remoteGit: this.git, projects: { remoteUrl: () => this.remoteUrl() } } as unknown as Executor;
+    const { github, git: remoteGit, files, secrets, comments } = this;
+    const projects = { remoteUrl: () => this.remoteUrl() };
+    const executor = { github, remoteGit, files, secrets, projects } as unknown as Executor;
     const executors: Executors = { of: () => executor };
     const clock = { now: () => later(NOW, this.#passed) };
-    const log = { info: () => undefined, warning: () => undefined, error: (...told: unknown[]) => void this.errors.push(told) };
-    const comments: RunComments = {
-      hasOpen: () => this.told.length > 0,
-      tell: () => this.told,
-      sent: () => void this.told.splice(0),
+    const log = {
+      info: () => undefined,
+      warning: (told: string) => void this.warnings.push(told),
+      error: (...told: unknown[]) => void this.errors.push(told),
     };
+    this.github.now = clock.now;
     const logs = {
       write: (_: string, commit: string, lines: Iterable<string>) => Promise.resolve(void this.logs.set(commit, [...lines].join('\n'))),
       read: (_: string, commit: string) => Promise.resolve(this.logs.get(commit) ?? null),
@@ -56,6 +66,7 @@ export class RequestWorld {
     const shared = { executors, clock, log };
     this.requests = new PullRequests({ ...shared, comments, repository: new SqlitePullRequestRepository(this.database) });
     this.checks = new RequestChecks({ ...shared, logs, repository: new SqliteRequestChecksRepository(this.database) });
+    this.reviews = new RequestComments({ ...shared, repository: comments, phrases: () => Promise.resolve(this.phrases) });
   }
 
   add(commit: string): void {
@@ -65,11 +76,25 @@ export class RequestWorld {
   async tick(): Promise<void> {
     await this.requests.looks.tick(this.stopped.signal);
     await this.checks.looks.tick(this.stopped.signal);
+    await this.reviews.looks.tick(this.stopped.signal);
   }
 
   async after(seconds: number): Promise<void> {
     this.#passed += seconds * 1000;
     await this.tick();
+  }
+
+  work(head: string): string {
+    this.#steps += 1;
+    const branch_fetch = { kind: 'fetched' as const, at: NOW, head };
+    const session = aStep(this.#steps, 2, { state: 'completed', branch_fetch });
+    this.stored.sessions.createSession(session);
+    return session.id;
+  }
+
+  comment(text: string): void {
+    const url = 'https://example.test/C1';
+    this.comments.saveOpen(RUN, [{ id: 'C1', thread: null, url, place: null, text, at: NOW }], true);
   }
 
   setState(state: OrchestratorRun['state']): void {

@@ -24,7 +24,8 @@ function looksAt(listed: string[]) {
     isDue: (each: string) => each !== 'not due',
     look: (each: string) => {
       seen.push(each);
-      if (each === 'failed') looks.tryAgainLater(each, now);
+      if (each === 'failed' || each === 'soon') looks.tryAgainLater(each, now);
+      if (each === 'soon') looks.tryAgainLater(each, now, 0);
       if (each === 'stop') stop.abort();
       return Promise.resolve();
     },
@@ -78,4 +79,10 @@ it('the job looks every two seconds, also after a look that failed', async () =>
   expect(listed).toHaveBeenCalledTimes(2);
   expect(wait.mock.calls.map(([milliseconds]) => milliseconds)).toEqual([2000, 2000, 2000]);
   expect(log.error.mock.calls).toEqual([['Nightdokk could not look at the letters', broken]]);
+});
+
+it('a wait of zero lets the next look come at once', async () => {
+  const { tick } = looksAt(['soon']);
+  expect(await tick(0)).toEqual(['soon']);
+  expect(await tick(0)).toEqual(['soon']);
 });
