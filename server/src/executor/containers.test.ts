@@ -94,6 +94,7 @@ it('keeps requests away from Podman until the node is recovered', async () => {
     () => containers.list(),
     () => node.hasImage('image'),
     () => node.checkFreeSpace(),
+    () => node.askLimits(QUESTION)[Symbol.asyncIterator]().next(),
   ];
   for (const ask of refused) await expect(ask()).rejects.toBeInstanceOf(NodeUnavailableError);
   await expect(node.isAvailable()).resolves.toBe(false);
@@ -160,6 +161,7 @@ it('ends quietly when a question with input is cancelled before its program star
   const first = lines.next();
   stop.abort();
   await expect(first).resolves.toMatchObject({ done: true });
+  expect(podman.calls().filter((call) => call.startsWith('run '))).toEqual([]);
   expect(removals(podman.calls())).toHaveLength(1);
 });
 

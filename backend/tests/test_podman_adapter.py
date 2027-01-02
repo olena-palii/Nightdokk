@@ -21,6 +21,7 @@ from nightdokk.adapters.agent_files.antigravity import AntigravityFiles
 from nightdokk.adapters.env import load_podman_limits_from_env
 from nightdokk.adapters.podman import (
     CONTAINER_ENVIRONMENT,
+    LimitConversation,
     LocalPodmanNode,
     PodmanLimits,
     container_environment,
@@ -147,6 +148,40 @@ def test_limits_are_asked_behind_a_proxy_with_only_the_sign_in(node_of: NodeOf) 
     labels = [value for name, value in itertools.pairwise(asked) if name == "--label"]
     assert labels == [f"nightdokk.instance_id={INSTANCE}", f"nightdokk.egress={network}"]
     assert fake.calls[-3:-1] == _removal(network)
+
+
+@pytest.mark.parametrize("moment", ["network", "create", "start", "logs", "container"])
+def test_a_question_that_is_stopped_goes_no_step_further_and_cleans_up(moment: str) -> None:
+    fake = FakePodman()
+    fake.responses |= {"create": "proxy\n", "rm": ""}
+    stops: list[Callable[[], None]] = []
+
+    def stop_at_its_moment(arguments: tuple[str, ...]) -> None:
+        if arguments[1] == moment:
+            for stop in stops:
+                stop()
+
+    def run(arguments: tuple[str, ...]) -> str:
+        stop_at_its_moment(arguments)
+        return fake(arguments)
+
+    def follow(arguments: tuple[str, ...], seconds: float | None) -> Iterator[str]:
+        stop_at_its_moment(arguments)
+        return fake.follow(arguments, seconds)
+
+    node = LocalPodmanNode(
+        Path("/configured/podman"),
+        INSTANCE,
+        limits=NO_DISK_GUARD,
+        commands=PodmanCommands(run, follow, converse=fake.converse),
+    )
+    question = LimitConversation("claude", "image", frozenset(), ("claude",), ("limits?",))
+    with pytest.raises(StartRefusedError), node.ask_about_limits(question, stops.append):
+        pass
+
+    steps = ["network", "create", "start", "logs", "container"]
+    assert [call[1] for call in fake.calls[:-3]] == steps[: steps.index(moment) + 1]
+    assert fake.calls[-3:-1] == _removal(fake.calls[0][-1])
 
 
 def test_a_question_without_an_answer_leaves_no_network_behind(node_of: NodeOf) -> None:

@@ -4,6 +4,7 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryFile
+from threading import Event
 from uuid import UUID
 
 from pydantic import BaseModel, TypeAdapter, ValidationError
@@ -301,7 +302,12 @@ class LocalPodmanNode:
         self, request: LimitConversation, on_stop: OnStop = never_stopped
     ) -> Generator[Generator[str]]:
         typed = request.input_lines
-        with self._egress.launch(request.image, request.hosts) as (network, proxy):
+        stopped = Event()
+        on_stop(stopped.set)
+        with self._egress.launch(request.image, request.hosts, lambda: not stopped.is_set()) as (
+            network,
+            proxy,
+        ):
             lines = self._cli.converse(
                 _ANSWER_TO_LIMITS_SECONDS,
                 typed,

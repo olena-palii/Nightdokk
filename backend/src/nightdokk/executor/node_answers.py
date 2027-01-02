@@ -1,8 +1,10 @@
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
 from nightdokk.adapters.agent_files.by_provider import AGENT_FILES
 from nightdokk.adapters.podman import LimitConversation, LocalPodmanNode, image_is_old
+from nightdokk.core.connection import StartRefusedError
 from nightdokk.executor.channel import Call, Handler
 from nightdokk.executor.folders import DataFolder
 from nightdokk.executor.handlers import answering, sending
@@ -74,5 +76,6 @@ class NodeAnswers:
             question.command,
             question.input_lines,
         )
-        asked(self._node, lambda: self._converse(conversation, call))
+        with suppress(StartRefusedError):
+            asked(self._node, lambda: self._converse(conversation, call))
         return LineCount(lines=call.lines)

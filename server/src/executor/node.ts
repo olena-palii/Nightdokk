@@ -20,7 +20,7 @@ export const nodeOf = (ask: Ask, askAlways: Ask): NodePort => ({
   workspaceProblem: async (provider, workspace) => (await askAlways('container.workspace_problem', { provider, workspace })).problem,
   askLimits: ({ hosts, command, input_lines, ...rest }, signal) => {
     const question = { ...rest, hosts: [...hosts], command: [...command], input_lines: [...input_lines] };
-    return linesOf((options) => askAlways('limits.ask', question, options), signal);
+    return linesOf((options) => ask('limits.ask', question, options), signal);
   },
   signInMark: async (provider) => (await askAlways('node.read_sign_in_mark', { provider })).mark,
 });
