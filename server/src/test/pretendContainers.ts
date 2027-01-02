@@ -83,6 +83,7 @@ export class PretendContainers {
     const result = work();
     if (outcome === 'lost') throw new NodeTimeoutError();
     if (outcome === 'cut off') throw new NodeUnavailableError();
+    if (outcome === 'done but refused') throw new ExecutorFailedError(`${label} failed`);
     return result;
   }
 }

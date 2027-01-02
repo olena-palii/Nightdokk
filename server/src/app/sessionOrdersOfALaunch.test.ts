@@ -18,7 +18,10 @@ it.each(PAIRS)(
   'the rules hold in every order, with a failure: %s, %s and %s',
   async (before, first, second) => {
     expect(
-      await everyOrderOf(before, [first, second], { faults: 1, outcomes: ['refused', 'lost', 'late', 'gone', 'cut off'] }),
+      await everyOrderOf(before, [first, second], {
+        faults: 1,
+        outcomes: ['refused', 'done but refused', 'lost', 'late', 'gone', 'cut off'],
+      }),
     ).toBeGreaterThan(5);
   },
   LONGEST_MS,
@@ -37,6 +40,8 @@ const TWO_FAILURES: [Situation, Outcome[]][] = [
   ['waiting_input', ['lost', 'late', 'gone', 'cut off']],
   ['provisioning', ['refused', 'lost', 'late']],
   ['waiting_input', ['refused', 'lost', 'late']],
+  ['provisioning', ['done but refused', 'lost', 'late']],
+  ['waiting_input', ['done but refused', 'lost', 'late']],
 ];
 
 it.each(TWO_FAILURES)(

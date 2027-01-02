@@ -38,6 +38,7 @@ export class AgentStarts {
       const unanswered = await this.#lookAndSend(wanted, id);
       if (unanswered === null || (await this.#hasStarted(wanted, id))) return id;
       if (number === MOST_CONTAINERS) throw unanswered;
+      if (!wanted.isWanted()) throw new StartRefusedError();
     }
   }
 
@@ -50,7 +51,7 @@ export class AgentStarts {
         if (!isWithoutAnswer(error)) throw error;
         const found = await this.#find(wanted, (container) => container.attempt === attempt);
         if (found !== undefined) return found;
-        if (number === MOST_CONTAINERS) throw error;
+        if (number === MOST_CONTAINERS || !wanted.isWanted()) throw error;
       }
       await this.#pause();
     }

@@ -152,3 +152,23 @@ it('a start that is no longer wanted stops asking', async () => {
   expect(podman.calls).toEqual(['create', 'start c1', 'list', 'list', 'list', 'discard c1']);
   expect(pause).toHaveBeenCalledTimes(2);
 });
+
+const CANCELLED: [string, Outcome, string[]][] = [
+  ['create', 'gone', ['create', 'list']],
+  ['start c1', 'gone', ['create', 'start c1', 'list', 'discard c1']],
+];
+
+it.each(CANCELLED)('no other container is created after a cancel: during %s, %s', async (label, outcome, calls) => {
+  const { podman, start } = aStart({ [label]: [outcome] });
+  await expect(start(undefined, undefined, () => !podman.calls.includes(label))).rejects.toThrow();
+  expect(podman.calls).toEqual(calls);
+  expect(podman.all.size).toBe(0);
+});
+
+it('a start that Podman calls failed although it happened leaves no agent', async () => {
+  const { podman, start } = aStart({ 'start c1': ['done but refused'] });
+  await expect(start()).rejects.toThrow('start c1 failed');
+  expect(podman.starts.get('c1')).toBe(1);
+  expect(podman.calls).toEqual(['create', 'start c1', 'discard c1']);
+  expect(podman.all.size).toBe(0);
+});

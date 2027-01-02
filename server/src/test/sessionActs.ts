@@ -56,7 +56,7 @@ export type Pair = [Situation, ActName, ActName];
 export const pairsOf = (before: Situation, names: readonly ActName[]): Pair[] =>
   names.flatMap((first, index) => names.slice(index + 1).map((second): Pair => [before, first, second]));
 
-const FAULT = /: (refused|lost|late|gone|cut off)$/;
+const LEAVES_ONE = /^(create|discard).*: (refused|lost|late|gone|cut off|done but refused)$/;
 
 const isOver = ({ state, archived_at }: Session): boolean => state === 'cancelled' || archived_at !== null;
 
@@ -92,7 +92,7 @@ class Rules {
     if (trace.some((step) => step.startsWith('Nightdokk restarts'))) return;
     const session = this.#world.stored();
     if (names.includes('launch')) expect(session.state, 'a failed start is saved').not.toBe('provisioning');
-    if (trace.some((step) => FAULT.test(step) && !step.startsWith('start '))) return;
+    if (trace.some((step) => LEAVES_ONE.test(step))) return;
     const needed = session.state === 'running' ? session.container_id : null;
     const left = [...this.#world.podman.all.values()].filter((each) => each.session === session.id && each.id !== needed);
     expect(
@@ -142,7 +142,7 @@ async function tell(play: Play, world: SessionWorld, names: readonly ActName[], 
   rules.atEveryStep();
   rules.inTheEnd(
     before,
-    play.trace.some((step) => step.endsWith(': refused')),
+    play.trace.some((step) => step.endsWith('refused')),
   );
 }
 
