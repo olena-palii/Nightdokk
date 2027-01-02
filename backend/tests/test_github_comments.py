@@ -1,9 +1,9 @@
 import json
 
-from nightdokk.adapters.github import GitHubCli
+from fake_gh import Gh, GitHubOf
 from nightdokk.adapters.host import Completed
 from nightdokk.core.request_comments import NewAnswer, open_comments
-from test_github_cli import REPOSITORY, Gh
+from test_github_cli import REPOSITORY
 
 
 def _said(identity: str, login: str, association: str, **how: object) -> dict[str, object]:
@@ -37,7 +37,7 @@ def _may(permission: str) -> Completed:
     return Completed(0, json.dumps({"permission": permission}), "")
 
 
-def test_only_people_who_may_change_the_project_start_work() -> None:
+def test_only_people_who_may_change_the_project_start_work(github_of: GitHubOf) -> None:
     gh = Gh(
         _comments(
             _said("owner", "owner", "OWNER", viewerDidAuthor=True),
@@ -54,7 +54,7 @@ def test_only_people_who_may_change_the_project_start_work() -> None:
         _may("write"),
     )
 
-    found = open_comments(GitHubCli(gh).comments(REPOSITORY, 7, lambda: False), ())
+    found = open_comments(github_of(gh).comments(REPOSITORY, 7, lambda: False), ())
 
     assert [(one.id, one.thread, one.place) for one in found] == [("writer", "T1", "a.py:3")]
     assert found[0].text == "owner: text owner\n\nwriter: text writer"
@@ -62,15 +62,15 @@ def test_only_people_who_may_change_the_project_start_work() -> None:
     assert len(gh.commands) == 2
 
 
-def test_someone_who_may_only_read_the_project_starts_no_work() -> None:
+def test_someone_who_may_only_read_the_project_starts_no_work(github_of: GitHubOf) -> None:
     gh = Gh(_comments(_said("reader", "reader", "COLLABORATOR")), _may("read"))
 
-    assert open_comments(GitHubCli(gh).comments(REPOSITORY, 7, lambda: False), ()) == ()
+    assert open_comments(github_of(gh).comments(REPOSITORY, 7, lambda: False), ()) == ()
 
 
-def test_an_answer_goes_into_its_thread_or_below_the_pull_request() -> None:
+def test_an_answer_goes_into_its_thread_or_below_the_pull_request(github_of: GitHubOf) -> None:
     gh = Gh(*[Completed(0, "{}", "")] * 4)
-    cli = GitHubCli(gh)
+    cli = github_of(gh)
     cli.answer(REPOSITORY, 7, NewAnswer("C1", "T1", "url", "done"), lambda: False)
     cli.answer(REPOSITORY, 7, NewAnswer("C2", None, "url", "done"), lambda: False)
     cli.set_resolved("T1", True, lambda: False)

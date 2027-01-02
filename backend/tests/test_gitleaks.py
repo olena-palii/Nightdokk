@@ -1,17 +1,18 @@
 import json
 import os
 from base64 import b64encode
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from hashlib import sha256
 from pathlib import Path
 from threading import Event
 
 import pytest
 
-from nightdokk.adapters.gitleaks import Gitleaks
+from executor_process import SecretsThroughExecutor, running_executor
+from nightdokk.adapters.gitleaks import INSTALLER, Gitleaks
 from nightdokk.adapters.host import Completed, LocalHost
 from nightdokk.core.ports import AddedText
-from nightdokk.core.secret_search import FoundSecret
+from nightdokk.core.secret_search import FoundSecret, SecretSearchPort
 
 ROOT = Path(__file__).resolve().parents[2]
 TEXTS = [
@@ -168,11 +169,16 @@ def _file(path: str, content: str) -> list[AddedText]:
     ]
 
 
-@pytest.fixture(scope="module")
-def real() -> Gitleaks:
+@pytest.fixture(params=["direct", "through the executor"])
+def real(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[SecretSearchPort]:
     installed = list(ROOT.glob(".tools/gitleaks-*/gitleaks"))
     if not installed and "CI" not in os.environ:
         pytest.skip("Install gitleaks: node scripts/security/gitleaks.mjs install")
+    if request.param == "through the executor":
+        installer = str(ROOT / INSTALLER)
+        with running_executor(tmp_path / "data", "--gitleaks-installer", installer) as executor:
+            yield SecretsThroughExecutor(executor)
+        return
     found = Completed(0, str(installed[0]), "")
     host = LocalHost()
 
@@ -181,7 +187,7 @@ def real() -> Gitleaks:
 
     search = Gitleaks(run, Path("gitleaks.mjs"))
     search.run(StopsAfter(1))
-    return search
+    yield search
 
 
 KUBERNETES = f"kind: Secret\ndata:\n  password: {b64encode(sha256(b'x').digest()).decode()}"
@@ -201,12 +207,12 @@ KUBERNETES = f"kind: Secret\ndata:\n  password: {b64encode(sha256(b'x').digest()
     ],
 )
 def test_the_real_program_finds_what_only_a_file_name_tells(
-    real: Gitleaks, path: str, content: str, secret: FoundSecret
+    real: SecretSearchPort, path: str, content: str, secret: FoundSecret
 ) -> None:
     assert secret in real.find(_file(path, content))
 
 
-def test_a_secret_in_a_file_name_is_not_repeated(real: Gitleaks) -> None:
+def test_a_secret_in_a_file_name_is_not_repeated(real: SecretSearchPort) -> None:
     path = f"notes/{_token()}.txt"
 
     found = real.find([*_file(path, _token(1)), *_file("other.txt", _token(2))])
@@ -218,7 +224,7 @@ def test_a_secret_in_a_file_name_is_not_repeated(real: Gitleaks) -> None:
     ]
 
 
-def test_no_secret_hides_where_a_long_text_is_cut(real: Gitleaks) -> None:
+def test_no_secret_hides_where_a_long_text_is_cut(real: SecretSearchPort) -> None:
     rows = [f"{number},{number * 7},name" for number in range(9000)]
     expected = range(0, len(rows), 60)
     for number in expected:
@@ -229,7 +235,7 @@ def test_no_secret_hides_where_a_long_text_is_cut(real: Gitleaks) -> None:
     assert [each.where for each in found] == [f"rows.csv:{number}" for number in expected]
 
 
-def test_a_long_line_is_searched_to_its_end(real: Gitleaks) -> None:
+def test_a_long_line_is_searched_to_its_end(real: SecretSearchPort) -> None:
     line = f"{'x ' * 60_000}{_token()} {'y ' * 60_000}{_token(1)}"
 
     assert real.find([AddedText("app.min.js:1", line)]) == [
@@ -238,7 +244,7 @@ def test_a_long_line_is_searched_to_its_end(real: Gitleaks) -> None:
 
 
 def test_rules_of_the_computer_do_not_replace_the_own_ones(
-    real: Gitleaks, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    real: SecretSearchPort, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     (tmp_path / "none.toml").write_text('title = "no rules"\n', encoding="utf-8")
     monkeypatch.setenv("GITLEAKS_CONFIG", str(tmp_path / "none.toml"))
@@ -248,5 +254,5 @@ def test_rules_of_the_computer_do_not_replace_the_own_ones(
 
 
 @pytest.mark.parametrize("last", ["API_KEY=", "password:", '"token": "'])
-def test_an_empty_key_at_the_end_is_no_secret(real: Gitleaks, last: str) -> None:
+def test_an_empty_key_at_the_end_is_no_secret(real: SecretSearchPort, last: str) -> None:
     assert real.find([AddedText(".env.example:1", last)]) == []

@@ -8,8 +8,21 @@ import pytest
 from hypothesis import settings
 
 from demo.fakes import FakeClock, FakeConnections, FakeExecutionNode, FakeProvider
-from executor_process import VcsThroughExecutor, running_executor
+from executor_process import (
+    CopiesThroughExecutor,
+    ExecutorProcess,
+    GhProgram,
+    GitHubThroughExecutor,
+    PushThroughExecutor,
+    VcsThroughExecutor,
+    running_executor,
+    running_executor_with_gh,
+)
+from fake_gh import Gh, GitHubOf
 from leftovers import watched
+from nightdokk.adapters.github import GitHubCli
+from nightdokk.adapters.project_copies import GitProjectCopies
+from nightdokk.adapters.push import GitPush
 from nightdokk.adapters.session_files import LocalSessionFiles
 from nightdokk.adapters.sqlite.catalog import SqliteProjectRepository
 from nightdokk.adapters.sqlite.database import Database
@@ -19,6 +32,7 @@ from nightdokk.app.session_host import SessionHost, SessionStorage
 from nightdokk.app.sessions import SessionService
 from nightdokk.core.models import Session
 from nightdokk.core.ports import VcsPort
+from nightdokk.core.pull_requests import CopyPort, GitHubPort, PushPort
 from support import GIT, Jobs, Lifecycle, create_session, session_repositories
 
 PROPERTY_PROFILES = {"quick": (10, 10), "normal": (100, 50), "deep": (5000, 100)}
@@ -43,6 +57,39 @@ def vcs(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[VcsPort]:
         return
     with running_executor(tmp_path / "data") as executor:
         yield VcsThroughExecutor(executor)
+
+
+@pytest.fixture(params=["direct", "through the executor"])
+def remote_git(
+    request: pytest.FixtureRequest, tmp_path: Path
+) -> Iterator[tuple[PushPort, CopyPort]]:
+    if request.param == "direct":
+        yield GitPush(Path(GIT)), GitProjectCopies(Path(GIT))
+        return
+    with running_executor(tmp_path) as executor:
+        yield PushThroughExecutor(executor), CopiesThroughExecutor(executor)
+
+
+@pytest.fixture(scope="session")
+def executor_with_gh(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> Iterator[tuple[ExecutorProcess, GhProgram]]:
+    with running_executor_with_gh(tmp_path_factory.mktemp("gh")) as running:
+        yield running
+
+
+@pytest.fixture(params=["direct", "through the executor"])
+def github_of(request: pytest.FixtureRequest) -> GitHubOf:
+    if request.param == "direct":
+        return GitHubCli
+    executor, program = request.getfixturevalue("executor_with_gh")
+
+    def through_the_executor(gh: Gh) -> GitHubPort:
+        program.will_say(gh.answers)
+        gh.read_commands = program.commands
+        return GitHubThroughExecutor(executor)
+
+    return through_the_executor
 
 
 @pytest.fixture

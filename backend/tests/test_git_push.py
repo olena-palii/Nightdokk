@@ -3,8 +3,13 @@ from pathlib import Path
 
 import pytest
 
-from nightdokk.adapters.push import GitPush
-from nightdokk.core.pull_requests import BranchPush, RemoteError, RemoteProblem
+from nightdokk.core.pull_requests import (
+    BranchPush,
+    CopyPort,
+    PushPort,
+    RemoteError,
+    RemoteProblem,
+)
 from support import GIT
 
 BRANCH = "nightdokk/one"
@@ -34,10 +39,15 @@ def project(tmp_path: Path) -> tuple[Path, Path]:
     return github, folder
 
 
-def _push(project: tuple[Path, Path], commit: str) -> bool:
+@pytest.fixture
+def remote(remote_git: tuple[PushPort, CopyPort]) -> PushPort:
+    return remote_git[0]
+
+
+def _push(remote: PushPort, project: tuple[Path, Path], commit: str) -> bool:
     github, folder = project
     push = BranchPush(folder, str(github), BRANCH, commit)
-    return GitPush(Path(GIT)).push(push, lambda: False)
+    return remote.push(push, lambda: False)
 
 
 def _pushed(github: Path) -> str:
@@ -45,34 +55,34 @@ def _pushed(github: Path) -> str:
 
 
 def test_a_commit_and_a_later_one_reach_the_branch_also_when_repeated(
-    project: tuple[Path, Path],
+    project: tuple[Path, Path], remote: PushPort
 ) -> None:
     github, folder = project
     first = commit(folder, "fix: one")
 
-    assert _push(project, first)
-    assert _push(project, first)
+    assert _push(remote, project, first)
+    assert _push(remote, project, first)
     assert _pushed(github) == first
     second = commit(folder, "fix: two")
-    assert _push(project, second)
+    assert _push(remote, project, second)
     assert _pushed(github) == second
 
 
 def test_a_commit_that_someone_else_pushed_is_never_replaced(
-    project: tuple[Path, Path], tmp_path: Path
+    project: tuple[Path, Path], tmp_path: Path, remote: PushPort
 ) -> None:
     github, folder = project
-    assert _push(project, commit(folder, "fix: one"))
+    assert _push(remote, project, commit(folder, "fix: one"))
     other = tmp_path / "other"
     git(tmp_path, "clone", "--quiet", "--branch", BRANCH, str(github), str(other))
     foreign = commit(other, "fix: by hand")
     git(other, "push", "--quiet", "origin", BRANCH)
 
-    assert not _push(project, commit(folder, "fix: two"))
+    assert not _push(remote, project, commit(folder, "fix: two"))
     assert _pushed(github) == foreign
 
 
-def test_the_hooks_of_the_project_do_not_run(project: tuple[Path, Path]) -> None:
+def test_the_hooks_of_the_project_do_not_run(project: tuple[Path, Path], remote: PushPort) -> None:
     github, folder = project
     hook = folder / ".git" / "hooks" / "pre-push"
     hook.parent.mkdir(exist_ok=True)
@@ -80,12 +90,12 @@ def test_the_hooks_of_the_project_do_not_run(project: tuple[Path, Path]) -> None
     hook.chmod(0o755)
     made = commit(folder, "fix: one")
 
-    assert _push(project, made)
+    assert _push(remote, project, made)
     assert _pushed(github) == made
 
 
 def test_a_refusal_of_the_server_is_told_apart_from_a_missing_server(
-    project: tuple[Path, Path], tmp_path: Path
+    project: tuple[Path, Path], tmp_path: Path, remote: PushPort
 ) -> None:
     github, folder = project
     made = commit(folder, "fix: one")
@@ -95,9 +105,9 @@ def test_a_refusal_of_the_server_is_told_apart_from_a_missing_server(
     hook.chmod(0o755)
 
     with pytest.raises(RemoteError, match="declined") as refused:
-        _push(project, made)
+        _push(remote, project, made)
     with pytest.raises(RemoteError) as missing:
-        _push((tmp_path / "nowhere.git", folder), made)
+        _push(remote, (tmp_path / "nowhere.git", folder), made)
 
     assert refused.value.problem == RemoteProblem.REFUSED
     assert "hint:" not in str(refused.value)
@@ -105,20 +115,20 @@ def test_a_refusal_of_the_server_is_told_apart_from_a_missing_server(
 
 
 def test_only_the_subjects_that_github_does_not_have_are_listed(
-    project: tuple[Path, Path],
+    project: tuple[Path, Path], remote: PushPort
 ) -> None:
     _, folder = project
     commit(folder, "fix: one")
     last = commit(folder, "docs: two")
 
-    assert GitPush(Path(GIT)).new_subjects(folder, last) == ["fix: one", "docs: two"]
+    assert remote.new_subjects(folder, last) == ["fix: one", "docs: two"]
 
 
 def test_a_replacement_in_the_project_does_not_make_a_foreign_commit_an_own_one(
-    project: tuple[Path, Path], tmp_path: Path
+    project: tuple[Path, Path], tmp_path: Path, remote: PushPort
 ) -> None:
     github, folder = project
-    assert _push(project, commit(folder, "fix: one"))
+    assert _push(remote, project, commit(folder, "fix: one"))
     other = tmp_path / "other"
     git(tmp_path, "clone", "--quiet", "--branch", BRANCH, str(github), str(other))
     foreign = commit(other, "fix: by hand")
@@ -127,18 +137,18 @@ def test_a_replacement_in_the_project_does_not_make_a_foreign_commit_an_own_one(
     newest = commit(folder, "fix: two")
     git(folder, "replace", "--graft", newest, foreign)
 
-    assert not _push(project, newest)
+    assert not _push(remote, project, newest)
     assert _pushed(github) == foreign
 
 
 def test_a_fetch_after_the_push_keeps_the_subjects_and_a_signature_is_none(
-    project: tuple[Path, Path],
+    project: tuple[Path, Path], remote: PushPort
 ) -> None:
     _, folder = project
     made = commit(folder, "fix: one")
-    assert _push(project, made)
+    assert _push(remote, project, made)
     git(folder, "fetch", "--quiet", "origin")
     assert git(folder, "rev-parse", f"refs/remotes/origin/{BRANCH}") == made
     git(folder, "config", "log.showSignature", "true")
 
-    assert GitPush(Path(GIT)).new_subjects(folder, made) == ["fix: one"]
+    assert remote.new_subjects(folder, made) == ["fix: one"]

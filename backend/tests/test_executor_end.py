@@ -62,9 +62,14 @@ class Started:
         return json.loads(self.process.stdout.readline())
 
     def ask(self, method: str, **params: object) -> None:
+        self._send({"id": 1, "method": method, "params": params})
+
+    def cancel(self) -> None:
+        self._send({"cancel": 1})
+
+    def _send(self, message: dict[str, object]) -> None:
         assert self.process.stdin is not None
-        line = json.dumps({"id": 1, "method": method, "params": params})
-        self.process.stdin.write(f"{line}\n".encode())
+        self.process.stdin.write(f"{json.dumps(message)}\n".encode())
         self.process.stdin.flush()
 
     def close_its_input(self) -> None:
@@ -155,3 +160,104 @@ def test_work_is_still_waited_for_when_other_work_could_not_begin(
     go.set()
     work.end(60)
     assert done.is_set()
+
+
+_ASKED: dict[str, tuple[str, dict[str, object]]] = {
+    "gh": ("github.set_resolved", {"thread": "T1", "resolved": True}),
+    "git": (
+        "git.refresh_copy",
+        {"project": _PROJECT, "url": "https://example.test/one.git", "base": "main"},
+    ),
+    "gitleaks": (
+        "secrets.find_in_texts",
+        {"texts": [{"where": "the message", "text": "private", "path": None}]},
+    ),
+}
+
+
+class Hanging:
+    def __init__(self, folder: Path, program: str, monkeypatch: pytest.MonkeyPatch) -> None:
+        programs, self.temporary = folder / "bin", folder / "tmp"
+        for each in (programs, self.temporary):
+            each.mkdir()
+        self._began, never = folder / "began", folder / "never"
+        for pipe in (self._began, never):
+            os.mkfifo(pipe)
+        found = programs / "gitleaks"
+        texts = {"node": f"#!/bin/sh\necho '{found}'\n", "gitleaks": "#!/bin/sh\n"}
+        texts[program] = f"#!/bin/sh\necho $$ > '{self._began}'\nread -r line < '{never}'\n"
+        for name, text in texts.items():
+            (programs / name).write_text(text, encoding="utf-8")
+            (programs / name).chmod(0o755)
+        monkeypatch.setenv("PATH", str(programs), prepend=os.pathsep)
+        monkeypatch.setenv("TMPDIR", str(self.temporary))
+        self.executor = Started(
+            folder, "--finish-seconds", "600", "--gitleaks-installer", "gitleaks.mjs"
+        )
+        self.executor.read()
+
+    def wait_for_search(self) -> None:
+        while not self._is_search_ready():
+            pass
+
+    def _is_search_ready(self) -> bool:
+        self.executor.ask("secrets.check")
+        return self.executor.read()["result"] == {"available": True}
+
+    def process_id(self) -> int:
+        return int(self._began.read_text(encoding="utf-8"))
+
+
+def _is_running(process: int) -> bool:
+    try:
+        os.kill(process, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+@pytest.mark.parametrize("program", ["gh", "git", "gitleaks", "node"])
+def test_a_program_that_hangs_ends_with_the_executor_and_leaves_no_text_behind(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, program: str
+) -> None:
+    hanging = Hanging(tmp_path, program, monkeypatch)
+    if program != "node":
+        hanging.wait_for_search()
+        method, params = _ASKED[program]
+        hanging.executor.ask(method, **params)
+    process = hanging.process_id()
+    assert _is_running(process)
+    assert any(hanging.temporary.iterdir()) == (program == "gitleaks")
+
+    hanging.executor.close_its_input()
+    hanging.executor.wait_for_everything_it_started()
+
+    assert not _is_running(process)
+    assert list(hanging.temporary.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    ("program", "failure"),
+    [
+        ("gh", ("remote", "unreachable")),
+        ("git", ("remote", "unreachable")),
+        ("gitleaks", ("failed", None)),
+    ],
+)
+def test_a_cancel_ends_a_program_that_hangs_and_is_never_a_success(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, program: str, failure: tuple[str, str | None]
+) -> None:
+    hanging = Hanging(tmp_path, program, monkeypatch)
+    hanging.wait_for_search()
+    method, params = _ASKED[program]
+    hanging.executor.ask(method, **params)
+    process = hanging.process_id()
+
+    hanging.executor.cancel()
+    error = hanging.executor.read()["error"]
+
+    assert not _is_running(process)
+    assert isinstance(error, dict)
+    assert (error["kind"], error["problem"]) == failure
+    hanging.executor.close_its_input()
+    hanging.executor.wait_for_everything_it_started()

@@ -1,0 +1,20 @@
+backend/src/nightdokk/adapters/push.py | stays
+backend/src/nightdokk/adapters/remote_errors.py | stays
+backend/src/nightdokk/adapters/project_copies.py | stays
+backend/src/nightdokk/adapters/github.py | stays
+backend/src/nightdokk/adapters/github_checks.py | stays
+backend/src/nightdokk/adapters/github_comments.py | stays
+backend/src/nightdokk/adapters/gitleaks.py | stays
+backend/src/nightdokk/executor/github_answers.py | stays
+backend/src/nightdokk/executor/remote_git_answers.py | stays
+backend/src/nightdokk/executor/secret_answers.py | stays
+backend/tests/fake_gh.py | stays
+backend/tests/test_executor_remote.py | stays
+backend/tests/test_git_push.py | stays
+backend/tests/test_github_checks.py | stays
+backend/tests/test_github_cli.py | stays
+backend/tests/test_github_comments.py | stays
+backend/tests/test_gitleaks.py | stays
+backend/tests/test_project_copies.py | stays
+backend/src/nightdokk/adapters/on_github.py | df5d4fab71ee | moved to server/src/executor/nodeExecutors.ts
+  on_github | replaced by NodeExecutors.of in server/src/executor/nodeExecutors.ts

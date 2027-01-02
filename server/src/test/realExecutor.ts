@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { devNull } from 'node:os';
 import path from 'node:path';
 import { env } from 'node:process';
@@ -30,6 +30,20 @@ export function withoutOwnGitSettings(): void {
   });
 }
 
+export function programsOnPath(programs: Record<string, string>): string {
+  const folder = temporaryFolder();
+  for (const [name, text] of Object.entries(programs)) {
+    const program = path.join(folder, name);
+    writeFileSync(program, text);
+    chmodSync(program, 0o755);
+  }
+  vi.stubEnv('PATH', `${folder}${path.delimiter}${env.PATH ?? ''}`);
+  onTestFinished(() => {
+    vi.unstubAllEnvs();
+  });
+  return folder;
+}
+
 export function repository(folder = temporaryFolder()): string {
   mkdirSync(folder, { recursive: true });
   git(folder, 'init', '-q', '-b', 'main');
@@ -39,9 +53,13 @@ export function repository(folder = temporaryFolder()): string {
   return folder;
 }
 
-export async function startedNode(node = EXECUTOR_PROGRAM.node, executors = new NodeExecutors()) {
+export async function startedNode(
+  node = EXECUTOR_PROGRAM.node,
+  executors = new NodeExecutors(),
+  search: { gitleaksInstaller?: string } = {},
+) {
   const data = temporaryFolder();
-  const program = await startExecutor({ ...EXECUTOR_PROGRAM, node, data });
+  const program = await startExecutor({ ...EXECUTOR_PROGRAM, ...search, node, data });
   onTestFinished(program.stop);
   executors.connect(node, program.connection);
   return { ...executors.of(node), ...program, data };
