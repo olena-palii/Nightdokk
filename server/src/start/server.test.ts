@@ -8,47 +8,30 @@ import { NodeLoop } from '../app/nodeLoop.ts';
 import { RepeatedLooks } from '../app/repeatedLooks.ts';
 import { ResourceUsage } from '../features/resource-usage/resourceUsage.ts';
 import { RunCopies } from '../features/run-copies/runCopies.ts';
-import { serverPartsOf, startNewServer } from '../test/stories/newServer.ts';
+import { serverPartsOf } from '../test/stories/newServer.ts';
 import { pretendPartsIn } from '../test/stories/playStory.ts';
 import { temporaryFolder } from '../test/storedSession.ts';
+import { WholeServer } from '../test/wholeServer.ts';
 import { startServer } from './server.ts';
 import { StopRequest } from './stopRequest.ts';
 
-async function aServerWithAQuestion() {
-  const parts = pretendPartsIn(temporaryFolder());
-  const server = await startNewServer(parts);
-  onTestFinished(() => server.kill());
-  const ask = async (call: string, body: unknown = null): Promise<{ status: number; body: unknown }> => {
-    const [method = '', address = ''] = call.split(' ');
-    const asked = server.call(method, address, body);
-    await server.becomeQuiet();
-    const response = await asked;
-    return { status: response.status, body: await response.json() };
-  };
-  const [project] = (await ask('GET /api/projects')).body as { id: string }[];
-  const wanted = { project_id: project?.id, title: 'Session', provider: 'codex', agent: 'coder', prompt: 'Run tests' };
-  const session = (await ask('POST /api/sessions', wanted)).body as { id: string };
-  parts.executor.containers.says('container-1', ['id', 'wait']);
-  parts.executor.containers.exits('container-1', 0);
-  await server.becomeQuiet();
-  return { parts, server, ask, session, wanted };
-}
-
 it('a run shows the load that was measured last', async () => {
-  const { parts, server, ask, wanted } = await aServerWithAQuestion();
-  const { id } = (await ask('POST /api/sessions', wanted)).body as { id: string };
-  const reading = { container: 'container-2', session: id, cpu_micros: 1, taken_micros: 2, memory_bytes: 4096 };
-  vi.spyOn(parts.executor.containers.port, 'load').mockResolvedValue([reading]);
-  parts.clock.pass(10);
-  server.startRound();
-  await server.becomeQuiet();
+  const nightdokk = await WholeServer.start();
+  const { id } = await nightdokk.startSession();
+  const reading = { container: 'container-1', session: id, cpu_micros: 1, taken_micros: 2, memory_bytes: 4096 };
+  vi.spyOn(nightdokk.parts.executor.containers.port, 'load').mockResolvedValue([reading]);
+  await nightdokk.pass(10);
   const load = { cpu: null, memory_bytes: 4096 };
-  expect((await ask(`GET /api/runs/${id}/resources`)).body).toMatchObject({ sessions: [{ session_id: id, current: load, peak: load }] });
+  expect((await nightdokk.ask(`GET /api/runs/${id}/resources`)).body).toMatchObject({
+    sessions: [{ session_id: id, current: load, peak: load }],
+  });
 });
 
 it('sessions, runs, approvals and replies are refused after the stop, and nothing of them is saved', async () => {
-  const { server, ask, session, wanted } = await aServerWithAQuestion();
-  const url = `/api/sessions/${session.id}`;
+  const nightdokk = await WholeServer.start();
+  const ask = nightdokk.ask.bind(nightdokk);
+  const { url, wanted } = await nightdokk.startSession();
+  await nightdokk.says('id', 'wait');
   const { question_id, state } = (await ask(`GET ${url}`)).body as { question_id: number; state: string };
   expect(state).toBe('waiting_input');
   const reply = (): FormData => {
@@ -61,7 +44,7 @@ it('sessions, runs, approvals and replies are refused after the stop, and nothin
   const run = (await ask('POST /api/runs', { task: 'Do this' })).body as { id: string; session_ids: string[] };
   const before = [(await ask('GET /api/sessions')).body, (await ask('GET /api/runs')).body];
   expect(before).toEqual([expect.objectContaining({ length: 2 }), expect.objectContaining({ length: 2 })]);
-  server.starts.stop(0);
+  nightdokk.server.starts.stop(0);
   const refused = [
     await ask('POST /api/sessions', wanted),
     await ask('POST /api/runs', { task: 'Do it' }),
@@ -95,7 +78,7 @@ it.each([
   const server = await startServer(parts, stop, { host: '127.0.0.1', port: 0 });
   stop.askToStop();
   expect(await server.end()).toBe(false);
-  expect(isHeld).toHaveBeenCalledTimes(count);
+  expect(isHeld.mock.calls).toEqual(Array.from({ length: count }, () => [stop.signal]));
   expect(parts.open.database.all(sql`SELECT 1 AS one`)).toEqual([{ one: 1 }]);
   held.resolve(undefined);
 });

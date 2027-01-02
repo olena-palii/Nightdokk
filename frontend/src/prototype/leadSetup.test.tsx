@@ -68,6 +68,19 @@ describe('Lead setup', () => {
     expect(value('Lead profile')).toBe('Game development');
   });
 
+  it('offers a helper only fallbacks of another company, and drops one its new model makes the same', () => {
+    open('#/lead-setup/nightdokk');
+    fireEvent.click(screen.getByRole('combobox', { name: 'Fallback for Researcher' }));
+    const offered = screen.getAllByRole('option').map((option) => option.textContent);
+    expect(offered[0]).toBe('None, wait');
+    expect(offered.filter((name) => /Opus|Sonnet|Haiku/.test(name))).toEqual([]);
+    fireEvent.click(screen.getByRole('option', { name: /^GPT Sol/ }));
+    pick('Model for Researcher', /^Gemini/);
+    expect(value('Fallback for Researcher')).toMatch(/^GPT Sol/);
+    pick('Model for Researcher', /^GPT Sol/);
+    expect(value('Fallback for Researcher')).toBe('None, wait');
+  });
+
   it('keeps one effort for the lead, set in its chat or on its page', () => {
     open('#/statistics');
     press('Open Statement import · Manager');

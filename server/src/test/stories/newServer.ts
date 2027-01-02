@@ -210,5 +210,5 @@ export async function startNewServer(given: PretendParts, environment: Readonly<
       return Promise.resolve();
     },
   };
-  return { ...server, starts: parts.starts, database: parts.open.database, log: parts.log };
+  return { ...server, api, starts: parts.starts, database: parts.open.database, log: parts.log };
 }
