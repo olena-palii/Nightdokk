@@ -9,7 +9,7 @@ export function BeforeUpdate({ next }: { next: RollbackWarning }) {
 export function AfterRollback() {
   return (
     <p className="text-style-body font-semibold">
-      You rolled back the last update, and the next update brings the bad change back. Take it out in{' '}
+      You rolled back the last update. An update brings the bad change back until it is repaired. Take it out in{' '}
       <RecordLink to={{ page: 'history' }}>Project history</RecordLink>, or tell the lead what was broken.
     </p>
   );

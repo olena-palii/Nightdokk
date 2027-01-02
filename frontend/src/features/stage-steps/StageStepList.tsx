@@ -1,5 +1,4 @@
-import { ArrowDown, ArrowUp, Plus } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { effortLabel, type EffortLevel } from '@/domain/effort';
 import { withMember } from '@/domain/lists';
 import { runModels } from '@/domain/types';
@@ -8,26 +7,21 @@ import { DefinitionLink } from '@/features/definition-link/DefinitionLink';
 import { SkillLinks } from '@/features/definition-link/SkillLinks';
 import { agents, skills } from '@/features/definition-link/definitions';
 import { useModelOptions } from '@/features/model-options/useModelOptions';
-import { EffortSelect, effortOptions, withModel } from '@/features/stage-config/stepEffort';
-import { formatStageLimits, type StageModelId, type StageStepConfig } from '@/features/stage-config/stageData';
+import { EffortSelect, withModel } from '@/features/stage-config/stepEffort';
+import type { StageStepConfig } from '@/features/stage-config/stageData';
 import { LimitsEditor } from '@/features/stage-config/LimitsEditor';
 import { ChipsField } from '@/features/step-conditions/ChipsField';
-import { StepConditionFields, StepConditions } from '@/features/step-conditions/StepConditions';
-import { Button, InfoHint, Input, Select, Switch, type SelectOption, Panel } from '@/ui';
+import { FallbackFields } from '@/features/fallback/FallbackFields';
+import { Select, type SelectOption, Panel } from '@/ui';
 
-const AGENT_OPTIONS: readonly SelectOption<string>[] = Object.keys(agents)
+export const AGENT_OPTIONS: readonly SelectOption<string>[] = Object.keys(agents)
   .sort()
   .map((name) => ({ value: name, label: name }));
 const SKILL_NAMES = Object.keys(skills).sort();
 
-const LIMIT_FIELDS = {
-  version: ['maxRounds', 'maxMinutes', 'maxTokens'],
-  stage: ['maxStarts', 'maxMinutes', 'maxTokens'],
-} as const;
-
 type StepSettings = Pick<StageStepConfig, 'model' | 'agent' | 'limits' | 'skills'> & { effort?: EffortLevel };
 
-function StepIdentity({ step }: { step: StepSettings }) {
+export function StepIdentity({ step }: { step: StepSettings }) {
   const model = runModels[step.model];
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1.5 text-style-caption">
@@ -42,32 +36,6 @@ function StepIdentity({ step }: { step: StepSettings }) {
       ) : null}
       <DefinitionLink name={step.agent} />
     </span>
-  );
-}
-
-function OverviewStepRow({ step, index, onToggle }: { step: StageStepConfig; index: number; onToggle: (enabled: boolean) => void }) {
-  const limitsText = formatStageLimits(step.limits);
-
-  return (
-    <li className={`border-t border-divider py-2.5 first:border-t-0 first:pt-0 last:pb-0 text-style-caption `}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="w-4 shrink-0 tabular-nums text-text-faint">{index + 1}.</span>
-            <span className="text-style-label text-heading">{step.name}</span>
-            {limitsText ? <span className="tabular-nums text-text-faint">· {limitsText}</span> : null}
-          </div>
-
-          <div className="pl-6">
-            <StepIdentity step={step} />
-          </div>
-
-          <SkillLinks skills={step.skills} empty="No skills set" className="pl-6" />
-          <StepConditions step={step} />
-        </div>
-        <Switch aria-label={`Enable ${step.name}`} checked={step.enabled} onCheckedChange={onToggle} />
-      </div>
-    </li>
   );
 }
 
@@ -98,19 +66,40 @@ function AgentField({ label, agent, onChange }: { label: string; agent: string; 
   );
 }
 
+function ModelFields({ name, step, onChange }: { name: string; step: StageStepConfig; onChange: (next: StageStepConfig) => void }) {
+  const modelOptions = useModelOptions();
+  return (
+    <>
+      <label className="inline-flex items-center gap-1.5 text-style-caption">
+        <span className="text-text-muted">Model</span>
+        <Select
+          aria-label={`${name} model`}
+          value={step.model}
+          options={modelOptions}
+          onChange={(model) => onChange(withModel(step, model))}
+        />
+      </label>
+      <EffortSelect label={`${name} effort`} step={step} onChange={(effort) => onChange({ ...step, effort })} />
+    </>
+  );
+}
+
 export function AgentEditor({
   name,
   step,
   action,
+  withFallback = false,
   onChange,
 }: {
   name: string;
   step: StageStepConfig;
   action?: ReactNode;
+  withFallback?: boolean;
   onChange: (next: StageStepConfig) => void;
 }) {
-  const modelOptions = useModelOptions();
   const toggleSkill = (skillName: string) => onChange(withSkillToggled(step, skillName));
+  const model = <ModelFields name={name} step={step} onChange={onChange} />;
+  const agent = <AgentField label={`${name} agent`} agent={step.agent} onChange={(next) => onChange({ ...step, agent: next })} />;
 
   return (
     <div className="space-y-3">
@@ -118,37 +107,20 @@ export function AgentEditor({
         <h2 className="text-style-heading">Agent and skills</h2>
         {action}
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <label className="inline-flex items-center gap-1.5 text-style-caption">
-          <span className="text-text-muted">Model</span>
-          <Select
-            aria-label={`${name} model`}
-            value={step.model}
-            options={modelOptions}
-            onChange={(model) => onChange(withModel(step, model))}
-          />
-        </label>
-        <EffortSelect label={`${name} effort`} step={step} onChange={(effort) => onChange({ ...step, effort })} />
-        <AgentField label={`${name} agent`} agent={step.agent} onChange={(agent) => onChange({ ...step, agent })} />
-      </div>
+      {withFallback ? (
+        <>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">{model}</div>
+          <FallbackFields name={name} step={step} onChange={onChange} />
+          <div>{agent}</div>
+        </>
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {model}
+          {agent}
+        </div>
+      )}
       <ChipsField title="Skills" label={`${name} skills`} options={SKILL_NAMES} chosen={step.skills} onToggle={toggleSkill} />
     </div>
-  );
-}
-
-export function OverviewStepList({
-  steps,
-  onToggleStep,
-}: {
-  steps: readonly StageStepConfig[];
-  onToggleStep: (stepId: string, enabled: boolean) => void;
-}) {
-  return (
-    <ol className="mt-2.5 border-t border-divider pt-2.5">
-      {steps.map((step, index) => (
-        <OverviewStepRow key={step.id} step={step} index={index} onToggle={(enabled) => onToggleStep(step.id, enabled)} />
-      ))}
-    </ol>
   );
 }
 
@@ -157,39 +129,32 @@ export function StepEditorRow<T extends StepSettings>({
   index,
   name,
   action,
+  providerField,
   onChange,
-  ...editor
 }: {
   step: T;
   index: number;
   name: string;
   action: ReactNode;
+  providerField: ReactNode;
   onChange: (next: T) => void;
-} & ({ mode: 'stage'; description: string; conditions: ReactNode } | { mode: 'version'; providerField: ReactNode })) {
+}) {
   const modelOptions = useModelOptions();
-  const models =
-    editor.mode === 'version'
-      ? modelOptions.filter(({ value }) => runModels[value].provider === runModels[step.model].provider)
-      : modelOptions;
+  const models = modelOptions.filter(({ value }) => runModels[value].provider === runModels[step.model].provider);
   const toggleSkill = (skillName: string) => onChange(withSkillToggled(step, skillName));
 
   return (
     <Panel as="li" className={`space-y-2.5 bg-surface-muted px-3.5 py-3`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="w-4 shrink-0 tabular-nums text-style-caption text-text-faint">{index + 1}.</span>
-            <span className="text-style-label text-heading">{name}</span>
-          </div>
-          {editor.mode === 'stage' && editor.description ? (
-            <p className="pl-6 text-style-caption text-text-secondary">{editor.description}</p>
-          ) : null}
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className="w-4 shrink-0 tabular-nums text-style-caption text-text-faint">{index + 1}.</span>
+          <span className="text-style-label text-heading">{name}</span>
         </div>
         {action}
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pl-6">
-        {editor.mode === 'version' ? editor.providerField : null}
+        {providerField}
         <label className="inline-flex items-center gap-1.5 text-style-caption">
           <span className="text-text-muted">Model</span>
           <Select
@@ -203,145 +168,15 @@ export function StepEditorRow<T extends StepSettings>({
         <AgentField label={`Agent for ${name}`} agent={step.agent} onChange={(agent) => onChange({ ...step, agent })} />
         <LimitsEditor
           labelPrefix={name}
-          fields={LIMIT_FIELDS[editor.mode]}
+          fields={['maxRounds', 'maxMinutes', 'maxTokens']}
           limits={step.limits}
           onChange={(limits) => onChange({ ...step, limits })}
         />
       </div>
 
-      <div className="space-y-2.5 pl-6">
+      <div className="pl-6">
         <ChipsField title="Skills" label={`Skills for ${name}`} options={SKILL_NAMES} chosen={step.skills} onToggle={toggleSkill} />
-        {editor.mode === 'stage' ? editor.conditions : null}
       </div>
     </Panel>
-  );
-}
-
-function MoveButtons({ name, index, count, onMove }: { name: string; index: number; count: number; onMove: (to: number) => void }) {
-  return (
-    <>
-      <Button size="sm" variant="ghost" aria-label={`Move ${name} up`} disabled={index === 0} onClick={() => onMove(index - 1)}>
-        <ArrowUp size={14} aria-hidden />
-      </Button>
-      <Button size="sm" variant="ghost" aria-label={`Move ${name} down`} disabled={index === count - 1} onClick={() => onMove(index + 1)}>
-        <ArrowDown size={14} aria-hidden />
-      </Button>
-    </>
-  );
-}
-
-function moved<T>(items: readonly T[], from: number, to: number): T[] {
-  const next = [...items];
-  next.splice(to, 0, ...next.splice(from, 1));
-  return next;
-}
-
-function AddStepForm({ onAdd, onClose }: { onAdd: (step: StageStepConfig) => void; onClose: () => void }) {
-  const modelOptions = useModelOptions();
-  const [name, setName] = useState('');
-  const [model, setModel] = useState<StageModelId>('claude-sonnet');
-  const [effort, setEffort] = useState<EffortLevel>(runModels['claude-sonnet'].defaultEffort);
-  const [agent, setAgent] = useState('reviewer');
-  const trimmed = name.trim();
-
-  return (
-    <Panel padding="sm" className="flex flex-wrap items-center gap-2 bg-surface-muted">
-      <Input
-        aria-label="New step name"
-        placeholder="Step name..."
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-        className="min-w-44 flex-1"
-      />
-      <Select
-        aria-label="New step model"
-        value={model}
-        options={modelOptions}
-        onChange={(next) => {
-          const updated = withModel({ model, effort }, next);
-          setModel(updated.model);
-          setEffort(updated.effort);
-        }}
-      />
-      <Select aria-label="New step effort" value={effort} options={effortOptions(model)} onChange={setEffort} />
-      <Select aria-label="New step agent" value={agent} options={AGENT_OPTIONS} onChange={setAgent} />
-      <Button
-        size="sm"
-        variant="primary"
-        disabled={!trimmed}
-        onClick={() =>
-          onAdd({ id: `step-${String(Date.now())}`, name: trimmed, description: '', enabled: true, model, effort, agent, skills: [] })
-        }>
-        Add
-      </Button>
-      <Button size="sm" variant="ghost" onClick={onClose}>
-        Cancel
-      </Button>
-    </Panel>
-  );
-}
-
-export function StageStepList({ steps, onChange }: { steps: readonly StageStepConfig[]; onChange: (next: StageStepConfig[]) => void }) {
-  const [adding, setAdding] = useState(false);
-  const replace = (next: StageStepConfig) => onChange(steps.map((item) => (item.id === next.id ? next : item)));
-  const activeCount = steps.filter((item) => item.enabled).length;
-
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <h2 className="text-style-heading">Review steps</h2>
-          <InfoHint label="About the order">
-            The steps that fit run at the same time, as many as the computer can carry; the rest wait, and this order says who goes first. A
-            step with areas or PR sizes fits only when the change touches one of the areas and has one of the sizes. If none fits, there is
-            no review.
-          </InfoHint>
-          <span className="text-style-caption tabular-nums">
-            {activeCount} / {steps.length} enabled
-          </span>
-        </div>
-        {!adding ? (
-          <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>
-            <Plus size={14} aria-hidden />
-            Add review step
-          </Button>
-        ) : null}
-      </div>
-
-      <ol className="space-y-2">
-        {steps.map((step, index) => (
-          <StepEditorRow
-            key={step.id}
-            mode="stage"
-            name={step.name}
-            description={step.description}
-            action={
-              <span className="inline-flex items-center gap-1">
-                <MoveButtons name={step.name} index={index} count={steps.length} onMove={(to) => onChange(moved(steps, index, to))} />
-                <Switch
-                  aria-label={`Enable ${step.name}`}
-                  checked={step.enabled}
-                  onCheckedChange={(enabled) => replace({ ...step, enabled })}
-                />
-              </span>
-            }
-            conditions={<StepConditionFields step={step} onChange={replace} />}
-            step={step}
-            index={index}
-            onChange={replace}
-          />
-        ))}
-      </ol>
-
-      {adding ? (
-        <AddStepForm
-          onClose={() => setAdding(false)}
-          onAdd={(step) => {
-            onChange([...steps, step]);
-            setAdding(false);
-          }}
-        />
-      ) : null}
-    </div>
   );
 }

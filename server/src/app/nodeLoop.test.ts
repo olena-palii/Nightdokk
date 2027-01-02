@@ -8,7 +8,9 @@ import { NodeLoop } from './nodeLoop.ts';
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 const DAY = 24 * 60 * MINUTE;
-const WITH_PODMAN = ['branches', 'runs', 'checks', 'actions', 'unneeded', 'finished'];
+const AFTER_THE_LOOK = ['actions', 'sessions', 'database'];
+const WITH_PODMAN = ['branches', 'runs', 'checks', 'unneeded', 'finished'];
+const ALL = [...AFTER_THE_LOOK, ...WITH_PODMAN];
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -89,9 +91,9 @@ it.each([
 it('each job runs as often as it has to, one after another', async () => {
   const { loop, began, node, stopping, pass, count } = aLoop();
   await loop.runDue(stopping.signal);
-  expect(began).toEqual(['sessions', 'database', ...WITH_PODMAN]);
+  expect(began).toEqual(ALL);
   await pass(60 * MINUTE);
-  const counted = ['sessions', 'database', ...WITH_PODMAN].map((name) => [name, count(name)]);
+  const counted = ALL.map((name) => [name, count(name)]);
   expect(Object.fromEntries(counted)).toEqual({
     sessions: 3601,
     database: 1,
@@ -124,17 +126,16 @@ it('the database is kept every day while Podman is down, and then every job runs
   expect(scheduler.tick).toHaveBeenLastCalledWith({ isDown: true });
   node.isDown = false;
   await pass(SECOND);
-  expect(new Set(began)).toEqual(new Set(['sessions', 'database', ...WITH_PODMAN]));
+  expect(new Set(began)).toEqual(new Set(ALL));
   expect(scheduler.restartSilence).toHaveBeenCalledTimes(3);
   expect(scheduler.tick).toHaveBeenLastCalledWith({ isDown: false });
 });
 
 it('a job that fails does not hold back the others', async () => {
   const { began, broken, log, pass, count } = aLoop();
-  const all = ['sessions', 'database', ...WITH_PODMAN];
-  for (const name of all) broken.add(name);
+  for (const name of ALL) broken.add(name);
   await pass(6 * MINUTE, 30 * SECOND);
-  expect(new Set(began)).toEqual(new Set(all));
+  expect(new Set(began)).toEqual(new Set(ALL));
   expect(count('database')).toBe(2);
   expect(log.error).toHaveBeenCalledWith('Retention scheduler tick failed', expect.any(Error));
 });
@@ -152,7 +153,7 @@ it('the database is kept again after five minutes when something was left', asyn
   expect(count('database')).toBe(2);
 });
 
-it.each(['sessions', 'database', ...WITH_PODMAN.slice(0, 3), 'unneeded'])('no job begins after a stop during %s', async (name) => {
+it.each(ALL.slice(0, -1))('no job begins after a stop during %s', async (name) => {
   const { loop, began, during, stopping } = aLoop();
   during.set(name, () => stopping.abort());
   await loop.runDue(stopping.signal);

@@ -131,17 +131,19 @@ describe('StagesView', () => {
   });
 
   it('sets the starts per run of a review step', () => {
-    renderStages('review');
+    renderStages('rev-diff');
     expect(screen.getByRole('button', { name: 'Increase Diff & risk summary starts per run' })).toBeEnabled();
   });
 
   it('limits a review step to areas, keeps them after a reload and lists them as a change', () => {
-    renderStages('review');
     const area = (step: string, name: string) =>
       within(screen.getByRole('group', { name: `Areas for ${step}` })).getByRole('button', { name });
+    renderStages('rev-design');
     expect(area('Visual & UX review pass', 'ui')).toHaveAttribute('aria-pressed', 'true');
-    expect(area('Diff & risk summary', 'ui')).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(area('Visual & UX review pass', 'backend'));
+    cleanup();
+    renderStages('rev-diff');
+    expect(area('Diff & risk summary', 'ui')).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(area('Diff & risk summary', 'data'));
     cleanup();
     renderStages(null);
@@ -153,7 +155,7 @@ describe('StagesView', () => {
   });
 
   it('limits a review step to PR sizes, keeps them after a reload and lists them as a change', () => {
-    renderStages('review');
+    renderStages('rev-diff');
     const sizes = within(screen.getByRole('group', { name: 'PR sizes for Diff & risk summary' }));
     expect(sizes.getByRole('button', { name: 'xs' })).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(sizes.getByRole('button', { name: 'xl' }));
@@ -165,6 +167,58 @@ describe('StagesView', () => {
     expect(screen.getByRole('region', { name: 'Unsaved edits' })).toHaveTextContent(
       'Agent review › Diff & risk summary: any size → m + xl',
     );
+  });
+
+  it('edits each review agent from a block of its own, which keeps the order and the switch', () => {
+    const { onSelectStage } = renderStages(null);
+    const list = within(screen.getByRole('list', { name: 'Review steps' }));
+    expect(list.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
+      'Diff & risk summary',
+      'Visual & UX review pass',
+      'Acceptance criteria check',
+    ]);
+    fireEvent.click(list.getByRole('button', { name: 'Edit Visual & UX review pass' }));
+    expect(onSelectStage).toHaveBeenLastCalledWith('rev-design');
+    fireEvent.click(list.getByRole('button', { name: 'Move Visual & UX review pass up' }));
+    expect(list.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
+      'Visual & UX review pass',
+      'Diff & risk summary',
+      'Acceptance criteria check',
+    ]);
+    expect(list.getByRole('switch', { name: 'Enable Visual & UX review pass' })).toBeChecked();
+    cleanup();
+    renderStages('rev-design');
+    expect(screen.getByRole('heading', { name: 'Performance for Visual & UX review pass' })).toBeVisible();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Move / })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['work', 'Run agent'],
+    ['rev-diff', 'Diff & risk summary'],
+  ])('starts the fallback of %s at none and offers only models of another company', (key, name) => {
+    renderStages(key);
+    const fallback = screen.getByRole('combobox', { name: `${name} fallback` });
+    expect(fallback).toHaveTextContent('None, wait');
+    expect(screen.queryByRole('combobox', { name: `${name} fallback effort` })).not.toBeInTheDocument();
+    const offered = openList(fallback);
+    expect(offered.getByRole('option', { name: /GPT Sol/ })).toBeInTheDocument();
+    expect(offered.queryByRole('option', { name: /Opus|Sonnet|Haiku/ })).not.toBeInTheDocument();
+  });
+
+  it('keeps the fallback with its own effort after a reload, lists it, and drops it when the model moves to its company', () => {
+    renderStages('work');
+    chooseValue(screen.getByRole('combobox', { name: 'Run agent fallback' }), 'gpt-sol');
+    chooseValue(screen.getByRole('combobox', { name: 'Run agent fallback effort' }), 'high');
+    cleanup();
+    renderStages(null);
+    expect(screen.getByRole('region', { name: 'Unsaved edits' })).toHaveTextContent('Run agent: no fallback → fallback GPT Sol high');
+    cleanup();
+    renderStages('work');
+    expect(screen.getByRole('combobox', { name: 'Run agent effort' })).toHaveAttribute('data-value', 'medium');
+    expect(screen.getByRole('combobox', { name: 'Run agent fallback effort' })).toHaveAttribute('data-value', 'high');
+    chooseValue(screen.getByRole('combobox', { name: 'Run agent model' }), 'gpt-sol');
+    expect(screen.getByRole('combobox', { name: 'Run agent fallback' })).toHaveTextContent('None, wait');
   });
 
   it('offers no areas or PR sizes for the run agent', () => {

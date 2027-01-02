@@ -68,7 +68,6 @@ function VariantEditorCard({
           </Button>
         ) : null
       }
-      mode="version"
       providerField={
         <label className="inline-flex items-center gap-1.5 text-style-caption">
           <span>Provider</span>

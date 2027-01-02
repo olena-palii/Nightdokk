@@ -421,8 +421,8 @@ it('a silent session of another node is not stopped', async () => {
   const world = new LimitWorld();
   await world.start();
   const { sessions } = world.inner.records;
-  const list = sessions.listSessions.bind(sessions);
-  vi.spyOn(sessions, 'listSessions').mockImplementation((...asked) =>
+  const list = sessions.listRunningSessions.bind(sessions);
+  vi.spyOn(sessions, 'listRunningSessions').mockImplementation((...asked) =>
     list(...asked).map((session) => ({ ...session, node_id: 'another' })),
   );
   expect(await world.tickFor(QUIET + MINUTE, MINUTE)).toBe('running');

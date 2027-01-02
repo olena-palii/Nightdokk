@@ -1,6 +1,6 @@
 # Lead setup
 
-Status: approved on 2027-01-01. The page is built in the prototype, not in the product (`lead-setup` in the [roadmap](../roadmap.md)). **Who starts rollbacks** is not built yet.
+Status: approved on 2027-01-01. The page is built in the prototype, not in the product (`lead-setup` in the [roadmap](../roadmap.md)). The settings of both designs it names are on it.
 
 ## Goal
 

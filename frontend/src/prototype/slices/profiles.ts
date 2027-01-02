@@ -65,6 +65,16 @@ function validModel(step: Record<string, unknown>) {
   return typeof step.effort === 'string' && (efforts as readonly string[]).includes(step.effort);
 }
 
+function validFallback({ model, fallback }: Record<string, unknown>) {
+  if (fallback === undefined) return true;
+  if (!record(fallback) || !validModel(fallback)) return false;
+  return runModels[fallback.model as keyof typeof runModels].provider !== runModels[model as keyof typeof runModels].provider;
+}
+
+function validModels(step: Record<string, unknown>) {
+  return validModel(step) && validFallback(step);
+}
+
 function validStep(step: unknown) {
   return (
     record(step) &&
@@ -72,7 +82,7 @@ function validStep(step: unknown) {
     typeof step.name === 'string' &&
     typeof step.description === 'string' &&
     typeof step.enabled === 'boolean' &&
-    validModel(step) &&
+    validModels(step) &&
     typeof step.agent === 'string' &&
     textList(step.skills) &&
     limits(step.limits) &&

@@ -36,7 +36,8 @@ const SECURITY_REVIEW: StageStepConfig = {
 };
 
 const doubleReviewStages = changeSteps((stage, steps) => {
-  if (stage.id === "work") return steps.map((step) => ({ ...step, model: "claude-opus", effort: "high" }));
+  if (stage.id === "work")
+    return steps.map((step): StageStepConfig => ({ ...step, model: "claude-opus", effort: "high", fallback: { model: "gpt-sol", effort: "high" } }));
   return stage.id === "review" ? [...steps, SECURITY_REVIEW] : steps;
 });
 
