@@ -1,6 +1,6 @@
 import { homedir } from 'node:os';
 import fc from 'fast-check';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { InvalidValueError } from './errors.ts';
 import {
   distinctFindings,
@@ -113,6 +113,13 @@ it('every mention is found in the order of the list and of the text', () => {
   ]);
 });
 
+it('a large text with a mention in every line does not take long', { timeout: 10_000 }, () => {
+  const lines = 100_000;
+  const mentions = new ForbiddenPhrases(['Acme Rocket']).mentions('some Acme Rocket text here to fill it up\n'.repeat(lines));
+  expect(mentions).toHaveLength(lines);
+  expect(mentions.at(-1)).toEqual({ phrase: 'Acme Rocket', line: lines });
+});
+
 it('letters that differ only in their case are the same as in Python', () => {
   const same = ['iIİı', 'sSſ', 'kK\u212a', 'åÅ\u212b', 'ßẞ', 'σςΣ', 'µμΜ', 'ǆǅǄ', '𐐀𐐨', '\u0390\u1fd3', '\u03b0\u1fe3', '\ufb05\ufb06'];
   for (const [first = '', ...others] of same.map((group) => Array.from(group))) {
@@ -153,6 +160,22 @@ it('a finding names its line only in a text of several lines', () => {
   const phrases = new ForbiddenPhrases(['Zed']);
   expect(findingsInText(phrases, 'PR title', '\nzed\n\n')).toEqual([{ phrase: 'Zed', where: 'PR title' }]);
   expect(findingsInText(phrases, 'the message', 'a\n\nzed')).toEqual([{ phrase: 'Zed', where: 'the message, line 3' }]);
+});
+
+it('a limit gives the first different findings, and does not read the text to its end', () => {
+  const phrases = new ForbiddenPhrases(['Zed', 'Acme']);
+  const text = 'zed zed acme\n'.repeat(30);
+  const all = findingsInText(phrases, 'the message', text);
+  expect(all).toHaveLength(60);
+  for (const limit of [1, 20, 30, 31, 60, 61]) expect(findingsInText(phrases, 'the message', text, limit)).toEqual(all.slice(0, limit));
+  const each = vi.spyOn(phrases, 'eachMention').mockImplementation(function* () {
+    yield { phrase: 'Zed', line: 1 };
+    yield { phrase: 'Zed', line: 1 };
+    yield { phrase: 'Zed', line: 2 };
+    throw new Error('read too far');
+  });
+  expect(findingsInText(phrases, 'the message', text, 2)).toHaveLength(2);
+  expect(each).toHaveBeenCalledOnce();
 });
 
 it('a report names each finding once and ends with the message', () => {

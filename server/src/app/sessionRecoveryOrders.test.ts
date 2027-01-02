@@ -1,5 +1,6 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { ExpectedError, StoppingError } from '../core/errors.ts';
+import { ForbiddenPhrases } from '../core/forbidden.ts';
 import { isClosing, type Session } from '../core/session.ts';
 import { stoppedBy, whileRunning } from './stops.ts';
 import { later } from '../core/time.ts';
@@ -7,6 +8,11 @@ import { type Budget, everyOrder, type Play } from '../test/orders.ts';
 import { RecoveryWorld } from '../test/recoveryWorld.ts';
 import { aResumable } from '../test/serviceWorld.ts';
 import { type SessionWorld, type Situation, worldsOf } from '../test/sessionWorld.ts';
+
+vi.mock('./forbiddenList.ts', () => ({
+  readForbiddenPhrases: () => Promise.resolve(ForbiddenPhrases.from(null)),
+  readForbiddenMessage: () => Promise.resolve(''),
+}));
 
 type Act = (own: RecoveryWorld) => Promise<unknown>;
 
@@ -57,6 +63,7 @@ async function recoverAsTheServerDoes(own: RecoveryWorld): Promise<void> {
   await own.watch.look(own.node);
   if (!own.watch.isRecovered(own.node)) return;
   await own.carryOutWaiting();
+  await calm(() => own.fetches.fetchAll(own.node))();
 }
 
 interface AfterTheRestart {
@@ -78,6 +85,7 @@ async function tell(play: Play, stored: SessionWorld, names: readonly ActName[],
   let [wasClosed, wasSent, left] = [false, '', Infinity];
   podman.pause = (label, arrives) => {
     if (label.startsWith('start ') && isClosing(own.session)) wasSent = label;
+    if (label === 'fetch') expect(own.running, 'no agent runs while the branch is fetched').toEqual([]);
     if (left === 0) podman.isAvailable = false;
     left -= 1;
     return play.pause(label, arrives);
@@ -115,6 +123,10 @@ async function tell(play: Play, stored: SessionWorld, names: readonly ActName[],
     [...podman.all.values()].filter(({ started }) => !started),
     'no container is left that never started',
   ).toEqual([]);
+  expect(
+    own.records.sessions.listUnfetchedSessions().map(({ id }) => id),
+    'the branch is fetched in the end',
+  ).not.toContain(session.id);
   return session.state;
 }
 

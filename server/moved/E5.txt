@@ -101,6 +101,7 @@ backend/tests/test_leftover_logs.py | 72efaad8e31c | parts moved to server/src/a
 backend/tests/test_continued_work.py | 2bae8583cbe8 | parts moved to server/src/app/sessionRecovery.test.ts
   test_a_restart_stops_the_container_that_was_not_saved_and_sends_the_work_back | replaced by 'work that comes back waits for a container that outlives a restart, and goes on once it has stopped' in server/src/app/sessionRecovery.test.ts
   test_a_leftover_that_outlives_a_restart_never_works_beside_another_agent | replaced by 'work that comes back waits for a container that outlives a restart, and goes on once it has stopped' in server/src/app/sessionRecovery.test.ts
+  test_a_late_fetch_leaves_an_agent_that_works_again_alone | replaced by 'a late fetch leaves an agent that works again alone' in server/src/app/branchFetchRaces.test.ts
 backend/tests/test_node_heartbeat.py | 2a5e83b24f29 | parts moved to server/src/app/nodeWatch.test.ts
   test_the_started_app_says_whether_podman_answers | replaced by 'a recovery that fails is tried again, and the node stays closed although it answers' in server/src/app/nodeWatch.test.ts
   test_every_check_of_podman_saves_what_it_found | replaced by 'a node is recovered once, and each look saves whether it answers' in server/src/app/nodeWatch.test.ts
