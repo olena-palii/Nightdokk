@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { skills } from '@/features/definition-link/definitions';
+import { skills } from '@/features/definition-texts/definitions';
 import { Button, Input, Panel } from '@/ui';
 
 const skillNames = Object.keys(skills);

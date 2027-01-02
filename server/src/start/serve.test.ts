@@ -326,11 +326,13 @@ describe('a stop', () => {
       const answer = server.post('/api/updates/check', {});
       await place.untilMarked('fetching');
 
+      const asked = performance.now();
       server.child.kill(signal);
 
       const response = await answer;
       expect([response.status, await response.json()]).toEqual([503, { detail: 'Nightdokk is stopping' }]);
       expect(await server.ended()).toBe(ended);
+      expect(performance.now() - asked).toBeLessThan(9000);
       expect(server.said('deadline')).toBe(false);
     },
     30_000,

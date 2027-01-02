@@ -5,7 +5,7 @@ import { newId } from '@/domain/newId';
 import { runModelIds, runModels, type ProviderId } from '@/domain/types';
 import type { AgentVariant, BlindVariantConfig } from '@/features/blind-test-data/blindTestTypes';
 import { ProfileSummary } from '@/features/blind-test-profiles/ProfilePicker';
-import type { agents, skills } from '@/features/definition-link/definitions';
+import type { agents, skills } from '@/features/definition-texts/definitions';
 import type { StageModelId } from '@/features/stage-config/stageData';
 import { withModel } from '@/features/stage-config/stepEffort';
 import { StepEditorRow } from '@/features/stage-steps/StageStepList';
