@@ -42,7 +42,19 @@ export const SECOND_NODE = idOf(2);
 
 const NOT_HELD: SignInQuestions['queueHold'] = () => null;
 
-type Call = 'isAvailable' | 'hasImage' | 'checkFreeSpace' | 'serverDisk' | 'folderOf' | 'start';
+type Call =
+  | 'isAvailable'
+  | 'hasImage'
+  | 'checkFreeSpace'
+  | 'serverDisk'
+  | 'folderOf'
+  | 'start'
+  | 'mayStillRun'
+  | 'fetchBranch'
+  | 'continueWork'
+  | 'facts'
+  | 'remarks'
+  | 'readLog';
 
 export class PretendComputer {
   available = true;
@@ -83,6 +95,7 @@ export class RunWorld {
   readonly snapshots = new SqliteSnapshotRepository(this.stored.database);
   readonly computer = new PretendComputer();
   readonly launched: Launched[] = [];
+  readonly containers: string[] = [];
   readonly archived: string[] = [];
   readonly order: string[] = [];
   readonly stoppedMerges: string[] = [];
@@ -262,12 +275,18 @@ export class RunWorld {
   }
 
   async #start(launched: Launched): Promise<Session> {
-    const { session } = launched;
+    const { session, options } = launched;
     if (!this.providers.has(session.provider)) throw new UnknownProviderError(session.provider);
-    this.sessions.createSession(session);
+    if (this.computer.diskFull) throw new DiskFullError('disk full');
+    this.sessions.transaction(() => {
+      this.sessions.createSession(session);
+      options.saveWith?.(session);
+    });
     const prepared = changeSession(session, { state: 'provisioning' });
     this.sessions.updateSession(prepared);
     await this.computer.answer('start', () => undefined);
+    const now = this.sessions.getSession(session.id);
+    if (now.state === 'cancelled') return now;
     const problem = this.failNextStart;
     this.failNextStart = null;
     if (problem instanceof UnsavedFailedStartError) throw problem;
@@ -275,6 +294,7 @@ export class RunWorld {
     this.sessions.updateSession(started);
     if (problem !== null) throw problem;
     this.launched.push(launched);
+    this.containers.push(session.id);
     return started;
   }
 
