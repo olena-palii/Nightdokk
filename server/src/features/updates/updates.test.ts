@@ -9,7 +9,7 @@ import { createApi } from '../../api/app.ts';
 import { listen } from '../../api/listen.ts';
 import { repeat } from '../../app/background.ts';
 import { installUpdates, updateRoutes } from './feature.ts';
-import { CheckStoppedError } from './updates.ts';
+import { CheckStoppedError, Updates } from './updates.ts';
 
 const [FIRST, NEWER, NEWEST] = ['a', 'b', 'c'].map((digit) => digit.repeat(40)) as [string, string, string];
 const HISTORY = [FIRST, NEWER, NEWEST];
@@ -120,21 +120,21 @@ it('no fetch starts after a stop', async () => {
     asked.resolve(undefined);
     return answer.promise;
   });
-  const { updates, clock } = await updatesOf(code);
-  const running = updates.run(new AbortController().signal);
+  const { updates, clock, stopping } = await updatesOf(code);
+  const running = updates.run(stopping.signal);
   await asked.promise;
 
-  await updates.stop();
+  stopping.abort();
   answer.resolve(true);
   await running;
 
   expect(code.fetchMain).not.toHaveBeenCalled();
   clock.passedMs += 30 * MINUTE_MS;
-  await updates.run(new AbortController().signal);
+  await updates.run(stopping.signal);
   expect(code.hasRemote).toHaveBeenCalledOnce();
 });
 
-it.each(['stop', 'server'])('a stop ends the fetch and waits for it: %s', async (way) => {
+it('a stop ends the fetch and waits for it', async () => {
   const { code } = pretendCode();
   const [fetching, aborted] = [Promise.withResolvers<undefined>(), Promise.withResolvers<undefined>()];
   const end = Promise.withResolvers<undefined>();
@@ -145,18 +145,16 @@ it.each(['stop', 'server'])('a stop ends the fetch and waits for it: %s', async 
     throw new VcsError('git fetch was stopped');
   });
   const { updates, log, stopping } = await updatesOf(code);
-  const running = updates.run(stopping.signal);
+  const ended = vi.fn();
+  const running = updates.run(stopping.signal).then(ended);
   await fetching.promise;
 
-  if (way === 'server') stopping.abort();
-  let isStopped = false;
-  const stopped = updates.stop().then(() => (isStopped = true));
+  stopping.abort();
   await aborted.promise;
   await nextRound();
-  expect(isStopped).toBe(false);
+  expect(ended).not.toHaveBeenCalled();
   end.resolve(undefined);
 
-  await stopped;
   await running;
   expect(log.warning).not.toHaveBeenCalled();
 });
@@ -244,8 +242,9 @@ it('a check that a stop interrupts does not answer with the last result', async 
 it('only a check fetches, and a page of another site cannot ask for one', async () => {
   const { world, code } = pretendCode();
   const { clock, log, stopping } = await updatesOf(null);
-  const parts = { code, clock, log, startScripts: {}, pageVersion: null, stopping: stopping.signal };
-  const { routes, jobs, updates } = await installUpdates(parts);
+  const parts = { code, ready: Promise.resolve(), clock, log, startScripts: {}, pageVersion: null, stopping: stopping.signal };
+  const { routes, jobs, updates } = installUpdates(parts);
+  await updates.versionRead;
   expect(jobs).toEqual([updates]);
   const port = await apiOf(routes);
   world.main = NEWER;
@@ -325,4 +324,66 @@ it('older scripts of npm start do not change what the update command will do', a
   clock.passedMs += 30 * MINUTE_MS;
   await updates.checkIfDue();
   expect(updates.status()).toMatchObject({ brings: ['page'], keeps_running: false });
+});
+
+it('the version is unknown until the executor answers, and is then read and compared', async () => {
+  const { world, code } = pretendCode();
+  const executor = Promise.withResolvers<undefined>();
+  const { clock, log, stopping } = await updatesOf(null);
+  world.main = NEWER;
+  const updates = new Updates({
+    code,
+    ready: executor.promise,
+    clock,
+    log,
+    startScripts: {},
+    pageVersion: null,
+    stopping: stopping.signal,
+  });
+  const running = updates.run(stopping.signal);
+  expect((await updates.checkNow()).state).toBe('unknown_version');
+  expect(code.runningCode).not.toHaveBeenCalled();
+  expect(updates.backendCommit).toBeNull();
+
+  executor.resolve(undefined);
+  await updates.versionRead;
+
+  expect(updates.backendCommit).toBe(FIRST);
+  await updates.checkIfDue();
+  expect(updates.status()).toMatchObject({ state: 'behind', commit: FIRST });
+  stopping.abort();
+  await running;
+});
+
+it('a stop does not wait for an executor that never answers, and reads no version', async () => {
+  const { code } = pretendCode();
+  const { clock, log, stopping } = await updatesOf(null);
+  const never = new Promise(() => undefined);
+  const updates = new Updates({ code, ready: never, clock, log, startScripts: {}, pageVersion: null, stopping: stopping.signal });
+  const running = updates.run(stopping.signal);
+  stopping.abort();
+  await running;
+  await updates.versionRead;
+  expect(code.runningCode).not.toHaveBeenCalled();
+  expect(log.warning).not.toHaveBeenCalled();
+});
+
+it('a stop waits 10 seconds for a check that does not end', async () => {
+  const { code } = pretendCode();
+  const comparing = Promise.withResolvers<undefined>();
+  code.compareWithMain.mockImplementation(() => {
+    comparing.resolve(undefined);
+    return new Promise(() => undefined);
+  });
+  const { updates, stopping } = await updatesOf(code);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  onTestFinished(() => void vi.useRealTimers());
+  const ended = vi.fn();
+  const running = updates.run(stopping.signal).then(ended);
+  await comparing.promise;
+  stopping.abort();
+  await vi.advanceTimersByTimeAsync(9999);
+  expect(ended).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  await running;
 });

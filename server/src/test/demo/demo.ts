@@ -1,3 +1,4 @@
+import { pretendCodeIn } from '../pretendCode.ts';
 import { Buffer } from 'node:buffer';
 import { statSync } from 'node:fs';
 import { ServerStartGate } from '../../app/startGate.ts';
@@ -139,6 +140,7 @@ export async function startDemo(folder: string, { port, startId = '' }: { port: 
     backups: `${folder}/backups`,
     data: folder,
     home,
+    code: folder,
     flags: { audio_notifications: false },
     image: 'demo',
     startId,
@@ -151,7 +153,7 @@ export async function startDemo(folder: string, { port, startId = '' }: { port: 
       ['claude', pretendProvider],
       ['codex', pretendProvider],
     ]),
-    keepExecutor: () => ({ executors, ready: Promise.resolve(), keep: () => Promise.resolve() }),
+    keepExecutor: () => ({ executors, codeIn: pretendCodeIn, ready: Promise.resolve(), keep: () => Promise.resolve() }),
     log: new ConsoleLog(),
     starts,
   };

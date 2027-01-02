@@ -10,6 +10,7 @@ import type { Log } from '../../core/log.ts';
 import type { Database } from '../../database/database.ts';
 import { openDatabase } from '../../database/openDatabase.ts';
 import { joinServer } from '../../start/server.ts';
+import { pretendCodeIn } from '../pretendCode.ts';
 import type { PretendParts, StoryServer } from './playStory.ts';
 import type { PretendClock } from './pretendParts.ts';
 
@@ -113,6 +114,7 @@ function partsOf({ folder, home, clock, connection, providers }: PretendParts, e
     backups: path.join(folder, 'backups'),
     data: folder,
     home,
+    code: folder,
     flags: flagsFromEnv({}),
     image: 'story-image',
     startId: '',
@@ -125,7 +127,7 @@ function partsOf({ folder, home, clock, connection, providers }: PretendParts, e
     starts: new ServerStartGate(),
     agentPauses: pauses,
     readerPause: pauses.pause,
-    keepExecutor: () => ({ executors, keep: () => Promise.resolve(), ready: Promise.resolve() }),
+    keepExecutor: () => ({ executors, codeIn: pretendCodeIn, keep: () => Promise.resolve(), ready: Promise.resolve() }),
     log,
   };
 }
@@ -141,8 +143,8 @@ export async function startNewServer(given: PretendParts) {
   const parts = partsOf(given, executors, pauses);
   const work = new WorkInTurn(parts.log);
   const copies = new Copies(parts.open.database);
-  const { api, loop, homeProject, beside } = joinServer({ ...parts, spawn: work.spawn });
   const going = new AbortController().signal;
+  const { api, loop, homeProject, beside } = joinServer({ ...parts, spawn: work.spawn, stopping: going });
   const afterFirstLook = new AbortController();
   let isBusy = false;
   const playRound = async (): Promise<void> => {

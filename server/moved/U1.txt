@@ -68,7 +68,7 @@ backend/src/nightdokk/features/updates/service.py | 6b6cd67d7794 | parts moved t
   UpdateService | replaced by Updates in server/src/features/updates/updates.ts
   UpdateService.backend_commit | moved to server/src/features/updates/updates.ts Updates.backendCommit
   UpdateService.status | moved to server/src/features/updates/updates.ts Updates.status
-  UpdateService.stop | moved to server/src/features/updates/updates.ts Updates.stop
+  UpdateService.stop | replaced by the signal `stopping` in server/src/features/updates/updates.ts, and by the wait of startServer for every job
   UpdateService.check_if_due | moved to server/src/features/updates/updates.ts Updates.checkIfDue
   UpdateService.check_now | moved to server/src/features/updates/updates.ts Updates.checkNow
   UpdateService._check_main | moved to server/src/features/updates/updates.ts Updates.checkMain

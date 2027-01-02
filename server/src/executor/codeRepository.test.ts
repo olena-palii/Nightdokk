@@ -382,13 +382,13 @@ it('a stop ends a fetch that hangs, with its child processes', async () => {
   git(installed, 'remote', 'set-url', 'origin', 'ssh://example.invalid/repo');
   git(installed, 'config', 'core.sshCommand', script);
   git(installed, 'config', 'ssh.variant', 'ssh');
-  const { updates, log } = await updatesOf(codeIn(installed));
-  const running = updates.run(new AbortController().signal);
+  const { updates, log, stopping } = await updatesOf(codeIn(installed));
+  const running = updates.run(stopping.signal);
   const [child] = (await once(alive, 'connection')) as [Socket];
   const ended = new Promise<void>((resolve) => child.on('error', () => undefined).once('close', () => resolve()));
   child.resume();
 
-  await updates.stop();
+  stopping.abort();
 
   await ended;
   await running;

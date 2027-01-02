@@ -104,6 +104,7 @@ function executorOf(code: string, data: string, { open, clock, log }: Kept): Ser
     const start = (signal: AbortSignal) => startExecutor({ ...program, node: id }, signal);
     return {
       executors,
+      codeIn: (folder) => executors.of(id).codeIn(folder),
       ready: executors.connected,
       keep: (stopped) => keepExecutor({ id, start, folders, executors, clock, log }, stopped),
     };
@@ -127,6 +128,7 @@ function partsFrom(env: Environment, code: string, log: ConsoleLog): Omit<Server
     backups,
     data,
     home,
+    code,
     flags,
     image,
     startId: env['NIGHTDOKK_START'] ?? '',
