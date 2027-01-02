@@ -503,7 +503,7 @@ npm run schema
 
 This is about a version with the Python server. The new server makes such copies from its second migration on.
 
-Before an update changes the database schema, Nightdokk copies the database to `schema-<version>-<id>.db` in `backups/` next to it, or in `NIGHTDOKK_BACKUP_DIR`, and logs the path. `<version>` is the number or time that starts the name of the newest migration the copy holds, and `<id>` differs between sets of migrations, so two schemas never share a copy. The 3 newest copies are kept, whether `auto_backup` is on or not.
+Before an update changes the database schema, Nightdokk copies the database to `schema-<version>-<id>.db` in `backups/` next to it, or in the folder `server/` inside `NIGHTDOKK_BACKUP_DIR`, and logs the path. `<version>` is the number or time that starts the name of the newest migration the copy holds, and `<id>` differs between sets of migrations, so two schemas never share a copy. The 3 newest copies are kept, whether `auto_backup` is on or not.
 
 `npm run update` tries the migrations on a temporary copy first, and never puts a copy back by itself. To go back by hand, in the project folder:
 
