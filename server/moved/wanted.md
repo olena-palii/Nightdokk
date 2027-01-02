@@ -132,5 +132,5 @@ The length of a text is not a difference: an emoji counts as one character in bo
 - **Spawned work that fails is logged.** In Python the thread ends, and the error is only printed.
 - **Right before a queued run starts, the queue looks again** whether the run still waits, has no session and a place is free. Python counts the free places once for each pass. A session can go on in between, such as after a reply, and Python then starts one run more than the limit.
 - **An approval of an unknown run while the server stops** says that the run is not found. Python says that Nightdokk is stopping. The run is read first, because its computer decides which lock to take.
-- **An unexpected error while the server works on a pull request, reads its checks or merges it is not logged during a stop**, because every call that the stop cuts off fails then. Python logs it. Before a stop, both log it.
+- **An unexpected error while the server works on a pull request, reads its checks, merges it or fetches the copy of a project is not logged during a stop**, because every call that the stop cuts off fails then. Python logs it. Before a stop, both log it.
 - **The facts of a run about its pull request are read again after Git has answered**, so what was saved meanwhile counts, such as a new commit or an approval. Python uses the older ones.

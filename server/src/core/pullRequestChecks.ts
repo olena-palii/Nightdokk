@@ -9,6 +9,7 @@ const NO_CHECKS_AFTER = 15 * MINUTE;
 const SILENT_AFTER = 120 * MINUTE;
 const OTHER_HEAD_AFTER = 5 * MINUTE;
 const LOG_CHARS = 10_000;
+const PIECE_CHARS = 64 * 1024;
 const ERROR = '##[error]';
 
 const distinct = (names: Iterable<string>): string[] => [...new Set(names)].sort();
@@ -71,17 +72,17 @@ function withoutColors(log: string): string {
 const cleanLines = (log: string): string[] => linesOf(withoutColors(withoutTimes(log)));
 const isError = (line: string): boolean => line.startsWith(ERROR);
 
-function endOfLastError(log: string): number {
-  let found = log.lastIndexOf(ERROR);
-  while (found !== -1) {
-    const start = log.lastIndexOf('\n', found) + 1;
-    const end = log.indexOf('\n', found);
-    const upTo = end === -1 ? log.length : end;
+function endOfErrorBefore(log: string, end: number, size: number): number {
+  let upTo = end;
+  while (upTo > 0) {
+    const start = upTo <= size ? 0 : log.lastIndexOf('\n', upTo - size - 1) + 1;
     if (cleanLines(log.slice(start, upTo)).some(isError)) return upTo;
-    found = start === 0 ? -1 : log.lastIndexOf(ERROR, start - 1);
+    upTo = start;
   }
   return -1;
 }
+
+const endOfLastError = (log: string): number => endOfErrorBefore(log, endOfErrorBefore(log, log.length, PIECE_CHARS), 1);
 
 function cleanEnd(log: string, size: number): string {
   const start = size >= log.length ? 0 : log.lastIndexOf('\n', log.length - size) + 1;

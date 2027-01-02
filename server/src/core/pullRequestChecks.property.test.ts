@@ -205,6 +205,8 @@ describe('the log', () => {
       '\r',
       '\r\n',
       '##[error]',
+      '##',
+      '[error]',
       'boom',
       '😀',
       '\x1b[31m',
@@ -213,7 +215,7 @@ describe('the log', () => {
       '\ufeff',
     );
     fc.assert(
-      fc.property(fc.array(part, { maxLength: 60 }), fc.constantFrom(1, 400, 1000, 2500, 10_000, 10_001), (parts, checks) => {
+      fc.property(fc.array(part, { maxLength: 60 }), fc.constantFrom(1, 400, 1000, 2500), (parts, checks) => {
         const log = parts.join('');
         const others = Array.from({ length: checks - 1 }, () => ({ check: aCheck('x', 'failed'), log: '' }));
         const shown = failedLog([{ check: aCheck('tests', 'failed'), log }, ...others]).split('\n\nThe check x failed.')[0];
@@ -227,6 +229,18 @@ describe('the log', () => {
   it('a line that only mentions an error does not hide the last real one', () => {
     const log = `##[error]it broke\n${'it printed ##[error] here\n'.repeat(5000)}`;
     expect(failedLog([{ check: aCheck('tests', 'failed'), log }])).toBe('The check tests failed. It has no page.\n##[error]it broke');
+  });
+
+  it('a log has an end also when there are more failed checks than characters to show', () => {
+    const failed = Array.from({ length: 10_001 }, () => ({ check: aCheck('x', 'failed'), log: 'boom' }));
+    expect(failedLog(failed).split('\n\n')).toEqual(failed.map(() => 'The check x failed. It has no page.\n…'));
+  });
+
+  it('an error far from the end is found, also with a color inside its marker', () => {
+    const log = `start\n##\x1b[1m[error]it broke\n${'clean up\n'.repeat(20_000)}`;
+    expect(failedLog([{ check: aCheck('tests', 'failed'), log }])).toBe(
+      'The check tests failed. It has no page.\nstart\n##[error]it broke',
+    );
   });
 
   it('a long log is shown from its end', () => {
