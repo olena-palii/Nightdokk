@@ -485,7 +485,7 @@ git checkout "$(git log -1 --format=%h main -- backend/src/nightdokk/adapters/sq
 
 Then run `npm run setup` and `npm start`. To leave it again, run `git switch main`.
 
-**With a database path of your own** in `NIGHTDOKK_DB_PATH`, leave the setting as it is and name a new file in step 4: `npm run move-server -- --to <new file>`. Afterwards the command says what to set. For the way back, set it to the old file again first.
+**With a database path of your own** in `NIGHTDOKK_DB_PATH`, leave the setting as it is and name a new file in another folder in step 4: `npm run move-server -- --to <new file>`. Afterwards the command says what to set. For the way back, set it to the old file again first.
 
 ## Database schema
 

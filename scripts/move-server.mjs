@@ -162,10 +162,15 @@ function copyOldData(oldPath, backups) {
   return copy;
 }
 
-function requireFreeFile(file) {
+function requireFreeFile(file, oldPath) {
   if (hasPythonData(file)) throw new Error(`${file} holds data of the old server. Name a new file`);
   if (existsSync(file) && !hasNodeData(file))
     throw new Error(`${file} exists already and is not a database of the new server. Name a new file`);
+  if (path.dirname(versionsFolder(file)) === path.dirname(versionsFolder(oldPath))) {
+    throw new Error(
+      `${file} is in the folder of your old data, and the two servers would share their files. Name a file in another folder`,
+    );
+  }
 }
 
 function saveMove(oldPath, newPath, copy) {
@@ -244,7 +249,7 @@ class ServerMove {
     const { podman, install, node } = this.#tools;
     if (isNamed && !isOwn) throw new Error('--to is only for a file that NIGHTDOKK_DB_PATH names. Leave it out');
     if (!newPath) throw new Error(NEEDS_A_FILE);
-    requireFreeFile(newPath);
+    requireFreeFile(newPath, oldPath);
     const problem = nodeProblem(code, node);
     if (problem) throw new Error(problem);
     const release = holdLocks(oldPath, { supervisor: RUNS, update: UPDATES });

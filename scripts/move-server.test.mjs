@@ -334,6 +334,8 @@ test('with a database path of its own the setting names the old file until the m
   const other = path.join(project, 'data/other/new.db');
   const link = path.join(project, 'link.db');
   symlinkSync(databasePath, link);
+  const linked = path.join(project, 'linked');
+  symlinkSync(path.dirname(databasePath), linked);
   const foreign = path.join(project, 'foreign.db');
   write(project, { 'foreign.db': '' });
   for (const [args, reason] of [
@@ -342,6 +344,8 @@ test('with a database path of its own the setting names the old file until the m
     [['--to', '--old'], /Name the new file/],
     [['--to', databasePath], /holds data of the old server/],
     [['--to', link], /holds data of the old server/],
+    [['--to', path.join(project, 'data/new.db')], /is in the folder of your old data/],
+    [['--to', path.join(linked, 'new.db')], /is in the folder of your old data/],
     [['--to', foreign], /exists already and is not a database of the new server/],
   ]) {
     assert.equal(await run(...args), 1);
