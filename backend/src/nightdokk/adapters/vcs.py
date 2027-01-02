@@ -257,10 +257,16 @@ class GitVcsAdapter:
         branch_name: str,
         is_stopped: Callable[[], bool] = lambda: False,
     ) -> BranchAdditions:
+        def refuse_if_stopped() -> None:
+            if is_stopped():
+                raise VcsError(f"Reading what {branch_name} adds was stopped")
+
         with self._git.agent_clone(source_clone) as clone:
+            refuse_if_stopped()
             tip = _branch_tips(clone).get(f"refs/heads/{branch_name}")
             if tip is None:
                 raise VcsError(f"Branch {branch_name} does not exist in {source_clone}")
+            refuse_if_stopped()
             if self._has_commit(target_repo, tip):
                 return BranchAdditions(tip, ())
             with TemporaryDirectory(prefix="nightdokk-quarantine-") as directory:
@@ -268,8 +274,7 @@ class GitVcsAdapter:
                 self._borrow_objects(target_repo, scratch)
 
                 def git(args: list[str]) -> str:
-                    if is_stopped():
-                        raise VcsError(f"Reading what {branch_name} adds was stopped")
+                    refuse_if_stopped()
                     return self._git.run_in_scratch(scratch, args)
 
                 git(["fetch", "--quiet", "--no-tags", str(target_repo), _TARGET_REFS])

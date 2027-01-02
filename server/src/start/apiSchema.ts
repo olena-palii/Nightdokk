@@ -10,7 +10,10 @@ import { remoteAccessRoutes } from '../features/remote-access/feature.ts';
 import { EventPayloads } from '../api/sessionSchemas.ts';
 import { installationRoutes } from '../features/installation/feature.ts';
 import { updateRoutes } from '../features/updates/feature.ts';
+import { analyticsRoutes } from '../features/analytics/feature.ts';
+import { issueRoutes } from '../features/issues/feature.ts';
 import { requestAnswerRoutes } from '../features/request-answers/feature.ts';
+import { settingsRoutes } from '../features/settings/feature.ts';
 
 const nothing = {} as never;
 
@@ -28,6 +31,9 @@ const app = createApi({
     remoteAccessRoutes(nothing),
     updateRoutes(nothing),
     installationRoutes(nothing),
+    issueRoutes(nothing),
+    analyticsRoutes(nothing),
+    settingsRoutes(nothing),
   ],
 });
 
