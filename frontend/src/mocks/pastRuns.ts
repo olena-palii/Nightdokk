@@ -11,6 +11,16 @@ const STEP_STAGE_OF: Record<string, StageId> = {
   "security-audit": "review",
 };
 
+const REVIEWER_OF: Record<string, string> = {
+  reviewer: "rev-diff",
+  "security-audit": "rev-security",
+};
+
+const FALLBACKS: Record<string, Partial<Record<number, RunModelId>>> = {
+  "run-083": { 0: "claude-sonnet" },
+  "run-080": { 1: "gpt-sol" },
+};
+
 const LOOP_FROM: Record<Gate, Pick<StageLoop, "from"> & Partial<StageLoop>> = {
   checks: { from: "verify" },
   conflict: { from: "ci", unmet: "conflict" },
@@ -50,6 +60,8 @@ function steps(seed: PastSeed): RunStep[] {
     modelVersion: VERSIONS[model],
     effort: seed.effort,
     agent,
+    reviewer: REVIEWER_OF[agent],
+    fallbackFor: FALLBACKS[seed.id]?.[index],
     state: seed.failed && index === seed.steps.length - 1 ? "failed" : "done",
     attempts: 1 + (seed.back?.length ?? 0),
     minutes,

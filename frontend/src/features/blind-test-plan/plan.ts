@@ -30,8 +30,18 @@ const FIELDS: readonly { name: string; value: (variant: AgentVariant) => string 
 ];
 
 function stepKey(step: StageStepConfig): string {
-  const { model, effort, agent, skills, limits, areas, sizes } = step;
-  return [model, effort, agent, [...skills].sort().join(','), limitsKey(limits), areas?.join(','), sizes?.join(',')].join('|');
+  const { model, effort, fallback, agent, skills, limits, areas, sizes } = step;
+  return [
+    model,
+    effort,
+    fallback?.model,
+    fallback?.effort,
+    agent,
+    [...skills].sort().join(','),
+    limitsKey(limits),
+    areas?.join(','),
+    sizes?.join(','),
+  ].join('|');
 }
 
 function activeSteps(stage: StageDefinition): StageStepConfig[] {

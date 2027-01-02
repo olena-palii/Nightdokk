@@ -1,5 +1,6 @@
 import { modelName, runModelIds, runModels, type ProviderId, type Run, type RunModelId } from '@/domain/types';
 import type { CohortFilter } from './cohortTypes';
+import { modelWork } from '@/domain/modelWork';
 
 type ModelChoice = Pick<CohortFilter, 'model' | 'modelVersion'>;
 
@@ -13,7 +14,7 @@ export function modelChoice(value: string): ModelChoice {
 }
 
 function versionsOf(model: RunModelId, runs: readonly Run[], chosen: ModelChoice): string[] {
-  const versions = runs.flatMap((run) => (run.model === model && run.modelVersion ? [run.modelVersion] : []));
+  const versions = runs.flatMap(modelWork).flatMap((work) => (work.model === model && work.modelVersion ? [work.modelVersion] : []));
   if (chosen.model === model && chosen.modelVersion !== 'all') versions.push(chosen.modelVersion);
   return [...new Set(versions)].sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
 }

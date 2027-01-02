@@ -81,6 +81,7 @@ export const backTransitions: Transition[] = [
   },
   { from: 'stages', leave: button(/^Run agent/), to: 'stages', back: SETUP },
   { from: 'stages', leave: link('coder'), to: 'library', back: SETUP },
+  { from: 'stages', leave: button('Edit Diff & risk summary'), to: 'stages', back: SETUP },
   { from: 'stages/profile/Low%20cost', leave: button(/^Run agent/), to: 'stages', back: SETUP },
   {
     from: 'notes/note-7',

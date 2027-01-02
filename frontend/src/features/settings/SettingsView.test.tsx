@@ -54,7 +54,7 @@ describe('SettingsView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }));
     expect(screen.getByRole('spinbutton', { name: /Budget per run/ })).toHaveAttribute('aria-valuenow', '5');
     expect(screen.getByRole('status')).toHaveTextContent('Run limits reset to defaults');
-    expect(screen.getByText('Defaults: 7 rounds, $5, 2 000 000 tokens')).toBeInTheDocument();
+    expect(screen.getByText('Defaults: 7 rounds, $5, 2 000 000 tokens, 30 min')).toBeInTheDocument();
   });
 
   it('tells you the sounds were saved', () => {
