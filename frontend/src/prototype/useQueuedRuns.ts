@@ -25,7 +25,8 @@ function pausingShown(store: RunsStore, shown: readonly Run[], setRuns: Setter<R
   return (runId: string) => {
     const run = shown.find(({ id }) => id === runId);
     if (run?.status.state === 'running') {
-      setRuns((previous) => previous.map((item) => (item.id === runId ? { ...item, status: run.status, now: run.now } : item)));
+      const { model, modelVersion, steps, status, now } = run;
+      setRuns((previous) => previous.map((item) => (item.id === runId ? { ...item, model, modelVersion, steps, status, now } : item)));
     }
     store.pauseRun(runId);
   };

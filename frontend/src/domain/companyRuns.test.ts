@@ -50,6 +50,13 @@ it('lets waiting work wait for a fallback that has no limit left', () => {
   ]);
 });
 
+it('counts an agent for the company that took its step over', () => {
+  const step = { id: 's', label: 'Step', effort: 'medium', agent: 'coder', attempts: 1, minutes: 1, tokens: 1, costUsd: null } as const;
+  const one = run(waiting, { steps: [{ ...step, stage: 'work', model: 'claude-sonnet', modelVersion: null, state: 'waiting' }] });
+  const taken = withCompanyReasons([one], { accounts: accounts('claude', { on: false }), limits: [] }, () => 'gpt-sol');
+  expect(agentsAtWork(taken, 'codex')).toBe(1);
+});
+
 it('stops the work of a signed-out company, and only that', () => {
   const out = accounts('claude', { signedIn: false });
   expect(shown(run(running), out)).toEqual(['waiting_input', 'Claude is signed out. Continues after you sign in']);

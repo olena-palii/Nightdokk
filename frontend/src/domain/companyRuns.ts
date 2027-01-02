@@ -26,6 +26,13 @@ export interface Companies {
   limits: readonly ProviderLimit[];
 }
 
+function takenOver(run: Run, model: RunModelId, now: string): Run {
+  const steps = run.steps.map((step) =>
+    step.state === 'waiting' || step.state === 'running' ? { ...step, model, modelVersion: null, state: 'running' as const } : step,
+  );
+  return { ...run, model, modelVersion: null, steps, status: { state: 'running' }, now };
+}
+
 function switchedOff(run: Run, name: string, next: RunModelId | undefined, { accounts, limits }: Companies): Run {
   const waits = { ...run, now: `${name} is off. Waits until you switch it on` };
   const provider = next && runModels[next].provider;
@@ -33,9 +40,7 @@ function switchedOff(run: Run, name: string, next: RunModelId | undefined, { acc
   if (!next || !provider || !account) return waits;
   const limit = limits.find((item) => item.provider === provider);
   const state = companyState(account, limit);
-  if (state === 'works') {
-    return { ...run, status: { state: 'running' }, now: `${name} is off, so ${runModels[next].name} goes on with the step` };
-  }
+  if (state === 'works') return takenOver(run, next, `${name} is off, so ${runModels[next].name} goes on with the step`);
   const until = limit?.reachedUntil;
   if (state !== 'noLimit' || !until) return waits;
   return { ...run, status: { state: 'paused_limit', resumeAt: until }, now: `${name} is off. ${runModels[next].name} goes on at ${until}` };

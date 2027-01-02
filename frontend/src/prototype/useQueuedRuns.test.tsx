@@ -24,7 +24,7 @@ it('pauses work that another company took over from one that is switched off', (
       load: { runsAtOnce: 6, freeMemoryGb: 8 },
       accounts: [
         { provider: 'claude', plan: 'Max', on: false, signedIn: true },
-        { provider: 'codex', plan: 'Plus', on: true, signedIn: true },
+        { provider: 'antigravity', plan: 'Pro', on: true, signedIn: true },
       ],
       limits: [],
       profiles: INITIAL_PROFILES,
