@@ -43,7 +43,10 @@ test('nothing that uses the data starts before the data is moved, also not the c
   for (const args of [['start'], ['start', '--here'], ['backend'], ['update'], ['update', '--status']]) {
     const { status, stderr, calls } = run(...args);
     assert.deepEqual([args, status, calls], [args, 1, '']);
-    assert.match(stderr, /still that of the old server\. To move to the new one: npm run move-server\n$/);
+    assert.match(
+      stderr,
+      /still that of the old server\. To move to the new one: npm run move-server\nTo go on with the old version .*: npm run move-server -- --old\n$/,
+    );
   }
 });
 
