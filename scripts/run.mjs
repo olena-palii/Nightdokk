@@ -8,6 +8,8 @@ import { pathToFileURL } from 'node:url';
 import { AUTH_PROVIDERS, probeSignIns } from './auth-status.mjs';
 import { backendEnv } from './backend-env.mjs';
 import { IMAGE_LABEL, removeOldImages } from './image-label.mjs';
+import { startProblem } from './move-server.mjs';
+import { nodeProblem } from './node-version.mjs';
 import { freePort } from './ports.mjs';
 import { markSignIn } from './sign-in-mark.mjs';
 import { buildPages, Site } from './site.mjs';
@@ -178,6 +180,11 @@ function refuseOldNpm(npmCmd) {
 }
 
 function runSetup() {
+  const problem = nodeProblem(process.cwd());
+  if (problem) {
+    console.error(problem);
+    process.exit(1);
+  }
   const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
   refuseOldNpm(npmCmd);
   runSyncOrExit('uv', ['--directory', 'backend', 'sync', '--frozen']);
@@ -187,20 +194,24 @@ function runSetup() {
   ensurePodman({ start: false, optional: true });
 }
 
+const serverFile = (folder, file = 'start/main.ts') => path.join(folder, 'server/src', file);
+
+function hasServerPackages(folder) {
+  const isThere = existsSync(path.join(folder, 'server/node_modules'));
+  if (!isThere) console.error('The packages of the server are not installed. Run `npm run setup` first.');
+  return isThere;
+}
+
+function requireServer() {
+  const problem = nodeProblem(process.cwd());
+  if (problem) console.error(problem);
+  if (problem || !hasServerPackages(process.cwd())) process.exit(1);
+}
+
 function runDoctor(options) {
   const ports = ['--backend-port', String(BACKEND_PORT), '--frontend-port', String(FRONTEND_PORT)];
-  const result = spawnSync(
-    'uv',
-    ['--directory', 'backend', 'run', '--frozen', 'python', '-m', 'nightdokk', 'doctor', ...ports, ...options],
-    {
-      stdio: 'inherit',
-      env: backendEnv(process.env, process.cwd()),
-    },
-  );
-  if (result.error) {
-    console.error(`Failed to run uv: ${result.error.message}`);
-    process.exit(1);
-  }
+  const args = [serverFile(process.cwd()), 'doctor', ...ports, ...options];
+  const result = spawnSync(process.execPath, args, { stdio: 'inherit', env: backendEnv(process.env, process.cwd()) });
   process.exit(result.status ?? 1);
 }
 
@@ -217,7 +228,7 @@ function openUrl(url) {
 function prototypeLinkArgs() {
   const worktree = createHash('sha256').update(process.cwd()).digest('hex').slice(0, 12);
   const links = path.join(homedir(), '.cache', 'nightdokk', `prototype-${worktree}.sock`);
-  return ['--directory', 'backend', 'run', '--frozen', '--quiet', 'python', '-m', 'nightdokk', 'prototype-link', '--links', links];
+  return [serverFile(process.cwd()), 'prototype-link', '--links', links];
 }
 
 function sharePrototype() {
@@ -232,31 +243,23 @@ function sharePrototype() {
   runSyncOrExit('npm', [...build, '--outDir', site, '--emptyOutDir']);
   copyFileSync(path.join(site, 'prototype.html'), path.join(site, 'index.html'));
 
-  const server = spawn('uv', [...prototypeLinkArgs(), '--site', site], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const server = spawn(process.execPath, [...prototypeLinkArgs(), '--site', site], { stdio: ['pipe', 'inherit', 'inherit'] });
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => server.stdin.end());
   server.on('error', (error) => {
-    console.error(`Failed to run uv: ${error.message}`);
+    console.error(`The prototype cannot be shared: ${error.message}`);
     process.exit(1);
   });
   server.on('exit', (code) => process.exit(code ?? 0));
 }
 
-async function backendCommand(mode, port, env, folder, output, guarded) {
-  const cwd = path.join(folder, 'backend');
-  const findPython = ['--directory', cwd, 'run', '--frozen', 'python', '-c', 'import sys; print(sys.executable)'];
-  const python = await output('uv', findPython, { env });
-  if (!python) return null;
-  const address = [
-    '--host',
-    '127.0.0.1',
-    '--port',
-    port,
-    '--stop-seconds',
-    String(STOP_SECONDS),
-    ...(guarded ? ['--only-known-database'] : []),
-  ];
-  const args = mode === 'demo' ? ['-m', 'demo.server'] : ['-m', 'nightdokk', ...address];
-  return [python, args, { cwd, env, stdio: 'inherit' }];
+async function backendCommand(mode, port, env, folder, output) {
+  if (!hasServerPackages(folder)) return null;
+  const options = { cwd: path.join(folder, 'server'), env, stdio: 'inherit' };
+  if (mode === 'demo') return [process.execPath, [serverFile(folder, 'test/demo/main.ts')], options];
+  const findPython = ['--directory', path.join(folder, 'backend'), 'run', '--frozen', 'python', '-c', 'import sys; print(sys.executable)'];
+  if (!(await output('uv', findPython, { env }))) return null;
+  const address = ['--host', '127.0.0.1', '--port', port, '--stop-seconds', String(STOP_SECONDS)];
+  return [process.execPath, [serverFile(folder), ...address], options];
 }
 
 function startFrontend(port) {
@@ -313,7 +316,7 @@ async function runStack(mode, { own = false, kept = null } = {}) {
     env.NIGHTDOKK_UPDATE_STATE = versions.stateFile;
   }
   const supervisor = new Supervisor({
-    backendCommand: (code, output) => backendCommand(mode, port, env, code, output, versions?.guards(code)),
+    backendCommand: (code, output) => backendCommand(mode, port, env, code, output),
     healthUrl: `${backendUrl}/api/health`,
     ...(mode === 'start' && { buildPages: async (code, output) => versions.pagesOf(code) ?? buildPages(code, output) }),
     groups: { launched: (launched) => tellKeeper({ launched }), gone: (gone) => tellKeeper({ gone }) },
@@ -412,7 +415,15 @@ const kept = takeKept();
 const command = process.argv[2];
 const options = process.argv.slice(3).filter((option) => option !== HERE);
 const own = process.argv.includes(HERE);
+if (!kept && ['start', 'backend', 'update'].includes(command)) {
+  const problem = startProblem(process.env, realpathSync.native(process.cwd()));
+  if (problem) {
+    console.error(problem);
+    process.exit(1);
+  }
+}
 if (!kept && !own && ['start', 'update', 'doctor', 'image:build'].includes(command)) await runChosen(command, options);
+if (['start', 'backend', 'demo', 'doctor', 'prototype:share', 'prototype:link'].includes(command)) requireServer();
 if (command === 'setup') {
   runSetup();
 } else if (command === 'image:build') {
@@ -430,7 +441,7 @@ if (command === 'setup') {
 } else if (command === 'prototype:share') {
   sharePrototype();
 } else if (command === 'prototype:link') {
-  runSyncOrExit('uv', prototypeLinkArgs());
+  runSyncOrExit(process.execPath, prototypeLinkArgs());
 } else if (command === 'start' && !kept) {
   await keepStarting(process.argv.slice(3));
 } else if (command === 'start' || command === 'demo' || command === 'backend') {

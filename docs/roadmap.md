@@ -1028,7 +1028,7 @@ Open-source projects that solve a part of the same problem, compared with this p
 - A task may wait for a task on another board of the same project, but never for one of another project.
 - Inside a board column, tasks go by priority. Among tasks of the same priority, one whose agent needs you comes first.
 - Ready fills itself: a task that nobody has started is in Ready when every task it waits for is done, and in Waiting otherwise. You cannot drag a task between the two.
-- The Control Plane stays in Python. A program on a remote node may be written in Rust or Go, because the protocol between them, the API and event types, and the SQL migrations do not depend on a language.
+- The Control Plane is in TypeScript (`server/`), like the pages. What touches Podman, Git and the files of agents stays in Python. A program on a remote node may be written in Rust or Go, because the protocol between them, the API and event types, and the SQL migrations do not depend on a language.
 - SQLite stays until `load-test` shows a limit. Storage is behind repository ports, so it can be replaced.
 - The sidebar shows the pages of daily work and Agents & Skills in one flat list without groups. The Map groups all pages into families: Notes with Designs; Agents with Runs and Sessions; Projects with Boards, Project docs and Project history; Statistics with Blind test; Issues with Prevention and Experiments; Setup with Agent setup, Agents & Skills and Settings.
 - Sessions Nightdokk started can ask for permission before a tool call; you allow or deny that one call in Nightdokk, by its id, and a denial can carry a reason the agent reads. The steps of a run in containers run without asking by default, because the container is the boundary.

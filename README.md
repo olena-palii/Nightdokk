@@ -5,8 +5,8 @@ Nightdokk is a local web dashboard for running Claude Code, Codex, and Antigravi
 ## Prerequisites
 
 - [Git](https://git-scm.com/)
+- Node.js 24.12+ and npm 10+, which run the server. The `npm` package of Ubuntu 26.04 is older, so install Node.js from [nodejs.org](https://nodejs.org/) there
 - Python 3.12+ and [uv](https://docs.astral.sh/uv/). The `uv` package of Fedora does not download Python by itself, so run `uv python install 3.12` there before `npm run setup`
-- Node.js 22.13+ and npm 10+. The `npm` package of Ubuntu 26.04 is older, so install Node.js from [nodejs.org](https://nodejs.org/) there
 - Rootless [Podman](https://podman.io/)
 
 ## Quick Start
@@ -50,11 +50,13 @@ To use Nightdokk from a tablet or phone on your home network, turn on **Settings
 
 If something does not work, run `npm run doctor`. It checks Podman, the session image, the database, backups, provider sign-ins and ports, and prints the fix for each problem.
 
-To override defaults, set `NIGHTDOKK_DB_PATH` (an absolute path, default: `data/nightdokk.db` in this folder) or `NIGHTDOKK_SESSION_IMAGE` (default: `localhost/nightdokk-session:dev`) before running `npm start`. To re-open the running dashboard in your browser at any time, run:
+To override defaults, set `NIGHTDOKK_DB_PATH` (an absolute path, default: `data/server/nightdokk.db` in this folder) or `NIGHTDOKK_SESSION_IMAGE` (default: `localhost/nightdokk-session:dev`) before running `npm start`. To re-open the running dashboard in your browser at any time, run:
 
 ```sh
 npm run open
 ```
+
+If you used Nightdokk before its new server, `npm start` asks you to [change to it](./docs/development.md#changing-to-the-new-server) first.
 
 ### 4. Register a Git repository
 

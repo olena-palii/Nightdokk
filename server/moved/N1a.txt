@@ -2,7 +2,7 @@ backend/src/nightdokk/__init__.py | 91447944015c | moved to server/src/start/rou
   __version__ | replaced by VERSION in server/src/start/routes.ts
 backend/src/nightdokk/__main__.py | 63e6e2aa98b6 | moved to server/src/start/main.ts
   the file itself | replaced by server/src/start/main.ts
-backend/src/nightdokk/bootstrap.py | 66b7056c43f5 | parts moved to server/src/start/serve.ts, server/src/start/server.ts
+backend/src/nightdokk/bootstrap.py | 4032005938c3 | parts moved to server/src/start/serve.ts, server/src/start/server.ts
   SessionRuntime | replaced by ServerParts in server/src/start/server.ts
   _CODE_FOLDER | replaced by CODE in server/src/start/main.ts
   _RESTART_EXIT_CODE
@@ -37,5 +37,5 @@ backend/tests/test_graceful_stop.py | b335fdbb98df | parts moved to server/src/s
   test_restart_waits_for_a_session_being_prepared | replaced by 'for a restart waits too' in server/src/start/serve.test.ts, and 'a server that is stopping starts nothing and saves nothing' in server/src/app/sessionService.test.ts
 backend/tests/test_instances.py | 41579a5715ba | parts moved to server/src/start/serve.test.ts
   test_a_database_is_used_by_one_copy_at_a_time | replaced by 'is refused while another Nightdokk uses the database' in server/src/start/serve.test.ts
-backend/tests/test_known_database.py | d6d86b6efc6f | parts moved to server/src/start/serve.test.ts
+backend/tests/test_unknown_migrations.py | d6d86b6efc6f | parts moved to server/src/start/serve.test.ts
   test_a_guarded_start_changes_nothing_in_a_database_that_it_does_not_know | replaced by 'changes nothing in a database of a newer Nightdokk' in server/src/start/serve.test.ts

@@ -2,7 +2,7 @@ views {
   view index {
     title 'Nightdokk and what it talks to'
     include *, nightdokk.*
-    // Nothing starts the server yet.
+    // The server took over from the Control Plane. Its own relations are not in the model yet.
     exclude nightdokk, nightdokk.server
     autoLayout TopBottom
   }

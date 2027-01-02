@@ -6,6 +6,7 @@ import process from 'node:process';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { backendEnv } from './backend-env.mjs';
+import { nodeProblem } from './node-version.mjs';
 import { chosenVersion, hasNodeServer, hasPythonData, runVersion } from './updates/choice.mjs';
 import { holdLock, versionsFolder } from './updates/store.mjs';
 
@@ -65,14 +66,6 @@ export function instanceOf(databasePath) {
   hash[6] = (hash[6] & 0x0f) | 0x50;
   hash[8] = (hash[8] & 0x3f) | 0x80;
   return hash.toString('hex').replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
-}
-
-function requireNode(code, version) {
-  const { engines } = JSON.parse(readFileSync(path.join(code, 'server/package.json'), 'utf8'));
-  const needed = engines.node.replace(/^>=/, '');
-  const [[major, minor], [neededMajor, neededMinor]] = [version, needed].map((text) => text.split('.').map(Number));
-  if (major > neededMajor || (major === neededMajor && minor >= neededMinor)) return;
-  throw new Error(`The new server needs Node ${needed} or newer, and this is ${version}. Install it from https://nodejs.org`);
 }
 
 function titlesOf(databasePath) {
@@ -221,7 +214,8 @@ class ServerMove {
     if (isNamed && !isOwn) throw new Error('--to is only for a file that NIGHTDOKK_DB_PATH names. Leave it out');
     if (!newPath) throw new Error(NEEDS_A_FILE);
     if (hasPythonData(newPath)) throw new Error(`${newPath} holds data of the old server. Name a new file`);
-    requireNode(code, node);
+    const problem = nodeProblem(code, node);
+    if (problem) throw new Error(problem);
     const release = holdLocks(oldPath, { supervisor: RUNS, update: UPDATES });
     try {
       requireNoWork(oldPath);

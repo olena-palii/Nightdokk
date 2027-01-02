@@ -34,10 +34,6 @@ from nightdokk.adapters.sqlite.catalog import (
     register_local_node,
 )
 from nightdokk.adapters.sqlite.database import Database, lock_database
-from nightdokk.adapters.sqlite.known_database import (
-    UnknownMigrationsError,
-    refuse_unknown_migrations,
-)
 from nightdokk.adapters.sqlite.orchestrators import SqliteOrchestratorRepository
 from nightdokk.adapters.sqlite.retention import SqliteRetentionRepository
 from nightdokk.adapters.sqlite.runs import SqliteRunRepository
@@ -48,6 +44,10 @@ from nightdokk.adapters.sqlite.sessions import (
     SqliteSessionRepository,
 )
 from nightdokk.adapters.sqlite.sign_ins import SqliteSignInRepository
+from nightdokk.adapters.sqlite.unknown_migrations import (
+    UnknownMigrationsError,
+    refuse_unknown_migrations,
+)
 from nightdokk.adapters.sqlite.update_state import UpdateState, installed_version
 from nightdokk.adapters.sqlite.usage import SqliteLimitRepository, SqliteTokenUsageRepository
 from nightdokk.adapters.update_command import NodeUpdateCommand

@@ -31,7 +31,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22"
+          node-version: "24"
 
       # The same paths and keys as in ci.yml.
       - name: Look for saved node_modules
@@ -39,7 +39,7 @@ jobs:
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: frontend/node_modules
-          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('frontend/package-lock.json') }}
+          key: node-modules-${{ runner.os }}-node24-${{ hashFiles('frontend/package-lock.json') }}
           lookup-only: true
 
       - name: Look for saved Playwright browsers

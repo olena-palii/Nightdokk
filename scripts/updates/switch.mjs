@@ -13,6 +13,8 @@ export const SUPERVISOR_FILES = [
   'scripts/auth-status.mjs',
   'scripts/backend-env.mjs',
   'scripts/image-label.mjs',
+  'scripts/move-server.mjs',
+  'scripts/node-version.mjs',
   'scripts/ports.mjs',
   'scripts/process-groups.mjs',
   'scripts/run.mjs',

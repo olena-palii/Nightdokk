@@ -97,7 +97,7 @@ jobs:
         if: steps.changes.outputs.frontend == 'true' && steps.changes.outputs.lockfile == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
-          NODE_MODULES: node-modules-${{ runner.os }}-node22-${{ hashFiles('frontend/package-lock.json') }}
+          NODE_MODULES: node-modules-${{ runner.os }}-node24-${{ hashFiles('frontend/package-lock.json') }}
           PLAYWRIGHT: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
         run: |
           saved() {
@@ -153,7 +153,7 @@ jobs:
       # Caches npm's downloads for the architecture model's dependencies by their lock file.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22"
+          node-version: "24"
           cache: npm
           cache-dependency-path: docs/architecture/package-lock.json
 
@@ -185,7 +185,7 @@ jobs:
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: frontend/node_modules
-          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('frontend/package-lock.json') }}
+          key: node-modules-${{ runner.os }}-node24-${{ hashFiles('frontend/package-lock.json') }}
 
       - name: Install frontend dependencies
         if: steps.node-modules.outputs.cache-hit != 'true'
@@ -279,7 +279,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22"
+          node-version: "24"
 
       - name: Install locked dependencies
         working-directory: backend
@@ -306,7 +306,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22"
+          node-version: "24"
 
       # node_modules (about 50 MB packed), by the hash of the lock file: unpacking it is faster
       # than installing; the layout jobs do the same with the Playwright browsers. A pull request
@@ -318,7 +318,7 @@ jobs:
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: frontend/node_modules
-          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('frontend/package-lock.json') }}
+          key: node-modules-${{ runner.os }}-node24-${{ hashFiles('frontend/package-lock.json') }}
 
       - name: Install locked dependencies
         if: steps.node-modules.outputs.cache-hit != 'true'
@@ -336,7 +336,7 @@ jobs:
       - name: Typecheck, ESLint, knip, dpdm, Vitest, build
         run: npm run check:frontend
 
-  # The TypeScript server, which nothing starts yet. It needs Node 24, which runs .ts files
+  # The TypeScript server. It needs Node 24, which runs .ts files
   # directly. The checks that read all code, such as the import rules, are in the repository job.
   server:
     name: Server Quality & Tests
@@ -387,14 +387,14 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22"
+          node-version: "24"
 
       - name: Restore node_modules
         id: node-modules
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: frontend/node_modules
-          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('frontend/package-lock.json') }}
+          key: node-modules-${{ runner.os }}-node24-${{ hashFiles('frontend/package-lock.json') }}
 
       - name: Install locked dependencies
         if: steps.node-modules.outputs.cache-hit != 'true'
@@ -441,7 +441,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22"
+          node-version: "24"
 
       # Only the frontend job saves node_modules.
       - name: Restore node_modules
@@ -449,7 +449,7 @@ jobs:
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: frontend/node_modules
-          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('frontend/package-lock.json') }}
+          key: node-modules-${{ runner.os }}-node24-${{ hashFiles('frontend/package-lock.json') }}
 
       - name: Install locked dependencies
         if: steps.node-modules.outputs.cache-hit != 'true'

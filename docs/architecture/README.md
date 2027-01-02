@@ -50,7 +50,7 @@ In the tables, ✓: allowed and used; T: only types are allowed, and used; ○: 
 | 4 | core/ `#shared` | `backend/src/nightdokk/core` | Models, state machine and ports; imports none of the other layers, and all of them may import it |
 | 5 | adapters/ | `backend/src/nightdokk/adapters` | Connections to the outside world |
 | 5.1 | ↳ SQLite repositories | `backend/src/nightdokk/adapters/sqlite` | The database, its migrations and the engine's repositories; feature storage builds on it |
-| 6 | executor/ | `backend/src/nightdokk/executor` | A process for the TypeScript server: describes their messages and answers them. The Control Plane never starts it |
+| 6 | executor/ | `backend/src/nightdokk/executor` | A process for the TypeScript server: describes their messages and answers them. The server starts it |
 | 7 | repo_checks/ | `backend/src/repo_checks` | Checks CI runs on this repository: project configs, labels and the messages to the executor. Only CI and hooks run it |
 | 8 | features/*/models.py, ports.py | `backend/src/nightdokk/features/*/models.py`<br>`backend/src/nightdokk/features/*/ports.py` | The feature's data types and the interfaces its storage implements |
 | 9 | features/*/service.py | `backend/src/nightdokk/features/*/service.py` | The feature's use cases |

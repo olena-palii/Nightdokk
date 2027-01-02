@@ -790,7 +790,7 @@ views {
 
   view rules_control_executor {
     title 'Layers · Control Plane · 06 executor∕'
-    description 'A process for the TypeScript server: describes their messages and answers them. The Control Plane never starts it'
+    description 'A process for the TypeScript server: describes their messages and answers them. The server starts it'
     include nightdokk.control.executor
     include nightdokk.control.executor -> nightdokk.control.adapters with {
       title 'imports'
